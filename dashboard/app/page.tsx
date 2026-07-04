@@ -2,6 +2,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import DailyChart from "@/components/DailyChart";
 import OrdersChart from "@/components/OrdersChart";
 import Sparkline from "@/components/Sparkline";
+import Sidebar from "@/components/Sidebar";
 
 export const dynamic = "force-dynamic";
 
@@ -104,32 +105,6 @@ function NetCell({ value }: { value: number | null }) {
   return <td className={v >= 0 ? "num-good" : "num-bad"}>{fmt(v)}</td>;
 }
 
-type NavItem = {
-  label: string;
-  ic: string;
-  active?: boolean;
-  soon?: boolean;
-  badge?: string;
-};
-const NAV: { group: string; items: NavItem[] }[] = [
-  { group: "Panoramica", items: [{ label: "Dashboard", ic: "▚", active: true }] },
-  {
-    group: "Vendite",
-    items: [
-      { label: "Ordini", ic: "🛒", soon: true },
-      { label: "Prodotti", ic: "◫", soon: true },
-    ],
-  },
-  {
-    group: "Analisi",
-    items: [
-      { label: "Analytics", ic: "◵", soon: true, badge: "Beta" },
-      { label: "Giacenze", ic: "⧗", soon: true },
-    ],
-  },
-  { group: "Altro", items: [{ label: "Impostazioni", ic: "⚙", soon: true }] },
-];
-
 export default async function Home() {
   let monthly: MonthlyRow[] = [];
   let daily: DailyRow[] = [];
@@ -231,43 +206,7 @@ export default async function Home() {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="logo">◈</span>
-          <span>
-            <span className="name">Jarvis</span>
-            <br />
-            <span className="tag">P&amp;L multi-brand</span>
-          </span>
-        </div>
-        {NAV.map((sec) => (
-          <div key={sec.group}>
-            <div className="nav-group">{sec.group}</div>
-            {sec.items.map((it) =>
-              it.active ? (
-                <a key={it.label} className="nav-item active" href="/">
-                  <span className="ic">{it.ic}</span>
-                  {it.label}
-                </a>
-              ) : (
-                <span key={it.label} className="nav-item soon" title="In arrivo">
-                  <span className="ic">{it.ic}</span>
-                  {it.label}
-                  <span className={`badge ${it.badge ? "beta" : ""}`}>
-                    {it.badge ?? "presto"}
-                  </span>
-                </span>
-              )
-            )}
-          </div>
-        ))}
-        <div className="spacer" />
-        <div className="foot">
-          Fonte dati: Supabase
-          <br />
-          view v_daily_pnl · v_monthly_pnl
-        </div>
-      </aside>
+      <Sidebar active="Dashboard" />
 
       <main className="main">
         <div className="topbar">
