@@ -1,0 +1,155 @@
+import { getServerSupabase } from "./supabase";
+
+// Metadati dei connettori: quali campi mostrare/modificare nella pagina
+// Integrazioni. `secret: true` = mascherato, mai restituito in chiaro.
+
+export type FieldDef = {
+  name: string;
+  label: string;
+  secret: boolean;
+  placeholder?: string;
+  where: "secrets" | "config";
+};
+
+export type ConnectorDef = {
+  id: "shopify" | "meta" | "widrop" | "supabase";
+  name: string;
+  icon: string;
+  accent: string;
+  blurb: string;
+  fields: FieldDef[];
+  managed: boolean; // false = solo monitoraggio (Supabase)
+};
+
+export const CONNECTORS: ConnectorDef[] = [
+  {
+    id: "shopify",
+    name: "Shopify",
+    icon: "🛍",
+    accent: "#95bf47",
+    blurb: "Ordini in tempo reale (webhook) + backfill storico via Admin API.",
+    managed: true,
+    fields: [
+      { name: "domain", label: "Store domain", secret: false, where: "config", placeholder: "onyxsleepwell.com" },
+      { name: "admin_token", label: "Admin API token", secret: true, where: "secrets", placeholder: "shpat_…" },
+    ],
+  },
+  {
+    id: "meta",
+    name: "Meta Ads",
+    icon: "📣",
+    accent: "#4f7cf0",
+    blurb: "Spesa pubblicitaria giornaliera dall'Insights API.",
+    managed: true,
+    fields: [
+      { name: "account_id", label: "Account ID", secret: false, where: "config", placeholder: "act_…" },
+      { name: "access_token", label: "System User token", secret: true, where: "secrets", placeholder: "EAAB…" },
+    ],
+  },
+  {
+    id: "widrop",
+    name: "WiDrop",
+    icon: "📦",
+    accent: "#db2777",
+    blurb: "Esiti spedizioni COD e giacenze (webhook + API).",
+    managed: true,
+    fields: [
+      { name: "base_url", label: "Base URL API", secret: false, where: "config", placeholder: "https://api.widrop.com" },
+      { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "…" },
+    ],
+  },
+  {
+    id: "supabase",
+    name: "Supabase",
+    icon: "🗄",
+    accent: "#3ecf8e",
+    blurb: "Database e view P&L. È la spina dorsale: gestito dalle env di deploy.",
+    managed: false,
+    fields: [],
+  },
+];
+
+export type SettingRow = {
+  connector: string;
+  secrets: Record<string, string>;
+  config: Record<string, string>;
+  last_check_at: string | null;
+  last_check_ok: boolean | null;
+  last_check_detail: string | null;
+  updated_at: string;
+};
+
+// Maschera un segreto: mostra solo gli ultimi 4 caratteri.
+export function mask(v?: string | null): string {
+  if (!v) return "";
+  if (v.length <= 4) return "····";
+  return "····" + v.slice(-4);
+}
+
+export async function getSettings(): Promise<Record<string, SettingRow>> {
+  const supabase = getServerSupabase();
+  const { data, error } = await supabase.from("integration_settings").select("*");
+  if (error) throw error;
+  const out: Record<string, SettingRow> = {};
+  for (const r of (data ?? []) as SettingRow[]) out[r.connector] = r;
+  return out;
+}
+
+// Vista "safe" per il browser: niente segreti in chiaro, solo mascherati +
+// stato dell'ultimo check.
+export type SafeConnector = {
+  id: string;
+  configured: boolean;
+  fields: { name: string; label: string; secret: boolean; where: string; value: string; masked: boolean }[];
+  lastCheckAt: string | null;
+  lastCheckOk: boolean | null;
+  lastCheckDetail: string | null;
+};
+
+export function toSafe(def: ConnectorDef, row?: SettingRow): SafeConnector {
+  const fields = def.fields.map((f) => {
+    const raw =
+      f.where === "secrets" ? row?.secrets?.[f.name] : row?.config?.[f.name];
+    return {
+      name: f.name,
+      label: f.label,
+      secret: f.secret,
+      where: f.where,
+      value: f.secret ? mask(raw) : raw ?? "",
+      masked: f.secret,
+    };
+  });
+  // configurato = tutti i campi secret hanno un valore
+  const configured = def.fields
+    .filter((f) => f.secret)
+    .every((f) => Boolean(row?.secrets?.[f.name]));
+  return {
+    id: def.id,
+    configured,
+    fields,
+    lastCheckAt: row?.last_check_at ?? null,
+    lastCheckOk: row?.last_check_ok ?? null,
+    lastCheckDetail: row?.last_check_detail ?? null,
+  };
+}
+
+// Risolve un segreto/config effettivo per un connettore: preferisce il DB
+// (gestito dalla UI), poi ricade sulle env. Usato dal verify.
+export async function resolveCreds(connector: string): Promise<{
+  secrets: Record<string, string>;
+  config: Record<string, string>;
+}> {
+  const settings = await getSettings();
+  const row = settings[connector];
+  const secrets = { ...(row?.secrets ?? {}) };
+  const config = { ...(row?.config ?? {}) };
+
+  if (connector === "shopify") {
+    config.domain ||= process.env.SHOPIFY_STORE_DOMAIN ?? "";
+    secrets.admin_token ||= process.env.SHOPIFY_ADMIN_TOKEN ?? "";
+  } else if (connector === "meta") {
+    config.account_id ||= process.env.META_ACCOUNT_ID ?? "";
+    secrets.access_token ||= process.env.META_ACCESS_TOKEN ?? "";
+  }
+  return { secrets, config };
+}

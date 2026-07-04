@@ -1,0 +1,175 @@
+import Sidebar from "@/components/Sidebar";
+import IntegrationCard from "@/components/IntegrationCard";
+import { getServerSupabase } from "@/lib/supabase";
+import { CONNECTORS, getSettings, toSafe } from "@/lib/integrations";
+
+export const dynamic = "force-dynamic";
+
+const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+
+function dayShort(iso: string | null) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("it-IT", {
+    day: "numeric",
+    month: "short",
+  });
+}
+
+async function getMonitoring() {
+  const supabase = getServerSupabase();
+  const since7 = new Date();
+  since7.setDate(since7.getDate() - 7);
+  const since30 = new Date();
+  since30.setDate(since30.getDate() - 30);
+
+  const [ordersAll, orders7, lastOrder, ads, lastAds, cod, brands, rules] =
+    await Promise.all([
+      supabase.from("orders").select("*", { count: "exact", head: true }),
+      supabase
+        .from("orders")
+        .select("*", { count: "exact", head: true })
+        .gte("created_at", since7.toISOString()),
+      supabase
+        .from("orders")
+        .select("created_at")
+        .order("created_at", { ascending: false })
+        .limit(1),
+      supabase
+        .from("ad_spend_daily")
+        .select("spend")
+        .gte("date", since30.toISOString().slice(0, 10)),
+      supabase
+        .from("ad_spend_daily")
+        .select("date")
+        .order("date", { ascending: false })
+        .limit(1),
+      supabase.from("orders").select("cod_status").eq("channel", "cod"),
+      supabase.from("brands").select("*", { count: "exact", head: true }),
+      supabase.from("integration_settings").select("connector", { count: "exact", head: true }),
+    ]);
+
+  const adSum = (ads.data ?? []).reduce((a, r) => a + Number(r.spend), 0);
+  const codRows = cod.data ?? [];
+  const count = (st: string) => codRows.filter((r) => r.cod_status === st).length;
+
+  return {
+    ordersTotal: ordersAll.count ?? 0,
+    orders7: orders7.count ?? 0,
+    lastOrder: lastOrder.data?.[0]?.created_at ?? null,
+    adSum,
+    adRows: (ads.data ?? []).length,
+    lastAds: lastAds.data?.[0]?.date ?? null,
+    codPending: count("pending"),
+    codDelivered: count("delivered"),
+    codGiacenza: count("giacenza"),
+    brands: brands.count ?? 0,
+    dbOk: !ordersAll.error,
+    rulesOk: !rules.error,
+  };
+}
+
+export default async function Integrazioni() {
+  let settings: Awaited<ReturnType<typeof getSettings>> = {};
+  let mon: Awaited<ReturnType<typeof getMonitoring>> | null = null;
+  let error: string | null = null;
+
+  try {
+    [settings, mon] = await Promise.all([getSettings(), getMonitoring()]);
+  } catch (e) {
+    error = e instanceof Error ? e.message : String(e);
+  }
+
+  const monitorFor = (id: string): { k: string; v: string }[] => {
+    if (!mon) return [];
+    if (id === "shopify")
+      return [
+        { k: "Ordini totali", v: String(mon.ordersTotal) },
+        { k: "Ultimi 7 giorni", v: String(mon.orders7) },
+        { k: "Ultimo ordine", v: dayShort(mon.lastOrder) },
+        { k: "COD pending", v: String(mon.codPending) },
+      ];
+    if (id === "meta")
+      return [
+        { k: "Spesa 30gg", v: eur.format(mon.adSum) },
+        { k: "Giorni con dati", v: String(mon.adRows) },
+        { k: "Ultimo giorno", v: dayShort(mon.lastAds) },
+      ];
+    if (id === "widrop")
+      return [
+        { k: "COD consegnati", v: String(mon.codDelivered) },
+        { k: "In giacenza", v: String(mon.codGiacenza) },
+        { k: "In attesa esito", v: String(mon.codPending) },
+      ];
+    if (id === "supabase")
+      return [
+        { k: "Database", v: mon.dbOk ? "online" : "offline" },
+        { k: "Brand", v: String(mon.brands) },
+        { k: "Ordini", v: String(mon.ordersTotal) },
+        { k: "Regole costo", v: mon.rulesOk ? "ok" : "—" },
+      ];
+    return [];
+  };
+
+  return (
+    <div className="shell">
+      <Sidebar active="Integrazioni" />
+      <main className="main">
+        <div className="topbar">
+          <div className="breadcrumb">
+            <span>⌂</span>
+            <span>Impostazioni</span>
+            <span>/</span>
+            <span className="cur">Integrazioni</span>
+          </div>
+        </div>
+
+        <div className="hero" style={{ marginBottom: 20 }}>
+          <div className="greet">Connettori dati · stato e credenziali</div>
+          <h1 style={{ fontSize: 26 }}>Integrazioni</h1>
+          <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>
+            Ogni fonte dati con il suo stato, le metriche di monitoraggio e le
+            chiavi. Le chiavi sono salvate cifrate lato database e mostrate solo
+            mascherate: puoi sovrascriverle e testare la connessione dal vivo.
+          </p>
+        </div>
+
+        {error ? (
+          <div className="error-box">
+            <strong>Errore:</strong> {error}
+          </div>
+        ) : (
+          <div className="int-grid">
+            {CONNECTORS.map((def) => {
+              const safe = toSafe(def, settings[def.id]);
+              return (
+                <IntegrationCard
+                  key={def.id}
+                  id={def.id}
+                  name={def.name}
+                  icon={def.icon}
+                  accent={def.accent}
+                  blurb={def.blurb}
+                  managed={def.managed}
+                  configured={safe.configured}
+                  fields={def.fields.map((f, i) => ({
+                    name: f.name,
+                    label: f.label,
+                    secret: f.secret,
+                    where: f.where,
+                    placeholder: f.placeholder,
+                    value: safe.fields[i].value,
+                    masked: safe.fields[i].masked,
+                  }))}
+                  monitor={monitorFor(def.id)}
+                  lastCheckAt={safe.lastCheckAt}
+                  lastCheckOk={safe.lastCheckOk}
+                  lastCheckDetail={safe.lastCheckDetail}
+                />
+              );
+            })}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

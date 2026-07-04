@@ -28,7 +28,10 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { label: "Giacenze", ic: "⧗", soon: true },
     ],
   },
-  { group: "Altro", items: [{ label: "Impostazioni", ic: "⚙", soon: true }] },
+  {
+    group: "Impostazioni",
+    items: [{ label: "Integrazioni", ic: "⇄", href: "/integrazioni" }],
+  },
 ];
 
 export default function Sidebar({ active }: { active: string }) {
