@@ -127,6 +127,12 @@ export default function DailyChart({ data }: { data: DailyPoint[] }) {
         role="img"
         aria-label="Andamento giornaliero di fatturato e netto"
       >
+        <defs>
+          <linearGradient id="area-rev" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={C1} stopOpacity="0.22" />
+            <stop offset="100%" stopColor={C1} stopOpacity="0" />
+          </linearGradient>
+        </defs>
         {ticks.map((t) => (
           <g key={t}>
             <line
@@ -176,6 +182,13 @@ export default function DailyChart({ data }: { data: DailyPoint[] }) {
           />
         )}
 
+        <path
+          d={`${smoothPath(revPts)} L ${x(data.length - 1)} ${H - P.b} L ${x(
+            0
+          )} ${H - P.b} Z`}
+          fill="url(#area-rev)"
+          stroke="none"
+        />
         <path d={smoothPath(revPts)} fill="none" stroke={C1} strokeWidth={2} />
         <path d={smoothPath(netPts)} fill="none" stroke={C2} strokeWidth={2} />
 

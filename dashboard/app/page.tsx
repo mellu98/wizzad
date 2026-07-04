@@ -1,6 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import DailyChart from "@/components/DailyChart";
 import OrdersChart from "@/components/OrdersChart";
+import Sparkline from "@/components/Sparkline";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,6 @@ function dayLabel(iso: string) {
   });
 }
 
-// primo giorno del mese corrente in Europe/Rome (convenzione del progetto)
 function currentMonthStart(): string {
   const ym = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome",
@@ -67,17 +67,34 @@ function todayRome(): string {
   }).format(new Date());
 }
 
-function Trend({ cur, prev }: { cur: number; prev: number | null }) {
-  if (prev === null || prev === 0) return <span className="trend flat">—</span>;
-  const pct = ((cur - prev) / Math.abs(prev)) * 100;
-  const up = pct >= 0;
+function greeting(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Rome",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date())
+  );
+  if (hour < 12) return "Buongiorno";
+  if (hour < 18) return "Buon pomeriggio";
+  return "Buonasera";
+}
+
+function pct(cur: number, prev: number | null): number | null {
+  if (prev === null || prev === 0) return null;
+  return ((cur - prev) / Math.abs(prev)) * 100;
+}
+
+function Trend({ value }: { value: number | null }) {
+  if (value === null) return <span className="trend flat">—</span>;
+  const up = value >= 0;
   return (
     <span
       className={`trend ${up ? "up" : "down"}`}
       title="vs stesso periodo del mese scorso"
     >
       {up ? "↗" : "↘"} {up ? "+" : ""}
-      {pct.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%
+      {value.toLocaleString("it-IT", { maximumFractionDigits: 1 })}%
     </span>
   );
 }
@@ -87,7 +104,31 @@ function NetCell({ value }: { value: number | null }) {
   return <td className={v >= 0 ? "num-good" : "num-bad"}>{fmt(v)}</td>;
 }
 
-const NAV_SOON = ["Ordini", "Prodotti", "Analisi", "Marketing"];
+type NavItem = {
+  label: string;
+  ic: string;
+  active?: boolean;
+  soon?: boolean;
+  badge?: string;
+};
+const NAV: { group: string; items: NavItem[] }[] = [
+  { group: "Panoramica", items: [{ label: "Dashboard", ic: "▚", active: true }] },
+  {
+    group: "Vendite",
+    items: [
+      { label: "Ordini", ic: "🛒", soon: true },
+      { label: "Prodotti", ic: "◫", soon: true },
+    ],
+  },
+  {
+    group: "Analisi",
+    items: [
+      { label: "Analytics", ic: "◵", soon: true, badge: "Beta" },
+      { label: "Giacenze", ic: "⧗", soon: true },
+    ],
+  },
+  { group: "Altro", items: [{ label: "Impostazioni", ic: "⚙", soon: true }] },
+];
 
 export default async function Home() {
   let monthly: MonthlyRow[] = [];
@@ -96,7 +137,6 @@ export default async function Home() {
 
   try {
     const supabase = getServerSupabase();
-
     const since = new Date();
     since.setDate(since.getDate() - 60);
     const sinceIso = since.toISOString().slice(0, 10);
@@ -122,12 +162,12 @@ export default async function Home() {
   }
 
   const monthStart = currentMonthStart();
+  const today = todayRome();
   const thisMonth = monthly.find((m) => m.month === monthStart);
   const monthDaily = daily.filter((d) => d.date >= monthStart);
 
-  // confronto a parità di periodo: primi N giorni del mese scorso,
-  // dove N = giorni trascorsi del mese corrente (badge onesti a inizio mese)
-  const daysElapsed = Number(todayRome().slice(8, 10));
+  // confronto a parità di periodo: primi N giorni del mese scorso
+  const daysElapsed = Number(today.slice(8, 10));
   const prevStart = new Date(monthStart + "T00:00:00");
   prevStart.setMonth(prevStart.getMonth() - 1);
   const prevStartIso = prevStart.toISOString().slice(0, 10);
@@ -137,21 +177,28 @@ export default async function Home() {
   const prevPeriod = daily.filter(
     (d) => d.date >= prevStartIso && d.date <= prevEndIso
   );
-  const prevAvailable = prevPeriod.length > 0;
+  const prevOk = prevPeriod.length > 0;
   const sumPrev = (f: (d: DailyRow) => number) =>
-    prevAvailable ? prevPeriod.reduce((acc, d) => acc + f(d), 0) : null;
-  const prevRevenue = sumPrev((d) => n(d.revenue));
-  const prevAds = sumPrev((d) => n(d.ad_spend));
-  const prevNet = sumPrev((d) => n(d.net_profit));
+    prevOk ? prevPeriod.reduce((a, d) => a + f(d), 0) : null;
 
   const ordersThisMonth = monthDaily.reduce(
-    (acc, d) => acc + n(d.orders_card) + n(d.orders_cod),
+    (a, d) => a + n(d.orders_card) + n(d.orders_cod),
     0
   );
   const giacenzeThisMonth = monthDaily.reduce(
-    (acc, d) => acc + n(d.cod_giacenze),
+    (a, d) => a + n(d.cod_giacenze),
     0
   );
+  const deliveredThisMonth = monthDaily.reduce(
+    (a, d) => a + n(d.cod_delivered),
+    0
+  );
+  const codThisMonth = monthDaily.reduce((a, d) => a + n(d.orders_cod), 0);
+  const deliveryRate =
+    codThisMonth > 0 ? (deliveredThisMonth / codThisMonth) * 100 : null;
+
+  const last = daily[daily.length - 1];
+  const spark = (f: (d: DailyRow) => number) => monthDaily.slice(-14).map(f);
 
   const chartDaily = daily.slice(-30);
   const lineData = chartDaily.map((d) => ({
@@ -168,38 +215,74 @@ export default async function Home() {
   const dailyDesc = [...daily].reverse();
   const hasData = monthly.length > 0 || daily.length > 0;
 
-  const today = new Date(todayRome() + "T00:00:00").toLocaleDateString(
-    "it-IT",
-    { weekday: "long", day: "numeric", month: "long", year: "numeric" }
+  const todayLabel = new Date(today + "T00:00:00").toLocaleDateString("it-IT", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const netRow = (b: string) => (
+    <span className="brand-badge">
+      <span className="chip">{b.slice(0, 2).toUpperCase()}</span>
+      {b}
+    </span>
   );
 
   return (
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="logo">◆</span> Jarvis
-        </div>
-        <a className="nav-item active" href="/">
-          ⌂ Dashboard
-        </a>
-        {NAV_SOON.map((label) => (
-          <span key={label} className="nav-item soon" title="In arrivo">
-            {label}
-            <span className="badge-soon">presto</span>
+          <span className="logo">◈</span>
+          <span>
+            <span className="name">Jarvis</span>
+            <br />
+            <span className="tag">P&amp;L multi-brand</span>
           </span>
+        </div>
+        {NAV.map((sec) => (
+          <div key={sec.group}>
+            <div className="nav-group">{sec.group}</div>
+            {sec.items.map((it) =>
+              it.active ? (
+                <a key={it.label} className="nav-item active" href="/">
+                  <span className="ic">{it.ic}</span>
+                  {it.label}
+                </a>
+              ) : (
+                <span key={it.label} className="nav-item soon" title="In arrivo">
+                  <span className="ic">{it.ic}</span>
+                  {it.label}
+                  <span className={`badge ${it.badge ? "beta" : ""}`}>
+                    {it.badge ?? "presto"}
+                  </span>
+                </span>
+              )
+            )}
+          </div>
         ))}
         <div className="spacer" />
         <div className="foot">
-          Fonte: Supabase
+          Fonte dati: Supabase
           <br />
-          v_daily_pnl · v_monthly_pnl
+          view v_daily_pnl · v_monthly_pnl
         </div>
       </aside>
 
       <main className="main">
         <div className="topbar">
-          <h1>Dashboard</h1>
-          <span className="date-chip">{today}</span>
+          <div className="breadcrumb">
+            <span>⌂</span>
+            <span>Panoramica</span>
+            <span>/</span>
+            <span className="cur">Dashboard</span>
+          </div>
+          <div className="topbar-right">
+            <span className="update-chip">
+              <span className="dot" /> Dati aggiornati in tempo reale
+            </span>
+            <span className="date-chip">{todayLabel}</span>
+          </div>
         </div>
 
         {loadError ? (
@@ -219,57 +302,89 @@ export default async function Home() {
           </section>
         ) : (
           <>
+            <div className="ticker">
+              <div className="cell">
+                <span className="k">Netto mese</span>
+                <span
+                  className={`v ${
+                    n(thisMonth?.net_profit) >= 0 ? "up" : "down"
+                  }`}
+                >
+                  {fmt(thisMonth?.net_profit)}
+                </span>
+              </div>
+              <div className="cell">
+                <span className="k">Ordini mese</span>
+                <span className="v">{ordersThisMonth}</span>
+              </div>
+              <div className="cell">
+                <span className="k">Fatturato mese</span>
+                <span className="v">{fmt(thisMonth?.revenue)}</span>
+              </div>
+              <div className="cell">
+                <span className="k">Consegna COD</span>
+                <span className="v">
+                  {deliveryRate === null
+                    ? "—"
+                    : `${deliveryRate.toFixed(0)}%`}
+                </span>
+              </div>
+              <div className="cell">
+                <span className="k">Giacenze</span>
+                <span className={`v ${giacenzeThisMonth > 0 ? "down" : ""}`}>
+                  {giacenzeThisMonth}
+                </span>
+              </div>
+            </div>
+
+            <div className="hero">
+              <div className="greet">
+                {greeting()} · ultimo dato {last ? dayLabel(last.date) : "—"}
+              </div>
+              <h1>Bentornato 👋</h1>
+              <div className="hero-net">
+                <span className="big">{fmt(thisMonth?.net_profit)}</span>
+                <Trend value={pct(n(thisMonth?.net_profit), sumPrev((d) => n(d.net_profit)))} />
+                <span className="greet">netto di {monthLabel(monthStart)}</span>
+              </div>
+            </div>
+
             <section>
               <div className="kpis">
-                <div className="kpi">
+                <div className="kpi" style={{ "--kpi-accent": "var(--series-1)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Fatturato</span>
-                    <Trend
-                      cur={n(thisMonth?.revenue)}
-                      prev={prevRevenue}
-                    />
+                    <Trend value={pct(n(thisMonth?.revenue), sumPrev((d) => n(d.revenue)))} />
                   </div>
-                  <div className="value">
-                    <span className="accent">€</span>
-                    {n(thisMonth?.revenue).toLocaleString("it-IT", {
-                      minimumFractionDigits: 2,
-                    })}
-                  </div>
-                  <div className="detail">
-                    {monthLabel(monthStart)} · {ordersThisMonth} ordini
-                  </div>
+                  <div className="value">{fmt(thisMonth?.revenue)}</div>
+                  <div className="detail">{ordersThisMonth} ordini nel mese</div>
+                  <Sparkline id="rev" color="var(--series-1)" data={spark((d) => n(d.revenue))} />
                 </div>
 
-                <div className="kpi">
+                <div className="kpi" style={{ "--kpi-accent": "var(--accent-2)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Spesa ads</span>
-                    <Trend
-                      cur={n(thisMonth?.ad_spend)}
-                      prev={prevAds}
-                    />
+                    <Trend value={pct(n(thisMonth?.ad_spend), sumPrev((d) => n(d.ad_spend)))} />
                   </div>
                   <div className="value">{fmt(thisMonth?.ad_spend)}</div>
                   <div className="detail">Meta · mese corrente</div>
+                  <Sparkline id="ads" color="var(--accent-2)" data={spark((d) => n(d.ad_spend))} />
                 </div>
 
-                <div className="kpi">
+                <div className="kpi" style={{ "--kpi-accent": "var(--series-2)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Giacenze</span>
-                    <span className="trend flat">
-                      {fmt(thisMonth?.giacenze_cost)}
-                    </span>
+                    <span className="trend flat">{fmt(thisMonth?.giacenze_cost)}</span>
                   </div>
                   <div className="value">{giacenzeThisMonth}</div>
-                  <div className="detail">ordini COD in giacenza nel mese</div>
+                  <div className="detail">ordini COD in giacenza</div>
+                  <Sparkline id="gia" color="var(--series-2)" data={spark((d) => n(d.cod_giacenze))} />
                 </div>
 
-                <div className="kpi">
+                <div className="kpi" style={{ "--kpi-accent": n(thisMonth?.net_profit) >= 0 ? "var(--good)" : "var(--bad)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Netto</span>
-                    <Trend
-                      cur={n(thisMonth?.net_profit)}
-                      prev={prevNet}
-                    />
+                    <Trend value={pct(n(thisMonth?.net_profit), sumPrev((d) => n(d.net_profit)))} />
                   </div>
                   <div
                     className="value"
@@ -283,6 +398,11 @@ export default async function Home() {
                     {fmt(thisMonth?.net_profit)}
                   </div>
                   <div className="detail">dopo tutti i costi</div>
+                  <Sparkline
+                    id="net"
+                    color={n(thisMonth?.net_profit) >= 0 ? "var(--good)" : "var(--bad)"}
+                    data={spark((d) => n(d.net_profit))}
+                  />
                 </div>
               </div>
             </section>
@@ -294,17 +414,11 @@ export default async function Home() {
                     <h3>Ordini per giorno</h3>
                     <div className="legend">
                       <span className="item">
-                        <span
-                          className="dot"
-                          style={{ background: "var(--series-1)" }}
-                        />
+                        <span className="dot" style={{ background: "var(--series-1)" }} />
                         COD
                       </span>
                       <span className="item">
-                        <span
-                          className="dot"
-                          style={{ background: "var(--series-2)" }}
-                        />
+                        <span className="dot" style={{ background: "var(--series-2)" }} />
                         Carta
                       </span>
                     </div>
@@ -317,17 +431,11 @@ export default async function Home() {
                     <h3>Andamento ultimi 30 giorni</h3>
                     <div className="legend">
                       <span className="item">
-                        <span
-                          className="dot"
-                          style={{ background: "var(--series-1)" }}
-                        />
+                        <span className="dot" style={{ background: "var(--series-1)" }} />
                         Fatturato
                       </span>
                       <span className="item">
-                        <span
-                          className="dot"
-                          style={{ background: "var(--series-2)" }}
-                        />
+                        <span className="dot" style={{ background: "var(--series-2)" }} />
                         Netto
                       </span>
                     </div>
@@ -345,20 +453,20 @@ export default async function Home() {
                     <tr>
                       <th>Mese</th>
                       <th>Brand</th>
-                      <th>Fatturato</th>
+                      <th>Fatturato <span className="chev">⌄</span></th>
                       <th>Ads</th>
                       <th>Shipping</th>
                       <th>Giacenze</th>
                       <th>Fee</th>
                       <th>Manuali</th>
-                      <th>Netto</th>
+                      <th>Netto <span className="chev">⌄</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     {monthly.map((m) => (
                       <tr key={`${m.brand}-${m.month}`}>
                         <td>{monthLabel(m.month)}</td>
-                        <td>{m.brand}</td>
+                        <td>{netRow(m.brand)}</td>
                         <td>{fmt(m.revenue)}</td>
                         <td>{fmt(m.ad_spend)}</td>
                         <td>{fmt(m.shipping)}</td>
