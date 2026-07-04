@@ -30,7 +30,7 @@ export const CONNECTORS: ConnectorDef[] = [
     blurb: "Ordini in tempo reale (webhook) + backfill storico via Admin API.",
     managed: true,
     fields: [
-      { name: "domain", label: "Store domain", secret: false, where: "config", placeholder: "onyxsleepwell.com" },
+      { name: "domain", label: "Store domain (.myshopify.com)", secret: false, where: "config", placeholder: "onyxsleepwell.myshopify.com" },
       { name: "admin_token", label: "Admin API token", secret: true, where: "secrets", placeholder: "shpat_…" },
     ],
   },

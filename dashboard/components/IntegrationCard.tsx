@@ -37,11 +37,14 @@ export default function IntegrationCard(props: IntegrationCardProps) {
     return init;
   });
   const [busy, setBusy] = useState<"" | "save" | "verify">("");
-  const [result, setResult] = useState<{ ok: boolean; detail: string } | null>(
+  // stato della VERIFICA (determina il pill); persiste dall'ultimo check
+  const [verifyRes, setVerifyRes] = useState<{ ok: boolean; detail: string } | null>(
     props.lastCheckOk === null
       ? null
       : { ok: props.lastCheckOk, detail: props.lastCheckDetail ?? "" }
   );
+  // messaggio transitorio del salvataggio (non tocca il pill)
+  const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [configured, setConfigured] = useState(props.configured);
   const [lastAt, setLastAt] = useState(props.lastCheckAt);
 
@@ -66,7 +69,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
       const json = await res.json();
       if (action === "save") {
         if (json.ok) {
-          setResult({ ok: true, detail: "Salvato." });
+          setSaveMsg("Salvato. Premi «Verifica connessione» per testare.");
           // svuota i campi secret compilati (ora sono nel DB, mascherati)
           setVals((prev) => {
             const next = { ...prev };
@@ -75,32 +78,32 @@ export default function IntegrationCard(props: IntegrationCardProps) {
           });
           if (Object.keys(secrets).length) setConfigured(true);
         } else {
-          setResult({ ok: false, detail: json.error ?? "Errore nel salvataggio" });
+          setSaveMsg("✕ " + (json.error ?? "Errore nel salvataggio"));
         }
       } else {
-        setResult({ ok: !!json.ok, detail: json.detail ?? json.error ?? "—" });
+        setSaveMsg(null);
+        setVerifyRes({ ok: !!json.ok, detail: json.detail ?? json.error ?? "—" });
         setLastAt(new Date().toISOString());
       }
     } catch (e) {
-      setResult({ ok: false, detail: e instanceof Error ? e.message : String(e) });
+      setVerifyRes({ ok: false, detail: e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy("");
     }
   }
 
+  // Il pill riflette SOLO l'esito della verifica (non del salvataggio).
   const statusClass = !managed
     ? "ok"
-    : result
-      ? result.ok
+    : verifyRes
+      ? verifyRes.ok
         ? "ok"
         : "ko"
-      : configured
-        ? "idle"
-        : "idle";
+      : "idle";
   const statusText = !managed
     ? "Attivo"
-    : result
-      ? result.ok
+    : verifyRes
+      ? verifyRes.ok
         ? "Funzionante"
         : "Errore"
       : configured
@@ -166,10 +169,17 @@ export default function IntegrationCard(props: IntegrationCardProps) {
         </>
       )}
 
-      {result && (
-        <div className={`int-result ${result.ok ? "ok" : "ko"}`}>
-          {result.ok ? "✓ " : "✕ "}
-          {result.detail}
+      {saveMsg && (
+        <div className={`int-result ${saveMsg.startsWith("✕") ? "ko" : "ok"}`}>
+          {saveMsg.startsWith("✕") ? "" : "✓ "}
+          {saveMsg}
+        </div>
+      )}
+
+      {verifyRes && (
+        <div className={`int-result ${verifyRes.ok ? "ok" : "ko"}`}>
+          {verifyRes.ok ? "✓ " : "✕ "}
+          {verifyRes.detail}
         </div>
       )}
 
