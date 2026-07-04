@@ -70,6 +70,12 @@ web_modules/
 .env.*
 !.env.example
 
+# CSV di import (dati reali dei corrieri, mai committare)
+import/*.csv
+import/done/*
+!import/.gitkeep
+!import/done/.gitkeep
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache
