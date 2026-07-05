@@ -218,7 +218,11 @@ export default async function Analisi({
                     ) : (
                       daily.map((r) => (
                         <tr key={r.date}>
-                          <td>{weekday(r.date)} {r.date.slice(8, 10)}</td>
+                          <td>
+                            <Link href={`/analisi/${r.date}`} className="day-link">
+                              {weekday(r.date)} {r.date.slice(8, 10)} ›
+                            </Link>
+                          </td>
                           <td>{n(r.orders_card)}</td>
                           <td>{n(r.orders_cod)}</td>
                           <td>{n(r.cod_cancelled)}</td>
