@@ -205,21 +205,35 @@ async function verifyMeta(): Promise<VerifyResult> {
 }
 
 async function verifyWidrop(): Promise<VerifyResult> {
-  const { secrets, config } = await resolveCreds("widrop");
+  const { secrets } = await resolveCreds("widrop");
   const key = secrets.api_key;
-  const base = config.base_url?.replace(/\/+$/, "");
   if (!key) return { ok: false, detail: "API key mancante" };
-  if (!base) {
+
+  // WiDrop non ha pull API: la connessione è "attiva" quando il webhook
+  // riceve eventi. Contiamo gli eventi ricevuti (ultimi 30 giorni).
+  const supabase = getServerSupabase();
+  const since = new Date();
+  since.setDate(since.getDate() - 30);
+  const { count, error } = await supabase
+    .from("widrop_events")
+    .select("*", { count: "exact", head: true })
+    .gte("received_at", since.toISOString());
+  if (error) return { ok: false, detail: `Errore lettura eventi: ${error.message}` };
+
+  if (!count) {
     return {
       ok: false,
-      detail: "Key salvata, ma manca il Base URL per testare la connessione",
+      detail:
+        "Nessun evento ricevuto. Incolla l'URL webhook (in fondo alla card) nel campo «URL Webhook» del pannello WiDrop.",
     };
   }
-  const res = await fetch(base, {
-    headers: { Authorization: `Bearer ${key}`, "X-Api-Key": key },
-  });
-  if (res.status === 401 || res.status === 403) {
-    return { ok: false, detail: `Key rifiutata (HTTP ${res.status})` };
-  }
-  return { ok: true, detail: `Endpoint raggiungibile (HTTP ${res.status})` };
+  const { count: matchedCount } = await supabase
+    .from("widrop_events")
+    .select("*", { count: "exact", head: true })
+    .eq("matched", true)
+    .gte("received_at", since.toISOString());
+  return {
+    ok: true,
+    detail: `Webhook attivo: ${count} eventi ricevuti (${matchedCount ?? 0} abbinati) negli ultimi 30 giorni.`,
+  };
 }

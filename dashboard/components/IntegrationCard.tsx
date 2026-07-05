@@ -25,6 +25,7 @@ export type IntegrationCardProps = {
   lastCheckAt: string | null;
   lastCheckOk: boolean | null;
   lastCheckDetail: string | null;
+  webhookUrl?: string | null;
 };
 
 export default function IntegrationCard(props: IntegrationCardProps) {
@@ -167,6 +168,21 @@ export default function IntegrationCard(props: IntegrationCardProps) {
             </button>
           </div>
         </>
+      )}
+
+      {props.webhookUrl && (
+        <div className="webhook-box">
+          <div className="wh-label">URL Webhook — incollalo nel pannello WiDrop</div>
+          <div className="wh-row">
+            <input readOnly value={props.webhookUrl} onFocus={(e) => e.target.select()} />
+            <button
+              className="btn"
+              onClick={() => navigator.clipboard?.writeText(props.webhookUrl!)}
+            >
+              Copia
+            </button>
+          </div>
+        </div>
       )}
 
       {saveMsg && (
