@@ -1155,3 +1155,56 @@ a.btn {
   flex: 1;
   min-width: 0;
 }
+
+/* link giorno nella griglia Analisi */
+.day-link {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 500;
+}
+.day-link:hover {
+  color: var(--accent);
+}
+
+/* editor override del giorno */
+.day-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.day-line {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.day-line.total {
+  border-bottom: none;
+  padding-top: 12px;
+}
+.day-line.muted {
+  opacity: 0.7;
+}
+.day-line .dl-label {
+  font-size: 13.5px;
+}
+.day-line .dl-applied {
+  font-size: 13px;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.day-line input {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 10px;
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+  width: 100%;
+}
+.day-line input:focus {
+  border-color: var(--accent);
+}
