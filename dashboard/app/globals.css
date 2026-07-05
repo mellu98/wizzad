@@ -1075,3 +1075,38 @@ td.num-bad {
   color: var(--ink-muted);
   margin-top: 8px;
 }
+
+/* selettore modalità (segmented control) */
+.seg {
+  display: flex;
+  gap: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+}
+
+.seg button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 8px;
+  border-radius: 8px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.seg button.on {
+  background: var(--int-accent, var(--accent));
+  color: #fff;
+}
+
+/* link stilizzato come bottone (Connetti Shopify) */
+a.btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}

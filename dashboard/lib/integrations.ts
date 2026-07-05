@@ -1,5 +1,7 @@
 import { getServerSupabase } from "./supabase";
 
+export const SHOPIFY_SCOPES = ["read_orders", "read_all_orders"];
+
 // Metadati dei connettori: quali campi mostrare/modificare nella pagina
 // Integrazioni. `secret: true` = mascherato, mai restituito in chiaro.
 
@@ -127,6 +129,34 @@ export function toSafe(def: ConnectorDef, row?: SettingRow): SafeConnector {
     id: def.id,
     configured,
     fields,
+    lastCheckAt: row?.last_check_at ?? null,
+    lastCheckOk: row?.last_check_ok ?? null,
+    lastCheckDetail: row?.last_check_detail ?? null,
+  };
+}
+
+// Vista "safe" della card Shopify: mode + valori mascherati per il browser.
+export type ShopifySafe = {
+  mode: "legacy" | "oauth";
+  domain: string;
+  clientId: string;
+  adminTokenMasked: string;
+  clientSecretMasked: string;
+  hasToken: boolean;
+  lastCheckAt: string | null;
+  lastCheckOk: boolean | null;
+  lastCheckDetail: string | null;
+};
+
+export function toShopifySafe(row?: SettingRow): ShopifySafe {
+  const mode = row?.config?.mode === "oauth" ? "oauth" : "legacy";
+  return {
+    mode,
+    domain: row?.config?.domain ?? "",
+    clientId: row?.config?.client_id ?? "",
+    adminTokenMasked: mask(row?.secrets?.admin_token),
+    clientSecretMasked: mask(row?.secrets?.client_secret),
+    hasToken: Boolean(row?.secrets?.admin_token),
     lastCheckAt: row?.last_check_at ?? null,
     lastCheckOk: row?.last_check_ok ?? null,
     lastCheckDetail: row?.last_check_detail ?? null,
