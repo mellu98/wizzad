@@ -180,6 +180,15 @@ export default async function Integrazioni({
                 );
               }
               const safe = toSafe(def, settings[def.id]);
+              // per WiDrop: costruisci l'URL webhook con il token (api key)
+              let webhookUrl: string | null = null;
+              if (def.id === "widrop") {
+                const key = settings.widrop?.secrets?.api_key;
+                const supaUrl = process.env.SUPABASE_URL ?? "";
+                if (key && supaUrl) {
+                  webhookUrl = `${supaUrl}/functions/v1/widrop-webhook?token=${key}`;
+                }
+              }
               return (
                 <IntegrationCard
                   key={def.id}
@@ -203,6 +212,7 @@ export default async function Integrazioni({
                   lastCheckAt={safe.lastCheckAt}
                   lastCheckOk={safe.lastCheckOk}
                   lastCheckDetail={safe.lastCheckDetail}
+                  webhookUrl={webhookUrl}
                 />
               );
             })}
