@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
-import { resolveCreds, CONNECTORS } from "@/lib/integrations";
+import { resolveCreds, CONNECTORS, SHOPIFY_SCOPES } from "@/lib/integrations";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,20 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
 
   if (action === "save") {
+    // Validazione Shopify: il campo Admin token non deve contenere un client secret
+    if (connector === "shopify") {
+      const t = body.secrets?.admin_token?.trim();
+      if (t && t.startsWith("shpss_")) {
+        return NextResponse.json(
+          {
+            error:
+              "Questo è un Client Secret, non un Admin API token. Usa la modalità Client ID + Secret.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     // merge non distruttivo: i campi secret vuoti NON sovrascrivono l'esistente
     const { data: existing } = await supabase
       .from("integration_settings")
@@ -78,31 +92,93 @@ async function verify(connector: string): Promise<VerifyResult> {
   return { ok: false, detail: "Connettore non supportato" };
 }
 
+function normalizeDomain(d?: string): string {
+  return (d ?? "").replace(/^https?:\/\//, "").replace(/\/+$/, "").trim();
+}
+
 async function verifyShopify(): Promise<VerifyResult> {
   const { secrets, config } = await resolveCreds("shopify");
-  const domain = config.domain?.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const mode = config.mode === "oauth" ? "oauth" : "legacy";
+  const domain = normalizeDomain(config.domain);
   const token = secrets.admin_token;
-  if (!domain) return { ok: false, detail: "Store domain mancante" };
-  if (!token) return { ok: false, detail: "Admin token mancante" };
 
-  const res = await fetch(`https://${domain}/admin/api/2025-01/graphql.json`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Shopify-Access-Token": token,
-    },
-    body: JSON.stringify({ query: "{ shop { name } ordersCount { count } }" }),
-  });
-  if (res.status === 401 || res.status === 403) {
-    return { ok: false, detail: `Token rifiutato (HTTP ${res.status})` };
+  // 1. store domain
+  if (!domain) return { ok: false, detail: "Store domain mancante." };
+  if (!domain.endsWith(".myshopify.com")) {
+    return {
+      ok: false,
+      detail:
+        "Store domain errato: usa il dominio .myshopify.com (non il dominio pubblico del negozio).",
+    };
   }
-  if (!res.ok) return { ok: false, detail: `HTTP ${res.status}` };
+
+  // 2. credenziali/token
+  if (!token) {
+    if (mode === "oauth") {
+      return {
+        ok: false,
+        detail:
+          "Credenziali salvate, ma app non ancora autorizzata. Premi «Connetti Shopify» per completare l'accesso.",
+      };
+    }
+    return { ok: false, detail: "Admin API token mancante." };
+  }
+
+  // 3. chiamata Admin API + scope
+  let res: Response;
+  try {
+    res = await fetch(`https://${domain}/admin/api/2025-01/graphql.json`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Shopify-Access-Token": token,
+      },
+      body: JSON.stringify({
+        query:
+          "{ shop { name } currentAppInstallation { accessScopes { handle } } }",
+      }),
+    });
+  } catch {
+    return { ok: false, detail: "Shopify API non raggiungibile (errore di rete)." };
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    return {
+      ok: false,
+      detail:
+        mode === "oauth"
+          ? "Token rifiutato: riautorizza l'app con «Connetti Shopify»."
+          : "Token rifiutato: credenziali non valide.",
+    };
+  }
+  if (res.status === 404) {
+    return { ok: false, detail: "Store domain errato: negozio non trovato." };
+  }
+  if (!res.ok) {
+    return { ok: false, detail: `Shopify ha risposto HTTP ${res.status}.` };
+  }
+
   const json = await res.json();
   if (json.errors) {
-    return { ok: false, detail: `GraphQL: ${JSON.stringify(json.errors).slice(0, 140)}` };
+    return {
+      ok: false,
+      detail: `Errore Shopify: ${JSON.stringify(json.errors).slice(0, 140)}`,
+    };
   }
+
   const name = json.data?.shop?.name ?? "?";
-  return { ok: true, detail: `Connesso a "${name}"` };
+  const scopes: string[] = (
+    json.data?.currentAppInstallation?.accessScopes ?? []
+  ).map((s: { handle: string }) => s.handle);
+  const missing = SHOPIFY_SCOPES.filter((s) => !scopes.includes(s));
+  if (missing.length) {
+    return {
+      ok: false,
+      detail: `Scope mancanti: servono ${SHOPIFY_SCOPES.join(", ")} per il backfill ordini (mancano: ${missing.join(", ")}).`,
+    };
+  }
+
+  return { ok: true, detail: `Connessione attiva — negozio "${name}", scope ok.` };
 }
 
 async function verifyMeta(): Promise<VerifyResult> {
@@ -114,7 +190,9 @@ async function verifyMeta(): Promise<VerifyResult> {
   const target = account
     ? `https://graph.facebook.com/v21.0/${account}?fields=name,account_status,currency`
     : `https://graph.facebook.com/v21.0/me?fields=name`;
-  const res = await fetch(`${target}${target.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`);
+  const res = await fetch(
+    `${target}${target.includes("?") ? "&" : "?"}access_token=${encodeURIComponent(token)}`
+  );
   const json = await res.json();
   if (json.error) {
     return { ok: false, detail: `Meta: ${json.error.message?.slice(0, 140) ?? "errore"}` };
@@ -137,8 +215,6 @@ async function verifyWidrop(): Promise<VerifyResult> {
       detail: "Key salvata, ma manca il Base URL per testare la connessione",
     };
   }
-  // Tentativo generico: GET base con Authorization. WiDrop è a webhook, quindi
-  // qui verifichiamo solo che l'endpoint risponda con la key (non 401/403).
   const res = await fetch(base, {
     headers: { Authorization: `Bearer ${key}`, "X-Api-Key": key },
   });

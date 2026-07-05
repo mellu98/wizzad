@@ -1,7 +1,19 @@
 import Sidebar from "@/components/Sidebar";
 import IntegrationCard from "@/components/IntegrationCard";
+import ShopifyCard from "@/components/ShopifyCard";
 import { getServerSupabase } from "@/lib/supabase";
-import { CONNECTORS, getSettings, toSafe } from "@/lib/integrations";
+import { CONNECTORS, getSettings, toSafe, toShopifySafe } from "@/lib/integrations";
+
+const OAUTH_MSG: Record<string, string> = {
+  oauth_ok: "App autorizzata via OAuth. Premi «Verifica connessione».",
+  missing_config: "✕ Prima salva Store domain e Client ID.",
+  oauth_state_mismatch: "✕ Sessione OAuth scaduta, riprova.",
+  oauth_hmac_invalid: "✕ Firma OAuth non valida.",
+  oauth_exchange_failed: "✕ Scambio del token fallito: controlla Client ID/Secret.",
+  oauth_no_token: "✕ Shopify non ha restituito un token.",
+  oauth_unreachable: "✕ Shopify non raggiungibile durante l'OAuth.",
+  oauth_bad_request: "✕ Callback OAuth incompleto.",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +80,14 @@ async function getMonitoring() {
   };
 }
 
-export default async function Integrazioni() {
+export default async function Integrazioni({
+  searchParams,
+}: {
+  searchParams: Promise<{ shopify?: string }>;
+}) {
+  const sp = await searchParams;
+  const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
+
   let settings: Awaited<ReturnType<typeof getSettings>> = {};
   let mon: Awaited<ReturnType<typeof getMonitoring>> | null = null;
   let error: string | null = null;
@@ -140,6 +159,26 @@ export default async function Integrazioni() {
         ) : (
           <div className="int-grid">
             {CONNECTORS.map((def) => {
+              if (def.id === "shopify") {
+                const sh = toShopifySafe(settings.shopify);
+                return (
+                  <ShopifyCard
+                    key="shopify"
+                    accent={def.accent}
+                    monitor={monitorFor("shopify")}
+                    mode={sh.mode}
+                    domain={sh.domain}
+                    clientId={sh.clientId}
+                    adminTokenMasked={sh.adminTokenMasked}
+                    clientSecretMasked={sh.clientSecretMasked}
+                    hasToken={sh.hasToken}
+                    lastCheckAt={sh.lastCheckAt}
+                    lastCheckOk={sh.lastCheckOk}
+                    lastCheckDetail={sh.lastCheckDetail}
+                    oauthNotice={oauthNotice}
+                  />
+                );
+              }
               const safe = toSafe(def, settings[def.id]);
               return (
                 <IntegrationCard
