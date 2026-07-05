@@ -17,7 +17,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Vendite",
     items: [
-      { label: "Ordini", ic: "🛒", soon: true },
+      { label: "Ordini", ic: "🛒", href: "/ordini" },
       { label: "Prodotti", ic: "◫", soon: true },
     ],
   },
