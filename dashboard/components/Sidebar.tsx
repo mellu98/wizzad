@@ -24,7 +24,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Analisi",
     items: [
-      { label: "Analytics", ic: "◵", soon: true, badge: "Beta" },
+      { label: "Analisi", ic: "◵", href: "/analisi" },
       { label: "Giacenze", ic: "⧗", soon: true },
     ],
   },

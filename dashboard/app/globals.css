@@ -1110,3 +1110,48 @@ a.btn {
   display: inline-flex;
   align-items: center;
 }
+
+/* navigazione mese (Analisi) */
+.month-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.month-nav .month-label {
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: capitalize;
+  min-width: 130px;
+  text-align: center;
+}
+
+/* form inserimento costi */
+.cost-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.cost-form-row {
+  display: flex;
+  gap: 8px;
+}
+.cost-form input {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 8px 11px;
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+.cost-form input:focus {
+  border-color: var(--accent);
+}
+.cost-form-row input {
+  flex: 1;
+  min-width: 0;
+}
