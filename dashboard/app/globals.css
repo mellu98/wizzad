@@ -1103,6 +1103,41 @@ td.num-bad {
   outline: none;
 }
 
+/* ---- backfill storico (Meta) ---- */
+.backfill-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.backfill-box .bf-label {
+  font-size: 11px;
+  color: var(--ink-muted);
+  margin-bottom: 8px;
+}
+.backfill-box .bf-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.backfill-box .bf-sep {
+  color: var(--ink-muted);
+  font-size: 13px;
+}
+.backfill-box input[type="date"] {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 10px;
+  color: var(--ink);
+  font-size: 12.5px;
+  outline: none;
+  color-scheme: dark light;
+}
+.backfill-box input[type="date"]:focus {
+  border-color: var(--int-accent, var(--accent));
+}
+
 /* ---- filtri ordini ---- */
 .filters {
   display: flex;

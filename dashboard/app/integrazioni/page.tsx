@@ -34,7 +34,7 @@ async function getMonitoring() {
   const since30 = new Date();
   since30.setDate(since30.getDate() - 30);
 
-  const [ordersAll, orders7, lastOrder, ads, lastAds, cod, brands, rules] =
+  const [ordersAll, orders7, lastOrder, ads, lastAds, cod, brands, rules, pnl30] =
     await Promise.all([
       supabase.from("orders").select("*", { count: "exact", head: true }),
       supabase
@@ -58,9 +58,16 @@ async function getMonitoring() {
       supabase.from("orders").select("cod_status").eq("channel", "cod"),
       supabase.from("brands").select("*", { count: "exact", head: true }),
       supabase.from("integration_settings").select("connector", { count: "exact", head: true }),
+      supabase
+        .from("v_daily_pnl")
+        .select("revenue, ad_spend")
+        .gte("date", since30.toISOString().slice(0, 10)),
     ]);
 
   const adSum = (ads.data ?? []).reduce((a, r) => a + Number(r.spend), 0);
+  const rev30 = (pnl30.data ?? []).reduce((a, r) => a + Number(r.revenue ?? 0), 0);
+  const adSpend30 = (pnl30.data ?? []).reduce((a, r) => a + Number(r.ad_spend ?? 0), 0);
+  const roas30 = adSpend30 > 0 ? rev30 / adSpend30 : null;
   const codRows = cod.data ?? [];
   const count = (st: string) => codRows.filter((r) => r.cod_status === st).length;
 
@@ -71,6 +78,7 @@ async function getMonitoring() {
     adSum,
     adRows: (ads.data ?? []).length,
     lastAds: lastAds.data?.[0]?.date ?? null,
+    roas30,
     codPending: count("pending"),
     codDelivered: count("delivered"),
     codGiacenza: count("giacenza"),
@@ -110,6 +118,7 @@ export default async function Integrazioni({
     if (id === "meta")
       return [
         { k: "Spesa 30gg", v: eur.format(mon.adSum) },
+        { k: "ROAS 30gg", v: mon.roas30 != null ? `${mon.roas30.toFixed(2)}×` : "—" },
         { k: "Giorni con dati", v: String(mon.adRows) },
         { k: "Ultimo giorno", v: dayShort(mon.lastAds) },
       ];
@@ -213,6 +222,7 @@ export default async function Integrazioni({
                   lastCheckOk={safe.lastCheckOk}
                   lastCheckDetail={safe.lastCheckDetail}
                   webhookUrl={webhookUrl}
+                  backfill={def.id === "meta"}
                 />
               );
             })}
