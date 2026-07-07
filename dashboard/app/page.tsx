@@ -3,6 +3,7 @@ import DailyChart from "@/components/DailyChart";
 import OrdersChart from "@/components/OrdersChart";
 import Sparkline from "@/components/Sparkline";
 import Sidebar from "@/components/Sidebar";
+import SyncButton from "@/components/SyncButton";
 
 export const dynamic = "force-dynamic";
 
@@ -220,6 +221,7 @@ export default async function Home() {
             <span className="update-chip">
               <span className="dot" /> Dati aggiornati in tempo reale
             </span>
+            <SyncButton />
             <span className="date-chip">{todayLabel}</span>
           </div>
         </div>

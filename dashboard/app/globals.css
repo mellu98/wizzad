@@ -259,6 +259,69 @@ body::before {
   padding: 7px 14px;
 }
 
+/* ---------- pulsante Sincronizza ---------- */
+.sync-wrap {
+  position: relative;
+}
+.sync-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, var(--series-1, #6366f1), var(--series-2, #db2777));
+  border: none;
+  border-radius: 11px;
+  padding: 8px 15px;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.05s ease;
+}
+.sync-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.sync-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.sync-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+.sync-ico {
+  display: inline-block;
+  font-size: 15px;
+  line-height: 1;
+}
+.sync-ico.spin {
+  animation: sync-spin 0.9s linear infinite;
+}
+@keyframes sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sync-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 20;
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px 13px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.sync-pop.ok {
+  border-color: color-mix(in srgb, var(--good) 45%, var(--border));
+}
+.sync-pop.ko {
+  border-color: color-mix(in srgb, var(--bad) 45%, var(--border));
+}
+
 /* ---------- ticker strip ---------- */
 
 .ticker {
