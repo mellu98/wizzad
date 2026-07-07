@@ -1,6 +1,6 @@
 import { getServerSupabase } from "@/lib/supabase";
-import DailyChart from "@/components/DailyChart";
-import OrdersChart from "@/components/OrdersChart";
+import ShipmentChart from "@/components/ShipmentChart";
+import ProjectionChart from "@/components/ProjectionChart";
 import Sparkline from "@/components/Sparkline";
 import Sidebar from "@/components/Sidebar";
 import SyncButton from "@/components/SyncButton";
@@ -134,8 +134,22 @@ export default async function Home({
   const prevFromIso = prevFrom.toISOString().slice(0, 10);
   const prevToIso = prevTo.toISOString().slice(0, 10);
 
+  type StatusRow = {
+    date: string;
+    val_delivered: number; val_shipped: number; val_pending: number;
+    val_giacenza: number; val_returned: number; val_cancelled: number;
+  };
+
+  // confini del mese corrente (per la proiezione a fine mese)
+  const monthEndDate = new Date(monthStart + "T00:00:00");
+  monthEndDate.setMonth(monthEndDate.getMonth() + 1);
+  monthEndDate.setDate(0);
+  const monthEndIso = monthEndDate.toISOString().slice(0, 10);
+
   let monthly: MonthlyRow[] = [];
   let daily: DailyRow[] = [];
+  let statusData: StatusRow[] = [];
+  const monthInc: Record<string, number> = {};
   let incassatoReale = 0;
   let incassatoPendingPrev = 0;
   let loadError: string | null = null;
@@ -147,7 +161,7 @@ export default async function Home({
     recent.setDate(recent.getDate() - 60);
     const lower = [prevFromIso, recent.toISOString().slice(0, 10)].sort()[0];
 
-    const [monthlyRes, dailyRes, incRes] = await Promise.all([
+    const [monthlyRes, dailyRes, incRes, statusRes, monthIncRes] = await Promise.all([
       supabase
         .from("v_monthly_pnl")
         .select("*")
@@ -163,16 +177,32 @@ export default async function Home({
         .eq("brand", "onyx")
         .gte("date", periodFrom)
         .lte("date", periodTo),
+      supabase
+        .from("v_daily_cod_status_value")
+        .select("*")
+        .eq("brand", "onyx")
+        .gte("date", periodFrom)
+        .lte("date", periodTo)
+        .order("date", { ascending: true }),
+      supabase
+        .from("v_daily_incassato")
+        .select("date, incassato_reale, previsto_pending")
+        .eq("brand", "onyx")
+        .gte("date", monthStart)
+        .lte("date", monthEndIso),
     ]);
 
     if (monthlyRes.error) throw monthlyRes.error;
     if (dailyRes.error) throw dailyRes.error;
     monthly = (monthlyRes.data as MonthlyRow[]) ?? [];
     daily = (dailyRes.data as DailyRow[]) ?? [];
+    statusData = (statusRes.data as StatusRow[]) ?? [];
     for (const row of (incRes.data as { incassato_reale: number; previsto_pending: number }[]) ?? []) {
       incassatoReale += n(row.incassato_reale);
       incassatoPendingPrev += n(row.previsto_pending);
     }
+    for (const row of (monthIncRes.data as { date: string; incassato_reale: number; previsto_pending: number }[]) ?? [])
+      monthInc[row.date] = n(row.incassato_reale) + n(row.previsto_pending);
   } catch (e) {
     loadError = e instanceof Error ? e.message : String(e);
   }
@@ -219,17 +249,49 @@ export default async function Home({
   const last = daily[daily.length - 1];
   const spark = (f: (d: DailyRow) => number) => periodDaily.slice(-14).map(f);
 
-  const chartDaily = periodDaily.slice(-60);
-  const lineData = chartDaily.map((d) => ({
-    date: d.date,
-    revenue: n(d.revenue),
-    net: n(d.net_profit),
+  // grafico sinistra: valore € per stato spedizione, per giorno del periodo
+  const shipmentData = statusData.slice(-60).map((s) => ({
+    date: s.date,
+    delivered: n(s.val_delivered),
+    shipped: n(s.val_shipped),
+    pending: n(s.val_pending),
+    giacenza: n(s.val_giacenza),
+    returned: n(s.val_returned),
+    cancelled: n(s.val_cancelled),
   }));
-  const barData = chartDaily.map((d) => ({
-    date: d.date,
-    card: n(d.orders_card),
-    cod: n(d.orders_cod),
-  }));
+
+  // grafico destra: proiezione del mese CORRENTE (ricavi=incassato previsto,
+  // costi totali, netto cumulati) con stima dei giorni restanti a media
+  const daysInMonth = monthEndDate.getDate();
+  const todayDay = Number(today.slice(8, 10));
+  const ymCur = monthStart.slice(0, 7);
+  const monthCost: Record<string, number> = {};
+  for (const d of daily)
+    if (d.date >= monthStart && d.date <= monthEndIso)
+      monthCost[d.date] =
+        n(d.ad_spend) + n(d.shipping) + n(d.giacenze_cost) + n(d.fees) + n(d.manual_costs);
+
+  const projPoints: { label: string; revenue: number; cost: number; net: number }[] = [];
+  let revCum = 0;
+  let costCum = 0;
+  for (let day = 1; day <= todayDay; day++) {
+    const ds = `${ymCur}-${String(day).padStart(2, "0")}`;
+    revCum += monthInc[ds] ?? 0;
+    costCum += monthCost[ds] ?? 0;
+    projPoints.push({ label: String(day), revenue: revCum, cost: costCum, net: revCum - costCum });
+  }
+  const avgRev = todayDay > 0 ? revCum / todayDay : 0;
+  const avgCost = todayDay > 0 ? costCum / todayDay : 0;
+  for (let day = todayDay + 1; day <= daysInMonth; day++) {
+    revCum += avgRev;
+    costCum += avgCost;
+    projPoints.push({ label: String(day), revenue: revCum, cost: costCum, net: revCum - costCum });
+  }
+  const projTodayIndex = Math.max(0, todayDay - 1);
+  const projMonthEndNet = projPoints.length ? projPoints[projPoints.length - 1].net : 0;
+  let breakevenIndex: number | null = null;
+  for (let i = 0; i < projPoints.length; i++)
+    if (projPoints[i].net >= 0) { breakevenIndex = i; break; }
 
   const dailyDesc = [...daily].reverse();
   const hasData = monthly.length > 0 || daily.length > 0;
@@ -416,36 +478,33 @@ export default async function Home({
               <div className="grid-2">
                 <div className="panel">
                   <div className="panel-head">
-                    <h3>Ordini per giorno</h3>
+                    <h3>Valore pacchi per stato · {periodLabel}</h3>
                     <div className="legend">
-                      <span className="item">
-                        <span className="dot" style={{ background: "var(--series-1)" }} />
-                        COD
-                      </span>
-                      <span className="item">
-                        <span className="dot" style={{ background: "var(--series-2)" }} />
-                        Carta
-                      </span>
+                      <span className="item"><span className="dot" style={{ background: "var(--good)" }} />Consegnato</span>
+                      <span className="item"><span className="dot" style={{ background: "#38bdf8" }} />Spedizione</span>
+                      <span className="item"><span className="dot" style={{ background: "#7c8aa5" }} />Attesa</span>
+                      <span className="item"><span className="dot" style={{ background: "#ffb454" }} />Giacenza</span>
+                      <span className="item"><span className="dot" style={{ background: "var(--bad)" }} />Annullato</span>
                     </div>
                   </div>
-                  <OrdersChart data={barData} />
+                  <ShipmentChart data={shipmentData} />
                 </div>
 
                 <div className="panel">
                   <div className="panel-head">
-                    <h3>Andamento · {periodLabel}</h3>
+                    <h3>Proiezione mese · {monthLabel(monthStart)}</h3>
                     <div className="legend">
-                      <span className="item">
-                        <span className="dot" style={{ background: "var(--series-1)" }} />
-                        Fatturato
-                      </span>
-                      <span className="item">
-                        <span className="dot" style={{ background: "var(--series-2)" }} />
-                        Netto
-                      </span>
+                      <span className="item"><span className="dot" style={{ background: "var(--good)" }} />Ricavi</span>
+                      <span className="item"><span className="dot" style={{ background: "#fb7185" }} />Costi</span>
+                      <span className="item"><span className="dot" style={{ background: "var(--series-1)" }} />Netto</span>
                     </div>
                   </div>
-                  <DailyChart data={lineData} />
+                  <ProjectionChart
+                    data={projPoints}
+                    todayIndex={projTodayIndex}
+                    breakevenIndex={breakevenIndex}
+                    monthEndNet={projMonthEndNet}
+                  />
                 </div>
               </div>
             </section>

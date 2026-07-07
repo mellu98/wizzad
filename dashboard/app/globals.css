@@ -335,6 +335,28 @@ body::before {
   color: var(--ink-muted);
 }
 
+/* ---------- etichetta proiezione fine mese ---------- */
+.proj-endnet {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  font-size: 12px;
+  color: var(--ink-secondary);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 5px 11px;
+}
+.proj-endnet b {
+  font-size: 13.5px;
+}
+.proj-endnet.pos b {
+  color: var(--good);
+}
+.proj-endnet.neg b {
+  color: var(--bad);
+}
+
 /* ---------- pulsante Sincronizza ---------- */
 .sync-wrap {
   position: relative;
