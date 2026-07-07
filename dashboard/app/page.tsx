@@ -136,6 +136,8 @@ export default async function Home({
 
   let monthly: MonthlyRow[] = [];
   let daily: DailyRow[] = [];
+  let incassatoReale = 0;
+  let incassatoPendingPrev = 0;
   let loadError: string | null = null;
 
   try {
@@ -145,7 +147,7 @@ export default async function Home({
     recent.setDate(recent.getDate() - 60);
     const lower = [prevFromIso, recent.toISOString().slice(0, 10)].sort()[0];
 
-    const [monthlyRes, dailyRes] = await Promise.all([
+    const [monthlyRes, dailyRes, incRes] = await Promise.all([
       supabase
         .from("v_monthly_pnl")
         .select("*")
@@ -155,12 +157,22 @@ export default async function Home({
         .select("*")
         .gte("date", lower)
         .order("date", { ascending: true }),
+      supabase
+        .from("v_daily_incassato")
+        .select("date, incassato_reale, previsto_pending")
+        .eq("brand", "onyx")
+        .gte("date", periodFrom)
+        .lte("date", periodTo),
     ]);
 
     if (monthlyRes.error) throw monthlyRes.error;
     if (dailyRes.error) throw dailyRes.error;
     monthly = (monthlyRes.data as MonthlyRow[]) ?? [];
     daily = (dailyRes.data as DailyRow[]) ?? [];
+    for (const row of (incRes.data as { incassato_reale: number; previsto_pending: number }[]) ?? []) {
+      incassatoReale += n(row.incassato_reale);
+      incassatoPendingPrev += n(row.previsto_pending);
+    }
   } catch (e) {
     loadError = e instanceof Error ? e.message : String(e);
   }
@@ -176,9 +188,19 @@ export default async function Home({
   const period = {
     revenue: sumP((d) => n(d.revenue)),
     ad_spend: sumP((d) => n(d.ad_spend)),
+    shipping: sumP((d) => n(d.shipping)),
     giacenze_cost: sumP((d) => n(d.giacenze_cost)),
+    fees: sumP((d) => n(d.fees)),
+    manual_costs: sumP((d) => n(d.manual_costs)),
     net_profit: sumP((d) => n(d.net_profit)),
   };
+  // costi operativi (ESCLUSA la spesa ads, che ha una card dedicata) e
+  // sottoinsieme "logistica" (spedizioni + giacenze)
+  const costiOperativi =
+    period.shipping + period.giacenze_cost + period.fees + period.manual_costs;
+  const costiLogistica = period.shipping + period.giacenze_cost;
+  // incassato previsto = incassato reale (carta + COD consegnato) + stima sui COD in attesa
+  const incassatoPrevisto = incassatoReale + incassatoPendingPrev;
 
   const ordersThisMonth = sumP((d) => n(d.orders_card) + n(d.orders_cod));
   const giacenzeThisMonth = sumP((d) => n(d.cod_giacenze));
@@ -265,6 +287,23 @@ export default async function Home({
           </section>
         ) : (
           <>
+            <div className="incassato-band">
+              <div className="ib-main">
+                <span className="ib-label">Incassato previsto · {periodLabel}</span>
+                <span className="ib-value">{fmt(incassatoPrevisto)}</span>
+              </div>
+              <div className="ib-break">
+                <span className="ib-chip">
+                  <b>{fmt(incassatoReale)}</b> già incassato
+                </span>
+                <span className="ib-plus">+</span>
+                <span className="ib-chip num-pred">
+                  <b>{fmt(incassatoPendingPrev)}</b> stima COD in attesa
+                </span>
+                <span className="ib-note">proiezione al tasso di incasso storico</span>
+              </div>
+            </div>
+
             <div className="ticker">
               <div className="cell">
                 <span className="k">Netto periodo</span>
@@ -336,12 +375,15 @@ export default async function Home({
 
                 <div className="kpi" style={{ "--kpi-accent": "var(--series-2)" } as React.CSSProperties}>
                   <div className="head">
-                    <span className="label">Giacenze</span>
-                    <span className="trend flat">{fmt(period.giacenze_cost)}</span>
+                    <span className="label">Costi</span>
+                    <Trend value={pct(costiOperativi, prevOk ? sumPrev((d) => n(d.shipping) + n(d.giacenze_cost) + n(d.fees) + n(d.manual_costs)) : null)} />
                   </div>
-                  <div className="value">{giacenzeThisMonth}</div>
-                  <div className="detail">ordini COD in giacenza</div>
-                  <Sparkline id="gia" color="var(--series-2)" data={spark((d) => n(d.cod_giacenze))} />
+                  <div className="value">{fmt(costiOperativi)}</div>
+                  <div className="cost-split">
+                    <span>Logistica <b>{fmt(costiLogistica)}</b></span>
+                    <span className="cs-sub">spedizioni {fmt(period.shipping)} · giacenze {fmt(period.giacenze_cost)}</span>
+                    <span>Fee {fmt(period.fees)} · Fissi/varie {fmt(period.manual_costs)}</span>
+                  </div>
                 </div>
 
                 <div className="kpi" style={{ "--kpi-accent": n(period.net_profit) >= 0 ? "var(--good)" : "var(--bad)" } as React.CSSProperties}>

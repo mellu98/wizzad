@@ -97,8 +97,10 @@ export default async function Analisi({
   }[] = [];
   let error: string | null = null;
 
+  const incassato: Record<string, { reale: number; previsto: number }> = {};
+
   try {
-    const [d, r, m] = await Promise.all([
+    const [d, r, m, inc] = await Promise.all([
       supabase
         .from("v_daily_pnl")
         .select("*")
@@ -116,14 +118,27 @@ export default async function Analisi({
         .gte("date", start)
         .lt("date", end)
         .order("date", { ascending: true }),
+      supabase
+        .from("v_daily_incassato")
+        .select("date, incassato_reale, previsto_pending")
+        .eq("brand", "onyx")
+        .gte("date", start)
+        .lt("date", end),
     ]);
     if (d.error) throw d.error;
     daily = (d.data as DailyRow[]) ?? [];
     recurring = (r.data as typeof recurring) ?? [];
     manual = (m.data as typeof manual) ?? [];
+    for (const row of (inc.data as { date: string; incassato_reale: number; previsto_pending: number }[]) ?? [])
+      incassato[row.date] = { reale: n(row.incassato_reale), previsto: n(row.previsto_pending) };
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
+
+  const incTot = Object.values(incassato).reduce(
+    (a, v) => ({ reale: a.reale + v.reale, previsto: a.previsto + v.previsto }),
+    { reale: 0, previsto: 0 }
+  );
 
   const tot = daily.reduce(
     (a, r) => ({
@@ -213,6 +228,7 @@ export default async function Analisi({
                       <th>Annull.</th>
                       <th>Giac.</th>
                       <th>Fatturato</th>
+                      <th>Incassato</th>
                       <th>Ads</th>
                       <th>Shipping</th>
                       <th>Giacenze €</th>
@@ -223,28 +239,36 @@ export default async function Analisi({
                   </thead>
                   <tbody>
                     {daily.length === 0 ? (
-                      <tr><td colSpan={12} style={{ textAlign: "center", color: "var(--ink-muted)" }}>Nessun dato in questo periodo.</td></tr>
+                      <tr><td colSpan={13} style={{ textAlign: "center", color: "var(--ink-muted)" }}>Nessun dato in questo periodo.</td></tr>
                     ) : (
-                      daily.map((r) => (
-                        <tr key={r.date}>
-                          <td>
-                            <Link href={`/analisi/${r.date}`} className="day-link">
-                              {weekday(r.date)} {r.date.slice(8, 10)} ›
-                            </Link>
-                          </td>
-                          <td>{n(r.orders_card)}</td>
-                          <td>{n(r.orders_cod)}</td>
-                          <td>{n(r.cod_cancelled)}</td>
-                          <td>{n(r.cod_giacenze)}</td>
-                          <td>{fmt(r.revenue)}</td>
-                          <td>{fmt(r.ad_spend)}</td>
-                          <td>{fmt(r.shipping)}</td>
-                          <td>{fmt(r.giacenze_cost)}</td>
-                          <td>{fmt(r.fees)}</td>
-                          <td>{fmt(r.manual_costs)}</td>
-                          <td className={n(r.net_profit) >= 0 ? "num-good" : "num-bad"}>{fmt(r.net_profit)}</td>
-                        </tr>
-                      ))
+                      daily.map((r) => {
+                        const inc = incassato[r.date] ?? { reale: 0, previsto: 0 };
+                        const incVal = inc.reale + inc.previsto;
+                        const pred = inc.previsto > 0;
+                        return (
+                          <tr key={r.date}>
+                            <td>
+                              <Link href={`/analisi/${r.date}`} className="day-link">
+                                {weekday(r.date)} {r.date.slice(8, 10)} ›
+                              </Link>
+                            </td>
+                            <td>{n(r.orders_card)}</td>
+                            <td>{n(r.orders_cod)}</td>
+                            <td>{n(r.cod_cancelled)}</td>
+                            <td>{n(r.cod_giacenze)}</td>
+                            <td>{fmt(r.revenue)}</td>
+                            <td className={pred ? "num-pred" : ""} title={pred ? `Include ${fmt(inc.previsto)} previsti dai COD in attesa (stima)` : undefined}>
+                              {pred ? "~" : ""}{fmt(incVal)}
+                            </td>
+                            <td>{fmt(r.ad_spend)}</td>
+                            <td>{fmt(r.shipping)}</td>
+                            <td>{fmt(r.giacenze_cost)}</td>
+                            <td>{fmt(r.fees)}</td>
+                            <td>{fmt(r.manual_costs)}</td>
+                            <td className={n(r.net_profit) >= 0 ? "num-good" : "num-bad"}>{fmt(r.net_profit)}</td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                   {daily.length > 0 && (
@@ -256,6 +280,9 @@ export default async function Analisi({
                         <td>{tot.cod_cancelled}</td>
                         <td>{tot.cod_giacenze}</td>
                         <td>{fmt(tot.revenue)}</td>
+                        <td className={incTot.previsto > 0 ? "num-pred" : ""}>
+                          {incTot.previsto > 0 ? "~" : ""}{fmt(incTot.reale + incTot.previsto)}
+                        </td>
                         <td>{fmt(tot.ad_spend)}</td>
                         <td>{fmt(tot.shipping)}</td>
                         <td>{fmt(tot.giacenze_cost)}</td>
@@ -268,9 +295,11 @@ export default async function Analisi({
                 </table>
               </div>
               <p className="sim-note" style={{ marginTop: 10 }}>
-                Nota: il fatturato COD entra solo quando l&apos;ordine è
-                <b> consegnato</b>. Finché gli esiti WiDrop non sono collegati, i
-                210 COD sono in attesa e non contano come ricavo.
+                <b>Fatturato</b> = solo carta + COD consegnato (ricavo certo).
+                <b> Incassato</b> = fatturato + stima sui COD ancora in attesa da
+                oltre 3 giorni, calcolata col tasso di incasso storico degli
+                ultimi 100 ordini. I valori in <span className="num-pred">giallo (~)</span>{" "}
+                sono stime predittive, non incassi certi.
               </p>
             </section>
 
