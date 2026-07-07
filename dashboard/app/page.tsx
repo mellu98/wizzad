@@ -289,9 +289,15 @@ export default async function Home({
   }
   const projTodayIndex = Math.max(0, todayDay - 1);
   const projMonthEndNet = projPoints.length ? projPoints[projPoints.length - 1].net : 0;
+  // breakeven = giorno in cui il netto cumulato RISALE sopra lo zero dopo
+  // essere stato negativo (i costi anticipati vengono recuperati). Se il netto
+  // non va mai in negativo, non c'è un breakeven da segnare.
   let breakevenIndex: number | null = null;
-  for (let i = 0; i < projPoints.length; i++)
-    if (projPoints[i].net >= 0) { breakevenIndex = i; break; }
+  let seenNeg = false;
+  for (let i = 0; i < projPoints.length; i++) {
+    if (projPoints[i].net < 0) seenNeg = true;
+    else if (seenNeg) { breakevenIndex = i; break; }
+  }
 
   const dailyDesc = [...daily].reverse();
   const hasData = monthly.length > 0 || daily.length > 0;
@@ -478,33 +484,38 @@ export default async function Home({
               <div className="grid-2">
                 <div className="panel">
                   <div className="panel-head">
-                    <h3>Valore pacchi per stato · {periodLabel}</h3>
-                    <div className="legend">
-                      <span className="item"><span className="dot" style={{ background: "var(--good)" }} />Consegnato</span>
-                      <span className="item"><span className="dot" style={{ background: "#38bdf8" }} />Spedizione</span>
-                      <span className="item"><span className="dot" style={{ background: "#7c8aa5" }} />Attesa</span>
-                      <span className="item"><span className="dot" style={{ background: "#ffb454" }} />Giacenza</span>
-                      <span className="item"><span className="dot" style={{ background: "var(--bad)" }} />Annullato</span>
-                    </div>
+                    <h3>Valore pacchi per stato</h3>
+                    <span className="panel-sub">{periodLabel}</span>
                   </div>
                   <ShipmentChart data={shipmentData} />
+                  <div className="chart-legend">
+                    <span className="item"><span className="dot" style={{ background: "var(--good)" }} />Consegnato</span>
+                    <span className="item"><span className="dot" style={{ background: "#38bdf8" }} />Spedizione</span>
+                    <span className="item"><span className="dot" style={{ background: "#7c8aa5" }} />Attesa</span>
+                    <span className="item"><span className="dot" style={{ background: "#ffb454" }} />Giacenza</span>
+                    <span className="item"><span className="dot" style={{ background: "#fb923c" }} />Reso</span>
+                    <span className="item"><span className="dot" style={{ background: "var(--bad)" }} />Annullato</span>
+                  </div>
                 </div>
 
                 <div className="panel">
                   <div className="panel-head">
                     <h3>Proiezione mese · {monthLabel(monthStart)}</h3>
-                    <div className="legend">
-                      <span className="item"><span className="dot" style={{ background: "var(--good)" }} />Ricavi</span>
-                      <span className="item"><span className="dot" style={{ background: "#fb7185" }} />Costi</span>
-                      <span className="item"><span className="dot" style={{ background: "var(--series-1)" }} />Netto</span>
-                    </div>
+                    <span className={`panel-sub ${projMonthEndNet >= 0 ? "pos" : "neg"}`}>
+                      fine mese stimato <b>{fmt(projMonthEndNet)}</b>
+                    </span>
                   </div>
                   <ProjectionChart
                     data={projPoints}
                     todayIndex={projTodayIndex}
                     breakevenIndex={breakevenIndex}
-                    monthEndNet={projMonthEndNet}
                   />
+                  <div className="chart-legend">
+                    <span className="item"><span className="dot" style={{ background: "var(--good)" }} />Ricavi</span>
+                    <span className="item"><span className="dot" style={{ background: "#fb7185" }} />Costi</span>
+                    <span className="item"><span className="dot" style={{ background: "var(--series-1)" }} />Netto</span>
+                    <span className="item"><span className="be-line" />Breakeven</span>
+                  </div>
                 </div>
               </div>
             </section>

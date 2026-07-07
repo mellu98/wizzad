@@ -32,12 +32,10 @@ export default function ProjectionChart({
   data,
   todayIndex,
   breakevenIndex,
-  monthEndNet,
 }: {
   data: ProjPoint[];
   todayIndex: number;
   breakevenIndex: number | null;
-  monthEndNet: number;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -112,14 +110,30 @@ export default function ProjectionChart({
         )}
 
         {/* marker oggi */}
-        <line x1={x(ti)} x2={x(ti)} y1={P.t} y2={H - P.b} stroke="var(--ink-secondary)" strokeWidth={1} opacity={0.5} />
-        <text x={x(ti)} y={P.t - 4} textAnchor="middle" fontSize={10} fill="var(--ink-secondary)">oggi</text>
+        <line x1={x(ti)} x2={x(ti)} y1={P.t + 2} y2={H - P.b} stroke="var(--ink-secondary)" strokeWidth={1} opacity={0.5} />
+        <text
+          x={Math.min(x(ti), W - P.r - 2)}
+          y={H - P.b + 14}
+          textAnchor="middle"
+          fontSize={10}
+          fill="var(--ink-secondary)"
+        >
+          oggi
+        </text>
 
         {/* breakeven */}
         {breakevenIndex !== null && breakevenIndex >= 0 && breakevenIndex < data.length && (
           <g>
-            <line x1={x(breakevenIndex)} x2={x(breakevenIndex)} y1={P.t} y2={H - P.b} stroke="#ffb454" strokeWidth={1.2} strokeDasharray="4 3" />
-            <text x={x(breakevenIndex)} y={P.t + 10} textAnchor="middle" fontSize={10} fill="#ffb454">breakeven</text>
+            <line x1={x(breakevenIndex)} x2={x(breakevenIndex)} y1={P.t + 2} y2={H - P.b} stroke="#ffb454" strokeWidth={1.2} strokeDasharray="4 3" />
+            <text
+              x={x(breakevenIndex)}
+              y={P.t - 3}
+              textAnchor={breakevenIndex < 2 ? "start" : breakevenIndex > data.length - 3 ? "end" : "middle"}
+              fontSize={10}
+              fill="#ffb454"
+            >
+              breakeven
+            </text>
           </g>
         )}
 
@@ -136,11 +150,6 @@ export default function ProjectionChart({
           <line x1={hx} x2={hx} y1={P.t} y2={H - P.b} stroke="var(--ink-muted)" strokeWidth={1} strokeDasharray="4 4" />
         )}
       </svg>
-
-      {/* etichetta proiezione fine mese */}
-      <div className={`proj-endnet ${monthEndNet >= 0 ? "pos" : "neg"}`}>
-        Fine mese stimato <b>{eur2.format(monthEndNet)}</b>
-      </div>
 
       {hover !== null && h && (
         <div
