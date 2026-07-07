@@ -194,10 +194,10 @@ export default async function Home({
     manual_costs: sumP((d) => n(d.manual_costs)),
     net_profit: sumP((d) => n(d.net_profit)),
   };
-  // costi operativi (ESCLUSA la spesa ads, che ha una card dedicata) e
-  // sottoinsieme "logistica" (spedizioni + giacenze)
-  const costiOperativi =
-    period.shipping + period.giacenze_cost + period.fees + period.manual_costs;
+  // costi totali del periodo: TUTTI i costi presenti (ads inclusa: se c'è
+  // viene considerata) e sottoinsieme "logistica" (spedizioni + giacenze)
+  const costiTotali =
+    period.ad_spend + period.shipping + period.giacenze_cost + period.fees + period.manual_costs;
   const costiLogistica = period.shipping + period.giacenze_cost;
   // incassato previsto = incassato reale (carta + COD consegnato) + stima sui COD in attesa
   const incassatoPrevisto = incassatoReale + incassatoPendingPrev;
@@ -376,13 +376,13 @@ export default async function Home({
                 <div className="kpi" style={{ "--kpi-accent": "var(--series-2)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Costi</span>
-                    <Trend value={pct(costiOperativi, prevOk ? sumPrev((d) => n(d.shipping) + n(d.giacenze_cost) + n(d.fees) + n(d.manual_costs)) : null)} />
+                    <Trend value={pct(costiTotali, prevOk ? sumPrev((d) => n(d.ad_spend) + n(d.shipping) + n(d.giacenze_cost) + n(d.fees) + n(d.manual_costs)) : null)} />
                   </div>
-                  <div className="value">{fmt(costiOperativi)}</div>
+                  <div className="value">{fmt(costiTotali)}</div>
                   <div className="cost-split">
                     <span>Logistica <b>{fmt(costiLogistica)}</b></span>
                     <span className="cs-sub">spedizioni {fmt(period.shipping)} · giacenze {fmt(period.giacenze_cost)}</span>
-                    <span>Fee {fmt(period.fees)} · Fissi/varie {fmt(period.manual_costs)}</span>
+                    <span>Ads {fmt(period.ad_spend)} · Fee {fmt(period.fees)} · Fissi/varie {fmt(period.manual_costs)}</span>
                   </div>
                 </div>
 
