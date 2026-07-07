@@ -2,12 +2,12 @@
 -- Dati: mappa ponte widrop_id -> shopify_id (tabella creata in 0008)
 --
 -- Costruita a MANO col match sul nome cliente dalle liste WiDrop
--- "Ordini spediti" (nessun export disponibile in WiDrop). Non è
--- riproducibile da nessuna fonte esterna, quindi la versioniamo qui
--- per non perderla in caso di rebuild del DB. Idempotente (upsert).
+-- ("Ordini spediti" + "Ordini da gestire", nessun export disponibile).
+-- Non ricostruibile da fonti esterne, quindi la versioniamo qui per non
+-- perderla a un rebuild del DB. Idempotente (upsert su widrop_id).
 --
--- Aggiornare qui quando si abbinano nuove pagine WiDrop, poi:
---   psql / MCP execute_sql su questo file.
+-- 1 widrop_id = 1 ordine Shopify. Per clienti con più ordini, la
+-- disambiguazione è fatta per data (ordine WiDrop vs created_at Shopify).
 -- ============================================================
 
 insert into widrop_order_map (widrop_id, shopify_id, matched_by) values
@@ -59,25 +59,33 @@ insert into widrop_order_map (widrop_id, shopify_id, matched_by) values
 ('57197','12761142296924','name'),
 ('57198','12761177522524','name'),
 ('57199','12761181323612','name'),
+('57206','12761287197020','name'),
 ('57213','12761419743580','name'),
 ('57217','12761464897884','name'),
 ('57218','12761465258332','name'),
+('57306','12761532498268','name'),
 ('57307','12761539215708','name'),
 ('57316','12761605931356','name'),
 ('57325','12761779929436','name'),
 ('57396','12764652142940','name'),
 ('57399','12764860350812','name'),
 ('57401','12764904784220','name'),
+('57408','12765613162844','name'),
 ('57409','12765813309788','name'),
 ('57412','12765932290396','name'),
 ('57413','12765932945756','name'),
 ('57417','12765978952028','name'),
 ('57427','12766115987804','name'),
 ('57430','12766126244188','name'),
+('57433','12766190698844','name'),
+('57434','12766200955228','name'),
 ('57435','12766199152988','name'),
+('57437','12766220255580','name'),
+('57439','12766246404444','name'),
 ('57441','12766261903708','name'),
 ('57447','12766397628764','name'),
 ('57448','12766460707164','name'),
+('57449','12766465360220','name'),
 ('57450','12766469325148','name'),
 ('57452','12766494228828','name'),
 ('57454','12766524211548','name'),
@@ -86,10 +94,14 @@ insert into widrop_order_map (widrop_id, shopify_id, matched_by) values
 ('57576','12770057257308','name'),
 ('57577','12770083701084','name'),
 ('57590','12770727854428','name'),
+('57598','12771001893212','name'),
 ('57601','12771033874780','name'),
 ('57635','12771368370524','name'),
+('57647','12771652600156','name'),
 ('57667','12772186063196','name'),
 ('57674','12772330701148','name'),
+('57697','12772968464732','name'),
+('57703','12773104320860','name'),
 ('57789','12774548046172','name'),
 ('57790','12774594675036','name'),
 ('57794','12774750421340','name'),
@@ -97,8 +109,35 @@ insert into widrop_order_map (widrop_id, shopify_id, matched_by) values
 ('57817','12775172473180','name'),
 ('57836','12775909261660','name'),
 ('57839','12775994851676','name'),
+('57845','12776014414172','name'),
 ('57854','12776161149276','name'),
 ('57856','12776231010652','name'),
+('57860','12776259354972','name'),
+('57941','12777812132188','name'),
+('58911','12814992507228','name'),
+('58913','12815001616732','name'),
+('58927','12815489925468','name'),
+('58936','12815678734684','name'),
+('58964','12816103670108','name'),
+('58965','12816104456540','name'),
+('58971','12816238281052','name'),
+('58980','12816575496540','name'),
+('59031','12816612196700','name'),
+('59041','12817050141020','name'),
+('59044','12530034016604','name'),
+('59060','12817421664604','name'),
 ('59075','12817892802908','name'),
-('59139','12819997524316','name')
+('59095','12818421252444','name'),
+('59106','12818721669468','name'),
+('59107','12818730320220','name'),
+('59125','12819490537820','name'),
+('59139','12819997524316','name'),
+('59141','12820017480028','name'),
+('59152','12820196655452','name'),
+('59155','12820356923740','name'),
+('59188','12821739274588','name'),
+('59280','12823948886364','name'),
+('59302','12824047911260','name'),
+('59304','12824085594460','name'),
+('59307','12824204050780','name')
 on conflict (widrop_id) do update set shopify_id = excluded.shopify_id;
