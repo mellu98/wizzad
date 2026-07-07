@@ -26,6 +26,7 @@ export type IntegrationCardProps = {
   lastCheckOk: boolean | null;
   lastCheckDetail: string | null;
   webhookUrl?: string | null;
+  backfill?: boolean; // mostra il pannello «Backfill storico» (solo Meta)
 };
 
 export default function IntegrationCard(props: IntegrationCardProps) {
@@ -48,6 +49,40 @@ export default function IntegrationCard(props: IntegrationCardProps) {
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [configured, setConfigured] = useState(props.configured);
   const [lastAt, setLastAt] = useState(props.lastCheckAt);
+
+  // stato del backfill storico (Meta)
+  const [bfFrom, setBfFrom] = useState("2026-05-01");
+  const [bfTo, setBfTo] = useState(new Date().toISOString().slice(0, 10));
+  const [bfBusy, setBfBusy] = useState(false);
+  const [bfMsg, setBfMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function runBackfill() {
+    setBfBusy(true);
+    setBfMsg(null);
+    try {
+      const res = await fetch("/api/meta/backfill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ from: bfFrom, to: bfTo }),
+      });
+      const json = await res.json();
+      if (json.ok) {
+        const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+        setBfMsg({
+          ok: true,
+          text: json.days
+            ? `Caricati ${json.days} giorni · spesa totale ${eur.format(json.total)}`
+            : (json.note ?? "Nessuna spesa nel periodo."),
+        });
+      } else {
+        setBfMsg({ ok: false, text: json.error ?? "Errore nel backfill" });
+      }
+    } catch (e) {
+      setBfMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBfBusy(false);
+    }
+  }
 
   async function call(action: "save" | "verify") {
     setBusy(action);
@@ -167,6 +202,38 @@ export default function IntegrationCard(props: IntegrationCardProps) {
               {busy === "verify" ? "Verifico…" : "Verifica connessione"}
             </button>
           </div>
+
+          {props.backfill && (
+            <div className="backfill-box">
+              <div className="bf-label">
+                Backfill storico — ricarica la spesa giornaliera nel periodo scelto
+              </div>
+              <div className="bf-row">
+                <input
+                  type="date"
+                  value={bfFrom}
+                  onChange={(e) => setBfFrom(e.target.value)}
+                  aria-label="Data inizio"
+                />
+                <span className="bf-sep">→</span>
+                <input
+                  type="date"
+                  value={bfTo}
+                  onChange={(e) => setBfTo(e.target.value)}
+                  aria-label="Data fine"
+                />
+                <button className="btn" disabled={bfBusy} onClick={runBackfill}>
+                  {bfBusy ? "Carico…" : "Carica"}
+                </button>
+              </div>
+              {bfMsg && (
+                <div className={`int-result ${bfMsg.ok ? "ok" : "ko"}`}>
+                  {bfMsg.ok ? "✓ " : "✕ "}
+                  {bfMsg.text}
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
 

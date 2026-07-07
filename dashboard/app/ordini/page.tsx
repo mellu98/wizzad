@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -49,12 +50,14 @@ function dayLabel(iso: string) {
 export default async function Ordini({
   searchParams,
 }: {
-  searchParams: Promise<{ stato?: string; canale?: string; mese?: string; q?: string }>;
+  searchParams: Promise<{ stato?: string; canale?: string; from?: string; to?: string; q?: string }>;
 }) {
   const sp = await searchParams;
   const fStato = sp.stato ?? "";
   const fCanale = sp.canale ?? "";
-  const fMese = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : "";
+  const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
+  const fFrom = isDate(sp.from) ? sp.from! : null;
+  const fTo = isDate(sp.to) ? sp.to! : null;
   const fQ = (sp.q ?? "").trim();
 
   const supabase = getServerSupabase();
@@ -73,11 +76,11 @@ export default async function Ordini({
       if (fStato === "card") query = query.eq("channel", "card");
       else query = query.eq("cod_status", fStato);
     }
-    if (fMese) {
-      const start = `${fMese}-01`;
-      const d = new Date(start + "T00:00:00Z");
-      d.setUTCMonth(d.getUTCMonth() + 1);
-      query = query.gte("created_at", start).lt("created_at", d.toISOString().slice(0, 10));
+    if (fFrom) query = query.gte("created_at", `${fFrom}T00:00:00`);
+    if (fTo) {
+      const end = new Date(fTo + "T00:00:00");
+      end.setDate(end.getDate() + 1);
+      query = query.lt("created_at", `${end.toISOString().slice(0, 10)}T00:00:00`);
     }
     if (fQ) query = query.ilike("order_number", `%${fQ}%`);
 
@@ -95,6 +98,7 @@ export default async function Ordini({
     attesa: rows.filter((r) => r.channel === "cod" && (r.cod_status === "pending" || r.cod_status === "shipped")).length,
     giacenze: rows.filter((r) => r.cod_status === "giacenza").length,
     annullati: rows.filter((r) => r.cod_status === "cancelled").length,
+    resi: rows.filter((r) => r.cod_status === "returned").length,
     carta: rows.filter((r) => r.channel === "card").length,
     fatturatoIncassato: rows.filter((r) => r.incassato).reduce((a, r) => a + n(r.gross_total), 0),
     margineIncassato: rows.filter((r) => r.incassato).reduce((a, r) => a + n(r.expected_margin), 0),
@@ -125,45 +129,49 @@ export default async function Ordini({
                   <div className="value">{sum.tot}</div>
                   <div className="detail">{sum.carta} carta · {sum.tot - sum.carta} COD</div>
                 </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--good)" }}>
-                  <div className="head"><span className="label">Incassato</span></div>
-                  <div className="value">{fmt(sum.fatturatoIncassato)}</div>
-                  <div className="detail">{sum.consegnati + sum.carta} ordini incassati</div>
+                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--accent)" }}>
+                  <div className="head"><span className="label">Pending</span></div>
+                  <div className="value">{sum.attesa}</div>
+                  <div className="detail">COD in attesa di esito</div>
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
-                  <div className="head"><span className="label">Giacenze / Annullati</span></div>
-                  <div className="value">{sum.giacenze} / {sum.annullati}</div>
-                  <div className="detail">{sum.attesa} in attesa esito</div>
+                  <div className="head"><span className="label">Annullati / Giacenze</span></div>
+                  <div className="value">{sum.annullati} / {sum.giacenze}</div>
+                  <div className="detail">{sum.resi} resi · non incassati</div>
                 </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--accent)" }}>
-                  <div className="head"><span className="label">Margine incassato</span></div>
-                  <div className="value">{fmt(sum.margineIncassato)}</div>
-                  <div className="detail">atteso totale {fmt(sum.margineAtteso)}</div>
+                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--good)" }}>
+                  <div className="head"><span className="label">Incassati</span></div>
+                  <div className="value">{fmt(sum.fatturatoIncassato)}</div>
+                  <div className="detail">{sum.consegnati + sum.carta} ordini · margine {fmt(sum.margineIncassato)}</div>
                 </div>
               </div>
             </section>
 
             <section>
-              <form className="filters" method="get">
-                <select name="stato" defaultValue={fStato}>
-                  <option value="">Tutti gli stati</option>
-                  <option value="delivered">Consegnato</option>
-                  <option value="pending">In attesa</option>
-                  <option value="shipped">Spedito</option>
-                  <option value="giacenza">Giacenza</option>
-                  <option value="cancelled">Annullato</option>
-                  <option value="card">Carta</option>
-                </select>
-                <select name="canale" defaultValue={fCanale}>
-                  <option value="">Tutti i canali</option>
-                  <option value="cod">COD</option>
-                  <option value="card">Carta</option>
-                </select>
-                <input type="month" name="mese" defaultValue={fMese} />
-                <input type="text" name="q" placeholder="Cerca n° ordine…" defaultValue={fQ} />
-                <button className="btn primary" type="submit">Filtra</button>
-                <Link className="btn" href="/ordini">Reset</Link>
-              </form>
+              <div className="filters">
+                <DateRangePicker from={fFrom} to={fTo} />
+                <form className="filters" method="get" style={{ margin: 0, gap: 9 }}>
+                  {fFrom && <input type="hidden" name="from" value={fFrom} />}
+                  {fTo && <input type="hidden" name="to" value={fTo} />}
+                  <select name="stato" defaultValue={fStato}>
+                    <option value="">Tutti gli stati</option>
+                    <option value="delivered">Consegnato</option>
+                    <option value="pending">In attesa</option>
+                    <option value="shipped">Spedito</option>
+                    <option value="giacenza">Giacenza</option>
+                    <option value="cancelled">Annullato</option>
+                    <option value="card">Carta</option>
+                  </select>
+                  <select name="canale" defaultValue={fCanale}>
+                    <option value="">Tutti i canali</option>
+                    <option value="cod">COD</option>
+                    <option value="card">Carta</option>
+                  </select>
+                  <input type="text" name="q" placeholder="Cerca n° ordine…" defaultValue={fQ} />
+                  <button className="btn primary" type="submit">Filtra</button>
+                  <Link className="btn" href="/ordini">Reset</Link>
+                </form>
+              </div>
             </section>
 
             <section>

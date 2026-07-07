@@ -34,7 +34,7 @@ async function getMonitoring() {
   const since30 = new Date();
   since30.setDate(since30.getDate() - 30);
 
-  const [ordersAll, orders7, lastOrder, ads, lastAds, cod, brands, rules] =
+  const [ordersAll, orders7, lastOrder, ads, lastAds, cod, brands, rules, pnl30] =
     await Promise.all([
       supabase.from("orders").select("*", { count: "exact", head: true }),
       supabase
@@ -58,9 +58,16 @@ async function getMonitoring() {
       supabase.from("orders").select("cod_status").eq("channel", "cod"),
       supabase.from("brands").select("*", { count: "exact", head: true }),
       supabase.from("integration_settings").select("connector", { count: "exact", head: true }),
+      supabase
+        .from("v_daily_pnl")
+        .select("revenue, ad_spend")
+        .gte("date", since30.toISOString().slice(0, 10)),
     ]);
 
   const adSum = (ads.data ?? []).reduce((a, r) => a + Number(r.spend), 0);
+  const rev30 = (pnl30.data ?? []).reduce((a, r) => a + Number(r.revenue ?? 0), 0);
+  const adSpend30 = (pnl30.data ?? []).reduce((a, r) => a + Number(r.ad_spend ?? 0), 0);
+  const roas30 = adSpend30 > 0 ? rev30 / adSpend30 : null;
   const codRows = cod.data ?? [];
   const count = (st: string) => codRows.filter((r) => r.cod_status === st).length;
 
@@ -71,6 +78,7 @@ async function getMonitoring() {
     adSum,
     adRows: (ads.data ?? []).length,
     lastAds: lastAds.data?.[0]?.date ?? null,
+    roas30,
     codPending: count("pending"),
     codDelivered: count("delivered"),
     codGiacenza: count("giacenza"),
@@ -80,6 +88,39 @@ async function getMonitoring() {
   };
 }
 
+type Unmatched = { widrop_id: string; ultimo_stato: string | null; eventi: number; ultimo: string };
+
+async function getUnmatchedWidrop(): Promise<Unmatched[]> {
+  const supabase = getServerSupabase();
+  // eventi WiDrop il cui order_ref non è nella mappa: raggruppa per ordine
+  const { data: events } = await supabase
+    .from("widrop_events")
+    .select("order_ref, raw_status, received_at")
+    .not("order_ref", "is", null)
+    .order("received_at", { ascending: false })
+    .limit(2000);
+  const { data: mapRows } = await supabase.from("widrop_order_map").select("widrop_id");
+  const inMap = new Set((mapRows ?? []).map((r) => (r as { widrop_id: string }).widrop_id));
+
+  const byId = new Map<string, Unmatched>();
+  for (const e of (events ?? []) as { order_ref: string; raw_status: string | null; received_at: string }[]) {
+    if (inMap.has(e.order_ref)) continue;
+    const cur = byId.get(e.order_ref);
+    if (!cur) {
+      byId.set(e.order_ref, {
+        widrop_id: e.order_ref,
+        ultimo_stato: e.raw_status,
+        eventi: 1,
+        ultimo: e.received_at,
+      });
+    } else {
+      cur.eventi++;
+      if (!cur.ultimo_stato && e.raw_status) cur.ultimo_stato = e.raw_status;
+    }
+  }
+  return [...byId.values()].sort((a, b) => b.ultimo.localeCompare(a.ultimo));
+}
+
 export default async function Integrazioni({
   searchParams,
 }: {
@@ -87,6 +128,12 @@ export default async function Integrazioni({
 }) {
   const sp = await searchParams;
   const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
+  let unmatched: Unmatched[] = [];
+  try {
+    unmatched = await getUnmatchedWidrop();
+  } catch {
+    unmatched = [];
+  }
 
   let settings: Awaited<ReturnType<typeof getSettings>> = {};
   let mon: Awaited<ReturnType<typeof getMonitoring>> | null = null;
@@ -110,6 +157,7 @@ export default async function Integrazioni({
     if (id === "meta")
       return [
         { k: "Spesa 30gg", v: eur.format(mon.adSum) },
+        { k: "ROAS 30gg", v: mon.roas30 != null ? `${mon.roas30.toFixed(2)}×` : "—" },
         { k: "Giorni con dati", v: String(mon.adRows) },
         { k: "Ultimo giorno", v: dayShort(mon.lastAds) },
       ];
@@ -213,11 +261,57 @@ export default async function Integrazioni({
                   lastCheckOk={safe.lastCheckOk}
                   lastCheckDetail={safe.lastCheckDetail}
                   webhookUrl={webhookUrl}
+                  backfill={def.id === "meta"}
                 />
               );
             })}
           </div>
         )}
+
+        <section style={{ marginTop: 26 }}>
+          <div className="panel">
+            <div className="panel-head">
+              <h3>Eventi WiDrop non agganciati</h3>
+              <span className={`status-pill ${unmatched.length ? "ko" : "ok"}`}>
+                <span className="d" />
+                {unmatched.length} ordini
+              </span>
+            </div>
+            <p className="sim-note" style={{ marginTop: 0, marginBottom: 12 }}>
+              Ordini per cui WiDrop invia esiti ma il numero non è ancora nella
+              mappa nome→ordine: i loro stati non entrano nel P&amp;L. Servono i
+              nomi (dalle liste WiDrop) per collegarli.
+            </p>
+            {unmatched.length === 0 ? (
+              <p className="sim-note" style={{ margin: 0 }}>
+                Tutti gli eventi WiDrop sono agganciati. ✓
+              </p>
+            ) : (
+              <div className="table-wrap" style={{ border: "none", background: "transparent" }}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>N° WiDrop</th>
+                      <th>Ultimo stato</th>
+                      <th>Eventi</th>
+                      <th>Ultimo evento</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {unmatched.map((u) => (
+                      <tr key={u.widrop_id}>
+                        <td style={{ fontFamily: "ui-monospace, monospace" }}>{u.widrop_id}</td>
+                        <td>{u.ultimo_stato ?? "—"}</td>
+                        <td>{u.eventi}</td>
+                        <td>{dayShort(u.ultimo)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
       </main>
     </div>
   );

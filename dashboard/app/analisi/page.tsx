@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import CostsManager from "@/components/CostsManager";
+import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -25,24 +26,28 @@ type DailyRow = {
   net_profit: number | null;
 };
 
-function currentMonth(): string {
-  return new Intl.DateTimeFormat("en-CA", {
+function currentMonthStart(): string {
+  const ym = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome",
     year: "numeric",
     month: "2-digit",
   }).format(new Date());
+  return `${ym}-01`;
 }
 
-function shiftMonth(ym: string, delta: number): string {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function monthLabel(ym: string): string {
-  return new Date(ym + "-01T00:00:00").toLocaleDateString("it-IT", {
-    month: "long",
+function todayRome(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
     year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function dayLabelShort(iso: string): string {
+  return new Date(iso + "T00:00:00").toLocaleDateString("it-IT", {
+    day: "numeric",
+    month: "short",
   });
 }
 
@@ -53,12 +58,24 @@ function weekday(iso: string): string {
 export default async function Analisi({
   searchParams,
 }: {
-  searchParams: Promise<{ mese?: string }>;
+  searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const sp = await searchParams;
-  const month = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : currentMonth();
-  const start = `${month}-01`;
-  const end = shiftMonth(month, 1) + "-01";
+  const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
+  const hasRange = isDate(sp.from) && isDate(sp.to);
+  const periodFrom = hasRange ? sp.from! : currentMonthStart();
+  const periodTo = hasRange ? sp.to! : todayRome();
+  const start = periodFrom;
+  // end esclusivo per le query "lt": giorno dopo periodTo
+  const endD = new Date(periodTo + "T00:00:00");
+  endD.setDate(endD.getDate() + 1);
+  const end = endD.toISOString().slice(0, 10);
+  const spanMonths = periodFrom.slice(0, 7) !== periodTo.slice(0, 7);
+  const costMonth = periodFrom.slice(0, 7);
+  const periodLabel =
+    periodFrom === periodTo
+      ? dayLabelShort(periodFrom)
+      : `${dayLabelShort(periodFrom)} – ${dayLabelShort(periodTo)}`;
 
   const supabase = getServerSupabase();
   let daily: DailyRow[] = [];
@@ -80,8 +97,10 @@ export default async function Analisi({
   }[] = [];
   let error: string | null = null;
 
+  const incassato: Record<string, { reale: number; previsto: number }> = {};
+
   try {
-    const [d, r, m] = await Promise.all([
+    const [d, r, m, inc] = await Promise.all([
       supabase
         .from("v_daily_pnl")
         .select("*")
@@ -99,14 +118,27 @@ export default async function Analisi({
         .gte("date", start)
         .lt("date", end)
         .order("date", { ascending: true }),
+      supabase
+        .from("v_daily_incassato")
+        .select("date, incassato_reale, previsto_pending")
+        .eq("brand", "onyx")
+        .gte("date", start)
+        .lt("date", end),
     ]);
     if (d.error) throw d.error;
     daily = (d.data as DailyRow[]) ?? [];
     recurring = (r.data as typeof recurring) ?? [];
     manual = (m.data as typeof manual) ?? [];
+    for (const row of (inc.data as { date: string; incassato_reale: number; previsto_pending: number }[]) ?? [])
+      incassato[row.date] = { reale: n(row.incassato_reale), previsto: n(row.previsto_pending) };
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
+
+  const incTot = Object.values(incassato).reduce(
+    (a, v) => ({ reale: a.reale + v.reale, previsto: a.previsto + v.previsto }),
+    { reale: 0, previsto: 0 }
+  );
 
   const tot = daily.reduce(
     (a, r) => ({
@@ -139,17 +171,9 @@ export default async function Analisi({
             <span>⌂</span>
             <span>Analisi</span>
             <span>/</span>
-            <span className="cur">P&amp;L mensile</span>
+            <span className="cur">P&amp;L · {periodLabel}</span>
           </div>
-          <div className="month-nav">
-            <Link className="btn" href={`/analisi?mese=${shiftMonth(month, -1)}`}>
-              ‹
-            </Link>
-            <span className="month-label">{monthLabel(month)}</span>
-            <Link className="btn" href={`/analisi?mese=${shiftMonth(month, 1)}`}>
-              ›
-            </Link>
-          </div>
+          <DateRangePicker from={periodFrom} to={periodTo} basePath="/analisi" hideAll />
         </div>
 
         {error ? (
@@ -175,7 +199,7 @@ export default async function Analisi({
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
                   <div className="head"><span className="label">Giacenze / Annullati</span></div>
                   <div className="value">{tot.cod_giacenze} / {tot.cod_cancelled}</div>
-                  <div className="detail">COD del mese</div>
+                  <div className="detail">COD del periodo</div>
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: tot.net_profit >= 0 ? "var(--good)" : "var(--bad)" }}>
                   <div className="head">
@@ -204,6 +228,7 @@ export default async function Analisi({
                       <th>Annull.</th>
                       <th>Giac.</th>
                       <th>Fatturato</th>
+                      <th>Incassato</th>
                       <th>Ads</th>
                       <th>Shipping</th>
                       <th>Giacenze €</th>
@@ -214,28 +239,36 @@ export default async function Analisi({
                   </thead>
                   <tbody>
                     {daily.length === 0 ? (
-                      <tr><td colSpan={12} style={{ textAlign: "center", color: "var(--ink-muted)" }}>Nessun dato in questo mese.</td></tr>
+                      <tr><td colSpan={13} style={{ textAlign: "center", color: "var(--ink-muted)" }}>Nessun dato in questo periodo.</td></tr>
                     ) : (
-                      daily.map((r) => (
-                        <tr key={r.date}>
-                          <td>
-                            <Link href={`/analisi/${r.date}`} className="day-link">
-                              {weekday(r.date)} {r.date.slice(8, 10)} ›
-                            </Link>
-                          </td>
-                          <td>{n(r.orders_card)}</td>
-                          <td>{n(r.orders_cod)}</td>
-                          <td>{n(r.cod_cancelled)}</td>
-                          <td>{n(r.cod_giacenze)}</td>
-                          <td>{fmt(r.revenue)}</td>
-                          <td>{fmt(r.ad_spend)}</td>
-                          <td>{fmt(r.shipping)}</td>
-                          <td>{fmt(r.giacenze_cost)}</td>
-                          <td>{fmt(r.fees)}</td>
-                          <td>{fmt(r.manual_costs)}</td>
-                          <td className={n(r.net_profit) >= 0 ? "num-good" : "num-bad"}>{fmt(r.net_profit)}</td>
-                        </tr>
-                      ))
+                      daily.map((r) => {
+                        const inc = incassato[r.date] ?? { reale: 0, previsto: 0 };
+                        const incVal = inc.reale + inc.previsto;
+                        const pred = inc.previsto > 0;
+                        return (
+                          <tr key={r.date}>
+                            <td>
+                              <Link href={`/analisi/${r.date}`} className="day-link">
+                                {weekday(r.date)} {r.date.slice(8, 10)} ›
+                              </Link>
+                            </td>
+                            <td>{n(r.orders_card)}</td>
+                            <td>{n(r.orders_cod)}</td>
+                            <td>{n(r.cod_cancelled)}</td>
+                            <td>{n(r.cod_giacenze)}</td>
+                            <td>{fmt(r.revenue)}</td>
+                            <td className={pred ? "num-pred" : ""} title={pred ? `Include ${fmt(inc.previsto)} previsti dai COD in attesa (stima)` : undefined}>
+                              {pred ? "~" : ""}{fmt(incVal)}
+                            </td>
+                            <td>{fmt(r.ad_spend)}</td>
+                            <td>{fmt(r.shipping)}</td>
+                            <td>{fmt(r.giacenze_cost)}</td>
+                            <td>{fmt(r.fees)}</td>
+                            <td>{fmt(r.manual_costs)}</td>
+                            <td className={n(r.net_profit) >= 0 ? "num-good" : "num-bad"}>{fmt(r.net_profit)}</td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                   {daily.length > 0 && (
@@ -247,6 +280,9 @@ export default async function Analisi({
                         <td>{tot.cod_cancelled}</td>
                         <td>{tot.cod_giacenze}</td>
                         <td>{fmt(tot.revenue)}</td>
+                        <td className={incTot.previsto > 0 ? "num-pred" : ""}>
+                          {incTot.previsto > 0 ? "~" : ""}{fmt(incTot.reale + incTot.previsto)}
+                        </td>
                         <td>{fmt(tot.ad_spend)}</td>
                         <td>{fmt(tot.shipping)}</td>
                         <td>{fmt(tot.giacenze_cost)}</td>
@@ -259,15 +295,24 @@ export default async function Analisi({
                 </table>
               </div>
               <p className="sim-note" style={{ marginTop: 10 }}>
-                Nota: il fatturato COD entra solo quando l&apos;ordine è
-                <b> consegnato</b>. Finché gli esiti WiDrop non sono collegati, i
-                210 COD sono in attesa e non contano come ricavo.
+                <b>Fatturato</b> = solo carta + COD consegnato (ricavo certo).
+                <b> Incassato</b> = fatturato + stima su tutti i COD ancora in
+                attesa, calcolata col tasso di incasso storico degli ultimi 100
+                ordini (~78%). I valori in <span className="num-pred">giallo (~)</span>{" "}
+                sono stime predittive, non incassi certi.
               </p>
             </section>
 
             <section>
-              <h2>Costi del mese</h2>
-              <CostsManager recurring={recurring} manual={manual} month={month} />
+              <h2>Costi{spanMonths ? ` · ${costMonth}` : " del mese"}</h2>
+              {spanMonths && (
+                <p className="sim-note" style={{ marginTop: -4, marginBottom: 10 }}>
+                  L&apos;intervallo selezionato copre più mesi: i costi una tantum
+                  mostrati sono quelli del mese {costMonth}. Per gestire un altro
+                  mese, seleziona un periodo dentro quel mese.
+                </p>
+              )}
+              <CostsManager recurring={recurring} manual={manual} month={costMonth} />
             </section>
           </>
         )}
