@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import CostsManager from "@/components/CostsManager";
+import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -25,24 +26,28 @@ type DailyRow = {
   net_profit: number | null;
 };
 
-function currentMonth(): string {
-  return new Intl.DateTimeFormat("en-CA", {
+function currentMonthStart(): string {
+  const ym = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Rome",
     year: "numeric",
     month: "2-digit",
   }).format(new Date());
+  return `${ym}-01`;
 }
 
-function shiftMonth(ym: string, delta: number): string {
-  const [y, m] = ym.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
-
-function monthLabel(ym: string): string {
-  return new Date(ym + "-01T00:00:00").toLocaleDateString("it-IT", {
-    month: "long",
+function todayRome(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Rome",
     year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function dayLabelShort(iso: string): string {
+  return new Date(iso + "T00:00:00").toLocaleDateString("it-IT", {
+    day: "numeric",
+    month: "short",
   });
 }
 
@@ -53,12 +58,24 @@ function weekday(iso: string): string {
 export default async function Analisi({
   searchParams,
 }: {
-  searchParams: Promise<{ mese?: string }>;
+  searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const sp = await searchParams;
-  const month = /^\d{4}-\d{2}$/.test(sp.mese ?? "") ? sp.mese! : currentMonth();
-  const start = `${month}-01`;
-  const end = shiftMonth(month, 1) + "-01";
+  const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
+  const hasRange = isDate(sp.from) && isDate(sp.to);
+  const periodFrom = hasRange ? sp.from! : currentMonthStart();
+  const periodTo = hasRange ? sp.to! : todayRome();
+  const start = periodFrom;
+  // end esclusivo per le query "lt": giorno dopo periodTo
+  const endD = new Date(periodTo + "T00:00:00");
+  endD.setDate(endD.getDate() + 1);
+  const end = endD.toISOString().slice(0, 10);
+  const spanMonths = periodFrom.slice(0, 7) !== periodTo.slice(0, 7);
+  const costMonth = periodFrom.slice(0, 7);
+  const periodLabel =
+    periodFrom === periodTo
+      ? dayLabelShort(periodFrom)
+      : `${dayLabelShort(periodFrom)} – ${dayLabelShort(periodTo)}`;
 
   const supabase = getServerSupabase();
   let daily: DailyRow[] = [];
@@ -139,17 +156,9 @@ export default async function Analisi({
             <span>⌂</span>
             <span>Analisi</span>
             <span>/</span>
-            <span className="cur">P&amp;L mensile</span>
+            <span className="cur">P&amp;L · {periodLabel}</span>
           </div>
-          <div className="month-nav">
-            <Link className="btn" href={`/analisi?mese=${shiftMonth(month, -1)}`}>
-              ‹
-            </Link>
-            <span className="month-label">{monthLabel(month)}</span>
-            <Link className="btn" href={`/analisi?mese=${shiftMonth(month, 1)}`}>
-              ›
-            </Link>
-          </div>
+          <DateRangePicker from={periodFrom} to={periodTo} basePath="/analisi" hideAll />
         </div>
 
         {error ? (
@@ -175,7 +184,7 @@ export default async function Analisi({
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
                   <div className="head"><span className="label">Giacenze / Annullati</span></div>
                   <div className="value">{tot.cod_giacenze} / {tot.cod_cancelled}</div>
-                  <div className="detail">COD del mese</div>
+                  <div className="detail">COD del periodo</div>
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: tot.net_profit >= 0 ? "var(--good)" : "var(--bad)" }}>
                   <div className="head">
@@ -214,7 +223,7 @@ export default async function Analisi({
                   </thead>
                   <tbody>
                     {daily.length === 0 ? (
-                      <tr><td colSpan={12} style={{ textAlign: "center", color: "var(--ink-muted)" }}>Nessun dato in questo mese.</td></tr>
+                      <tr><td colSpan={12} style={{ textAlign: "center", color: "var(--ink-muted)" }}>Nessun dato in questo periodo.</td></tr>
                     ) : (
                       daily.map((r) => (
                         <tr key={r.date}>
@@ -266,8 +275,15 @@ export default async function Analisi({
             </section>
 
             <section>
-              <h2>Costi del mese</h2>
-              <CostsManager recurring={recurring} manual={manual} month={month} />
+              <h2>Costi{spanMonths ? ` · ${costMonth}` : " del mese"}</h2>
+              {spanMonths && (
+                <p className="sim-note" style={{ marginTop: -4, marginBottom: 10 }}>
+                  L&apos;intervallo selezionato copre più mesi: i costi una tantum
+                  mostrati sono quelli del mese {costMonth}. Per gestire un altro
+                  mese, seleziona un periodo dentro quel mese.
+                </p>
+              )}
+              <CostsManager recurring={recurring} manual={manual} month={costMonth} />
             </section>
           </>
         )}

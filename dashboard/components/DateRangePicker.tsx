@@ -68,7 +68,19 @@ function labelFor(from: string | null, to: string | null): string {
   return `${left} – ${right}`;
 }
 
-export default function DateRangePicker({ from, to }: { from: string | null; to: string | null }) {
+export default function DateRangePicker({
+  from,
+  to,
+  basePath = "/ordini",
+  hideAll = false,
+  align = "left",
+}: {
+  from: string | null;
+  to: string | null;
+  basePath?: string;
+  hideAll?: boolean;
+  align?: "left" | "right";
+}) {
   const router = useRouter();
   const sp = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -77,7 +89,10 @@ export default function DateRangePicker({ from, to }: { from: string | null; to:
   const [view, setView] = useState<Date>(() => (from ? fromISO(from) : new Date()));
   const wrapRef = useRef<HTMLDivElement>(null);
 
-  const presets = useMemo(buildPresets, []);
+  const presets = useMemo(
+    () => buildPresets().filter((p) => !(hideAll && p.key === "tutto")),
+    [hideAll]
+  );
 
   useEffect(() => {
     setSelFrom(from);
@@ -125,7 +140,8 @@ export default function DateRangePicker({ from, to }: { from: string | null; to:
       params.delete("from");
       params.delete("to");
     }
-    router.push(`/ordini?${params.toString()}`);
+    const qs = params.toString();
+    router.push(qs ? `${basePath}?${qs}` : basePath);
     setOpen(false);
   }
 
@@ -154,7 +170,7 @@ export default function DateRangePicker({ from, to }: { from: string | null; to:
       </button>
 
       {open && (
-        <div className="dr-pop">
+        <div className={`dr-pop ${align === "right" ? "align-right" : ""}`}>
           <div className="dr-presets">
             {presets.map((p) => {
               const r = p.range();

@@ -1234,6 +1234,12 @@ td.num-bad {
   top: calc(100% + 8px);
   left: 0;
   z-index: 40;
+}
+.dr-pop.align-right {
+  left: auto;
+  right: 0;
+}
+.dr-pop {
   display: flex;
   background: var(--surface);
   border: 1px solid var(--border-strong);

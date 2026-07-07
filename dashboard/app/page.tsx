@@ -4,6 +4,7 @@ import OrdersChart from "@/components/OrdersChart";
 import Sparkline from "@/components/Sparkline";
 import Sidebar from "@/components/Sidebar";
 import SyncButton from "@/components/SyncButton";
+import DateRangePicker from "@/components/DateRangePicker";
 
 export const dynamic = "force-dynamic";
 
@@ -106,16 +107,43 @@ function NetCell({ value }: { value: number | null }) {
   return <td className={v >= 0 ? "num-good" : "num-bad"}>{fmt(v)}</td>;
 }
 
-export default async function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const sp = await searchParams;
+  const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
+
+  const monthStart = currentMonthStart();
+  const today = todayRome();
+
+  // periodo effettivo: range da URL, altrimenti mese corrente
+  const hasRange = isDate(sp.from) && isDate(sp.to);
+  const periodFrom = hasRange ? sp.from! : monthStart;
+  const periodTo = hasRange ? sp.to! : today;
+
+  // periodo precedente di pari lunghezza, subito prima
+  const dFrom = new Date(periodFrom + "T00:00:00");
+  const dTo = new Date(periodTo + "T00:00:00");
+  const lenDays = Math.round((dTo.getTime() - dFrom.getTime()) / 86_400_000) + 1;
+  const prevTo = new Date(dFrom);
+  prevTo.setDate(prevTo.getDate() - 1);
+  const prevFrom = new Date(prevTo);
+  prevFrom.setDate(prevFrom.getDate() - (lenDays - 1));
+  const prevFromIso = prevFrom.toISOString().slice(0, 10);
+  const prevToIso = prevTo.toISOString().slice(0, 10);
+
   let monthly: MonthlyRow[] = [];
   let daily: DailyRow[] = [];
   let loadError: string | null = null;
 
   try {
     const supabase = getServerSupabase();
-    const since = new Date();
-    since.setDate(since.getDate() - 60);
-    const sinceIso = since.toISOString().slice(0, 10);
+    // finestra ampia: copre periodo, periodo precedente e ultimi 60 giorni
+    const recent = new Date();
+    recent.setDate(recent.getDate() - 60);
+    const lower = [prevFromIso, recent.toISOString().slice(0, 10)].sort()[0];
 
     const [monthlyRes, dailyRes] = await Promise.all([
       supabase
@@ -125,7 +153,7 @@ export default async function Home() {
       supabase
         .from("v_daily_pnl")
         .select("*")
-        .gte("date", sinceIso)
+        .gte("date", lower)
         .order("date", { ascending: true }),
     ]);
 
@@ -137,46 +165,39 @@ export default async function Home() {
     loadError = e instanceof Error ? e.message : String(e);
   }
 
-  const monthStart = currentMonthStart();
-  const today = todayRome();
-  const thisMonth = monthly.find((m) => m.month === monthStart);
-  const monthDaily = daily.filter((d) => d.date >= monthStart);
-
-  // confronto a parità di periodo: primi N giorni del mese scorso
-  const daysElapsed = Number(today.slice(8, 10));
-  const prevStart = new Date(monthStart + "T00:00:00");
-  prevStart.setMonth(prevStart.getMonth() - 1);
-  const prevStartIso = prevStart.toISOString().slice(0, 10);
-  const prevEnd = new Date(prevStart);
-  prevEnd.setDate(prevEnd.getDate() + daysElapsed - 1);
-  const prevEndIso = prevEnd.toISOString().slice(0, 10);
-  const prevPeriod = daily.filter(
-    (d) => d.date >= prevStartIso && d.date <= prevEndIso
-  );
+  const periodDaily = daily.filter((d) => d.date >= periodFrom && d.date <= periodTo);
+  const prevPeriod = daily.filter((d) => d.date >= prevFromIso && d.date <= prevToIso);
   const prevOk = prevPeriod.length > 0;
   const sumPrev = (f: (d: DailyRow) => number) =>
     prevOk ? prevPeriod.reduce((a, d) => a + f(d), 0) : null;
 
-  const ordersThisMonth = monthDaily.reduce(
-    (a, d) => a + n(d.orders_card) + n(d.orders_cod),
-    0
-  );
-  const giacenzeThisMonth = monthDaily.reduce(
-    (a, d) => a + n(d.cod_giacenze),
-    0
-  );
-  const deliveredThisMonth = monthDaily.reduce(
-    (a, d) => a + n(d.cod_delivered),
-    0
-  );
-  const codThisMonth = monthDaily.reduce((a, d) => a + n(d.orders_cod), 0);
+  // aggregato del periodo (dai giorni della view — unica fonte di verità)
+  const sumP = (f: (d: DailyRow) => number) => periodDaily.reduce((a, d) => a + f(d), 0);
+  const period = {
+    revenue: sumP((d) => n(d.revenue)),
+    ad_spend: sumP((d) => n(d.ad_spend)),
+    giacenze_cost: sumP((d) => n(d.giacenze_cost)),
+    net_profit: sumP((d) => n(d.net_profit)),
+  };
+
+  const ordersThisMonth = sumP((d) => n(d.orders_card) + n(d.orders_cod));
+  const giacenzeThisMonth = sumP((d) => n(d.cod_giacenze));
+  const deliveredThisMonth = sumP((d) => n(d.cod_delivered));
+  const codThisMonth = sumP((d) => n(d.orders_cod));
   const deliveryRate =
     codThisMonth > 0 ? (deliveredThisMonth / codThisMonth) * 100 : null;
 
-  const last = daily[daily.length - 1];
-  const spark = (f: (d: DailyRow) => number) => monthDaily.slice(-14).map(f);
+  // etichetta del periodo per titoli/heading
+  const periodLabel = hasRange
+    ? periodFrom === periodTo
+      ? dayLabel(periodFrom)
+      : `${dayLabel(periodFrom)} – ${dayLabel(periodTo)}`
+    : monthLabel(monthStart);
 
-  const chartDaily = daily.slice(-30);
+  const last = daily[daily.length - 1];
+  const spark = (f: (d: DailyRow) => number) => periodDaily.slice(-14).map(f);
+
+  const chartDaily = periodDaily.slice(-60);
   const lineData = chartDaily.map((d) => ({
     date: d.date,
     revenue: n(d.revenue),
@@ -221,6 +242,7 @@ export default async function Home() {
             <span className="update-chip">
               <span className="dot" /> Dati aggiornati in tempo reale
             </span>
+            <DateRangePicker from={periodFrom} to={periodTo} basePath="/" hideAll align="right" />
             <SyncButton />
             <span className="date-chip">{todayLabel}</span>
           </div>
@@ -245,22 +267,22 @@ export default async function Home() {
           <>
             <div className="ticker">
               <div className="cell">
-                <span className="k">Netto mese</span>
+                <span className="k">Netto periodo</span>
                 <span
                   className={`v ${
-                    n(thisMonth?.net_profit) >= 0 ? "up" : "down"
+                    n(period.net_profit) >= 0 ? "up" : "down"
                   }`}
                 >
-                  {fmt(thisMonth?.net_profit)}
+                  {fmt(period.net_profit)}
                 </span>
               </div>
               <div className="cell">
-                <span className="k">Ordini mese</span>
+                <span className="k">Ordini periodo</span>
                 <span className="v">{ordersThisMonth}</span>
               </div>
               <div className="cell">
-                <span className="k">Fatturato mese</span>
-                <span className="v">{fmt(thisMonth?.revenue)}</span>
+                <span className="k">Fatturato periodo</span>
+                <span className="v">{fmt(period.revenue)}</span>
               </div>
               <div className="cell">
                 <span className="k">Consegna COD</span>
@@ -284,9 +306,9 @@ export default async function Home() {
               </div>
               <h1>Bentornato 👋</h1>
               <div className="hero-net">
-                <span className="big">{fmt(thisMonth?.net_profit)}</span>
-                <Trend value={pct(n(thisMonth?.net_profit), sumPrev((d) => n(d.net_profit)))} />
-                <span className="greet">netto di {monthLabel(monthStart)}</span>
+                <span className="big">{fmt(period.net_profit)}</span>
+                <Trend value={pct(n(period.net_profit), sumPrev((d) => n(d.net_profit)))} />
+                <span className="greet">netto · {periodLabel}</span>
               </div>
             </div>
 
@@ -295,53 +317,53 @@ export default async function Home() {
                 <div className="kpi" style={{ "--kpi-accent": "var(--series-1)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Fatturato</span>
-                    <Trend value={pct(n(thisMonth?.revenue), sumPrev((d) => n(d.revenue)))} />
+                    <Trend value={pct(n(period.revenue), sumPrev((d) => n(d.revenue)))} />
                   </div>
-                  <div className="value">{fmt(thisMonth?.revenue)}</div>
-                  <div className="detail">{ordersThisMonth} ordini nel mese</div>
+                  <div className="value">{fmt(period.revenue)}</div>
+                  <div className="detail">{ordersThisMonth} ordini nel periodo</div>
                   <Sparkline id="rev" color="var(--series-1)" data={spark((d) => n(d.revenue))} />
                 </div>
 
                 <div className="kpi" style={{ "--kpi-accent": "var(--accent-2)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Spesa ads</span>
-                    <Trend value={pct(n(thisMonth?.ad_spend), sumPrev((d) => n(d.ad_spend)))} />
+                    <Trend value={pct(n(period.ad_spend), sumPrev((d) => n(d.ad_spend)))} />
                   </div>
-                  <div className="value">{fmt(thisMonth?.ad_spend)}</div>
-                  <div className="detail">Meta · mese corrente</div>
+                  <div className="value">{fmt(period.ad_spend)}</div>
+                  <div className="detail">Meta · {periodLabel}</div>
                   <Sparkline id="ads" color="var(--accent-2)" data={spark((d) => n(d.ad_spend))} />
                 </div>
 
                 <div className="kpi" style={{ "--kpi-accent": "var(--series-2)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Giacenze</span>
-                    <span className="trend flat">{fmt(thisMonth?.giacenze_cost)}</span>
+                    <span className="trend flat">{fmt(period.giacenze_cost)}</span>
                   </div>
                   <div className="value">{giacenzeThisMonth}</div>
                   <div className="detail">ordini COD in giacenza</div>
                   <Sparkline id="gia" color="var(--series-2)" data={spark((d) => n(d.cod_giacenze))} />
                 </div>
 
-                <div className="kpi" style={{ "--kpi-accent": n(thisMonth?.net_profit) >= 0 ? "var(--good)" : "var(--bad)" } as React.CSSProperties}>
+                <div className="kpi" style={{ "--kpi-accent": n(period.net_profit) >= 0 ? "var(--good)" : "var(--bad)" } as React.CSSProperties}>
                   <div className="head">
                     <span className="label">Netto</span>
-                    <Trend value={pct(n(thisMonth?.net_profit), sumPrev((d) => n(d.net_profit)))} />
+                    <Trend value={pct(n(period.net_profit), sumPrev((d) => n(d.net_profit)))} />
                   </div>
                   <div
                     className="value"
                     style={{
                       color:
-                        n(thisMonth?.net_profit) >= 0
+                        n(period.net_profit) >= 0
                           ? "var(--good)"
                           : "var(--bad)",
                     }}
                   >
-                    {fmt(thisMonth?.net_profit)}
+                    {fmt(period.net_profit)}
                   </div>
                   <div className="detail">dopo tutti i costi</div>
                   <Sparkline
                     id="net"
-                    color={n(thisMonth?.net_profit) >= 0 ? "var(--good)" : "var(--bad)"}
+                    color={n(period.net_profit) >= 0 ? "var(--good)" : "var(--bad)"}
                     data={spark((d) => n(d.net_profit))}
                   />
                 </div>
@@ -369,7 +391,7 @@ export default async function Home() {
 
                 <div className="panel">
                   <div className="panel-head">
-                    <h3>Andamento ultimi 30 giorni</h3>
+                    <h3>Andamento · {periodLabel}</h3>
                     <div className="legend">
                       <span className="item">
                         <span className="dot" style={{ background: "var(--series-1)" }} />
