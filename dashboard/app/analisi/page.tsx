@@ -296,9 +296,9 @@ export default async function Analisi({
               </div>
               <p className="sim-note" style={{ marginTop: 10 }}>
                 <b>Fatturato</b> = solo carta + COD consegnato (ricavo certo).
-                <b> Incassato</b> = fatturato + stima sui COD ancora in attesa da
-                oltre 3 giorni, calcolata col tasso di incasso storico degli
-                ultimi 100 ordini. I valori in <span className="num-pred">giallo (~)</span>{" "}
+                <b> Incassato</b> = fatturato + stima su tutti i COD ancora in
+                attesa, calcolata col tasso di incasso storico degli ultimi 100
+                ordini (~78%). I valori in <span className="num-pred">giallo (~)</span>{" "}
                 sono stime predittive, non incassi certi.
               </p>
             </section>
