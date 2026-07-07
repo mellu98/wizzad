@@ -7,6 +7,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 const BRAND = "onyx";
 
 // vocabolario stati WiDrop -> cod_status
+// NB: l'ordine conta. "delivered" è controllato prima di "shipped" così
+// "CONSEGNATA" (consegnato) non collide con "IN CONSEGNA" (out for delivery).
 function mapStatus(raw: string): string | null {
   const s = (raw ?? "").toUpperCase();
   if (!s) return null;
@@ -14,7 +16,10 @@ function mapStatus(raw: string): string | null {
   if (/RIENTR|RESO|RETURN/.test(s)) return "returned";
   if (/NO_SHOW|GIACENZ/.test(s)) return "giacenza";
   if (/CANCEL|ANNULLAT|RIFIUT/.test(s)) return "cancelled";
-  if (/PARTITA|SPEDIT|SHIP|TRANSIT|FILIALE|LAVORAZIONE/.test(s)) return "shipped";
+  // spedito / in viaggio / tentativo di consegna. "AVVISO"/"ASSENTE" = avviso
+  // lasciato al 2° tentativo: NON è ancora giacenza, l'ordine è ancora in giro.
+  if (/PARTITA|SPEDIT|SPEDIZ|BRT|TRASMESS|SHIP|TRANSIT|FILIALE|LAVORAZIONE|IN CONSEGNA|AVVISO|ASSENTE/.test(s))
+    return "shipped";
   if (/NEW|NUOVO/.test(s)) return "pending";
   return null;
 }
