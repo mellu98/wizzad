@@ -136,6 +136,50 @@ body::before {
   text-decoration: none;
 }
 
+/* riga con voce espandibile + burger */
+.nav-row {
+  display: flex;
+  align-items: center;
+}
+.nav-item.grow {
+  flex: 1;
+  min-width: 0;
+}
+.nav-burger {
+  background: transparent;
+  border: none;
+  color: var(--ink-muted);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 8px 10px;
+  border-radius: 9px;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.nav-burger:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.nav-burger.open {
+  transform: rotate(180deg);
+  color: var(--ink);
+}
+.nav-sub {
+  margin: 2px 0 4px 12px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nav-item.sub {
+  font-size: 13px;
+  padding: 8px 11px;
+}
+.nav-item.sub .ic {
+  font-size: 13px;
+}
+
 .nav-item .ic {
   width: 18px;
   text-align: center;
