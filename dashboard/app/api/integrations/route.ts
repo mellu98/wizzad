@@ -86,6 +86,8 @@ async function verify(connector: string): Promise<VerifyResult> {
     if (connector === "shopify") return await verifyShopify();
     if (connector === "meta") return await verifyMeta();
     if (connector === "widrop") return await verifyWidrop();
+    if (connector === "claude") return await verifyClaude();
+    if (connector === "kie") return await verifyKie();
   } catch (e) {
     return { ok: false, detail: e instanceof Error ? e.message : String(e) };
   }
@@ -236,4 +238,38 @@ async function verifyWidrop(): Promise<VerifyResult> {
     ok: true,
     detail: `Webhook attivo: ${count} eventi ricevuti (${matchedCount ?? 0} abbinati) negli ultimi 30 giorni.`,
   };
+}
+
+async function verifyClaude(): Promise<VerifyResult> {
+  const { secrets, config } = await resolveCreds("claude");
+  const key = secrets.api_key;
+  if (!key) return { ok: false, detail: "API key mancante" };
+  const model = config.model || "claude-sonnet-5";
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": key,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({ model, max_tokens: 8, messages: [{ role: "user", content: "ping" }] }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      return { ok: false, detail: `Claude: ${json?.error?.message?.slice(0, 140) ?? `HTTP ${res.status}`}` };
+    }
+    return { ok: true, detail: `Chiave valida · modello ${model}` };
+  } catch (e) {
+    return { ok: false, detail: `Rete Claude: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+async function verifyKie(): Promise<VerifyResult> {
+  const { secrets, config } = await resolveCreds("kie");
+  const key = secrets.api_key;
+  if (!key) return { ok: false, detail: "API key mancante" };
+  // KIE non è ancora usato per generare: la chiave è salvata e pronta.
+  // Il monitoraggio consumi vive nella pagina dedicata (tabella ai_usage).
+  return { ok: true, detail: `Chiave salvata · base ${config.base_url || "https://api.kie.ai"} (usata al bisogno)` };
 }

@@ -45,6 +45,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Shopify", ic: "🛍", href: "/integrazioni/shopify" },
           { label: "Meta Ads", ic: "📣", href: "/integrazioni/meta" },
           { label: "WiDrop", ic: "📦", href: "/integrazioni/widrop" },
+          { label: "Claude AI", ic: "✦", href: "/integrazioni/claude" },
+          { label: "KIE AI", ic: "🎬", href: "/integrazioni/kie" },
         ],
       },
     ],
