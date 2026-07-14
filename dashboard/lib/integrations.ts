@@ -14,7 +14,7 @@ export type FieldDef = {
 };
 
 export type ConnectorDef = {
-  id: "shopify" | "meta" | "widrop" | "supabase";
+  id: "shopify" | "meta" | "widrop" | "supabase" | "claude" | "kie";
   name: string;
   icon: string;
   accent: string;
@@ -58,6 +58,30 @@ export const CONNECTORS: ConnectorDef[] = [
     fields: [
       { name: "base_url", label: "Base URL API", secret: false, where: "config", placeholder: "https://api.widrop.com" },
       { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "…" },
+    ],
+  },
+  {
+    id: "claude",
+    name: "Claude AI",
+    icon: "✦",
+    accent: "#d97757",
+    blurb: "Analisi dei dati già in piattaforma: chiedi al software cosa sta succedendo.",
+    managed: true,
+    fields: [
+      { name: "api_key", label: "Anthropic API key", secret: true, where: "secrets", placeholder: "sk-ant-…" },
+      { name: "model", label: "Modello", secret: false, where: "config", placeholder: "claude-sonnet-5" },
+    ],
+  },
+  {
+    id: "kie",
+    name: "KIE AI",
+    icon: "🎬",
+    accent: "#8b5cf6",
+    blurb: "Crediti per generare immagini e video pubblicitari (flow). Monitoraggio consumi.",
+    managed: true,
+    fields: [
+      { name: "api_key", label: "KIE API key", secret: true, where: "secrets", placeholder: "…" },
+      { name: "base_url", label: "Base URL", secret: false, where: "config", placeholder: "https://api.kie.ai" },
     ],
   },
   {
