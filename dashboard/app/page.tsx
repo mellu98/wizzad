@@ -1,10 +1,14 @@
+import Link from "next/link";
 import { getServerSupabase } from "@/lib/supabase";
+import { getControlRoom, type Alert } from "@/lib/alerts";
 import ShipmentChart from "@/components/ShipmentChart";
 import ProjectionChart from "@/components/ProjectionChart";
 import Sparkline from "@/components/Sparkline";
 import Sidebar from "@/components/Sidebar";
 import SyncButton from "@/components/SyncButton";
 import DateRangePicker from "@/components/DateRangePicker";
+import AgentsPanel from "@/components/AgentsPanel";
+import ChatPanel from "@/components/ChatPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -154,6 +158,26 @@ export default async function Home({
   let incassatoPendingPrev = 0;
   let loadError: string | null = null;
 
+  type AgentRunRow = {
+    agent: string;
+    status: string;
+    summary: string | null;
+    started_at: string;
+  };
+  type AgentInsightRow = {
+    agent: string;
+    severity: "info" | "warn" | "crit";
+    title: string;
+    body: string | null;
+    created_at: string;
+  };
+
+  let controlRoom: Awaited<ReturnType<typeof getControlRoom>> = { alerts: [], flows: [], novita: [] };
+  let agentRuns: AgentRunRow[] = [];
+  let questionsOpen = 0;
+  let proposalsPending = 0;
+  let agentInsightsOpen: AgentInsightRow[] = [];
+
   try {
     const supabase = getServerSupabase();
     // finestra ampia: copre periodo, periodo precedente e ultimi 60 giorni
@@ -161,7 +185,18 @@ export default async function Home({
     recent.setDate(recent.getDate() - 60);
     const lower = [prevFromIso, recent.toISOString().slice(0, 10)].sort()[0];
 
-    const [monthlyRes, dailyRes, incRes, statusRes, monthIncRes] = await Promise.all([
+    const [
+      monthlyRes,
+      dailyRes,
+      incRes,
+      statusRes,
+      monthIncRes,
+      controlRoomRes,
+      agentRunsRes,
+      questionsRes,
+      proposalsRes,
+      insightsRes,
+    ] = await Promise.all([
       supabase
         .from("v_monthly_pnl")
         .select("*")
@@ -190,6 +225,20 @@ export default async function Home({
         .eq("brand", "onyx")
         .gte("date", monthStart)
         .lte("date", monthEndIso),
+      getControlRoom(),
+      supabase
+        .from("agent_runs")
+        .select("agent, status, summary, started_at")
+        .order("started_at", { ascending: false })
+        .limit(5),
+      supabase.from("agent_questions").select("id", { count: "exact", head: true }).eq("status", "open"),
+      supabase.from("agent_proposals").select("id", { count: "exact", head: true }).eq("status", "pending"),
+      supabase
+        .from("agent_insights")
+        .select("agent, severity, title, body, created_at")
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(6),
     ]);
 
     if (monthlyRes.error) throw monthlyRes.error;
@@ -203,6 +252,12 @@ export default async function Home({
     }
     for (const row of (monthIncRes.data as { date: string; incassato_reale: number; previsto_pending: number }[]) ?? [])
       monthInc[row.date] = n(row.incassato_reale) + n(row.previsto_pending);
+
+    controlRoom = controlRoomRes;
+    agentRuns = (agentRunsRes.data as AgentRunRow[]) ?? [];
+    questionsOpen = questionsRes.count ?? 0;
+    proposalsPending = proposalsRes.count ?? 0;
+    agentInsightsOpen = (insightsRes.data as AgentInsightRow[]) ?? [];
   } catch (e) {
     loadError = e instanceof Error ? e.message : String(e);
   }
@@ -316,6 +371,16 @@ export default async function Home({
     </span>
   );
 
+  // merge alert rule-based (lib/alerts) + insight aperti generati dagli agenti
+  const combinedAlerts: Alert[] = [
+    ...controlRoom.alerts,
+    ...agentInsightsOpen.map((i) => ({
+      severity: i.severity,
+      title: i.title,
+      detail: i.body ?? "",
+    })),
+  ];
+
   return (
     <div className="shell">
       <Sidebar active="Dashboard" />
@@ -337,6 +402,81 @@ export default async function Home({
             <span className="date-chip">{todayLabel}</span>
           </div>
         </div>
+
+        {/* ---- sala di controllo: alert, flussi, agenti, novità, chat ---- */}
+        <section>
+          <div className="control-grid">
+            <div className="panel">
+              <div className="panel-head">
+                <h3>⚠ Alert</h3>
+                <span className={`status-pill ${combinedAlerts.some((a) => a.severity !== "info") ? "ko" : "ok"}`}>
+                  <span className="d" />
+                  {combinedAlerts.length}
+                </span>
+              </div>
+              {combinedAlerts.length === 0 ? (
+                <p className="sim-note" style={{ margin: 0 }}>Nessun alert. Tutto regolare ✓</p>
+              ) : (
+                combinedAlerts.map((a, i) => (
+                  <div className="alert-row" key={i}>
+                    <div className="head-line">
+                      <span className={`alert-sev ${a.severity}`}>{a.severity}</span>
+                      <span style={{ color: "var(--ink)", fontSize: 13.5, fontWeight: 600 }}>{a.title}</span>
+                    </div>
+                    <span style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+                      {a.detail}
+                      {a.href && (
+                        <>
+                          {" "}
+                          <Link href={a.href} style={{ color: "var(--accent)" }}>apri →</Link>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div>
+              <div className="panel">
+                <div className="panel-head"><h3>Stato flussi</h3></div>
+                {controlRoom.flows.map((f) => (
+                  <Link className="flow-row" href={f.href} key={f.name}>
+                    <span className={f.ok ? "dot-ok" : "dot-ko"} />
+                    <span style={{ fontSize: 13.5, fontWeight: 600 }}>{f.name}</span>
+                    <span style={{ fontSize: 11.5, color: "var(--ink-muted)", marginLeft: "auto", textAlign: "right" }}>{f.detail}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="panel" style={{ marginTop: 14 }}>
+                <div className="panel-head"><h3>Novità</h3></div>
+                {controlRoom.novita.length === 0 ? (
+                  <p className="sim-note" style={{ margin: 0 }}>Nessuna novità recente.</p>
+                ) : (
+                  controlRoom.novita.map((nv, i) => (
+                    <div key={i} style={{ display: "flex", gap: 10, padding: "6px 0", fontSize: 12.5, borderBottom: i < controlRoom.novita.length - 1 ? "1px solid var(--border)" : "none" }}>
+                      <span style={{ color: "var(--ink-muted)", flex: "none" }}>
+                        {new Date(nv.when).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}
+                      </span>
+                      <span style={{ color: "var(--ink-secondary)" }}>{nv.text}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="panel">
+                <div className="panel-head"><h3>Agenti AI</h3></div>
+                <AgentsPanel runs={agentRuns} questionsOpen={questionsOpen} proposalsPending={proposalsPending} />
+              </div>
+              <div className="panel" style={{ marginTop: 14 }}>
+                <div className="panel-head"><h3>Chiedi ai dati</h3></div>
+                <ChatPanel />
+              </div>
+            </div>
+          </div>
+        </section>
 
         {loadError ? (
           <section>

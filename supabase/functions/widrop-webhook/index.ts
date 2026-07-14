@@ -1,6 +1,11 @@
 // Edge Function: webhook WiDrop. WiDrop identifica gli ordini col PROPRIO id
 // interno (data.id); lo risolviamo in shopify_id via widrop_order_map.
 // Sicurezza: ?token=<API_KEY> verificato contro integration_settings.
+//
+// v5: se il widrop_id non è ancora in mappa proviamo l'auto-match prima di
+// arrenderci — 1° per telefono cliente (se il payload lo contiene), 2° per
+// nome cliente. Se troviamo un candidato UNICO scriviamo la mappa al volo
+// (matched_by 'phone-auto' | 'name-auto') e proseguiamo col flusso normale.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
@@ -26,6 +31,138 @@ function mapStatus(raw: string): string | null {
 
 // rank per non retrocedere da uno stato finale a uno di transito
 const RANK: Record<string, number> = { pending: 0, shipped: 1, giacenza: 2, delivered: 3, returned: 3, cancelled: 3 };
+
+// -------- normalizzazione telefono / nome per l'auto-match --------
+
+// String -> sole cifre -> togli prefisso 0039/39 iniziale se la lunghezza
+// resta ≥9. Valido se 8-11 cifre.
+function normalizePhone(v: unknown): string | null {
+  if (v == null) return null;
+  let digits = String(v).replace(/\D/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("0039") && digits.length - 4 >= 9) digits = digits.slice(4);
+  else if (digits.startsWith("39") && digits.length - 2 >= 9) digits = digits.slice(2);
+  if (digits.length >= 8 && digits.length <= 11) return digits;
+  return null;
+}
+
+// campi in cui WiDrop potrebbe nascondere il telefono del cliente
+const PHONE_FIELDS = ["phone", "telephone", "customer_phone", "tel", "aff_sub", "aff_sub2", "aff_sub3", "aff_sub4", "aff_sub5"];
+
+function extractPhone(data: Record<string, unknown>): string | null {
+  for (const f of PHONE_FIELDS) {
+    const norm = normalizePhone(data[f]);
+    if (norm) return norm;
+  }
+  return null;
+}
+
+const NAME_FIELDS = ["customer", "name", "customer_name"];
+
+function extractName(data: Record<string, unknown>): string | null {
+  for (const f of NAME_FIELDS) {
+    const v = data[f];
+    if (typeof v === "string" && v.trim().includes(" ")) return v.trim();
+  }
+  return null;
+}
+
+function last9(phone: string | null | undefined): string {
+  return (phone ?? "").replace(/\D/g, "").slice(-9);
+}
+
+// lowercase, senza accenti, token > 2 caratteri
+function nameTokens(name: string): string[] {
+  const norm = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return norm.split(/[^a-z]+/).filter((t) => t.length > 2);
+}
+
+type OrderRow = { id: number; shopify_id: string; customer_phone: string | null; customer_name: string | null; cod_status: string | null };
+
+async function matchByPhone(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  phone: string
+): Promise<string | null> {
+  const cutoff = new Date(Date.now() - 120 * 86_400_000).toISOString();
+  const [ordersRes, mapRes] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, shopify_id, customer_phone, cod_status")
+      .eq("brand", BRAND)
+      .eq("channel", "cod")
+      .not("customer_phone", "is", null)
+      .gte("created_at", cutoff),
+    supabase.from("widrop_order_map").select("shopify_id"),
+  ]);
+  const mapped = new Set(((mapRes.data ?? []) as { shopify_id: string }[]).map((m) => m.shopify_id));
+  const target = last9(phone);
+  const candidates = ((ordersRes.data ?? []) as OrderRow[]).filter(
+    (o) => !mapped.has(o.shopify_id) && last9(o.customer_phone) === target
+  );
+  return candidates.length === 1 ? candidates[0].shopify_id : null;
+}
+
+async function matchByName(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  name: string
+): Promise<string | null> {
+  const target = new Set(nameTokens(name));
+  if (target.size === 0) return null;
+  const cutoff = new Date(Date.now() - 120 * 86_400_000).toISOString();
+  const [ordersRes, mapRes] = await Promise.all([
+    supabase
+      .from("orders")
+      .select("id, shopify_id, customer_phone, customer_name, cod_status")
+      .eq("brand", BRAND)
+      .eq("channel", "cod")
+      .not("customer_name", "is", null)
+      .gte("created_at", cutoff),
+    supabase.from("widrop_order_map").select("shopify_id"),
+  ]);
+  const mapped = new Set(((mapRes.data ?? []) as { shopify_id: string }[]).map((m) => m.shopify_id));
+  const candidates = ((ordersRes.data ?? []) as OrderRow[]).filter((o) => {
+    if (mapped.has(o.shopify_id)) return false;
+    const tokens = nameTokens(o.customer_name ?? "");
+    const common = tokens.filter((t) => target.has(t));
+    return common.length >= 2;
+  });
+  return candidates.length === 1 ? candidates[0].shopify_id : null;
+}
+
+// Risolve widropId -> shopify_id: prima la mappa esistente, poi l'auto-match
+// (telefono, poi nome). Se l'auto-match riesce, scrive subito la mappa.
+async function resolveShopifyId(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  widropId: string,
+  data: Record<string, unknown>
+): Promise<{ shopifyId: string | null; autoNote: string | null }> {
+  const { data: m } = await supabase.from("widrop_order_map").select("shopify_id").eq("widrop_id", widropId).maybeSingle();
+  const mapped = (m as { shopify_id: string } | null)?.shopify_id;
+  if (mapped) return { shopifyId: mapped, autoNote: null };
+
+  const phone = extractPhone(data);
+  if (phone) {
+    const shopifyId = await matchByPhone(supabase, phone);
+    if (shopifyId) {
+      await supabase.from("widrop_order_map").insert({ widrop_id: widropId, shopify_id: shopifyId, brand: BRAND, matched_by: "phone-auto" });
+      return { shopifyId, autoNote: "auto-match telefono" };
+    }
+  }
+
+  const name = extractName(data);
+  if (name) {
+    const shopifyId = await matchByName(supabase, name);
+    if (shopifyId) {
+      await supabase.from("widrop_order_map").insert({ widrop_id: widropId, shopify_id: shopifyId, brand: BRAND, matched_by: "name-auto" });
+      return { shopifyId, autoNote: "auto-match nome" };
+    }
+  }
+
+  return { shopifyId: null, autoNote: null };
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
@@ -57,23 +194,24 @@ Deno.serve(async (req) => {
   let note: string | null = null;
 
   if (widropId) {
-    const { data: m } = await supabase.from("widrop_order_map").select("shopify_id").eq("widrop_id", widropId).maybeSingle();
-    const shopifyId = (m as { shopify_id: string } | null)?.shopify_id;
+    const { shopifyId, autoNote } = await resolveShopifyId(supabase, widropId, data);
+    let flowNote: string | null = null;
     if (!shopifyId) {
-      note = "widrop_id non in mappa";
+      flowNote = "widrop_id non in mappa";
     } else if (!mapped) {
-      note = `stato non mappato: "${rawStatus}"`;
+      flowNote = `stato non mappato: "${rawStatus}"`;
     } else {
       const { data: ord } = await supabase.from("orders").select("id, cod_status").eq("brand", BRAND).eq("shopify_id", shopifyId).maybeSingle();
       const cur = (ord as { id: number; cod_status: string | null } | null);
-      if (!cur) note = "ordine non trovato";
+      if (!cur) flowNote = "ordine non trovato";
       else if ((RANK[cur.cod_status ?? "pending"] ?? 0) > (RANK[mapped] ?? 0) && !(mapped === "delivered" || mapped === "returned" || mapped === "cancelled")) {
-        note = `no downgrade ${cur.cod_status} -> ${mapped}`;
+        flowNote = `no downgrade ${cur.cod_status} -> ${mapped}`;
       } else {
         const { error } = await supabase.from("orders").update({ cod_status: mapped, cod_status_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", cur.id);
-        if (error) note = `update err: ${error.message}`; else matched = true;
+        if (error) flowNote = `update err: ${error.message}`; else matched = true;
       }
     }
+    note = autoNote ? (flowNote ? `${autoNote}; ${flowNote}` : autoNote) : flowNote;
   } else {
     note = "nessun id nel payload";
   }

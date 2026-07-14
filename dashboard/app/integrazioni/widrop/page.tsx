@@ -1,4 +1,5 @@
 import Sidebar from "@/components/Sidebar";
+import WidropImport from "./WidropImport";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -142,6 +143,18 @@ export default async function WidropPage() {
 
             <section>
               <div className="panel">
+                <div className="panel-head"><h3>Importa file WiDrop (auto-aggancio)</h3></div>
+                <p className="sim-note" style={{ marginTop: 0, marginBottom: 10 }}>
+                  Incolla o carica un export/lista WiDrop con numero ordine e
+                  nome/telefono: gli ordini vengono agganciati in automatico e
+                  gli esiti già ricevuti applicati subito al P&amp;L.
+                </p>
+                <WidropImport />
+              </div>
+            </section>
+
+            <section>
+              <div className="panel">
                 <div className="panel-head">
                   <h3>Eventi non agganciati</h3>
                   <span className={`status-pill ${unmatched.length ? "ko" : "ok"}`}><span className="d" />{unmatched.length}</span>
@@ -172,10 +185,10 @@ export default async function WidropPage() {
                 )}
                 <p className="sim-note" style={{ marginTop: 10 }}>
                   <b>Stato integrazione:</b> {eventsTot} eventi ricevuti · ultimo{" "}
-                  {lastEvent ? dayShort(lastEvent) : "—"}. Il webhook manda solo
-                  numero+stato: l&apos;aggancio a Shopify richiede il nome/telefono
-                  (oggi da liste WiDrop). Automazione: importer del file WiDrop
-                  oppure webhook arricchito col telefono.
+                  {lastEvent ? dayShort(lastEvent) : "—"}. L&apos;aggancio ora è
+                  automatico: via telefono/nome sul webhook (quando il payload li
+                  contiene) oppure con l&apos;importer qui sopra. Gli ordini
+                  elencati sono quelli ancora scoperti.
                 </p>
               </div>
             </section>
