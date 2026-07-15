@@ -1,35 +1,54 @@
 -- ============================================================
--- Migration 0016 — Fix resolver: applies_to permissivo quando NULL
+-- Migration 0016 — Resolver multi-base esplicito (applies_to text[])
 --
--- BUG emerso nei test 0015 (TEST A): due componenti additive dello stesso
--- gruppo (fee carta 1,9% con applies_to='payment' + 0,25 € con
--- applies_to='order') non venivano MAI restituiti insieme, perché il filtro
--- applies_to del resolver 0014 escludeva la riga con base diversa:
---   applies_to=NULL  -> 0 righe (entrambe escluse)
---   applies_to='payment' -> solo la %  ; applies_to='order' -> solo la fissa
+-- Contesto: TEST A su 0015 ha mostrato che il resolver 0014 (applies_to text
+-- singolo) non ritorna insieme due componenti additive con basi diverse
+-- (fee carta 1,9% 'payment' + 0,25 € 'order'). La soluzione "NULL = tutto"
+-- è rifiutata perché rischia doppio conteggio tra eventi diversi.
 --
--- CORREZIONE (contratto della funzione):
---   • p_applies_to = NULL  -> NON filtra per applies_to: ritorna TUTTI i
---     componenti del tipo (le view CPD li sommano applicando ciascuno per il
---     proprio calculation_method). È la modalità d'uso normale.
---   • p_applies_to valorizzato -> filtra a quella base (o alle regole
---     generiche applies_to IS NULL / 'all').
+-- CORREZIONE (funzione CANONICA):
+--   p_applies_to diventa text[]. Il chiamante DEVE dichiarare esplicitamente
+--   le basi richieste. Semantica:
+--     • array valorizzato -> righe con applies_to ∈ array OPPURE 'all';
+--     • NULL o array vuoto -> ZERO righe (nessun filtro implicito "tutto");
+--   La riga con applies_to='all' che soddisfa più elementi dell'array è
+--   restituita UNA sola volta (il WHERE filtra righe, non fa join sull'array;
+--   id garantisce determinismo).
+--   exclusive: dopo TUTTI i filtri (brand, validità, payment, carrier,
+--   country, product, applies_to), vince UNA sola regola per rule_group per
+--   priority (numero minore = precedenza maggiore) → specificità → valid_from
+--   → id (tiebreak deterministico finale).
 --
--- Additiva e reversibile: CREATE OR REPLACE della sola funzione, stessa firma.
--- Non tocca la tabella, i dati, cost_rules, get_cost(), v_daily_pnl.
--- Rollback: ri-CREATE OR REPLACE con la versione 0014 (in fondo, commentata).
+-- Firma:
+--   PRIMA (0014): get_applicable_cost_components(
+--     p_brand text, p_type text, p_date date, p_applies_to text, ...)
+--   DOPO  (0016): get_applicable_cost_components(
+--     p_brand text, p_component_type text, p_date date,
+--     p_applies_to text[], ...)  + colonna id in output.
+--
+-- Compatibilità: cambia il tipo di p_applies_to (text -> text[]) e la RETURNS
+-- TABLE (aggiunge id): è una firma diversa. La 0014 non ha chiamanti in
+-- codice (solo query di test). Perciò 0016 fa DROP della versione text e
+-- CREATE della versione text[] canonica. Nessun dato toccato, cost_components
+-- invariata, cost_rules/get_cost()/v_daily_pnl invariati.
 -- ============================================================
 
-create or replace function get_applicable_cost_components(
+-- rimuove la versione single-base (nessun chiamante in codice)
+drop function if exists get_applicable_cost_components(
+  text, text, date, text, text, text, text, bigint
+);
+
+create function get_applicable_cost_components(
   p_brand          text,
-  p_type           text,
+  p_component_type text,
   p_date           date,
-  p_applies_to     text default null,
+  p_applies_to     text[] default null,
   p_payment_method text default null,
   p_carrier        text default null,
   p_country        text default null,
   p_product_id     bigint default null
 ) returns table (
+  id                 bigint,
   component_subtype  text,
   calculation_method text,
   amount             numeric,
@@ -43,23 +62,22 @@ create or replace function get_applicable_cost_components(
   with matching as (
     select c.*
     from cost_components c
-    where c.component_type = p_type
+    where c.component_type = p_component_type
       and (c.brand = p_brand or c.brand is null)
       and c.valid_from <= p_date
       and (c.valid_to is null or c.valid_to >= p_date)
-      -- applies_to: se il chiamante non lo specifica (NULL) NON filtra;
-      -- così i componenti additive con basi diverse si ottengono tutti.
-      and (p_applies_to is null
-           or c.applies_to is null
-           or c.applies_to = 'all'
-           or c.applies_to = p_applies_to)
+      -- applies_to ESPLICITO: nessun filtro implicito "tutto".
+      -- NULL / array vuoto -> nessuna riga.
+      and p_applies_to is not null
+      and cardinality(p_applies_to) > 0
+      and (c.applies_to = 'all' or c.applies_to = any(p_applies_to))
       and (c.payment_method is null or c.payment_method = p_payment_method)
       and (c.carrier is null or c.carrier = p_carrier)
       and (c.country is null or c.country = p_country)
       and (c.product_id is null or c.product_id = p_product_id)
   ),
   additive as (
-    select component_subtype, calculation_method, amount, percentage,
+    select id, component_subtype, calculation_method, amount, percentage,
            applies_to, stacking_mode, rule_group, priority, source
     from matching
     where stacking_mode = 'additive'
@@ -69,28 +87,38 @@ create or replace function get_applicable_cost_components(
       row_number() over (
         partition by m.rule_group
         order by
-          m.priority asc,
-          (m.brand is not null) desc,
-          (m.applies_to is not null) desc,
+          m.priority asc,                                   -- minore vince
+          (coalesce(m.applies_to,'all') <> 'all') desc,      -- specifico > 'all'
           (m.payment_method is not null) desc,
           (m.product_id is not null) desc,
           (m.country is not null) desc,
           (m.carrier is not null) desc,
-          m.valid_from desc
+          m.valid_from desc,
+          m.id desc                                          -- tiebreak deterministico
       ) as rn
     from matching m
     where m.stacking_mode = 'exclusive'
   )
-  select component_subtype, calculation_method, amount, percentage,
+  select id, component_subtype, calculation_method, amount, percentage,
          applies_to, stacking_mode, rule_group, priority, source
   from additive
   union all
-  select component_subtype, calculation_method, amount, percentage,
+  select id, component_subtype, calculation_method, amount, percentage,
          applies_to, stacking_mode, rule_group, priority, source
   from exclusive_ranked
   where rn = 1
 $$;
 
--- Rollback (versione 0014): sostituire il blocco WHERE applies_to con
---   and (c.applies_to is null or c.applies_to = 'all' or c.applies_to = p_applies_to)
--- e ri-eseguire il CREATE OR REPLACE.
+-- ------------------------------------------------------------
+-- Rollback: ripristina la versione single-base 0014.
+--   drop function if exists get_applicable_cost_components(
+--     text, text, date, text[], text, text, text, bigint);
+--   create function get_applicable_cost_components(
+--     p_brand text, p_type text, p_date date, p_applies_to text default null,
+--     p_payment_method text default null, p_carrier text default null,
+--     p_country text default null, p_product_id bigint default null)
+--   returns table (component_subtype text, calculation_method text,
+--     amount numeric, percentage numeric, applies_to text, stacking_mode text,
+--     rule_group text, priority int, source text) language sql stable as $$ ... $$;
+--   (corpo identico a 0014, filtro applies_to a base singola)
+-- ------------------------------------------------------------
