@@ -23,6 +23,17 @@ implementata; questo file precede le migration.
 
 ---
 
+## 0-bis. Strategia monetaria (arrotondamento)
+
+- Calcoli e storage a **precisione piena** (`numeric`), nessun arrotondamento
+  intermedio.
+- Arrotondamento **solo in presentazione**: half-up a **2 decimali** (centesimi).
+  Es. fee carta su 47,15 €: `47,15 × 1,9% + 0,25 = 1,14585 → 1,15 €`.
+- Le percentuali sono salvate come percentuale (es. `1.9`), non come frazione;
+  la divisione `/100` avviene all'applicazione sul valore del pagamento.
+- Implementazione condivisa in `dashboard/lib/money.ts` (M1B); le view SQL non
+  arrotondano gli importi grezzi.
+
 ## 1. Glossario ricavi (mai confondere)
 
 | Termine | Definizione | Reale/Stimato |
