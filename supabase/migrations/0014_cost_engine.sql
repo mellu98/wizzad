@@ -36,8 +36,11 @@ create table cost_components (
   )),
   amount             numeric,                          -- metodi fixed_*/manual_actual/allocation
   percentage         numeric,                          -- metodi percentage_*
+  -- evento/base a cui il costo si applica (coerente con calculation_method).
+  -- Il canale (card/cod) è gestito da payment_method, non qui.
   applies_to         text check (applies_to is null or applies_to in (
-    'all', 'card', 'cod', 'shipped', 'delivered', 'giacenza', 'returned', 'cancelled'
+    'all', 'order', 'shipment', 'delivery', 'failed_delivery', 'item',
+    'payment', 'revenue', 'return', 'riconsegna', 'monthly'
   )),
   payment_method     text,                             -- opzionale (es. 'cod'|'card')
   carrier            text,                             -- opzionale
