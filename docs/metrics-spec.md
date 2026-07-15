@@ -44,9 +44,19 @@ Sorgente unica: tabella `cost_components` (vedi §9). Tipi:
 `cogs`, `fulfillment`, `shipping`, `giacenza`, `reso`, `riconsegna`,
 `fee_cod`, `fee_payment`, `packaging`, `operating`, `other_variable`.
 
-> **No doppio conteggio.** Se una regola comprende già più voci (es. un unico
-> `fulfillment` che include già la spedizione), NON sommare anche `shipping`.
-> Il resolver garantisce una sola riga vincente per (tipo, contesto, data).
+**Alternative vs cumulative.** Ogni regola ha `rule_group` e `stacking_mode`:
+- `exclusive` — nello stesso `rule_group` vince **una sola** regola (per
+  priorità/specificità). Es. tariffa base che a seconda del contratto sostituisce
+  un'altra.
+- `additive` — le regole si **sommano**. Es. fee carta = `1,9%`
+  (`percentage_of_payment`) **+** `0,25 €` (`fixed_per_order`), stesso
+  `rule_group`, entrambe applicate.
+
+> **No doppio conteggio ≠ eliminazione automatica.** Fulfillment e shipping
+> possono essere due costi reali distinti: si gestiscono con `rule_group` e
+> `stacking_mode` espliciti, non eliminando una voce solo perché entrambe
+> esistono. Il resolver `get_applicable_cost_components` ritorna tutte le
+> additive + la vincente di ogni gruppo exclusive.
 
 ---
 
@@ -112,10 +122,11 @@ Tutte per-coorte, denominatore = `delivered_orders` della coorte.
 ### 4.1 Output obbligatorio di ogni metrica CPD
 Ogni CPD restituisce un oggetto, non solo un numero:
 ```
-{ amount, completeness_percent, components_included[],
-  missing_components[], is_estimated, source_freshness }
+{ amount, components_included[], missing_components[], is_estimated,
+  configuration_completeness, order_data_completeness, source_freshness }
 ```
-- `completeness_percent` = componenti configurati / componenti attesi.
+- `configuration_completeness` = componenti configurati / attesi (NON è
+  accuratezza economica — vedi §7).
 - `is_estimated` = true se usa delivery rate stimato o componenti mancanti.
 - `source_freshness` = data del dato più vecchio usato (es. ultimo ad_spend).
 
@@ -214,10 +225,23 @@ Ogni stato restituisce: `primary_cause`, `secondary_causes[]`,
 
 ---
 
-## 7. Data completeness & freshness
+## 7. Completeness & confidence (multi-dimensionale)
 
-Ogni metrica aggregata espone `data_completeness` (0–1) e `source_freshness`
-(timestamp del dato più vecchio determinante). Regole tipiche:
-- CPD: completeness = componenti configurati / attesi.
-- Coorte: completeness = 1 − quota ordini `unresolved`.
-- Piano: completeness = min delle completeness delle metriche che lo derivano.
+**Mai** ridurre l'affidabilità a una singola percentuale
+`componenti configurati / attesi`: pesa uguale voci economicamente diversissime.
+Ogni metrica aggregata espone **almeno** quattro dimensioni separate:
+
+- **`configuration_completeness`** — quota di componenti di costo configurati
+  (0–1). NON è accuratezza economica: 75% di componenti ≠ 75% di precisione.
+- **`order_data_completeness`** — quota di dati d'ordine presenti/coerenti (es.
+  SKU/COGS mancanti, stati incoerenti).
+- **`cohort_maturity`** — `immature | partially_matured | matured` (per le
+  metriche di coorte).
+- **`overall_confidence`** — giudizio complessivo (0–1) che combina le tre sopra
+  con pesi, **non** una media ingenua; documentato dove viene calcolato.
+
+`source_freshness` — timestamp del dato più vecchio determinante (es. ultimo
+`ad_spend`). Restituito accanto alle dimensioni sopra.
+
+> Regola di presentazione: mostrare le dimensioni separate; non spacciare la
+> `configuration_completeness` per accuratezza del numero.
