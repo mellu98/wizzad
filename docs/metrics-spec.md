@@ -69,6 +69,16 @@ Sorgente unica: tabella `cost_components` (vedi §9). Tipi:
 > esistono. Il resolver `get_applicable_cost_components` ritorna tutte le
 > additive + la vincente di ogni gruppo exclusive.
 
+**Basi esplicite.** Il resolver richiede `p_applies_to text[]`: il chiamante
+dichiara sempre le basi (es. `shipping → {shipment}`, `fee_payment →
+{payment,order}`). `NULL`/array vuoto → **0 righe** (nessun "tutto" implicito,
+evita doppio conteggio tra eventi diversi).
+
+**Convenzione priority (SQL, doc, UI).** Numero **più basso = priorità
+maggiore** (`priority 10` vince su `100`). Ordine deterministico per le regole
+exclusive dello stesso `rule_group`:
+`1) priority ASC · 2) specificità DESC · 3) valid_from DESC · 4) id DESC`.
+
 ---
 
 ## 3. Il lag logistico → due famiglie di CPD

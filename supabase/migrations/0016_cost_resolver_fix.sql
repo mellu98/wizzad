@@ -19,6 +19,15 @@
 --   priority (numero minore = precedenza maggiore) → specificità → valid_from
 --   → id (tiebreak deterministico finale).
 --
+-- CONVENZIONE PRIORITY (valida qui, in docs/metrics-spec.md e nelle future UI):
+--   • un valore numerico PIÙ BASSO = priorità MAGGIORE (priority 10 vince su 100);
+--   • ordine deterministico di scelta per le regole exclusive dello stesso
+--     rule_group:
+--       1. priority ASC   (minore vince)
+--       2. specificità DESC (regola specifica > 'all'; payment/product/... valorizzati)
+--       3. valid_from DESC (versione più recente)
+--       4. id DESC        (tiebreak finale stabile)
+--
 -- Firma:
 --   PRIMA (0014): get_applicable_cost_components(
 --     p_brand text, p_type text, p_date date, p_applies_to text, ...)
