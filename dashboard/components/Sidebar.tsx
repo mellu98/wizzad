@@ -2,79 +2,54 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type NavItem = {
   label: string;
   ic: string;
-  href?: string;
-  soon?: boolean;
-  badge?: string;
+  href: string;
   children?: { label: string; ic: string; href: string }[];
 };
 
-// Sitemap OS: una sezione per area operativa. Solo schermate con dati reali;
-// i moduli futuri (Magazzino, Brand Tracker, Creative Lab) compaiono come
-// "presto" senza pagine decorative.
 const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: "Mission Control",
+    group: "Control",
     items: [
-      { label: "Panoramica", ic: "▚", href: "/" },
-      { label: "System Map", ic: "◎", href: "/graph" },
+      { label: "Home", ic: "◈", href: "/" },
+      { label: "Explore Graph", ic: "◎", href: "/graph" },
+      { label: "Agenti", ic: "✦", href: "/ai" },
     ],
   },
   {
-    group: "Piano",
-    items: [{ label: "Simulatore", ic: "◑", href: "/piano/simulatore" }],
-  },
-  {
-    group: "Vendite",
+    group: "Business",
     items: [
-      { label: "Ordini", ic: "🛒", href: "/vendite/ordini" },
-      { label: "Prodotti", ic: "◫", soon: true },
+      { label: "Profit", ic: "◵", href: "/finance/pnl" },
+      { label: "Marketing", ic: "◬", href: "/marketing" },
+      { label: "Ordini", ic: "▤", href: "/vendite/ordini" },
+      { label: "COD", ic: "◇", href: "/fulfillment" },
     ],
   },
   {
-    group: "Fulfillment",
+    group: "Planning",
     items: [
-      { label: "Pipeline COD", ic: "🚚", href: "/fulfillment" },
-      { label: "Magazzino", ic: "⧈", soon: true },
-    ],
-  },
-  {
-    group: "Finance",
-    items: [
-      { label: "P&L", ic: "◵", href: "/finance/pnl" },
+      { label: "Simulatore", ic: "◑", href: "/piano/simulatore" },
       { label: "CPD Coorti", ic: "◉", href: "/finance/cpd" },
     ],
   },
   {
-    group: "Marketing",
-    items: [
-      { label: "Advertising", ic: "📣", href: "/marketing" },
-      { label: "Brand Tracker", ic: "◬", soon: true },
-      { label: "Creative Lab", ic: "✎", soon: true },
-    ],
-  },
-  {
-    group: "AI Workspace",
-    items: [{ label: "Chat & Agenti", ic: "✦", href: "/ai" }],
-  },
-  {
-    group: "Impostazioni",
+    group: "System",
     items: [
       {
         label: "Integrazioni",
         ic: "⇄",
         href: "/integrazioni",
         children: [
-          { label: "Panoramica", ic: "▤", href: "/integrazioni" },
-          { label: "Shopify", ic: "🛍", href: "/integrazioni/shopify" },
-          { label: "Meta Ads", ic: "📣", href: "/integrazioni/meta" },
-          { label: "WiDrop", ic: "📦", href: "/integrazioni/widrop" },
-          { label: "Claude AI", ic: "✦", href: "/integrazioni/claude" },
-          { label: "KIE AI", ic: "🎬", href: "/integrazioni/kie" },
+          { label: "Overview", ic: "▚", href: "/integrazioni" },
+          { label: "Shopify", ic: "S", href: "/integrazioni/shopify" },
+          { label: "Meta Ads", ic: "M", href: "/integrazioni/meta" },
+          { label: "WiDrop", ic: "W", href: "/integrazioni/widrop" },
+          { label: "Claude AI", ic: "C", href: "/integrazioni/claude" },
+          { label: "KIE AI", ic: "K", href: "/integrazioni/kie" },
         ],
       },
     ],
@@ -84,94 +59,120 @@ const NAV: { group: string; items: NavItem[] }[] = [
 export default function Sidebar({ active }: { active?: string }) {
   const pathname = usePathname();
   const inIntegrazioni = pathname.startsWith("/integrazioni");
+  const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({
     Integrazioni: inIntegrazioni,
   });
 
+  useEffect(() => {
+    setCollapsed(localStorage.getItem("jarvis.sidebar") === "collapsed");
+  }, []);
+
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+    href === "/"
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(href + "/");
+
+  function toggleSidebar() {
+    setCollapsed((current) => {
+      const next = !current;
+      localStorage.setItem("jarvis.sidebar", next ? "collapsed" : "open");
+      return next;
+    });
+  }
 
   return (
-    <aside className="sidebar">
-      <div className="brand">
+    <aside className={`sidebar os-sidebar ${collapsed ? "collapsed" : ""}`}>
+      <div className="brand os-brand">
         <span className="logo">◈</span>
-        <span>
+        <span className="brand-copy">
           <span className="name">Jarvis</span>
           <br />
           <span className="tag">e-commerce OS</span>
         </span>
+        <button
+          className="sidebar-toggle"
+          type="button"
+          onClick={toggleSidebar}
+          aria-label={collapsed ? "Apri navigazione" : "Chiudi navigazione"}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? "›" : "‹"}
+        </button>
       </div>
-      {NAV.map((sec) => (
-        <div key={sec.group}>
-          <div className="nav-group">{sec.group}</div>
-          {sec.items.map((it) => {
-            if (it.soon || !it.href) {
-              return (
-                <span key={it.label} className="nav-item soon" title="In arrivo">
-                  <span className="ic">{it.ic}</span>
-                  {it.label}
-                  <span className={`badge ${it.badge ? "beta" : ""}`}>
-                    {it.badge ?? "presto"}
-                  </span>
-                </span>
-              );
-            }
-            if (it.children) {
-              const expanded = open[it.label] ?? false;
-              const parentActive = isActive(it.href) || (active === it.label);
-              return (
-                <div key={it.label}>
-                  <div className="nav-row">
-                    <Link
-                      className={`nav-item grow ${parentActive && !expanded ? "active" : ""}`}
-                      href={it.href}
-                    >
-                      <span className="ic">{it.ic}</span>
-                      {it.label}
-                    </Link>
-                    <button
-                      className={`nav-burger ${expanded ? "open" : ""}`}
-                      aria-label="Espandi"
-                      onClick={() => setOpen((o) => ({ ...o, [it.label]: !expanded }))}
-                    >
-                      ⌄
-                    </button>
-                  </div>
-                  {expanded && (
-                    <div className="nav-sub">
-                      {it.children.map((c) => (
-                        <Link
-                          key={c.href}
-                          className={`nav-item sub ${isActive(c.href) ? "active" : ""}`}
-                          href={c.href}
-                        >
-                          <span className="ic">{c.ic}</span>
-                          {c.label}
-                        </Link>
-                      ))}
+
+      <nav className="os-nav" aria-label="Navigazione principale">
+        {NAV.map((section) => (
+          <div className="os-nav-section" key={section.group}>
+            <div className="nav-group">{section.group}</div>
+            {section.items.map((item) => {
+              const parentActive = isActive(item.href) || active === item.label;
+
+              if (item.children) {
+                const expanded = open[item.label] ?? false;
+                return (
+                  <div key={item.label}>
+                    <div className="nav-row">
+                      <Link
+                        className={`nav-item grow ${parentActive ? "active" : ""}`}
+                        href={item.href}
+                        title={collapsed ? item.label : undefined}
+                      >
+                        <span className="ic">{item.ic}</span>
+                        <span className="nav-label">{item.label}</span>
+                      </Link>
+                      <button
+                        className={`nav-burger ${expanded ? "open" : ""}`}
+                        aria-label={`${expanded ? "Chiudi" : "Apri"} ${item.label}`}
+                        aria-expanded={expanded}
+                        onClick={() =>
+                          setOpen((current) => ({
+                            ...current,
+                            [item.label]: !expanded,
+                          }))
+                        }
+                      >
+                        ⌄
+                      </button>
                     </div>
-                  )}
-                </div>
+                    {expanded && (
+                      <div className="nav-sub">
+                        {item.children.map((child) => (
+                          <Link
+                            key={child.href}
+                            className={`nav-item sub ${isActive(child.href) ? "active" : ""}`}
+                            href={child.href}
+                          >
+                            <span className="ic">{child.ic}</span>
+                            <span className="nav-label">{child.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <Link
+                  key={item.label}
+                  className={`nav-item ${parentActive ? "active" : ""}`}
+                  href={item.href}
+                  title={collapsed ? item.label : undefined}
+                >
+                  <span className="ic">{item.ic}</span>
+                  <span className="nav-label">{item.label}</span>
+                </Link>
               );
-            }
-            return (
-              <Link
-                key={it.label}
-                className={`nav-item ${isActive(it.href) || it.label === active ? "active" : ""}`}
-                href={it.href}
-              >
-                <span className="ic">{it.ic}</span>
-                {it.label}
-              </Link>
-            );
-          })}
-        </div>
-      ))}
+            })}
+          </div>
+        ))}
+      </nav>
+
       <div className="spacer" />
-      <div className="foot">
-        Fonte dati: Supabase
-        <br />
-        CPD ufficiale: v_cpd_cohort_*
+      <div className="foot os-foot">
+        <span className="os-foot-dot" />
+        <span>Supabase · live data</span>
       </div>
     </aside>
   );
