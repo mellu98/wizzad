@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Jarvis — P&L",
-  description: "Tracker P&L multi-brand (carta + contrassegno)",
+  title: "Jarvis — Ecommerce OS",
+  description: "AI-powered operating system per brand e-commerce",
 };
 
 export default function RootLayout({
