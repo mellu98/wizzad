@@ -26,6 +26,7 @@ type Activity = {
   startedAt: string;
   finishedAt: string | null;
   active: boolean;
+  displayName?: string;
   currentStep?: string | null;
 };
 
@@ -130,7 +131,6 @@ function makePoints(): Point3D[] {
 }
 
 const POINTS = makePoints();
-const POINT_BY_ID = new Map(POINTS.map((point) => [point.node.id, point]));
 
 export default function SystemGraph3D({
   activities,
@@ -193,11 +193,13 @@ export default function SystemGraph3D({
   ).length;
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvasElement = canvasRef.current;
+    if (!canvasElement) return;
 
-    const context = canvas.getContext("2d");
-    if (!context) return;
+    const contextElement = canvasElement.getContext("2d");
+    if (!contextElement) return;
+    const canvas: HTMLCanvasElement = canvasElement;
+    const context: CanvasRenderingContext2D = contextElement;
 
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -584,7 +586,7 @@ export default function SystemGraph3D({
                 <span className={activity.active ? "active" : ""} />
                 <div>
                   <div>
-                    <b>{activity.agent}</b>
+                    <b>{activity.displayName ?? activity.agent}</b>
                     <time>{TIME.format(new Date(activity.startedAt))}</time>
                   </div>
                   <p>{activity.currentStep || activity.summary}</p>
