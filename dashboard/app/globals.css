@@ -3465,3 +3465,14 @@ a.btn {
     animation: none !important;
   }
 }
+
+
+.graph-topbar .breadcrumb a {
+  color: #7b8497;
+  text-decoration: none;
+  transition: color 160ms ease;
+}
+
+.graph-topbar .breadcrumb a:hover {
+  color: #e3e8f2;
+}
