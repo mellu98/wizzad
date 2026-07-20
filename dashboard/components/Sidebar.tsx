@@ -19,7 +19,10 @@ type NavItem = {
 const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "Mission Control",
-    items: [{ label: "Panoramica", ic: "▚", href: "/" }],
+    items: [
+      { label: "Panoramica", ic: "▚", href: "/" },
+      { label: "System Map", ic: "◎", href: "/graph" },
+    ],
   },
   {
     group: "Piano",
