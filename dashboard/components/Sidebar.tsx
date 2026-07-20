@@ -13,25 +13,50 @@ type NavItem = {
   children?: { label: string; ic: string; href: string }[];
 };
 
+// Sitemap OS: una sezione per area operativa. Solo schermate con dati reali;
+// i moduli futuri (Magazzino, Brand Tracker, Creative Lab) compaiono come
+// "presto" senza pagine decorative.
 const NAV: { group: string; items: NavItem[] }[] = [
-  { group: "Panoramica", items: [{ label: "Dashboard", ic: "▚", href: "/" }] },
   {
-    group: "Strumenti",
-    items: [{ label: "Simulatore", ic: "◑", href: "/simulatore" }],
+    group: "Mission Control",
+    items: [{ label: "Panoramica", ic: "▚", href: "/" }],
+  },
+  {
+    group: "Piano",
+    items: [{ label: "Simulatore", ic: "◑", href: "/piano/simulatore" }],
   },
   {
     group: "Vendite",
     items: [
-      { label: "Ordini", ic: "🛒", href: "/ordini" },
+      { label: "Ordini", ic: "🛒", href: "/vendite/ordini" },
       { label: "Prodotti", ic: "◫", soon: true },
     ],
   },
   {
-    group: "Analisi",
+    group: "Fulfillment",
     items: [
-      { label: "Analisi", ic: "◵", href: "/analisi" },
-      { label: "Giacenze", ic: "⧗", soon: true },
+      { label: "Pipeline COD", ic: "🚚", href: "/fulfillment" },
+      { label: "Magazzino", ic: "⧈", soon: true },
     ],
+  },
+  {
+    group: "Finance",
+    items: [
+      { label: "P&L", ic: "◵", href: "/finance/pnl" },
+      { label: "CPD Coorti", ic: "◉", href: "/finance/cpd" },
+    ],
+  },
+  {
+    group: "Marketing",
+    items: [
+      { label: "Advertising", ic: "📣", href: "/marketing" },
+      { label: "Brand Tracker", ic: "◬", soon: true },
+      { label: "Creative Lab", ic: "✎", soon: true },
+    ],
+  },
+  {
+    group: "AI Workspace",
+    items: [{ label: "Chat & Agenti", ic: "✦", href: "/ai" }],
   },
   {
     group: "Impostazioni",
@@ -61,7 +86,7 @@ export default function Sidebar({ active }: { active?: string }) {
   });
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname === href;
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
   return (
     <aside className="sidebar">
@@ -70,7 +95,7 @@ export default function Sidebar({ active }: { active?: string }) {
         <span>
           <span className="name">Jarvis</span>
           <br />
-          <span className="tag">P&amp;L multi-brand</span>
+          <span className="tag">e-commerce OS</span>
         </span>
       </div>
       {NAV.map((sec) => (
@@ -143,7 +168,7 @@ export default function Sidebar({ active }: { active?: string }) {
       <div className="foot">
         Fonte dati: Supabase
         <br />
-        view v_daily_pnl · v_monthly_pnl
+        CPD ufficiale: v_cpd_cohort_*
       </div>
     </aside>
   );
