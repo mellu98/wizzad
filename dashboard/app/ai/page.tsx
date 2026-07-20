@@ -3,6 +3,7 @@ import AgentsPanel from "@/components/AgentsPanel";
 import ChatPanel from "@/components/ChatPanel";
 import LiveRefresh from "@/components/LiveRefresh";
 import { getServerSupabase } from "@/lib/supabase";
+import type { AgentDefinition } from "@/lib/agent-types";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +57,9 @@ const eur = new Intl.NumberFormat("it-IT", {
   minimumFractionDigits: 2,
 });
 
-function agentName(id: string) {
+function agentName(id: string, agents: AgentDefinition[]) {
+  const definition = agents.find((agent) => agent.id === id);
+  if (definition) return definition.display_name;
   const names: Record<string, string> = {
     "analista-pnl": "Analista P&L",
     "performance-ads": "Performance Ads",
@@ -75,12 +78,13 @@ export default async function AiWorkspacePage() {
   let insights: Insight[] = [];
   let questions: Question[] = [];
   let proposals: Proposal[] = [];
+  let agents: AgentDefinition[] = [];
   let questionsOpen = 0;
   let proposalsPending = 0;
   let error: string | null = null;
 
   try {
-    const [runsRes, insightsRes, questionsRes, proposalsRes] = await Promise.all([
+    const [runsRes, insightsRes, questionsRes, proposalsRes, registryRes] = await Promise.all([
       supabase
         .from("agent_runs")
         .select("id, agent, status, summary, tokens, cost_eur, started_at, finished_at")
@@ -104,16 +108,21 @@ export default async function AiWorkspacePage() {
         .eq("status", "pending")
         .order("created_at", { ascending: false })
         .limit(10),
+      supabase
+        .from("agent_registry")
+        .select("*")
+        .order("priority", { ascending: true }),
     ]);
 
     const firstError =
-      runsRes.error ?? insightsRes.error ?? questionsRes.error ?? proposalsRes.error;
+      runsRes.error ?? insightsRes.error ?? questionsRes.error ?? proposalsRes.error ?? registryRes.error;
     if (firstError) throw firstError;
 
     runs = (runsRes.data as Run[]) ?? [];
     insights = (insightsRes.data as Insight[]) ?? [];
     questions = (questionsRes.data as Question[]) ?? [];
     proposals = (proposalsRes.data as Proposal[]) ?? [];
+    agents = (registryRes.data as AgentDefinition[]) ?? [];
     questionsOpen = questionsRes.count ?? questions.length;
     proposalsPending = proposalsRes.count ?? proposals.length;
   } catch (e) {
@@ -178,6 +187,7 @@ export default async function AiWorkspacePage() {
 
             <div className="ai-grid">
               <AgentsPanel
+                agents={agents}
                 runs={runs}
                 questionsOpen={questionsOpen}
                 proposalsPending={proposalsPending}
@@ -200,7 +210,7 @@ export default async function AiWorkspacePage() {
                       <span className={`ai-severity ${item.severity}`} />
                       <div>
                         <div className="ai-meta">
-                          {agentName(item.agent)} ·{" "}
+                          {agentName(item.agent, agents)} ·{" "}
                           {dateTime.format(new Date(item.created_at))}
                         </div>
                         <strong>{item.title}</strong>
@@ -231,7 +241,7 @@ export default async function AiWorkspacePage() {
                       <div>
                         <strong>{item.question}</strong>
                         <div className="ai-meta">
-                          {agentName(item.agent)} ·{" "}
+                          {agentName(item.agent, agents)} ·{" "}
                           {dateTime.format(new Date(item.created_at))}
                         </div>
                       </div>
@@ -244,7 +254,7 @@ export default async function AiWorkspacePage() {
                         <strong>{item.title}</strong>
                         {item.description && <p>{item.description}</p>}
                         <div className="ai-meta">
-                          {agentName(item.agent)} ·{" "}
+                          {agentName(item.agent, agents)} ·{" "}
                           {dateTime.format(new Date(item.created_at))}
                         </div>
                       </div>
@@ -273,7 +283,7 @@ export default async function AiWorkspacePage() {
                           : "errore"}
                     </span>
                     <div>
-                      <strong>{agentName(run.agent)}</strong>
+                      <strong>{agentName(run.agent, agents)}</strong>
                       <p>{run.summary ?? "Run senza riepilogo"}</p>
                     </div>
                     <div className="ai-run-usage">
