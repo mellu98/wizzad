@@ -182,12 +182,7 @@ export default async function AiWorkspacePage() {
                 questionsOpen={questionsOpen}
                 proposalsPending={proposalsPending}
               />
-              <section className="panel">
-                <div className="panel-head">
-                  <h3>Chiedi ai dati</h3>
-                </div>
-                <ChatPanel />
-              </section>
+              <ChatPanel />
             </div>
 
             <div className="ai-grid lower">
