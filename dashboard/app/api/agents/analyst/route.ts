@@ -17,6 +17,42 @@ const SYSTEM_PROMPT =
 
 const n = (v: number | null | undefined) => Number(v ?? 0);
 
+async function startRunStep(
+  supabase: ReturnType<typeof getServerSupabase>,
+  runId: number,
+  step: string
+) {
+  const { data } = await supabase
+    .from("agent_run_steps")
+    .insert({
+      run_id: runId,
+      agent: AGENT,
+      step,
+      area: "finance",
+      status: "running",
+    })
+    .select("id")
+    .single();
+  return data?.id ? Number(data.id) : null;
+}
+
+async function finishRunStep(
+  supabase: ReturnType<typeof getServerSupabase>,
+  stepId: number | null,
+  status: "done" | "error",
+  detail: Record<string, unknown> = {}
+) {
+  if (!stepId) return;
+  await supabase
+    .from("agent_run_steps")
+    .update({
+      status,
+      detail,
+      finished_at: new Date().toISOString(),
+    })
+    .eq("id", stepId);
+}
+
 async function buildContext(): Promise<string> {
   const supabase = getServerSupabase();
   const since = new Date();
@@ -106,7 +142,11 @@ export async function POST() {
   const supabase = getServerSupabase();
   const { data: runRow, error: runErr } = await supabase
     .from("agent_runs")
-    .insert({ agent: AGENT, status: "running" })
+    .insert({
+      agent: AGENT,
+      status: "running",
+      meta: { area: "finance", trigger: "manual" },
+    })
     .select("id")
     .single();
   if (runErr || !runRow) {
@@ -116,9 +156,25 @@ export async function POST() {
     );
   }
   const runId = runRow.id as number;
+  let activeStepId: number | null = null;
 
   try {
+    activeStepId = await startRunStep(
+      supabase,
+      runId,
+      "Raccolta metriche P&L, COD e fulfillment"
+    );
     const context = await buildContext();
+    await finishRunStep(supabase, activeStepId, "done", {
+      window_days: 30,
+      sources: 7,
+    });
+
+    activeStepId = await startRunStep(
+      supabase,
+      runId,
+      "Analisi anomalie e opportunità"
+    );
     const userPrompt =
       "DATI:\n" +
       context +
@@ -141,6 +197,15 @@ export async function POST() {
     });
     const json = await res.json();
     if (json.error) throw new Error(json.error.message ?? "Errore API Claude");
+
+    await finishRunStep(supabase, activeStepId, "done", {
+      model: config.model || "claude-sonnet-5",
+    });
+    activeStepId = await startRunStep(
+      supabase,
+      runId,
+      "Salvataggio insight e telemetria"
+    );
 
     const text: string = json.content?.[0]?.text ?? "";
     const raw = parseInsights(text);
@@ -175,6 +240,12 @@ export async function POST() {
       })
       .eq("id", runId);
 
+    await finishRunStep(supabase, activeStepId, "done", {
+      insights: insights.length,
+      tokens,
+    });
+    activeStepId = null;
+
     await supabase.from("ai_usage").insert({
       provider: "claude",
       action: "analysis",
@@ -185,6 +256,16 @@ export async function POST() {
     return NextResponse.json({ ok: true, insights });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
+    await finishRunStep(supabase, activeStepId, "error", { error: msg });
+    await supabase
+      .from("agent_run_steps")
+      .update({
+        status: "error",
+        detail: { error: msg },
+        finished_at: new Date().toISOString(),
+      })
+      .eq("run_id", runId)
+      .eq("status", "running");
     await supabase
       .from("agent_runs")
       .update({ status: "error", error: msg, finished_at: new Date().toISOString() })
