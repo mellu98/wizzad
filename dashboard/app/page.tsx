@@ -582,7 +582,6 @@ export default async function Home({
                     data={projPoints}
                     todayIndex={projTodayIndex}
                     breakevenIndex={breakevenIndex}
-                    monthEndNet={projMonthEndNet}
                   />
                 </div>
               </div>
