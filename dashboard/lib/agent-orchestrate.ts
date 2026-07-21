@@ -135,11 +135,17 @@ export async function designAgent(sb: SB, opts: { need: string; area?: string; n
   const tier = tiers.includes(String(p.model_tier)) ? String(p.model_tier) : "balanced";
   const policy = policies.includes(String(p.approval_policy)) ? String(p.approval_policy) : "approve";
   const instructions = String(p.instructions ?? "").trim();
+  const validAreasRes = await sb.rpc("get_valid_agent_areas");
+  const validAreas = Array.isArray(validAreasRes.data) ? validAreasRes.data.map(String) : [];
+  const requestedArea = String(p.area ?? opts.area ?? "agents");
+  const validatedArea = validAreas.includes(requestedArea)
+    ? requestedArea
+    : validAreas.includes(String(opts.area ?? "")) ? String(opts.area) : "agents";
   if (!instructions) return fail("Istruzioni agente mancanti", model, r.inTok, r.outTok);
 
   const { error: insErr } = await sb.from("agent_registry").insert({
     id, display_name: String(p.display_name ?? id), role: String(p.role ?? "Specialista"),
-    area: String(p.area ?? opts.area ?? "agents"), mission: String(p.mission ?? need.slice(0, 140)),
+    area: validatedArea, mission: String(p.mission ?? need.slice(0, 140)),
     source: "hermes", status: opts.autoEnable ? "live" : "configured", enabled: !!opts.autoEnable, autonomy: 1,
     approval_policy: policy, trigger_type: "manual", cadence: "on demand", model_tier: tier,
     max_cost_eur: Number(p.max_cost_eur ?? 0.15) || 0.15,
@@ -151,7 +157,7 @@ export async function designAgent(sb: SB, opts: { need: string; area?: string; n
   await snapshotAgentVersion(sb, { id, version: 1, instructions, created_by: "agent-smith" }, "creazione");
   await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: `Nuovo agente ${id} (${p.display_name})${opts.autoEnable ? " · attivato" : " · spento"}.\n${instructions.slice(0, 600)}` });
   await setTaskStatus(sb, taskId, "done");
-  await sb.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Nuovo agente: ${p.display_name}`, body: `${p.role} · area ${p.area}.`, ref: { agent_id: id, task_id: taskId, run_id: runId } });
+  await sb.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Nuovo agente: ${p.display_name}`, body: `${p.role} · area ${validatedArea}.`, ref: { agent_id: id, task_id: taskId, run_id: runId } });
   return { ok: true, agentId: id };
 }
 
