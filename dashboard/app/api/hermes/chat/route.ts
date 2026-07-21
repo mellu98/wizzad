@@ -184,23 +184,51 @@ export async function POST(req: Request) {
 
   if (block?.name && TOOL_NAMES.includes(block.name as (typeof TOOL_NAMES)[number]) && block.input && block.id) {
     try {
-      const call = parseToolCall({ name: block.name, input: block.input });
-      await assertHermesToolAllowed(call.name);
-      if (call.name === "create_agent" || call.name === "update_agent") await assertHermesSelfImprovementAllowed(call.input);
-      const result = await executeHermesTool(call);
+      const clientToolUses = (json.content ?? []).filter(
+        (candidate): candidate is Block & { id: string; name: string; input: Record<string, unknown> } =>
+          candidate.type === "tool_use" && typeof candidate.id === "string" && typeof candidate.name === "string" && Boolean(candidate.input)
+      );
+      const toolResults: { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }[] = [];
+      let completedOperations = 0;
+      for (const candidate of clientToolUses) {
+        if (!TOOL_NAMES.includes(candidate.name as (typeof TOOL_NAMES)[number])) {
+          toolResults.push({
+            type: "tool_result",
+            tool_use_id: candidate.id,
+            content: JSON.stringify({ ok: false, error: `Tool ${candidate.name} non eseguito nel batch operativo` }),
+            is_error: true,
+          });
+          continue;
+        }
+        try {
+          const call = parseToolCall({ name: candidate.name, input: candidate.input });
+          await assertHermesToolAllowed(call.name);
+          if (call.name === "create_agent" || call.name === "update_agent") await assertHermesSelfImprovementAllowed(call.input);
+          const result = await executeHermesTool(call);
+          toolResults.push({ type: "tool_result", tool_use_id: candidate.id, content: JSON.stringify(result) });
+          completedOperations += 1;
+        } catch (toolError) {
+          toolResults.push({
+            type: "tool_result",
+            tool_use_id: candidate.id,
+            content: JSON.stringify({ ok: false, error: toolError instanceof Error ? toolError.message : String(toolError) }),
+            is_error: true,
+          });
+        }
+      }
       const followRes = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
           model, max_tokens: 1800, system: SYSTEM_PROMPT + EXECUTOR_PROMPT, tools: TOOLS, tool_choice: { type: "none" },
-          messages: [...messages, { role: "assistant", content: json.content ?? [] }, { role: "user", content: [{ type: "tool_result", tool_use_id: block.id, content: JSON.stringify(result) }] }],
+          messages: [...messages, { role: "assistant", content: json.content ?? [] }, { role: "user", content: toolResults }],
         }),
       });
       const follow = await followRes.json() as { error?: { message?: string }; content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } };
       if (!followRes.ok || follow.error) throw new Error(follow.error?.message ?? `Claude HTTP ${followRes.status}`);
       tokens += (follow.usage?.input_tokens ?? 0) + (follow.usage?.output_tokens ?? 0);
       reply = (follow.content ?? []).map((b) => b.type === "text" ? b.text ?? "" : "").join("\n").trim();
-      if (!reply) reply = `Operazione ${call.name} completata e verificata nel database.`;
+      if (!reply) reply = `${completedOperations} operazioni completate e verificate nel database.`;
     } catch (error) {
       reply = `Operazione fallita: ${error instanceof Error ? error.message : String(error)}`;
     }
