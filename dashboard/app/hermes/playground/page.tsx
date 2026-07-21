@@ -10,6 +10,7 @@ const BRAND = "onyx";
 type TaskRow = {
   id: number; plan_id: number | null; title: string; brief: string | null; status: string;
   agent: string | null; assigned_agent_id: string | null; area: string | null;
+  depends_on: number[] | null; metadata: Record<string, unknown> | null;
   output: string | null; how: string | null; updated_at: string;
 };
 type AgentRow = { id: string; display_name: string; role: string; area: string; status: string; enabled: boolean };
@@ -20,7 +21,7 @@ export default async function PlaygroundPage() {
   const supabase = getServerSupabase();
   const [tasksRes, regRes, plansRes, bibbiaRes, freshRes, executionsRes] = await Promise.all([
     supabase.from("hermes_tasks")
-      .select("id, plan_id, title, brief, status, agent, assigned_agent_id, area, output, how, updated_at")
+      .select("id, plan_id, title, brief, status, agent, assigned_agent_id, area, depends_on, metadata, output, how, updated_at")
       .eq("brand", BRAND).is("archived_at", null)
       .in("status", ["in_progress", "blocked", "review", "todo", "done"])
       .order("updated_at", { ascending: false }).limit(20),
@@ -71,6 +72,8 @@ export default async function PlaygroundPage() {
       status: task.status,
       area: task.area,
       plan_name: task.plan_id ? planById.get(task.plan_id) ?? `Piano #${task.plan_id}` : null,
+      depends_on: Array.isArray(task.depends_on) ? task.depends_on : [],
+      flow_kind: typeof task.metadata?.kind === "string" ? task.metadata.kind : null,
       agent_id: agentId,
       agent_name: agent?.display_name ?? null,
       agent_role: agent?.role ?? null,
