@@ -13,32 +13,53 @@ type NavItem = {
 
 const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: "PANORAMICA",
+    group: "MISSION CONTROL",
     items: [
       { label: "Dashboard", ic: "◩", href: "/" },
       { label: "Graphify", ic: "◎", href: "/graph" },
     ],
   },
   {
-    group: "STRUMENTI",
-    items: [
-      { label: "Simulatore", ic: "◐", href: "/piano/simulatore" },
-      { label: "Agenti AI", ic: "✦", href: "/ai" },
-    ],
+    group: "PIANO",
+    items: [{ label: "Simulatore", ic: "◐", href: "/piano/simulatore" }],
   },
   {
     group: "VENDITE",
-    items: [
-      { label: "Ordini", ic: "▤", href: "/vendite/ordini" },
-      { label: "Pipeline COD", ic: "◇", href: "/fulfillment" },
-    ],
+    items: [{ label: "Ordini", ic: "▤", href: "/vendite/ordini" }],
   },
   {
-    group: "ANALISI",
+    group: "FULFILLMENT",
+    items: [{ label: "Pipeline COD", ic: "◇", href: "/fulfillment" }],
+  },
+  {
+    group: "FINANCE",
     items: [
       { label: "P&L", ic: "◴", href: "/finance/pnl" },
       { label: "CPD Coorti", ic: "◉", href: "/finance/cpd" },
-      { label: "Marketing", ic: "△", href: "/marketing" },
+    ],
+  },
+  {
+    group: "MARKETING",
+    items: [{ label: "Advertising", ic: "△", href: "/marketing" }],
+  },
+  {
+    group: "HERMES",
+    items: [
+      {
+        label: "Bibbia",
+        ic: "▤",
+        href: "/bibbia",
+        children: [
+          { label: "Brand Core", ic: "◈", href: "/bibbia/00-brand-core" },
+          { label: "Prodotto", ic: "◫", href: "/bibbia/01-product" },
+          { label: "Avatar", ic: "◔", href: "/bibbia/02-avatar" },
+          { label: "Competitor", ic: "◧", href: "/bibbia/03-competitor" },
+          { label: "Strategia", ic: "◑", href: "/bibbia/04-strategia" },
+          { label: "Art Direction", ic: "✎", href: "/bibbia/05-art-direction" },
+          { label: "Base Dati", ic: "▦", href: "/bibbia/06-base-dati" },
+        ],
+      },
+      { label: "Agenti AI", ic: "✦", href: "/ai" },
     ],
   },
   {
