@@ -13,38 +13,43 @@ type NavItem = {
 
 const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: "Control",
+    group: "PANORAMICA",
     items: [
-      { label: "Home", ic: "◈", href: "/" },
-      { label: "Explore Graph", ic: "◎", href: "/graph" },
-      { label: "Agenti", ic: "✦", href: "/ai" },
+      { label: "Dashboard", ic: "◩", href: "/" },
+      { label: "Graphify", ic: "◎", href: "/graph" },
     ],
   },
   {
-    group: "Business",
+    group: "STRUMENTI",
     items: [
-      { label: "Profit", ic: "◵", href: "/finance/pnl" },
-      { label: "Marketing", ic: "◬", href: "/marketing" },
+      { label: "Simulatore", ic: "◐", href: "/piano/simulatore" },
+      { label: "Agenti AI", ic: "✦", href: "/ai" },
+    ],
+  },
+  {
+    group: "VENDITE",
+    items: [
       { label: "Ordini", ic: "▤", href: "/vendite/ordini" },
-      { label: "COD", ic: "◇", href: "/fulfillment" },
+      { label: "Pipeline COD", ic: "◇", href: "/fulfillment" },
     ],
   },
   {
-    group: "Planning",
+    group: "ANALISI",
     items: [
-      { label: "Simulatore", ic: "◑", href: "/piano/simulatore" },
+      { label: "P&L", ic: "◴", href: "/finance/pnl" },
       { label: "CPD Coorti", ic: "◉", href: "/finance/cpd" },
+      { label: "Marketing", ic: "△", href: "/marketing" },
     ],
   },
   {
-    group: "System",
+    group: "IMPOSTAZIONI",
     items: [
       {
         label: "Integrazioni",
         ic: "⇄",
         href: "/integrazioni",
         children: [
-          { label: "Overview", ic: "▚", href: "/integrazioni" },
+          { label: "Panoramica", ic: "▚", href: "/integrazioni" },
           { label: "Shopify", ic: "S", href: "/integrazioni/shopify" },
           { label: "Meta Ads", ic: "M", href: "/integrazioni/meta" },
           { label: "WiDrop", ic: "W", href: "/integrazioni/widrop" },
@@ -87,7 +92,6 @@ export default function Sidebar({ active }: { active?: string }) {
         <span className="logo">◈</span>
         <span className="brand-copy">
           <span className="name">Jarvis</span>
-          <br />
           <span className="tag">e-commerce OS</span>
         </span>
         <button
@@ -123,6 +127,7 @@ export default function Sidebar({ active }: { active?: string }) {
                       </Link>
                       <button
                         className={`nav-burger ${expanded ? "open" : ""}`}
+                        type="button"
                         aria-label={`${expanded ? "Chiudi" : "Apri"} ${item.label}`}
                         aria-expanded={expanded}
                         onClick={() =>
@@ -135,7 +140,7 @@ export default function Sidebar({ active }: { active?: string }) {
                         ⌄
                       </button>
                     </div>
-                    {expanded && (
+                    {expanded && !collapsed && (
                       <div className="nav-sub">
                         {item.children.map((child) => (
                           <Link
@@ -172,7 +177,7 @@ export default function Sidebar({ active }: { active?: string }) {
       <div className="spacer" />
       <div className="foot os-foot">
         <span className="os-foot-dot" />
-        <span>Supabase · live data</span>
+        <span>Supabase · dati live</span>
       </div>
     </aside>
   );
