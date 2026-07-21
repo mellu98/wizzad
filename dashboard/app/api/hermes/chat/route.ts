@@ -157,7 +157,7 @@ export async function POST(req: Request) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 3000, system: SYSTEM_PROMPT, tools: TOOLS, tool_choice: { type: "any" }, messages }),
+      body: JSON.stringify({ model, max_tokens: 4500, system: SYSTEM_PROMPT, tools: TOOLS, tool_choice: { type: "any" }, messages }),
     });
     json = await res.json();
   } catch (e) {
@@ -186,21 +186,27 @@ export async function POST(req: Request) {
     }
   } else if (block?.name === "proponi_piano" && block.input) {
     const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string }[] };
-    const steps = (inp.steps ?? []).slice(0, 6);
-    const planRow = await supabase.from("hermes_plans").insert({ brand: BRAND, name: inp.plan_name ?? message.slice(0, 60), description: inp.plan_description ?? "", status: "draft" }).select("id").single();
-    const planId = (planRow.data as { id: number } | null)?.id ?? null;
-    msgPlanId = planId;
-    if (planId && steps.length) {
-      await supabase.from("hermes_tasks").insert(steps.map((s, i) => ({
-        brand: BRAND, plan_id: planId, title: s.title,
-        brief: `${s.brief}\n\n[ruolo suggerito: ${s.agent_role} · area ${s.area}]`,
-        agent: null as string | null, status: "todo", priority: i + 1,
-      })));
+    const steps = (inp.steps ?? []).filter((s) => s && s.title).slice(0, 6);
+    // MAI creare un piano vuoto (causa report a costo 0): se gli step sono
+    // arrivati vuoti (troncamento), non creare il piano e chiedi di riprovare.
+    if (steps.length === 0) {
+      reply = "Ho iniziato a strutturare il piano ma gli step non si sono formati (probabile risposta troppo lunga). Ridimmi l'obiettivo, magari un po' più stretto, e lo ripropongo subito.";
+    } else {
+      const planRow = await supabase.from("hermes_plans").insert({ brand: BRAND, name: inp.plan_name ?? message.slice(0, 60), description: inp.plan_description ?? "", status: "draft" }).select("id").single();
+      const planId = (planRow.data as { id: number } | null)?.id ?? null;
+      msgPlanId = planId;
+      if (planId) {
+        await supabase.from("hermes_tasks").insert(steps.map((s, i) => ({
+          brand: BRAND, plan_id: planId, title: s.title,
+          brief: `${s.brief}\n\n[ruolo suggerito: ${s.agent_role} · area ${s.area}]`,
+          agent: null as string | null, status: "todo", priority: i + 1,
+        })));
+      }
+      const stepsTxt = steps.map((s, i) => `${i + 1}. **${s.title}** — ${s.brief} _(→ ${s.agent_role})_`).join("\n");
+      reply = `${inp.capito ?? ""}\n\n**Piano: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Confermi? Posso partire in autonomia — oppure dimmi cosa cambiare (anche modificare i dati) e riadatto._`;
+      plan = { id: planId, name: inp.plan_name ?? "", steps: steps.map((s) => ({ title: s.title })) };
+      await supabase.from("hermes_events").insert({ brand: BRAND, kind: "plan", title: `Piano proposto: ${inp.plan_name}`, body: `${steps.length} step, in attesa di conferma.`, ref: { plan_id: planId } });
     }
-    const stepsTxt = steps.map((s, i) => `${i + 1}. **${s.title}** — ${s.brief} _(→ ${s.agent_role})_`).join("\n");
-    reply = `${inp.capito ?? ""}\n\n**Piano: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Confermi? Posso partire in autonomia — oppure dimmi cosa cambiare (anche modificare i dati) e riadatto._`;
-    plan = { id: planId, name: inp.plan_name ?? "", steps: steps.map((s) => ({ title: s.title })) };
-    await supabase.from("hermes_events").insert({ brand: BRAND, kind: "plan", title: `Piano proposto: ${inp.plan_name}`, body: `${steps.length} step, in attesa di conferma.`, ref: { plan_id: planId } });
   } else {
     const inp = (block?.input ?? {}) as { messaggio?: string };
     reply = (inp.messaggio ?? "").trim() || (json.content ?? []).map((b) => (typeof b.text === "string" ? b.text : "")).join("").trim();

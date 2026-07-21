@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { runAgentOnTask } from "@/lib/agent-run";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 90;
+export const maxDuration = 300;
 
 // POST { task_id } — esegue l'agente assegnato al task.
 export async function POST(req: Request) {

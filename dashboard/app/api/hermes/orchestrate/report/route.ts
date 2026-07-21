@@ -39,6 +39,12 @@ export async function POST(req: Request) {
   const tasks = (tasksRes.data as { title: string; status: string; agent: string | null; output: string | null }[]) ?? [];
   const cost = costRes.data as { tokens: number; cost_eur: number } | null;
 
+  // Piano senza task: nessun report (niente chiamata al modello, niente costo).
+  if (tasks.length === 0) {
+    await supabase.from("hermes_plans").update({ status: "done", last_report: "Piano senza task: nulla da eseguire.", report_at: new Date().toISOString() }).eq("id", body.plan_id);
+    return NextResponse.json({ ok: true, report: "Piano senza task: nulla da eseguire.", cost_eur: 0, tokens: 0, empty: true });
+  }
+
   // IDEMPOTENZA: se esiste già un report e nessun task è cambiato da allora,
   // restituisci quello salvato senza ri-chiamare il modello (stop allo spreco).
   const lastTaskAt = (lastTaskRes.data as { updated_at: string } | null)?.updated_at ?? null;

@@ -4,7 +4,7 @@ import { runAgentOnTask } from "@/lib/agent-run";
 import { routeTask } from "@/lib/agent-orchestrate";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 const BRAND = "onyx";
 
 // POST { plan_id } — esegue il PROSSIMO task 'todo' del piano:
@@ -15,6 +15,11 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.plan_id) return NextResponse.json({ ok: false, error: "plan_id mancante" }, { status: 400 });
   const supabase = getServerSupabase();
+
+  // self-healing: chiudi le run "fantasma" (running da troppo tempo per timeout
+  // di funzione) prima di procedere, così non restano lock/costi appesi.
+  const stale = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  await supabase.from("hermes_runs").update({ status: "error", error: "run interrotta (timeout): chiusa dal sistema", finished_at: new Date().toISOString() }).eq("status", "running").lt("started_at", stale);
 
   const nextRes = await supabase.from("hermes_tasks").select("id, title, brief, agent").eq("brand", BRAND).eq("plan_id", body.plan_id).eq("status", "todo").order("priority").limit(1).maybeSingle();
   if (nextRes.error) return NextResponse.json({ ok: false, error: nextRes.error.message }, { status: 500 });

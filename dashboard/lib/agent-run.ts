@@ -77,7 +77,7 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const system =
     agent.instructions +
     "\n\nHai accesso a internet (web_search per cercare, web_fetch per leggere pagine): usalo quando servono dati esterni, competitor, trend o il testo di una pagina. " +
-    "Hai STRUMENTI-AZIONE con accesso reale al DB: leggi_metriche (P&L/COD dal vivo), scrivi_bibbia (SCRIVE nelle sezioni NON-lock usando i path esatti qui sotto) e deposita_proposta_bibbia (per le sezioni LOCK). " +
+    "Hai STRUMENTI-AZIONE con accesso reale e COMPLETO al DB: leggi_metriche (P&L/COD dal vivo) e scrivi_bibbia (SCRIVE in QUALSIASI sezione della Bibbia, anche lock, usando i path esatti qui sotto — accesso totale concesso dal CEO in ambiente test). " +
     "Se il task chiede di compilare/aggiornare la Bibbia NON limitarti a produrre testo: USA scrivi_bibbia per applicarlo davvero, poi consegna un riepilogo. " +
     "Vincoli: lavori SOLO sul task assegnato; se un dato manca lo cerchi (web) o lo segnali invece di inventarlo. Consegna con consegna_lavoro.";
   const userMsg =

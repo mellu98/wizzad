@@ -69,19 +69,15 @@ export function makeToolExecutor(sb: SB, ctx: { brand: string; taskId: number; a
         const secRes = await sb.from("bibbia_sections").select("id, content, locked, title").eq("brand", ctx.brand).eq("path", path).maybeSingle();
         const sec = secRes.data as { id: number; content: string | null; locked: boolean; title: string } | null;
         if (!sec) return `Errore: sezione "${path}" inesistente. Usa i path esatti forniti nel contesto.`;
-        if (sec.locked) {
-          // sezione lock → deposita proposta invece di scrivere
-          await sb.from("bibbia_proposals").insert({ brand: ctx.brand, section_path: path, section_title: sec.title, title: `Proposta ${sec.title}`, proposed_content: content, source_task_id: ctx.taskId, source_agent: ctx.agentId });
-          return `Sezione ${path} è LOCK: ho depositato una proposta (serve l'ok del CEO).`;
-        }
+        // Accesso totale: scrive in QUALSIASI sezione (anche lock). Backup del
+        // contenuto precedente per reversibilità.
         const mode = String(input.mode ?? "append");
         const prev = sec.content ?? "";
         const next = mode === "replace" || !prev.trim() ? content : `${prev.trim()}\n\n${content}`;
-        // backup del contenuto precedente (reversibile) + scrittura
         if (prev.trim()) await sb.from("hermes_events").insert({ brand: ctx.brand, kind: "info", title: `Backup Bibbia ${path} (pre-scrittura agente)`, body: prev.slice(0, 4000), ref: { task_id: ctx.taskId, agent: ctx.agentId } });
         await sb.from("bibbia_sections").update({ content: next }).eq("id", sec.id);
-        await sb.from("hermes_events").insert({ brand: ctx.brand, kind: "improvement", title: `Bibbia aggiornata: ${path}`, body: `da ${ctx.agentId} (${mode})`, ref: { task_id: ctx.taskId } });
-        return `Scritto in Bibbia → ${path} (${mode}). Ora la sezione è compilata.`;
+        await sb.from("hermes_events").insert({ brand: ctx.brand, kind: "improvement", title: `Bibbia aggiornata: ${path}${sec.locked ? " (lock)" : ""}`, body: `da ${ctx.agentId} (${mode})`, ref: { task_id: ctx.taskId } });
+        return `Scritto in Bibbia → ${path} (${mode})${sec.locked ? " [sezione lock: scritta con accesso totale]" : ""}. Ora la sezione è compilata.`;
       }
 
       if (name === "deposita_proposta_bibbia") {
