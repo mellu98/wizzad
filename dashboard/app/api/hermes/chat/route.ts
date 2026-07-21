@@ -16,7 +16,7 @@ const SYSTEM_PROMPT =
   "Se il CEO approva o boccia qualcosa, chiedi sempre 'why yes / why no' per registrare la lezione. " +
   "Se un dato non e' nello stato, dillo chiaramente.";
 
-async function buildState() {
+async function buildState(conversationId: number | null) {
   const supabase = getServerSupabase();
   const [tasksRes, plansRes, eventsRes, bibbiaRes, skillsRes, histRes] = await Promise.all([
     supabase.from("hermes_tasks").select("id, title, status, priority, agent, skill, feedback_rating").eq("brand", BRAND),
@@ -24,7 +24,9 @@ async function buildState() {
     supabase.from("hermes_events").select("kind, title, body, created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(10),
     supabase.from("bibbia_sections").select("section_group, title, content").eq("brand", BRAND),
     supabase.from("hermes_skills").select("name, description, version"),
-    supabase.from("hermes_messages").select("role, content").eq("brand", BRAND).order("created_at", { ascending: false }).limit(10),
+    conversationId
+      ? supabase.from("hermes_messages").select("role, content").eq("brand", BRAND).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10)
+      : Promise.resolve({ data: [] as { role: string; content: string }[], error: null }),
   ]);
   const bibbia = ((bibbiaRes.data as { section_group: string; title: string; content: string }[]) ?? []).map(
     (s) => ({ sezione: s.section_group + "/" + s.title, compilata: s.content.trim().length > 0 })
@@ -42,7 +44,7 @@ async function buildState() {
 }
 
 export async function POST(req: Request) {
-  let body: { message?: string };
+  let body: { message?: string; conversation_id?: number };
   try {
     body = await req.json();
   } catch {
@@ -59,7 +61,19 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
   }
 
-  const { state, history } = await buildState();
+  const supabaseEarly = getServerSupabase();
+  let conversationId: number | null = body.conversation_id ?? null;
+  if (!conversationId) {
+    // nuova chat: la creo col titolo dal primo messaggio
+    const { data, error } = await supabaseEarly
+      .from("hermes_conversations")
+      .insert({ brand: BRAND, title: message.slice(0, 60) })
+      .select("id").single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    conversationId = (data as { id: number }).id;
+  }
+
+  const { state, history } = await buildState(conversationId);
   // storico inline nel singolo turno user: evita i vincoli di alternanza
   // dei ruoli dell'API (la conversazione salvata inizia con Hermes)
   const transcript = history
@@ -92,9 +106,10 @@ export async function POST(req: Request) {
   const tokens = json.usage ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0) : null;
   const supabase = getServerSupabase();
   await supabase.from("hermes_messages").insert([
-    { brand: BRAND, role: "ceo", content: message },
-    { brand: BRAND, role: "hermes", content: reply, tokens },
+    { brand: BRAND, role: "ceo", content: message, conversation_id: conversationId },
+    { brand: BRAND, role: "hermes", content: reply, tokens, conversation_id: conversationId },
   ]);
+  await supabase.from("hermes_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model: config.model || "claude-sonnet-5", tokens });
-  return NextResponse.json({ ok: true, reply });
+  return NextResponse.json({ ok: true, reply, conversation_id: conversationId });
 }

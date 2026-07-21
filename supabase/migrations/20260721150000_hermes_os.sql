@@ -57,3 +57,8 @@ create table hermes_skills (
   updated_at timestamptz not null default now()
 );
 -- (indici + RLS + seed: vedi storia migrazioni Supabase)
+
+-- ---- hermes_chat_threads (APPLICATA via MCP il 2026-07-21) ----
+-- create table hermes_conversations (id, brand, title, created_at, updated_at) + RLS;
+-- alter table hermes_messages add column conversation_id references hermes_conversations;
+-- messaggi esistenti migrati nella conversazione 'Benvenuto'.

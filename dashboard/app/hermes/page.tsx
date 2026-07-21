@@ -13,10 +13,12 @@ const KIND_IC: Record<string, string> = {
 
 type EventRow = { id: number; kind: string; title: string; body: string | null; created_at: string };
 type MsgRow = { role: string; content: string };
+type ConvRow = { id: number; title: string; updated_at: string };
 type PlanRow = { id: number; name: string; description: string | null; status: string };
 type TaskRow = { status: string };
 
-export default async function HermesPage() {
+export default async function HermesPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+  const { c } = await searchParams;
   const supabase = getServerSupabase();
   let error: string | null = null;
   let events: EventRow[] = [];
@@ -25,9 +27,16 @@ export default async function HermesPage() {
   let tasks: TaskRow[] = [];
   let bibbiaFilled = 0, bibbiaTotal = 0;
 
+  const convsRes = await supabase.from("hermes_conversations").select("id, title, updated_at").eq("brand", BRAND).order("updated_at", { ascending: false }).limit(15);
+  const convs = (convsRes.data as ConvRow[]) ?? [];
+  // ?c=new -> chat vuota; ?c=<id> -> quella; default -> la piu' recente
+  const selectedId = c === "new" ? null : c ? Number(c) : (convs[0]?.id ?? null);
+
   const [eventsRes, msgsRes, plansRes, tasksRes, bibbiaRes] = await Promise.all([
     supabase.from("hermes_events").select("id, kind, title, body, created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(25),
-    supabase.from("hermes_messages").select("role, content").eq("brand", BRAND).order("created_at", { ascending: true }).limit(60),
+    selectedId
+      ? supabase.from("hermes_messages").select("role, content").eq("brand", BRAND).eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(80)
+      : Promise.resolve({ data: [] as MsgRow[], error: null }),
     supabase.from("hermes_plans").select("id, name, description, status").eq("brand", BRAND).order("id"),
     supabase.from("hermes_tasks").select("status").eq("brand", BRAND),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND),
@@ -79,8 +88,22 @@ export default async function HermesPage() {
 
             <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
               <div className="panel">
-                <div className="panel-head"><h3>Chat con Hermes</h3></div>
-                <HermesChat initial={msgs.map((m) => ({ role: m.role, content: m.content }))} />
+                <div className="panel-head">
+                  <h3>Chat con Hermes</h3>
+                  <a className="btn" href="/hermes?c=new">+ Nuova chat</a>
+                </div>
+                {convs.length > 0 && (
+                  <div className="hm-convs">
+                    {convs.map((cv) => (
+                      <a key={cv.id} href={`/hermes?c=${cv.id}`}
+                        className={`hm-conv ${selectedId === cv.id ? "active" : ""}`}>
+                        {cv.title.length > 28 ? cv.title.slice(0, 27) + "…" : cv.title}
+                      </a>
+                    ))}
+                  </div>
+                )}
+                <HermesChat key={selectedId ?? "new"} conversationId={selectedId}
+                  initial={msgs.map((m) => ({ role: m.role, content: m.content }))} />
               </div>
               <div>
                 <div className="panel">
