@@ -62,3 +62,7 @@ create table hermes_skills (
 -- create table hermes_conversations (id, brand, title, created_at, updated_at) + RLS;
 -- alter table hermes_messages add column conversation_id references hermes_conversations;
 -- messaggi esistenti migrati nella conversazione 'Benvenuto'.
+
+-- ---- hermes_knowledge_processing (APPLICATA via MCP il 2026-07-21) ----
+-- hermes_knowledge: + proposed_* colonne, status ammette analizzato/scartato.
+-- + hermes_skill_versions per rollback delle skill.
