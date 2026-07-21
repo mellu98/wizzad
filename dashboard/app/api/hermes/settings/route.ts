@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { isExecutorAuthorized } from "@/lib/hermes/auth";
 import { DEFAULT_PERMISSIONS, PERMISSION_KEYS, getHermesPermissions } from "@/lib/hermes/permissions";
 
 export const dynamic = "force-dynamic";
-function protectedDashboard() { return Boolean(process.env.DASHBOARD_PASSWORD); }
 
 export async function GET() {
-  if (!protectedDashboard()) return NextResponse.json({ ok: false, error: "Configura DASHBOARD_PASSWORD prima di gestire i permessi Hermes" }, { status: 503 });
-  try { return NextResponse.json({ ok: true, settings: await getHermesPermissions() }); }
+  try { return NextResponse.json({ ok: true, settings: await getHermesPermissions() }, { headers: { "Cache-Control": "no-store" } }); }
   catch (error) { return NextResponse.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 }); }
 }
 
 export async function POST(req: Request) {
-  if (!protectedDashboard()) return NextResponse.json({ ok: false, error: "Configura DASHBOARD_PASSWORD prima di gestire i permessi Hermes" }, { status: 503 });
+  if (!isExecutorAuthorized(req.headers.get("authorization"))) {
+    return NextResponse.json({ ok: false, error: "Non autorizzato" }, { status: 401 });
+  }
   let body: unknown;
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ ok: false, error: "Input non valido" }, { status: 400 });
@@ -27,5 +28,5 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   const { data, error: verifyError } = await db.from("hermes_executor_settings").select("*").eq("id", true).maybeSingle();
   if (verifyError || !data) return NextResponse.json({ ok: false, error: verifyError?.message ?? "Verifica impostazioni fallita" }, { status: 500 });
-  return NextResponse.json({ ok: true, settings: data, verified: true });
+  return NextResponse.json({ ok: true, settings: data, verified: true }, { headers: { "Cache-Control": "no-store" } });
 }
