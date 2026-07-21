@@ -69,7 +69,7 @@ export async function finishRun(
   if (!runId) return;
   const inTok = patch.input_tokens ?? 0;
   const outTok = patch.output_tokens ?? 0;
-  await sb.from("hermes_runs").update({
+  const upd: Record<string, unknown> = {
     status: patch.status,
     input_tokens: patch.input_tokens ?? null,
     output_tokens: patch.output_tokens ?? null,
@@ -78,7 +78,10 @@ export async function finishRun(
     output_summary: patch.output_summary ?? null,
     error: patch.error ?? null,
     finished_at: new Date().toISOString(),
-  }).eq("id", runId);
+  };
+  // registra il modello effettivo (utile per debug/telemetria, anche in errore)
+  if (patch.model) upd.model = patch.model;
+  await sb.from("hermes_runs").update(upd).eq("id", runId);
 }
 
 export async function setTaskStatus(sb: SB, taskId: number | null, status: string): Promise<void> {

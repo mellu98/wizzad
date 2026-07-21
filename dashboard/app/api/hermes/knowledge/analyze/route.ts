@@ -65,8 +65,11 @@ export async function POST(req: Request) {
     brand: BRAND, task_id: taskId, kind: "knowledge-analyze", route: ROUTE,
     model: "", input_summary: `${k.title}\n\n${(k.content ?? "").slice(0, 1500)}`, ref: { knowledge_id: body.id },
   });
-  const fail = async (msg: string, code: number, model = "") => {
-    await finishRun(supabase, runId, { status: "error", model, error: msg });
+  const fail = async (msg: string, code: number, model = "", inTok = 0, outTok = 0) => {
+    await finishRun(supabase, runId, {
+      status: "error", model,
+      input_tokens: inTok || null, output_tokens: outTok || null, error: msg,
+    });
     await setTaskStatus(supabase, taskId, "blocked");
     return NextResponse.json({ ok: false, error: msg }, { status: code });
   };
@@ -99,12 +102,37 @@ export async function POST(req: Request) {
     `CONTENUTO DA STUDIARE (tipo: ${k.kind}${k.target_skill ? `, hint CEO: ${k.target_skill}` : ""}):\n` +
     `Titolo: ${k.title}\n\n${capped}`;
 
-  let json: { error?: { message?: string }; content?: { text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  // Tool use forzato: il modello risponde con un oggetto strutturato, così
+  // non dipendiamo dal parsing di JSON estratto dal testo (fragile e soggetto
+  // a troncamento). max_tokens ampio perche' il corpo skill puo' essere lungo.
+  const TOOL = {
+    name: "proponi_integrazione",
+    description: "Registra la proposta di integrazione della knowledge in una skill Hermes.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        target_skill: { type: "string", description: "Nome della skill esistente scelta, oppure il nome di una skill nuova." },
+        is_new_skill: { type: "boolean", description: "true se serve creare una skill nuova, false se si integra in una esistente." },
+        new_description: { type: "string", description: "Solo se is_new_skill: description con trigger chiaro." },
+        rationale: { type: "string", description: "2-4 frasi: perche' quella skill e cosa hai integrato/cambiato." },
+        integrated_body: { type: "string", description: "Il corpo COMPLETO e aggiornato della skill, in italiano, formato SOP." },
+      },
+      required: ["target_skill", "is_new_skill", "rationale", "integrated_body"],
+    },
+  };
+
+  type Block = { type?: string; text?: string; name?: string; input?: Record<string, unknown> };
+  let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 4000, system: SYSTEM, messages: [{ role: "user", content: userMsg }] }),
+      body: JSON.stringify({
+        model, max_tokens: 8000, system: SYSTEM,
+        tools: [TOOL],
+        tool_choice: { type: "tool", name: "proponi_integrazione" },
+        messages: [{ role: "user", content: userMsg }],
+      }),
     });
     json = await res.json();
   } catch (e) {
@@ -112,18 +140,25 @@ export async function POST(req: Request) {
   }
   const inTok = json.usage?.input_tokens ?? 0;
   const outTok = json.usage?.output_tokens ?? 0;
-  if (json.error) return fail(json.error.message ?? "Errore API Claude", 502, model);
+  if (json.error) return fail(json.error.message ?? "Errore API Claude", 502, model, inTok, outTok);
 
-  const raw = (json.content ?? []).map((b) => (typeof b.text === "string" ? b.text : "")).join("").trim();
-  const matchJson = raw.match(/\{[\s\S]*\}/);
-  if (!matchJson) return fail("Analisi non interpretabile (nessun JSON)", 502, model);
-  let parsed: { target_skill?: string; is_new_skill?: boolean; new_description?: string; rationale?: string; integrated_body?: string };
-  try {
-    parsed = JSON.parse(matchJson[0]);
-  } catch {
-    return fail("Analisi non interpretabile (JSON invalido)", 502, model);
+  // Preleva l'input del tool (JSON garantito). Fallback: estrai JSON dal testo.
+  let parsed: { target_skill?: string; is_new_skill?: boolean; new_description?: string; rationale?: string; integrated_body?: string } | null = null;
+  const toolBlock = (json.content ?? []).find((b) => b.type === "tool_use" && b.name === "proponi_integrazione");
+  if (toolBlock?.input && typeof toolBlock.input === "object") {
+    parsed = toolBlock.input as NonNullable<typeof parsed>;
+  } else {
+    const raw = (json.content ?? []).map((b) => (typeof b.text === "string" ? b.text : "")).join("").trim();
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (m) { try { parsed = JSON.parse(m[0]); } catch { /* niente */ } }
   }
-  if (!parsed.target_skill || !parsed.integrated_body) return fail("Analisi incompleta (skill o corpo mancanti)", 502, model);
+  if (!parsed) {
+    const msg = json.stop_reason === "max_tokens"
+      ? "La risposta del modello si è troncata (contenuto troppo lungo): riprova o accorcia la knowledge."
+      : "Analisi non interpretabile (il modello non ha prodotto la proposta strutturata).";
+    return fail(msg, 502, model, inTok, outTok);
+  }
+  if (!parsed.target_skill || !parsed.integrated_body) return fail("Analisi incompleta (skill o corpo mancanti)", 502, model, inTok, outTok);
 
   const exists = skills.some((s) => s.name === parsed.target_skill);
   const isNew = parsed.is_new_skill === true || !exists;
