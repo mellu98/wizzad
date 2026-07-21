@@ -99,7 +99,7 @@ export async function POST(req: Request) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: config.model || "claude-sonnet-5", max_tokens: 1200, system: SYSTEM_PROMPT, messages }),
+      body: JSON.stringify({ model: config.model || "claude-sonnet-5", max_tokens: 3000, system: SYSTEM_PROMPT, messages }),
     });
     json = await res.json();
   } catch (e) {

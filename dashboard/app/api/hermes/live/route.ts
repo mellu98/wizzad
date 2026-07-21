@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+const BRAND = "onyx";
+
+// Stato "live" per il dock fluttuante: cosa sta facendo Hermes adesso.
+// - task attivi (in_progress / review / todo)
+// - ultimi run di telemetria (cosa è stato eseguito, con che esito)
+export async function GET() {
+  const supabase = getServerSupabase();
+  const [tasksRes, runsRes] = await Promise.all([
+    supabase
+      .from("hermes_tasks")
+      .select("id, title, status, agent, updated_at")
+      .eq("brand", BRAND)
+      .in("status", ["in_progress", "review", "todo", "blocked"])
+      .order("priority")
+      .limit(20),
+    supabase
+      .from("hermes_runs")
+      .select("id, task_id, kind, model, route, status, total_tokens, cost_eur, error, started_at, finished_at")
+      .eq("brand", BRAND)
+      .order("started_at", { ascending: false })
+      .limit(12),
+  ]);
+
+  return NextResponse.json({
+    ok: !tasksRes.error && !runsRes.error,
+    error: tasksRes.error?.message ?? runsRes.error?.message ?? null,
+    tasks: tasksRes.data ?? [],
+    runs: runsRes.data ?? [],
+  });
+}

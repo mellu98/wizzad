@@ -286,8 +286,8 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
         );
       })()}
 
-      {/* controlli flottanti */}
-      <div style={{ position: "absolute", right: 18, bottom: 18, display: "flex", gap: 8, zIndex: 2 }}>
+      {/* controlli flottanti (a sinistra: il dock Hermes sta in basso a destra) */}
+      <div style={{ position: "absolute", left: 18, bottom: 18, display: "flex", gap: 8, zIndex: 2 }}>
         <button className="btn" onClick={() => setView((v) => ({ ...v, k: Math.min(2.2, v.k * 1.15) }))}>+</button>
         <button className="btn" onClick={() => setView((v) => ({ ...v, k: Math.max(0.35, v.k * 0.87) }))}>−</button>
         <button className="btn" onClick={fit}>Adatta</button>

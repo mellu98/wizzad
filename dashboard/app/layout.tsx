@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import HermesDock from "@/components/HermesDock";
 
 export const metadata: Metadata = {
   title: "Jarvis — Ecommerce OS",
@@ -13,7 +14,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="it">
-      <body>{children}</body>
+      <body>
+        {children}
+        <HermesDock />
+      </body>
     </html>
   );
 }
