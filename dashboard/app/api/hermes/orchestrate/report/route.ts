@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { resolveCreds } from "@/lib/integrations";
+import { callTool, modelForTier, type ToolDef } from "@/lib/agents";
+import { startRun, finishRun } from "@/lib/hermes-run";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const BRAND = "onyx";
+const ROUTE = "/api/hermes/orchestrate/report";
+
+const TOOL: ToolDef = {
+  name: "report_piano",
+  description: "Sintetizza il report finale del piano per il CEO.",
+  input_schema: {
+    type: "object",
+    properties: {
+      report: { type: "string", description: "Report in markdown: risultato, cosa è stato prodotto per step, punti aperti, prossimi passi consigliati." },
+    },
+    required: ["report"],
+  },
+};
+
+// POST { plan_id }
+export async function POST(req: Request) {
+  let body: { plan_id?: number };
+  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  if (!body.plan_id) return NextResponse.json({ ok: false, error: "plan_id mancante" }, { status: 400 });
+
+  const supabase = getServerSupabase();
+  const [planRes, tasksRes, costRes] = await Promise.all([
+    supabase.from("hermes_plans").select("name, description").eq("id", body.plan_id).single(),
+    supabase.from("hermes_tasks").select("title, status, agent, output").eq("plan_id", body.plan_id).order("priority"),
+    supabase.from("v_hermes_plan_cost").select("tokens, cost_eur").eq("plan_id", body.plan_id).maybeSingle(),
+  ]);
+  if (planRes.error) return NextResponse.json({ ok: false, error: planRes.error.message }, { status: 404 });
+  const plan = planRes.data as { name: string; description: string | null };
+  const tasks = (tasksRes.data as { title: string; status: string; agent: string | null; output: string | null }[]) ?? [];
+  const cost = costRes.data as { tokens: number; cost_eur: number } | null;
+
+  const runId = await startRun(supabase, { brand: BRAND, task_id: null, kind: "orchestrate-report", route: ROUTE, model: "", input_summary: `Report piano ${body.plan_id}` });
+  const { secrets, config } = await resolveCreds("claude");
+  if (!secrets.api_key) { await finishRun(supabase, runId, { status: "error", error: "API key mancante" }); return NextResponse.json({ ok: false, error: "Configura la Anthropic API key" }, { status: 400 }); }
+  const model = modelForTier("reasoning", config.model || "");
+
+  const tasksCtx = tasks.map((t, i) => `${i + 1}. [${t.status}] ${t.title} (agente: ${t.agent ?? "—"})\n${(t.output ?? "(nessun output)").slice(0, 2500)}`).join("\n\n");
+  const system = "Sei Hermes: scrivi al CEO un report finale sintetico e concreto di un piano eseguito dagli agenti. In italiano, markdown, niente fronzoli.";
+  const userMsg = `PIANO: ${plan.name}\n${plan.description ?? ""}\n\nESITO DEGLI STEP:\n${tasksCtx}\n\nCOSTO TOTALE: ${cost ? `${cost.tokens} token · € ${Number(cost.cost_eur).toFixed(4)}` : "n/d"}\n\nScrivi il report.`;
+
+  const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: TOOL, maxTokens: 2000 });
+  if (!r.ok || !r.input) { await finishRun(supabase, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Report fallito" }); return NextResponse.json({ ok: false, error: r.error ?? "Report fallito" }, { status: 502 }); }
+  const report = String((r.input as { report?: string }).report ?? "").trim();
+
+  await finishRun(supabase, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: report.slice(0, 1200) });
+  await supabase.from("hermes_plans").update({ status: "done" }).eq("id", body.plan_id);
+  await supabase.from("hermes_events").insert({ brand: BRAND, kind: "task_done", title: `Report piano: ${plan.name}`, body: report.slice(0, 500), ref: { plan_id: body.plan_id, run_id: runId } });
+
+  return NextResponse.json({ ok: true, report, cost_eur: Number(cost?.cost_eur ?? 0), tokens: Number(cost?.tokens ?? 0) });
+}

@@ -67,6 +67,76 @@ export async function callTool(args: {
   return { ok: true, input: block.input, inTok, outTok, stopReason: json.stop_reason };
 }
 
+export type AgentCallResult = {
+  ok: boolean;
+  input?: Record<string, unknown>;   // input del tool di consegna
+  text?: string;                     // fallback testuale
+  usedWeb?: boolean;
+  inTok: number;
+  outTok: number;
+  error?: string;
+};
+
+type Block = { type?: string; name?: string; text?: string; input?: Record<string, unknown> };
+
+// Chiamata agentica con accesso a internet: offre i tool server web_search /
+// web_fetch (eseguiti da Anthropic) + il tool di consegna. tool_choice auto:
+// l'agente cerca/legge sul web e poi consegna. Gestisce pause_turn. Se i tool
+// web non sono disponibili sull'account, ricade su una chiamata senza web.
+export async function callAgentWeb(args: {
+  apiKey: string; model: string; system: string; userMsg: string;
+  deliver: ToolDef; maxTokens?: number; allowWeb?: boolean;
+}): Promise<AgentCallResult> {
+  const webTools = args.allowWeb === false ? [] : [
+    { type: "web_search_20260209", name: "web_search", max_uses: 5 },
+    { type: "web_fetch_20260209", name: "web_fetch", max_uses: 5 },
+  ];
+  const tools = [...webTools, args.deliver];
+  const messages: { role: string; content: unknown }[] = [{ role: "user", content: args.userMsg }];
+  let inTok = 0, outTok = 0, usedWeb = false;
+
+  for (let i = 0; i < 6; i++) {
+    let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": args.apiKey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({ model: args.model, max_tokens: args.maxTokens ?? 4000, system: args.system, tools, tool_choice: { type: "auto" }, messages }),
+      });
+      json = await res.json();
+    } catch (e) {
+      return { ok: false, inTok, outTok, error: e instanceof Error ? e.message : String(e) };
+    }
+    inTok += json.usage?.input_tokens ?? 0;
+    outTok += json.usage?.output_tokens ?? 0;
+
+    if (json.error) {
+      // tool web non abilitati o modello non compatibile: riprova senza web
+      if (webTools.length && /tool|web_search|web_fetch|not.*support|unknown/i.test(json.error.message ?? "")) {
+        const noWeb = await callTool({ apiKey: args.apiKey, model: args.model, system: args.system, userMsg: args.userMsg, tool: args.deliver, maxTokens: args.maxTokens });
+        return { ok: noWeb.ok, input: noWeb.input, inTok: inTok + noWeb.inTok, outTok: outTok + noWeb.outTok, error: noWeb.error, usedWeb: false };
+      }
+      return { ok: false, inTok, outTok, error: json.error.message ?? "Errore API Claude" };
+    }
+    const content = json.content ?? [];
+    if (content.some((b) => b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result" || (b.type === "server_tool_use"))) usedWeb = true;
+
+    const deliver = content.find((b) => b.type === "tool_use" && b.name === args.deliver.name);
+    if (deliver?.input) return { ok: true, input: deliver.input, inTok, outTok, usedWeb };
+
+    if (json.stop_reason === "pause_turn" || json.stop_reason === "tool_use") {
+      messages.push({ role: "assistant", content });
+      continue; // i tool server sono già stati eseguiti: continua il turno
+    }
+    // end_turn senza consegna strutturata: usa il testo come fallback
+    const text = content.map((b) => (typeof b.text === "string" ? b.text : "")).join("").trim();
+    if (text) return { ok: true, text, inTok, outTok, usedWeb };
+    if (json.stop_reason === "max_tokens") return { ok: false, inTok, outTok, error: "Risposta troncata (troppo lunga)." };
+    return { ok: false, inTok, outTok, error: "Nessuna consegna prodotta." };
+  }
+  return { ok: false, inTok, outTok, error: "Ciclo agentico non concluso." };
+}
+
 // Normalizza un id agente: slug minuscolo, trattini, senza accenti.
 export function slugAgentId(s: string): string {
   return (s || "")

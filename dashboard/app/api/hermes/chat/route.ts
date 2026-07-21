@@ -8,15 +8,12 @@ export const maxDuration = 60;
 const BRAND = "onyx";
 
 const SYSTEM_PROMPT =
-  "Sei Hermes, l'orchestratore del sistema multi-brand DTC di Lorenzo (CEO). " +
-  "Regole: la Bibbia del brand e' la fonte di verita'; nessun task parte senza budget e criterio di stop; " +
-  "gli agenti non scrivono mai nella Bibbia; le sezioni lock si modificano solo con approvazione umana; " +
-  "il confidence descrive l'affidabilita' e non altera mai i numeri. " +
-  "Rispondi in italiano, conciso e operativo, SOLO sulla base dello STATO fornito. " +
-  "Se il CEO approva o boccia qualcosa, chiedi sempre 'why yes / why no' per registrare la lezione. " +
-  "Nello STATO ricevi anche 'knowledge': i contenuti caricati dal CEO (trascrizioni, SOP, note) col loro contenuto_estratto: PUOI leggerli e ragionarci. " +
-  "Per integrare davvero una knowledge in una skill esiste il flusso Skills -> Analizza: tu studi il contenuto e proponi skill di destinazione + corpo aggiornato, il CEO applica. Se il CEO ti chiede di scomporre/integrare un contenuto, riassumi cosa contiene e in quale skill lo integreresti, poi rimandalo al pulsante Analizza nella pagina Skills (o dì che la proposta e' gia' pronta se lo stato della knowledge e' 'analizzato'). " +
-  "Se un dato non e' nello stato, dillo chiaramente.";
+  "Sei Hermes, l'orchestratore autonomo del sistema DTC di Lorenzo (CEO), brand ONYX. " +
+  "Hai autonomia operativa: puoi proporre piani, creare task e far lavorare (o creare) agenti specialisti per raggiungere un obiettivo. Gli agenti hanno accesso a internet (ricerca web + lettura pagine). " +
+  "COME RISPONDI: se il CEO ti dà un OBIETTIVO o ti chiede di FARE/creare/analizzare/ricercare qualcosa, NON rispondere con un testo lungo: usa lo strumento proponi_piano e presenta in CONDIZIONALE ('procederei così…') cosa hai capito e il piano in pochi step concreti, ognuno affidato a un agente specialista (creane di nuovi se serve, es. un agente Ricerca Mercato per competitor/trend). Alla conferma del CEO il piano parte da solo. " +
+  "Usa invece rispondi per domande, chiarimenti, stato, o quando ti manca un'informazione per procedere (in quel caso chiedila). Il CEO può dirti di modificare dati o il piano: riadatta e riproponi. " +
+  "Regole ferme: la Bibbia del brand è la fonte di verità e gli agenti non ci scrivono mai; le sezioni lock cambiano solo con approvazione umana; il confidence descrive l'affidabilità e non altera mai i numeri; il fatturato COD si riconosce alla consegna. " +
+  "Nello STATO ricevi task, piani, eventi, skill e knowledge (coi contenuti): ragionaci sopra. Se un dato non c'è e non è recuperabile dal web, dillo. In italiano, concreto.";
 
 async function buildState(conversationId: number | null) {
   const supabase = getServerSupabase();
@@ -94,39 +91,87 @@ export async function POST(req: Request) {
       "\n\nNUOVO MESSAGGIO DEL CEO: " + message,
   }];
 
-  let json: { error?: { message?: string }; content?: { text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  // Due strumenti: rispondere, oppure PROPORRE un piano eseguibile. Così dalla
+  // chat il CEO dà un obiettivo, Hermes propone (in condizionale) cosa farebbe
+  // e il piano; alla conferma parte l'esecuzione autonoma.
+  const model = config.model || "claude-sonnet-5";
+  type Block = { type?: string; name?: string; text?: string; input?: Record<string, unknown> };
+  const TOOLS = [
+    {
+      name: "rispondi",
+      description: "Rispondi al CEO in modo discorsivo (domande, chiarimenti, stato, quando manca un'informazione).",
+      input_schema: { type: "object", properties: { messaggio: { type: "string" } }, required: ["messaggio"] },
+    },
+    {
+      name: "proponi_piano",
+      description: "Quando il CEO dà un obiettivo operativo o chiede di FARE/creare/analizzare/ricercare qualcosa, proponi un piano eseguibile.",
+      input_schema: {
+        type: "object",
+        properties: {
+          capito: { type: "string", description: "In condizionale ('procederei così…'): cosa hai capito di dover fare." },
+          plan_name: { type: "string" },
+          plan_description: { type: "string", description: "Obiettivo e criterio di 'fatto'." },
+          steps: {
+            type: "array", description: "2-6 task ordinati, ognuno per UN agente specialista.",
+            items: { type: "object", properties: {
+              title: { type: "string" }, brief: { type: "string" },
+              agent_role: { type: "string", description: "Specialista che serve, es. 'Ricerca mercato', 'Copywriter landing'." },
+              area: { type: "string" },
+            }, required: ["title", "brief", "agent_role", "area"] },
+          },
+        },
+        required: ["capito", "plan_name", "plan_description", "steps"],
+      },
+    },
+  ];
+
+  let json: { error?: { message?: string }; content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: config.model || "claude-sonnet-5", max_tokens: 3000, system: SYSTEM_PROMPT, messages }),
+      body: JSON.stringify({ model, max_tokens: 3000, system: SYSTEM_PROMPT, tools: TOOLS, tool_choice: { type: "any" }, messages }),
     });
     json = await res.json();
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
   }
-  if (json.error) {
-    return NextResponse.json({ ok: false, error: json.error.message ?? "Errore API Claude" }, { status: 502 });
-  }
+  if (json.error) return NextResponse.json({ ok: false, error: json.error.message ?? "Errore API Claude" }, { status: 502 });
 
-  const reply = (json.content ?? [])
-    .map((b) => (typeof b.text === "string" ? b.text : ""))
-    .filter(Boolean)
-    .join("\n")
-    .trim();
-  if (!reply) {
-    return NextResponse.json(
-      { ok: false, error: "Risposta vuota dal modello (solo blocchi non testuali): riprova" },
-      { status: 502 }
-    );
-  }
   const tokens = json.usage ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0) : null;
   const supabase = getServerSupabase();
+  const block = (json.content ?? []).find((b) => b.type === "tool_use");
+
+  let reply = "";
+  let plan: { id: number | null; name: string; steps: { title: string }[] } | null = null;
+
+  if (block?.name === "proponi_piano" && block.input) {
+    const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string }[] };
+    const steps = (inp.steps ?? []).slice(0, 6);
+    const planRow = await supabase.from("hermes_plans").insert({ brand: BRAND, name: inp.plan_name ?? message.slice(0, 60), description: inp.plan_description ?? "", status: "draft" }).select("id").single();
+    const planId = (planRow.data as { id: number } | null)?.id ?? null;
+    if (planId && steps.length) {
+      await supabase.from("hermes_tasks").insert(steps.map((s, i) => ({
+        brand: BRAND, plan_id: planId, title: s.title,
+        brief: `${s.brief}\n\n[ruolo suggerito: ${s.agent_role} · area ${s.area}]`,
+        agent: null as string | null, status: "todo", priority: i + 1,
+      })));
+    }
+    const stepsTxt = steps.map((s, i) => `${i + 1}. **${s.title}** — ${s.brief} _(→ ${s.agent_role})_`).join("\n");
+    reply = `${inp.capito ?? ""}\n\n**Piano: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Confermi? Posso partire in autonomia — oppure dimmi cosa cambiare (anche modificare i dati) e riadatto._`;
+    plan = { id: planId, name: inp.plan_name ?? "", steps: steps.map((s) => ({ title: s.title })) };
+    await supabase.from("hermes_events").insert({ brand: BRAND, kind: "plan", title: `Piano proposto: ${inp.plan_name}`, body: `${steps.length} step, in attesa di conferma.`, ref: { plan_id: planId } });
+  } else {
+    const inp = (block?.input ?? {}) as { messaggio?: string };
+    reply = (inp.messaggio ?? "").trim() || (json.content ?? []).map((b) => (typeof b.text === "string" ? b.text : "")).join("").trim();
+  }
+  if (!reply) return NextResponse.json({ ok: false, error: "Risposta vuota dal modello: riprova" }, { status: 502 });
+
   await supabase.from("hermes_messages").insert([
     { brand: BRAND, role: "ceo", content: message, conversation_id: conversationId },
     { brand: BRAND, role: "hermes", content: reply, tokens, conversation_id: conversationId },
   ]);
   await supabase.from("hermes_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model: config.model || "claude-sonnet-5", tokens });
-  return NextResponse.json({ ok: true, reply, conversation_id: conversationId });
+  await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model, tokens });
+  return NextResponse.json({ ok: true, reply, conversation_id: conversationId, plan });
 }

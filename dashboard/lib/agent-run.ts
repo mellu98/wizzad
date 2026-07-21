@@ -1,6 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
-import { callTool, modelForTier, type ToolDef, type AgentRow } from "@/lib/agents";
+import { callAgentWeb, modelForTier, type ToolDef, type AgentRow } from "@/lib/agents";
+import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
 type SB = ReturnType<typeof getServerSupabase>;
@@ -59,23 +60,35 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   }
   const model = modelForTier(agent.model_tier, config.model || "");
 
+  // Accesso a internet: pre-scarica gli URL espliciti citati nel task (es. la
+  // landing da leggere), così l'agente ha subito il testo anche senza cercare.
+  let webCtx = "";
+  const urls = [...new Set(extractUrls(`${task.title}\n${task.brief ?? ""}`))].slice(0, 2);
+  for (const u of urls) {
+    const got = await fetchReadable(u);
+    if (got?.text) webCtx += `\n\n[CONTENUTO da ${got.url} (${got.source})]\n${got.text.slice(0, 12000)}`;
+  }
+
   const skillsCtx = skills.length ? skills.map((s) => `### SKILL: ${s.name}\n${s.body}`).join("\n\n") : "(nessuna skill collegata)";
   const system =
     agent.instructions +
-    "\n\nVincoli: lavori SOLO sul task assegnato; non scrivi mai nella Bibbia; se un dato manca lo segnali invece di inventarlo. Consegna con lo strumento consegna_lavoro.";
+    "\n\nHai accesso a internet (web_search per cercare, web_fetch per leggere pagine): usalo quando servono dati esterni, competitor, trend o il testo di una pagina. " +
+    "Vincoli: lavori SOLO sul task assegnato; non scrivi mai nella Bibbia; se un dato manca lo cerchi o lo segnali invece di inventarlo. Consegna con lo strumento consegna_lavoro.";
   const userMsg =
     (plan ? `PIANO: ${plan.name}${plan.description ? ` — ${plan.description}` : ""}\n\n` : "") +
     `SKILL A DISPOSIZIONE:\n${skillsCtx}\n\n` +
-    `TASK DA ESEGUIRE:\nTitolo: ${task.title}\nBrief: ${task.brief || "(nessuno)"}\n\nProduci il deliverable completo.`;
+    `TASK DA ESEGUIRE:\nTitolo: ${task.title}\nBrief: ${task.brief || "(nessuno)"}` +
+    (webCtx ? `\n\nCONTENUTO WEB GIÀ SCARICATO:${webCtx}` : "") +
+    `\n\nProduci il deliverable completo.`;
 
-  const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: DELIVER, maxTokens: 4000 });
-  if (!r.ok || !r.input) {
+  const r = await callAgentWeb({ apiKey: secrets.api_key, model, system, userMsg, deliver: DELIVER, maxTokens: 4500, allowWeb: true });
+  if (!r.ok || (!r.input && !r.text)) {
     await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Esecuzione fallita" });
     await setTaskStatus(sb, taskId, "blocked");
     return { ok: false, error: r.error ?? "Esecuzione fallita", taskId, agentId: agent.id };
   }
-  const p = r.input as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
-  const deliverable = String(p.deliverable ?? "").trim();
+  const p = (r.input ?? { deliverable: r.text, summary: "Consegna dell'agente.", how: "", needs_human: false }) as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
+  const deliverable = String(p.deliverable ?? r.text ?? "").trim();
   const q = Array.isArray(p.open_questions) ? p.open_questions.filter(Boolean) : [];
 
   // Autonomia:
@@ -90,7 +103,7 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   }).eq("id", taskId);
 
   await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok,
-    output_summary: `${p.summary ?? ""}${q.length ? `\nDubbi: ${q.join("; ")}` : ""}\n\n${deliverable.slice(0, 1200)}` });
+    output_summary: `${r.usedWeb ? "🌐 " : ""}${p.summary ?? ""}${q.length ? `\nDubbi: ${q.join("; ")}` : ""}\n\n${deliverable.slice(0, 1200)}` });
   await sb.from("hermes_events").insert({
     brand: BRAND, kind: autoDone ? "task_done" : "info",
     title: `${agent.display_name}: ${task.title.slice(0, 60)}`,
