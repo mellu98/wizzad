@@ -5,6 +5,7 @@ import BibbiaProposals from "@/components/BibbiaProposals";
 import ClaudeKeys from "@/components/ClaudeKeys";
 import PlanManager from "@/components/PlanManager";
 import LiveRefresh from "@/components/LiveRefresh";
+import HermesSettings from "@/components/HermesSettings";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -120,6 +121,10 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
                   initial={initialMsgs} />
               </div>
               <div>
+                <div className="panel" style={{ marginBottom: 14 }}>
+                  <div className="panel-head"><h3>Autonomia Hermes</h3></div>
+                  <HermesSettings />
+                </div>
                 <div className="panel">
                   <HermesAdvisor />
                 </div>
