@@ -84,7 +84,7 @@ export async function POST(req: Request) {
 
   let json: {
     error?: { message?: string };
-    content?: { text: string }[];
+    content?: { text?: string }[];
     usage?: { input_tokens?: number; output_tokens?: number };
   };
   try {
@@ -117,7 +117,17 @@ export async function POST(req: Request) {
     );
   }
 
-  const reply = json.content?.[0]?.text ?? "";
+  const reply = (json.content ?? [])
+    .map((b) => (typeof b.text === "string" ? b.text : ""))
+    .filter(Boolean)
+    .join("\n")
+    .trim();
+  if (!reply) {
+    return NextResponse.json(
+      { ok: false, error: "Risposta vuota dal modello (solo blocchi non testuali): riprova" },
+      { status: 502 }
+    );
+  }
   const tokens = json.usage
     ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0)
     : null;

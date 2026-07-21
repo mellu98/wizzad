@@ -87,7 +87,7 @@ export async function POST(req: Request) {
       "\n\nNUOVO MESSAGGIO DEL CEO: " + message,
   }];
 
-  let json: { error?: { message?: string }; content?: { text: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  let json: { error?: { message?: string }; content?: { text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -102,7 +102,17 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: json.error.message ?? "Errore API Claude" }, { status: 502 });
   }
 
-  const reply = json.content?.[0]?.text ?? "";
+  const reply = (json.content ?? [])
+    .map((b) => (typeof b.text === "string" ? b.text : ""))
+    .filter(Boolean)
+    .join("\n")
+    .trim();
+  if (!reply) {
+    return NextResponse.json(
+      { ok: false, error: "Risposta vuota dal modello (solo blocchi non testuali): riprova" },
+      { status: 502 }
+    );
+  }
   const tokens = json.usage ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0) : null;
   const supabase = getServerSupabase();
   await supabase.from("hermes_messages").insert([
