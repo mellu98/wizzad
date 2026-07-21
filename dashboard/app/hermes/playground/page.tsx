@@ -22,6 +22,24 @@ export default async function PlaygroundPage() {
   if (tasksRes.error) error = tasksRes.error.message;
 
   const tasks = ((tasksRes.data as { id: number; title: string; status: string; agent: string | null }[]) ?? []);
+
+  // telemetria dei run per i task visibili -> stats nel popup del "+"
+  type Run = { id: number; task_id: number | null; kind: string; route: string | null; model: string | null; status: string; input_tokens: number | null; output_tokens: number | null; total_tokens: number | null; cost_eur: number | null; error: string | null; output_summary: string | null; started_at: string };
+  const taskIds = tasks.map((t) => t.id);
+  let runs: Run[] = [];
+  if (taskIds.length) {
+    const rr = await supabase.from("hermes_runs").select("id, task_id, kind, route, model, status, input_tokens, output_tokens, total_tokens, cost_eur, error, output_summary, started_at").in("task_id", taskIds).order("started_at", { ascending: false });
+    runs = (rr.data as Run[]) ?? [];
+  }
+  const taskStats: Record<number, { title: string; status: string; agent: string | null; runs: Run[]; tokens: number; cost: number }> = {};
+  for (const t of tasks) {
+    const rs = runs.filter((r) => r.task_id === t.id);
+    taskStats[t.id] = {
+      title: t.title, status: t.status, agent: t.agent, runs: rs,
+      tokens: rs.reduce((a, r) => a + Number(r.total_tokens ?? 0), 0),
+      cost: rs.reduce((a, r) => a + Number(r.cost_eur ?? 0), 0),
+    };
+  }
   const activeAgents = new Set([
     ...tasks.filter((t) => t.status === "in_progress" && t.agent).map((t) => t.agent as string),
     ...(((runsRes.data as { agent: string }[]) ?? []).map((r) => r.agent)),
@@ -50,7 +68,7 @@ export default async function PlaygroundPage() {
           <div className="error-box"><strong>Errore:</strong> {error}</div>
         </main>
       ) : (
-        <PlaygroundCanvas sources={sources} agents={agents} tasks={tasks.map((t) => ({ id: t.id, label: t.title, status: t.status, agent: t.agent }))} />
+        <PlaygroundCanvas sources={sources} agents={agents} tasks={tasks.map((t) => ({ id: t.id, label: t.title, status: t.status, agent: t.agent }))} taskStats={taskStats} />
       )}
 
       {/* nav sopra il canvas */}

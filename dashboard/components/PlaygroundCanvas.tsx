@@ -11,12 +11,25 @@ type AgentNode = { id: string; label: string; active: boolean };
 type TaskNode = { id: number; label: string; status: string; agent: string | null };
 type Pos = { x: number; y: number };
 
+type Run = {
+  id: number; task_id: number | null; kind: string; route: string | null; model: string | null;
+  status: string; input_tokens: number | null; output_tokens: number | null; total_tokens: number | null;
+  cost_eur: number | null; error: string | null; output_summary: string | null; started_at: string;
+};
+type TaskStat = { title: string; status: string; agent: string | null; runs: Run[]; tokens: number; cost: number };
+
 const LS_KEY = "hermes.playground.pos.v1";
 const LS_VIEW = "hermes.playground.view.v1";
 
-export default function PlaygroundCanvas({ sources, agents, tasks }: {
-  sources: Source[]; agents: AgentNode[]; tasks: TaskNode[];
+const STATUS_LABEL: Record<string, string> = {
+  todo: "Da fare", in_progress: "In corso", review: "In revisione", blocked: "Bloccato", done: "Completato",
+};
+const RUN_LABEL: Record<string, string> = { running: "In corso", success: "Riuscito", error: "Errore" };
+
+export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: {
+  sources: Source[]; agents: AgentNode[]; tasks: TaskNode[]; taskStats?: Record<number, TaskStat>;
 }) {
+  const [selected, setSelected] = useState<number | null>(null);
   // ---- nodi e posizioni di default (coordinate mondo) ----
   const nodes: { id: string; kind: "source" | "hermes" | "agent" | "task"; title: string; sub: string; active: boolean; w: number }[] = [
     ...sources.map((s) => ({ id: "src:" + s.id, kind: "source" as const, title: s.label, sub: s.detail, active: s.active, w: 200 })),
@@ -68,6 +81,13 @@ export default function PlaygroundCanvas({ sources, agents, tasks }: {
   }, []);
 
   function onPointerDown(e: React.PointerEvent) {
+    // click sul "+" di un task -> apri il popup delle stats (niente drag/pan)
+    const plus = (e.target as Element).closest("[data-plus]");
+    if (plus) {
+      const tid = Number(plus.getAttribute("data-plus"));
+      setSelected((cur) => (cur === tid ? null : tid));
+      return;
+    }
     const target = (e.target as Element).closest("[data-node]");
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     if (target) {
@@ -164,11 +184,107 @@ export default function PlaygroundCanvas({ sources, agents, tasks }: {
                   fill="var(--ink-muted, #7d8590)" fontSize={10.5}>
                   {n.sub.length > 36 ? n.sub.slice(0, 35) + "…" : n.sub}
                 </text>
+                {n.kind === "task" && (() => {
+                  const tid = Number(n.id.slice(5));
+                  const open = selected === tid;
+                  return (
+                    <g data-plus={tid} transform={`translate(${n.w - 30}, ${h - 30})`} style={{ cursor: "pointer" }}>
+                      <circle cx={11} cy={11} r={12}
+                        fill={open ? "var(--good, #35d07f)" : "var(--bg, #07090d)"}
+                        stroke="var(--good, #35d07f)" strokeWidth={1.4} />
+                      <text x={11} y={16} textAnchor="middle" fontSize={17} fontWeight={700}
+                        fill={open ? "#07090d" : "var(--good, #35d07f)"} style={{ pointerEvents: "none" }}>
+                        {open ? "×" : "+"}
+                      </text>
+                    </g>
+                  );
+                })()}
               </g>
             );
           })}
         </g>
       </svg>
+
+      {/* popup stats del task (si apre col "+") */}
+      {selected != null && (() => {
+        const st = taskStats?.[selected];
+        return (
+          <div style={{
+            position: "fixed", top: 70, right: 18, bottom: 18, width: 380, maxWidth: "calc(100vw - 36px)", zIndex: 35,
+            display: "flex", flexDirection: "column",
+            background: "color-mix(in srgb, var(--bg-deep, #0d1017) 94%, transparent)",
+            border: "1px solid var(--border, #232a36)", borderRadius: 16, boxShadow: "0 18px 60px rgba(0,0,0,.5)",
+            overflow: "hidden",
+          }}>
+            <div style={{ padding: "14px 16px", borderBottom: "1px solid var(--border, #232a36)", display: "flex", alignItems: "flex-start", gap: 10 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 10.5, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--ink-muted, #7d8590)" }}>Task #{selected}</div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink, #e6e9f0)", marginTop: 3 }}>{st?.title ?? "Task"}</div>
+                <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11, padding: "2px 9px", borderRadius: 999, background: "color-mix(in srgb, var(--good, #35d07f) 16%, transparent)", color: "var(--good, #35d07f)" }}>
+                    {STATUS_LABEL[st?.status ?? ""] ?? st?.status ?? "—"}
+                  </span>
+                  {st?.agent && <span style={{ fontSize: 11, padding: "2px 9px", borderRadius: 999, background: "var(--bg, #07090d)", border: "1px solid var(--border, #232a36)", color: "var(--ink-muted, #7d8590)" }}>agente: {st.agent}</span>}
+                </div>
+              </div>
+              <button className="btn" onClick={() => setSelected(null)} aria-label="Chiudi" style={{ padding: "2px 10px" }}>×</button>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderBottom: "1px solid var(--border, #232a36)" }}>
+              {[
+                { k: "Esecuzioni", v: st?.runs.length ?? 0 },
+                { k: "Token", v: (st?.tokens ?? 0).toLocaleString("it-IT") },
+                { k: "Costo", v: "€ " + (st?.cost ?? 0).toFixed(4) },
+              ].map((m) => (
+                <div key={m.k} style={{ flex: 1, background: "var(--bg, #07090d)", border: "1px solid var(--border, #232a36)", borderRadius: 10, padding: "8px 10px" }}>
+                  <div style={{ fontSize: 10, color: "var(--ink-muted, #7d8590)" }}>{m.k}</div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: "var(--ink, #e6e9f0)", marginTop: 2 }}>{m.v}</div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", padding: "10px 16px 16px" }}>
+              {!st || st.runs.length === 0 ? (
+                <div style={{ color: "var(--ink-muted, #7d8590)", fontSize: 12.5, padding: "24px 0", textAlign: "center" }}>
+                  Nessuna esecuzione registrata per questo task.
+                </div>
+              ) : st.runs.map((r) => {
+                const col = r.status === "error" ? "var(--bad, #ff6b6b)" : r.status === "success" ? "var(--good, #35d07f)" : "var(--warn, #f5b74e)";
+                return (
+                  <div key={r.id} style={{ background: "var(--bg, #07090d)", border: "1px solid var(--border, #232a36)", borderRadius: 12, padding: "10px 12px", marginTop: 10 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{ width: 7, height: 7, borderRadius: 999, background: col }} />
+                      <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink, #e6e9f0)" }}>{r.kind}</span>
+                      <span style={{ marginLeft: "auto", fontSize: 11, color: col }}>{RUN_LABEL[r.status] ?? r.status}</span>
+                    </div>
+                    <div style={{ fontSize: 10.5, color: "var(--ink-muted, #7d8590)", marginTop: 5, display: "flex", flexWrap: "wrap", gap: "2px 10px" }}>
+                      {r.model && <span>modello: {r.model}</span>}
+                      {r.route && <span>route: {r.route}</span>}
+                      <span>{new Date(r.started_at).toLocaleString("it-IT")}</span>
+                    </div>
+                    {(r.input_tokens != null || r.output_tokens != null) && (
+                      <div style={{ fontSize: 10.5, color: "var(--ink-muted, #7d8590)", marginTop: 4 }}>
+                        token in {r.input_tokens ?? 0} · out {r.output_tokens ?? 0}
+                        {r.cost_eur != null && <> · € {Number(r.cost_eur).toFixed(4)}</>}
+                      </div>
+                    )}
+                    {r.error && (
+                      <div style={{ fontSize: 11, color: "var(--bad, #ff6b6b)", marginTop: 6, background: "color-mix(in srgb, var(--bad, #ff6b6b) 10%, transparent)", borderRadius: 8, padding: "6px 8px" }}>
+                        {r.error}
+                      </div>
+                    )}
+                    {r.output_summary && (
+                      <div style={{ fontSize: 11, color: "var(--ink-muted, #a6adb8)", marginTop: 6, whiteSpace: "pre-wrap", maxHeight: 120, overflowY: "auto" }}>
+                        {r.output_summary}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* controlli flottanti */}
       <div style={{ position: "absolute", right: 18, bottom: 18, display: "flex", gap: 8, zIndex: 2 }}>
