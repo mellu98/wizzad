@@ -26,6 +26,8 @@ export type TraceTask = {
   status: string;
   area: string | null;
   plan_name: string | null;
+  depends_on: number[];
+  flow_kind: string | null;
   agent_id: string | null;
   agent_name: string | null;
   agent_role: string | null;
@@ -89,7 +91,8 @@ export default function PlaygroundControlRoom({ traces, agentExecutions }: Props
   const gaps = traces.flatMap((task) => {
     const found: { key: string; severity: "bad" | "warn"; title: string; detail: string }[] = [];
     const run = latestRun(task, "agent-run");
-    if (!task.agent_id) found.push({ key: `${task.id}-agent`, severity: "bad", title: `#${task.id} senza agente`, detail: "Hermes non può delegare finché non assegna un agente reale e abilitato." });
+    if (!task.agent_id && task.depends_on.length === 0) found.push({ key: `${task.id}-agent`, severity: "bad", title: `#${task.id} senza agente`, detail: "Hermes non può delegare finché non assegna un agente reale e abilitato." });
+    if (!task.agent_id && task.depends_on.length > 0) found.push({ key: `${task.id}-agent-flow`, severity: "warn", title: `Agente in creazione per #${task.id}`, detail: `Agent Smith sta lavorando tramite task ${task.depends_on.map((id) => `#${id}`).join(", ")}.` });
     if (task.status === "blocked") found.push({ key: `${task.id}-blocked`, severity: "bad", title: `#${task.id} bloccato`, detail: run?.error ?? "Manca una causa registrata: questo è già un buco di osservabilità." });
     if (run?.status === "error") found.push({ key: `${task.id}-error`, severity: "bad", title: `Run fallita su #${task.id}`, detail: run.error ?? "Errore senza dettaglio." });
     if (task.status === "in_progress" && !run) found.push({ key: `${task.id}-run`, severity: "warn", title: `#${task.id} in corso senza agent-run`, detail: "Lo stato è attivo ma non esiste ancora una run dell'agente: possibile stallo o routing incompleto." });
@@ -133,8 +136,8 @@ export default function PlaygroundControlRoom({ traces, agentExecutions }: Props
                   <div className="cr-title"><span className="cr-id">#{task.id}</span><strong>{task.title}</strong><span className="cr-plan">{task.plan_name ?? "Task diretto"}</span></div>
                   <div className="cr-flow">
                     <div className="cr-stage good"><small>1 · Orchestrator</small><b>Hermes</b><em>ha creato/delegato</em></div>
-                    <div className={`cr-stage ${tone(task.status)}`}><small>2 · Task</small><b>{STATUS[task.status] ?? task.status}</b><em>area {task.area ?? "—"}</em></div>
-                    <div className={`cr-stage ${task.agent_id ? "good" : "bad"}`}><small>3 · Agente chiamato</small><b>{task.agent_name ?? task.agent_id ?? "NESSUN AGENTE"}</b><em>{task.agent_role ?? "assegnazione mancante"}</em></div>
+                    <div className={`cr-stage ${tone(task.status)}`}><small>2 · Task</small><b>{STATUS[task.status] ?? task.status}</b><em>{task.depends_on.length ? `dipende da ${task.depends_on.map((id) => `#${id}`).join(", ")}` : `area ${task.area ?? "—"}`}</em></div>
+                    <div className={`cr-stage ${task.agent_id ? "good" : task.depends_on.length ? "live" : "bad"}`}><small>3 · Agente chiamato</small><b>{task.agent_name ?? task.agent_id ?? (task.depends_on.length ? "AGENT SMITH" : "NESSUN AGENTE")}</b><em>{task.agent_role ?? (task.depends_on.length ? "sta creando lo specialista" : "assegnazione mancante")}</em></div>
                     <div className={`cr-stage ${tone(run?.status ?? route?.status ?? "idle")}`}><small>4 · Esecuzione</small><b>{run ? STATUS[run.status] ?? run.status : route ? "Routing completato" : "Mai avviata"}</b><em>{run?.model ?? route?.model ?? "nessun modello"}</em></div>
                     <div className={`cr-stage ${task.output?.trim() ? "good" : task.status === "done" ? "bad" : "idle"}`}><small>5 · Verifica</small><b>{verify}</b><em>{task.output?.trim() ? "deliverable disponibile" : "nessuna prova finale"}</em></div>
                   </div>
