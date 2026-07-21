@@ -13,7 +13,7 @@ export default async function PlaygroundPage() {
   let error: string | null = null;
 
   const [tasksRes, regRes, bibbiaRes, freshRes, runsRes] = await Promise.all([
-    supabase.from("hermes_tasks").select("id, title, status, agent").eq("brand", BRAND).in("status", ["in_progress", "review", "todo"]).order("priority").limit(10),
+    supabase.from("hermes_tasks").select("id, title, status, agent, output, how").eq("brand", BRAND).in("status", ["in_progress", "review", "todo", "done"]).order("updated_at", { ascending: false }).limit(12),
     supabase.from("agent_registry").select("id, display_name, active").order("priority"),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND),
     supabase.from("v_source_freshness").select("source, last_success_at, is_stale"),
@@ -21,7 +21,7 @@ export default async function PlaygroundPage() {
   ]);
   if (tasksRes.error) error = tasksRes.error.message;
 
-  const tasks = ((tasksRes.data as { id: number; title: string; status: string; agent: string | null }[]) ?? []);
+  const tasks = ((tasksRes.data as { id: number; title: string; status: string; agent: string | null; output: string | null; how: string | null }[]) ?? []);
 
   // telemetria dei run per i task visibili -> stats nel popup del "+"
   type Run = { id: number; task_id: number | null; kind: string; route: string | null; model: string | null; status: string; input_tokens: number | null; output_tokens: number | null; total_tokens: number | null; cost_eur: number | null; error: string | null; output_summary: string | null; started_at: string };
@@ -31,20 +31,28 @@ export default async function PlaygroundPage() {
     const rr = await supabase.from("hermes_runs").select("id, task_id, kind, route, model, status, input_tokens, output_tokens, total_tokens, cost_eur, error, output_summary, started_at").in("task_id", taskIds).order("started_at", { ascending: false });
     runs = (rr.data as Run[]) ?? [];
   }
-  const taskStats: Record<number, { title: string; status: string; agent: string | null; runs: Run[]; tokens: number; cost: number }> = {};
+  const taskStats: Record<number, { title: string; status: string; agent: string | null; runs: Run[]; tokens: number; cost: number; output: string | null; how: string | null }> = {};
   for (const t of tasks) {
     const rs = runs.filter((r) => r.task_id === t.id);
     taskStats[t.id] = {
       title: t.title, status: t.status, agent: t.agent, runs: rs,
       tokens: rs.reduce((a, r) => a + Number(r.total_tokens ?? 0), 0),
       cost: rs.reduce((a, r) => a + Number(r.cost_eur ?? 0), 0),
+      output: t.output, how: t.how,
     };
   }
   const activeAgents = new Set([
     ...tasks.filter((t) => t.status === "in_progress" && t.agent).map((t) => t.agent as string),
     ...(((runsRes.data as { agent: string }[]) ?? []).map((r) => r.agent)),
   ]);
-  const registry = ((regRes.data as { id: string; display_name: string; active: boolean }[]) ?? []).slice(0, 7);
+  const allReg = ((regRes.data as { id: string; display_name: string; active: boolean }[]) ?? []);
+  // agenti da mostrare: i primi 7 + quelli assegnati a un task visibile (così il
+  // collegamento task→agente è sempre disegnabile, anche per agenti nuovi).
+  const assignedIds = new Set(tasks.map((t) => t.agent).filter(Boolean) as string[]);
+  const shown = new Map<string, { id: string; display_name: string; active: boolean }>();
+  allReg.slice(0, 7).forEach((a) => shown.set(a.id, a));
+  allReg.filter((a) => assignedIds.has(a.id)).forEach((a) => shown.set(a.id, a));
+  const registry = [...shown.values()];
   const bibbia = ((bibbiaRes.data as { content: string }[]) ?? []);
   const bibbiaFilled = bibbia.filter((s) => s.content.trim().length > 0).length;
   const fresh = ((freshRes.data as { source: string; is_stale: boolean | null }[]) ?? []);

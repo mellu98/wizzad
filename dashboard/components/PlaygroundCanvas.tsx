@@ -16,7 +16,7 @@ type Run = {
   status: string; input_tokens: number | null; output_tokens: number | null; total_tokens: number | null;
   cost_eur: number | null; error: string | null; output_summary: string | null; started_at: string;
 };
-type TaskStat = { title: string; status: string; agent: string | null; runs: Run[]; tokens: number; cost: number };
+type TaskStat = { title: string; status: string; agent: string | null; runs: Run[]; tokens: number; cost: number; output?: string | null; how?: string | null };
 
 const LS_KEY = "hermes.playground.pos.v1";
 const LS_VIEW = "hermes.playground.view.v1";
@@ -30,6 +30,9 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
   sources: Source[]; agents: AgentNode[]; tasks: TaskNode[]; taskStats?: Record<number, TaskStat>;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
+  const [openRuns, setOpenRuns] = useState<Record<number, boolean>>({});
+  const [openDeliv, setOpenDeliv] = useState(true);
+  const agentIds = new Set(agents.map((a) => a.id));
   // ---- nodi e posizioni di default (coordinate mondo) ----
   const nodes: { id: string; kind: "source" | "hermes" | "agent" | "task"; title: string; sub: string; active: boolean; w: number }[] = [
     ...sources.map((s) => ({ id: "src:" + s.id, kind: "source" as const, title: s.label, sub: s.detail, active: s.active, w: 200 })),
@@ -163,6 +166,9 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
           {sources.map((s) => edge("src:" + s.id, "hermes", s.active, "e1" + s.id))}
           {agents.map((a) => edge("hermes", "ag:" + a.id, a.active, "e2" + a.id))}
           {tasks.map((t) => edge("hermes", "task:" + t.id, t.status === "in_progress", "e3" + t.id))}
+          {/* l'agente che lavora sul task: collegamento task → agente */}
+          {tasks.map((t) => (t.agent && agentIds.has(t.agent))
+            ? edge("task:" + t.id, "ag:" + t.agent, t.status === "in_progress", "e4" + t.id) : null)}
 
           {nodes.map((n) => {
             const p = P(n.id);
@@ -244,43 +250,74 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
             </div>
 
             <div style={{ flex: 1, overflowY: "auto", padding: "10px 16px 16px" }}>
+              {/* Deliverable = cosa ha effettivamente prodotto l'agente (accordion) */}
+              {st?.output && st.output.trim() && (
+                <div style={{ background: "var(--bg, #07090d)", border: "1px solid color-mix(in srgb, var(--good, #35d07f) 30%, var(--border, #232a36))", borderRadius: 12, marginBottom: 10, overflow: "hidden" }}>
+                  <button onClick={() => setOpenDeliv((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", cursor: "pointer", padding: "10px 12px", color: "var(--ink, #e6e9f0)" }}>
+                    <span style={{ color: "var(--good, #35d07f)", fontSize: 12 }}>{openDeliv ? "▾" : "▸"}</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 700 }}>Cosa ha prodotto l&apos;agente</span>
+                    <span style={{ marginLeft: "auto", fontSize: 10, color: "var(--ink-muted, #7d8590)" }}>{st.output.length.toLocaleString("it-IT")} car.</span>
+                  </button>
+                  {openDeliv && (
+                    <div style={{ fontSize: 11.5, color: "var(--ink, #cfd4dd)", padding: "0 12px 12px", whiteSpace: "pre-wrap", lineHeight: 1.5, maxHeight: 320, overflowY: "auto" }}>
+                      {st.output}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {!st || st.runs.length === 0 ? (
                 <div style={{ color: "var(--ink-muted, #7d8590)", fontSize: 12.5, padding: "24px 0", textAlign: "center" }}>
                   Nessuna esecuzione registrata per questo task.
                 </div>
-              ) : st.runs.map((r) => {
-                const col = r.status === "error" ? "var(--bad, #ff6b6b)" : r.status === "success" ? "var(--good, #35d07f)" : "var(--warn, #f5b74e)";
-                return (
-                  <div key={r.id} style={{ background: "var(--bg, #07090d)", border: "1px solid var(--border, #232a36)", borderRadius: 12, padding: "10px 12px", marginTop: 10 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 7, height: 7, borderRadius: 999, background: col }} />
-                      <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink, #e6e9f0)" }}>{r.kind}</span>
-                      <span style={{ marginLeft: "auto", fontSize: 11, color: col }}>{RUN_LABEL[r.status] ?? r.status}</span>
-                    </div>
-                    <div style={{ fontSize: 10.5, color: "var(--ink-muted, #7d8590)", marginTop: 5, display: "flex", flexWrap: "wrap", gap: "2px 10px" }}>
-                      {r.model && <span>modello: {r.model}</span>}
-                      {r.route && <span>route: {r.route}</span>}
-                      <span>{new Date(r.started_at).toLocaleString("it-IT")}</span>
-                    </div>
-                    {(r.input_tokens != null || r.output_tokens != null) && (
-                      <div style={{ fontSize: 10.5, color: "var(--ink-muted, #7d8590)", marginTop: 4 }}>
-                        token in {r.input_tokens ?? 0} · out {r.output_tokens ?? 0}
-                        {r.cost_eur != null && <> · € {Number(r.cost_eur).toFixed(4)}</>}
+              ) : (
+                <>
+                  <div style={{ fontSize: 10, letterSpacing: ".08em", textTransform: "uppercase", color: "var(--ink-muted, #7d8590)", margin: "2px 0 6px" }}>Attività (route ed esecuzioni)</div>
+                  {st.runs.map((r) => {
+                    const col = r.status === "error" ? "var(--bad, #ff6b6b)" : r.status === "success" ? "var(--good, #35d07f)" : "var(--warn, #f5b74e)";
+                    const expanded = !!openRuns[r.id];
+                    const long = (r.output_summary?.length ?? 0) > 240;
+                    return (
+                      <div key={r.id} style={{ background: "var(--bg, #07090d)", border: "1px solid var(--border, #232a36)", borderRadius: 12, padding: "10px 12px", marginTop: 8 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ width: 7, height: 7, borderRadius: 999, background: col }} />
+                          <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--ink, #e6e9f0)" }}>{r.kind}</span>
+                          <span style={{ marginLeft: "auto", fontSize: 11, color: col }}>{RUN_LABEL[r.status] ?? r.status}</span>
+                        </div>
+                        <div style={{ fontSize: 10.5, color: "var(--ink-muted, #7d8590)", marginTop: 5, display: "flex", flexWrap: "wrap", gap: "2px 10px" }}>
+                          {r.model && <span>modello: {r.model}</span>}
+                          {r.route && <span>route: {r.route}</span>}
+                          <span>{new Date(r.started_at).toLocaleString("it-IT")}</span>
+                        </div>
+                        {(r.input_tokens != null || r.output_tokens != null) && (
+                          <div style={{ fontSize: 10.5, color: "var(--ink-muted, #7d8590)", marginTop: 4 }}>
+                            token in {r.input_tokens ?? 0} · out {r.output_tokens ?? 0}
+                            {r.cost_eur != null && <> · € {Number(r.cost_eur).toFixed(4)}</>}
+                          </div>
+                        )}
+                        {r.error && (
+                          <div style={{ fontSize: 11, color: "var(--bad, #ff6b6b)", marginTop: 6, background: "color-mix(in srgb, var(--bad, #ff6b6b) 10%, transparent)", borderRadius: 8, padding: "6px 8px" }}>
+                            {r.error}
+                          </div>
+                        )}
+                        {r.output_summary && (
+                          <>
+                            <div style={{ fontSize: 11, color: "var(--ink-muted, #a6adb8)", marginTop: 6, whiteSpace: "pre-wrap", lineHeight: 1.5, maxHeight: expanded ? "none" : 84, overflow: "hidden" }}>
+                              {r.output_summary}
+                            </div>
+                            {long && (
+                              <button onClick={() => setOpenRuns((o) => ({ ...o, [r.id]: !expanded }))}
+                                style={{ marginTop: 4, background: "transparent", border: "none", color: "var(--good, #35d07f)", fontSize: 11, cursor: "pointer", padding: 0 }}>
+                                {expanded ? "mostra meno" : "mostra tutto ▾"}
+                              </button>
+                            )}
+                          </>
+                        )}
                       </div>
-                    )}
-                    {r.error && (
-                      <div style={{ fontSize: 11, color: "var(--bad, #ff6b6b)", marginTop: 6, background: "color-mix(in srgb, var(--bad, #ff6b6b) 10%, transparent)", borderRadius: 8, padding: "6px 8px" }}>
-                        {r.error}
-                      </div>
-                    )}
-                    {r.output_summary && (
-                      <div style={{ fontSize: 11, color: "var(--ink-muted, #a6adb8)", marginTop: 6, whiteSpace: "pre-wrap", maxHeight: 120, overflowY: "auto" }}>
-                        {r.output_summary}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                    );
+                  })}
+                </>
+              )}
             </div>
           </div>
         );
