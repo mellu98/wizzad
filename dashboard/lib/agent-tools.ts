@@ -13,16 +13,29 @@ export const AGENT_TOOLS: ToolDef[] = [
     input_schema: { type: "object", properties: {}, required: [] },
   },
   {
-    name: "deposita_proposta_bibbia",
-    description: "Deposita una PROPOSTA di contenuto per una sezione della Bibbia (in attesa di approvazione del CEO). Non scrive nella Bibbia: la proposta va approvata a mano.",
+    name: "scrivi_bibbia",
+    description: "SCRIVE il contenuto in una sezione della Bibbia (accesso reale). Usa i path esatti forniti nel contesto. Le sezioni lock non si scrivono: per quelle usa deposita_proposta_bibbia. mode 'append' (default) aggiunge, 'replace' sostituisce.",
     input_schema: {
       type: "object",
       properties: {
-        section_path: { type: "string", description: "path della sezione, es. 01-product, 02-avatar, 04-strategia, 05-art-direction." },
-        section_title: { type: "string", description: "etichetta leggibile della sezione (opzionale)." },
+        section_path: { type: "string", description: "path ESATTO della sezione, es. 02-avatar/pain-points, 04-strategia/angle." },
+        content: { type: "string", description: "il contenuto da scrivere nella sezione." },
+        mode: { type: "string", description: "append (aggiunge) o replace (sostituisce). Default append." },
+      },
+      required: ["section_path", "content"],
+    },
+  },
+  {
+    name: "deposita_proposta_bibbia",
+    description: "Deposita una PROPOSTA per una sezione della Bibbia (usare per le sezioni LOCK, che il CEO deve approvare).",
+    input_schema: {
+      type: "object",
+      properties: {
+        section_path: { type: "string", description: "path della sezione." },
+        section_title: { type: "string" },
         title: { type: "string", description: "titolo breve della proposta." },
-        proposed_content: { type: "string", description: "il contenuto proposto, pronto per la sezione." },
-        rationale: { type: "string", description: "perché questo contenuto (fonti, ragionamento)." },
+        proposed_content: { type: "string", description: "il contenuto proposto." },
+        rationale: { type: "string", description: "perché questo contenuto." },
       },
       required: ["section_path", "title", "proposed_content"],
     },
@@ -47,6 +60,28 @@ export function makeToolExecutor(sb: SB, ctx: { brand: string; taskId: number; a
         const cTxt = c ? `COD collection: ${JSON.stringify(c)}` : "COD n/d";
         const fTxt = f.length ? f.map((x) => `${x.source}:${x.is_stale ? "stantio" : "fresco"}`).join(", ") : "freschezza n/d";
         return `P&L ultimi mesi → ${mTxt}\n${cTxt}\nFonti → ${fTxt}`;
+      }
+
+      if (name === "scrivi_bibbia") {
+        const path = String(input.section_path ?? "").trim();
+        const content = String(input.content ?? "").trim();
+        if (!path || !content) return "Errore: section_path e content obbligatori.";
+        const secRes = await sb.from("bibbia_sections").select("id, content, locked, title").eq("brand", ctx.brand).eq("path", path).maybeSingle();
+        const sec = secRes.data as { id: number; content: string | null; locked: boolean; title: string } | null;
+        if (!sec) return `Errore: sezione "${path}" inesistente. Usa i path esatti forniti nel contesto.`;
+        if (sec.locked) {
+          // sezione lock → deposita proposta invece di scrivere
+          await sb.from("bibbia_proposals").insert({ brand: ctx.brand, section_path: path, section_title: sec.title, title: `Proposta ${sec.title}`, proposed_content: content, source_task_id: ctx.taskId, source_agent: ctx.agentId });
+          return `Sezione ${path} è LOCK: ho depositato una proposta (serve l'ok del CEO).`;
+        }
+        const mode = String(input.mode ?? "append");
+        const prev = sec.content ?? "";
+        const next = mode === "replace" || !prev.trim() ? content : `${prev.trim()}\n\n${content}`;
+        // backup del contenuto precedente (reversibile) + scrittura
+        if (prev.trim()) await sb.from("hermes_events").insert({ brand: ctx.brand, kind: "info", title: `Backup Bibbia ${path} (pre-scrittura agente)`, body: prev.slice(0, 4000), ref: { task_id: ctx.taskId, agent: ctx.agentId } });
+        await sb.from("bibbia_sections").update({ content: next }).eq("id", sec.id);
+        await sb.from("hermes_events").insert({ brand: ctx.brand, kind: "improvement", title: `Bibbia aggiornata: ${path}`, body: `da ${ctx.agentId} (${mode})`, ref: { task_id: ctx.taskId } });
+        return `Scritto in Bibbia → ${path} (${mode}). Ora la sezione è compilata.`;
       }
 
       if (name === "deposita_proposta_bibbia") {

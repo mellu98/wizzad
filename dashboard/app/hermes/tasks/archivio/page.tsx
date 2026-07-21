@@ -19,8 +19,8 @@ export default async function ArchivioPage() {
   const res = await supabase
     .from("hermes_tasks")
     .select("id, title, brief, agent, skill, output, how, feedback_rating, feedback_note, done_at, estimate_eur, actual_eur")
-    .eq("brand", BRAND).eq("status", "done")
-    .order("done_at", { ascending: false });
+    .eq("brand", BRAND).not("archived_at", "is", null)
+    .order("archived_at", { ascending: false });
   if (res.error) error = res.error.message;
   else tasks = res.data as Task[];
 

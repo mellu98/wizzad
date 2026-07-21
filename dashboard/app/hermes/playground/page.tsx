@@ -13,7 +13,7 @@ export default async function PlaygroundPage() {
   let error: string | null = null;
 
   const [tasksRes, regRes, bibbiaRes, freshRes, runsRes] = await Promise.all([
-    supabase.from("hermes_tasks").select("id, title, status, agent, output, how").eq("brand", BRAND).in("status", ["in_progress", "review", "todo", "done"]).order("updated_at", { ascending: false }).limit(12),
+    supabase.from("hermes_tasks").select("id, title, status, agent, output, how").eq("brand", BRAND).is("archived_at", null).in("status", ["in_progress", "review", "todo", "done"]).order("updated_at", { ascending: false }).limit(12),
     supabase.from("agent_registry").select("id, display_name, active").order("priority"),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND),
     supabase.from("v_source_freshness").select("source, last_success_at, is_stale"),

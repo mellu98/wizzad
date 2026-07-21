@@ -1,10 +1,51 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
-import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef } from "@/lib/agents";
+import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef, type AgentRow } from "@/lib/agents";
 import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
 type SB = ReturnType<typeof getServerSupabase>;
 const BRAND = "onyx";
+
+// ————— SIA · Improvement Agent: dopo un FALLIMENTO riscrive le istruzioni
+// dell'agente per evitare che si ripeta. Guardia 30 min/agente per non
+// bruciare token in loop. È il pezzo "impara e migliora" del ciclo SIA. —————
+const IMPROVE_TOOL: ToolDef = {
+  name: "migliora_agente",
+  description: "Riscrive le istruzioni dell'agente per correggere la causa del fallimento, senza perdere ciò che funziona.",
+  input_schema: {
+    type: "object",
+    properties: {
+      instructions: { type: "string", description: "Le istruzioni COMPLETE e aggiornate dell'agente." },
+      changelog: { type: "string", description: "1-3 punti: cosa hai cambiato e perché." },
+    },
+    required: ["instructions", "changelog"],
+  },
+};
+
+export async function improveAgentFromRun(sb: SB, agentId: string, signal: string): Promise<void> {
+  if (!agentId || agentId === "agent-smith") return;
+  const aRes = await sb.from("agent_registry").select("*").eq("id", agentId).single();
+  if (aRes.error) return;
+  const agent = aRes.data as AgentRow;
+  // guardia anti-loop: già migliorato negli ultimi 30 minuti?
+  const last = await sb.from("agent_registry_versions").select("created_at").eq("agent_id", agentId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const lastAt = (last.data as { created_at: string } | null)?.created_at;
+  if (lastAt && Date.now() - new Date(lastAt).getTime() < 30 * 60 * 1000) return;
+
+  const { secrets, config } = await resolveCreds("claude");
+  if (!secrets.api_key) return;
+  const model = modelForTier("reasoning", config.model || "");
+  const system = "Sei l'Improvement Agent dell'Officina: dopo un fallimento migliori le istruzioni di un agente correggendo la causa concreta, mantenendo scopo e formato. In italiano.";
+  const userMsg = `AGENTE: ${agent.display_name} (${agent.role})\nISTRUZIONI ATTUALI (v${agent.version}):\n${agent.instructions}\n\nSEGNALE DI FALLIMENTO:\n${signal.slice(0, 1500)}\n\nRiscrivi le istruzioni per evitare che si ripeta.`;
+  const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: IMPROVE_TOOL, maxTokens: 3000 });
+  if (!r.ok || !r.input) return;
+  const p = r.input as { instructions?: string; changelog?: string };
+  const ni = String(p.instructions ?? "").trim();
+  if (!ni) return;
+  await snapshotAgentVersion(sb, { id: agent.id, version: agent.version, instructions: agent.instructions, created_by: agent.created_by }, `pre auto-improve v${agent.version}`);
+  await sb.from("agent_registry").update({ instructions: ni, version: agent.version + 1, updated_at: new Date().toISOString() }).eq("id", agent.id);
+  await sb.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Agente auto-migliorato (SIA): ${agent.display_name} → v${agent.version + 1}`, body: p.changelog ?? "" });
+}
 
 // ————— Meta-agente: progetta (o riusa) un agente. IN-PROCESS, niente self-fetch —————
 const DESIGN_TOOL: ToolDef = {

@@ -30,6 +30,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "archive" || body.action === "unarchive") {
+    const archived_at = body.action === "archive" ? new Date().toISOString() : null;
+    const { error } = await supabase.from("hermes_tasks").update({ archived_at }).eq("id", body.id).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.action === "feedback") {
     if (body.rating !== "ok" && body.rating !== "ko") {
       return NextResponse.json({ ok: false, error: "rating deve essere ok|ko" }, { status: 400 });
@@ -39,8 +46,9 @@ export async function POST(req: Request) {
       .update({ feedback_rating: body.rating, feedback_note: body.note ?? null, updated_at: new Date().toISOString() })
       .eq("id", body.id).eq("brand", BRAND).select("title, skill").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    // il feedback negativo diventa knowledge da integrare nella skill (ciclo Improve)
-    if (body.rating === "ko" && body.note) {
+    // il feedback negativo diventa knowledge SOLO se è sostanziale (niente
+    // "troppo lento": input spazzatura che fa girare a vuoto l'auto-miglioramento)
+    if (body.rating === "ko" && body.note && body.note.trim().length >= 40) {
       await supabase.from("hermes_knowledge").insert({
         brand: BRAND, target_skill: data?.skill ?? null, kind: "nota",
         title: "Feedback CEO su: " + (data?.title ?? body.id), content: body.note,

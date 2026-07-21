@@ -77,6 +77,11 @@ export async function POST(req: Request) {
   // Se la knowledge è "magra" ma contiene un link, Hermes lo apre e ne studia il contenuto.
   let content = k.content;
   const stripped = content.replace(/https?:\/\/\S+/g, "").trim();
+  // Gate qualità: niente analisi (costosa) su contenuti banali senza link
+  // (es. feedback "troppo lento"): non producono valore operativo.
+  if (stripped.length < 40 && extractUrls(content).length === 0) {
+    return fail("Contenuto troppo scarno per un'analisi utile: aggiungi dettaglio o un link.", 400);
+  }
   let fetchedNote = "";
   if (stripped.length < 500) {
     const urls = extractUrls(content);

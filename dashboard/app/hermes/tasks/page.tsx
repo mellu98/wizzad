@@ -27,6 +27,7 @@ export default async function HermesTasksPage() {
     .from("hermes_tasks")
     .select("id, title, brief, agent, skill, status, priority, estimate_eur, updated_at")
     .eq("brand", BRAND)
+    .is("archived_at", null)
     .order("priority").order("updated_at", { ascending: false });
   if (res.error) error = res.error.message;
   else tasks = res.data as Task[];

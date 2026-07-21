@@ -14,16 +14,19 @@ const NEXT: Record<string, { to: string; label: string }[]> = {
 export function MoveButtons({ id, status }: { id: number; status: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  async function move(to: string) {
+  async function act(body: object) {
     setBusy(true);
-    await fetch("/api/hermes/task", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action: "move", status: to }) });
+    await fetch("/api/hermes/task", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...body }) });
     router.refresh(); setBusy(false);
   }
   return (
     <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
       {(NEXT[status] ?? []).map((n) => (
-        <button key={n.to} className="btn" disabled={busy} onClick={() => move(n.to)} style={{ fontSize: 11.5, padding: "3px 8px" }}>{n.label}</button>
+        <button key={n.to} className="btn" disabled={busy} onClick={() => act({ action: "move", status: n.to })} style={{ fontSize: 11.5, padding: "3px 8px" }}>{n.label}</button>
       ))}
+      {(status === "done" || status === "cancelled") && (
+        <button className="btn" disabled={busy} onClick={() => act({ action: "archive" })} style={{ fontSize: 11.5, padding: "3px 8px" }}>Archivia</button>
+      )}
     </div>
   );
 }

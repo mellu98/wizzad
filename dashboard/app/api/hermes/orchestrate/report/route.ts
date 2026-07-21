@@ -28,15 +28,23 @@ export async function POST(req: Request) {
   if (!body.plan_id) return NextResponse.json({ ok: false, error: "plan_id mancante" }, { status: 400 });
 
   const supabase = getServerSupabase();
-  const [planRes, tasksRes, costRes] = await Promise.all([
-    supabase.from("hermes_plans").select("name, description").eq("id", body.plan_id).single(),
+  const [planRes, tasksRes, costRes, lastTaskRes] = await Promise.all([
+    supabase.from("hermes_plans").select("name, description, last_report, report_at").eq("id", body.plan_id).single(),
     supabase.from("hermes_tasks").select("title, status, agent, output").eq("plan_id", body.plan_id).order("priority"),
     supabase.from("v_hermes_plan_cost").select("tokens, cost_eur").eq("plan_id", body.plan_id).maybeSingle(),
+    supabase.from("hermes_tasks").select("updated_at").eq("plan_id", body.plan_id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (planRes.error) return NextResponse.json({ ok: false, error: planRes.error.message }, { status: 404 });
-  const plan = planRes.data as { name: string; description: string | null };
+  const plan = planRes.data as { name: string; description: string | null; last_report: string | null; report_at: string | null };
   const tasks = (tasksRes.data as { title: string; status: string; agent: string | null; output: string | null }[]) ?? [];
   const cost = costRes.data as { tokens: number; cost_eur: number } | null;
+
+  // IDEMPOTENZA: se esiste già un report e nessun task è cambiato da allora,
+  // restituisci quello salvato senza ri-chiamare il modello (stop allo spreco).
+  const lastTaskAt = (lastTaskRes.data as { updated_at: string } | null)?.updated_at ?? null;
+  if (plan.last_report && plan.report_at && (!lastTaskAt || new Date(lastTaskAt) <= new Date(plan.report_at))) {
+    return NextResponse.json({ ok: true, report: plan.last_report, cost_eur: Number(cost?.cost_eur ?? 0), tokens: Number(cost?.tokens ?? 0), cached: true });
+  }
 
   const runId = await startRun(supabase, { brand: BRAND, task_id: null, kind: "orchestrate-report", route: ROUTE, model: "", input_summary: `Report piano ${body.plan_id}` });
   const { secrets, config } = await resolveCreds("claude");
@@ -55,7 +63,7 @@ export async function POST(req: Request) {
   // marca 'done' solo se TUTTI i task sono chiusi (done/review); se ci sono
   // task todo/blocked il piano resta 'active' (non fingere il completamento).
   const unfinished = tasks.some((t) => t.status === "todo" || t.status === "blocked" || t.status === "in_progress");
-  if (!unfinished) await supabase.from("hermes_plans").update({ status: "done" }).eq("id", body.plan_id);
+  await supabase.from("hermes_plans").update({ last_report: report, report_at: new Date().toISOString(), ...(unfinished ? {} : { status: "done" }) }).eq("id", body.plan_id);
   await supabase.from("hermes_events").insert({ brand: BRAND, kind: "task_done", title: `Report piano: ${plan.name}`, body: report.slice(0, 500), ref: { plan_id: body.plan_id, run_id: runId } });
 
   return NextResponse.json({ ok: true, report, cost_eur: Number(cost?.cost_eur ?? 0), tokens: Number(cost?.tokens ?? 0) });

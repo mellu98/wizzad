@@ -41,12 +41,15 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   if (!agent.enabled) return { ok: false, error: `Agente ${agent.display_name} è spento`, taskId, agentId: agent.id };
 
   const skillNames = Array.isArray(agent.skills) ? (agent.skills as string[]) : [];
-  const [skillsRes, planRes, cfgRes] = await Promise.all([
+  const [skillsRes, planRes, cfgRes, secRes] = await Promise.all([
     skillNames.length ? sb.from("hermes_skills").select("name, body").in("name", skillNames) : Promise.resolve({ data: [] as { name: string; body: string }[] }),
     task.plan_id ? sb.from("hermes_plans").select("name, description").eq("id", task.plan_id).maybeSingle() : Promise.resolve({ data: null }),
     sb.from("hermes_config").select("autonomy").eq("brand", BRAND).maybeSingle(),
+    sb.from("bibbia_sections").select("path, locked, content").eq("brand", BRAND).order("path"),
   ]);
   const skills = (skillsRes.data as { name: string; body: string }[]) ?? [];
+  const sections = (secRes.data as { path: string; locked: boolean; content: string | null }[]) ?? [];
+  const sectionsCtx = sections.map((s) => `- ${s.path}${s.locked ? " [LOCK]" : ""}: ${(s.content ?? "").trim() ? "compilata" : "VUOTA"}`).join("\n");
   const plan = planRes.data as { name: string; description: string | null } | null;
   const autonomy = (cfgRes.data as { autonomy: string } | null)?.autonomy ?? "testing";
 
@@ -74,10 +77,12 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const system =
     agent.instructions +
     "\n\nHai accesso a internet (web_search per cercare, web_fetch per leggere pagine): usalo quando servono dati esterni, competitor, trend o il testo di una pagina. " +
-    "Hai anche STRUMENTI-AZIONE: leggi_metriche (dati P&L/COD dal vivo) e deposita_proposta_bibbia (deposita una proposta per una sezione della Bibbia, che il CEO approverà). Usali quando il task lo richiede, invece di limitarti a scrivere testo. " +
-    "Vincoli: lavori SOLO sul task assegnato; non scrivi mai direttamente nella Bibbia (usa deposita_proposta_bibbia); se un dato manca lo cerchi o lo segnali invece di inventarlo. Consegna con lo strumento consegna_lavoro.";
+    "Hai STRUMENTI-AZIONE con accesso reale al DB: leggi_metriche (P&L/COD dal vivo), scrivi_bibbia (SCRIVE nelle sezioni NON-lock usando i path esatti qui sotto) e deposita_proposta_bibbia (per le sezioni LOCK). " +
+    "Se il task chiede di compilare/aggiornare la Bibbia NON limitarti a produrre testo: USA scrivi_bibbia per applicarlo davvero, poi consegna un riepilogo. " +
+    "Vincoli: lavori SOLO sul task assegnato; se un dato manca lo cerchi (web) o lo segnali invece di inventarlo. Consegna con consegna_lavoro.";
   const userMsg =
     (plan ? `PIANO: ${plan.name}${plan.description ? ` — ${plan.description}` : ""}\n\n` : "") +
+    `SEZIONI BIBBIA (path esatti — scrivi in quelle VUOTE non-lock):\n${sectionsCtx}\n\n` +
     `SKILL A DISPOSIZIONE:\n${skillsCtx}\n\n` +
     `TASK DA ESEGUIRE:\nTitolo: ${task.title}\nBrief: ${task.brief || "(nessuno)"}` +
     (webCtx ? `\n\nCONTENUTO WEB GIÀ SCARICATO:${webCtx}` : "") +
@@ -88,6 +93,11 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   if (!r.ok || (!r.input && !r.text)) {
     await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Esecuzione fallita" });
     await setTaskStatus(sb, taskId, "blocked");
+    // SIA · Improvement Agent: impara dal fallimento (guardato a 30 min/agente)
+    try {
+      const { improveAgentFromRun } = await import("@/lib/agent-orchestrate");
+      await improveAgentFromRun(sb, agent.id, `${r.error ?? "fallimento"} — task: ${task.title}`);
+    } catch { /* non bloccante */ }
     return { ok: false, error: r.error ?? "Esecuzione fallita", taskId, agentId: agent.id };
   }
   const p = (r.input ?? { deliverable: r.text, summary: "Consegna dell'agente.", how: "", needs_human: false }) as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
