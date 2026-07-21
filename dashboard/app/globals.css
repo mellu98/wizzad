@@ -5496,15 +5496,19 @@ a.btn {
 .pg-toggle button { border: none; background: transparent; color: var(--ink-muted); font-size: 12.5px; font-weight: 600; padding: 5px 14px; border-radius: 999px; cursor: pointer; }
 .pg-toggle button.on { background: var(--accent-soft); color: var(--ink); }
 
-.sia { min-height: 100%; padding: 64px 20px 40px; }
+/* .sia è il contenitore scrollabile e navigabile (drag per spostarsi) */
+.sia { position: absolute; inset: 0; overflow: auto; padding: 62px 28px 44px 300px;
+  cursor: grab; touch-action: none; user-select: none; }
+.sia:active { cursor: grabbing; }
 .sia-loading { color: var(--ink-muted); text-align: center; padding: 40px; }
-.sia-cols { display: flex; gap: 12px; align-items: flex-start; min-width: min-content; }
-.sia-col { flex: 1; min-width: 230px; max-width: 320px; background: color-mix(in srgb, var(--surface, #111119) 80%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.sia-cols { display: flex; gap: 12px; align-items: flex-start; width: max-content; }
+.sia-col { width: 250px; flex: none; background: color-mix(in srgb, var(--surface, #111119) 88%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+@media (max-width: 1100px) { .sia { padding-left: 90px; } }
 .sia-col-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
 .sia-num { width: 24px; height: 24px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex: none; }
 .sia-col-title { font-size: 13.5px; font-weight: 700; color: var(--ink); }
 .sia-col-sub { font-size: 10.5px; color: var(--ink-muted); }
-.sia-col-body { display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 200px); overflow-y: auto; }
+.sia-col-body { display: flex; flex-direction: column; gap: 8px; }
 .sia-empty { font-size: 12px; color: var(--ink-muted); padding: 10px 6px; line-height: 1.5; }
 .sia-card { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; background: var(--surface-2); }
 .sia-card-title { font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.35; }

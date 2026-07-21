@@ -3,7 +3,7 @@
 // Vista "Flusso SIA": il ciclo di auto-miglioramento a colonne, dal vivo.
 // Meta Agent (Officina) → Agente specifico → Esecuzione → Consegna → Miglioramento.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Plan = { id: number; name: string; status: string; total: number; done: number };
 type Agent = { id: string; display_name: string; role: string; enabled: boolean; created_by: string; version: number; updated_at: string };
@@ -15,6 +15,19 @@ const ST: Record<string, string> = { todo: "in coda", in_progress: "in corso", r
 export default function SiaBoard() {
   const [d, setD] = useState<{ plans: Plan[]; agents: Agent[]; tasks: Task[]; improvements: Evt[] }>({ plans: [], agents: [], tasks: [], improvements: [] });
   const [loading, setLoading] = useState(true);
+  const scRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x: number; y: number; sl: number; st: number } | null>(null);
+  function onDown(e: React.PointerEvent) {
+    if ((e.target as Element).closest("a,button,textarea,input")) return;
+    const el = scRef.current; if (!el) return;
+    drag.current = { x: e.clientX, y: e.clientY, sl: el.scrollLeft, st: el.scrollTop };
+    el.setPointerCapture(e.pointerId);
+  }
+  function onMove(e: React.PointerEvent) {
+    const dd = drag.current, el = scRef.current; if (!dd || !el) return;
+    el.scrollLeft = dd.sl - (e.clientX - dd.x); el.scrollTop = dd.st - (e.clientY - dd.y);
+  }
+  function onUp() { drag.current = null; }
 
   useEffect(() => {
     let alive = true;
@@ -38,7 +51,7 @@ export default function SiaBoard() {
   );
 
   return (
-    <div className="sia">
+    <div className="sia" ref={scRef} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       {loading && d.tasks.length === 0 && <div className="sia-loading">Carico il flusso…</div>}
       <div className="sia-cols">
         <Col n={1} title="Obiettivo" sub="i piani attivi">

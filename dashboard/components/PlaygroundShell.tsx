@@ -20,7 +20,7 @@ export default function PlaygroundShell(props: { sources: Source[]; agents: Agen
   return (
     <>
       {mode === "canvas" ? <PlaygroundCanvas {...props} /> : (
-        <div style={{ position: "fixed", inset: 0, zIndex: 1, background: "radial-gradient(circle at 60% 20%, rgba(53,208,127,.06), transparent 55%), var(--bg, #07090d)", overflow: "auto" }}>
+        <div style={{ position: "fixed", inset: 0, zIndex: 1, background: "radial-gradient(circle at 60% 20%, rgba(53,208,127,.06), transparent 55%), var(--bg, #07090d)", overflow: "hidden" }}>
           <SiaBoard />
         </div>
       )}

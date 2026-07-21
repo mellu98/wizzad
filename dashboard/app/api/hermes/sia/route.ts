@@ -12,7 +12,7 @@ export async function GET() {
     supabase.from("hermes_plans").select("id, name, status").eq("brand", BRAND).in("status", ["active", "draft"]).order("id", { ascending: false }).limit(6),
     supabase.from("agent_registry").select("id, display_name, role, enabled, created_by, version, updated_at").neq("id", "agent-smith").order("priority"),
     supabase.from("hermes_tasks").select("id, title, status, agent, output, plan_id, updated_at").eq("brand", BRAND).is("archived_at", null).in("status", ["todo", "in_progress", "review", "done", "blocked"]).order("updated_at", { ascending: false }).limit(40),
-    supabase.from("hermes_events").select("kind, title, body, created_at").eq("brand", BRAND).in("kind", ["improvement", "task_done"]).order("created_at", { ascending: false }).limit(12),
+    supabase.from("hermes_events").select("kind, title, body, created_at").eq("brand", BRAND).eq("kind", "improvement").not("title", "ilike", "Report piano%").order("created_at", { ascending: false }).limit(12),
   ]);
 
   const tasks = (tasksRes.data as { id: number; title: string; status: string; agent: string | null; output: string | null; plan_id: number | null; updated_at: string }[]) ?? [];
