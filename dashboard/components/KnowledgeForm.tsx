@@ -59,7 +59,7 @@ export default function KnowledgeForm({ skills }: { skills: string[] }) {
         </select>
       </div>
       <textarea value={content} onChange={(e) => setContent(e.target.value)} rows={5}
-        placeholder="Incolla qui lo script, la SOP, il link con contesto…" style={{ ...inputStyle, resize: "vertical" }} />
+        placeholder="Incolla lo script/SOP, oppure solo un link (YouTube o pagina): Hermes lo apre e lo studia…" style={{ ...inputStyle, resize: "vertical" }} />
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
         <button className="btn" disabled={busy || !title.trim() || !content.trim()} onClick={send}>+ Aggiungi knowledge</button>
         {msg && <span style={{ fontSize: 12.5, color: msg.startsWith("Errore") ? "var(--bad)" : "var(--good)" }}>{msg}</span>}

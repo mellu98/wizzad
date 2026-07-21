@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 90;
@@ -46,6 +47,23 @@ export async function POST(req: Request) {
   const k = kRes.data as { title: string; kind: string; content: string; target_skill: string | null };
   const skills = (sRes.data as { name: string; description: string; body: string }[]) ?? [];
 
+  // Se la knowledge è "magra" ma contiene un link, Hermes lo apre e ne
+  // studia il contenuto (transcript YouTube o testo pagina), poi lo persiste.
+  let content = k.content;
+  const stripped = content.replace(/https?:\/\/\S+/g, "").trim();
+  let fetchedNote = "";
+  if (stripped.length < 500) {
+    const urls = extractUrls(content);
+    if (urls.length) {
+      const got = await fetchReadable(urls[0]);
+      if (got && got.text) {
+        content = `${content}\n\n[Contenuto scaricato da ${got.url} (${got.source})]\n${got.text}`;
+        fetchedNote = ` (contenuto scaricato da ${got.source})`;
+        await supabase.from("hermes_knowledge").update({ content: content.slice(0, 200_000) }).eq("id", body.id);
+      }
+    }
+  }
+
   const { secrets, config } = await resolveCreds("claude");
   const apiKey = secrets.api_key;
   if (!apiKey) {
@@ -55,11 +73,11 @@ export async function POST(req: Request) {
   const skillsCtx = skills
     .map((s) => `### SKILL: ${s.name}\ndescription: ${s.description}\n--- corpo ---\n${s.body}`)
     .join("\n\n");
-  const content = k.content.slice(0, 40_000); // cap prudente per il contesto
+  const capped = content.slice(0, 40_000);
   const userMsg =
     `SKILL ESISTENTI:\n${skillsCtx}\n\n` +
     `CONTENUTO DA STUDIARE (tipo: ${k.kind}${k.target_skill ? `, hint CEO: ${k.target_skill}` : ""}):\n` +
-    `Titolo: ${k.title}\n\n${content}`;
+    `Titolo: ${k.title}\n\n${capped}`;
 
   let json: { error?: { message?: string }; content?: { text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
@@ -114,7 +132,7 @@ export async function POST(req: Request) {
   await supabase.from("hermes_events").insert({
     brand: BRAND, kind: "improvement",
     title: `Knowledge analizzata: ${k.title}`,
-    body: `Proposta: integrare in ${isNew ? "NUOVA skill " : "skill "}${parsed.target_skill}. ${parsed.rationale ?? ""}`,
+    body: `Proposta: integrare in ${isNew ? "NUOVA skill " : "skill "}${parsed.target_skill}.${fetchedNote} ${parsed.rationale ?? ""}`,
     ref: { knowledge_id: body.id },
   });
 
