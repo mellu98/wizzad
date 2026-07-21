@@ -42,7 +42,7 @@ export default async function PlaygroundPage() {
   let runs: RunRow[] = [];
   if (taskIds.length > 0) {
     const runsRes = await supabase.from("hermes_runs")
-      .select("id, task_id, kind, route, model, status, input_summary, output_summary, error, total_tokens, cost_eur, started_at, finished_at")
+      .select("id, task_id, kind, route, model, status, input_summary, output_summary, error, input_tokens, output_tokens, total_tokens, cost_eur, started_at, finished_at")
       .in("task_id", taskIds).order("started_at", { ascending: false });
     runs = (runsRes.data as RunRow[] | null) ?? [];
   }
