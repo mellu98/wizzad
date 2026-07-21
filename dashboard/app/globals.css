@@ -5484,3 +5484,33 @@ a.btn {
 .ck-add-row { display: flex; gap: 8px; }
 .ck-add input, .ck-add select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; color: var(--ink); font-size: 12.5px; outline: none; }
 .ck-add input { flex: 1; width: 100%; }
+
+/* Playground · toggle vista + Flusso SIA */
+.pg-toggle { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 45; display: flex; gap: 4px;
+  background: color-mix(in srgb, var(--bg-deep, #0d1017) 82%, transparent); border: 1px solid var(--border); border-radius: 999px; padding: 4px; }
+.pg-toggle button { border: none; background: transparent; color: var(--ink-muted); font-size: 12.5px; font-weight: 600; padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.pg-toggle button.on { background: var(--accent-soft); color: var(--ink); }
+
+.sia { min-height: 100%; padding: 64px 20px 40px; }
+.sia-loading { color: var(--ink-muted); text-align: center; padding: 40px; }
+.sia-cols { display: flex; gap: 12px; align-items: flex-start; min-width: min-content; }
+.sia-col { flex: 1; min-width: 230px; max-width: 320px; background: color-mix(in srgb, var(--surface, #111119) 80%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+.sia-col-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.sia-num { width: 24px; height: 24px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; flex: none; }
+.sia-col-title { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.sia-col-sub { font-size: 10.5px; color: var(--ink-muted); }
+.sia-col-body { display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 200px); overflow-y: auto; }
+.sia-empty { font-size: 12px; color: var(--ink-muted); padding: 10px 6px; line-height: 1.5; }
+.sia-card { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; background: var(--surface-2); }
+.sia-card-title { font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.sia-card-meta { font-size: 10.5px; color: var(--ink-muted); margin-top: 5px; }
+.sia-card-out { font-size: 11px; color: var(--ink-secondary); margin-top: 6px; line-height: 1.45; max-height: 66px; overflow: hidden; }
+.sia-ver { font-size: 10px; color: var(--ink-muted); font-weight: 500; }
+.sia-card.task.in_progress { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.sia-card.task.blocked { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.sia-card.done { border-color: color-mix(in srgb, var(--good) 35%, var(--border)); }
+.sia-card.imp { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.sia-prog { height: 5px; border-radius: 999px; background: var(--surface); margin: 8px 0 2px; overflow: hidden; }
+.sia-prog-bar { height: 100%; background: var(--good); border-radius: 999px; transition: width .4s ease; }
+.sia-loop { text-align: center; color: var(--ink-muted); font-size: 11.5px; margin-top: 18px; }
+@media (max-width: 900px) { .sia-cols { overflow-x: auto; } }

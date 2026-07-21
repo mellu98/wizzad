@@ -1,6 +1,6 @@
 import Sidebar from "@/components/Sidebar";
 import LiveRefresh from "@/components/LiveRefresh";
-import PlaygroundCanvas from "@/components/PlaygroundCanvas";
+import PlaygroundShell from "@/components/PlaygroundShell";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +76,7 @@ export default async function PlaygroundPage() {
           <div className="error-box"><strong>Errore:</strong> {error}</div>
         </main>
       ) : (
-        <PlaygroundCanvas sources={sources} agents={agents} tasks={tasks.map((t) => ({ id: t.id, label: t.title, status: t.status, agent: t.agent }))} taskStats={taskStats} />
+        <PlaygroundShell sources={sources} agents={agents} tasks={tasks.map((t) => ({ id: t.id, label: t.title, status: t.status, agent: t.agent }))} taskStats={taskStats} />
       )}
 
       {/* nav sopra il canvas */}
