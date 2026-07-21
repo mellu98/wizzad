@@ -52,7 +52,10 @@ export async function POST(req: Request) {
   const report = String((r.input as { report?: string }).report ?? "").trim();
 
   await finishRun(supabase, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: report.slice(0, 1200) });
-  await supabase.from("hermes_plans").update({ status: "done" }).eq("id", body.plan_id);
+  // marca 'done' solo se TUTTI i task sono chiusi (done/review); se ci sono
+  // task todo/blocked il piano resta 'active' (non fingere il completamento).
+  const unfinished = tasks.some((t) => t.status === "todo" || t.status === "blocked" || t.status === "in_progress");
+  if (!unfinished) await supabase.from("hermes_plans").update({ status: "done" }).eq("id", body.plan_id);
   await supabase.from("hermes_events").insert({ brand: BRAND, kind: "task_done", title: `Report piano: ${plan.name}`, body: report.slice(0, 500), ref: { plan_id: body.plan_id, run_id: runId } });
 
   return NextResponse.json({ ok: true, report, cost_eur: Number(cost?.cost_eur ?? 0), tokens: Number(cost?.tokens ?? 0) });

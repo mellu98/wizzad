@@ -55,6 +55,8 @@ export default function Autopilot({ recentPlans, autonomy: initialAutonomy }: { 
 
   async function runAll(pid: number) {
     setPhase("running");
+    // ritenta eventuali task bloccati da run precedenti
+    await post("/api/hermes/orchestrate/reset", { plan_id: pid });
     for (let i = 0; i < MAX_ITERS; i++) {
       addLog("Eseguo il prossimo task…");
       const j = await post("/api/hermes/orchestrate/step", { plan_id: pid });

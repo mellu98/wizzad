@@ -61,6 +61,8 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
     setMsgs((m) => m.map((x, i) => (i === planMsgIdx ? { ...x, plan: { ...plan, id: null } } : x)));
     let idx = -1;
     setMsgs((m) => { idx = m.length; return [...m, { role: "hermes", content: "▶ Avvio l'esecuzione in autonomia… (segui i task nel Playground)" }]; });
+    // ritenta eventuali task rimasti bloccati da run precedenti
+    await post("/api/hermes/orchestrate/reset", { plan_id: plan.id });
     const lines = ["▶ Esecuzione in corso — apri il Playground per vedere i task e gli agenti:"];
     for (let i = 0; i < MAX_ITERS; i++) {
       const j = await post("/api/hermes/orchestrate/step", { plan_id: plan.id });
