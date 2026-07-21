@@ -1,0 +1,149 @@
+import { getServerSupabase } from "@/lib/supabase";
+import { resolveCreds } from "@/lib/integrations";
+import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef } from "@/lib/agents";
+import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+
+type SB = ReturnType<typeof getServerSupabase>;
+const BRAND = "onyx";
+
+// ————— Meta-agente: progetta (o riusa) un agente. IN-PROCESS, niente self-fetch —————
+const DESIGN_TOOL: ToolDef = {
+  name: "progetta_agente",
+  description: "Progetta un nuovo agente specialista, oppure indica di riusarne uno esistente.",
+  input_schema: {
+    type: "object",
+    properties: {
+      reuse_existing_id: { type: "string", description: "Se un agente esistente copre già il bisogno, il suo id. Altrimenti stringa vuota." },
+      id: { type: "string" }, display_name: { type: "string" }, role: { type: "string" },
+      area: { type: "string" }, mission: { type: "string" },
+      instructions: { type: "string", description: "Manuale operativo dell'agente (system prompt)." },
+      model_tier: { type: "string" }, approval_policy: { type: "string" }, max_cost_eur: { type: "number" },
+      capabilities: { type: "array", items: { type: "string" } }, skills: { type: "array", items: { type: "string" } },
+    },
+    required: ["reuse_existing_id", "id", "display_name", "role", "area", "mission", "instructions", "model_tier", "approval_policy", "max_cost_eur"],
+  },
+};
+
+export type DesignResult = { ok: boolean; agentId?: string; reused?: string; error?: string };
+
+export async function designAgent(sb: SB, opts: { need: string; area?: string; name?: string; autoEnable?: boolean }): Promise<DesignResult> {
+  const need = opts.need.trim();
+  if (!need) return { ok: false, error: "Bisogno mancante" };
+
+  const [smithRes, agentsRes, skillsRes] = await Promise.all([
+    sb.from("agent_registry").select("instructions, model_tier").eq("id", "agent-smith").maybeSingle(),
+    sb.from("agent_registry").select("id, display_name, role, area, mission, enabled"),
+    sb.from("hermes_skills").select("name, description"),
+  ]);
+  const existing = (agentsRes.data as { id: string; display_name: string; role: string; area: string; mission: string; enabled: boolean }[]) ?? [];
+
+  const taskId = await createTask(sb, { brand: BRAND, title: `Progetta agente: ${need.slice(0, 60)}`, brief: "Riusa un agente o creane uno nuovo.", agent: "agent-smith", status: "in_progress" });
+  const runId = await startRun(sb, { brand: BRAND, task_id: taskId, kind: "agent-design", route: "lib:designAgent", model: "", input_summary: need });
+  const fail = async (msg: string, model = "", inTok = 0, outTok = 0): Promise<DesignResult> => {
+    await finishRun(sb, runId, { status: "error", model, input_tokens: inTok || null, output_tokens: outTok || null, error: msg });
+    await setTaskStatus(sb, taskId, "blocked");
+    return { ok: false, error: msg };
+  };
+
+  const { secrets, config } = await resolveCreds("claude");
+  if (!secrets.api_key) return fail("API key mancante");
+  const model = modelForTier((smithRes.data as { model_tier?: string } | null)?.model_tier, config.model || "");
+
+  const rosterCtx = existing.map((a) => `- ${a.id} · ${a.display_name} (${a.role}, area ${a.area}, ${a.enabled ? "attivo" : "spento"}): ${a.mission}`).join("\n");
+  const skillsCtx = ((skillsRes.data as { name: string; description: string }[]) ?? []).map((s) => `- ${s.name}: ${s.description}`).join("\n");
+  const userMsg =
+    `ROSTER ATTUALE (riusa se copre già il bisogno):\n${rosterCtx || "(vuoto)"}\n\nSKILL:\n${skillsCtx || "(nessuna)"}\n\n` +
+    `BISOGNO:\n${need}${opts.area ? `\n\nArea: ${opts.area}` : ""}${opts.name ? `\n\nNome: ${opts.name}` : ""}\n\nRiusa o progetta un agente specialista snello.`;
+
+  const r = await callTool({ apiKey: secrets.api_key, model, system: (smithRes.data as { instructions?: string } | null)?.instructions ?? "", userMsg, tool: DESIGN_TOOL, maxTokens: 3000 });
+  if (!r.ok || !r.input) return fail(r.error ?? "Progettazione fallita", model, r.inTok, r.outTok);
+  const p = r.input as Record<string, unknown>;
+
+  const reuse = String(p.reuse_existing_id ?? "").trim();
+  if (reuse && existing.some((a) => a.id === reuse)) {
+    if (opts.autoEnable) await sb.from("agent_registry").update({ enabled: true, status: "live" }).eq("id", reuse).eq("enabled", false);
+    await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: `Riuso agente esistente: ${reuse}` });
+    await setTaskStatus(sb, taskId, "done");
+    await sb.from("hermes_events").insert({ brand: BRAND, kind: "info", title: `Riuso agente ${reuse}`, body: `Per "${need.slice(0, 80)}".` });
+    return { ok: true, reused: reuse };
+  }
+
+  let id = slugAgentId(String(p.id ?? opts.name ?? p.display_name ?? "agente"));
+  const taken = new Set(existing.map((a) => a.id));
+  if (taken.has(id)) { let i = 2; while (taken.has(`${id}-${i}`)) i++; id = `${id}-${i}`; }
+  const tiers = ["fast", "balanced", "reasoning", "vision"], policies = ["observe", "recommend", "approve", "auto_safe"];
+  const tier = tiers.includes(String(p.model_tier)) ? String(p.model_tier) : "balanced";
+  const policy = policies.includes(String(p.approval_policy)) ? String(p.approval_policy) : "approve";
+  const instructions = String(p.instructions ?? "").trim();
+  if (!instructions) return fail("Istruzioni agente mancanti", model, r.inTok, r.outTok);
+
+  const { error: insErr } = await sb.from("agent_registry").insert({
+    id, display_name: String(p.display_name ?? id), role: String(p.role ?? "Specialista"),
+    area: String(p.area ?? opts.area ?? "agents"), mission: String(p.mission ?? need.slice(0, 140)),
+    source: "hermes", status: opts.autoEnable ? "live" : "configured", enabled: !!opts.autoEnable, autonomy: 1,
+    approval_policy: policy, trigger_type: "manual", cadence: "on demand", model_tier: tier,
+    max_cost_eur: Number(p.max_cost_eur ?? 0.15) || 0.15,
+    capabilities: Array.isArray(p.capabilities) ? p.capabilities : [], skills: Array.isArray(p.skills) ? p.skills : [],
+    writes_to: [], priority: 100, created_by: "agent-smith", version: 1, instructions,
+  });
+  if (insErr) return fail(insErr.message, model, r.inTok, r.outTok);
+
+  await snapshotAgentVersion(sb, { id, version: 1, instructions, created_by: "agent-smith" }, "creazione");
+  await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: `Nuovo agente ${id} (${p.display_name})${opts.autoEnable ? " · attivato" : " · spento"}.\n${instructions.slice(0, 600)}` });
+  await setTaskStatus(sb, taskId, "done");
+  await sb.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Nuovo agente: ${p.display_name}`, body: `${p.role} · area ${p.area}.`, ref: { agent_id: id, task_id: taskId, run_id: runId } });
+  return { ok: true, agentId: id };
+}
+
+// ————— Router: assegna (o crea) l'agente per un task. IN-PROCESS —————
+const ROUTE_TOOL: ToolDef = {
+  name: "assegna_agente",
+  description: "Sceglie l'agente più adatto al task, o segnala che ne serve uno nuovo.",
+  input_schema: {
+    type: "object",
+    properties: {
+      agent_id: { type: "string", description: "id dell'agente scelto tra gli attivi. Vuoto se nessuno adatto." },
+      confidence: { type: "number" }, reason: { type: "string" },
+      need_new_agent: { type: "boolean" }, new_agent_brief: { type: "string" },
+    },
+    required: ["agent_id", "confidence", "reason", "need_new_agent"],
+  },
+};
+
+export type RouteResult = { ok: boolean; agentId: string | null; created: string | null; needNew: boolean; reason: string; error?: string };
+
+export async function routeTask(sb: SB, opts: { taskId?: number; title: string; brief?: string; autonomous?: boolean }): Promise<RouteResult> {
+  const agentsRes = await sb.from("agent_registry").select("id, display_name, role, area, mission, enabled").neq("id", "agent-smith");
+  const pool = ((agentsRes.data as { id: string; display_name: string; role: string; area: string; mission: string; enabled: boolean }[]) ?? []).filter((a) => a.enabled);
+
+  const runId = await startRun(sb, { brand: BRAND, task_id: opts.taskId ?? null, kind: "agent-route", route: "lib:routeTask", model: "", input_summary: `Routing: ${opts.title}` });
+  const { secrets, config } = await resolveCreds("claude");
+  if (!secrets.api_key) { await finishRun(sb, runId, { status: "error", error: "API key mancante" }); return { ok: false, agentId: null, created: null, needNew: false, reason: "", error: "API key mancante" }; }
+  const model = modelForTier("fast", config.model || "");
+
+  const rosterCtx = pool.length ? pool.map((a) => `- ${a.id} · ${a.display_name} (${a.role}, area ${a.area}): ${a.mission}`).join("\n") : "(nessun agente attivo)";
+  const system = "Sei il router di Hermes: assegni ogni task all'agente specialista giusto. Preferisci un agente esistente adatto; need_new_agent solo se nessuno copre. In italiano.";
+  const userMsg = `AGENTI ATTIVI:\n${rosterCtx}\n\nTASK:\nTitolo: ${opts.title}\nBrief: ${opts.brief || "(nessuno)"}\n\nScegli o segnala che serve un nuovo agente.`;
+
+  const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: ROUTE_TOOL, maxTokens: 700 });
+  if (!r.ok || !r.input) { await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Routing fallito" }); return { ok: false, agentId: null, created: null, needNew: false, reason: "", error: r.error ?? "Routing fallito" }; }
+  const p = r.input as { agent_id?: string; confidence?: number; reason?: string; need_new_agent?: boolean; new_agent_brief?: string };
+
+  let chosen = pool.find((a) => a.id === p.agent_id)?.id ?? null;
+  const confidence = Math.max(0, Math.min(100, Number(p.confidence ?? 0)));
+  const needNew = p.need_new_agent === true || (!chosen && confidence < 50);
+  let created: string | null = null;
+
+  await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: `${chosen ? `→ ${chosen} (conf. ${confidence})` : "nessun agente adatto"} — ${p.reason ?? ""}` });
+
+  // Autonomia: se serve, progetta (e attiva) un nuovo agente in-process.
+  if (!chosen && needNew && opts.autonomous) {
+    const d = await designAgent(sb, { need: (p.new_agent_brief || `${opts.title}. ${opts.brief ?? ""}`).trim(), autoEnable: true });
+    if (d.ok) { created = d.agentId ?? d.reused ?? null; chosen = created; }
+  }
+  if (opts.taskId && chosen) {
+    await sb.from("agent_registry").update({ enabled: true, status: "live" }).eq("id", chosen).eq("enabled", false);
+    await sb.from("hermes_tasks").update({ agent: chosen, updated_at: new Date().toISOString() }).eq("id", opts.taskId);
+  }
+  return { ok: true, agentId: chosen, created, needNew, reason: p.reason ?? "" };
+}

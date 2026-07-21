@@ -1,5 +1,6 @@
 import Sidebar from "@/components/Sidebar";
 import HermesChat from "@/components/HermesChat";
+import HermesAdvisor from "@/components/HermesAdvisor";
 import PlanManager from "@/components/PlanManager";
 import LiveRefresh from "@/components/LiveRefresh";
 import { getServerSupabase } from "@/lib/supabase";
@@ -12,7 +13,7 @@ const KIND_IC: Record<string, string> = {
 };
 
 type EventRow = { id: number; kind: string; title: string; body: string | null; created_at: string };
-type MsgRow = { role: string; content: string };
+type MsgRow = { role: string; content: string; plan_id: number | null };
 type ConvRow = { id: number; title: string; updated_at: string };
 type PlanRow = { id: number; name: string; description: string | null; status: string };
 type TaskRow = { status: string };
@@ -35,7 +36,7 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
   const [eventsRes, msgsRes, plansRes, tasksRes, bibbiaRes] = await Promise.all([
     supabase.from("hermes_events").select("id, kind, title, body, created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(25),
     selectedId
-      ? supabase.from("hermes_messages").select("role, content").eq("brand", BRAND).eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(80)
+      ? supabase.from("hermes_messages").select("role, content, plan_id").eq("brand", BRAND).eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(80)
       : Promise.resolve({ data: [] as MsgRow[], error: null }),
     supabase.from("hermes_plans").select("id, name, description, status").eq("brand", BRAND).order("id"),
     supabase.from("hermes_tasks").select("status").eq("brand", BRAND),
@@ -56,6 +57,14 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
   const open = tasks.filter((t) => ["todo", "in_progress"].includes(t.status)).length;
   const inReview = tasks.filter((t) => t.status === "review").length;
   const doneCount = tasks.filter((t) => t.status === "done").length;
+
+  // piani eseguibili (draft/active, non done) per riattaccare il bottone
+  // "Approva ed esegui" ai messaggi che li hanno proposti, anche dopo reload.
+  const execPlans = new Map(plans.filter((p) => p.status === "draft" || p.status === "active").map((p) => [p.id, p.name]));
+  const initialMsgs = msgs.map((m) => {
+    const pn = m.plan_id != null ? execPlans.get(m.plan_id) : undefined;
+    return { role: m.role, content: m.content, plan: pn ? { id: m.plan_id as number, name: pn, steps: [] as { title: string }[] } : undefined };
+  });
 
   return (
     <div className="shell">
@@ -103,15 +112,18 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
                   </div>
                 )}
                 <HermesChat key={selectedId ?? "new"} conversationId={selectedId}
-                  initial={msgs.map((m) => ({ role: m.role, content: m.content }))} />
+                  initial={initialMsgs} />
               </div>
               <div>
                 <div className="panel">
+                  <HermesAdvisor />
+                </div>
+                <div className="panel" style={{ marginTop: 14 }}>
                   <div className="panel-head"><h3>Piani</h3></div>
                   <PlanManager plans={plans} />
                 </div>
                 <div className="panel" style={{ marginTop: 14 }}>
-                  <div className="panel-head"><h3>Aggiornamenti</h3></div>
+                  <div className="panel-head"><h3>Diario</h3></div>
                   <div className="hm-feed">
                     {events.length === 0 && <p className="sim-note" style={{ margin: 0 }}>Nessun evento.</p>}
                     {events.map((e) => (

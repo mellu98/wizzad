@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 type RecentPlan = { id: number; name: string; description: string | null; status: string };
-type Step = { id: number; title: string; status: string; agent?: string | null; deliverable?: string | null; error?: string | null; cost?: number; tokens?: number };
+type Step = { id: number; title: string; status: string; agent?: string | null; deliverable?: string | null; error?: string | null; cost?: number; tokens?: number; created?: string | null };
 
 const STATUS_LABEL: Record<string, string> = {
   todo: "in coda", in_progress: "in corso", review: "in revisione", blocked: "bloccato", done: "fatto",
@@ -61,10 +61,11 @@ export default function Autopilot({ recentPlans, autonomy: initialAutonomy }: { 
       if (j.done && !j.task_id) { addLog("Piano completato."); break; }
       if (j.task_id) {
         setSteps((prev) => prev.map((s) => s.id === j.task_id
-          ? { ...s, status: j.ok ? (j.status ?? "done") : "blocked", agent: j.agent_id, deliverable: j.deliverable, error: j.ok ? null : (j.error ?? "errore"), cost: Number(j.task_cost_eur ?? 0), tokens: Number(j.task_tokens ?? 0) }
+          ? { ...s, status: j.ok ? (j.status ?? "done") : "blocked", agent: j.agent_id, deliverable: j.deliverable, error: j.ok ? null : (j.error ?? "errore"), cost: Number(j.task_cost_eur ?? 0), tokens: Number(j.task_tokens ?? 0), created: j.created_agent ?? null }
           : s));
         if (typeof j.plan_cost_eur === "number") setPlanCost(j.plan_cost_eur);
         if (typeof j.plan_tokens === "number") setPlanTokens(j.plan_tokens);
+        if (j.created_agent) addLog(`🆕 Hermes ha creato un nuovo agente: ${j.created_agent}`);
         addLog(j.ok ? `✓ ${j.task_title} → ${j.agent_id} (${STATUS_LABEL[j.status ?? "done"] ?? j.status}) · ${eur4(Number(j.task_cost_eur ?? 0))}` : `✗ ${j.task_title}: ${j.error}`);
       }
       if (!j.ok && !j.task_id) { setErr(j.error ?? "Step fallito"); break; }
@@ -132,7 +133,7 @@ export default function Autopilot({ recentPlans, autonomy: initialAutonomy }: { 
                   {typeof s.cost === "number" && s.cost > 0 && <span className="ap-cost">{s.tokens?.toLocaleString("it-IT")} tok · {eur4(s.cost)}</span>}
                   <span className={`ap-badge ${s.status}`}>{STATUS_LABEL[s.status] ?? s.status}</span>
                 </div>
-                {s.agent && <div className="ap-step-agent">agente: {s.agent}</div>}
+                {s.agent && <div className="ap-step-agent">agente: {s.agent}{s.created ? " · 🆕 creato ora da Hermes" : ""}</div>}
                 {s.error && <div className="ap-step-err">{s.error}</div>}
                 {s.deliverable && <div className="ap-step-out">{s.deliverable}{s.deliverable.length >= 400 ? "…" : ""}</div>}
               </div>

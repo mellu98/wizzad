@@ -5405,3 +5405,36 @@ a.btn {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
 .hm-plan-go:disabled { opacity: .55; cursor: default; }
 .hm-plan-hint { font-size: 11.5px; color: var(--ink-muted); }
+
+/* Markdown reso (chat, report) */
+.md { font-size: inherit; line-height: 1.55; }
+.md p { margin: 0 0 8px; }
+.md p:last-child { margin-bottom: 0; }
+.md strong { font-weight: 700; color: inherit; }
+.md em { font-style: italic; }
+.md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: color-mix(in srgb, var(--ink) 10%, transparent); padding: 1px 5px; border-radius: 5px; }
+.md h3, .md h4, .md h5, .md h6 { margin: 10px 0 6px; font-weight: 700; line-height: 1.3; }
+.md h3 { font-size: 1.12em; } .md h4 { font-size: 1.05em; } .md h5, .md h6 { font-size: 1em; }
+.md ul, .md ol { margin: 4px 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 3px; }
+.md li { line-height: 1.5; }
+.md a { color: var(--accent); text-decoration: underline; }
+.md blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid var(--border-strong); color: var(--ink-secondary); }
+
+/* Osservatore (sotto-agente) */
+.adv-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.adv-title { font-size: 14px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 7px; }
+.adv-eye { color: var(--accent); }
+.adv-refresh { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink-secondary); border-radius: 8px; width: 28px; height: 28px; cursor: pointer; }
+.adv-refresh:hover:not(:disabled) { color: var(--ink); }
+.adv-refresh:disabled { opacity: .5; }
+.adv-muted { color: var(--ink-muted); font-size: 12.5px; padding: 6px 0; }
+.adv-err { color: var(--bad); font-size: 12.5px; }
+.adv-cosa { font-size: 13px; color: var(--ink); line-height: 1.55; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.adv-sugg { margin-top: 12px; }
+.adv-sugg-label { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); font-weight: 700; margin-bottom: 8px; }
+.adv-item { border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px; background: var(--surface-2); }
+.adv-item-top { display: flex; align-items: center; gap: 8px; }
+.adv-item-top strong { font-size: 12.5px; color: var(--ink); }
+.adv-item p { margin: 5px 0 0; font-size: 12px; color: var(--ink-secondary); line-height: 1.5; }
+.adv-prio { width: 8px; height: 8px; border-radius: 999px; background: var(--ink-muted); flex: none; }
+.adv-prio.alta { background: var(--bad); } .adv-prio.media { background: #f5b74e; } .adv-prio.bassa { background: var(--good); }

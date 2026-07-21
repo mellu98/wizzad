@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Markdown from "@/components/Markdown";
 
 type Plan = { id: number | null; name: string; steps: { title: string }[] };
 type Msg = { role: string; content: string; err?: boolean; plan?: Plan; done?: boolean };
@@ -37,6 +38,12 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
         setConvId(j.conversation_id);
         window.history.replaceState(null, "", "/hermes?c=" + j.conversation_id);
       }
+      // conferma dalla chat: Hermes ha deciso di AVVIARE un piano → esegui subito
+      if (j.execute_plan_id) {
+        setBusy(false);
+        await execute({ id: j.execute_plan_id, name: "", steps: [] }, -1);
+        return;
+      }
     } catch (e) {
       setMsgs((m) => [...m, { role: "hermes", err: true, content: "Non riesco a rispondere: " + (e instanceof Error ? e.message : String(e)) }]);
     } finally { setBusy(false); }
@@ -58,6 +65,7 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
     for (let i = 0; i < MAX_ITERS; i++) {
       const j = await post("/api/hermes/orchestrate/step", { plan_id: plan.id });
       if (j.task_id) {
+        if (j.created_agent) lines.push(`🆕 nuovo agente creato: ${j.created_agent}`);
         lines.push(j.ok
           ? `✓ ${j.task_title} → ${j.agent_id} · ${eur4(Number(j.task_cost_eur ?? 0))}`
           : `✗ ${j.task_title}: ${j.error}`);
@@ -93,11 +101,13 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
           <div key={i} className={`hm-msg ${m.role === "ceo" ? "ceo" : ""} ${m.err ? "err" : ""}`}>
             <div className="hm-avatar">{m.role === "ceo" ? "L" : "◈"}</div>
             <div>
-              <div className="hm-bubble">{m.content}</div>
+              <div className="hm-bubble">
+                {m.role === "ceo" || m.err ? m.content : <Markdown>{m.content}</Markdown>}
+              </div>
               {m.plan && m.plan.id && (
                 <div className="hm-plan">
-                  <div className="hm-plan-head">Piano pronto · {m.plan.steps.length} step</div>
-                  <ol className="hm-plan-steps">{m.plan.steps.map((s, k) => <li key={k}>{s.title}</li>)}</ol>
+                  <div className="hm-plan-head">{m.plan.name ? m.plan.name : "Piano pronto"}{m.plan.steps.length ? ` · ${m.plan.steps.length} step` : ""}</div>
+                  {m.plan.steps.length > 0 && <ol className="hm-plan-steps">{m.plan.steps.map((s, k) => <li key={k}>{s.title}</li>)}</ol>}
                   <div className="hm-plan-actions">
                     <button className="hm-plan-go" disabled={executing} onClick={() => execute(m.plan!, i)}>
                       {executing ? "In esecuzione…" : "Approva ed esegui"}

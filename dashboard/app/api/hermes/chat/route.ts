@@ -78,8 +78,28 @@ export async function POST(req: Request) {
   }
 
   const { state, history } = await buildState(conversationId);
-  // storico inline nel singolo turno user: evita i vincoli di alternanza
-  // dei ruoli dell'API (la conversazione salvata inizia con Hermes)
+
+  // C'è un piano PROPOSTO in questa chat ancora in attesa (draft)? Se sì lo
+  // passo al modello: alla conferma del CEO deve AVVIARLO, non riproporlo.
+  const supa0 = getServerSupabase();
+  const pendRes = await supa0
+    .from("hermes_messages")
+    .select("plan_id")
+    .eq("conversation_id", conversationId).not("plan_id", "is", null)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  let pending: { id: number; name: string; steps: string[] } | null = null;
+  const pendId = (pendRes.data as { plan_id: number } | null)?.plan_id ?? null;
+  if (pendId) {
+    const [pl, tk] = await Promise.all([
+      supa0.from("hermes_plans").select("id, name, status").eq("id", pendId).maybeSingle(),
+      supa0.from("hermes_tasks").select("title").eq("plan_id", pendId).order("priority"),
+    ]);
+    const plan = pl.data as { id: number; name: string; status: string } | null;
+    if (plan && (plan.status === "draft" || plan.status === "active")) {
+      pending = { id: plan.id, name: plan.name, steps: ((tk.data as { title: string }[]) ?? []).map((t) => t.title) };
+    }
+  }
+
   const transcript = history
     .map((m) => (m.role === "ceo" ? "CEO: " : "HERMES: ") + m.content)
     .join("\n---\n");
@@ -88,6 +108,7 @@ export async function POST(req: Request) {
     content:
       "STATO ATTUALE:\n" + state +
       (transcript ? "\n\nCONVERSAZIONE RECENTE:\n" + transcript : "") +
+      (pending ? `\n\nPIANO IN ATTESA DI CONFERMA (id=${pending.id}): "${pending.name}" con step: ${pending.steps.map((s, i) => `${i + 1}) ${s}`).join("; ")}. Se il CEO conferma o dà un via libera (anche 'ok', 'vai', 'procedi', 'confermo'), AVVIALO con avvia_piano(plan_id=${pending.id}); NON riproporlo. Riproponi solo se cambia obiettivo.` : "") +
       "\n\nNUOVO MESSAGGIO DEL CEO: " + message,
   }];
 
@@ -104,7 +125,7 @@ export async function POST(req: Request) {
     },
     {
       name: "proponi_piano",
-      description: "Quando il CEO dà un obiettivo operativo o chiede di FARE/creare/analizzare/ricercare qualcosa, proponi un piano eseguibile.",
+      description: "Quando il CEO dà un NUOVO obiettivo operativo o chiede di FARE/creare/analizzare/ricercare qualcosa (e non c'è già un piano in attesa che copre lo stesso obiettivo), proponi un piano eseguibile.",
       input_schema: {
         type: "object",
         properties: {
@@ -122,6 +143,11 @@ export async function POST(req: Request) {
         },
         required: ["capito", "plan_name", "plan_description", "steps"],
       },
+    },
+    {
+      name: "avvia_piano",
+      description: "Avvia l'esecuzione di un piano GIÀ proposto e in attesa, quando il CEO conferma o dà il via libera. NON creare un nuovo piano in questo caso.",
+      input_schema: { type: "object", properties: { plan_id: { type: "number" }, messaggio: { type: "string", description: "Breve conferma al CEO." } }, required: ["plan_id"] },
     },
   ];
 
@@ -144,12 +170,25 @@ export async function POST(req: Request) {
 
   let reply = "";
   let plan: { id: number | null; name: string; steps: { title: string }[] } | null = null;
+  let executePlanId: number | null = null;
+  let msgPlanId: number | null = null;
 
-  if (block?.name === "proponi_piano" && block.input) {
+  if (block?.name === "avvia_piano" && block.input) {
+    const inp = block.input as { plan_id?: number; messaggio?: string };
+    const pid = Number(inp.plan_id) || pending?.id || null;
+    if (pid) {
+      await supabase.from("hermes_plans").update({ status: "active" }).eq("id", pid);
+      executePlanId = pid;
+      reply = (inp.messaggio ?? "").trim() || "Confermato: parto subito. Seguo gli step qui sotto e nel Playground.";
+    } else {
+      reply = "Non trovo un piano in attesa da avviare. Dammi di nuovo l'obiettivo e te lo ripropongo.";
+    }
+  } else if (block?.name === "proponi_piano" && block.input) {
     const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string }[] };
     const steps = (inp.steps ?? []).slice(0, 6);
     const planRow = await supabase.from("hermes_plans").insert({ brand: BRAND, name: inp.plan_name ?? message.slice(0, 60), description: inp.plan_description ?? "", status: "draft" }).select("id").single();
     const planId = (planRow.data as { id: number } | null)?.id ?? null;
+    msgPlanId = planId;
     if (planId && steps.length) {
       await supabase.from("hermes_tasks").insert(steps.map((s, i) => ({
         brand: BRAND, plan_id: planId, title: s.title,
@@ -169,9 +208,9 @@ export async function POST(req: Request) {
 
   await supabase.from("hermes_messages").insert([
     { brand: BRAND, role: "ceo", content: message, conversation_id: conversationId },
-    { brand: BRAND, role: "hermes", content: reply, tokens, conversation_id: conversationId },
+    { brand: BRAND, role: "hermes", content: reply, tokens, conversation_id: conversationId, plan_id: msgPlanId },
   ]);
   await supabase.from("hermes_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model, tokens });
-  return NextResponse.json({ ok: true, reply, conversation_id: conversationId, plan });
+  return NextResponse.json({ ok: true, reply, conversation_id: conversationId, plan, execute_plan_id: executePlanId });
 }
