@@ -1,0 +1,92 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { resolveCreds } from "@/lib/integrations";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+
+const BRAND = "onyx";
+
+const SYSTEM_PROMPT =
+  "Sei Hermes, l'orchestratore del sistema multi-brand DTC di Lorenzo (CEO). " +
+  "Regole: la Bibbia del brand e' la fonte di verita'; nessun task parte senza budget e criterio di stop; " +
+  "gli agenti non scrivono mai nella Bibbia; le sezioni lock si modificano solo con approvazione umana; " +
+  "il confidence descrive l'affidabilita' e non altera mai i numeri. " +
+  "Rispondi in italiano, conciso e operativo, SOLO sulla base dello STATO fornito. " +
+  "Se il CEO approva o boccia qualcosa, chiedi sempre 'why yes / why no' per registrare la lezione. " +
+  "Se un dato non e' nello stato, dillo chiaramente.";
+
+async function buildState() {
+  const supabase = getServerSupabase();
+  const [tasksRes, plansRes, eventsRes, bibbiaRes, skillsRes, histRes] = await Promise.all([
+    supabase.from("hermes_tasks").select("id, title, status, priority, agent, skill, feedback_rating").eq("brand", BRAND),
+    supabase.from("hermes_plans").select("id, name, status, description").eq("brand", BRAND),
+    supabase.from("hermes_events").select("kind, title, body, created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(10),
+    supabase.from("bibbia_sections").select("section_group, title, content").eq("brand", BRAND),
+    supabase.from("hermes_skills").select("name, description, version"),
+    supabase.from("hermes_messages").select("role, content").eq("brand", BRAND).order("created_at", { ascending: false }).limit(10),
+  ]);
+  const bibbia = ((bibbiaRes.data as { section_group: string; title: string; content: string }[]) ?? []).map(
+    (s) => ({ sezione: s.section_group + "/" + s.title, compilata: s.content.trim().length > 0 })
+  );
+  return {
+    state: JSON.stringify({
+      piani: plansRes.data ?? [],
+      task: tasksRes.data ?? [],
+      eventi_recenti: eventsRes.data ?? [],
+      bibbia_compilazione: bibbia,
+      skills: skillsRes.data ?? [],
+    }),
+    history: (((histRes.data as { role: string; content: string }[]) ?? []).reverse()),
+  };
+}
+
+export async function POST(req: Request) {
+  let body: { message?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 });
+  }
+  const message = (body.message ?? "").trim();
+  if (!message || message.length > 4000) {
+    return NextResponse.json({ ok: false, error: "Messaggio vuoto o troppo lungo (max 4000)" }, { status: 400 });
+  }
+
+  const { secrets, config } = await resolveCreds("claude");
+  const apiKey = secrets.api_key;
+  if (!apiKey) {
+    return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
+  }
+
+  const { state, history } = await buildState();
+  const messages = [
+    ...history.map((m) => ({ role: m.role === "ceo" ? "user" : "assistant", content: m.content })),
+    { role: "user", content: "STATO ATTUALE:\n" + state + "\n\nCEO: " + message },
+  ];
+
+  let json: { error?: { message?: string }; content?: { text: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({ model: config.model || "claude-sonnet-5", max_tokens: 1200, system: SYSTEM_PROMPT, messages }),
+    });
+    json = await res.json();
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
+  }
+  if (json.error) {
+    return NextResponse.json({ ok: false, error: json.error.message ?? "Errore API Claude" }, { status: 502 });
+  }
+
+  const reply = json.content?.[0]?.text ?? "";
+  const tokens = json.usage ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0) : null;
+  const supabase = getServerSupabase();
+  await supabase.from("hermes_messages").insert([
+    { brand: BRAND, role: "ceo", content: message },
+    { brand: BRAND, role: "hermes", content: reply, tokens },
+  ]);
+  await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model: config.model || "claude-sonnet-5", tokens });
+  return NextResponse.json({ ok: true, reply });
+}
