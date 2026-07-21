@@ -1,7 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef, type AgentRow } from "@/lib/agents";
-import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
 type SB = ReturnType<typeof getServerSupabase>;
 const BRAND = "onyx";
