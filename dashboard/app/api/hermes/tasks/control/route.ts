@@ -1,0 +1,40 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+const BRAND = "onyx";
+
+// POST { task_id, action: "cancel" | "block" | "reopen" | "delete" }
+// cancel  -> ferma il task (status 'cancelled'): non verrà più eseguito.
+// block   -> lo mette in 'blocked' (ritentabile con reset).
+// reopen  -> torna a 'todo'.
+// delete  -> rimuove il task (e le sue run) del tutto.
+export async function POST(req: Request) {
+  let b: { task_id?: number; action?: string };
+  try { b = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  if (!b.task_id || !b.action) return NextResponse.json({ ok: false, error: "task_id e action richiesti" }, { status: 400 });
+  const supabase = getServerSupabase();
+
+  const tRes = await supabase.from("hermes_tasks").select("title, status").eq("id", b.task_id).single();
+  if (tRes.error) return NextResponse.json({ ok: false, error: tRes.error.message }, { status: 404 });
+  const task = tRes.data as { title: string; status: string };
+
+  if (b.action === "delete") {
+    await supabase.from("hermes_runs").delete().eq("task_id", b.task_id);
+    await supabase.from("hermes_tasks").delete().eq("id", b.task_id);
+    await supabase.from("hermes_events").insert({ brand: BRAND, kind: "info", title: `Task eliminato: ${task.title.slice(0, 60)}`, ref: { task_id: b.task_id } });
+    return NextResponse.json({ ok: true, deleted: true });
+  }
+
+  const map: Record<string, string> = { cancel: "cancelled", block: "blocked", reopen: "todo" };
+  const next = map[b.action];
+  if (!next) return NextResponse.json({ ok: false, error: "Azione non valida" }, { status: 400 });
+
+  await supabase.from("hermes_tasks").update({ status: next, updated_at: new Date().toISOString() }).eq("id", b.task_id);
+  await supabase.from("hermes_events").insert({
+    brand: BRAND, kind: b.action === "cancel" ? "escalation" : "info",
+    title: `Task ${b.action === "cancel" ? "fermato" : b.action === "block" ? "bloccato" : "riaperto"}: ${task.title.slice(0, 60)}`,
+    body: `Da '${task.status}' a '${next}' dal CEO.`, ref: { task_id: b.task_id },
+  });
+  return NextResponse.json({ ok: true, status: next });
+}

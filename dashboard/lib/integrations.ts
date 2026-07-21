@@ -198,6 +198,14 @@ export async function resolveCreds(connector: string): Promise<{
   const secrets = { ...(row?.secrets ?? {}) };
   const config = { ...(row?.config ?? {}) };
 
+  if (connector === "claude") {
+    // Preferisci la chiave Claude ATTIVA (claude_keys); fallback su integration_settings.
+    const supabase = getServerSupabase();
+    const { data } = await supabase.from("claude_keys").select("api_key, model, name").eq("is_active", true).maybeSingle();
+    const k = data as { api_key: string; model: string; name: string } | null;
+    if (k?.api_key) { secrets.api_key = k.api_key; config.model = k.model || config.model || "claude-sonnet-5"; }
+  }
+
   if (connector === "shopify") {
     config.domain ||= process.env.SHOPIFY_STORE_DOMAIN ?? "";
     secrets.admin_token ||= process.env.SHOPIFY_ADMIN_TOKEN ?? "";

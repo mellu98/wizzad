@@ -83,7 +83,18 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
+  async function trashTask(tid: number) {
+    if (!confirm("Fermare questo task? Non verrà più eseguito (resta tracciato negli eventi).")) return;
+    try {
+      await fetch("/api/hermes/tasks/control", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task_id: tid, action: "cancel" }) });
+      location.reload();
+    } catch { /* ignora */ }
+  }
+
   function onPointerDown(e: React.PointerEvent) {
+    // click sul cestino di un task -> ferma il task
+    const trash = (e.target as Element).closest("[data-trash]");
+    if (trash) { trashTask(Number(trash.getAttribute("data-trash"))); return; }
     // click sul "+" di un task -> apri il popup delle stats (niente drag/pan)
     const plus = (e.target as Element).closest("[data-plus]");
     if (plus) {
@@ -194,14 +205,21 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
                   const tid = Number(n.id.slice(5));
                   const open = selected === tid;
                   return (
-                    <g data-plus={tid} transform={`translate(${n.w - 30}, ${h - 30})`} style={{ cursor: "pointer" }}>
-                      <circle cx={11} cy={11} r={12}
-                        fill={open ? "var(--good, #35d07f)" : "var(--bg, #07090d)"}
-                        stroke="var(--good, #35d07f)" strokeWidth={1.4} />
-                      <text x={11} y={16} textAnchor="middle" fontSize={17} fontWeight={700}
-                        fill={open ? "#07090d" : "var(--good, #35d07f)"} style={{ pointerEvents: "none" }}>
-                        {open ? "×" : "+"}
-                      </text>
+                    <g>
+                      <g data-plus={tid} transform={`translate(${n.w - 30}, ${h - 30})`} style={{ cursor: "pointer" }}>
+                        <circle cx={11} cy={11} r={12}
+                          fill={open ? "var(--good, #35d07f)" : "var(--bg, #07090d)"}
+                          stroke="var(--good, #35d07f)" strokeWidth={1.4} />
+                        <text x={11} y={16} textAnchor="middle" fontSize={17} fontWeight={700}
+                          fill={open ? "#07090d" : "var(--good, #35d07f)"} style={{ pointerEvents: "none" }}>
+                          {open ? "×" : "+"}
+                        </text>
+                      </g>
+                      {/* cestino: ferma il task */}
+                      <g data-trash={tid} transform={`translate(${n.w - 30}, 6)`} style={{ cursor: "pointer" }}>
+                        <circle cx={11} cy={11} r={11} fill="var(--bg, #07090d)" stroke="var(--bad, #ff6b6b)" strokeWidth={1.2} opacity={0.85} />
+                        <text x={11} y={15.5} textAnchor="middle" fontSize={12} fill="var(--bad, #ff6b6b)" style={{ pointerEvents: "none" }}>🗑</text>
+                      </g>
                     </g>
                   );
                 })()}

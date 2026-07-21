@@ -1,4 +1,5 @@
 import Sidebar from "@/components/Sidebar";
+import ClaudeKeys from "@/components/ClaudeKeys";
 import { getServerSupabase } from "@/lib/supabase";
 import { getSettings } from "@/lib/integrations";
 
@@ -76,11 +77,15 @@ export default async function ClaudePage() {
                 <div className="detail">nessuna modifica ai dati</div>
               </div>
             </div>
-            <p className="sim-note" style={{ marginTop: 14 }}>
-              {configured
-                ? "Chiave attiva: la chat nella Dashboard è pronta all'uso."
-                : "Inserisci la Anthropic API key in Integrazioni → Claude AI per abilitare la chat."}
-            </p>
+            <div className="panel" style={{ marginTop: 18 }}>
+              <div className="panel-head"><h3>Chiavi API Claude</h3></div>
+              <p className="sim-note" style={{ margin: "0 0 12px" }}>
+                Più chiavi con nome e modello. Quella <b>attiva</b> è usata da tutto ciò che
+                esegue Hermes; la spesa è tracciata per chiave (e per task, nelle Esecuzioni).
+                Puoi cambiare la chiave attiva anche dalla chat.
+              </p>
+              <ClaudeKeys />
+            </div>
           </section>
         )}
       </main>

@@ -40,6 +40,12 @@ export async function startRun(
   sb: SB,
   args: { brand: string; task_id: number | null; kind: string; route: string; model: string; input_summary?: string; ref?: unknown }
 ): Promise<number | null> {
+  // registra con quale chiave Claude viene pagata questa run (spesa per chiave)
+  let credential: string | null = null;
+  try {
+    const { data } = await sb.from("claude_keys").select("name").eq("is_active", true).maybeSingle();
+    credential = (data as { name: string } | null)?.name ?? null;
+  } catch { /* colonna/tabella assente: ignora */ }
   const { data } = await sb.from("hermes_runs").insert({
     brand: args.brand,
     task_id: args.task_id,
@@ -49,6 +55,7 @@ export async function startRun(
     status: "running",
     input_summary: args.input_summary ?? null,
     ref: args.ref ?? null,
+    credential,
   }).select("id").single();
   return (data as { id: number } | null)?.id ?? null;
 }

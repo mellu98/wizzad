@@ -5455,3 +5455,32 @@ a.btn {
 .bp-approve { border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--good); color: #07120c; }
 .bp-reject { border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; background: var(--surface); color: var(--ink-secondary); }
 .bp-approve:disabled, .bp-reject:disabled { opacity: .5; cursor: default; }
+
+/* Chiavi Claude */
+.ck-compact { display: flex; align-items: center; gap: 6px; }
+.ck-compact-label { font-size: 11px; color: var(--ink-muted); }
+.ck-compact select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; color: var(--ink); font-size: 12px; outline: none; }
+.ck { display: flex; flex-direction: column; gap: 14px; }
+.ck-list { display: flex; flex-direction: column; gap: 8px; }
+.ck-empty { color: var(--ink-muted); font-size: 12.5px; }
+.ck-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); }
+.ck-item.active { border-color: color-mix(in srgb, var(--good) 40%, var(--border)); }
+.ck-item-top { display: flex; align-items: center; gap: 8px; }
+.ck-item-top strong { font-size: 13px; color: var(--ink); }
+.ck-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ink-muted); }
+.ck-dot.on { background: var(--good); box-shadow: 0 0 8px var(--good); }
+.ck-tail { font-size: 11px; color: var(--ink-muted); font-family: ui-monospace, monospace; }
+.ck-badge { font-size: 10px; padding: 1px 7px; border-radius: 999px; background: var(--good-soft); color: var(--good); }
+.ck-item-meta { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 11px; color: var(--ink-muted); }
+.ck-item-meta select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; color: var(--ink-secondary); font-size: 11px; }
+.ck-item-actions { display: flex; gap: 6px; flex: none; }
+.ck-btn { border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+.ck-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 50%, var(--border)); }
+.ck-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
+.ck-btn.danger { color: var(--bad); }
+.ck-btn:disabled { opacity: .5; cursor: default; }
+.ck-add { border: 1px dashed var(--border-strong); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ck-add-title { font-size: 12px; font-weight: 700; color: var(--ink-secondary); }
+.ck-add-row { display: flex; gap: 8px; }
+.ck-add input, .ck-add select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; color: var(--ink); font-size: 12.5px; outline: none; }
+.ck-add input { flex: 1; width: 100%; }

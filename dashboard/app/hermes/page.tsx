@@ -2,6 +2,7 @@ import Sidebar from "@/components/Sidebar";
 import HermesChat from "@/components/HermesChat";
 import HermesAdvisor from "@/components/HermesAdvisor";
 import BibbiaProposals from "@/components/BibbiaProposals";
+import ClaudeKeys from "@/components/ClaudeKeys";
 import PlanManager from "@/components/PlanManager";
 import LiveRefresh from "@/components/LiveRefresh";
 import { getServerSupabase } from "@/lib/supabase";
@@ -100,7 +101,10 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
               <div className="panel">
                 <div className="panel-head">
                   <h3>Chat con Hermes</h3>
-                  <a className="btn" href="/hermes?c=new">+ Nuova chat</a>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <ClaudeKeys compact />
+                    <a className="btn" href="/hermes?c=new">+ Nuova chat</a>
+                  </div>
                 </div>
                 {convs.length > 0 && (
                   <div className="hm-convs">
