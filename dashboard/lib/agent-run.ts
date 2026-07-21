@@ -1,0 +1,95 @@
+import { getServerSupabase } from "@/lib/supabase";
+import { resolveCreds } from "@/lib/integrations";
+import { callTool, modelForTier, type ToolDef, type AgentRow } from "@/lib/agents";
+import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+
+type SB = ReturnType<typeof getServerSupabase>;
+const BRAND = "onyx";
+
+const DELIVER: ToolDef = {
+  name: "consegna_lavoro",
+  description: "Consegna il risultato del task: cosa hai prodotto e come.",
+  input_schema: {
+    type: "object",
+    properties: {
+      summary: { type: "string", description: "1-2 frasi: cosa hai fatto." },
+      deliverable: { type: "string", description: "L'output vero e completo del task (testo/markdown pronto all'uso)." },
+      how: { type: "string", description: "Metodo/passi seguiti, in breve." },
+      needs_human: { type: "boolean", description: "true se serve revisione/approvazione umana prima di usarlo." },
+      open_questions: { type: "array", items: { type: "string" }, description: "Dubbi o dati mancanti, se ce ne sono." },
+    },
+    required: ["summary", "deliverable", "how", "needs_human"],
+  },
+};
+
+export type RunResult = { ok: boolean; error?: string; taskId: number; agentId?: string; status?: string; deliverable?: string };
+
+// Esegue l'agente ASSEGNATO al task: usa le sue istruzioni come system prompt,
+// gli passa le skill (SOP) su cui si appoggia + il contesto, e ne salva
+// l'output sul task. È il "runner generico": qualsiasi agente può girare qui.
+export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult> {
+  const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status").eq("id", taskId).single();
+  if (tRes.error) return { ok: false, error: tRes.error.message, taskId };
+  const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string };
+  if (!task.agent) return { ok: false, error: "Task senza agente assegnato", taskId };
+
+  const aRes = await sb.from("agent_registry").select("*").eq("id", task.agent).single();
+  if (aRes.error) return { ok: false, error: `Agente ${task.agent} non trovato`, taskId, agentId: task.agent };
+  const agent = aRes.data as AgentRow;
+  if (!agent.enabled) return { ok: false, error: `Agente ${agent.display_name} è spento`, taskId, agentId: agent.id };
+
+  const skillNames = Array.isArray(agent.skills) ? (agent.skills as string[]) : [];
+  const [skillsRes, planRes] = await Promise.all([
+    skillNames.length ? sb.from("hermes_skills").select("name, body").in("name", skillNames) : Promise.resolve({ data: [] as { name: string; body: string }[] }),
+    task.plan_id ? sb.from("hermes_plans").select("name, description").eq("id", task.plan_id).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const skills = (skillsRes.data as { name: string; body: string }[]) ?? [];
+  const plan = planRes.data as { name: string; description: string | null } | null;
+
+  await setTaskStatus(sb, taskId, "in_progress");
+  const runId = await startRun(sb, { brand: BRAND, task_id: taskId, kind: "agent-run", route: "/api/hermes/agents/run", model: "", input_summary: `${agent.display_name} → ${task.title}` });
+
+  const { secrets, config } = await resolveCreds("claude");
+  if (!secrets.api_key) {
+    await finishRun(sb, runId, { status: "error", error: "API key mancante" });
+    await setTaskStatus(sb, taskId, "blocked");
+    return { ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI", taskId, agentId: agent.id };
+  }
+  const model = modelForTier(agent.model_tier, config.model || "");
+
+  const skillsCtx = skills.length ? skills.map((s) => `### SKILL: ${s.name}\n${s.body}`).join("\n\n") : "(nessuna skill collegata)";
+  const system =
+    agent.instructions +
+    "\n\nVincoli: lavori SOLO sul task assegnato; non scrivi mai nella Bibbia; se un dato manca lo segnali invece di inventarlo. Consegna con lo strumento consegna_lavoro.";
+  const userMsg =
+    (plan ? `PIANO: ${plan.name}${plan.description ? ` — ${plan.description}` : ""}\n\n` : "") +
+    `SKILL A DISPOSIZIONE:\n${skillsCtx}\n\n` +
+    `TASK DA ESEGUIRE:\nTitolo: ${task.title}\nBrief: ${task.brief || "(nessuno)"}\n\nProduci il deliverable completo.`;
+
+  const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: DELIVER, maxTokens: 4000 });
+  if (!r.ok || !r.input) {
+    await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Esecuzione fallita" });
+    await setTaskStatus(sb, taskId, "blocked");
+    return { ok: false, error: r.error ?? "Esecuzione fallita", taskId, agentId: agent.id };
+  }
+  const p = r.input as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
+  const deliverable = String(p.deliverable ?? "").trim();
+
+  // auto_safe + niente dubbi -> done; altrimenti resta in review per il CEO
+  const autoDone = agent.approval_policy === "auto_safe" && p.needs_human !== true;
+  const finalStatus = autoDone ? "done" : "review";
+  await sb.from("hermes_tasks").update({
+    output: deliverable, how: String(p.how ?? "").slice(0, 4000),
+    status: finalStatus, updated_at: new Date().toISOString(), ...(autoDone ? { done_at: new Date().toISOString() } : {}),
+  }).eq("id", taskId);
+
+  const q = Array.isArray(p.open_questions) ? p.open_questions.filter(Boolean) : [];
+  await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok,
+    output_summary: `${p.summary ?? ""}${q.length ? `\nDubbi: ${q.join("; ")}` : ""}\n\n${deliverable.slice(0, 1200)}` });
+  await sb.from("hermes_events").insert({
+    brand: BRAND, kind: autoDone ? "task_done" : "info",
+    title: `${agent.display_name}: ${task.title.slice(0, 60)}`,
+    body: p.summary ?? "", ref: { task_id: taskId, agent_id: agent.id, run_id: runId },
+  });
+  return { ok: true, taskId, agentId: agent.id, status: finalStatus, deliverable };
+}

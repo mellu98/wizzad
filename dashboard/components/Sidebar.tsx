@@ -46,6 +46,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     group: "HERMES",
     items: [
       { label: "Hermes", ic: "◈", href: "/hermes" },
+      { label: "Autopilot", ic: "➤", href: "/hermes/autopilot" },
       { label: "Tasks", ic: "☰", href: "/hermes/tasks" },
       { label: "Playground", ic: "◉", href: "/hermes/playground" },
       { label: "Skills", ic: "❖", href: "/hermes/skills" },
