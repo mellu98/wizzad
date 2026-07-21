@@ -144,7 +144,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
   "nodes": [
     {
       "id": "dashboard_app_page",
-      "label": "page.tsx",
+      "label": "Dashboard",
       "area": "mission",
       "x": 500,
       "y": 330,
@@ -221,7 +221,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_agenti_page",
-      "label": "page.tsx",
+      "label": "Agenti (legacy)",
       "area": "agents",
       "x": 500,
       "y": 105,
@@ -232,7 +232,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_api_agents_analyst_route",
-      "label": "route.ts",
+      "label": "API · agente analista",
       "area": "agents",
       "x": 515,
       "y": 24,
@@ -243,7 +243,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_components_agentspanel",
-      "label": "AgentsPanel.tsx",
+      "label": "AgentsPanel",
       "area": "agents",
       "x": 577,
       "y": 77,
@@ -298,7 +298,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_simulatore_page",
-      "label": "page.tsx",
+      "label": "Simulatore (alias)",
       "area": "planning",
       "x": 290,
       "y": 135,
@@ -375,7 +375,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_components_costsmanager",
-      "label": "CostsManager.tsx",
+      "label": "CostsManager",
       "area": "finance",
       "x": 710,
       "y": 145,
@@ -386,7 +386,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_api_costs_route",
-      "label": "route.ts",
+      "label": "API · Costs",
       "area": "finance",
       "x": 725,
       "y": 64,
@@ -452,7 +452,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_ordini_page",
-      "label": "page.tsx",
+      "label": "Ordini (alias)",
       "area": "commerce",
       "x": 150,
       "y": 300,
@@ -529,7 +529,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_components_shipmentchart",
-      "label": "ShipmentChart.tsx",
+      "label": "ShipmentChart",
       "area": "fulfillment",
       "x": 190,
       "y": 520,
@@ -584,7 +584,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_integrazioni_meta_page",
-      "label": "page.tsx",
+      "label": "Integrazione Meta",
       "area": "marketing",
       "x": 850,
       "y": 300,
@@ -595,7 +595,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "ingest_meta",
-      "label": "meta.ts",
+      "label": "meta",
       "area": "marketing",
       "x": 865,
       "y": 219,
@@ -617,7 +617,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_api_meta_backfill_route",
-      "label": "route.ts",
+      "label": "API · Backfill",
       "area": "marketing",
       "x": 913,
       "y": 353,
@@ -661,7 +661,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_lib_integrations",
-      "label": "integrations.ts",
+      "label": "lib · integrations",
       "area": "integrations",
       "x": 820,
       "y": 520,
@@ -683,7 +683,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_api_integrations_route",
-      "label": "route.ts",
+      "label": "API · Integrations",
       "area": "integrations",
       "x": 897,
       "y": 492,
@@ -694,7 +694,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "ingest_shopify",
-      "label": "shopify.ts",
+      "label": "shopify",
       "area": "integrations",
       "x": 883,
       "y": 573,
@@ -705,7 +705,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "supabase_functions_widrop_webhook_index",
-      "label": "index.ts",
+      "label": "index",
       "area": "integrations",
       "x": 805,
       "y": 601,
@@ -716,7 +716,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_lib_sync",
-      "label": "sync.ts",
+      "label": "lib · sync",
       "area": "integrations",
       "x": 743,
       "y": 548,
@@ -727,7 +727,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_integrazioni_shopify_page",
-      "label": "page.tsx",
+      "label": "Integrazione Shopify",
       "area": "integrations",
       "x": 757,
       "y": 467,
@@ -749,7 +749,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_lib_supabase",
-      "label": "supabase.ts",
+      "label": "lib · supabase",
       "area": "data",
       "x": 515,
       "y": 494,
@@ -760,7 +760,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_integrazioni_page",
-      "label": "page.tsx",
+      "label": "Integrazioni",
       "area": "system",
       "x": 500,
       "y": 430,
@@ -782,7 +782,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_components_sidebar",
-      "label": "Sidebar.tsx",
+      "label": "Sidebar",
       "area": "system",
       "x": 577,
       "y": 402,
@@ -793,7 +793,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_components_daterangepicker",
-      "label": "DateRangePicker.tsx",
+      "label": "DateRangePicker",
       "area": "system",
       "x": 563,
       "y": 483,
@@ -804,7 +804,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_lib_alerts",
-      "label": "alerts.ts",
+      "label": "lib · alerts",
       "area": "system",
       "x": 485,
       "y": 511,
@@ -815,7 +815,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_analisi_page",
-      "label": "page.tsx",
+      "label": "P&L (alias)",
       "area": "system",
       "x": 423,
       "y": 458,
@@ -826,7 +826,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "dashboard_app_api_widrop_import_route",
-      "label": "route.ts",
+      "label": "API · import WiDrop",
       "area": "system",
       "x": 437,
       "y": 377,
