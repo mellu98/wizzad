@@ -1,97 +1,146 @@
 import Sidebar from "@/components/Sidebar";
 import LiveRefresh from "@/components/LiveRefresh";
 import PlaygroundShell from "@/components/PlaygroundShell";
+import type { AgentExecution, AgentStep, TraceRun, TraceTask } from "@/components/PlaygroundControlRoom";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
 
-// Lavagna full-screen: il canvas e' fixed su tutto il viewport e passa SOTTO
-// la nav (sidebar sopra con z-index). Pan, zoom e drag dei nodi nel client.
+type TaskRow = {
+  id: number; plan_id: number | null; title: string; brief: string | null; status: string;
+  agent: string | null; assigned_agent_id: string | null; area: string | null;
+  output: string | null; how: string | null; updated_at: string;
+};
+type AgentRow = { id: string; display_name: string; role: string; area: string; status: string; enabled: boolean };
+type PlanRow = { id: number; name: string };
+type RunRow = TraceRun & { task_id: number | null };
+
 export default async function PlaygroundPage() {
   const supabase = getServerSupabase();
-  let error: string | null = null;
-
-  const [tasksRes, regRes, bibbiaRes, freshRes, runsRes] = await Promise.all([
-    supabase.from("hermes_tasks").select("id, title, status, agent, output, how").eq("brand", BRAND).is("archived_at", null).in("status", ["in_progress", "review", "todo", "done"]).order("updated_at", { ascending: false }).limit(12),
-    supabase.from("agent_registry").select("id, display_name, active").order("priority"),
+  const [tasksRes, regRes, plansRes, bibbiaRes, freshRes, executionsRes] = await Promise.all([
+    supabase.from("hermes_tasks")
+      .select("id, plan_id, title, brief, status, agent, assigned_agent_id, area, output, how, updated_at")
+      .eq("brand", BRAND).is("archived_at", null)
+      .in("status", ["in_progress", "blocked", "review", "todo", "done"])
+      .order("updated_at", { ascending: false }).limit(20),
+    supabase.from("agent_registry").select("id, display_name, role, area, status, enabled").order("priority"),
+    supabase.from("hermes_plans").select("id, name").eq("brand", BRAND),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND),
     supabase.from("v_source_freshness").select("source, last_success_at, is_stale"),
-    supabase.from("agent_runs").select("agent, status").eq("status", "running"),
+    supabase.from("agent_runs").select("id, task_id, agent, status, summary, error, started_at, finished_at").order("started_at", { ascending: false }).limit(12),
   ]);
-  if (tasksRes.error) error = tasksRes.error.message;
 
-  const tasks = ((tasksRes.data as { id: number; title: string; status: string; agent: string | null; output: string | null; how: string | null }[]) ?? []);
+  const error = tasksRes.error?.message ?? regRes.error?.message ?? plansRes.error?.message ?? null;
+  const tasks = (tasksRes.data as TaskRow[] | null) ?? [];
+  const registry = (regRes.data as AgentRow[] | null) ?? [];
+  const plans = (plansRes.data as PlanRow[] | null) ?? [];
+  const planById = new Map(plans.map((plan) => [plan.id, plan.name]));
+  const agentById = new Map(registry.map((agent) => [agent.id, agent]));
+  const taskIds = tasks.map((task) => task.id);
 
-  // telemetria dei run per i task visibili -> stats nel popup del "+"
-  type Run = { id: number; task_id: number | null; kind: string; route: string | null; model: string | null; status: string; input_tokens: number | null; output_tokens: number | null; total_tokens: number | null; cost_eur: number | null; error: string | null; output_summary: string | null; started_at: string };
-  const taskIds = tasks.map((t) => t.id);
-  let runs: Run[] = [];
-  if (taskIds.length) {
-    const rr = await supabase.from("hermes_runs").select("id, task_id, kind, route, model, status, input_tokens, output_tokens, total_tokens, cost_eur, error, output_summary, started_at").in("task_id", taskIds).order("started_at", { ascending: false });
-    runs = (rr.data as Run[]) ?? [];
+  let runs: RunRow[] = [];
+  if (taskIds.length > 0) {
+    const runsRes = await supabase.from("hermes_runs")
+      .select("id, task_id, kind, route, model, status, input_summary, output_summary, error, total_tokens, cost_eur, started_at, finished_at")
+      .in("task_id", taskIds).order("started_at", { ascending: false });
+    runs = (runsRes.data as RunRow[] | null) ?? [];
   }
-  const taskStats: Record<number, { title: string; status: string; agent: string | null; runs: Run[]; tokens: number; cost: number; output: string | null; how: string | null }> = {};
-  for (const t of tasks) {
-    const rs = runs.filter((r) => r.task_id === t.id);
-    taskStats[t.id] = {
-      title: t.title, status: t.status, agent: t.agent, runs: rs,
-      tokens: rs.reduce((a, r) => a + Number(r.total_tokens ?? 0), 0),
-      cost: rs.reduce((a, r) => a + Number(r.cost_eur ?? 0), 0),
-      output: t.output, how: t.how,
+
+  const executionsBase = (executionsRes.data as Omit<AgentExecution, "steps">[] | null) ?? [];
+  const executionIds = executionsBase.map((execution) => execution.id);
+  let steps: (AgentStep & { run_id: number })[] = [];
+  if (executionIds.length > 0) {
+    const stepsRes = await supabase.from("agent_run_steps")
+      .select("id, run_id, step, area, status, detail, started_at, finished_at")
+      .in("run_id", executionIds).order("id");
+    steps = (stepsRes.data as (AgentStep & { run_id: number })[] | null) ?? [];
+  }
+  const agentExecutions: AgentExecution[] = executionsBase.map((execution) => ({
+    ...execution,
+    steps: steps.filter((step) => step.run_id === execution.id),
+  }));
+
+  const traces: TraceTask[] = tasks.map((task) => {
+    const agentId = task.assigned_agent_id ?? task.agent;
+    const agent = agentId ? agentById.get(agentId) : null;
+    return {
+      id: task.id,
+      title: task.title,
+      brief: task.brief,
+      status: task.status,
+      area: task.area,
+      plan_name: task.plan_id ? planById.get(task.plan_id) ?? `Piano #${task.plan_id}` : null,
+      agent_id: agentId,
+      agent_name: agent?.display_name ?? null,
+      agent_role: agent?.role ?? null,
+      output: task.output,
+      updated_at: task.updated_at,
+      runs: runs.filter((run) => run.task_id === task.id),
+    };
+  });
+
+  const taskStats: Record<number, {
+    title: string; status: string; agent: string | null; runs: RunRow[]; tokens: number;
+    cost: number; output: string | null; how: string | null;
+  }> = {};
+  for (const task of tasks) {
+    const taskRuns = runs.filter((run) => run.task_id === task.id);
+    taskStats[task.id] = {
+      title: task.title,
+      status: task.status,
+      agent: task.assigned_agent_id ?? task.agent,
+      runs: taskRuns,
+      tokens: taskRuns.reduce((sum, run) => sum + Number(run.total_tokens ?? 0), 0),
+      cost: taskRuns.reduce((sum, run) => sum + Number(run.cost_eur ?? 0), 0),
+      output: task.output,
+      how: task.how,
     };
   }
-  const activeAgents = new Set([
-    ...tasks.filter((t) => t.status === "in_progress" && t.agent).map((t) => t.agent as string),
-    ...(((runsRes.data as { agent: string }[]) ?? []).map((r) => r.agent)),
-  ]);
-  const allReg = ((regRes.data as { id: string; display_name: string; active: boolean }[]) ?? []);
-  // agenti da mostrare: i primi 7 + quelli assegnati a un task visibile (così il
-  // collegamento task→agente è sempre disegnabile, anche per agenti nuovi).
-  const assignedIds = new Set(tasks.map((t) => t.agent).filter(Boolean) as string[]);
-  const shown = new Map<string, { id: string; display_name: string; active: boolean }>();
-  allReg.slice(0, 7).forEach((a) => shown.set(a.id, a));
-  allReg.filter((a) => assignedIds.has(a.id)).forEach((a) => shown.set(a.id, a));
-  const registry = [...shown.values()];
-  const bibbia = ((bibbiaRes.data as { content: string }[]) ?? []);
-  const bibbiaFilled = bibbia.filter((s) => s.content.trim().length > 0).length;
-  const fresh = ((freshRes.data as { source: string; is_stale: boolean | null }[]) ?? []);
-  const freshBy = (s: string) => fresh.find((f) => f.source === s);
 
-  const anyInProgress = tasks.some((t) => t.status === "in_progress");
+  const activeAgents = new Set([
+    ...tasks.filter((task) => task.status === "in_progress").map((task) => task.assigned_agent_id ?? task.agent).filter(Boolean) as string[],
+    ...agentExecutions.filter((run) => run.status === "running").map((run) => run.agent),
+  ]);
+  const assignedIds = new Set(tasks.map((task) => task.assigned_agent_id ?? task.agent).filter(Boolean) as string[]);
+  const shown = new Map<string, AgentRow>();
+  registry.filter((agent) => agent.enabled).slice(0, 7).forEach((agent) => shown.set(agent.id, agent));
+  registry.filter((agent) => assignedIds.has(agent.id)).forEach((agent) => shown.set(agent.id, agent));
+
+  const bibbia = (bibbiaRes.data as { content: string }[] | null) ?? [];
+  const bibbiaFilled = bibbia.filter((section) => section.content.trim().length > 0).length;
+  const fresh = (freshRes.data as { source: string; is_stale: boolean | null }[] | null) ?? [];
+  const freshBy = (source: string) => fresh.find((item) => item.source === source);
+  const anyInProgress = tasks.some((task) => task.status === "in_progress");
   const sources = [
     { id: "bibbia", label: "Bibbia ONYX", detail: `${bibbiaFilled}/${bibbia.length} sezioni compilate`, active: anyInProgress },
     { id: "metriche", label: "Metriche Supabase", detail: "P&L · CPD coorti · freshness", active: anyInProgress },
-    { id: "widrop", label: "WiDrop", detail: freshBy("widrop") ? (freshBy("widrop")!.is_stale ? "stantio" : "fresco") : "nessuna run", active: !!freshBy("widrop") && !freshBy("widrop")!.is_stale },
+    { id: "widrop", label: "WiDrop", detail: freshBy("widrop") ? (freshBy("widrop")!.is_stale ? "stantio" : "fresco") : "nessuna run", active: Boolean(freshBy("widrop")) && !freshBy("widrop")!.is_stale },
     { id: "meta", label: "Meta Ads", detail: freshBy("meta") ? (freshBy("meta")!.is_stale ? "stantio" : "fresco") : "nessuna run loggata", active: false },
-    { id: "skills", label: "Skills (SOP)", detail: "7 procedure condivise", active: anyInProgress },
+    { id: "skills", label: "Skills (SOP)", detail: "procedure condivise", active: anyInProgress },
   ];
-  const agents = registry.map((a) => ({ id: a.id, label: a.display_name, active: activeAgents.has(a.id) }));
+  const agents = [...shown.values()].map((agent) => ({ id: agent.id, label: agent.display_name, active: activeAgents.has(agent.id) }));
 
   return (
     <div>
-      {/* canvas full-screen SOTTO la nav */}
       {error ? (
         <main className="main" style={{ position: "fixed", inset: 0, zIndex: 1, padding: 80 }}>
           <div className="error-box"><strong>Errore:</strong> {error}</div>
         </main>
       ) : (
-        <PlaygroundShell sources={sources} agents={agents} tasks={tasks.map((t) => ({ id: t.id, label: t.title, status: t.status, agent: t.agent }))} taskStats={taskStats} />
+        <PlaygroundShell
+          sources={sources}
+          agents={agents}
+          tasks={tasks.map((task) => ({ id: task.id, label: task.title, status: task.status, agent: task.assigned_agent_id ?? task.agent }))}
+          taskStats={taskStats}
+          traces={traces}
+          agentExecutions={agentExecutions}
+        />
       )}
-
-      {/* nav sopra il canvas */}
-      <div style={{ position: "relative", zIndex: 40, width: "fit-content" }}>
-        <Sidebar active="Playground" />
-      </div>
-
-      {/* overlay info in alto */}
-      <div style={{
-        position: "fixed", top: 14, right: 18, zIndex: 30, display: "flex", gap: 12, alignItems: "center",
-        background: "color-mix(in srgb, var(--bg-deep, #0d1017) 82%, transparent)",
-        border: "1px solid var(--border)", borderRadius: 12, padding: "8px 14px", fontSize: 12.5,
-      }}>
+      <div style={{ position: "relative", zIndex: 40, width: "fit-content" }}><Sidebar active="Playground" /></div>
+      <div style={{ position: "fixed", top: 14, right: 18, zIndex: 30, display: "flex", gap: 12, alignItems: "center", background: "color-mix(in srgb, var(--bg-deep, #0d1017) 82%, transparent)", border: "1px solid var(--border)", borderRadius: 12, padding: "8px 14px", fontSize: 12.5 }}>
         <span style={{ color: "var(--ink-muted)" }}>Hermes / <strong style={{ color: "var(--ink)" }}>Playground</strong></span>
-        <span style={{ color: "var(--ink-muted)" }}>trascina i nodi · rotella per zoom · drag sfondo per muoverti</span>
+        <span style={{ color: "var(--ink-muted)" }}>control room · lavagna · flusso SIA</span>
         <LiveRefresh intervalMs={15000} />
       </div>
     </div>
