@@ -6,6 +6,8 @@ import { getServerSupabase } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
 
+// Lavagna full-screen: il canvas e' fixed su tutto il viewport e passa SOTTO
+// la nav (sidebar sopra con z-index). Pan, zoom e drag dei nodi nel client.
 export default async function PlaygroundPage() {
   const supabase = getServerSupabase();
   let error: string | null = null;
@@ -24,7 +26,7 @@ export default async function PlaygroundPage() {
     ...tasks.filter((t) => t.status === "in_progress" && t.agent).map((t) => t.agent as string),
     ...(((runsRes.data as { agent: string }[]) ?? []).map((r) => r.agent)),
   ]);
-  const registry = ((regRes.data as { id: string; display_name: string; active: boolean }[]) ?? []).slice(0, 6);
+  const registry = ((regRes.data as { id: string; display_name: string; active: boolean }[]) ?? []).slice(0, 7);
   const bibbia = ((bibbiaRes.data as { content: string }[]) ?? []);
   const bibbiaFilled = bibbia.filter((s) => s.content.trim().length > 0).length;
   const fresh = ((freshRes.data as { source: string; is_stale: boolean | null }[]) ?? []);
@@ -36,32 +38,36 @@ export default async function PlaygroundPage() {
     { id: "metriche", label: "Metriche Supabase", detail: "P&L · CPD coorti · freshness", active: anyInProgress },
     { id: "widrop", label: "WiDrop", detail: freshBy("widrop") ? (freshBy("widrop")!.is_stale ? "stantio" : "fresco") : "nessuna run", active: !!freshBy("widrop") && !freshBy("widrop")!.is_stale },
     { id: "meta", label: "Meta Ads", detail: freshBy("meta") ? (freshBy("meta")!.is_stale ? "stantio" : "fresco") : "nessuna run loggata", active: false },
+    { id: "skills", label: "Skills (SOP)", detail: "7 procedure condivise", active: anyInProgress },
   ];
   const agents = registry.map((a) => ({ id: a.id, label: a.display_name, active: activeAgents.has(a.id) }));
 
   return (
-    <div className="shell">
-      <Sidebar active="Playground" />
-      <main className="main">
-        <div className="topbar">
-          <div className="breadcrumb">
-            <span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Playground</span>
-          </div>
-          <LiveRefresh intervalMs={12000} />
-        </div>
-        {error ? (
+    <div>
+      {/* canvas full-screen SOTTO la nav */}
+      {error ? (
+        <main className="main" style={{ position: "fixed", inset: 0, zIndex: 1, padding: 80 }}>
           <div className="error-box"><strong>Errore:</strong> {error}</div>
-        ) : (
-          <section>
-            <PlaygroundCanvas sources={sources} agents={agents} tasks={tasks.map((t) => ({ id: t.id, label: t.title, status: t.status, agent: t.agent }))} />
-            <p className="sim-note">
-              Lavagna live: a sinistra le fonti che Hermes legge (Bibbia, metriche, integrazioni),
-              a destra gli agenti, in basso i task del ciclo corrente. I collegamenti animati
-              indicano cosa è in uso ADESSO; si aggiorna da sola ogni 12 secondi.
-            </p>
-          </section>
-        )}
-      </main>
+        </main>
+      ) : (
+        <PlaygroundCanvas sources={sources} agents={agents} tasks={tasks.map((t) => ({ id: t.id, label: t.title, status: t.status, agent: t.agent }))} />
+      )}
+
+      {/* nav sopra il canvas */}
+      <div style={{ position: "relative", zIndex: 40, width: "fit-content" }}>
+        <Sidebar active="Playground" />
+      </div>
+
+      {/* overlay info in alto */}
+      <div style={{
+        position: "fixed", top: 14, right: 18, zIndex: 30, display: "flex", gap: 12, alignItems: "center",
+        background: "color-mix(in srgb, var(--bg-deep, #0d1017) 82%, transparent)",
+        border: "1px solid var(--border)", borderRadius: 12, padding: "8px 14px", fontSize: 12.5,
+      }}>
+        <span style={{ color: "var(--ink-muted)" }}>Hermes / <strong style={{ color: "var(--ink)" }}>Playground</strong></span>
+        <span style={{ color: "var(--ink-muted)" }}>trascina i nodi · rotella per zoom · drag sfondo per muoverti</span>
+        <LiveRefresh intervalMs={15000} />
+      </div>
     </div>
   );
 }
