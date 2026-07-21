@@ -1,6 +1,7 @@
 import Sidebar from "@/components/Sidebar";
 import HermesChat from "@/components/HermesChat";
 import HermesAdvisor from "@/components/HermesAdvisor";
+import BibbiaProposals from "@/components/BibbiaProposals";
 import PlanManager from "@/components/PlanManager";
 import LiveRefresh from "@/components/LiveRefresh";
 import { getServerSupabase } from "@/lib/supabase";
@@ -117,6 +118,10 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
               <div>
                 <div className="panel">
                   <HermesAdvisor />
+                </div>
+                <div className="panel" style={{ marginTop: 14 }}>
+                  <div className="panel-head"><h3>Proposte per la Bibbia</h3></div>
+                  <BibbiaProposals />
                 </div>
                 <div className="panel" style={{ marginTop: 14 }}>
                   <div className="panel-head"><h3>Piani</h3></div>

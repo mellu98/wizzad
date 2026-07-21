@@ -1,6 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callAgentWeb, modelForTier, type ToolDef, type AgentRow } from "@/lib/agents";
+import { AGENT_TOOLS, makeToolExecutor } from "@/lib/agent-tools";
 import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
@@ -73,7 +74,8 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const system =
     agent.instructions +
     "\n\nHai accesso a internet (web_search per cercare, web_fetch per leggere pagine): usalo quando servono dati esterni, competitor, trend o il testo di una pagina. " +
-    "Vincoli: lavori SOLO sul task assegnato; non scrivi mai nella Bibbia; se un dato manca lo cerchi o lo segnali invece di inventarlo. Consegna con lo strumento consegna_lavoro.";
+    "Hai anche STRUMENTI-AZIONE: leggi_metriche (dati P&L/COD dal vivo) e deposita_proposta_bibbia (deposita una proposta per una sezione della Bibbia, che il CEO approverà). Usali quando il task lo richiede, invece di limitarti a scrivere testo. " +
+    "Vincoli: lavori SOLO sul task assegnato; non scrivi mai direttamente nella Bibbia (usa deposita_proposta_bibbia); se un dato manca lo cerchi o lo segnali invece di inventarlo. Consegna con lo strumento consegna_lavoro.";
   const userMsg =
     (plan ? `PIANO: ${plan.name}${plan.description ? ` — ${plan.description}` : ""}\n\n` : "") +
     `SKILL A DISPOSIZIONE:\n${skillsCtx}\n\n` +
@@ -81,7 +83,8 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     (webCtx ? `\n\nCONTENUTO WEB GIÀ SCARICATO:${webCtx}` : "") +
     `\n\nProduci il deliverable completo.`;
 
-  const r = await callAgentWeb({ apiKey: secrets.api_key, model, system, userMsg, deliver: DELIVER, maxTokens: 4500, allowWeb: true });
+  const execTool = makeToolExecutor(sb, { brand: BRAND, taskId, agentId: agent.id });
+  const r = await callAgentWeb({ apiKey: secrets.api_key, model, system, userMsg, deliver: DELIVER, maxTokens: 4500, allowWeb: true, customTools: AGENT_TOOLS, execTool });
   if (!r.ok || (!r.input && !r.text)) {
     await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Esecuzione fallita" });
     await setTaskStatus(sb, taskId, "blocked");
@@ -102,12 +105,13 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     status: finalStatus, updated_at: new Date().toISOString(), ...(autoDone ? { done_at: new Date().toISOString() } : {}),
   }).eq("id", taskId);
 
+  const actions = r.toolsUsed && r.toolsUsed.length ? ` · azioni: ${r.toolsUsed.join(", ")}` : "";
   await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok,
-    output_summary: `${r.usedWeb ? "🌐 " : ""}${p.summary ?? ""}${q.length ? `\nDubbi: ${q.join("; ")}` : ""}\n\n${deliverable.slice(0, 1200)}` });
+    output_summary: `${r.usedWeb ? "🌐 " : ""}${p.summary ?? ""}${actions}${q.length ? `\nDubbi: ${q.join("; ")}` : ""}\n\n${deliverable.slice(0, 1200)}` });
   await sb.from("hermes_events").insert({
     brand: BRAND, kind: autoDone ? "task_done" : "info",
     title: `${agent.display_name}: ${task.title.slice(0, 60)}`,
-    body: `${p.summary ?? ""}${q.length ? ` · dubbi: ${q.join("; ")}` : ""}`, ref: { task_id: taskId, agent_id: agent.id, run_id: runId },
+    body: `${p.summary ?? ""}${actions}${q.length ? ` · dubbi: ${q.join("; ")}` : ""}`, ref: { task_id: taskId, agent_id: agent.id, run_id: runId },
   });
   return { ok: true, taskId, agentId: agent.id, status: finalStatus, deliverable };
 }

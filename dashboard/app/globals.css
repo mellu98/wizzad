@@ -5438,3 +5438,20 @@ a.btn {
 .adv-item p { margin: 5px 0 0; font-size: 12px; color: var(--ink-secondary); line-height: 1.5; }
 .adv-prio { width: 8px; height: 8px; border-radius: 999px; background: var(--ink-muted); flex: none; }
 .adv-prio.alta { background: var(--bad); } .adv-prio.media { background: #f5b74e; } .adv-prio.bassa { background: var(--good); }
+
+/* Proposte per la Bibbia (azioni degli agenti) */
+.bp { display: flex; flex-direction: column; gap: 10px; }
+.bp-empty { color: var(--ink-muted); font-size: 12.5px; padding: 8px 0; line-height: 1.5; }
+.bp-item { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); }
+.bp-top { display: flex; align-items: center; gap: 8px; }
+.bp-path { font-size: 10.5px; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 2px 8px; border-radius: 999px; }
+.bp-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+.bp-meta { font-size: 10.5px; color: var(--ink-muted); margin-top: 4px; }
+.bp-content { font-size: 12px; color: var(--ink-secondary); margin-top: 8px; white-space: pre-wrap; line-height: 1.5; max-height: 84px; overflow: hidden; }
+.bp-content.open { max-height: none; }
+.bp-more { background: none; border: none; color: var(--accent); font-size: 11px; cursor: pointer; padding: 2px 0; }
+.bp-rationale { font-size: 11px; color: var(--ink-muted); margin-top: 6px; font-style: italic; }
+.bp-actions { display: flex; gap: 8px; margin-top: 10px; }
+.bp-approve { border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--good); color: #07120c; }
+.bp-reject { border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 12px; font-size: 12px; cursor: pointer; background: var(--surface); color: var(--ink-secondary); }
+.bp-approve:disabled, .bp-reject:disabled { opacity: .5; cursor: default; }

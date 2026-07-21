@@ -72,30 +72,35 @@ export type AgentCallResult = {
   input?: Record<string, unknown>;   // input del tool di consegna
   text?: string;                     // fallback testuale
   usedWeb?: boolean;
+  toolsUsed?: string[];              // strumenti-azione eseguiti (es. deposita_proposta_bibbia)
   inTok: number;
   outTok: number;
   error?: string;
 };
 
-type Block = { type?: string; name?: string; text?: string; input?: Record<string, unknown> };
+type Block = { type?: string; id?: string; name?: string; text?: string; input?: Record<string, unknown> };
 
-// Chiamata agentica con accesso a internet: offre i tool server web_search /
-// web_fetch (eseguiti da Anthropic) + il tool di consegna. tool_choice auto:
-// l'agente cerca/legge sul web e poi consegna. Gestisce pause_turn. Se i tool
-// web non sono disponibili sull'account, ricade su una chiamata senza web.
+// Chiamata agentica con accesso a internet + STRUMENTI-AZIONE.
+// Offre: web_search/web_fetch (server, eseguiti da Anthropic), gli strumenti
+// custom (eseguiti in-process via execTool: leggere metriche, depositare
+// proposte…) e il tool di consegna. Gestisce il loop tool_use e pause_turn.
 export async function callAgentWeb(args: {
   apiKey: string; model: string; system: string; userMsg: string;
   deliver: ToolDef; maxTokens?: number; allowWeb?: boolean;
+  customTools?: ToolDef[]; execTool?: (name: string, input: Record<string, unknown>) => Promise<string>;
 }): Promise<AgentCallResult> {
   const webTools = args.allowWeb === false ? [] : [
     { type: "web_search_20260209", name: "web_search", max_uses: 5 },
     { type: "web_fetch_20260209", name: "web_fetch", max_uses: 5 },
   ];
-  const tools = [...webTools, args.deliver];
+  const custom = args.customTools ?? [];
+  const customNames = new Set(custom.map((t) => t.name));
+  const tools = [...webTools, ...custom, args.deliver];
   const messages: { role: string; content: unknown }[] = [{ role: "user", content: args.userMsg }];
   let inTok = 0, outTok = 0, usedWeb = false;
+  const toolsUsed: string[] = [];
 
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -111,30 +116,43 @@ export async function callAgentWeb(args: {
     outTok += json.usage?.output_tokens ?? 0;
 
     if (json.error) {
-      // tool web non abilitati o modello non compatibile: riprova senza web
       if (webTools.length && /tool|web_search|web_fetch|not.*support|unknown/i.test(json.error.message ?? "")) {
-        const noWeb = await callTool({ apiKey: args.apiKey, model: args.model, system: args.system, userMsg: args.userMsg, tool: args.deliver, maxTokens: args.maxTokens });
-        return { ok: noWeb.ok, input: noWeb.input, inTok: inTok + noWeb.inTok, outTok: outTok + noWeb.outTok, error: noWeb.error, usedWeb: false };
+        // web non abilitato: riprova senza web ma tenendo gli strumenti custom
+        const retry = await callAgentWeb({ ...args, allowWeb: false });
+        return { ...retry, inTok: inTok + retry.inTok, outTok: outTok + retry.outTok };
       }
       return { ok: false, inTok, outTok, error: json.error.message ?? "Errore API Claude" };
     }
     const content = json.content ?? [];
-    if (content.some((b) => b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result" || (b.type === "server_tool_use"))) usedWeb = true;
+    if (content.some((b) => b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result" || b.type === "server_tool_use")) usedWeb = true;
 
     const deliver = content.find((b) => b.type === "tool_use" && b.name === args.deliver.name);
-    if (deliver?.input) return { ok: true, input: deliver.input, inTok, outTok, usedWeb };
+    if (deliver?.input) return { ok: true, input: deliver.input, inTok, outTok, usedWeb, toolsUsed };
+
+    // strumenti custom richiesti dal modello → eseguili e restituisci i risultati
+    const calls = content.filter((b) => b.type === "tool_use" && b.name && customNames.has(b.name));
+    if (calls.length && args.execTool) {
+      const results = [];
+      for (const c of calls) {
+        const out = await args.execTool(c.name as string, (c.input ?? {}) as Record<string, unknown>);
+        toolsUsed.push(c.name as string);
+        results.push({ type: "tool_result", tool_use_id: c.id, content: out });
+      }
+      messages.push({ role: "assistant", content });
+      messages.push({ role: "user", content: results });
+      continue;
+    }
 
     if (json.stop_reason === "pause_turn" || json.stop_reason === "tool_use") {
       messages.push({ role: "assistant", content });
-      continue; // i tool server sono già stati eseguiti: continua il turno
+      continue; // tool server già eseguiti: continua il turno
     }
-    // end_turn senza consegna strutturata: usa il testo come fallback
     const text = content.map((b) => (typeof b.text === "string" ? b.text : "")).join("").trim();
-    if (text) return { ok: true, text, inTok, outTok, usedWeb };
+    if (text) return { ok: true, text, inTok, outTok, usedWeb, toolsUsed };
     if (json.stop_reason === "max_tokens") return { ok: false, inTok, outTok, error: "Risposta troncata (troppo lunga)." };
     return { ok: false, inTok, outTok, error: "Nessuna consegna prodotta." };
   }
-  return { ok: false, inTok, outTok, error: "Ciclo agentico non concluso." };
+  return { ok: false, inTok, outTok, error: "Ciclo agentico non concluso.", toolsUsed };
 }
 
 // Normalizza un id agente: slug minuscolo, trattini, senza accenti.
