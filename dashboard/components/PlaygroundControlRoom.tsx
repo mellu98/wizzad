@@ -11,6 +11,8 @@ export type TraceRun = {
   input_summary: string | null;
   output_summary: string | null;
   error: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
   total_tokens: number | null;
   cost_eur: number | null;
   started_at: string;
