@@ -18,7 +18,18 @@ export default function BibbiaEditor({ brand, section }: { brand: string; sectio
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locked, setLocked] = useState(section.locked);
+  const [lockBusy, setLockBusy] = useState(false);
   const dirty = content !== section.content && saved === null;
+
+  async function toggleLock() {
+    setLockBusy(true);
+    try {
+      const r = await fetch("/api/bibbia/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand, path: section.path, locked: !locked }) });
+      const j = await r.json();
+      if (j.ok) setLocked(!locked);
+    } finally { setLockBusy(false); }
+  }
 
   async function save() {
     setBusy(true);
@@ -44,16 +55,21 @@ export default function BibbiaEditor({ brand, section }: { brand: string; sectio
       <div className="panel-head" style={{ alignItems: "center" }}>
         <h3>
           {section.title}{" "}
-          {section.locked && (
-            <span title="Sezione lock: la modificano solo gli umani, mai gli agenti"
+          {locked && (
+            <span title="Sezione lock"
               style={{ fontSize: 11, color: "var(--series-2)", border: "1px solid var(--border)", borderRadius: 6, padding: "1px 6px", marginLeft: 6 }}>
               🔒 lock
             </span>
           )}
         </h3>
-        <button className="btn" onClick={save} disabled={busy || !dirty && saved === null && content === section.content}>
-          {busy ? "Salvo…" : saved ? `Salvato ${saved} ✓` : "Salva"}
-        </button>
+        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <button className="btn" onClick={toggleLock} disabled={lockBusy} title={locked ? "Sblocca la sezione" : "Blocca la sezione"}>
+            {lockBusy ? "…" : locked ? "🔓 Sblocca" : "🔒 Blocca"}
+          </button>
+          <button className="btn" onClick={save} disabled={busy || !dirty && saved === null && content === section.content}>
+            {busy ? "Salvo…" : saved ? `Salvato ${saved} ✓` : "Salva"}
+          </button>
+        </div>
       </div>
       {section.hint && (
         <p className="sim-note" style={{ marginTop: 0 }}>{section.hint}</p>

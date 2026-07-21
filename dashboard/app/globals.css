@@ -5199,7 +5199,12 @@ a.btn {
   transition: opacity .18s ease;
 }
 .hd.closed { width: 300px; }
-.hd.dim .hd-body { opacity: .22; pointer-events: none; }
+/* attenua TUTTO il dock così ci si vede attraverso; il click passa sotto */
+.hd.dim { opacity: .12; pointer-events: none; }
+.hd-restore { position: fixed; right: 18px; bottom: 18px; z-index: 1001; cursor: pointer;
+  background: color-mix(in srgb, var(--surface, #111119) 96%, transparent); color: var(--ink-secondary);
+  border: 1px solid var(--border-strong); border-radius: 999px; padding: 7px 14px; font-size: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.hd-restore:hover { color: var(--ink); }
 .hd-head {
   display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 12px;
   border-bottom: 1px solid var(--border, rgba(255,255,255,.07));
@@ -5514,3 +5519,11 @@ a.btn {
 .sia-prog-bar { height: 100%; background: var(--good); border-radius: 999px; transition: width .4s ease; }
 .sia-loop { text-align: center; color: var(--ink-muted); font-size: 11.5px; margin-top: 18px; }
 @media (max-width: 900px) { .sia-cols { overflow-x: auto; } }
+
+/* SIA · agente al lavoro (chi lavora su cosa, live) */
+.sia-card.agent.working { border-color: color-mix(in srgb, var(--good) 55%, var(--border)); background: color-mix(in srgb, var(--good) 8%, var(--surface-2)); }
+.sia-working { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--good); margin-top: 6px; font-weight: 600; }
+.sia-pulse { width: 8px; height: 8px; border-radius: 999px; background: var(--good); flex: none; animation: sia-pulse 1.1s ease-in-out infinite; }
+@keyframes sia-pulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--good) 70%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
+.sia-card.task.in_progress { animation: sia-glow 1.6s ease-in-out infinite; }
+@keyframes sia-glow { 0%,100% { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); } 50% { border-color: color-mix(in srgb, var(--accent) 75%, var(--border)); } }

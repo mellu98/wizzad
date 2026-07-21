@@ -118,6 +118,8 @@ export default function HermesDock() {
   const activeCount = live.tasks.filter((t) => t.status === "in_progress").length;
 
   return (
+    <>
+      {dim && <button className="hd-restore" onClick={() => setDim(false)} title="Ripristina il dock">◐ mostra dock</button>}
     <div className={`hd ${open ? "open" : "closed"} ${dim ? "dim" : ""}`} data-tab={tab}>
       {/* header sempre interattivo */}
       <div className="hd-head">
@@ -216,5 +218,6 @@ export default function HermesDock() {
         </div>
       )}
     </div>
+    </>
   );
 }

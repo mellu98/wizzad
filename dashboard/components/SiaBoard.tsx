@@ -28,6 +28,7 @@ export default function SiaBoard() {
   const running = d.tasks.filter((t) => t.status === "in_progress" || t.status === "todo" || t.status === "blocked");
   const delivered = d.tasks.filter((t) => t.status === "done" || t.status === "review");
   const recentAgent = (a: Agent) => a.created_by !== "ceo";
+  const workingOf = (id: string) => d.tasks.find((t) => t.agent === id && t.status === "in_progress");
 
   const Col = ({ n, title, sub, children }: { n: number; title: string; sub: string; children: React.ReactNode }) => (
     <div className="sia-col">
@@ -53,12 +54,16 @@ export default function SiaBoard() {
 
         <Col n={2} title="Meta Agent · Officina" sub="crea/sceglie gli agenti">
           {d.agents.filter((a) => a.enabled).length === 0 && <div className="sia-empty">Nessun agente attivo.</div>}
-          {d.agents.filter((a) => a.enabled).map((a) => (
-            <div key={a.id} className="sia-card agent">
-              <div className="sia-card-title">{a.display_name} <span className="sia-ver">v{a.version}</span></div>
-              <div className="sia-card-meta">{a.role}{recentAgent(a) ? " · 🆕 creato da Hermes" : ""}</div>
-            </div>
-          ))}
+          {d.agents.filter((a) => a.enabled).map((a) => {
+            const w = workingOf(a.id);
+            return (
+              <div key={a.id} className={`sia-card agent ${w ? "working" : ""}`}>
+                <div className="sia-card-title">{a.display_name} <span className="sia-ver">v{a.version}</span></div>
+                <div className="sia-card-meta">{a.role}{recentAgent(a) ? " · 🆕 creato da Hermes" : ""}</div>
+                {w && <div className="sia-working"><span className="sia-pulse" /> sta lavorando: {w.title}</div>}
+              </div>
+            );
+          })}
         </Col>
 
         <Col n={3} title="Esecuzione" sub="task affidati agli agenti">

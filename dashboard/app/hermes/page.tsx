@@ -98,7 +98,7 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
             </section>
 
             <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
-              <div className="panel">
+              <div className="panel" style={{ position: "sticky", top: 16, alignSelf: "start" }}>
                 <div className="panel-head">
                   <h3>Chat con Hermes</h3>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

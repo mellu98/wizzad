@@ -68,6 +68,9 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     const el = containerRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      // se la rotella è sopra un pannello scrollabile (popup task), lascia
+      // scrollare quello invece di zoomare il canvas.
+      if ((e.target as Element).closest?.("[data-scroll]")) return;
       e.preventDefault();
       const rect = el.getBoundingClientRect();
       const mx = e.clientX - rect.left, my = e.clientY - rect.top;
@@ -233,7 +236,7 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
       {selected != null && (() => {
         const st = taskStats?.[selected];
         return (
-          <div style={{
+          <div data-scroll style={{
             position: "fixed", top: 70, right: 18, bottom: 18, width: 380, maxWidth: "calc(100vw - 36px)", zIndex: 35,
             display: "flex", flexDirection: "column",
             background: "color-mix(in srgb, var(--bg-deep, #0d1017) 94%, transparent)",
