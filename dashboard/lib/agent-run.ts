@@ -39,12 +39,14 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   if (!agent.enabled) return { ok: false, error: `Agente ${agent.display_name} è spento`, taskId, agentId: agent.id };
 
   const skillNames = Array.isArray(agent.skills) ? (agent.skills as string[]) : [];
-  const [skillsRes, planRes] = await Promise.all([
+  const [skillsRes, planRes, cfgRes] = await Promise.all([
     skillNames.length ? sb.from("hermes_skills").select("name, body").in("name", skillNames) : Promise.resolve({ data: [] as { name: string; body: string }[] }),
     task.plan_id ? sb.from("hermes_plans").select("name, description").eq("id", task.plan_id).maybeSingle() : Promise.resolve({ data: null }),
+    sb.from("hermes_config").select("autonomy").eq("brand", BRAND).maybeSingle(),
   ]);
   const skills = (skillsRes.data as { name: string; body: string }[]) ?? [];
   const plan = planRes.data as { name: string; description: string | null } | null;
+  const autonomy = (cfgRes.data as { autonomy: string } | null)?.autonomy ?? "testing";
 
   await setTaskStatus(sb, taskId, "in_progress");
   const runId = await startRun(sb, { brand: BRAND, task_id: taskId, kind: "agent-run", route: "/api/hermes/agents/run", model: "", input_summary: `${agent.display_name} → ${task.title}` });
@@ -74,22 +76,25 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   }
   const p = r.input as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
   const deliverable = String(p.deliverable ?? "").trim();
+  const q = Array.isArray(p.open_questions) ? p.open_questions.filter(Boolean) : [];
 
-  // auto_safe + niente dubbi -> done; altrimenti resta in review per il CEO
-  const autoDone = agent.approval_policy === "auto_safe" && p.needs_human !== true;
+  // Autonomia:
+  // - testing  -> il task si chiude da solo (done). Il CEO allinea DOPO col
+  //               feedback; eventuali dubbi restano annotati, non bloccano.
+  // - guarded  -> auto_safe+nessun dubbio => done, altrimenti review.
+  const autoDone = autonomy === "testing" ? true : (agent.approval_policy === "auto_safe" && p.needs_human !== true);
   const finalStatus = autoDone ? "done" : "review";
   await sb.from("hermes_tasks").update({
     output: deliverable, how: String(p.how ?? "").slice(0, 4000),
     status: finalStatus, updated_at: new Date().toISOString(), ...(autoDone ? { done_at: new Date().toISOString() } : {}),
   }).eq("id", taskId);
 
-  const q = Array.isArray(p.open_questions) ? p.open_questions.filter(Boolean) : [];
   await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok,
     output_summary: `${p.summary ?? ""}${q.length ? `\nDubbi: ${q.join("; ")}` : ""}\n\n${deliverable.slice(0, 1200)}` });
   await sb.from("hermes_events").insert({
     brand: BRAND, kind: autoDone ? "task_done" : "info",
     title: `${agent.display_name}: ${task.title.slice(0, 60)}`,
-    body: p.summary ?? "", ref: { task_id: taskId, agent_id: agent.id, run_id: runId },
+    body: `${p.summary ?? ""}${q.length ? ` · dubbi: ${q.join("; ")}` : ""}`, ref: { task_id: taskId, agent_id: agent.id, run_id: runId },
   });
   return { ok: true, taskId, agentId: agent.id, status: finalStatus, deliverable };
 }

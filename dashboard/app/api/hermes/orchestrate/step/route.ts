@@ -57,9 +57,18 @@ export async function POST(req: Request) {
   // 2) esegui
   const run = await runAgentOnTask(supabase, task.id);
   const rem = await remaining();
+
+  // costo per azione: token e € spesi per produrre questo task
+  const costRes = await supabase.from("v_hermes_task_cost").select("tokens, cost_eur, runs").eq("task_id", task.id).maybeSingle();
+  const cost = costRes.data as { tokens: number; cost_eur: number; runs: number } | null;
+  const planCostRes = await supabase.from("v_hermes_plan_cost").select("tokens, cost_eur").eq("plan_id", body.plan_id).maybeSingle();
+  const planCost = planCostRes.data as { tokens: number; cost_eur: number } | null;
+
   return NextResponse.json({
     ok: run.ok, error: run.error, task_id: task.id, task_title: task.title,
     agent_id: agentId, status: run.status, deliverable: run.deliverable ? run.deliverable.slice(0, 400) : null,
+    task_tokens: Number(cost?.tokens ?? 0), task_cost_eur: Number(cost?.cost_eur ?? 0),
+    plan_tokens: Number(planCost?.tokens ?? 0), plan_cost_eur: Number(planCost?.cost_eur ?? 0),
     remaining: rem, done: rem === 0,
   });
 }
