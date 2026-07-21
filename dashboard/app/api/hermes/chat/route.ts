@@ -60,10 +60,18 @@ export async function POST(req: Request) {
   }
 
   const { state, history } = await buildState();
-  const messages = [
-    ...history.map((m) => ({ role: m.role === "ceo" ? "user" : "assistant", content: m.content })),
-    { role: "user", content: "STATO ATTUALE:\n" + state + "\n\nCEO: " + message },
-  ];
+  // storico inline nel singolo turno user: evita i vincoli di alternanza
+  // dei ruoli dell'API (la conversazione salvata inizia con Hermes)
+  const transcript = history
+    .map((m) => (m.role === "ceo" ? "CEO: " : "HERMES: ") + m.content)
+    .join("\n---\n");
+  const messages = [{
+    role: "user",
+    content:
+      "STATO ATTUALE:\n" + state +
+      (transcript ? "\n\nCONVERSAZIONE RECENTE:\n" + transcript : "") +
+      "\n\nNUOVO MESSAGGIO DEL CEO: " + message,
+  }];
 
   let json: { error?: { message?: string }; content?: { text: string }[]; usage?: { input_tokens?: number; output_tokens?: number } };
   try {

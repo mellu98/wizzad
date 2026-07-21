@@ -28,10 +28,12 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
   return (
     <div>
       {plans.map((p) => (
-        <div key={p.id} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
-          <span className={p.status === "active" ? "dot-ok" : "dot-ko"} style={{ flex: "none" }} />
+        <div key={p.id} className="hm-plan-row">
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 600 }}>{p.name} <span style={{ color: "var(--ink-muted)", fontWeight: 400 }}>· {STATUS_LABEL[p.status] ?? p.status}</span></div>
+            <div style={{ fontSize: 13.5, fontWeight: 600, display: "flex", gap: 8, alignItems: "center" }}>
+              {p.name}
+              <span className={`hm-pill ${p.status === "active" ? "active" : ""}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
+            </div>
             {p.description && <div style={{ fontSize: 12, color: "var(--ink-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.description}</div>}
           </div>
           <div style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
