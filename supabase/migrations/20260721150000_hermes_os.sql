@@ -66,3 +66,8 @@ create table hermes_skills (
 -- ---- hermes_knowledge_processing (APPLICATA via MCP il 2026-07-21) ----
 -- hermes_knowledge: + proposed_* colonne, status ammette analizzato/scartato.
 -- + hermes_skill_versions per rollback delle skill.
+
+-- ---- hermes_runs_telemetry (APPLICATA via MCP il 2026-07-21) ----
+-- hermes_runs: telemetria per azione (task_id, kind, route, model, status,
+--   input/output/total_tokens, cost_eur, input_summary, output_summary,
+--   error, started_at, finished_at). hermes_knowledge + task_id.

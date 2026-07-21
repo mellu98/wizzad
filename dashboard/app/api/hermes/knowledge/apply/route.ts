@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
+const ROUTE = "/api/hermes/knowledge/apply";
 
 // POST { id, action: "apply" | "reject" }
 // apply  -> snapshot della skill corrente (rollback), scrive il corpo proposto,
@@ -20,16 +22,23 @@ export async function POST(req: Request) {
 
   const kRes = await supabase
     .from("hermes_knowledge")
-    .select("id, title, status, proposed_skill, proposed_is_new, proposed_description, proposed_body")
+    .select("id, title, status, proposed_skill, proposed_is_new, proposed_description, proposed_body, task_id")
     .eq("id", body.id).single();
   if (kRes.error) return NextResponse.json({ ok: false, error: kRes.error.message }, { status: 404 });
   const k = kRes.data as {
     title: string; status: string; proposed_skill: string | null;
-    proposed_is_new: boolean; proposed_description: string | null; proposed_body: string | null;
+    proposed_is_new: boolean; proposed_description: string | null; proposed_body: string | null; task_id: number | null;
   };
+
+  const runId = await startRun(supabase, {
+    brand: BRAND, task_id: k.task_id, kind: body.action === "reject" ? "knowledge-reject" : "knowledge-apply",
+    route: ROUTE, model: "", input_summary: `${body.action ?? "apply"}: ${k.title} -> ${k.proposed_skill ?? "?"}`, ref: { knowledge_id: body.id },
+  });
 
   if (body.action === "reject") {
     await supabase.from("hermes_knowledge").update({ status: "scartato" }).eq("id", body.id);
+    await finishRun(supabase, runId, { status: "success", output_summary: "Proposta scartata dal CEO." });
+    await setTaskStatus(supabase, k.task_id, "done");
     await supabase.from("hermes_events").insert({
       brand: BRAND, kind: "knowledge", title: `Proposta scartata: ${k.title}`,
     });
@@ -37,6 +46,7 @@ export async function POST(req: Request) {
   }
 
   if (k.status !== "analizzato" || !k.proposed_skill || !k.proposed_body) {
+    await finishRun(supabase, runId, { status: "error", error: "Nessuna proposta pronta da applicare" });
     return NextResponse.json({ ok: false, error: "Nessuna proposta pronta da applicare" }, { status: 400 });
   }
 
@@ -49,11 +59,12 @@ export async function POST(req: Request) {
       version: 1,
     });
     if (error && !/duplicate|unique/i.test(error.message)) {
+      await finishRun(supabase, runId, { status: "error", error: error.message });
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
   } else {
     const sRes = await supabase.from("hermes_skills").select("body, version").eq("name", k.proposed_skill).single();
-    if (sRes.error) return NextResponse.json({ ok: false, error: sRes.error.message }, { status: 500 });
+    if (sRes.error) { await finishRun(supabase, runId, { status: "error", error: sRes.error.message }); return NextResponse.json({ ok: false, error: sRes.error.message }, { status: 500 }); }
     const cur = sRes.data as { body: string; version: number };
     // snapshot per rollback
     await supabase.from("hermes_skill_versions").insert({
@@ -63,10 +74,12 @@ export async function POST(req: Request) {
     const { error } = await supabase.from("hermes_skills").update({
       body: k.proposed_body, version: cur.version + 1, updated_at: new Date().toISOString(),
     }).eq("name", k.proposed_skill);
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (error) { await finishRun(supabase, runId, { status: "error", error: error.message }); return NextResponse.json({ ok: false, error: error.message }, { status: 500 }); }
   }
 
   await supabase.from("hermes_knowledge").update({ status: "integrato" }).eq("id", body.id);
+  await finishRun(supabase, runId, { status: "success", output_summary: `Skill ${k.proposed_skill} aggiornata${k.proposed_is_new ? " (nuova)" : " (nuova versione)"}.` });
+  await setTaskStatus(supabase, k.task_id, "done");
   await supabase.from("hermes_events").insert({
     brand: BRAND, kind: "improvement",
     title: `Skill aggiornata: ${k.proposed_skill}`,
