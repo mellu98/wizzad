@@ -19,15 +19,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "Contenuto troppo lungo (max 200KB)" }, { status: 400 });
   }
   const supabase = getServerSupabase();
-  const { error } = await supabase.from("hermes_knowledge").insert({
+  const { data, error } = await supabase.from("hermes_knowledge").insert({
     brand: BRAND, target_skill: body.target_skill || null, kind: body.kind,
     title: body.title, content: body.content,
-  });
+  }).select("id").single();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   await supabase.from("hermes_events").insert({
     brand: BRAND, kind: "knowledge",
     title: "Knowledge ricevuta: " + body.title,
     body: body.target_skill ? "Da integrare in skill: " + body.target_skill : "Skill di destinazione da decidere",
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, id: (data as { id: number }).id });
 }

@@ -22,8 +22,23 @@ export default function KnowledgeForm({ skills }: { skills: string[] }) {
       const json = await r.json();
       if (!json.ok) throw new Error(json.error ?? "Errore");
       setTitle(""); setContent(""); setTarget("");
-      setMsg("Knowledge ricevuta ✓ — Hermes la integrerà nella skill al prossimo ciclo Improve (con diff da approvare).");
+      setMsg("Knowledge ricevuta \u2713 \u2014 Hermes la sta studiando per proporre dove integrarla\u2026");
       router.refresh();
+      if (json.id) {
+        try {
+          const a = await fetch("/api/hermes/knowledge/analyze", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: json.id }),
+          });
+          const aj = await a.json();
+          setMsg(aj.ok
+            ? `Analisi pronta \u2713 \u2014 proposta: integrare in ${aj.is_new ? "nuova skill " : "skill "}${aj.target_skill}. Rivedila qui sotto e applica.`
+            : "Aggiunta ok, ma l'analisi automatica \u00e8 fallita: usa il pulsante Analizza qui sotto.");
+          router.refresh();
+        } catch {
+          setMsg("Aggiunta ok. Avvia l'analisi con il pulsante Analizza qui sotto.");
+        }
+      }
     } catch (e) { setMsg("Errore: " + (e instanceof Error ? e.message : String(e))); }
     finally { setBusy(false); }
   }

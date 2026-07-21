@@ -14,11 +14,13 @@ const SYSTEM_PROMPT =
   "il confidence descrive l'affidabilita' e non altera mai i numeri. " +
   "Rispondi in italiano, conciso e operativo, SOLO sulla base dello STATO fornito. " +
   "Se il CEO approva o boccia qualcosa, chiedi sempre 'why yes / why no' per registrare la lezione. " +
+  "Nello STATO ricevi anche 'knowledge': i contenuti caricati dal CEO (trascrizioni, SOP, note) col loro contenuto_estratto: PUOI leggerli e ragionarci. " +
+  "Per integrare davvero una knowledge in una skill esiste il flusso Skills -> Analizza: tu studi il contenuto e proponi skill di destinazione + corpo aggiornato, il CEO applica. Se il CEO ti chiede di scomporre/integrare un contenuto, riassumi cosa contiene e in quale skill lo integreresti, poi rimandalo al pulsante Analizza nella pagina Skills (o dì che la proposta e' gia' pronta se lo stato della knowledge e' 'analizzato'). " +
   "Se un dato non e' nello stato, dillo chiaramente.";
 
 async function buildState(conversationId: number | null) {
   const supabase = getServerSupabase();
-  const [tasksRes, plansRes, eventsRes, bibbiaRes, skillsRes, histRes] = await Promise.all([
+  const [tasksRes, plansRes, eventsRes, bibbiaRes, skillsRes, histRes, knowRes] = await Promise.all([
     supabase.from("hermes_tasks").select("id, title, status, priority, agent, skill, feedback_rating").eq("brand", BRAND),
     supabase.from("hermes_plans").select("id, name, status, description").eq("brand", BRAND),
     supabase.from("hermes_events").select("kind, title, body, created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(10),
@@ -27,9 +29,13 @@ async function buildState(conversationId: number | null) {
     conversationId
       ? supabase.from("hermes_messages").select("role, content").eq("brand", BRAND).eq("conversation_id", conversationId).order("created_at", { ascending: false }).limit(10)
       : Promise.resolve({ data: [] as { role: string; content: string }[], error: null }),
+    supabase.from("hermes_knowledge").select("title, kind, status, content, proposed_skill, proposed_rationale").or(`brand.eq.${BRAND},brand.is.null`).order("created_at", { ascending: false }).limit(8),
   ]);
   const bibbia = ((bibbiaRes.data as { section_group: string; title: string; content: string }[]) ?? []).map(
     (s) => ({ sezione: s.section_group + "/" + s.title, compilata: s.content.trim().length > 0 })
+  );
+  const knowledge = ((knowRes.data as { title: string; kind: string; status: string; content: string; proposed_skill: string | null; proposed_rationale: string | null }[]) ?? []).map(
+    (n) => ({ title: n.title, kind: n.kind, status: n.status, proposta_skill: n.proposed_skill, proposta_motivo: n.proposed_rationale, contenuto_estratto: (n.content ?? "").slice(0, 4000) })
   );
   return {
     state: JSON.stringify({
@@ -38,6 +44,7 @@ async function buildState(conversationId: number | null) {
       eventi_recenti: eventsRes.data ?? [],
       bibbia_compilazione: bibbia,
       skills: skillsRes.data ?? [],
+      knowledge,
     }),
     history: (((histRes.data as { role: string; content: string }[]) ?? []).reverse()),
   };

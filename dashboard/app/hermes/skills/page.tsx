@@ -1,12 +1,12 @@
 import Sidebar from "@/components/Sidebar";
 import KnowledgeForm from "@/components/KnowledgeForm";
+import KnowledgeInbox, { type KnowRow } from "@/components/KnowledgeInbox";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
 
 type SkillRow = { name: string; description: string; body: string; version: number; updated_at: string };
-type KnowRow = { id: number; title: string; kind: string; target_skill: string | null; status: string; created_at: string };
 
 export default async function SkillsPage() {
   const supabase = getServerSupabase();
@@ -16,7 +16,7 @@ export default async function SkillsPage() {
 
   const [skillsRes, knowRes] = await Promise.all([
     supabase.from("hermes_skills").select("name, description, body, version, updated_at").order("name"),
-    supabase.from("hermes_knowledge").select("id, title, kind, target_skill, status, created_at").or(`brand.eq.${BRAND},brand.is.null`).order("created_at", { ascending: false }).limit(20),
+    supabase.from("hermes_knowledge").select("id, title, kind, status, target_skill, proposed_skill, proposed_is_new, proposed_rationale, proposed_body, created_at").or(`brand.eq.${BRAND},brand.is.null`).order("created_at", { ascending: false }).limit(20),
   ]);
   if (skillsRes.error) error = skillsRes.error.message;
   else { skills = skillsRes.data as SkillRow[]; knowledge = (knowRes.data as KnowRow[]) ?? []; }
@@ -40,26 +40,10 @@ export default async function SkillsPage() {
               <KnowledgeForm skills={skills.map((s) => s.name)} />
             </section>
 
-            {knowledge.length > 0 && (
-              <section className="panel" style={{ marginBottom: 14 }}>
-                <div className="panel-head"><h3>Knowledge inbox</h3></div>
-                <div className="table-wrap">
-                  <table>
-                    <thead><tr><th>Titolo</th><th>Tipo</th><th>Skill destinazione</th><th>Stato</th><th>Data</th></tr></thead>
-                    <tbody>
-                      {knowledge.map((k) => (
-                        <tr key={k.id}>
-                          <td>{k.title}</td><td>{k.kind}</td>
-                          <td>{k.target_skill ?? <span style={{ color: "var(--ink-muted)" }}>decide Hermes</span>}</td>
-                          <td style={{ color: k.status === "integrato" ? "var(--good)" : "var(--series-2)" }}>{k.status}</td>
-                          <td>{new Date(k.created_at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
+            <section className="panel" style={{ marginBottom: 14 }}>
+              <div className="panel-head"><h3>Knowledge inbox</h3></div>
+              <KnowledgeInbox rows={knowledge as KnowRow[]} />
+            </section>
 
             <section>
               {skills.map((s) => (
