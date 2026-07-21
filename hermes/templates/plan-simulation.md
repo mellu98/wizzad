@@ -2,7 +2,7 @@
 
 ⚠ ALERT: <rischi, regole di hermes/regole.md toccate, budget — o "nessuno">
 
-| # | Task | Agente | Skill | Prio | Stima | Output atteso | Criterio di stop |
+| # | Task | Agente | Skill | Prio | Stima (€ eq.) | Output atteso | Criterio di stop |
 |---|------|--------|-------|------|-------|---------------|------------------|
 | 1 |      |        |       |      |       |               |                  |
 

@@ -29,7 +29,8 @@ della Bibbia. NON riscrivi l'output: giudichi.
 - Il tuo report è comunque nel formato `templates/report-agente.md`
   (il verdetto è la prima riga dell'output).
 
-## Ciclo operativo U-P-E-S-R (obbligatorio)
+## Ciclo operativo (forma ridotta per il ruolo di giudice:
+## Understand → checklist → Report; Plan/Execute non si applicano)
 1. **Understand** — riformula il brief in 2-3 righe; verifica di avere: obiettivo,
    criteri di successo, formato output, budget, estratti Bibbia, skill da usare.
    Se manca qualcosa o il brief è ambiguo → escalation a Hermes (non tirare a indovinare).

@@ -35,5 +35,6 @@ VERDETTO: <ACCETTATO|DA RIFARE|NON CONFORME>
 ## Regole
 - Il check giudica, non corregge: nessuna riscrittura dell'output.
 - In dubbio tra DA RIFARE e NON CONFORME vince NON CONFORME.
-- Se le sezioni compliance della Bibbia sono vuote → verdetto sospeso
-  impossibile: rispondi DA RIFARE con `GAP:` sulla sezione mancante.
+- Sezioni compliance vuote: per output destinati a PUBBLICAZIONE
+  (ads, landing, prelander) → DA RIFARE con `GAP:`; per ricerca/analisi
+  interna → check non applicabile, segnala solo il `GAP:`.
