@@ -50,6 +50,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { label: "Playground", ic: "◉", href: "/hermes/playground" },
       { label: "Skills", ic: "❖", href: "/hermes/skills" },
       { label: "Esecuzioni", ic: "▦", href: "/hermes/runs" },
+      { label: "Officina Agenti", ic: "✦", href: "/hermes/agenti" },
       {
         label: "Bibbia",
         ic: "▤",

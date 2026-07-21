@@ -5280,3 +5280,70 @@ a.btn {
 @media (max-width: 520px) {
   .hd { right: 10px; bottom: 10px; width: calc(100vw - 20px); }
 }
+
+/* ============ Officina Agenti (Agent Factory) ============ */
+.af { display: flex; flex-direction: column; gap: 0; }
+.af-hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 16px;
+  background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--surface); }
+.af-eyebrow { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+.af-hero h1 { margin: 6px 0 8px; font-size: 26px; color: var(--ink); }
+.af-hero p { margin: 0; color: var(--ink-secondary); font-size: 13.5px; max-width: 620px; line-height: 1.6; }
+.af-hero-stats { display: flex; gap: 14px; }
+.af-hero-stats > div { text-align: center; min-width: 62px; }
+.af-hero-stats strong { display: block; font-size: 26px; color: var(--ink); }
+.af-hero-stats span { font-size: 11px; color: var(--ink-muted); }
+
+.af-banner { border-radius: 12px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; }
+.af-banner.ok { background: var(--good-soft); color: var(--good); border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); }
+.af-banner.err { background: var(--bad-soft); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); }
+
+.af-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 900px) { .af-cols { grid-template-columns: 1fr; } }
+.af-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; background: var(--surface); }
+.af-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.af-panel-head h3 { margin: 0; font-size: 15px; color: var(--ink); }
+.af-smith { font-size: 12px; color: var(--accent); background: var(--accent-soft); padding: 3px 9px; border-radius: 999px; }
+.af-hint { font-size: 12.5px; color: var(--ink-muted); margin: 0 0 10px; line-height: 1.5; }
+.af-count { font-size: 12px; color: var(--ink-muted); background: var(--surface-2); padding: 2px 9px; border-radius: 999px; }
+.af-textarea, .af-editor textarea { width: 100%; min-height: 96px; resize: vertical; background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 11px 13px; color: var(--ink); font-size: 13px; font-family: inherit; line-height: 1.55; outline: none; }
+.af-editor textarea { min-height: 220px; }
+.af-textarea:focus, .af-editor textarea:focus, .af-select:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.af-select { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; color: var(--ink); font-size: 13px; outline: none; }
+.af-select.sm { width: auto; font-size: 12px; padding: 6px 10px; }
+.af-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-secondary); margin: 10px 0; }
+.af-btn { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); border-radius: 10px; padding: 9px 16px;
+  font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+.af-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+.af-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
+.af-btn:disabled { opacity: .5; cursor: default; }
+.af-route-out { margin-top: 12px; font-size: 12.5px; color: var(--ink-secondary); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }
+
+.af-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.af-empty { color: var(--ink-muted); font-size: 13px; padding: 20px; text-align: center; }
+.af-agent { border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--surface-2); }
+.af-agent.on { border-color: color-mix(in srgb, var(--good) 35%, var(--border)); }
+.af-agent-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.af-agent-id { display: flex; gap: 9px; align-items: flex-start; min-width: 0; }
+.af-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--ink-muted); margin-top: 5px; flex: none; }
+.af-dot.on { background: var(--good); box-shadow: 0 0 8px var(--good); }
+.af-agent-name { font-size: 14px; font-weight: 700; color: var(--ink); }
+.af-ver { font-size: 11px; color: var(--ink-muted); font-weight: 500; }
+.af-agent-role { font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+.af-toggle { border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-secondary); border-radius: 999px;
+  padding: 4px 12px; font-size: 11.5px; font-weight: 600; cursor: pointer; flex: none; }
+.af-toggle.on { background: var(--good-soft); color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.af-agent-mission { font-size: 12.5px; color: var(--ink-secondary); margin: 10px 0; line-height: 1.5; }
+.af-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.af-tag { font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--ink-secondary); }
+.af-tag.muted { color: var(--ink-muted); }
+.af-tag.skill { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); }
+.af-agent-actions { display: flex; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+.af-link { background: none; border: none; color: var(--accent); font-size: 12.5px; font-weight: 600; cursor: pointer; padding: 0; }
+.af-link:hover { text-decoration: underline; }
+.af-link.danger { color: var(--bad); }
+.af-link:disabled { opacity: .5; cursor: default; }
+.af-editor { margin-top: 12px; }
+.af-memory { font-size: 12px; color: var(--ink-secondary); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; margin-top: 8px; line-height: 1.5; }
+.af-editor-actions { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }

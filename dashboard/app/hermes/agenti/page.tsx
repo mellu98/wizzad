@@ -1,0 +1,55 @@
+import Sidebar from "@/components/Sidebar";
+import LiveRefresh from "@/components/LiveRefresh";
+import AgentFactory from "@/components/AgentFactory";
+import { getServerSupabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+const BRAND = "onyx";
+
+export type AgentCard = {
+  id: string; display_name: string; role: string; area: string; mission: string;
+  status: string; enabled: boolean; model_tier: string; approval_policy: string;
+  max_cost_eur: number; priority: number; version: number; created_by: string;
+  instructions: string; feedback_summary: string | null;
+  capabilities: string[]; skills: string[];
+};
+
+export default async function AgentiPage() {
+  const supabase = getServerSupabase();
+  let error: string | null = null;
+
+  const [agentsRes, tasksRes, versionsRes] = await Promise.all([
+    supabase.from("agent_registry").select("id, display_name, role, area, mission, status, enabled, model_tier, approval_policy, max_cost_eur, priority, version, created_by, instructions, feedback_summary, capabilities, skills").order("priority"),
+    supabase.from("hermes_tasks").select("id, title, agent, status").eq("brand", BRAND).in("status", ["todo", "in_progress", "review"]).order("priority").limit(30),
+    supabase.from("agent_registry_versions").select("agent_id, version, note, created_at").order("version", { ascending: false }),
+  ]);
+  if (agentsRes.error) error = agentsRes.error.message;
+
+  const agents = ((agentsRes.data as AgentCard[]) ?? []).map((a) => ({
+    ...a,
+    capabilities: Array.isArray(a.capabilities) ? a.capabilities : [],
+    skills: Array.isArray(a.skills) ? a.skills : [],
+  }));
+  const tasks = (tasksRes.data as { id: number; title: string; agent: string | null; status: string }[]) ?? [];
+  const versions = (versionsRes.data as { agent_id: string; version: number; note: string | null; created_at: string }[]) ?? [];
+  const versionsByAgent: Record<string, { version: number; note: string | null; created_at: string }[]> = {};
+  for (const v of versions) (versionsByAgent[v.agent_id] ??= []).push({ version: v.version, note: v.note, created_at: v.created_at });
+
+  return (
+    <div className="shell">
+      <Sidebar active="Officina Agenti" />
+      <main className="main">
+        <div className="topbar">
+          <div className="breadcrumb"><span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Officina Agenti</span></div>
+          <LiveRefresh intervalMs={20000} />
+        </div>
+
+        {error ? (
+          <div className="error-box"><strong>Errore:</strong> {error}</div>
+        ) : (
+          <AgentFactory agents={agents} tasks={tasks} versionsByAgent={versionsByAgent} />
+        )}
+      </main>
+    </div>
+  );
+}
