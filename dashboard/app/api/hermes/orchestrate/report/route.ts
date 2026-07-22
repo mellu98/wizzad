@@ -45,6 +45,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, report: "Piano senza task: nulla da eseguire.", cost_eur: 0, tokens: 0, empty: true });
   }
 
+  // Gate economico/fattuale: nessun modello se non esiste almeno un task
+  // realmente done con deliverable persistito.
+  const verifiedDone = tasks.filter((task) => task.status === "done" && Boolean(task.output?.trim()));
+  if (verifiedDone.length === 0) {
+    return NextResponse.json({
+      ok: true,
+      skipped: true,
+      report: "Report non generato: nessun task completato con output verificabile.",
+      reason: "NO_VERIFIED_DELIVERABLE",
+      cost_eur: 0,
+      tokens: 0,
+    });
+  }
+
   // IDEMPOTENZA: se esiste già un report e nessun task è cambiato da allora,
   // restituisci quello salvato senza ri-chiamare il modello (stop allo spreco).
   const lastTaskAt = (lastTaskRes.data as { updated_at: string } | null)?.updated_at ?? null;
@@ -61,8 +75,8 @@ export async function POST(req: Request) {
 
   // Audit FATTUALE calcolato in codice (verificabile, non "a sensazione").
   const byStatus = tasks.reduce<Record<string, number>>((a, t) => { a[t.status] = (a[t.status] ?? 0) + 1; return a; }, {});
-  const doneN = (byStatus.done ?? 0) + (byStatus.review ?? 0);
-  const audit = `**Verifica (dati reali):** ${doneN}/${tasks.length} step chiusi · stati ${JSON.stringify(byStatus)} · costo ${cost ? `${cost.tokens} token · € ${Number(cost.cost_eur).toFixed(4)}` : "n/d"}.`;
+  const doneN = verifiedDone.length;
+  const audit = `**Verifica (dati reali):** ${doneN}/${tasks.length} step completati con output · stati ${JSON.stringify(byStatus)} · costo ${cost ? `${cost.tokens} token · € ${Number(cost.cost_eur).toFixed(4)}` : "n/d"}.`;
 
   const tasksCtx = tasks.map((t, i) => `${i + 1}. [${t.status}] ${t.title} (agente: ${t.agent ?? "—"})\n${(t.output ?? "(nessun output)").slice(0, 700)}`).join("\n\n");
   const system = "Sei Hermes: scrivi al CEO un report finale BREVE e concreto di un piano. In italiano, markdown, max ~10 righe, niente fronzoli.";
