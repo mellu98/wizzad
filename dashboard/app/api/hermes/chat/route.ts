@@ -142,14 +142,14 @@ export async function POST(req: Request) {
           plan_name: { type: "string" },
           plan_description: { type: "string", description: "Obiettivo e criterio di 'fatto'." },
           steps: {
-            type: "array", description: "2-6 task ordinati, ognuno per UN agente specialista.",
+            type: "array", description: "1-3 task atomici ordinati, ognuno per UN agente specialista.",
             items: { type: "object", properties: {
               title: { type: "string" }, brief: { type: "string" },
               agent_role: { type: "string", description: "Specialista che serve, es. 'Ricerca mercato', 'Copywriter landing'." },
               area: { type: "string" },
               success_check: { type: "string", description: "Prova oggettiva del completamento." },
               failure_condition: { type: "string", description: "Condizione fail-fast." },
-              required_capabilities: { type: "array", items: { type: "string" } },
+              required_capabilities: { type: "array", items: { type: "string", enum: ["web_search", "web_fetch", "db_tasks_read", "db_tasks_write", "metrics_read", "bibbia_write", "bibbia_propose", "agent_registry_read", "agent_registry_write", "external_api"] } },
               depends_on_previous: { type: "boolean", description: "true solo se richiede davvero l'output dello step precedente." },
             }, required: ["title", "brief", "agent_role", "area", "success_check", "failure_condition", "required_capabilities"] },
           },
@@ -267,7 +267,7 @@ export async function POST(req: Request) {
     }
   } else if (block?.name === "proponi_piano" && block.input) {
     const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; success_check: string; failure_condition: string; required_capabilities: string[]; depends_on_previous?: boolean }[] };
-    const steps = (inp.steps ?? []).filter((s) => s && s.title).slice(0, 6);
+    const steps = (inp.steps ?? []).filter((s) => s && s.title).slice(0, 3);
     // MAI creare un piano vuoto (causa report a costo 0): se gli step sono
     // arrivati vuoti (troncamento), non creare il piano e chiedi di riprovare.
     if (steps.length === 0) {
