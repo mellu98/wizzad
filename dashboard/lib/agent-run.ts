@@ -1,7 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callAgentWeb, modelForTier, type ToolDef, type AgentRow } from "@/lib/agents";
-import { AGENT_TOOLS, makeToolExecutor } from "@/lib/agent-tools";
+import { AGENT_RUNTIME_CAPABILITIES, AGENT_TOOLS, makeToolExecutor } from "@/lib/agent-tools";
 import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
@@ -52,6 +52,21 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const sectionsCtx = sections.map((s) => `- ${s.path}${s.locked ? " [LOCK]" : ""}: ${(s.content ?? "").trim() ? "compilata" : "VUOTA"}`).join("\n");
   const plan = planRes.data as { name: string; description: string | null } | null;
   const autonomy = (cfgRes.data as { autonomy: string } | null)?.autonomy ?? "testing";
+  const requiredCapabilities = Array.isArray(task.metadata?.required_capabilities)
+    ? task.metadata.required_capabilities.map(String)
+    : [];
+  const runtimeCapabilities = new Set<string>(AGENT_RUNTIME_CAPABILITIES);
+  const unavailableCapabilities = requiredCapabilities.filter((capability) => !runtimeCapabilities.has(capability));
+  if (unavailableCapabilities.length > 0) {
+    const error = `FALLITO — capability non disponibile nel runtime: ${unavailableCapabilities.join(", ")}`;
+    await sb.from("hermes_tasks").update({
+      status: "blocked",
+      output: error,
+      metadata: { ...(task.metadata ?? {}), capability_gate: "failed", missing_capabilities: unavailableCapabilities },
+      updated_at: new Date().toISOString(),
+    }).eq("id", taskId);
+    return { ok: false, error, taskId, agentId: agent.id, status: "blocked" };
+  }
 
   await setTaskStatus(sb, taskId, "in_progress");
   const runId = await startRun(sb, { brand: BRAND, task_id: taskId, kind: "agent-run", route: "/api/hermes/agents/run", model: "", input_summary: `${agent.display_name} → ${task.title}` });
@@ -76,7 +91,7 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const skillsCtx = skills.length ? skills.map((s) => `### SKILL: ${s.name}\n${s.body}`).join("\n\n") : "(nessuna skill collegata)";
   const system =
     agent.instructions +
-    "\n\nHai accesso a internet (web_search e web_fetch) e a strumenti server reali: leggi_metriche, gestisci_task, scrivi_bibbia per sezioni non bloccate e deposita_proposta_bibbia per sezioni lock. " +
+    "\n\nHai accesso a internet (web_search e web_fetch) e all'executor server completo di Hermes: lettura e modifica verificata di agenti, task, run e run-step; audit task; metriche; scrittura Bibbia non-lock e proposte per sezioni lock. " +
     "Quando il task richiede una di queste azioni, DEVI usare il relativo strumento e basare la consegna sul risultato restituito. Non dire di non avere accesso prima di aver tentato il tool corretto. " +
     "Una scrittura è completata solo se il tool la conferma; se il tool restituisce errore, riporta l'errore reale. " +
     "Vincoli: lavori solo sul task assegnato; non simuli DB/API o risultati web; se manca una capability non disponibile, fallisci rapidamente indicando esattamente quale integrazione serve. Consegna con consegna_lavoro.";
@@ -103,8 +118,15 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const p = (r.input ?? { deliverable: r.text, summary: "Consegna dell'agente.", how: "", needs_human: false }) as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
   const deliverable = String(p.deliverable ?? r.text ?? "").trim();
   const unsupportedClaim = /\b(non ho accesso|non posso accedere|non verificabile|solo predispost[oa]|non eseguito materialmente)\b/i.test(deliverable);
-  if (unsupportedClaim && !(r.toolsUsed?.length) && !r.usedWeb) {
-    const error = "FALLITO — nessuna prova di esecuzione reale; il deliverable dichiara accesso o verifica mancanti.";
+  const mutationCapabilities = new Set([
+    "db_tasks_write", "agent_registry_write", "agent_runs_write", "bibbia_write", "bibbia_propose", "external_api",
+  ]);
+  const requiresRealAction = requiredCapabilities.some((capability) => mutationCapabilities.has(capability));
+  const missingActionProof = requiresRealAction && !(r.toolsUsed?.length);
+  if ((unsupportedClaim && !(r.toolsUsed?.length) && !r.usedWeb) || missingActionProof) {
+    const error = missingActionProof
+      ? `FALLITO — task operativo senza tool eseguiti (richieste: ${requiredCapabilities.join(", ")}).`
+      : "FALLITO — nessuna prova di esecuzione reale; il deliverable dichiara accesso o verifica mancanti.";
     await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error });
     await sb.from("hermes_tasks").update({
       status: "blocked",
@@ -129,6 +151,8 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     tools: r.toolsUsed ?? [],
     used_web: Boolean(r.usedWeb),
     output_chars: deliverable.length,
+    mode: (r.toolsUsed?.length || r.usedWeb) ? "ESEGUITO" : "CONTENUTO",
+    evidence: r.toolsUsed ?? [],
     persisted_resource: "hermes_tasks.output",
   };
   const write = await sb.from("hermes_tasks").update({
