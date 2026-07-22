@@ -2,6 +2,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef, type AgentRow } from "@/lib/agents";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
 
 type SB = ReturnType<typeof getServerSupabase>;
 const BRAND = "onyx";
@@ -179,7 +180,17 @@ const ROUTE_TOOL: ToolDef = {
 
 export type RouteResult = { ok: boolean; agentId: string | null; created: string | null; needNew: boolean; reason: string; error?: string };
 
-export async function routeTask(sb: SB, opts: { taskId?: number; title: string; brief?: string; autonomous?: boolean }): Promise<RouteResult> {
+export async function routeTask(sb: SB, opts: { taskId?: number; title: string; brief?: string; autonomous?: boolean; requiredCapabilities?: string[] }): Promise<RouteResult> {
+  const unsupported = (opts.requiredCapabilities ?? []).filter(
+    (capability) => !new Set<string>(AGENT_RUNTIME_CAPABILITIES).has(capability)
+  );
+  if (unsupported.length > 0) {
+    return {
+      ok: false, agentId: null, created: null, needNew: false,
+      reason: "capability runtime non disponibile",
+      error: `FALLITO — capability gate router: ${unsupported.join(", ")}`,
+    };
+  }
   const agentsRes = await sb.from("agent_registry").select("id, display_name, role, area, mission, enabled").neq("id", "agent-smith");
   const pool = ((agentsRes.data as { id: string; display_name: string; role: string; area: string; mission: string; enabled: boolean }[]) ?? []).filter((a) => a.enabled);
 
@@ -189,7 +200,7 @@ export async function routeTask(sb: SB, opts: { taskId?: number; title: string; 
   const model = modelForTier("fast", config.model || "");
 
   const rosterCtx = pool.length ? pool.map((a) => `- ${a.id} · ${a.display_name} (${a.role}, area ${a.area}): ${a.mission}`).join("\n") : "(nessun agente attivo)";
-  const system = "Sei il router di Hermes: assegni ogni task all'agente specialista giusto. Preferisci un agente esistente adatto; need_new_agent solo se nessuno copre. In italiano.";
+  const system = "Sei il router di Hermes: assegni ogni task all'agente specialista giusto. Tutti gli agenti attivi condividono l'executor server reale per agenti, task, run e step, oltre a web, metriche e Bibbia. Valuta quindi la specializzazione, non inventare mancanze di accesso. Se una capability richiesta non esiste nel runtime, il gate deterministico blocca prima di te. Preferisci un agente esistente adatto; need_new_agent solo se nessuno copre il dominio. In italiano.";
   const userMsg = `AGENTI ATTIVI:\n${rosterCtx}\n\nTASK:\nTitolo: ${opts.title}\nBrief: ${opts.brief || "(nessuno)"}\n\nScegli o segnala che serve un nuovo agente.`;
 
   const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: ROUTE_TOOL, maxTokens: 700 });
