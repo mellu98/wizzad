@@ -89,6 +89,7 @@ export async function callAgentWeb(args: {
   apiKey: string; model: string; system: string; userMsg: string;
   deliver: ToolDef; maxTokens?: number; allowWeb?: boolean;
   customTools?: ToolDef[]; execTool?: (name: string, input: Record<string, unknown>) => Promise<string>;
+  retryCount?: number;
 }): Promise<AgentCallResult> {
   const webTools = args.allowWeb === false ? [] : [
     { type: "web_search_20260209", name: "web_search", max_uses: 3 },
@@ -99,6 +100,7 @@ export async function callAgentWeb(args: {
   const tools = [...webTools, ...custom, args.deliver];
   const messages: { role: string; content: unknown }[] = [{ role: "user", content: args.userMsg }];
   let inTok = 0, outTok = 0, usedWeb = false;
+  let currentModel = args.model;
   const toolsUsed: string[] = [];
 
   for (let i = 0; i < 5; i++) {
@@ -107,7 +109,7 @@ export async function callAgentWeb(args: {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": args.apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model: args.model, max_tokens: args.maxTokens ?? 4000, system: args.system, tools, tool_choice: { type: "auto" }, messages }),
+        body: JSON.stringify({ model: currentModel, max_tokens: args.maxTokens ?? 4000, system: args.system, tools, tool_choice: { type: "auto" }, messages }),
         signal: AbortSignal.timeout(45_000),
       });
       json = await res.json();
@@ -117,11 +119,16 @@ export async function callAgentWeb(args: {
     }
     inTok += json.usage?.input_tokens ?? 0;
     outTok += json.usage?.output_tokens ?? 0;
+    const usedTokens = inTok + outTok;
+    if (usedTokens >= 50_000) {
+      return { ok: false, inTok, outTok, error: "TOKEN_BUDGET_EXCEEDED: limite rigido 50.000 token per task-run.", toolsUsed };
+    }
+    if (usedTokens >= 40_000 && /opus/i.test(currentModel)) currentModel = "claude-haiku-4-5";
 
     if (json.error) {
-      if (webTools.length && /tool|web_search|web_fetch|not.*support|unknown/i.test(json.error.message ?? "")) {
-        // web non abilitato: riprova senza web ma tenendo gli strumenti custom
-        const retry = await callAgentWeb({ ...args, allowWeb: false });
+      if (webTools.length && (args.retryCount ?? 0) < 2 && /tool|web_search|web_fetch|not.*support|unknown/i.test(json.error.message ?? "")) {
+        // Retry controllato: massimo due, senza web ma con strumenti custom.
+        const retry = await callAgentWeb({ ...args, allowWeb: false, retryCount: (args.retryCount ?? 0) + 1 });
         return { ...retry, inTok: inTok + retry.inTok, outTok: outTok + retry.outTok };
       }
       return { ok: false, inTok, outTok, error: json.error.message ?? "Errore API Claude" };
