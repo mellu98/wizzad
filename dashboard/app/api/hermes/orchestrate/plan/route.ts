@@ -19,7 +19,7 @@ const TOOL: ToolDef = {
       plan_description: { type: "string", description: "Una frase: l'obiettivo e il criterio di 'fatto'." },
       steps: {
         type: "array",
-        description: "Da 2 a 6 task ordinati, ognuno affidabile a UN agente specialista.",
+        description: "Da 1 a 3 task atomici ordinati, ognuno affidabile a UN agente specialista.",
         items: {
           type: "object",
           properties: {
@@ -30,7 +30,7 @@ const TOOL: ToolDef = {
             model_tier: { type: "string", description: "fast|balanced|reasoning|vision" },
             success_check: { type: "string", description: "Controllo oggettivo e verificabile che determina il successo." },
             failure_condition: { type: "string", description: "Condizione fail-fast che impedisce di simulare l'esecuzione." },
-            required_capabilities: { type: "array", items: { type: "string" }, description: "Tool, dati o integrazioni reali indispensabili." },
+            required_capabilities: { type: "array", items: { type: "string", enum: ["web_search", "web_fetch", "db_tasks_read", "db_tasks_write", "metrics_read", "bibbia_write", "bibbia_propose", "agent_registry_read", "agent_registry_write", "external_api"] }, description: "Capability reali indispensabili; external_api viene rifiutata finché manca un connettore specifico." },
             depends_on_steps: { type: "array", items: { type: "number" }, description: "Numeri 1-based degli step precedenti realmente necessari." },
           },
           required: ["title", "brief", "agent_role", "area", "success_check", "failure_condition", "required_capabilities"],
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const goal = (body.goal ?? "").trim();
   if (!goal) return NextResponse.json({ ok: false, error: "Descrivi l'obiettivo (goal)" }, { status: 400 });
-  const maxSteps = Math.min(8, Math.max(1, body.max_steps ?? 6));
+  const maxSteps = Math.min(3, Math.max(1, body.max_steps ?? 3));
 
   const supabase = getServerSupabase();
   const [agentsRes, skillsRes, bibbiaRes] = await Promise.all([
