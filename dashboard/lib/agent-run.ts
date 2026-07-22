@@ -30,9 +30,9 @@ export type RunResult = { ok: boolean; error?: string; taskId: number; agentId?:
 // gli passa le skill (SOP) su cui si appoggia + il contesto, e ne salva
 // l'output sul task. È il "runner generico": qualsiasi agente può girare qui.
 export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult> {
-  const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status").eq("id", taskId).single();
+  const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status, metadata").eq("id", taskId).single();
   if (tRes.error) return { ok: false, error: tRes.error.message, taskId };
-  const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string };
+  const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string; metadata: Record<string, unknown> | null };
   if (!task.agent) return { ok: false, error: "Task senza agente assegnato", taskId };
 
   const aRes = await sb.from("agent_registry").select("*").eq("id", task.agent).single();
@@ -102,6 +102,18 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   }
   const p = (r.input ?? { deliverable: r.text, summary: "Consegna dell'agente.", how: "", needs_human: false }) as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
   const deliverable = String(p.deliverable ?? r.text ?? "").trim();
+  const unsupportedClaim = /\b(non ho accesso|non posso accedere|non verificabile|solo predispost[oa]|non eseguito materialmente)\b/i.test(deliverable);
+  if (unsupportedClaim && !(r.toolsUsed?.length) && !r.usedWeb) {
+    const error = "FALLITO — nessuna prova di esecuzione reale; il deliverable dichiara accesso o verifica mancanti.";
+    await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error });
+    await sb.from("hermes_tasks").update({
+      status: "blocked",
+      output: error,
+      metadata: { ...(task.metadata ?? {}), proof_execution: null, failure_reason: error },
+      updated_at: new Date().toISOString(),
+    }).eq("id", taskId);
+    return { ok: false, error, taskId, agentId: agent.id, status: "blocked" };
+  }
   const q = Array.isArray(p.open_questions) ? p.open_questions.filter(Boolean) : [];
 
   // Autonomia:
@@ -110,10 +122,34 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   // - guarded  -> auto_safe+nessun dubbio => done, altrimenti review.
   const autoDone = autonomy === "testing" ? true : (agent.approval_policy === "auto_safe" && p.needs_human !== true);
   const finalStatus = autoDone ? "done" : "review";
-  await sb.from("hermes_tasks").update({
-    output: deliverable, how: String(p.how ?? "").slice(0, 4000),
-    status: finalStatus, updated_at: new Date().toISOString(), ...(autoDone ? { done_at: new Date().toISOString() } : {}),
+  const proofAt = new Date().toISOString();
+  const proofExecution = {
+    at: proofAt,
+    run_id: runId,
+    tools: r.toolsUsed ?? [],
+    used_web: Boolean(r.usedWeb),
+    output_chars: deliverable.length,
+    persisted_resource: "hermes_tasks.output",
+  };
+  const write = await sb.from("hermes_tasks").update({
+    output: deliverable,
+    how: String(p.how ?? "").slice(0, 4000),
+    status: finalStatus,
+    metadata: { ...(task.metadata ?? {}), proof_execution: proofExecution },
+    updated_at: proofAt,
+    ...(autoDone ? { done_at: proofAt } : {}),
   }).eq("id", taskId);
+  if (write.error) {
+    await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error: write.error.message });
+    return { ok: false, error: write.error.message, taskId, agentId: agent.id, status: "blocked" };
+  }
+  const verify = await sb.from("hermes_tasks").select("status, output, metadata, done_at").eq("id", taskId).maybeSingle();
+  const verified = verify.data as { status: string; output: string | null; metadata: Record<string, unknown> | null; done_at: string | null } | null;
+  if (verify.error || !verified || verified.status !== finalStatus || verified.output !== deliverable || (autoDone && !verified.done_at)) {
+    const error = verify.error?.message ?? "Verifica post-esecuzione fallita";
+    await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error });
+    return { ok: false, error, taskId, agentId: agent.id, status: "blocked" };
+  }
 
   const actions = r.toolsUsed && r.toolsUsed.length ? ` · azioni: ${r.toolsUsed.join(", ")}` : "";
   await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok,
