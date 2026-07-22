@@ -77,7 +77,11 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     await setTaskStatus(sb, taskId, "blocked");
     return { ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI", taskId, agentId: agent.id };
   }
-  const model = modelForTier(agent.model_tier, config.model || "");
+  // scelta modello PER TASK: il tier deciso in fase di piano (metadata) ha
+  // priorità sul tier di default dell'agente → opus/sonnet/haiku secondo
+  // complessità ed efficienza/costo.
+  const taskTier = typeof task.metadata?.model_tier === "string" ? task.metadata.model_tier : null;
+  const model = modelForTier(taskTier ?? agent.model_tier, config.model || "");
 
   // Accesso a internet: pre-scarica gli URL espliciti citati nel task (es. la
   // landing da leggere), così l'agente ha subito il testo anche senza cercare.

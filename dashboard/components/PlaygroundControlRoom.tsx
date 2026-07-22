@@ -130,10 +130,11 @@ export default function PlaygroundControlRoom({ traces, agentExecutions }: Props
             const route = latestRun(task, "agent-route");
             const run = latestRun(task, "agent-run");
             const verify = task.output?.trim() ? "Output salvato" : task.status === "done" ? "Output mancante" : "In attesa";
+            const isWorking = task.status === "in_progress" || run?.status === "running";
             return (
-              <article className="cr-card" key={task.id}>
+              <article className={`cr-card ${isWorking ? "working" : ""}`} key={task.id}>
                 <button type="button" onClick={() => setOpenTask((id) => id === task.id ? null : task.id)} aria-expanded={openTask === task.id}>
-                  <div className="cr-title"><span className="cr-id">#{task.id}</span><strong>{task.title}</strong><span className="cr-plan">{task.plan_name ?? "Task diretto"}</span></div>
+                  <div className="cr-title"><span className={`cr-plus ${openTask === task.id ? "open" : ""}`}>{openTask === task.id ? "−" : "+"}</span><span className="cr-id">#{task.id}</span><strong>{task.title}</strong>{isWorking && <span className="cr-working-tag">● sta lavorando</span>}<span className="cr-plan">{task.plan_name ?? "Task diretto"}</span></div>
                   <div className="cr-flow">
                     <div className="cr-stage good"><small>1 · Orchestrator</small><b>Hermes</b><em>ha creato/delegato</em></div>
                     <div className={`cr-stage ${tone(task.status)}`}><small>2 · Task</small><b>{STATUS[task.status] ?? task.status}</b><em>{task.depends_on.length ? `dipende da ${task.depends_on.map((id) => `#${id}`).join(", ")}` : `area ${task.area ?? "—"}`}</em></div>

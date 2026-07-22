@@ -2,12 +2,17 @@ import { getServerSupabase } from "@/lib/supabase";
 
 type SB = ReturnType<typeof getServerSupabase>;
 
-// Il model_tier dell'agente informa quale modello usare. Default prudente:
-// il modello configurato (sonnet-5). Solo "fast" scende su haiku.
+// Ottimizzazione costi: il tier del task/agente sceglie il modello migliore
+// per complessità. fast=haiku (economico), balanced=sonnet, reasoning=opus
+// (complesso), vision=sonnet. Sconosciuto → modello attivo configurato.
 export function modelForTier(tier: string | null | undefined, configModel: string): string {
-  const base = configModel || "claude-sonnet-5";
-  if (tier === "fast") return "claude-haiku-4-5";
-  return base;
+  switch ((tier ?? "").toLowerCase()) {
+    case "fast": return "claude-haiku-4-5";
+    case "balanced": return "claude-sonnet-5";
+    case "reasoning": return "claude-opus-4-8";
+    case "vision": return "claude-sonnet-5";
+    default: return configModel || "claude-sonnet-5";
+  }
 }
 
 export type ToolDef = {
