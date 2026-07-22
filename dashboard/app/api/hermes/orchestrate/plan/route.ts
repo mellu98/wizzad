@@ -49,6 +49,27 @@ export async function POST(req: Request) {
   const maxSteps = Math.min(3, Math.max(1, body.max_steps ?? 3));
 
   const supabase = getServerSupabase();
+  const normalize = (value: string) => new Set(value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((word) => word.length > 3));
+  const similarity = (left: string, right: string) => {
+    const a = normalize(left), b = normalize(right);
+    if (a.size === 0 || b.size === 0) return 0;
+    const common = [...a].filter((word) => b.has(word)).length;
+    return common / Math.min(a.size, b.size);
+  };
+  const existingPlansRes = await supabase.from("hermes_plans").select("id, name, description, status").eq("brand", BRAND).in("status", ["active", "draft"]);
+  const duplicate = ((existingPlansRes.data as { id: number; name: string; description: string | null; status: string }[] | null) ?? [])
+    .map((plan) => ({ ...plan, score: similarity(goal, `${plan.name} ${plan.description ?? ""}`) }))
+    .sort((a, b) => b.score - a.score)[0];
+  if (duplicate && duplicate.score >= 0.65) {
+    return NextResponse.json({
+      ok: true,
+      reused: true,
+      plan_id: duplicate.id,
+      plan_name: duplicate.name,
+      message: `Gatekeeper: riuso piano esistente #${duplicate.id}; nuovo piano duplicato bloccato.`,
+      score: duplicate.score,
+    });
+  }
   const [agentsRes, skillsRes, bibbiaRes] = await Promise.all([
     supabase.from("agent_registry").select("id, display_name, role, area, mission, enabled").neq("id", "agent-smith"),
     supabase.from("hermes_skills").select("name, description"),
