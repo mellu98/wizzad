@@ -147,7 +147,11 @@ export async function POST(req: Request) {
               title: { type: "string" }, brief: { type: "string" },
               agent_role: { type: "string", description: "Specialista che serve, es. 'Ricerca mercato', 'Copywriter landing'." },
               area: { type: "string" },
-            }, required: ["title", "brief", "agent_role", "area"] },
+              success_check: { type: "string", description: "Prova oggettiva del completamento." },
+              failure_condition: { type: "string", description: "Condizione fail-fast." },
+              required_capabilities: { type: "array", items: { type: "string" } },
+              depends_on_previous: { type: "boolean", description: "true solo se richiede davvero l'output dello step precedente." },
+            }, required: ["title", "brief", "agent_role", "area", "success_check", "failure_condition", "required_capabilities"] },
           },
         },
         required: ["capito", "plan_name", "plan_description", "steps"],
@@ -262,7 +266,7 @@ export async function POST(req: Request) {
       reply = "Non trovo un piano in attesa da avviare. Dammi di nuovo l'obiettivo e te lo ripropongo.";
     }
   } else if (block?.name === "proponi_piano" && block.input) {
-    const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string }[] };
+    const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; success_check: string; failure_condition: string; required_capabilities: string[]; depends_on_previous?: boolean }[] };
     const steps = (inp.steps ?? []).filter((s) => s && s.title).slice(0, 6);
     // MAI creare un piano vuoto (causa report a costo 0): se gli step sono
     // arrivati vuoti (troncamento), non creare il piano e chiedi di riprovare.
@@ -273,11 +277,34 @@ export async function POST(req: Request) {
       const planId = (planRow.data as { id: number } | null)?.id ?? null;
       msgPlanId = planId;
       if (planId) {
-        await supabase.from("hermes_tasks").insert(steps.map((s, i) => ({
-          brand: BRAND, plan_id: planId, title: s.title,
-          brief: `${s.brief}\n\n[ruolo suggerito: ${s.agent_role} · area ${s.area}]`,
-          agent: null as string | null, status: "todo", priority: i + 1,
-        })));
+        const areaResult = await supabase.rpc("get_valid_agent_areas");
+        const validAreas = Array.isArray(areaResult.data) ? areaResult.data.map(String) : [];
+        const createdTaskIds: number[] = [];
+        for (let index = 0; index < steps.length; index += 1) {
+          const step = steps[index];
+          const area = validAreas.includes(step.area) ? step.area : "planning";
+          const dependency = step.depends_on_previous && index > 0 ? [createdTaskIds[index - 1]] : [];
+          const inserted = await supabase.from("hermes_tasks").insert({
+            brand: BRAND,
+            plan_id: planId,
+            title: step.title,
+            brief: `${step.brief}\n\nSUCCESS: ${step.success_check}\nFAIL-FAST: ${step.failure_condition}\nCAPABILITY: ${step.required_capabilities.join(", ") || "nessuna"}\n\n[ruolo suggerito: ${step.agent_role} · area ${area}]`,
+            agent: null,
+            area,
+            depends_on: dependency,
+            metadata: {
+              agent_role: step.agent_role,
+              success_check: step.success_check,
+              failure_condition: step.failure_condition,
+              required_capabilities: step.required_capabilities,
+              capability_gate: "pending",
+            },
+            status: "todo",
+            priority: index + 1,
+          }).select("id").single();
+          if (inserted.error) throw new Error(inserted.error.message);
+          createdTaskIds.push((inserted.data as { id: number }).id);
+        }
       }
       const stepsTxt = steps.map((s, i) => `${i + 1}. **${s.title}** — ${s.brief} _(→ ${s.agent_role})_`).join("\n");
       if (hermesPermissions.full_access && planId) executePlanId = planId;
