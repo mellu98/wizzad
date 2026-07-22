@@ -21,9 +21,9 @@ export async function POST(req: Request) {
   const stale = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   await supabase.from("hermes_runs").update({ status: "error", error: "run interrotta (timeout): chiusa dal sistema", finished_at: new Date().toISOString() }).eq("status", "running").lt("started_at", stale);
 
-  const nextRes = await supabase.from("hermes_tasks").select("id, title, brief, agent").eq("brand", BRAND).eq("plan_id", body.plan_id).eq("status", "todo").order("priority").limit(1).maybeSingle();
+  const nextRes = await supabase.from("hermes_tasks").select("id, title, brief, agent, assigned_agent_id, depends_on, metadata").eq("brand", BRAND).eq("plan_id", body.plan_id).eq("status", "todo").order("priority").limit(1).maybeSingle();
   if (nextRes.error) return NextResponse.json({ ok: false, error: nextRes.error.message }, { status: 500 });
-  const task = nextRes.data as { id: number; title: string; brief: string | null; agent: string | null } | null;
+  const task = nextRes.data as { id: number; title: string; brief: string | null; agent: string | null; assigned_agent_id: string | null; depends_on: number[] | null; metadata: Record<string, unknown> | null } | null;
 
   const remaining = async () => {
     const { count } = await supabase.from("hermes_tasks").select("id", { count: "exact", head: true }).eq("brand", BRAND).eq("plan_id", body.plan_id).eq("status", "todo");
@@ -31,8 +31,29 @@ export async function POST(req: Request) {
   };
   if (!task) return NextResponse.json({ ok: true, done: true, remaining: 0, message: "Piano completato." });
 
+  const dependencyIds = Array.isArray(task.depends_on) ? task.depends_on : [];
+  if (dependencyIds.length > 0) {
+    const dependenciesRes = await supabase.from("hermes_tasks").select("id, status, output").in("id", dependencyIds);
+    const dependencies = (dependenciesRes.data as { id: number; status: string; output: string | null }[] | null) ?? [];
+    const pendingDependencies = dependencyIds.filter((id) => {
+      const dependency = dependencies.find((row) => row.id === id);
+      return !dependency || dependency.status !== "done";
+    });
+    if (pendingDependencies.length > 0) {
+      return NextResponse.json({
+        ok: true,
+        waiting: true,
+        task_id: task.id,
+        task_title: task.title,
+        depends_on: pendingDependencies,
+        message: `Task in attesa delle dipendenze: ${pendingDependencies.map((id) => `#${id}`).join(", ")}`,
+        remaining: await remaining(),
+      });
+    }
+  }
+
   // 1) agente (in-process, con autonomia)
-  let agentId = task.agent;
+  let agentId = task.assigned_agent_id ?? task.agent;
   let created: string | null = null;
   if (!agentId) {
     const r = await routeTask(supabase, { taskId: task.id, title: task.title, brief: task.brief ?? "", autonomous: true });
@@ -45,6 +66,11 @@ export async function POST(req: Request) {
   } else {
     await supabase.from("agent_registry").update({ enabled: true, status: "live" }).eq("id", agentId).eq("enabled", false);
   }
+
+  await supabase.from("hermes_tasks").update({
+    metadata: { ...(task.metadata ?? {}), capability_gate: "passed", capability_gate_at: new Date().toISOString(), routed_agent: agentId },
+    updated_at: new Date().toISOString(),
+  }).eq("id", task.id);
 
   // 2) esegui e registra il flow live nel Playground
   const areaRes = await supabase.from("agent_registry").select("area, display_name").eq("id", agentId).maybeSingle();
