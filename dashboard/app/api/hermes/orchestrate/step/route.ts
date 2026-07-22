@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { runAgentOnTask } from "@/lib/agent-run";
 import { routeTask } from "@/lib/agent-orchestrate";
+import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -56,7 +57,15 @@ export async function POST(req: Request) {
   let agentId = task.assigned_agent_id ?? task.agent;
   let created: string | null = null;
   if (!agentId) {
-    const r = await routeTask(supabase, { taskId: task.id, title: task.title, brief: task.brief ?? "", autonomous: true });
+    const r = await routeTask(supabase, {
+      taskId: task.id,
+      title: task.title,
+      brief: task.brief ?? "",
+      autonomous: true,
+      requiredCapabilities: Array.isArray(task.metadata?.required_capabilities)
+        ? task.metadata.required_capabilities.map(String)
+        : [],
+    });
     agentId = r.agentId;
     created = r.created;
     if (!agentId) {
@@ -70,10 +79,7 @@ export async function POST(req: Request) {
   const agentRes = await supabase.from("agent_registry").select("area, display_name, capabilities").eq("id", agentId).maybeSingle();
   const agentInfo = agentRes.data as { area: string; display_name: string; capabilities: unknown } | null;
   const agentArea = agentInfo?.area ?? "agents";
-  const platformCapabilities = new Set([
-    "web_search", "web_fetch", "db_tasks_read", "db_tasks_write",
-    "metrics_read", "bibbia_write", "bibbia_propose",
-  ]);
+  const platformCapabilities = new Set<string>(AGENT_RUNTIME_CAPABILITIES);
   const agentCapabilities = Array.isArray(agentInfo?.capabilities) ? agentInfo.capabilities.map(String) : [];
   agentCapabilities.forEach((capability) => platformCapabilities.add(capability));
   const requiredCapabilities = Array.isArray(task.metadata?.required_capabilities)
