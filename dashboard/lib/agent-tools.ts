@@ -1,12 +1,35 @@
 import { getServerSupabase } from "@/lib/supabase";
 import type { ToolDef } from "@/lib/agents";
+import { executeHermesTool } from "@/lib/hermes/executor";
+import { HERMES_ANTHROPIC_TOOLS } from "@/lib/hermes/tools";
 
 type SB = ReturnType<typeof getServerSupabase>;
 
 // Strumenti "azione reale" a disposizione degli agenti durante un task.
 // Sicuri: leggi_metriche è read-only; deposita_proposta_bibbia NON scrive nella
 // Bibbia, deposita una proposta che il CEO approva.
+const HERMES_AGENT_TOOLS: ToolDef[] = HERMES_ANTHROPIC_TOOLS.map((tool) => ({
+  name: tool.name,
+  description: tool.description,
+  input_schema: {
+    type: "object",
+    properties: tool.input_schema.properties as Record<string, unknown>,
+    required: [...tool.input_schema.required],
+  },
+}));
+
+export const AGENT_RUNTIME_CAPABILITIES = [
+  "web_search", "web_fetch",
+  "db_tasks_read", "db_tasks_write",
+  "agent_registry_read", "agent_registry_write",
+  "agent_runs_read", "agent_runs_write",
+  "metrics_read", "bibbia_write", "bibbia_propose",
+] as const;
+
+const HERMES_AGENT_TOOL_NAMES = new Set(HERMES_AGENT_TOOLS.map((tool) => tool.name));
+
 export const AGENT_TOOLS: ToolDef[] = [
+  ...HERMES_AGENT_TOOLS,
   {
     name: "leggi_metriche",
     description: "Legge un riassunto dei dati di business dal vivo: P&L mensile, incasso COD, freschezza delle fonti. Usalo quando ti servono numeri reali.",
@@ -60,6 +83,11 @@ const n = (v: number | null | undefined) => Number(v ?? 0);
 export function makeToolExecutor(sb: SB, ctx: { brand: string; taskId: number; agentId: string }) {
   return async (name: string, input: Record<string, unknown>): Promise<string> => {
     try {
+      if (HERMES_AGENT_TOOL_NAMES.has(name)) {
+        const result = await executeHermesTool({ name, input }, sb);
+        return JSON.stringify(result);
+      }
+
       if (name === "leggi_metriche") {
         const [monthly, cod, fresh] = await Promise.all([
           sb.from("v_monthly_pnl").select("*").eq("brand", ctx.brand).order("month", { ascending: false }).limit(3),
