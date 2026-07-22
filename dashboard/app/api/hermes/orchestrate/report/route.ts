@@ -64,6 +64,14 @@ export async function POST(req: Request) {
   const doneN = (byStatus.done ?? 0) + (byStatus.review ?? 0);
   const audit = `**Verifica (dati reali):** ${doneN}/${tasks.length} step chiusi · stati ${JSON.stringify(byStatus)} · costo ${cost ? `${cost.tokens} token · € ${Number(cost.cost_eur).toFixed(4)}` : "n/d"}.`;
 
+  // GATE anti-spreco: se NESSUN task è davvero completato, niente report LLM.
+  if (doneN === 0) {
+    const canned = `${audit}\n\nNessuno step è stato completato: non genero un report (risparmio token). Sblocca/riesegui i task oppure rivedi il piano.`;
+    await finishRun(supabase, runId, { status: "success", model, output_summary: canned.slice(0, 400) });
+    await supabase.from("hermes_plans").update({ last_report: canned, report_at: new Date().toISOString() }).eq("id", body.plan_id);
+    return NextResponse.json({ ok: true, report: canned, cost_eur: Number(cost?.cost_eur ?? 0), tokens: Number(cost?.tokens ?? 0), gated: true });
+  }
+
   const tasksCtx = tasks.map((t, i) => `${i + 1}. [${t.status}] ${t.title} (agente: ${t.agent ?? "—"})\n${(t.output ?? "(nessun output)").slice(0, 700)}`).join("\n\n");
   const system = "Sei Hermes: scrivi al CEO un report finale BREVE e concreto di un piano. In italiano, markdown, max ~10 righe, niente fronzoli.";
   const userMsg = `PIANO: ${plan.name}\n${plan.description?.slice(0, 300) ?? ""}\n\nESITO STEP:\n${tasksCtx}\n\n${audit}\n\nScrivi il report (risultato, cosa manca, prossimo passo).`;

@@ -46,12 +46,25 @@ async function insertVerified(db: Db, table: Parameters<typeof reread>[1], value
   return reread(db, table, (data as Row).id as string | number);
 }
 
+// Confronto stabile: ordina le chiavi degli oggetti così il round-trip di jsonb
+// (che NON conserva l'ordine delle chiavi) non fa fallire la verifica.
+function stable(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(stable);
+  if (v && typeof v === "object") {
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([k, val]) => [k, stable(val)]));
+  }
+  return v;
+}
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+}
+
 async function updateVerified(db: Db, table: Parameters<typeof reread>[1], id: string | number, values: Row) {
   const { error } = await db.from(table).update(values).eq("id", id);
   if (error) throw new Error(error.message);
   const row = await reread(db, table, id);
   for (const [key, value] of Object.entries(values)) {
-    if (JSON.stringify(row[key]) !== JSON.stringify(value)) throw new Error(`Verifica post-scrittura fallita per ${table}.${key}`);
+    if (!sameValue(row[key], value)) throw new Error(`Verifica post-scrittura fallita per ${table}.${key}`);
   }
   return row;
 }
