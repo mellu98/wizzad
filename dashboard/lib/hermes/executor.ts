@@ -46,17 +46,18 @@ async function insertVerified(db: Db, table: Parameters<typeof reread>[1], value
   return reread(db, table, (data as Row).id as string | number);
 }
 
-// Confronto stabile: ordina le chiavi degli oggetti così il round-trip di jsonb
-// (che NON conserva l'ordine delle chiavi) non fa fallire la verifica.
-function stable(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(stable);
-  if (v && typeof v === "object") {
-    return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([k, val]) => [k, stable(val)]));
+function canonicalJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.keys(value).sort().map((key) => [key, canonicalJson(value[key])])
+    );
   }
-  return v;
+  return value;
 }
-function sameValue(a: unknown, b: unknown): boolean {
-  return JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+
+function persistedValueMatches(expected: unknown, actual: unknown): boolean {
+  return JSON.stringify(canonicalJson(actual)) === JSON.stringify(canonicalJson(expected));
 }
 
 async function updateVerified(db: Db, table: Parameters<typeof reread>[1], id: string | number, values: Row) {
@@ -64,7 +65,14 @@ async function updateVerified(db: Db, table: Parameters<typeof reread>[1], id: s
   if (error) throw new Error(error.message);
   const row = await reread(db, table, id);
   for (const [key, value] of Object.entries(values)) {
-    if (!sameValue(row[key], value)) throw new Error(`Verifica post-scrittura fallita per ${table}.${key}`);
+    if (key.endsWith("_at") && value != null) {
+      const persisted = row[key];
+      if (persisted == null || Number.isNaN(new Date(String(persisted)).getTime())) {
+        throw new Error(`Verifica post-scrittura fallita per ${table}.${key}: timestamp terminale assente`);
+      }
+      continue;
+    }
+    if (!persistedValueMatches(value, row[key])) throw new Error(`Verifica post-scrittura fallita per ${table}.${key}`);
   }
   return row;
 }
@@ -166,7 +174,8 @@ export async function executeHermesTool(raw: unknown, db: Db = getServerSupabase
       const area = await existingArea(db, "agent_runs", id, input); if (input.area != null) values.area = area;
       const status = enumField(input, "status", RUN_STATUSES); if (status) values.status = status;
       for (const key of ["summary", "error"] as const) { const value = stringField(input, key); if (value) values[key] = value; }
-      if (status && status !== "running") values.finished_at = new Date().toISOString();
+      if (status === "running") values.finished_at = null;
+      if (status === "done" || status === "error") values.finished_at = new Date().toISOString();
       data = await updateVerified(db, "agent_runs", id, values);
     } else if (name === "create_run_step") {
       const runId = idField(input, "run_id"); const run = await reread(db, "agent_runs", runId);

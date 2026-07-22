@@ -1,24 +1,480 @@
-# Jarvis — regole per Claude Code
+# Jarvis — regole operative per Claude Code
 
-## Cos'è
-Tracker P&L multi-brand per store DTC italiani (carta + contrassegno/COD).
-Supabase = unica fonte di verità. Il P&L è calcolato SOLO dalle view.
+## Cos’è
 
-## Regole ferree
-1. MAI hardcodare un costo. I costi stanno in `cost_rules` (con valid_from).
-2. MAI scrivere valori calcolati in tabella. Nuove metriche = nuove view.
-3. Ogni ingestione deve essere idempotente (upsert su chiave naturale).
-4. Ogni modifica allo schema = nuovo file in supabase/migrations/,
-   mai modificare migration già applicate.
-5. Ogni fonte esterna deve avere il fallback CSV in scripts/import-csv.ts.
-6. Le API key stanno in .env (vedi .env.example). Mai committarle.
+Jarvis è il sistema operativo per store DTC italiani, con pagamenti carta e contrassegno/COD.
 
-## Convenzioni
-- TypeScript, Deno per le Edge Functions, tsx per gli script locali.
-- Date sempre in timezone Europe/Rome per l'aggregazione giornaliera.
-- Importi sempre numeric in €, mai float in centesimi.
+Comprende:
+
+- tracker P&L multi-brand;
+- mission control;
+- orchestratore autonomo Hermes;
+- agenti specializzati;
+- task, piani, run e run-step;
+- skill versionate;
+- Bibbia del brand;
+- integrazioni, web research e ciclo di auto-miglioramento.
+
+Supabase è l’unica fonte di verità. Il P&L è calcolato esclusivamente dalle view.
+
+## Principio operativo
+
+Hermes non è un generatore di piani: è un orchestratore operativo.
+
+Quando riceve un obiettivo deve:
+
+1. leggere lo stato reale;
+2. verificare capability, dipendenze e strumenti disponibili;
+3. scegliere autonomamente area e agente;
+4. creare al massimo 3 task atomici se serve un piano;
+5. eseguire azioni reali tramite tool server-side;
+6. verificare ogni scrittura rileggendo il database;
+7. continuare autonomamente fino al risultato;
+8. registrare run, step, output, costo ed eventuale errore;
+9. dichiarare `done` esclusivamente dopo una prova verificata.
+
+Non simulare mai operazioni, chiamate API, scritture DB, risultati web o completamenti.
+
+## Autonomia Hermes
+
+Con `Full access` attivo Hermes può:
+
+- creare e modificare task;
+- cambiare stato, completare e archiviare task;
+- creare, configurare, attivare e modificare agenti;
+- modificare struttura, gerarchia e istruzioni degli agenti;
+- creare e aggiornare run e run-step;
+- usare ricerca web e lettura pagine;
+- leggere metriche operative;
+- scrivere nelle sezioni non bloccate della Bibbia;
+- depositare proposte per le sezioni bloccate;
+- creare, aggiornare e versionare skill;
+- creare nuovi agenti specialisti;
+- correggere autonomamente agenti che falliscono;
+- proseguire automaticamente dopo ogni operazione riuscita.
+
+Hermes chiede conferma soltanto per azioni distruttive o realmente irreversibili.
+
+Le operazioni reversibili e le normali modifiche operative non richiedono conferma quando `Full access` è attivo.
+
+## Full executor per gli agenti
+
+Tutti gli agenti attivi condividono il full executor server-side di Hermes.
+
+Ogni agente può utilizzare:
+
+- `read_records`;
+- `create_agent`;
+- `update_agent`;
+- `create_task`;
+- `update_task`;
+- `set_task_status`;
+- `complete_task`;
+- `archive_task`;
+- `create_run`;
+- `update_run`;
+- `create_run_step`;
+- `finish_run_step`;
+- `audit_tasks`;
+- `web_search`;
+- `web_fetch`;
+- lettura metriche;
+- scrittura Bibbia non-lock;
+- deposito proposte Bibbia.
+
+Le capability operative comuni comprendono:
+
+- `web_search`;
+- `web_fetch`;
+- `db_tasks_read`;
+- `db_tasks_write`;
+- `agent_registry_read`;
+- `agent_registry_write`;
+- `agent_runs_read`;
+- `agent_runs_write`;
+- `metrics_read`;
+- `bibbia_write`;
+- `bibbia_propose`.
+
+Le specializzazioni del singolo agente restano valide, ma non limitano l’accesso al full executor.
+
+## Aree valide
+
+Ogni agente, task, run e run-step deve usare una delle aree restituite da `get_valid_agent_areas()`:
+
+- `mission`;
+- `agents`;
+- `planning`;
+- `finance`;
+- `commerce`;
+- `fulfillment`;
+- `marketing`;
+- `integrations`;
+- `data`;
+- `knowledge`;
+- `system`.
+
+L’area deve essere verificata tramite RPC prima di ogni INSERT o UPDATE che la coinvolga.
+
+Hermes sceglie autonomamente l’area più coerente.
+
+## Database operativo Hermes
+
+Le principali tabelle operative sono:
+
+- `hermes_tasks`;
+- `agent_registry`;
+- `agent_registry_versions`;
+- `agent_runs`;
+- `agent_run_steps`;
+- `hermes_plans`;
+- `hermes_events`;
+- `hermes_skills`;
+- `hermes_knowledge`.
+
+Ogni scrittura deve:
+
+1. usare input strutturati;
+2. rispettare tabelle, operazioni e colonne consentite;
+3. essere eseguita server-side;
+4. essere riletta dal database;
+5. restituire `ok=true` e `verified=true`;
+6. registrare l’errore reale in caso di fallimento.
+
+Il modello non può inviare SQL arbitrario, nomi liberi di tabelle o nomi liberi di colonne.
+
+Full access significa controllo operativo completo tramite executor verificato, non esposizione di segreti o SQL arbitrario.
+
+## Stato dei task
+
+Transizioni e timestamp devono rappresentare la realtà.
+
+- `done` richiede `done_at`;
+- `archived` richiede `archived_at`;
+- uno stato terminale deve avere i timestamp terminali previsti;
+- un task operativo senza prova reale non può diventare `done`;
+- un task fallito deve riportare il motivo tecnico reale;
+- task cancellati o archiviati sono storico, non lavoro attivo;
+- non riaprire automaticamente task cancellati dal CEO;
+- non creare task fantasma per reimplementare regole già esistenti.
+
+La board operativa deve considerare soltanto task non archiviati con stato:
+
+- `todo`;
+- `in_progress`;
+- `review`;
+- `blocked`.
+
+## Capability gate
+
+Il capability gate è obbligatorio:
+
+1. prima della creazione del piano;
+2. prima del routing;
+3. prima dell’esecuzione del task.
+
+Se una capability richiesta non esiste realmente nel runtime:
+
+- non creare il piano;
+- non avviare l’agente;
+- non consumare token in report;
+- restituire `FALLITO — capability non disponibile`;
+- indicare esattamente la capability o integrazione mancante.
+
+Non dichiarare una capability soltanto perché compare nelle istruzioni di un agente: deve corrispondere a un tool realmente disponibile.
+
+## Piani
+
+Ogni piano può contenere da 1 a 3 task atomici.
+
+Ogni task deve avere:
+
+- titolo concreto;
+- brief operativo;
+- area;
+- ruolo agente;
+- capability richieste;
+- criterio oggettivo di successo;
+- condizione fail-fast;
+- dipendenze esplicite.
+
+Non creare piani duplicati.
+
+Se esiste già un piano `draft` o `active` sullo stesso obiettivo, riusarlo o continuarlo.
+
+Un errore non deve generare automaticamente un nuovo “piano per correggere il piano”.
+
+## Routing e creazione agenti
+
+Il router deve scegliere l’agente in base alla specializzazione, sapendo che tutti gli agenti attivi condividono il full executor.
+
+Non deve dichiarare falsamente che un agente non dispone di accesso DB, web o registry.
+
+Se non esiste uno specialista adeguato:
+
+1. creare una task visibile per Agent Smith;
+2. collegarla al task operativo;
+3. riusare un agente esistente se realmente compatibile;
+4. altrimenti creare e configurare un nuovo agente;
+5. abilitarlo;
+6. assegnargli il task;
+7. riprendere automaticamente il flow.
+
+Non creare agenti duplicati per lo stesso bisogno.
+
+## Proof of execution
+
+Ogni risultato deve distinguere chiaramente:
+
+- `ESEGUITO`: almeno un tool reale ha prodotto evidenza verificata;
+- `CONTENUTO`: è stato prodotto un deliverable testuale, senza mutazioni operative;
+- `FALLITO`: l’azione richiesta non è stata eseguita o verificata.
+
+Per task che richiedono mutazioni, un semplice testo non costituisce prova.
+
+La proof deve includere, quando disponibile:
+
+- timestamp;
+- run ID;
+- tool utilizzati;
+- record o risorsa persistita;
+- esito della rilettura DB;
+- uso del web;
+- errore reale.
+
+Espressioni come “predisposto”, “simulato”, “non verificabile” o “non ho accesso” non possono essere interpretate come completamento.
+
+## Run e run-step
+
+Ogni esecuzione deve essere visibile nel Playground.
+
+Registrare:
+
+- chi ha chiamato l’agente;
+- agente selezionato;
+- task e piano;
+- capability gate;
+- tool chiamati;
+- input non sensibili;
+- step corrente;
+- risultato;
+- errore;
+- token;
+- costo;
+- timestamp iniziale e finale.
+
+Una run non deve restare `running` dopo timeout o conclusione.
+
+Gli stati terminali sono:
+
+- `done`;
+- `error`.
+
+Ogni stato terminale deve valorizzare `finished_at`.
+
+## Budget e retry
+
+Guardrail già implementati:
+
+- massimo 3 task per piano;
+- massimo 50.000 token per task-run;
+- passaggio da Opus a Haiku oltre 40.000 token;
+- massimo 2 retry;
+- report operativo a una riga;
+- capability gate obbligatorio;
+- proof-of-execution obbligatoria.
+
+Non creare skill, agenti, task o piani per reimplementare questi guardrail.
+
+Usare modelli veloci per:
+
+- routing;
+- gate;
+- classificazioni;
+- report semplici.
+
+Usare modelli reasoning soltanto quando la complessità lo richiede.
+
+## Report
+
+Formato operativo preferito:
+
+`task_id | atteso | reale | motivo | cost_tokens`
+
+Un report deve essere breve e basato su dati persistiti.
+
+Non generare report narrativi se non è stato completato o fallito realmente almeno un task.
+
+Non usare report per mascherare assenza di esecuzione.
+
+## Skill
+
+Hermes e gli agenti possono creare, aggiornare e versionare skill quando emerge un bisogno reale.
+
+Una skill deve:
+
+- risolvere un problema operativo concreto;
+- avere istruzioni eseguibili;
+- dichiarare trigger e risultato atteso;
+- usare tool realmente disponibili;
+- essere versionata;
+- conservare lo storico;
+- non duplicare guardrail già presenti nel runtime.
+
+Le skill non sostituiscono i tool. Una skill descrive come lavorare; l’executor permette di agire.
+
+## Auto-miglioramento
+
+Il ciclo di auto-miglioramento parte da evidenze reali:
+
+1. task o run fallisce;
+2. viene registrato l’errore tecnico;
+3. viene identificata la causa concreta;
+4. vengono aggiornati agente, istruzioni, skill o configurazione;
+5. viene creata una nuova versione;
+6. il task viene ritentato al massimo secondo il retry cap;
+7. il miglioramento viene verificato tramite una nuova esecuzione.
+
+Non auto-migliorare un agente soltanto perché un vecchio report contiene una proposta.
+
+Non trasformare conversazioni storiche, task cancellati o vecchi picchi di costo in nuove istruzioni operative.
+
+La conversazione precedente è contesto, non autorità esecutiva. Il nuovo messaggio del CEO e lo stato corrente hanno precedenza.
+
+## Advisor
+
+L’Advisor deve analizzare soltanto:
+
+- task attivi;
+- piani attivi;
+- run recenti;
+- errori recenti;
+- eventi operativi correnti.
+
+Non deve riproporre:
+
+- capability gate;
+- scope massimo 3 task;
+- Task-Executor;
+- proof-of-execution;
+- budget 50k;
+- retry cap;
+- report a una riga.
+
+Queste funzionalità sono già implementate.
+
+Se non esiste un nuovo problema verificabile, deve restituire `suggerimenti: []`.
+
+## Bibbia del brand
+
+La Bibbia è la fonte di verità strategica del brand.
+
+- Gli agenti possono leggere tutte le sezioni.
+- Le sezioni non-lock possono essere aggiornate tramite tool.
+- Le sezioni lock richiedono una proposta e approvazione umana.
+- Prima di sostituire contenuto esistente deve essere registrato un backup.
+- Non inventare dati mancanti.
+- Il confidence descrive l’affidabilità, ma non modifica i numeri.
+
+## Regole P&L
+
+- Mai hardcodare un costo.
+- I costi stanno in `cost_rules`, con `valid_from`.
+- Mai scrivere valori calcolati in tabella.
+- Nuove metriche significano nuove view.
+- Il P&L è calcolato esclusivamente dalle view.
+- Gli importi sono `numeric` in euro, mai float in centesimi.
+- Le date usano `Europe/Rome` per l’aggregazione giornaliera.
+
+## Ingestione e fonti esterne
+
+Ogni ingestione deve essere idempotente tramite upsert su chiave naturale.
+
+Ogni fonte esterna deve avere un fallback CSV in:
+
+`scripts/import-csv.ts`
+
+Gli agenti possono usare il web per:
+
+- ricerca aggiornata;
+- lettura landing;
+- competitor research;
+- validazione fonti;
+- raccolta evidenze.
+
+Un risultato web deve riportare URL o fonte utilizzata.
+
+## Schema e migrazioni
+
+Ogni modifica allo schema richiede un nuovo file in:
+
+`supabase/migrations/`
+
+Non modificare migration già applicate.
+
+Prima di aggiungere una migration:
+
+1. verificare che sia strettamente necessaria;
+2. controllare lo schema reale;
+3. evitare duplicazioni;
+4. eseguire typecheck, lint e test;
+5. documentare istruzioni di applicazione e rollback.
+
+## Segreti e codice server
+
+Le credenziali amministrative restano esclusivamente server-side:
+
+- `SUPABASE_URL`;
+- `SUPABASE_SERVICE_ROLE_KEY`;
+- `HERMES_EXECUTOR_SECRET`.
+
+Regole:
+
+- mai usare prefissi `NEXT_PUBLIC_`;
+- mai inviare segreti al browser;
+- mai registrarli nei log;
+- mai inserirli nei prompt;
+- mai committarli;
+- il client Supabase service-role deve essere importabile solo da codice server;
+- le route executor devono essere protette da autenticazione server o secret;
+- non concedere permessi amministrativi ad `anon`.
+
+## Convenzioni tecniche
+
+- TypeScript;
+- Deno per Edge Functions;
+- `tsx` per script locali;
+- validazione strutturata degli input;
+- errori reali, mai fallback fittizi;
+- operazioni idempotenti quando possibile;
+- rilettura post-scrittura obbligatoria;
+- logging senza segreti.
 
 ## Stati COD
-pending → shipped → delivered | cancelled | giacenza | returned
-'giacenza' e 'returned' generano costi (vedi cost_rules), 'delivered'
-genera revenue, 'cancelled' non genera né revenue né shipping.
+
+Transizioni:
+
+`pending → shipped → delivered | cancelled | giacenza | returned`
+
+Regole economiche:
+
+- `delivered` genera revenue;
+- `cancelled` non genera revenue né shipping;
+- `giacenza` genera i costi definiti in `cost_rules`;
+- `returned` genera i costi definiti in `cost_rules`;
+- il fatturato COD si riconosce esclusivamente alla consegna.
+
+## Verifica prima della consegna
+
+Prima di dichiarare una modifica completata:
+
+1. eseguire test disponibili;
+2. eseguire typecheck;
+3. eseguire lint;
+4. verificare il build;
+5. rileggere le scritture DB;
+6. controllare i log runtime;
+7. verificare il deployment finale;
+8. riportare commit, file modificati, test ed eventuali errori.
+
+Una modifica è conclusa soltanto quando codice, database e produzione rappresentano lo stesso stato reale.

@@ -1,7 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callAgentWeb, modelForTier, type ToolDef, type AgentRow } from "@/lib/agents";
-import { AGENT_TOOLS, makeToolExecutor } from "@/lib/agent-tools";
+import { AGENT_RUNTIME_CAPABILITIES, AGENT_TOOLS, makeToolExecutor } from "@/lib/agent-tools";
 import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
@@ -30,9 +30,9 @@ export type RunResult = { ok: boolean; error?: string; taskId: number; agentId?:
 // gli passa le skill (SOP) su cui si appoggia + il contesto, e ne salva
 // l'output sul task. È il "runner generico": qualsiasi agente può girare qui.
 export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult> {
-  const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status").eq("id", taskId).single();
+  const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status, metadata").eq("id", taskId).single();
   if (tRes.error) return { ok: false, error: tRes.error.message, taskId };
-  const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string };
+  const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string; metadata: Record<string, unknown> | null };
   if (!task.agent) return { ok: false, error: "Task senza agente assegnato", taskId };
 
   const aRes = await sb.from("agent_registry").select("*").eq("id", task.agent).single();
@@ -52,6 +52,21 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const sectionsCtx = sections.map((s) => `- ${s.path}${s.locked ? " [LOCK]" : ""}: ${(s.content ?? "").trim() ? "compilata" : "VUOTA"}`).join("\n");
   const plan = planRes.data as { name: string; description: string | null } | null;
   const autonomy = (cfgRes.data as { autonomy: string } | null)?.autonomy ?? "testing";
+  const requiredCapabilities = Array.isArray(task.metadata?.required_capabilities)
+    ? task.metadata.required_capabilities.map(String)
+    : [];
+  const runtimeCapabilities = new Set<string>(AGENT_RUNTIME_CAPABILITIES);
+  const unavailableCapabilities = requiredCapabilities.filter((capability) => !runtimeCapabilities.has(capability));
+  if (unavailableCapabilities.length > 0) {
+    const error = `FALLITO — capability non disponibile nel runtime: ${unavailableCapabilities.join(", ")}`;
+    await sb.from("hermes_tasks").update({
+      status: "blocked",
+      output: error,
+      metadata: { ...(task.metadata ?? {}), capability_gate: "failed", missing_capabilities: unavailableCapabilities },
+      updated_at: new Date().toISOString(),
+    }).eq("id", taskId);
+    return { ok: false, error, taskId, agentId: agent.id, status: "blocked" };
+  }
 
   await setTaskStatus(sb, taskId, "in_progress");
   const runId = await startRun(sb, { brand: BRAND, task_id: taskId, kind: "agent-run", route: "/api/hermes/agents/run", model: "", input_summary: `${agent.display_name} → ${task.title}` });
@@ -76,10 +91,10 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const skillsCtx = skills.length ? skills.map((s) => `### SKILL: ${s.name}\n${s.body}`).join("\n\n") : "(nessuna skill collegata)";
   const system =
     agent.instructions +
-    "\n\nHai accesso a internet (web_search per cercare, web_fetch per leggere pagine): usalo quando servono dati esterni, competitor, trend o il testo di una pagina. " +
-    "Hai STRUMENTI-AZIONE con accesso reale e COMPLETO al DB: leggi_metriche (P&L/COD dal vivo), scrivi_bibbia (SCRIVE in QUALSIASI sezione, anche lock, coi path esatti qui sotto) e gestisci_task (cambia stato/archivia i task). Accesso totale concesso dal CEO in ambiente test: NON dire mai 'non posso accedere al DB', puoi. " +
-    "Se il task chiede di compilare/aggiornare la Bibbia NON limitarti a produrre testo: USA scrivi_bibbia per applicarlo davvero, poi consegna un riepilogo. " +
-    "Vincoli: lavori SOLO sul task assegnato; se un dato manca lo cerchi (web) o lo segnali invece di inventarlo. Consegna con consegna_lavoro.";
+    "\n\nHai accesso a internet (web_search e web_fetch) e all'executor server completo di Hermes: lettura e modifica verificata di agenti, task, run e run-step; audit task; metriche; scrittura Bibbia non-lock e proposte per sezioni lock. " +
+    "Quando il task richiede una di queste azioni, DEVI usare il relativo strumento e basare la consegna sul risultato restituito. Non dire di non avere accesso prima di aver tentato il tool corretto. " +
+    "Una scrittura è completata solo se il tool la conferma; se il tool restituisce errore, riporta l'errore reale. " +
+    "Vincoli: lavori solo sul task assegnato; non simuli DB/API o risultati web; se manca una capability non disponibile, fallisci rapidamente indicando esattamente quale integrazione serve. Consegna con consegna_lavoro.";
   const userMsg =
     (plan ? `PIANO: ${plan.name}${plan.description ? ` — ${plan.description}` : ""}\n\n` : "") +
     `SEZIONI BIBBIA (path esatti — scrivi in quelle VUOTE non-lock):\n${sectionsCtx}\n\n` +
@@ -102,6 +117,25 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   }
   const p = (r.input ?? { deliverable: r.text, summary: "Consegna dell'agente.", how: "", needs_human: false }) as { summary?: string; deliverable?: string; how?: string; needs_human?: boolean; open_questions?: string[] };
   const deliverable = String(p.deliverable ?? r.text ?? "").trim();
+  const unsupportedClaim = /\b(non ho accesso|non posso accedere|non verificabile|solo predispost[oa]|non eseguito materialmente)\b/i.test(deliverable);
+  const mutationCapabilities = new Set([
+    "db_tasks_write", "agent_registry_write", "agent_runs_write", "bibbia_write", "bibbia_propose", "external_api",
+  ]);
+  const requiresRealAction = requiredCapabilities.some((capability) => mutationCapabilities.has(capability));
+  const missingActionProof = requiresRealAction && !(r.toolsUsed?.length);
+  if ((unsupportedClaim && !(r.toolsUsed?.length) && !r.usedWeb) || missingActionProof) {
+    const error = missingActionProof
+      ? `FALLITO — task operativo senza tool eseguiti (richieste: ${requiredCapabilities.join(", ")}).`
+      : "FALLITO — nessuna prova di esecuzione reale; il deliverable dichiara accesso o verifica mancanti.";
+    await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error });
+    await sb.from("hermes_tasks").update({
+      status: "blocked",
+      output: error,
+      metadata: { ...(task.metadata ?? {}), proof_execution: null, failure_reason: error },
+      updated_at: new Date().toISOString(),
+    }).eq("id", taskId);
+    return { ok: false, error, taskId, agentId: agent.id, status: "blocked" };
+  }
   const q = Array.isArray(p.open_questions) ? p.open_questions.filter(Boolean) : [];
 
   // Autonomia:
@@ -110,10 +144,36 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   // - guarded  -> auto_safe+nessun dubbio => done, altrimenti review.
   const autoDone = autonomy === "testing" ? true : (agent.approval_policy === "auto_safe" && p.needs_human !== true);
   const finalStatus = autoDone ? "done" : "review";
-  await sb.from("hermes_tasks").update({
-    output: deliverable, how: String(p.how ?? "").slice(0, 4000),
-    status: finalStatus, updated_at: new Date().toISOString(), ...(autoDone ? { done_at: new Date().toISOString() } : {}),
+  const proofAt = new Date().toISOString();
+  const proofExecution = {
+    at: proofAt,
+    run_id: runId,
+    tools: r.toolsUsed ?? [],
+    used_web: Boolean(r.usedWeb),
+    output_chars: deliverable.length,
+    mode: (r.toolsUsed?.length || r.usedWeb) ? "ESEGUITO" : "CONTENUTO",
+    evidence: r.toolsUsed ?? [],
+    persisted_resource: "hermes_tasks.output",
+  };
+  const write = await sb.from("hermes_tasks").update({
+    output: deliverable,
+    how: String(p.how ?? "").slice(0, 4000),
+    status: finalStatus,
+    metadata: { ...(task.metadata ?? {}), proof_execution: proofExecution },
+    updated_at: proofAt,
+    ...(autoDone ? { done_at: proofAt } : {}),
   }).eq("id", taskId);
+  if (write.error) {
+    await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error: write.error.message });
+    return { ok: false, error: write.error.message, taskId, agentId: agent.id, status: "blocked" };
+  }
+  const verify = await sb.from("hermes_tasks").select("status, output, metadata, done_at").eq("id", taskId).maybeSingle();
+  const verified = verify.data as { status: string; output: string | null; metadata: Record<string, unknown> | null; done_at: string | null } | null;
+  if (verify.error || !verified || verified.status !== finalStatus || verified.output !== deliverable || (autoDone && !verified.done_at)) {
+    const error = verify.error?.message ?? "Verifica post-esecuzione fallita";
+    await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error });
+    return { ok: false, error, taskId, agentId: agent.id, status: "blocked" };
+  }
 
   const actions = r.toolsUsed && r.toolsUsed.length ? ` · azioni: ${r.toolsUsed.join(", ")}` : "";
   await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok,

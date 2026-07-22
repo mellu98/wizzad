@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, type ToolDef } from "@/lib/agents";
 import { startRun, finishRun } from "@/lib/hermes-run";
+import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -19,7 +20,7 @@ const TOOL: ToolDef = {
       plan_description: { type: "string", description: "Una frase: l'obiettivo e il criterio di 'fatto'." },
       steps: {
         type: "array",
-        description: "Da 2 a 6 task ordinati, ognuno affidabile a UN agente specialista.",
+        description: "Da 1 a 3 task atomici ordinati, ognuno affidabile a UN agente specialista.",
         items: {
           type: "object",
           properties: {
@@ -28,8 +29,12 @@ const TOOL: ToolDef = {
             agent_role: { type: "string", description: "Il tipo di specialista che serve, es. 'Copywriter landing', 'Analista angle'." },
             area: { type: "string", description: "agents|finance|marketing|commerce|fulfillment|mission|integrations" },
             model_tier: { type: "string", description: "fast|balanced|reasoning|vision" },
+            success_check: { type: "string", description: "Controllo oggettivo e verificabile che determina il successo." },
+            failure_condition: { type: "string", description: "Condizione fail-fast che impedisce di simulare l'esecuzione." },
+            required_capabilities: { type: "array", items: { type: "string", enum: ["web_search", "web_fetch", "db_tasks_read", "db_tasks_write", "metrics_read", "bibbia_write", "bibbia_propose", "agent_registry_read", "agent_registry_write", "external_api"] }, description: "Capability reali indispensabili; external_api viene rifiutata finché manca un connettore specifico." },
+            depends_on_steps: { type: "array", items: { type: "number" }, description: "Numeri 1-based degli step precedenti realmente necessari." },
           },
-          required: ["title", "brief", "agent_role", "area"],
+          required: ["title", "brief", "agent_role", "area", "success_check", "failure_condition", "required_capabilities"],
         },
       },
     },
@@ -42,9 +47,30 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const goal = (body.goal ?? "").trim();
   if (!goal) return NextResponse.json({ ok: false, error: "Descrivi l'obiettivo (goal)" }, { status: 400 });
-  const maxSteps = Math.min(8, Math.max(1, body.max_steps ?? 6));
+  const maxSteps = Math.min(3, Math.max(1, body.max_steps ?? 3));
 
   const supabase = getServerSupabase();
+  const normalize = (value: string) => new Set(value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((word) => word.length > 3));
+  const similarity = (left: string, right: string) => {
+    const a = normalize(left), b = normalize(right);
+    if (a.size === 0 || b.size === 0) return 0;
+    const common = [...a].filter((word) => b.has(word)).length;
+    return common / Math.min(a.size, b.size);
+  };
+  const existingPlansRes = await supabase.from("hermes_plans").select("id, name, description, status").eq("brand", BRAND).in("status", ["active", "draft"]);
+  const duplicate = ((existingPlansRes.data as { id: number; name: string; description: string | null; status: string }[] | null) ?? [])
+    .map((plan) => ({ ...plan, score: similarity(goal, `${plan.name} ${plan.description ?? ""}`) }))
+    .sort((a, b) => b.score - a.score)[0];
+  if (duplicate && duplicate.score >= 0.65) {
+    return NextResponse.json({
+      ok: true,
+      reused: true,
+      plan_id: duplicate.id,
+      plan_name: duplicate.name,
+      message: `Gatekeeper: riuso piano esistente #${duplicate.id}; nuovo piano duplicato bloccato.`,
+      score: duplicate.score,
+    });
+  }
   const [agentsRes, skillsRes, bibbiaRes] = await Promise.all([
     supabase.from("agent_registry").select("id, display_name, role, area, mission, enabled").neq("id", "agent-smith"),
     supabase.from("hermes_skills").select("name, description"),
@@ -71,22 +97,65 @@ export async function POST(req: Request) {
 
   const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: TOOL, maxTokens: 2500 });
   if (!r.ok || !r.input) { await finishRun(supabase, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Pianificazione fallita" }); return NextResponse.json({ ok: false, error: r.error ?? "Pianificazione fallita" }, { status: 502 }); }
-  const p = r.input as { plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; model_tier?: string }[] };
+  const p = r.input as { plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; model_tier?: string; success_check: string; failure_condition: string; required_capabilities: string[]; depends_on_steps?: number[] }[] };
   const steps = (p.steps ?? []).slice(0, maxSteps);
   if (steps.length === 0) { await finishRun(supabase, runId, { status: "error", model, error: "Nessuno step prodotto" }); return NextResponse.json({ ok: false, error: "Nessuno step prodotto" }, { status: 502 }); }
+
+  // Capability gate PRIMA della creazione del piano: i tool runtime sono reali
+  // e condivisi da Hermes e da ogni agente. Capability non collegate (es.
+  // external_api generica) fermano il piano senza creare task fantasma.
+  const runtimeCapabilities = new Set<string>(AGENT_RUNTIME_CAPABILITIES);
+  const unsupported = steps.flatMap((step, index) =>
+    (step.required_capabilities ?? [])
+      .filter((capability) => !runtimeCapabilities.has(capability))
+      .map((capability) => ({ step: index + 1, capability }))
+  );
+  if (unsupported.length > 0) {
+    const error = `FALLITO — capability gate pre-piano: ${unsupported.map((item) => `step ${item.step}: ${item.capability}`).join(", ")}`;
+    await finishRun(supabase, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error });
+    return NextResponse.json({ ok: false, error, unsupported }, { status: 422 });
+  }
 
   // crea il piano
   const planRes = await supabase.from("hermes_plans").insert({ brand: BRAND, name: (p.plan_name ?? goal.slice(0, 60)), description: p.plan_description ?? goal.slice(0, 200), status: "active" }).select("id").single();
   const planId = (planRes.data as { id: number } | null)?.id ?? null;
 
-  // crea i task (todo). L'agente viene assegnato/creato in fase di step.
-  const rows = steps.map((s, i) => ({
-    brand: BRAND, plan_id: planId, title: s.title,
-    brief: `${s.brief}\n\n[ruolo suggerito: ${s.agent_role} · area ${s.area}${s.model_tier ? ` · ${s.model_tier}` : ""}]`,
-    agent: null as string | null, status: "todo", priority: i + 1,
-  }));
-  const insRes = await supabase.from("hermes_tasks").insert(rows).select("id, title");
-  const created = (insRes.data as { id: number; title: string }[]) ?? [];
+  // Crea task atomici con gate esplicito e dipendenze visibili.
+  const areaRes = await supabase.rpc("get_valid_agent_areas");
+  const validAreas = Array.isArray(areaRes.data) ? areaRes.data.map(String) : [];
+  const created: { id: number; title: string }[] = [];
+  for (let index = 0; index < steps.length; index += 1) {
+    const step = steps[index];
+    const dependencies = (step.depends_on_steps ?? [])
+      .filter((number) => Number.isInteger(number) && number > 0 && number <= index)
+      .map((number) => created[number - 1]?.id)
+      .filter((id): id is number => typeof id === "number");
+    const area = validAreas.includes(step.area) ? step.area : "planning";
+    const insert = await supabase.from("hermes_tasks").insert({
+      brand: BRAND,
+      plan_id: planId,
+      title: step.title,
+      brief: `${step.brief}\n\nSUCCESS: ${step.success_check}\nFAIL-FAST: ${step.failure_condition}\nCAPABILITY: ${step.required_capabilities.join(", ") || "nessuna"}\n\n[ruolo suggerito: ${step.agent_role} · area ${area}${step.model_tier ? ` · ${step.model_tier}` : ""}]`,
+      agent: null,
+      area,
+      depends_on: dependencies,
+      metadata: {
+        agent_role: step.agent_role,
+        model_tier: step.model_tier ?? "balanced",
+        success_check: step.success_check,
+        failure_condition: step.failure_condition,
+        required_capabilities: step.required_capabilities,
+        capability_gate: "pending",
+      },
+      status: "todo",
+      priority: index + 1,
+    }).select("id, title").single();
+    if (insert.error) {
+      await finishRun(supabase, runId, { status: "error", model, error: insert.error.message });
+      return NextResponse.json({ ok: false, error: insert.error.message }, { status: 500 });
+    }
+    created.push(insert.data as { id: number; title: string });
+  }
 
   await finishRun(supabase, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: `Piano "${p.plan_name}" · ${created.length} task creati.` });
   await supabase.from("hermes_events").insert({ brand: BRAND, kind: "plan", title: `Piano creato: ${p.plan_name}`, body: `${created.length} task da eseguire.`, ref: { plan_id: planId, run_id: runId } });

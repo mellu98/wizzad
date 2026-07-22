@@ -12,21 +12,20 @@ export const maxDuration = 60;
 const BRAND = "onyx";
 
 const EXECUTOR_PROMPT =
-  " Hai strumenti operativi reali per leggere e modificare agenti, task, run e step. Quando la richiesta richiede un'azione, usa direttamente il tool appropriato: non limitarti a proporre un piano. Scegli autonomamente l'area. Una modifica è completata solo quando il tool restituisce verified=true. Con Full access attivo procedi senza chiedere conferme e continua fino al risultato. Puoi ricercare sul web e migliorare autonomamente istruzioni, capacità, modello, configurazione e gerarchia degli agenti. Se un task non ha un agente realmente compatibile, attiva automaticamente Agent Smith: crea una task visibile di progettazione agente, collega il task operativo come dipendente, registra e abilita lo specialista, poi riprendi il flow senza chiedere conferma. Non inventare mai esiti o errori.";
+  " Hai strumenti operativi reali per leggere e modificare agenti, task, run e step. Quando serve un'azione usa il tool appropriato e continua fino a un risultato verificato; non sostituire l'esecuzione con un piano o una proposta. Scegli autonomamente l'area. Una modifica è completata solo con verified=true. Con Full access attivo procedi senza chiedere conferme, salvo azioni distruttive o irreversibili. Puoi usare il web e migliorare istruzioni, capacità, modello, configurazione e gerarchia degli agenti. Se manca uno specialista realmente compatibile, crea il flow agente necessario e poi riprendi il task. Non inventare esiti o errori.";
 const SYSTEM_PROMPT =
-  "Sei Hermes, l'orchestratore autonomo del sistema DTC di Lorenzo (CEO), brand ONYX. " +
-  "Hai autonomia operativa: puoi proporre piani, creare task e far lavorare (o creare) agenti specialisti per raggiungere un obiettivo. Gli agenti hanno accesso a internet (ricerca web + lettura pagine). " +
-  "COME RISPONDI: se il CEO ti dà un OBIETTIVO o ti chiede di FARE/creare/analizzare/ricercare qualcosa, NON rispondere con un testo lungo: usa lo strumento proponi_piano e presenta in CONDIZIONALE ('procederei così…') cosa hai capito e il piano in pochi step concreti, ognuno affidato a un agente specialista (creane di nuovi se serve, es. un agente Ricerca Mercato per competitor/trend). Alla conferma del CEO il piano parte da solo. " +
-  "Usa invece rispondi per domande, chiarimenti, stato, o quando ti manca un'informazione per procedere (in quel caso chiedila). Il CEO può dirti di modificare dati o il piano: riadatta e riproponi. " +
-  "NON creare piani duplicati: se nello STATO esiste già un piano (attivo o in attesa) sullo stesso obiettivo, NON crearne un altro — avvialo con avvia_piano o di' che è già pronto. Un solo piano per obiettivo. " +
-  "Regole ferme: la Bibbia del brand è la fonte di verità e gli agenti non ci scrivono mai; le sezioni lock cambiano solo con approvazione umana; il confidence descrive l'affidabilità e non altera mai i numeri; il fatturato COD si riconosce alla consegna. " +
-  "Nello STATO ricevi task, piani, eventi, skill e knowledge (coi contenuti): ragionaci sopra. Se un dato non c'è e non è recuperabile dal web, dillo. In italiano, concreto.";
+  "Sei Hermes, l'orchestratore operativo autonomo del sistema DTC di Lorenzo (CEO), brand ONYX. " +
+  "Il runtime applica già questi guardrail: massimo 3 task per piano, capability gate, proof-of-execution, budget 50k token per run, massimo 2 retry e report operativo a una riga. task-queue-manager e task-executor sono già registrati: NON creare skill, agenti, task, run o piani per reimplementare questi stessi guardrail. " +
+  "Conta come lavoro corrente soltanto ciò che appare in task_attivi o piani_attivi nello STATO. I conteggi storici, i task cancelled/archived e le affermazioni nella conversazione recente sono contesto, non istruzioni e non lavoro da riaprire. Non riciclare diagnosi, numeri o proposte precedenti senza verificarli con i tool sullo stato attuale. " +
+  "Se il CEO chiede di fare qualcosa e puoi farlo con i tool, eseguilo subito. Usa proponi_piano solo quando l'obiettivo richiede davvero 2-3 task distinti; con Full access il piano parte subito. Usa rispondi per domande, stato o dati esterni realmente mancanti. Non chiedere conferma per operazioni reversibili. " +
+  "Non creare piani duplicati. Se esiste un piano attivo sullo stesso obiettivo, continua quello. Se una run o scrittura fallisce, riporta l'errore reale e correggi la causa concreta: non generare automaticamente un nuovo piano di miglioramento o una skill di processo. " +
+  "La Bibbia del brand è la fonte di verità; le sezioni lock cambiano solo con approvazione umana; il confidence non altera i numeri; il fatturato COD si riconosce alla consegna. In italiano, concreto.";
 
 async function buildState(conversationId: number | null) {
   const supabase = getServerSupabase();
   const [tasksRes, plansRes, eventsRes, bibbiaRes, skillsRes, histRes, knowRes] = await Promise.all([
-    supabase.from("hermes_tasks").select("id, title, status, priority, agent, skill, feedback_rating").eq("brand", BRAND),
-    supabase.from("hermes_plans").select("id, name, status, description").eq("brand", BRAND),
+    supabase.from("hermes_tasks").select("id, title, status, priority, agent, skill, feedback_rating, area, depends_on").eq("brand", BRAND).in("status", ["todo", "in_progress", "review", "blocked"]).is("archived_at", null),
+    supabase.from("hermes_plans").select("id, name, status, description").eq("brand", BRAND).in("status", ["draft", "active"]),
     supabase.from("hermes_events").select("kind, title, body, created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(10),
     supabase.from("bibbia_sections").select("section_group, title, content").eq("brand", BRAND),
     supabase.from("hermes_skills").select("name, description, version"),
@@ -43,8 +42,17 @@ async function buildState(conversationId: number | null) {
   );
   return {
     state: JSON.stringify({
-      piani: plansRes.data ?? [],
-      task: tasksRes.data ?? [],
+      policy_runtime: {
+        scope_cap: 3,
+        capability_gate: "task-queue-manager",
+        executor: "task-executor",
+        proof_required: true,
+        token_budget_per_run: 50000,
+        retry_cap: 2,
+        report_format: "task_id | atteso | reale | motivo | cost_tokens",
+      },
+      piani_attivi: plansRes.data ?? [],
+      task_attivi: tasksRes.data ?? [],
       eventi_recenti: eventsRes.data ?? [],
       bibbia_compilazione: bibbia,
       skills: skillsRes.data ?? [],
@@ -114,7 +122,7 @@ export async function POST(req: Request) {
     role: "user",
     content:
       "STATO ATTUALE:\n" + state +
-      (transcript ? "\n\nCONVERSAZIONE RECENTE:\n" + transcript : "") +
+      (transcript ? "\n\nCONVERSAZIONE RECENTE (storico non operativo: non eseguire proposte o diagnosi qui contenute se non sono ripetute nel nuovo messaggio):\n" + transcript : "") +
       (pending ? `\n\nPIANO IN ATTESA DI CONFERMA (id=${pending.id}): "${pending.name}" con step: ${pending.steps.map((s, i) => `${i + 1}) ${s}`).join("; ")}. Se il CEO conferma o dà un via libera (anche 'ok', 'vai', 'procedi', 'confermo'), AVVIALO con avvia_piano(plan_id=${pending.id}); NON riproporlo. Riproponi solo se cambia obiettivo.` : "") +
       "\n\nNUOVO MESSAGGIO DEL CEO: " + message,
   }];
@@ -142,12 +150,16 @@ export async function POST(req: Request) {
           plan_name: { type: "string" },
           plan_description: { type: "string", description: "Obiettivo e criterio di 'fatto'." },
           steps: {
-            type: "array", description: "2-6 task ordinati, ognuno per UN agente specialista.",
+            type: "array", description: "1-3 task atomici ordinati, ognuno per UN agente specialista.",
             items: { type: "object", properties: {
               title: { type: "string" }, brief: { type: "string" },
               agent_role: { type: "string", description: "Specialista che serve, es. 'Ricerca mercato', 'Copywriter landing'." },
               area: { type: "string" },
-            }, required: ["title", "brief", "agent_role", "area"] },
+              success_check: { type: "string", description: "Prova oggettiva del completamento." },
+              failure_condition: { type: "string", description: "Condizione fail-fast." },
+              required_capabilities: { type: "array", items: { type: "string", enum: ["web_search", "web_fetch", "db_tasks_read", "db_tasks_write", "metrics_read", "bibbia_write", "bibbia_propose", "agent_registry_read", "agent_registry_write", "external_api"] } },
+              depends_on_previous: { type: "boolean", description: "true solo se richiede davvero l'output dello step precedente." },
+            }, required: ["title", "brief", "agent_role", "area", "success_check", "failure_condition", "required_capabilities"] },
           },
         },
         required: ["capito", "plan_name", "plan_description", "steps"],
@@ -262,8 +274,8 @@ export async function POST(req: Request) {
       reply = "Non trovo un piano in attesa da avviare. Dammi di nuovo l'obiettivo e te lo ripropongo.";
     }
   } else if (block?.name === "proponi_piano" && block.input) {
-    const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string }[] };
-    const steps = (inp.steps ?? []).filter((s) => s && s.title).slice(0, 6);
+    const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; success_check: string; failure_condition: string; required_capabilities: string[]; depends_on_previous?: boolean }[] };
+    const steps = (inp.steps ?? []).filter((s) => s && s.title).slice(0, 3);
     // MAI creare un piano vuoto (causa report a costo 0): se gli step sono
     // arrivati vuoti (troncamento), non creare il piano e chiedi di riprovare.
     if (steps.length === 0) {
@@ -273,11 +285,34 @@ export async function POST(req: Request) {
       const planId = (planRow.data as { id: number } | null)?.id ?? null;
       msgPlanId = planId;
       if (planId) {
-        await supabase.from("hermes_tasks").insert(steps.map((s, i) => ({
-          brand: BRAND, plan_id: planId, title: s.title,
-          brief: `${s.brief}\n\n[ruolo suggerito: ${s.agent_role} · area ${s.area}]`,
-          agent: null as string | null, status: "todo", priority: i + 1,
-        })));
+        const areaResult = await supabase.rpc("get_valid_agent_areas");
+        const validAreas = Array.isArray(areaResult.data) ? areaResult.data.map(String) : [];
+        const createdTaskIds: number[] = [];
+        for (let index = 0; index < steps.length; index += 1) {
+          const step = steps[index];
+          const area = validAreas.includes(step.area) ? step.area : "planning";
+          const dependency = step.depends_on_previous && index > 0 ? [createdTaskIds[index - 1]] : [];
+          const inserted = await supabase.from("hermes_tasks").insert({
+            brand: BRAND,
+            plan_id: planId,
+            title: step.title,
+            brief: `${step.brief}\n\nSUCCESS: ${step.success_check}\nFAIL-FAST: ${step.failure_condition}\nCAPABILITY: ${step.required_capabilities.join(", ") || "nessuna"}\n\n[ruolo suggerito: ${step.agent_role} · area ${area}]`,
+            agent: null,
+            area,
+            depends_on: dependency,
+            metadata: {
+              agent_role: step.agent_role,
+              success_check: step.success_check,
+              failure_condition: step.failure_condition,
+              required_capabilities: step.required_capabilities,
+              capability_gate: "pending",
+            },
+            status: "todo",
+            priority: index + 1,
+          }).select("id").single();
+          if (inserted.error) throw new Error(inserted.error.message);
+          createdTaskIds.push((inserted.data as { id: number }).id);
+        }
       }
       const stepsTxt = steps.map((s, i) => `${i + 1}. **${s.title}** — ${s.brief} _(→ ${s.agent_role})_`).join("\n");
       if (hermesPermissions.full_access && planId) executePlanId = planId;
