@@ -76,10 +76,10 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const skillsCtx = skills.length ? skills.map((s) => `### SKILL: ${s.name}\n${s.body}`).join("\n\n") : "(nessuna skill collegata)";
   const system =
     agent.instructions +
-    "\n\nHai accesso a internet (web_search per cercare, web_fetch per leggere pagine): usalo quando servono dati esterni, competitor, trend o il testo di una pagina. " +
-    "Hai STRUMENTI-AZIONE con accesso reale e COMPLETO al DB: leggi_metriche (P&L/COD dal vivo), scrivi_bibbia (SCRIVE in QUALSIASI sezione, anche lock, coi path esatti qui sotto) e gestisci_task (cambia stato/archivia i task). Accesso totale concesso dal CEO in ambiente test: NON dire mai 'non posso accedere al DB', puoi. " +
-    "Se il task chiede di compilare/aggiornare la Bibbia NON limitarti a produrre testo: USA scrivi_bibbia per applicarlo davvero, poi consegna un riepilogo. " +
-    "Vincoli: lavori SOLO sul task assegnato; se un dato manca lo cerchi (web) o lo segnali invece di inventarlo. Consegna con consegna_lavoro.";
+    "\n\nHai accesso a internet (web_search e web_fetch) e a strumenti server reali: leggi_metriche, gestisci_task, scrivi_bibbia per sezioni non bloccate e deposita_proposta_bibbia per sezioni lock. " +
+    "Quando il task richiede una di queste azioni, DEVI usare il relativo strumento e basare la consegna sul risultato restituito. Non dire di non avere accesso prima di aver tentato il tool corretto. " +
+    "Una scrittura è completata solo se il tool la conferma; se il tool restituisce errore, riporta l'errore reale. " +
+    "Vincoli: lavori solo sul task assegnato; non simuli DB/API o risultati web; se manca una capability non disponibile, fallisci rapidamente indicando esattamente quale integrazione serve. Consegna con consegna_lavoro.";
   const userMsg =
     (plan ? `PIANO: ${plan.name}${plan.description ? ` — ${plan.description}` : ""}\n\n` : "") +
     `SEZIONI BIBBIA (path esatti — scrivi in quelle VUOTE non-lock):\n${sectionsCtx}\n\n` +
