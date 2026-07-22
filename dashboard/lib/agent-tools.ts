@@ -26,6 +26,19 @@ export const AGENT_TOOLS: ToolDef[] = [
     },
   },
   {
+    name: "gestisci_task",
+    description: "Accesso reale alla coda task: cambia lo stato di un task o lo archivia. action: set_status (con status) | archive. Usalo per chiudere/sbloccare/archiviare task.",
+    input_schema: {
+      type: "object",
+      properties: {
+        task_id: { type: "number" },
+        action: { type: "string", description: "set_status | archive" },
+        status: { type: "string", description: "todo | in_progress | review | done | blocked | cancelled (se action=set_status)" },
+      },
+      required: ["task_id", "action"],
+    },
+  },
+  {
     name: "deposita_proposta_bibbia",
     description: "Deposita una PROPOSTA per una sezione della Bibbia (usare per le sezioni LOCK, che il CEO deve approvare).",
     input_schema: {
@@ -78,6 +91,25 @@ export function makeToolExecutor(sb: SB, ctx: { brand: string; taskId: number; a
         await sb.from("bibbia_sections").update({ content: next }).eq("id", sec.id);
         await sb.from("hermes_events").insert({ brand: ctx.brand, kind: "improvement", title: `Bibbia aggiornata: ${path}${sec.locked ? " (lock)" : ""}`, body: `da ${ctx.agentId} (${mode})`, ref: { task_id: ctx.taskId } });
         return `Scritto in Bibbia → ${path} (${mode})${sec.locked ? " [sezione lock: scritta con accesso totale]" : ""}. Ora la sezione è compilata.`;
+      }
+
+      if (name === "gestisci_task") {
+        const tid = Number(input.task_id);
+        if (!tid) return "Errore: task_id obbligatorio.";
+        const action = String(input.action ?? "");
+        if (action === "archive") {
+          await sb.from("hermes_tasks").update({ archived_at: new Date().toISOString() }).eq("id", tid).eq("brand", ctx.brand);
+          return `Task ${tid} archiviato.`;
+        }
+        if (action === "set_status") {
+          const st = String(input.status ?? "");
+          if (!["todo", "in_progress", "review", "done", "blocked", "cancelled"].includes(st)) return `Errore: status non valido (${st}).`;
+          const patch: Record<string, unknown> = { status: st, updated_at: new Date().toISOString() };
+          if (st === "done") patch.done_at = new Date().toISOString();
+          await sb.from("hermes_tasks").update(patch).eq("id", tid).eq("brand", ctx.brand);
+          return `Task ${tid} → ${st}.`;
+        }
+        return `Errore: action non valida (${action}).`;
       }
 
       if (name === "deposita_proposta_bibbia") {

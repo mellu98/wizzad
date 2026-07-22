@@ -91,8 +91,8 @@ export async function callAgentWeb(args: {
   customTools?: ToolDef[]; execTool?: (name: string, input: Record<string, unknown>) => Promise<string>;
 }): Promise<AgentCallResult> {
   const webTools = args.allowWeb === false ? [] : [
-    { type: "web_search_20260209", name: "web_search", max_uses: 5 },
-    { type: "web_fetch_20260209", name: "web_fetch", max_uses: 5 },
+    { type: "web_search_20260209", name: "web_search", max_uses: 3 },
+    { type: "web_fetch_20260209", name: "web_fetch", max_uses: 3 },
   ];
   const custom = args.customTools ?? [];
   const customNames = new Set(custom.map((t) => t.name));
