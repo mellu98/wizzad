@@ -28,8 +28,12 @@ const TOOL: ToolDef = {
             agent_role: { type: "string", description: "Il tipo di specialista che serve, es. 'Copywriter landing', 'Analista angle'." },
             area: { type: "string", description: "agents|finance|marketing|commerce|fulfillment|mission|integrations" },
             model_tier: { type: "string", description: "fast|balanced|reasoning|vision" },
+            success_check: { type: "string", description: "Controllo oggettivo e verificabile che determina il successo." },
+            failure_condition: { type: "string", description: "Condizione fail-fast che impedisce di simulare l'esecuzione." },
+            required_capabilities: { type: "array", items: { type: "string" }, description: "Tool, dati o integrazioni reali indispensabili." },
+            depends_on_steps: { type: "array", items: { type: "number" }, description: "Numeri 1-based degli step precedenti realmente necessari." },
           },
-          required: ["title", "brief", "agent_role", "area"],
+          required: ["title", "brief", "agent_role", "area", "success_check", "failure_condition", "required_capabilities"],
         },
       },
     },
@@ -71,7 +75,7 @@ export async function POST(req: Request) {
 
   const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: TOOL, maxTokens: 2500 });
   if (!r.ok || !r.input) { await finishRun(supabase, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Pianificazione fallita" }); return NextResponse.json({ ok: false, error: r.error ?? "Pianificazione fallita" }, { status: 502 }); }
-  const p = r.input as { plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; model_tier?: string }[] };
+  const p = r.input as { plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; model_tier?: string; success_check: string; failure_condition: string; required_capabilities: string[]; depends_on_steps?: number[] }[] };
   const steps = (p.steps ?? []).slice(0, maxSteps);
   if (steps.length === 0) { await finishRun(supabase, runId, { status: "error", model, error: "Nessuno step prodotto" }); return NextResponse.json({ ok: false, error: "Nessuno step prodotto" }, { status: 502 }); }
 
@@ -79,14 +83,42 @@ export async function POST(req: Request) {
   const planRes = await supabase.from("hermes_plans").insert({ brand: BRAND, name: (p.plan_name ?? goal.slice(0, 60)), description: p.plan_description ?? goal.slice(0, 200), status: "active" }).select("id").single();
   const planId = (planRes.data as { id: number } | null)?.id ?? null;
 
-  // crea i task (todo). L'agente viene assegnato/creato in fase di step.
-  const rows = steps.map((s, i) => ({
-    brand: BRAND, plan_id: planId, title: s.title,
-    brief: `${s.brief}\n\n[ruolo suggerito: ${s.agent_role} · area ${s.area}${s.model_tier ? ` · ${s.model_tier}` : ""}]`,
-    agent: null as string | null, status: "todo", priority: i + 1,
-  }));
-  const insRes = await supabase.from("hermes_tasks").insert(rows).select("id, title");
-  const created = (insRes.data as { id: number; title: string }[]) ?? [];
+  // Crea task atomici con gate esplicito e dipendenze visibili.
+  const areaRes = await supabase.rpc("get_valid_agent_areas");
+  const validAreas = Array.isArray(areaRes.data) ? areaRes.data.map(String) : [];
+  const created: { id: number; title: string }[] = [];
+  for (let index = 0; index < steps.length; index += 1) {
+    const step = steps[index];
+    const dependencies = (step.depends_on_steps ?? [])
+      .filter((number) => Number.isInteger(number) && number > 0 && number <= index)
+      .map((number) => created[number - 1]?.id)
+      .filter((id): id is number => typeof id === "number");
+    const area = validAreas.includes(step.area) ? step.area : "planning";
+    const insert = await supabase.from("hermes_tasks").insert({
+      brand: BRAND,
+      plan_id: planId,
+      title: step.title,
+      brief: `${step.brief}\n\nSUCCESS: ${step.success_check}\nFAIL-FAST: ${step.failure_condition}\nCAPABILITY: ${step.required_capabilities.join(", ") || "nessuna"}\n\n[ruolo suggerito: ${step.agent_role} · area ${area}${step.model_tier ? ` · ${step.model_tier}` : ""}]`,
+      agent: null,
+      area,
+      depends_on: dependencies,
+      metadata: {
+        agent_role: step.agent_role,
+        model_tier: step.model_tier ?? "balanced",
+        success_check: step.success_check,
+        failure_condition: step.failure_condition,
+        required_capabilities: step.required_capabilities,
+        capability_gate: "pending",
+      },
+      status: "todo",
+      priority: index + 1,
+    }).select("id, title").single();
+    if (insert.error) {
+      await finishRun(supabase, runId, { status: "error", model, error: insert.error.message });
+      return NextResponse.json({ ok: false, error: insert.error.message }, { status: 500 });
+    }
+    created.push(insert.data as { id: number; title: string });
+  }
 
   await finishRun(supabase, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: `Piano "${p.plan_name}" · ${created.length} task creati.` });
   await supabase.from("hermes_events").insert({ brand: BRAND, kind: "plan", title: `Piano creato: ${p.plan_name}`, body: `${created.length} task da eseguire.`, ref: { plan_id: planId, run_id: runId } });
