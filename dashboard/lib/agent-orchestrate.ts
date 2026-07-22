@@ -94,7 +94,8 @@ export async function designAgent(sb: SB, opts: { need: string; area?: string; n
   const skillsCtx = ((skillsRes.data as { name: string; description: string }[]) ?? []).map((s) => `- ${s.name}: ${s.description}`).join("\n");
   const userMsg =
     `ROSTER ATTUALE (riusa se copre già il bisogno):\n${rosterCtx || "(vuoto)"}\n\nSKILL:\n${skillsCtx || "(nessuna)"}\n\n` +
-    `BISOGNO:\n${need}${opts.area ? `\n\nArea: ${opts.area}` : ""}${opts.name ? `\n\nNome: ${opts.name}` : ""}\n\nRiusa o progetta un agente specialista snello.`;
+    `AREE VALIDE (usa SOLO una di queste): mission, agents, planning, finance, commerce, fulfillment, marketing, integrations, data, knowledge, system.\n\n` +
+    `BISOGNO:\n${need}${opts.area ? `\n\nArea suggerita: ${opts.area}` : ""}${opts.name ? `\n\nNome: ${opts.name}` : ""}\n\nRiusa o progetta un agente specialista snello.`;
 
   const r = await callTool({ apiKey: secrets.api_key, model, system: (smithRes.data as { instructions?: string } | null)?.instructions ?? "", userMsg, tool: DESIGN_TOOL, maxTokens: 3000 });
   if (!r.ok || !r.input) return fail(r.error ?? "Progettazione fallita", model, r.inTok, r.outTok);
@@ -115,12 +116,18 @@ export async function designAgent(sb: SB, opts: { need: string; area?: string; n
   const tiers = ["fast", "balanced", "reasoning", "vision"], policies = ["observe", "recommend", "approve", "auto_safe"];
   const tier = tiers.includes(String(p.model_tier)) ? String(p.model_tier) : "balanced";
   const policy = policies.includes(String(p.approval_policy)) ? String(p.approval_policy) : "approve";
+  // area DEVE stare nell'enum del constraint, altrimenti l'INSERT fallisce e
+  // blocca tutta la catena. Normalizza: mappa i sinonimi comuni, fallback 'agents'.
+  const AREAS = ["mission", "agents", "planning", "finance", "commerce", "fulfillment", "marketing", "integrations", "data", "knowledge", "system"];
+  const AREA_MAP: Record<string, string> = { research: "marketing", "web-research": "marketing", "market-research": "marketing", content: "marketing", copywriting: "marketing", creative: "marketing", ads: "marketing", brand: "marketing", strategy: "planning", strategia: "planning", ops: "mission", operations: "mission", sales: "commerce", vendite: "commerce", cro: "commerce", customer: "commerce", bibbia: "knowledge", analytics: "data", finance_ops: "finance" };
+  const rawArea = String(p.area ?? opts.area ?? "agents").toLowerCase().trim();
+  const area = AREAS.includes(rawArea) ? rawArea : (AREA_MAP[rawArea] ?? "agents");
   const instructions = String(p.instructions ?? "").trim();
   if (!instructions) return fail("Istruzioni agente mancanti", model, r.inTok, r.outTok);
 
   const { error: insErr } = await sb.from("agent_registry").insert({
     id, display_name: String(p.display_name ?? id), role: String(p.role ?? "Specialista"),
-    area: String(p.area ?? opts.area ?? "agents"), mission: String(p.mission ?? need.slice(0, 140)),
+    area, mission: String(p.mission ?? need.slice(0, 140)),
     source: "hermes", status: opts.autoEnable ? "live" : "configured", enabled: !!opts.autoEnable, autonomy: 1,
     approval_policy: policy, trigger_type: "manual", cadence: "on demand", model_tier: tier,
     max_cost_eur: Number(p.max_cost_eur ?? 0.15) || 0.15,

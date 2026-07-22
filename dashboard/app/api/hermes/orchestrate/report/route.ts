@@ -55,15 +55,22 @@ export async function POST(req: Request) {
   const runId = await startRun(supabase, { brand: BRAND, task_id: null, kind: "orchestrate-report", route: ROUTE, model: "", input_summary: `Report piano ${body.plan_id}` });
   const { secrets, config } = await resolveCreds("claude");
   if (!secrets.api_key) { await finishRun(supabase, runId, { status: "error", error: "API key mancante" }); return NextResponse.json({ ok: false, error: "Configura la Anthropic API key" }, { status: 400 }); }
-  const model = modelForTier("reasoning", config.model || "");
+  // report = sintesi economica: modello veloce (haiku) e contesto ridotto per
+  // tagliare i costi (era ~5k token/report su opus).
+  const model = modelForTier("fast", config.model || "");
 
-  const tasksCtx = tasks.map((t, i) => `${i + 1}. [${t.status}] ${t.title} (agente: ${t.agent ?? "—"})\n${(t.output ?? "(nessun output)").slice(0, 2500)}`).join("\n\n");
-  const system = "Sei Hermes: scrivi al CEO un report finale sintetico e concreto di un piano eseguito dagli agenti. In italiano, markdown, niente fronzoli.";
-  const userMsg = `PIANO: ${plan.name}\n${plan.description ?? ""}\n\nESITO DEGLI STEP:\n${tasksCtx}\n\nCOSTO TOTALE: ${cost ? `${cost.tokens} token · € ${Number(cost.cost_eur).toFixed(4)}` : "n/d"}\n\nScrivi il report.`;
+  // Audit FATTUALE calcolato in codice (verificabile, non "a sensazione").
+  const byStatus = tasks.reduce<Record<string, number>>((a, t) => { a[t.status] = (a[t.status] ?? 0) + 1; return a; }, {});
+  const doneN = (byStatus.done ?? 0) + (byStatus.review ?? 0);
+  const audit = `**Verifica (dati reali):** ${doneN}/${tasks.length} step chiusi · stati ${JSON.stringify(byStatus)} · costo ${cost ? `${cost.tokens} token · € ${Number(cost.cost_eur).toFixed(4)}` : "n/d"}.`;
 
-  const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: TOOL, maxTokens: 2000 });
+  const tasksCtx = tasks.map((t, i) => `${i + 1}. [${t.status}] ${t.title} (agente: ${t.agent ?? "—"})\n${(t.output ?? "(nessun output)").slice(0, 700)}`).join("\n\n");
+  const system = "Sei Hermes: scrivi al CEO un report finale BREVE e concreto di un piano. In italiano, markdown, max ~10 righe, niente fronzoli.";
+  const userMsg = `PIANO: ${plan.name}\n${plan.description?.slice(0, 300) ?? ""}\n\nESITO STEP:\n${tasksCtx}\n\n${audit}\n\nScrivi il report (risultato, cosa manca, prossimo passo).`;
+
+  const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: TOOL, maxTokens: 1200 });
   if (!r.ok || !r.input) { await finishRun(supabase, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Report fallito" }); return NextResponse.json({ ok: false, error: r.error ?? "Report fallito" }, { status: 502 }); }
-  const report = String((r.input as { report?: string }).report ?? "").trim();
+  const report = `${audit}\n\n${String((r.input as { report?: string }).report ?? "").trim()}`;
 
   await finishRun(supabase, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: report.slice(0, 1200) });
   // marca 'done' solo se TUTTI i task sono chiusi (done/review); se ci sono
