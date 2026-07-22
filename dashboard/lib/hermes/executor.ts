@@ -46,6 +46,20 @@ async function insertVerified(db: Db, table: Parameters<typeof reread>[1], value
   return reread(db, table, (data as Row).id as string | number);
 }
 
+function canonicalJson(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalJson);
+  if (isRecord(value)) {
+    return Object.fromEntries(
+      Object.keys(value).sort().map((key) => [key, canonicalJson(value[key])])
+    );
+  }
+  return value;
+}
+
+function persistedValueMatches(expected: unknown, actual: unknown): boolean {
+  return JSON.stringify(canonicalJson(actual)) === JSON.stringify(canonicalJson(expected));
+}
+
 async function updateVerified(db: Db, table: Parameters<typeof reread>[1], id: string | number, values: Row) {
   const { error } = await db.from(table).update(values).eq("id", id);
   if (error) throw new Error(error.message);
@@ -58,7 +72,7 @@ async function updateVerified(db: Db, table: Parameters<typeof reread>[1], id: s
       }
       continue;
     }
-    if (JSON.stringify(row[key]) !== JSON.stringify(value)) throw new Error(`Verifica post-scrittura fallita per ${table}.${key}`);
+    if (!persistedValueMatches(value, row[key])) throw new Error(`Verifica post-scrittura fallita per ${table}.${key}`);
   }
   return row;
 }
