@@ -6,7 +6,7 @@ import { getServerSupabase } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 
 // Skill del marketing pack, incluse nel deploy (public/skills-pack).
-const FILES = ["paid-ads", "performance-marketing-analysis", "ad-creative", "text-to-speech"];
+const FILES = ["paid-ads", "performance-marketing-analysis", "ad-creative", "text-to-speech", "scrapling"];
 
 function parse(md: string): { name: string; description: string; body: string } {
   const m = md.match(/^---\s*[\r\n]([\s\S]*?)[\r\n]---\s*[\r\n]?/);
