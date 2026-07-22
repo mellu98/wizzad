@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, type ToolDef } from "@/lib/agents";
 import { startRun, finishRun } from "@/lib/hermes-run";
+import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -99,6 +100,21 @@ export async function POST(req: Request) {
   const p = r.input as { plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; model_tier?: string; success_check: string; failure_condition: string; required_capabilities: string[]; depends_on_steps?: number[] }[] };
   const steps = (p.steps ?? []).slice(0, maxSteps);
   if (steps.length === 0) { await finishRun(supabase, runId, { status: "error", model, error: "Nessuno step prodotto" }); return NextResponse.json({ ok: false, error: "Nessuno step prodotto" }, { status: 502 }); }
+
+  // Capability gate PRIMA della creazione del piano: i tool runtime sono reali
+  // e condivisi da Hermes e da ogni agente. Capability non collegate (es.
+  // external_api generica) fermano il piano senza creare task fantasma.
+  const runtimeCapabilities = new Set<string>(AGENT_RUNTIME_CAPABILITIES);
+  const unsupported = steps.flatMap((step, index) =>
+    (step.required_capabilities ?? [])
+      .filter((capability) => !runtimeCapabilities.has(capability))
+      .map((capability) => ({ step: index + 1, capability }))
+  );
+  if (unsupported.length > 0) {
+    const error = `FALLITO — capability gate pre-piano: ${unsupported.map((item) => `step ${item.step}: ${item.capability}`).join(", ")}`;
+    await finishRun(supabase, runId, { status: "error", model, input_tokens: r.inTok, output_tokens: r.outTok, error });
+    return NextResponse.json({ ok: false, error, unsupported }, { status: 422 });
+  }
 
   // crea il piano
   const planRes = await supabase.from("hermes_plans").insert({ brand: BRAND, name: (p.plan_name ?? goal.slice(0, 60)), description: p.plan_description ?? goal.slice(0, 200), status: "active" }).select("id").single();
