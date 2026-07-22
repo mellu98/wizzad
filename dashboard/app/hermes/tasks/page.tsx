@@ -15,6 +15,7 @@ type Task = {
 const COLS: { key: string; label: string }[] = [
   { key: "todo", label: "To Do" },
   { key: "in_progress", label: "In Progress" },
+  { key: "blocked", label: "Blocked" },
   { key: "review", label: "Review" },
   { key: "done", label: "Done" },
 ];
@@ -54,20 +55,20 @@ export default async function HermesTasksPage() {
           <>
             {blocked.length > 0 && (
               <div className="error-box" style={{ marginBottom: 14 }}>
-                <strong>⚠ {blocked.length} task bloccati:</strong> {blocked.map((t) => t.title).join(" · ")}
+                <strong>⚠ {blocked.length} task bloccati:</strong> {blocked.map((t) => `#${t.id} ${t.title}`).join(" · ")}
               </div>
             )}
-            <section style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 12, alignItems: "start" }}>
+            <section style={{ display: "grid", gridTemplateColumns: `repeat(${COLS.length}, minmax(0, 1fr))`, gap: 12, alignItems: "start", overflowX: "auto" }}>
               {COLS.map((col) => {
                 const items = tasks.filter((t) => t.status === col.key);
                 return (
-                  <div key={col.key} className="panel">
+                  <div key={col.key} className="panel" style={{ minWidth: 210 }}>
                     <div className="panel-head"><h3>{col.label} <span style={{ color: "var(--ink-muted)", fontWeight: 400 }}>({items.length})</span></h3></div>
                     {items.length === 0 && <p className="sim-note" style={{ margin: 0 }}>Vuoto.</p>}
                     {items.map((t) => (
                       <div key={t.id} style={{ border: "1px solid var(--border)", borderRadius: 10, padding: 10, marginBottom: 8, background: "var(--bg-deep, #0d1017)" }}>
                         <div style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 11 }}>
-                          <span style={{ color: t.priority === 1 ? "var(--bad)" : t.priority === 2 ? "var(--series-2)" : "var(--ink-muted)", fontWeight: 700 }}>P{t.priority}</span>
+                          <span style={{ color: t.priority === 1 ? "var(--bad)" : t.priority === 2 ? "var(--series-2)" : "var(--ink-muted)", fontWeight: 700 }}>#{t.id} · P{t.priority}</span>
                           {t.agent && <span style={{ color: "var(--ink-muted)" }}>· {t.agent}</span>}
                           {t.skill && <span style={{ color: "var(--ink-muted)" }}>· {t.skill}</span>}
                         </div>

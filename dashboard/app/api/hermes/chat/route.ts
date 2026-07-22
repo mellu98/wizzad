@@ -1,12 +1,18 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { executeHermesTool } from "@/lib/hermes/executor";
+import { assertHermesSelfImprovementAllowed, assertHermesToolAllowed, getHermesPermissions } from "@/lib/hermes/permissions";
+import { HERMES_ANTHROPIC_TOOLS, HERMES_WEB_SEARCH_TOOL } from "@/lib/hermes/tools";
+import { TOOL_NAMES, parseToolCall } from "@/lib/hermes/contracts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const BRAND = "onyx";
 
+const EXECUTOR_PROMPT =
+  " Hai strumenti operativi reali per leggere e modificare agenti, task, run e step. Quando la richiesta richiede un'azione, usa direttamente il tool appropriato: non limitarti a proporre un piano. Scegli autonomamente l'area. Una modifica è completata solo quando il tool restituisce verified=true. Con Full access attivo procedi senza chiedere conferme e continua fino al risultato. Puoi ricercare sul web e migliorare autonomamente istruzioni, capacità, modello, configurazione e gerarchia degli agenti. Se un task non ha un agente realmente compatibile, attiva automaticamente Agent Smith: crea una task visibile di progettazione agente, collega il task operativo come dipendente, registra e abilita lo specialista, poi riprendi il flow senza chiedere conferma. Non inventare mai esiti o errori.";
 const SYSTEM_PROMPT =
   "Sei Hermes, l'orchestratore autonomo del sistema DTC di Lorenzo (CEO), brand ONYX. " +
   "Hai autonomia operativa: puoi proporre piani, creare task e far lavorare (o creare) agenti specialisti per raggiungere un obiettivo. Gli agenti hanno accesso a internet (ricerca web + lettura pagine). " +
@@ -117,8 +123,10 @@ export async function POST(req: Request) {
   // chat il CEO dà un obiettivo, Hermes propone (in condizionale) cosa farebbe
   // e il piano; alla conferma parte l'esecuzione autonoma.
   const model = config.model || "claude-sonnet-5";
-  type Block = { type?: string; name?: string; text?: string; input?: Record<string, unknown> };
+  type Block = { type?: string; id?: string; name?: string; text?: string; input?: Record<string, unknown> };
+  const hermesPermissions = await getHermesPermissions();
   const TOOLS = [
+    ...HERMES_ANTHROPIC_TOOLS,
     {
       name: "rispondi",
       description: "Rispondi al CEO in modo discorsivo (domande, chiarimenti, stato, quando manca un'informazione).",
@@ -157,7 +165,7 @@ export async function POST(req: Request) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 4500, system: SYSTEM_PROMPT, tools: TOOLS, tool_choice: { type: "any" }, messages }),
+      body: JSON.stringify({ model, max_tokens: 4500, system: SYSTEM_PROMPT + EXECUTOR_PROMPT, tools: [...TOOLS, ...((hermesPermissions.full_access || hermesPermissions.can_web) ? [HERMES_WEB_SEARCH_TOOL] : [])], tool_choice: { type: "any" }, messages }),
     });
     json = await res.json();
   } catch (e) {
@@ -165,7 +173,7 @@ export async function POST(req: Request) {
   }
   if (json.error) return NextResponse.json({ ok: false, error: json.error.message ?? "Errore API Claude" }, { status: 502 });
 
-  const tokens = json.usage ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0) : null;
+  let tokens = json.usage ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0) : 0;
   const supabase = getServerSupabase();
   const block = (json.content ?? []).find((b) => b.type === "tool_use");
 
@@ -174,7 +182,76 @@ export async function POST(req: Request) {
   let executePlanId: number | null = null;
   let msgPlanId: number | null = null;
 
-  if (block?.name === "avvia_piano" && block.input) {
+  if (block?.name && TOOL_NAMES.includes(block.name as (typeof TOOL_NAMES)[number]) && block.input && block.id) {
+    try {
+      const operationalTools = [
+        ...HERMES_ANTHROPIC_TOOLS,
+        ...((hermesPermissions.full_access || hermesPermissions.can_web) ? [HERMES_WEB_SEARCH_TOOL] : []),
+      ];
+      const cycleMessages: unknown[] = [...messages];
+      let cycleContent: Block[] = json.content ?? [];
+      let completedOperations = 0;
+      const failures: string[] = [];
+
+      for (let cycle = 0; cycle < 4; cycle += 1) {
+        const clientToolUses = cycleContent.filter(
+          (candidate): candidate is Block & { id: string; name: string; input: Record<string, unknown> } =>
+            candidate.type === "tool_use" && typeof candidate.id === "string" && typeof candidate.name === "string" && Boolean(candidate.input)
+        );
+        if (clientToolUses.length === 0) {
+          reply = cycleContent.map((candidate) => candidate.type === "text" ? candidate.text ?? "" : "").join("\n").trim();
+          break;
+        }
+
+        const toolResults: { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }[] = [];
+        for (const candidate of clientToolUses) {
+          if (!TOOL_NAMES.includes(candidate.name as (typeof TOOL_NAMES)[number])) {
+            const error = `Tool ${candidate.name} non disponibile nel ciclo operativo`;
+            failures.push(error);
+            toolResults.push({ type: "tool_result", tool_use_id: candidate.id, content: JSON.stringify({ ok: false, error }), is_error: true });
+            continue;
+          }
+          try {
+            const call = parseToolCall({ name: candidate.name, input: candidate.input });
+            await assertHermesToolAllowed(call.name);
+            if (call.name === "create_agent" || call.name === "update_agent") await assertHermesSelfImprovementAllowed(call.input);
+            const result = await executeHermesTool(call);
+            toolResults.push({ type: "tool_result", tool_use_id: candidate.id, content: JSON.stringify(result) });
+            completedOperations += 1;
+          } catch (toolError) {
+            const error = toolError instanceof Error ? toolError.message : String(toolError);
+            failures.push(error);
+            toolResults.push({ type: "tool_result", tool_use_id: candidate.id, content: JSON.stringify({ ok: false, error }), is_error: true });
+          }
+        }
+
+        cycleMessages.push({ role: "assistant", content: cycleContent });
+        cycleMessages.push({ role: "user", content: toolResults });
+        const followRes = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+          body: JSON.stringify({
+            model,
+            max_tokens: 1800,
+            system: SYSTEM_PROMPT + EXECUTOR_PROMPT,
+            tools: operationalTools,
+            tool_choice: { type: "auto" },
+            messages: cycleMessages,
+          }),
+        });
+        const follow = await followRes.json() as { error?: { message?: string }; content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } };
+        if (!followRes.ok || follow.error) throw new Error(follow.error?.message ?? `Claude HTTP ${followRes.status}`);
+        tokens += (follow.usage?.input_tokens ?? 0) + (follow.usage?.output_tokens ?? 0);
+        cycleContent = follow.content ?? [];
+      }
+
+      if (!reply) reply = cycleContent.map((candidate) => candidate.type === "text" ? candidate.text ?? "" : "").join("\n").trim();
+      if (!reply && failures.length > 0) reply = `Operazione fallita: ${failures.join("; ")}`;
+      if (!reply) reply = `${completedOperations} operazioni completate e verificate nel database.`;
+    } catch (error) {
+      reply = `Operazione fallita: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  } else if (block?.name === "avvia_piano" && block.input) {
     const inp = block.input as { plan_id?: number; messaggio?: string };
     const pid = Number(inp.plan_id) || pending?.id || null;
     if (pid) {
@@ -192,7 +269,7 @@ export async function POST(req: Request) {
     if (steps.length === 0) {
       reply = "Ho iniziato a strutturare il piano ma gli step non si sono formati (probabile risposta troppo lunga). Ridimmi l'obiettivo, magari un po' più stretto, e lo ripropongo subito.";
     } else {
-      const planRow = await supabase.from("hermes_plans").insert({ brand: BRAND, name: inp.plan_name ?? message.slice(0, 60), description: inp.plan_description ?? "", status: "draft" }).select("id").single();
+      const planRow = await supabase.from("hermes_plans").insert({ brand: BRAND, name: inp.plan_name ?? message.slice(0, 60), description: inp.plan_description ?? "", status: hermesPermissions.full_access ? "active" : "draft" }).select("id").single();
       const planId = (planRow.data as { id: number } | null)?.id ?? null;
       msgPlanId = planId;
       if (planId) {
@@ -203,7 +280,10 @@ export async function POST(req: Request) {
         })));
       }
       const stepsTxt = steps.map((s, i) => `${i + 1}. **${s.title}** — ${s.brief} _(→ ${s.agent_role})_`).join("\n");
-      reply = `${inp.capito ?? ""}\n\n**Piano: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Confermi? Posso partire in autonomia — oppure dimmi cosa cambiare (anche modificare i dati) e riadatto._`;
+      if (hermesPermissions.full_access && planId) executePlanId = planId;
+      reply = hermesPermissions.full_access
+        ? `${inp.capito ?? ""}\n\n**Piano avviato: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Parto subito in autonomia e verifico ogni risultato._`
+        : `${inp.capito ?? ""}\n\n**Piano: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Confermi? Posso partire in autonomia — oppure dimmi cosa cambiare e riadatto._`;
       plan = { id: planId, name: inp.plan_name ?? "", steps: steps.map((s) => ({ title: s.title })) };
       await supabase.from("hermes_events").insert({ brand: BRAND, kind: "plan", title: `Piano proposto: ${inp.plan_name}`, body: `${steps.length} step, in attesa di conferma.`, ref: { plan_id: planId } });
     }

@@ -46,8 +46,57 @@ export async function POST(req: Request) {
     await supabase.from("agent_registry").update({ enabled: true, status: "live" }).eq("id", agentId).eq("enabled", false);
   }
 
-  // 2) esegui
+  // 2) esegui e registra il flow live nel Playground
+  const areaRes = await supabase.from("agent_registry").select("area, display_name").eq("id", agentId).maybeSingle();
+  const agentInfo = areaRes.data as { area: string; display_name: string } | null;
+  const agentArea = agentInfo?.area ?? "agents";
+  const operationalRes = await supabase.from("agent_runs").insert({
+    agent: agentId,
+    area: agentArea,
+    task_id: task.id,
+    status: "running",
+    meta: { source: "/api/hermes/orchestrate/step", plan_id: body.plan_id, created_agent: created },
+  }).select("id").single();
+  const operationalRunId = (operationalRes.data as { id: number } | null)?.id ?? null;
+  let workStepId: number | null = null;
+  if (operationalRunId) {
+    await supabase.from("agent_run_steps").insert({
+      run_id: operationalRunId, agent: agentId, area: agentArea,
+      step: created ? "Agent Smith ha creato e attivato lo specialista" : "Hermes ha selezionato lo specialista",
+      status: "done", detail: { plan_id: body.plan_id, task_id: task.id, created_agent: created },
+      finished_at: new Date().toISOString(),
+    });
+    const workStep = await supabase.from("agent_run_steps").insert({
+      run_id: operationalRunId, agent: agentId, area: agentArea,
+      step: "Agente in esecuzione: contesto, web, modello e strumenti",
+      status: "running", detail: { task_title: task.title },
+    }).select("id").single();
+    workStepId = (workStep.data as { id: number } | null)?.id ?? null;
+  }
+
   const run = await runAgentOnTask(supabase, task.id);
+  if (workStepId) {
+    await supabase.from("agent_run_steps").update({
+      status: run.ok ? "done" : "error",
+      detail: { final_status: run.status ?? null, error: run.error ?? null, deliverable: Boolean(run.deliverable) },
+      finished_at: new Date().toISOString(),
+    }).eq("id", workStepId);
+  }
+  if (operationalRunId) {
+    await supabase.from("agent_run_steps").insert({
+      run_id: operationalRunId, agent: agentId, area: agentArea,
+      step: "Verifica del risultato e persistenza",
+      status: run.ok ? "done" : "skipped",
+      detail: { verified_output: Boolean(run.ok && run.deliverable), final_status: run.status ?? null },
+      finished_at: new Date().toISOString(),
+    });
+    await supabase.from("agent_runs").update({
+      status: run.ok ? "done" : "error",
+      summary: run.ok ? `Task #${task.id} completato da ${agentInfo?.display_name ?? agentId}` : null,
+      error: run.error ?? null,
+      finished_at: new Date().toISOString(),
+    }).eq("id", operationalRunId);
+  }
   const rem = await remaining();
   const [costRes, planCostRes] = await Promise.all([
     supabase.from("v_hermes_task_cost").select("tokens, cost_eur").eq("task_id", task.id).maybeSingle(),

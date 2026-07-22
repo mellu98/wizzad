@@ -1,7 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef, type AgentRow } from "@/lib/agents";
-import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
 type SB = ReturnType<typeof getServerSupabase>;
 const BRAND = "onyx";
@@ -67,7 +67,7 @@ const DESIGN_TOOL: ToolDef = {
 
 export type DesignResult = { ok: boolean; agentId?: string; reused?: string; error?: string };
 
-export async function designAgent(sb: SB, opts: { need: string; area?: string; name?: string; autoEnable?: boolean }): Promise<DesignResult> {
+export async function designAgent(sb: SB, opts: { need: string; area?: string; name?: string; autoEnable?: boolean; planId?: number | null; unlocksTaskId?: number }): Promise<DesignResult> {
   const need = opts.need.trim();
   if (!need) return { ok: false, error: "Bisogno mancante" };
 
@@ -78,7 +78,26 @@ export async function designAgent(sb: SB, opts: { need: string; area?: string; n
   ]);
   const existing = (agentsRes.data as { id: string; display_name: string; role: string; area: string; mission: string; enabled: boolean }[]) ?? [];
 
-  const taskId = await createTask(sb, { brand: BRAND, title: `Progetta agente: ${need.slice(0, 60)}`, brief: "Riusa un agente o creane uno nuovo.", agent: "agent-smith", status: "in_progress" });
+  const designTaskRes = await sb.from("hermes_tasks").insert({
+    brand: BRAND,
+    plan_id: opts.planId ?? null,
+    title: `Crea agente perfetto: ${need.slice(0, 70)}`,
+    brief: `Agent Smith deve riusare un agente realmente compatibile oppure crearne, configurarne e attivarne uno nuovo. Bisogno operativo: ${need}`,
+    agent: "agent-smith",
+    assigned_agent_id: "agent-smith",
+    area: "agents",
+    status: "in_progress",
+    priority: 0,
+    metadata: { kind: "agent_creation", need, unlocks_task_id: opts.unlocksTaskId ?? null },
+  }).select("id").single();
+  const taskId = (designTaskRes.data as { id: number } | null)?.id ?? null;
+  if (opts.unlocksTaskId && taskId) {
+    await sb.from("hermes_tasks").update({
+      depends_on: [taskId],
+      metadata: { agent_gap: true, agent_creation_task_id: taskId, requested_role: need },
+      updated_at: new Date().toISOString(),
+    }).eq("id", opts.unlocksTaskId);
+  }
   const runId = await startRun(sb, { brand: BRAND, task_id: taskId, kind: "agent-design", route: "lib:designAgent", model: "", input_summary: need });
   const fail = async (msg: string, model = "", inTok = 0, outTok = 0): Promise<DesignResult> => {
     await finishRun(sb, runId, { status: "error", model, input_tokens: inTok || null, output_tokens: outTok || null, error: msg });
@@ -139,7 +158,7 @@ export async function designAgent(sb: SB, opts: { need: string; area?: string; n
   await snapshotAgentVersion(sb, { id, version: 1, instructions, created_by: "agent-smith" }, "creazione");
   await finishRun(sb, runId, { status: "success", model, input_tokens: r.inTok, output_tokens: r.outTok, output_summary: `Nuovo agente ${id} (${p.display_name})${opts.autoEnable ? " · attivato" : " · spento"}.\n${instructions.slice(0, 600)}` });
   await setTaskStatus(sb, taskId, "done");
-  await sb.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Nuovo agente: ${p.display_name}`, body: `${p.role} · area ${p.area}.`, ref: { agent_id: id, task_id: taskId, run_id: runId } });
+  await sb.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Nuovo agente: ${p.display_name}`, body: `${p.role} · area ${area}.`, ref: { agent_id: id, task_id: taskId, run_id: runId } });
   return { ok: true, agentId: id };
 }
 
@@ -186,12 +205,22 @@ export async function routeTask(sb: SB, opts: { taskId?: number; title: string; 
 
   // Autonomia: se serve, progetta (e attiva) un nuovo agente in-process.
   if (!chosen && needNew && opts.autonomous) {
-    const d = await designAgent(sb, { need: (p.new_agent_brief || `${opts.title}. ${opts.brief ?? ""}`).trim(), autoEnable: true });
+    let planId: number | null = null;
+    if (opts.taskId) {
+      const taskContext = await sb.from("hermes_tasks").select("plan_id, area").eq("id", opts.taskId).maybeSingle();
+      planId = (taskContext.data as { plan_id: number | null; area: string | null } | null)?.plan_id ?? null;
+    }
+    const d = await designAgent(sb, {
+      need: (p.new_agent_brief || `${opts.title}. ${opts.brief ?? ""}`).trim(),
+      autoEnable: true,
+      planId,
+      unlocksTaskId: opts.taskId,
+    });
     if (d.ok) { created = d.agentId ?? d.reused ?? null; chosen = created; }
   }
   if (opts.taskId && chosen) {
     await sb.from("agent_registry").update({ enabled: true, status: "live" }).eq("id", chosen).eq("enabled", false);
-    await sb.from("hermes_tasks").update({ agent: chosen, updated_at: new Date().toISOString() }).eq("id", opts.taskId);
+    await sb.from("hermes_tasks").update({ agent: chosen, assigned_agent_id: chosen, updated_at: new Date().toISOString() }).eq("id", opts.taskId);
   }
   return { ok: true, agentId: chosen, created, needNew, reason: p.reason ?? "" };
 }

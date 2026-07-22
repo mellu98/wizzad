@@ -1,3 +1,4 @@
+import "server-only";
 import { createClient } from "@supabase/supabase-js";
 
 // Client server-only: la service role key non deve MAI arrivare al browser.
@@ -11,6 +12,6 @@ export function getServerSupabase() {
     );
   }
   return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
 }

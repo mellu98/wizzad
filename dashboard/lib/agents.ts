@@ -49,6 +49,7 @@ export async function callTool(args: {
         tool_choice: { type: "tool", name: args.tool.name },
         messages: [{ role: "user", content: args.userMsg }],
       }),
+      signal: AbortSignal.timeout(45_000),
     });
     json = await res.json();
   } catch (e) {
@@ -100,17 +101,19 @@ export async function callAgentWeb(args: {
   let inTok = 0, outTok = 0, usedWeb = false;
   const toolsUsed: string[] = [];
 
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 5; i++) {
     let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": args.apiKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({ model: args.model, max_tokens: args.maxTokens ?? 4000, system: args.system, tools, tool_choice: { type: "auto" }, messages }),
+        signal: AbortSignal.timeout(45_000),
       });
       json = await res.json();
     } catch (e) {
-      return { ok: false, inTok, outTok, error: e instanceof Error ? e.message : String(e) };
+      const error = e instanceof Error ? e.message : String(e);
+      return { ok: false, inTok, outTok, error: /timeout|abort/i.test(error) ? "Timeout della chiamata agente (45s); esecuzione interrotta e registrata." : error };
     }
     inTok += json.usage?.input_tokens ?? 0;
     outTok += json.usage?.output_tokens ?? 0;
