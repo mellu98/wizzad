@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     const reason = verified
       ? `proof DB ${proofAt}`
       : task.status === "blocked" || task.status === "cancelled"
-        ? task.output?.slice(0, 180) || `stato ${task.status}`
+        ? task.output?.replace(/\s+/g, " ").trim().slice(0, 180) || `stato ${task.status}`
         : !task.output?.trim() ? "nessun output persistito" : !proofAt ? "proof-of-execution assente" : `stato reale ${task.status}`;
     return `#${task.id} | atteso: done | reale: ${verified ? "OK" : "FALLITO"} | motivo: ${reason} | token: ${Number(cost?.tokens ?? 0)}`;
   });
