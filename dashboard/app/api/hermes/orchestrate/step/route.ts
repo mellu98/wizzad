@@ -67,15 +67,51 @@ export async function POST(req: Request) {
     await supabase.from("agent_registry").update({ enabled: true, status: "live" }).eq("id", agentId).eq("enabled", false);
   }
 
+  const agentRes = await supabase.from("agent_registry").select("area, display_name, capabilities").eq("id", agentId).maybeSingle();
+  const agentInfo = agentRes.data as { area: string; display_name: string; capabilities: unknown } | null;
+  const agentArea = agentInfo?.area ?? "agents";
+  const platformCapabilities = new Set([
+    "web_search", "web_fetch", "db_tasks_read", "db_tasks_write",
+    "metrics_read", "bibbia_write", "bibbia_propose",
+  ]);
+  const agentCapabilities = Array.isArray(agentInfo?.capabilities) ? agentInfo.capabilities.map(String) : [];
+  agentCapabilities.forEach((capability) => platformCapabilities.add(capability));
+  const requiredCapabilities = Array.isArray(task.metadata?.required_capabilities)
+    ? task.metadata.required_capabilities.map(String)
+    : [];
+  const missingCapabilities = requiredCapabilities.filter((capability) => !platformCapabilities.has(capability));
+
+  const planBudgetRes = await supabase.from("v_hermes_plan_cost").select("tokens").eq("plan_id", body.plan_id).maybeSingle();
+  const planTokens = Number((planBudgetRes.data as { tokens: number } | null)?.tokens ?? 0);
+  if (planTokens >= 50_000) missingCapabilities.push("token_budget_50k");
+
+  if (missingCapabilities.length > 0) {
+    const reason = `FALLITO — capability-check: ${[...new Set(missingCapabilities)].join(", ")}`;
+    await supabase.from("hermes_tasks").update({
+      status: "cancelled",
+      output: reason,
+      metadata: {
+        ...(task.metadata ?? {}),
+        capability_gate: "failed",
+        capability_gate_at: new Date().toISOString(),
+        missing_capabilities: [...new Set(missingCapabilities)],
+        routed_agent: agentId,
+      },
+      updated_at: new Date().toISOString(),
+    }).eq("id", task.id);
+    await supabase.from("hermes_events").insert({
+      brand: BRAND, kind: "escalation", title: `Task #${task.id} cancellato dal capability gate`,
+      body: reason, ref: { task_id: task.id, plan_id: body.plan_id, agent_id: agentId },
+    });
+    return NextResponse.json({ ok: false, cancelled: true, error: reason, task_id: task.id, missing_capabilities: [...new Set(missingCapabilities)], remaining: await remaining() }, { status: 422 });
+  }
+
   await supabase.from("hermes_tasks").update({
     metadata: { ...(task.metadata ?? {}), capability_gate: "passed", capability_gate_at: new Date().toISOString(), routed_agent: agentId },
     updated_at: new Date().toISOString(),
   }).eq("id", task.id);
 
   // 2) esegui e registra il flow live nel Playground
-  const areaRes = await supabase.from("agent_registry").select("area, display_name").eq("id", agentId).maybeSingle();
-  const agentInfo = areaRes.data as { area: string; display_name: string } | null;
-  const agentArea = agentInfo?.area ?? "agents";
   const operationalRes = await supabase.from("agent_runs").insert({
     agent: agentId,
     area: agentArea,
