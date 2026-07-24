@@ -6189,3 +6189,122 @@ a.btn {
 .tb-pop.wide .tb-empty { background: rgba(30,30,42,.8); border-radius: 15px;
   border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(20px); }
 .tb-pop.wide .tb-pop-cta { margin: 8px 0 2px; border-radius: 13px; }
+
+/* ═══════════════════════ PAGINA AGENTI (unificata) ═══════════════════════ */
+.af { display: flex; flex-direction: column; gap: 18px; }
+
+.af-hero { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; padding: 26px 28px; }
+.af-hero-copy { flex: 1; min-width: 280px; }
+.af-eyebrow { font-size: 10.5px; letter-spacing: .16em; color: var(--ink-muted); margin-bottom: 9px; }
+.af-hero h1 { font-size: 30px; font-weight: 700; color: #fff; margin: 0 0 9px; letter-spacing: -.02em; }
+.af-hero p { font-size: 13.5px; line-height: 1.6; color: var(--ink-secondary); margin: 0; max-width: 620px; }
+.af-hero p strong { color: var(--ink); }
+.af-hero-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.af-hero-stats > div { min-width: 92px; padding: 13px 16px; border-radius: 13px;
+  background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
+  display: flex; flex-direction: column; gap: 3px; }
+.af-hero-stats strong { font-size: 22px; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.af-hero-stats span { font-size: 11.5px; color: var(--ink-muted); }
+
+.af-banner { padding: 12px 16px; border-radius: 12px; font-size: 13.5px; }
+.af-banner.ok { background: var(--good-soft); color: var(--good); border: 1px solid var(--good); }
+.af-banner.err { background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); }
+
+.af-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+.af-panel { padding: 20px; display: flex; flex-direction: column; gap: 11px; }
+.af-panel-head { display: flex; align-items: center; justify-content: space-between; }
+.af-panel-head h3 { font-size: 15px; font-weight: 600; color: #fff; margin: 0; }
+.af-smith { font-size: 11.5px; color: var(--accent); }
+.af-hint { font-size: 12.5px; line-height: 1.55; color: var(--ink-muted); margin: 0; }
+.af-textarea, .af-select, .af-editor textarea {
+  width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 12px; font-size: 13px; font-family: inherit; outline: none; }
+.af-textarea { min-height: 84px; resize: vertical; line-height: 1.5; }
+.af-textarea:focus, .af-select:focus, .af-editor textarea:focus { border-color: var(--accent); }
+.af-select.sm { width: auto; font-size: 12px; padding: 7px 10px; }
+.af-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-secondary); cursor: pointer; }
+.af-btn { align-self: flex-start; font-size: 13px; font-weight: 600; padding: 9px 18px; border-radius: 10px;
+  cursor: pointer; background: var(--surface-2); color: var(--ink); border: 1px solid var(--border-strong); font-family: inherit; }
+.af-btn:hover:not(:disabled) { border-color: var(--accent); }
+.af-btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.af-btn.primary:hover:not(:disabled) { opacity: .9; }
+.af-btn:disabled { opacity: .45; cursor: not-allowed; }
+.af-route-out { font-size: 12.5px; line-height: 1.55; color: var(--ink-secondary);
+  background: var(--surface-2); border-left: 2px solid var(--accent); border-radius: 9px; padding: 10px 12px; }
+
+.af-roster-head { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.af-roster-head h2 { font-size: 16px; font-weight: 700; color: var(--ink); margin: 0; display: flex; align-items: center; gap: 9px; }
+.af-count { font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-muted); }
+.af-filters { display: flex; gap: 3px; background: var(--surface-2); border-radius: 999px; padding: 3px; }
+.af-filters button { border: none; background: transparent; color: var(--ink-muted); cursor: pointer;
+  font-size: 12px; font-family: inherit; padding: 6px 14px; border-radius: 999px; text-transform: capitalize; }
+.af-filters button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.af-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 14px; align-items: start; }
+.af-agent.off { opacity: .72; }
+.af-agent-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.af-agent-id { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+.af-dot { margin-top: 6px; }
+.af-ver { font-size: 11px; color: var(--ink-muted); font-weight: 400; }
+.af-toggle { font-size: 11.5px; font-weight: 600; padding: 5px 13px; border-radius: 999px; cursor: pointer;
+  background: var(--surface-2); color: var(--ink-muted); border: 1px solid var(--border); font-family: inherit; flex: none; }
+.af-toggle.on { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.af-toggle:disabled { opacity: .5; cursor: not-allowed; }
+.af-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.af-tag { font-size: 10.5px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(255,255,255,.05); color: var(--ink-secondary); border: 1px solid rgba(255,255,255,.06); }
+.af-tag.muted { color: var(--ink-muted); }
+.af-tag.skill { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.af-agent-stats { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid rgba(255,255,255,.06); font-size: 11.5px; color: var(--ink-muted); }
+.af-agent-stats strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.af-agent-stats .bad strong { color: var(--bad); }
+.af-agent-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.af-link { font-size: 12px; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-family: inherit;
+  background: transparent; color: var(--ink-secondary); border: 1px solid var(--border); }
+.af-link:hover:not(:disabled) { color: var(--ink); border-color: var(--border-strong); }
+.af-link.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.af-link.danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad); }
+.af-link:disabled { opacity: .5; cursor: not-allowed; }
+.af-editor { margin-top: 13px; border-top: 1px solid rgba(255,255,255,.06); padding-top: 13px;
+  display: flex; flex-direction: column; gap: 10px; }
+.af-editor textarea { min-height: 190px; resize: vertical; line-height: 1.55; font-size: 12.5px; }
+.af-editor-actions { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.af-memory { font-size: 12px; line-height: 1.5; color: var(--ink-secondary);
+  background: var(--surface-2); border-radius: 9px; padding: 10px 12px; }
+.af-memory strong { color: var(--ink); }
+.af-empty { padding: 26px; text-align: center; font-size: 13px; color: var(--ink-muted);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; grid-column: 1 / -1; }
+.af-empty.sm { padding: 16px; background: none; border: none; }
+
+/* ═══════════ TOPBAR GLOBALE · fissa in ogni pagina + velo notifiche ═══════════ */
+.tb.tb-fixed { position: fixed; top: 14px; right: 22px; left: auto; z-index: 960;
+  margin: 0; width: auto; pointer-events: none; }
+.tb.tb-fixed > * { pointer-events: auto; }
+.tb.tb-fixed .tb-right { margin-left: 0; }
+
+/* velo: scurisce e sfoca il contenuto sotto, i pannelli restano leggibili */
+.tb-scrim { position: fixed; inset: 0; z-index: 940; border: none; cursor: default;
+  background:
+    radial-gradient(120% 70% at 100% 0%, rgba(8,8,14,.94) 0%, rgba(8,8,14,.82) 38%, rgba(8,8,14,.55) 70%, rgba(8,8,14,.3) 100%),
+    rgba(6,6,11,.5);
+  backdrop-filter: blur(3px);
+  animation: tb-scrim-in .18s ease; }
+@keyframes tb-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* pannelli sopra il velo */
+.tb-pop, .tb-acc-pop { z-index: 970; }
+/* i toast restano sotto ai pannelli ma sopra il velo */
+.tst-wrap { z-index: 950; top: 66px; }
+
+/* le pagine lasciano spazio alla topbar fissa */
+.main > .topbar { padding-right: 470px; }
+@media (max-width: 1250px) { .main > .topbar { padding-right: 0; padding-top: 46px; } }
+/* breadcrumb della Pipeline: a sinistra, sotto la barra delle viste */
+.pg-crumb { position: fixed; top: 14px; left: 262px; z-index: 30; display: flex; gap: 12px;
+  align-items: center; font-size: 12.5px; color: var(--ink-muted);
+  background: color-mix(in srgb, var(--bg) 82%, transparent); border: 1px solid var(--border);
+  border-radius: 12px; padding: 8px 14px; backdrop-filter: blur(10px); }
+.pg-crumb strong { color: var(--ink); }
+@media (max-width: 1100px) { .pg-crumb { left: 88px; } }

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import { TOOL_CATEGORIES, toolsByCategory } from "@/lib/tools/registry";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +9,6 @@ export default function ToolsPage() {
     <div className="shell">
       <Sidebar active="Tools" />
       <main className="main">
-        <Topbar />
         <div className="topbar">
           <div className="breadcrumb"><span>⌂</span><span className="cur">Tools</span></div>
         </div>

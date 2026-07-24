@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import { findCategory, toolsByCategory } from "@/lib/tools/registry";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +15,6 @@ export default async function ToolCategoryPage({ params }: { params: Promise<{ c
     <div className="shell">
       <Sidebar active="Tools" />
       <main className="main">
-        <Topbar />
         <div className="topbar">
           <div className="breadcrumb">
             <span>⌂</span><Link href="/tools">Tools</Link><span>/</span><span className="cur">{cat.name}</span>

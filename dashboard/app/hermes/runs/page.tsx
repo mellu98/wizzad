@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import LiveRefresh from "@/components/LiveRefresh";
 import { getServerSupabase } from "@/lib/supabase";
 
@@ -44,7 +43,6 @@ export default async function RunsPage() {
     <div className="shell">
       <Sidebar active="Esecuzioni" />
       <main className="main">
-        <Topbar />
         <div className="topbar">
           <div className="breadcrumb"><span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Esecuzioni &amp; consumi</span></div>
           <LiveRefresh intervalMs={15000} />

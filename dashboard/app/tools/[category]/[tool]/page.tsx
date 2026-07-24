@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import ToolRunner from "@/components/ToolRunner";
 import { findCategory, findTool } from "@/lib/tools/registry";
 
@@ -17,7 +16,6 @@ export default async function ToolPage({ params }: { params: Promise<{ category:
     <div className="shell">
       <Sidebar active="Tools" />
       <main className="main">
-        <Topbar />
         <div className="topbar">
           <div className="breadcrumb">
             <span>⌂</span><Link href="/tools">Tools</Link><span>/</span>

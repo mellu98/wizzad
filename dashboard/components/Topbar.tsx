@@ -138,6 +138,10 @@ export default function Topbar({ title }: { title?: string }) {
 
   return (
     <>
+    {/* Velo scuro quando un pannello e aperto: la topbar resta sopra e le
+        notifiche risaltano invece di confondersi col contenuto sotto. */}
+    {openPanel && <div className="tb-scrim" onClick={() => setOpenPanel(null)} />}
+
     {/* Toast: compaiono da soli quando un agente consegna un lavoro */}
     {toasts.length > 0 && (
       <div className="tst-wrap">
@@ -170,7 +174,7 @@ export default function Topbar({ title }: { title?: string }) {
       </div>
     )}
 
-    <div className="tb" ref={rootRef}>
+    <div className="tb tb-fixed" ref={rootRef}>
       {title && <div className="tb-title">{title}</div>}
 
       <div className="tb-right">

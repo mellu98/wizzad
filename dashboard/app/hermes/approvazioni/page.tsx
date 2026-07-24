@@ -1,5 +1,4 @@
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import ApprovalCenter from "@/components/ApprovalCenter";
 import { getServerSupabase } from "@/lib/supabase";
 
@@ -24,7 +23,6 @@ export default async function ApprovazioniPage() {
     <div className="shell">
       <Sidebar active="Approvazioni" />
       <main className="main">
-        <Topbar />
         <div className="topbar">
           <div className="breadcrumb"><span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Approvazioni</span></div>
         </div>

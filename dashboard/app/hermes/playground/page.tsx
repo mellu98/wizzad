@@ -145,9 +145,9 @@ export default async function PlaygroundPage() {
         />
       )}
       <div className="pg-side"><Sidebar active="Pipeline" /></div>
-      <div style={{ position: "fixed", top: 14, right: 18, zIndex: 30, display: "flex", gap: 12, alignItems: "center", background: "color-mix(in srgb, var(--bg-deep, #0d1017) 82%, transparent)", border: "1px solid var(--border)", borderRadius: 12, padding: "8px 14px", fontSize: 12.5 }}>
-        <span style={{ color: "var(--ink-muted)" }}>Hermes / <strong style={{ color: "var(--ink)" }}>Playground</strong></span>
-        <span style={{ color: "var(--ink-muted)" }}>control room · lavagna · flusso SIA</span>
+      {/* Ancorato a sinistra: in alto a destra ora c'è la topbar globale. */}
+      <div className="pg-crumb">
+        <span>Hermes / <strong>Pipeline</strong></span>
         <LiveRefresh intervalMs={15000} />
       </div>
     </div>

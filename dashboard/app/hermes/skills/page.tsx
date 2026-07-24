@@ -1,5 +1,4 @@
 import Sidebar from "@/components/Sidebar";
-import Topbar from "@/components/Topbar";
 import KnowledgeForm from "@/components/KnowledgeForm";
 import KnowledgeInbox, { type KnowRow } from "@/components/KnowledgeInbox";
 import SkillPackImport from "@/components/SkillPackImport";
@@ -33,7 +32,6 @@ export default async function SkillsPage() {
     <div className="shell">
       <Sidebar active="Skills" />
       <main className="main">
-        <Topbar />
         <div className="topbar">
           <div className="breadcrumb">
             <span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Skills</span>
