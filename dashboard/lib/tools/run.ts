@@ -70,12 +70,12 @@ export type ToolRunResult = {
   costEur?: number;
 };
 
-export async function runTool(spec: ToolSpec, values: Record<string, string>): Promise<ToolRunResult> {
+export async function runTool(spec: ToolSpec, values: Record<string, string>, clientRef?: string): Promise<ToolRunResult> {
   const sb = getServerSupabase();
 
   const insert = await sb
     .from("tool_runs")
-    .insert({ brand: BRAND, category: spec.category, tool_id: spec.id, tool_name: spec.name, input: values, status: "running" })
+    .insert({ brand: BRAND, category: spec.category, tool_id: spec.id, tool_name: spec.name, input: values, status: "running", client_ref: clientRef ?? null })
     .select("id")
     .single();
   const runId = (insert.data as { id: number } | null)?.id ?? null;
@@ -92,8 +92,8 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>): P
   const wantsMetrics = spec.category === "numeri";
   const tools: unknown[] = [];
   if (spec.useWeb) {
-    tools.push({ type: "web_search_20260209", name: "web_search", max_uses: 4 });
-    tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: 4 });
+    tools.push({ type: "web_search_20260209", name: "web_search", max_uses: 2 });
+    tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: 2 });
   }
   if (wantsMetrics) tools.push(METRICHE_TOOL);
 
@@ -109,7 +109,7 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>): P
   let text = "";
 
   // Loop agentico: massimo 4 giri (web/metriche → risposta finale).
-  for (let i = 0; i < 4; i += 1) {
+  for (let i = 0; i < 3; i += 1) {
     let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -122,12 +122,12 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>): P
           ...(tools.length ? { tools } : {}),
           messages,
         }),
-        signal: AbortSignal.timeout(120_000),
+        signal: AbortSignal.timeout(60_000),
       });
       json = await res.json();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      return fail(/timeout|abort/i.test(msg) ? "Timeout della generazione (120s). Riprova, o riduci la lunghezza del brief." : msg);
+      return fail(/timeout|abort/i.test(msg) ? "Timeout della generazione. Riprova, o riduci la lunghezza del brief." : msg);
     }
     if (json.error) return fail(json.error.message ?? "Errore API Claude");
 

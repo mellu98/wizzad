@@ -7,7 +7,7 @@ export const maxDuration = 300;
 
 // POST { category, tool, values } — esegue un tool del catalogo e salva la run.
 export async function POST(req: Request) {
-  let body: { category?: string; tool?: string; values?: Record<string, string> };
+  let body: { category?: string; tool?: string; values?: Record<string, string>; client_ref?: string };
   try {
     body = await req.json();
   } catch {
@@ -27,6 +27,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: `Campi obbligatori mancanti: ${missing.join(", ")}` }, { status: 400 });
   }
 
-  const result = await runTool(spec, values);
+  const result = await runTool(spec, values, body.client_ref);
   return NextResponse.json(result, { status: result.ok ? 200 : 502 });
 }

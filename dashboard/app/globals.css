@@ -6143,3 +6143,49 @@ a.btn {
 .bp-link { display: block; margin-top: 10px; font-size: 12.5px; color: var(--accent); text-decoration: none; }
 .bp-link.top { margin: 0 0 10px; }
 .bp-link:hover { text-decoration: underline; }
+
+/* breadcrumb: gerarchia leggibile, niente link viola sottolineati */
+.breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-muted); }
+.breadcrumb a { color: var(--ink-secondary); text-decoration: none; }
+.breadcrumb a:hover { color: var(--ink); text-decoration: none; }
+.breadcrumb .cur { color: var(--ink); font-weight: 600; }
+
+/* bottone di autocompilazione del brief */
+.tr-brief-head { display: flex; align-items: center; justify-content: space-between; }
+.tr-fill { font-size: 12px; font-weight: 600; padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  background: var(--accent-soft); color: var(--accent); border: 1px solid transparent; font-family: inherit; }
+.tr-fill:hover:not(:disabled) { border-color: var(--accent); }
+.tr-fill:disabled { opacity: .5; cursor: not-allowed; }
+.tr-fill-note { font-size: 12px; line-height: 1.5; color: var(--ink-muted); margin: -6px 0 16px;
+  padding: 9px 12px; border-radius: 9px; background: var(--surface-2); border-left: 2px solid var(--accent); }
+
+/* ═══════════ CENTRO NOTIFICHE · card impilate, stile sistema ═══════════ */
+.tb-pop.wide { min-width: 392px; max-height: 560px; padding: 10px; background: transparent;
+  border: none; box-shadow: none; overflow-y: auto; }
+.tb-pop.wide .tb-pop-head { color: var(--ink); font-size: 15px; font-weight: 700; letter-spacing: 0;
+  padding: 4px 4px 10px; }
+.tb-pop.wide .tb-sec { font-size: 13px; font-weight: 600; color: var(--ink-secondary);
+  letter-spacing: 0; padding: 12px 4px 7px; }
+
+/* ogni notifica è una card a sé, traslucida */
+.tb-pop.wide .tb-item, .tb-work {
+  display: flex; gap: 11px; margin: 0 0 8px; padding: 13px 14px; border-radius: 15px;
+  background: rgba(30, 30, 42, .82); backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 6px 20px rgba(0,0,0,.42); text-decoration: none;
+  flex-direction: column; transition: transform .15s ease, background .15s ease; }
+.tb-pop.wide .tb-item:hover, .tb-work:hover { transform: translateY(-1px); background: rgba(38,38,52,.9); }
+.tb-pop.wide .tb-item.act { border-left: 1px solid rgba(255,255,255,.09); }
+.tb-pop.wide .tb-item-t { font-size: 13.5px; font-weight: 600; color: #fff; line-height: 1.35; }
+.tb-pop.wide .tb-item-s { font-size: 12.5px; color: #a7a7b4; line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* card di lavoro con azioni: stessa pelle */
+.tb-work { padding: 13px 14px; margin: 0 0 8px; }
+.tb-work-head { padding: 0; background: none; }
+.tb-work-head:hover { background: none; }
+.tb-work-body { padding: 8px 0 0 26px; }
+.tb-work-act { padding: 11px 0 0 26px; }
+.tb-pop.wide .tb-empty { background: rgba(30,30,42,.8); border-radius: 15px;
+  border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(20px); }
+.tb-pop.wide .tb-pop-cta { margin: 8px 0 2px; border-radius: 13px; }

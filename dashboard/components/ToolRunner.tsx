@@ -15,25 +15,78 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
+  const [filling, setFilling] = useState(false);
+  const [fillNote, setFillNote] = useState<string | null>(null);
+  const [recovering, setRecovering] = useState(false);
 
   const set = (name: string, v: string) => setValues((s) => ({ ...s, [name]: v }));
   const missing = spec.fields.filter((f) => f.required && !(values[f.name] ?? "").trim());
   const canRun = missing.length === 0 && !busy;
 
+  // Compila il brief partendo dal brand attivo (Bibbia).
+  async function autofill() {
+    setFilling(true); setError(null); setFillNote(null);
+    try {
+      const r = await fetch("/api/tools/autofill", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: spec.category, tool: spec.id }),
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error ?? "Compilazione fallita");
+      setValues((cur) => ({ ...cur, ...(j.values as Record<string, string>) }));
+      setFillNote(j.bibbiaUsed === 0
+        ? "La Bibbia del brand è vuota: ho proposto valori di partenza da correggere."
+        : (j.note as string | null) ?? "Brief compilato dalla Bibbia del brand.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally { setFilling(false); }
+  }
+
+  // Se la connessione cade durante una generazione lunga il lavoro continua
+  // lato server: lo ripeschiamo da tool_runs invece di perderlo.
+  async function recover(ref: string): Promise<boolean> {
+    setRecovering(true);
+    try {
+      for (let i = 0; i < 40; i += 1) {
+        await new Promise((res) => setTimeout(res, 4000));
+        try {
+          const r = await fetch(`/api/tools/result?ref=${encodeURIComponent(ref)}`);
+          const j = await r.json();
+          if (!j.ok) continue;
+          if (j.status === "done" && j.output) {
+            setResult({ output: j.output, model: j.model, usedWeb: j.usedWeb, costEur: j.costEur, runId: j.runId });
+            return true;
+          }
+          if (j.status === "error") { setError(j.error ?? "Generazione fallita."); return true; }
+        } catch { /* riprovo al giro dopo */ }
+      }
+      return false;
+    } finally { setRecovering(false); }
+  }
+
   async function run() {
     if (!canRun) return;
-    setBusy(true); setError(null); setResult(null);
+    const ref = `${spec.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    setBusy(true); setError(null); setResult(null); setFillNote(null);
     try {
       const r = await fetch("/api/tools/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: spec.category, tool: spec.id, values }),
+        body: JSON.stringify({ category: spec.category, tool: spec.id, values, client_ref: ref }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "Errore sconosciuto");
       setResult({ output: j.output, model: j.model, usedWeb: j.usedWeb, costEur: j.costEur, runId: j.runId });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // "Failed to fetch" = connessione caduta: il lavoro puo essere ancora vivo.
+      const msg = e instanceof Error ? e.message : String(e);
+      const networkDrop = /failed to fetch|load failed|networkerror|terminated/i.test(msg);
+      if (networkDrop) {
+        const got = await recover(ref);
+        if (!got) setError("La generazione ha superato il tempo massimo. Riprova con un brief piu corto.");
+      } else {
+        setError(msg);
+      }
     } finally {
       setBusy(false);
     }
@@ -51,7 +104,13 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
   return (
     <div className="tr">
       <section className="tr-brief">
-        <div className="tr-brief-head">/ BRIEF</div>
+        <div className="tr-brief-head">
+          <span>/ BRIEF</span>
+          <button className="tr-fill" onClick={autofill} disabled={filling || busy}>
+            {filling ? "Compilo dal brand…" : "✦ Compila dal brand"}
+          </button>
+        </div>
+        {fillNote && <div className="tr-fill-note">{fillNote}</div>}
 
         {spec.fields.map((f) => {
           const v = values[f.name] ?? "";
@@ -115,7 +174,9 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
           <div>
             <strong>{spec.name}</strong> sta lavorando sul tuo brief.
             <div className="tr-loading-sub">
-              {spec.useWeb ? "Sto cercando e verificando sul web…" : "Circa " + spec.minutes + " minuti."}
+              {recovering
+                ? "La risposta sta arrivando: recupero il risultato…"
+                : spec.useWeb ? "Sto cercando e verificando sul web…" : "Circa " + spec.minutes + " minuti."}
             </div>
           </div>
         </section>
