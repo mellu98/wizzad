@@ -249,7 +249,9 @@ body::before {
   flex: 1;
   min-width: 0;
   padding: 22px 30px 64px;
-  max-width: 1260px;
+  /* niente max-width: le pagine usano tutto lo spazio disponibile, altrimenti
+     su schermi larghi resta una fascia morta a destra. */
+  width: 100%;
 }
 
 .topbar {
@@ -6541,3 +6543,57 @@ a.btn {
 .dr-grid, .dr-dow { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
 .dr-dow { display: grid; gap: 2px; }
 .dr-day { min-width: 0 !important; padding: 0 !important; box-sizing: border-box; }
+
+/* ═══════════════ WORKSPACE HERMES · chat sullo sfondo, colonne a scomparsa ═══════════════ */
+.ws { display: flex; flex-direction: column; height: calc(100vh - 118px); min-height: 520px; }
+
+/* barra in alto: sticky, con i due interruttori */
+.ws-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
+  padding: 0 0 12px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.07);
+  background: linear-gradient(180deg, var(--bg) 72%, transparent); }
+.ws-bar-mid { flex: 1; min-width: 0; display: flex; justify-content: center; }
+.ws-icon { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px;
+  border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 12.5px;
+  background: transparent; color: var(--ink-muted); border: 1px solid var(--border); }
+.ws-icon:hover { color: var(--ink); border-color: var(--border-strong); }
+.ws-icon.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+.ws-icon-glyph { font-size: 13px; }
+@media (max-width: 760px) { .ws-icon-label { display: none; } }
+
+/* corpo: colonne che compaiono solo se accese */
+.ws-body { flex: 1; min-height: 0; display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.ws.with-chats .ws-body { grid-template-columns: 258px minmax(0, 1fr); }
+.ws.with-controls .ws-body { grid-template-columns: minmax(0, 1fr) 380px; }
+.ws.with-chats.with-controls .ws-body { grid-template-columns: 258px minmax(0, 1fr) 380px; }
+@media (max-width: 1100px) {
+  .ws.with-chats .ws-body, .ws.with-controls .ws-body,
+  .ws.with-chats.with-controls .ws-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* colonne laterali: scorrono da sole, entrano con un movimento */
+.ws-left, .ws-right { min-height: 0; overflow-y: auto; animation: ws-in .2s ease; }
+.ws-right { border-left: 1px solid rgba(255,255,255,.07); padding-left: 14px; }
+.ws-left { animation-name: ws-in-left; }
+@keyframes ws-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes ws-in-left { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+.ws-right-inner { display: flex; flex-direction: column; gap: 12px; padding-bottom: 20px; }
+.ws-card { background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07);
+  border-radius: 14px; padding: 15px 16px; }
+.ws-card-h { font-size: 13.5px; font-weight: 600; color: var(--ink); margin-bottom: 11px; }
+
+/* la chat: nessuna card, vive sullo sfondo e prende tutta l'altezza */
+.ws-chat { min-height: 0; display: flex; flex-direction: column; }
+.ws-chat > * { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* i messaggi scorrono, il campo di scrittura resta in basso */
+.ws-chat .hm-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ws-chat .hm-chat-scroll {
+  flex: 1; min-height: 0; max-height: none !important; overflow-y: auto; padding-right: 8px; }
+.ws-chat .hm-input {
+  position: sticky; bottom: 0; padding-top: 12px; margin-top: 4px;
+  background: linear-gradient(0deg, var(--bg) 82%, transparent); }
+/* le bolle respirano di più ora che la chat non sta in una card */
+.ws-chat .hm-bubble { max-width: min(760px, 100%); }
+
+/* nel workspace lo storico chat non ha bordo proprio: è già una colonna */
+.ws-left .cs { width: auto; max-height: none; height: 100%; background: transparent;
+  border: none; padding: 0 4px 0 0; }

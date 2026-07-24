@@ -1,6 +1,7 @@
 import Sidebar from "@/components/Sidebar";
 import HermesChat from "@/components/HermesChat";
 import ChatSidebar from "@/components/ChatSidebar";
+import HermesWorkspace from "@/components/HermesWorkspace";
 import HermesAdvisor from "@/components/HermesAdvisor";
 import BibbiaProposals from "@/components/BibbiaProposals";
 import ClaudeKeys from "@/components/ClaudeKeys";
@@ -57,11 +58,6 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
     bibbiaFilled = bib.filter((s) => s.content.trim().length > 0).length;
   }
 
-  const activePlan = plans.find((p) => p.status === "active");
-  const open = tasks.filter((t) => ["todo", "in_progress"].includes(t.status)).length;
-  const inReview = tasks.filter((t) => t.status === "review").length;
-  const doneCount = tasks.filter((t) => t.status === "done").length;
-
   // piani eseguibili (draft/active, non done) per riattaccare il bottone
   // "Approva ed esegui" ai messaggi che li hanno proposti, anche dopo reload.
   const execPlans = new Map(plans.filter((p) => p.status === "draft" || p.status === "active").map((p) => [p.id, p.name]));
@@ -85,70 +81,46 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
           <div className="error-box"><strong>Errore:</strong> {error}</div>
         ) : (
           <>
-            <section className="hm-hero">
-              <h1><span className="hm-logo">◈</span> Hermes</h1>
-              <div className="hm-sub">
-                Orchestrator · ciclo Strategize → Delegate → Monitor → Verify → Integrate → Analyze → Improve
-              </div>
-              <div className="hm-stats">
-                <div className="hm-stat good"><span>Piano attivo</span><strong>{activePlan ? activePlan.name : "—"}</strong></div>
-                <div className="hm-stat"><span>Task aperti</span><strong>{open}</strong></div>
-                <div className={`hm-stat ${inReview > 0 ? "warn" : ""}`}><span>In review (aspettano te)</span><strong>{inReview}</strong></div>
-                <div className="hm-stat"><span>Completati</span><strong>{doneCount}</strong></div>
-                <div className={`hm-stat ${bibbiaFilled === bibbiaTotal ? "good" : "warn"}`}><span>Bibbia</span><strong>{bibbiaFilled}/{bibbiaTotal}</strong></div>
-              </div>
-            </section>
-
-            <section style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
-              <div className="panel" style={{ position: "sticky", top: 16, alignSelf: "start" }}>
-                <div className="panel-head">
-                  <h3>Chat con Hermes</h3>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    <ClaudeKeys compact />
+            <HermesWorkspace
+              topbar={<ClaudeKeys compact />}
+              chat={<HermesChat key={selectedId ?? "new"} conversationId={selectedId} initial={initialMsgs} />}
+              chats={<ChatSidebar selectedId={selectedId} />}
+              controls={
+                <>
+                  <div className="ws-card">
+                    <div className="ws-card-h">Autonomia Hermes</div>
+                    <HermesSettings />
                   </div>
-                </div>
-                <div className="hm-chat-row">
-                  <HermesChat key={selectedId ?? "new"} conversationId={selectedId}
-                    initial={initialMsgs} />
-                  <ChatSidebar selectedId={selectedId} />
-                </div>
-              </div>
-              <div>
-                <div className="panel" style={{ marginBottom: 14 }}>
-                  <div className="panel-head"><h3>Autonomia Hermes</h3></div>
-                  <HermesSettings />
-                </div>
-                <div className="panel">
-                  <HermesAdvisor />
-                </div>
-                <div className="panel" style={{ marginTop: 14 }}>
-                  <div className="panel-head"><h3>Proposte per la Bibbia</h3></div>
-                  <BibbiaProposals />
-                </div>
-                <div className="panel" style={{ marginTop: 14 }}>
-                  <div className="panel-head"><h3>Piani</h3></div>
-                  <PlanManager plans={plans} />
-                </div>
-                <div className="panel" style={{ marginTop: 14 }}>
-                  <div className="panel-head"><h3>Diario</h3></div>
-                  <div className="hm-feed">
-                    {events.length === 0 && <p className="sim-note" style={{ margin: 0 }}>Nessun evento.</p>}
-                    {events.map((e) => (
-                      <div className="hm-feed-item" key={e.id}>
-                        <span className={`hm-kind ${e.kind}`}>{KIND_IC[e.kind] ?? "•"}</span>
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{ fontSize: 13, fontWeight: 600 }}>{e.title}</div>
-                          {e.body && <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>{e.body}</div>}
-                          <div className="hm-time">
-                            {new Date(e.created_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  <div className="ws-card"><HermesAdvisor /></div>
+                  <div className="ws-card">
+                    <div className="ws-card-h">Proposte per la Bibbia</div>
+                    <BibbiaProposals />
+                  </div>
+                  <div className="ws-card">
+                    <div className="ws-card-h">Piani</div>
+                    <PlanManager plans={plans} />
+                  </div>
+                  <div className="ws-card">
+                    <div className="ws-card-h">Diario</div>
+                    <div className="hm-feed">
+                      {events.length === 0 && <p className="sim-note" style={{ margin: 0 }}>Nessun evento.</p>}
+                      {events.map((e) => (
+                        <div className="hm-feed-item" key={e.id}>
+                          <span className={`hm-kind ${e.kind}`}>{KIND_IC[e.kind] ?? "\u2022"}</span>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 600 }}>{e.title}</div>
+                            {e.body && <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>{e.body}</div>}
+                            <div className="hm-time">
+                              {new Date(e.created_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              </div>
-            </section>
+                </>
+              }
+            />
           </>
         )}
       </main>
