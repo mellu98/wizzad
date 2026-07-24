@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { AgentCard } from "@/app/hermes/agenti/page";
+import type { AgentCard, AgentRun } from "@/app/hermes/agenti/page";
 
 type Task = { id: number; title: string; agent: string | null; status: string };
 type Ver = { version: number; note: string | null; created_at: string };
@@ -9,9 +9,11 @@ type Ver = { version: number; note: string | null; created_at: string };
 const TIER_LABEL: Record<string, string> = { fast: "veloce", balanced: "bilanciato", reasoning: "ragionamento", vision: "visione" };
 const POLICY_LABEL: Record<string, string> = { observe: "osserva", recommend: "raccomanda", approve: "chiede ok", auto_safe: "auto (sicuro)" };
 const BY_LABEL: Record<string, string> = { ceo: "CEO", hermes: "Hermes", "agent-smith": "Officina" };
+const RUN_LABEL: Record<string, string> = { running: "In corso", done: "Riuscita", error: "Fallita" };
 
-export default function AgentFactory({ agents, tasks, versionsByAgent }: {
+export default function AgentFactory({ agents, tasks, versionsByAgent, runsByAgent }: {
   agents: AgentCard[]; tasks: Task[]; versionsByAgent: Record<string, Ver[]>;
+  runsByAgent: Record<string, AgentRun[]>;
 }) {
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -24,6 +26,7 @@ export default function AgentFactory({ agents, tasks, versionsByAgent }: {
   const [routeOut, setRouteOut] = useState<string | null>(null);
   // editor per agente
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openRuns, setOpenRuns] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
 
   async function call(url: string, body: unknown, key: string): Promise<Record<string, unknown> | null> {
@@ -166,8 +169,43 @@ export default function AgentFactory({ agents, tasks, versionsByAgent }: {
                 <div className="af-agent-actions">
                   <button className="af-link" onClick={() => { setOpenId(open ? null : a.id); setDraft((d) => ({ ...d, [a.id]: a.instructions })); }}>{open ? "Chiudi istruzioni" : "Istruzioni"}</button>
                   <button className="af-link" onClick={() => train(a)} disabled={busy === "train-" + a.id}>{busy === "train-" + a.id ? "Alleno…" : "Allena dai feedback"}</button>
+                  <button className="af-link" onClick={() => setOpenRuns(openRuns === a.id ? null : a.id)}>
+                    {openRuns === a.id ? "Chiudi esecuzioni" : `Esecuzioni (${(runsByAgent[a.id] ?? []).length})`}
+                  </button>
                   {a.created_by !== "ceo" && <button className="af-link danger" onClick={() => del(a)} disabled={busy === "del-" + a.id}>Elimina</button>}
                 </div>
+
+                {openRuns === a.id && (
+                  <div className="af-runs">
+                    {(runsByAgent[a.id] ?? []).length === 0 ? (
+                      <div className="af-empty">Questo agente non ha ancora eseguito nulla.</div>
+                    ) : (runsByAgent[a.id] ?? []).map((r) => (
+                      <div className={`af-run ${r.status}`} key={r.id}>
+                        <div className="af-run-top">
+                          <span className={`af-run-dot ${r.status}`} />
+                          <span className="af-run-state">{RUN_LABEL[r.status] ?? r.status}</span>
+                          {r.task_id && <span className="af-run-task">task #{r.task_id}</span>}
+                          <span className="af-run-cost">
+                            {(r.tokens ?? 0).toLocaleString("it-IT")} tok · € {Number(r.cost_eur ?? 0).toFixed(4)}
+                          </span>
+                          <time>{new Date(r.started_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
+                        </div>
+                        {r.summary && (
+                          <div className="af-run-block">
+                            <span className="af-run-lbl">OUTPUT</span>
+                            <p>{r.summary}</p>
+                          </div>
+                        )}
+                        {r.error && (
+                          <div className="af-run-block err">
+                            <span className="af-run-lbl">ERRORE REALE</span>
+                            <p>{r.error}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {open && (
                   <div className="af-editor">
                     <textarea value={draft[a.id] ?? a.instructions} onChange={(e) => setDraft((d) => ({ ...d, [a.id]: e.target.value }))} />

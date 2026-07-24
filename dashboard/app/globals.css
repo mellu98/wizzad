@@ -5562,10 +5562,18 @@ a.btn {
 .tc-cat-head { display: flex; gap: 18px; align-items: flex-start; }
 
 .tc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; align-items: stretch; }
-.tc-card { display: flex; flex-direction: column; gap: 9px; padding: 18px; text-decoration: none;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-  transition: border-color .16s ease, transform .16s ease, background .16s ease; }
-.tc-card:hover { border-color: var(--accent); transform: translateY(-2px); background: var(--surface-2); }
+.tc-card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 9px;
+  padding: 18px; text-decoration: none; border-radius: 18px;
+  background: linear-gradient(180deg, #15151b 0%, #101015 100%);
+  border: 1px solid rgba(255,255,255,.07);
+  transition: border-color .18s ease, transform .18s ease; }
+/* alone dal basso, come le card agenti e le metriche */
+.tc-card::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -60px; height: 120px;
+  border-radius: 50%; filter: blur(46px); opacity: .2; pointer-events: none; transition: opacity .3s ease;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent)); }
+.tc-card:hover { border-color: rgba(255,255,255,.16); transform: translateY(-3px); }
+.tc-card:hover::after { opacity: .48; }
+.tc-card > * { position: relative; z-index: 1; }
 .tc-card-top { display: flex; align-items: center; justify-content: space-between; }
 .tc-ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
   font-size: 17px; background: var(--accent-soft); color: var(--accent); flex: none; }
@@ -5914,3 +5922,152 @@ a.btn {
 .tb-acc-badge { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
   background: var(--accent); color: #fff; font-size: 11px; font-weight: 700;
   display: flex; align-items: center; justify-content: center; }
+
+/* ═══════════════ TOAST · avvisi in alto a destra sotto la topbar ═══════════════ */
+.tst-wrap { position: fixed; top: 74px; right: 22px; z-index: 950;
+  display: flex; flex-direction: column; gap: 11px; width: 372px; max-width: calc(100vw - 44px); }
+.tst { position: relative; display: flex; gap: 14px; padding: 17px 18px; border-radius: 15px;
+  background: #14141a; border: 1px solid rgba(255,255,255,.08); overflow: hidden;
+  box-shadow: 0 20px 46px rgba(0,0,0,.55); animation: tst-in .28s cubic-bezier(.2,.8,.3,1); }
+@keyframes tst-in { from { opacity: 0; transform: translateX(26px); } to { opacity: 1; transform: none; } }
+/* alone colorato in alto a destra, come il riferimento */
+.tst::before { content: ""; position: absolute; top: -46px; right: -36px; width: 190px; height: 130px;
+  border-radius: 50%; filter: blur(42px); opacity: .5; pointer-events: none; }
+.tst.approve::before { background: var(--accent); }
+.tst.done::before { background: var(--good); }
+.tst.error::before { background: var(--bad); }
+.tst-x { position: absolute; top: 11px; right: 12px; background: none; border: none; cursor: pointer;
+  color: var(--ink-muted); font-size: 17px; line-height: 1; padding: 2px 5px; border-radius: 6px; }
+.tst-x:hover { color: #fff; background: rgba(255,255,255,.07); }
+.tst-ic { width: 30px; height: 30px; border-radius: 999px; flex: none; margin-top: 2px;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+  border: 1.5px solid currentColor; background: transparent; }
+.tst-ic.approve { color: var(--accent); }
+.tst-ic.done { color: var(--good); }
+.tst-ic.error { color: var(--bad); }
+.tst-copy { flex: 1; min-width: 0; padding-right: 14px; }
+.tst-copy strong { display: block; font-size: 14.5px; color: #fff; font-weight: 600; margin-bottom: 5px; }
+.tst-copy p { font-size: 13px; line-height: 1.5; color: #a9a9b6; margin: 0 0 13px; overflow-wrap: anywhere; }
+.tst-act { display: flex; gap: 9px; }
+.tst-btn { font-size: 12.5px; font-weight: 600; padding: 8px 16px; border-radius: 9px; cursor: pointer;
+  background: #232630; color: #e8e8ef; border: 1px solid rgba(255,255,255,.09);
+  text-decoration: none; font-family: inherit; display: inline-flex; align-items: center; }
+.tst-btn:hover { background: #2c303c; }
+.tst-btn.primary { background: var(--accent); border-color: transparent; color: #fff; }
+.tst-btn.primary:hover { opacity: .9; }
+.tst-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+/* notifiche operative nel dropdown: accetta / apri senza cambiare pagina */
+.tb-work { border-radius: 11px; border: 1px solid var(--border); margin: 5px 6px;
+  background: var(--surface-2); overflow: hidden; }
+.tb-work-head { display: flex; gap: 9px; width: 100%; padding: 10px 11px; text-align: left;
+  background: none; border: none; cursor: pointer; font-family: inherit; }
+.tb-work-head:hover { background: var(--surface-hover); }
+.tb-work-plus { width: 17px; height: 17px; border-radius: 5px; flex: none; margin-top: 1px;
+  background: var(--accent-soft); color: var(--accent); display: flex; align-items: center;
+  justify-content: center; font-size: 12px; font-weight: 700; }
+.tb-work-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tb-work-body { padding: 0 11px 9px 37px; }
+.tb-work-open { font-size: 12px; color: var(--accent); text-decoration: none; }
+.tb-work-act { display: flex; gap: 7px; padding: 0 11px 10px 37px; }
+.tb-ok { font-size: 12px; font-weight: 600; padding: 6px 13px; border-radius: 8px; cursor: pointer;
+  background: var(--good); color: #06231a; border: none; font-family: inherit; }
+.tb-no { font-size: 12px; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  background: transparent; color: var(--ink-muted); border: 1px solid var(--border); font-family: inherit; }
+.tb-no:hover { color: var(--bad); border-color: var(--bad); }
+.tb-ok:disabled, .tb-no:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ═══════════════ CARD AGENTI · stile scuro con alone ═══════════════ */
+.af-agent { position: relative; overflow: hidden; border-radius: 18px; padding: 18px;
+  background: linear-gradient(180deg, #15151b 0%, #101015 100%);
+  border: 1px solid rgba(255,255,255,.07); transition: border-color .18s ease, transform .18s ease; }
+.af-agent::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -58px; height: 116px;
+  border-radius: 50%; filter: blur(46px); opacity: 0; transition: opacity .28s ease; pointer-events: none;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.af-agent.on::after { opacity: .34; }
+.af-agent:hover { transform: translateY(-2px); border-color: rgba(255,255,255,.14); }
+.af-agent:hover::after { opacity: .5; }
+.af-agent > * { position: relative; z-index: 1; }
+.af-agent-name { font-size: 15.5px; font-weight: 600; color: #fff; }
+.af-agent-role { font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+.af-agent-mission { font-size: 13px; line-height: 1.55; color: #a9a9b6; margin: 12px 0; }
+.af-dot { width: 9px; height: 9px; border-radius: 999px; background: var(--ink-muted); flex: none; }
+.af-dot.on { background: var(--good); box-shadow: 0 0 9px var(--good); }
+
+/* esecuzioni per agente: input/output reali */
+.af-runs { margin-top: 13px; border-top: 1px solid var(--border); padding-top: 13px;
+  display: flex; flex-direction: column; gap: 9px; max-height: 340px; overflow-y: auto; }
+.af-run { border-radius: 11px; padding: 11px 12px; background: rgba(255,255,255,.028);
+  border: 1px solid var(--border); border-left: 3px solid var(--ink-muted); }
+.af-run.done { border-left-color: var(--good); }
+.af-run.error { border-left-color: var(--bad); }
+.af-run.running { border-left-color: #f5b74e; }
+.af-run-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; }
+.af-run-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--ink-muted); flex: none; }
+.af-run-dot.done { background: var(--good); }
+.af-run-dot.error { background: var(--bad); }
+.af-run-dot.running { background: #f5b74e; }
+.af-run-state { color: var(--ink); font-weight: 600; }
+.af-run-task { color: var(--ink-muted); }
+.af-run-cost { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.af-run-top time { margin-left: auto; color: var(--ink-muted); }
+.af-run-block { margin-top: 9px; }
+.af-run-lbl { font-size: 9.5px; letter-spacing: .12em; color: var(--ink-muted); }
+.af-run-block p { font-size: 12.5px; line-height: 1.55; color: #a9a9b6; margin: 4px 0 0; overflow-wrap: anywhere; }
+.af-run-block.err p { color: var(--bad); }
+
+/* ═══════════════ METRICHE E GRAFICI · card scura con griglia e alone ═══════════════
+   Stile condiviso: fondo profondo, griglia tecnica, alone luminoso dal basso,
+   numero grande. Usabile su qualsiasi tile o contenitore di grafico. */
+.glow-card, .cr-metric {
+  position: relative; overflow: hidden; border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(79,124,240,.05) 0%, transparent 42%),
+    linear-gradient(180deg, #101018 0%, #0b0b11 100%);
+  border: 1px solid rgba(255,255,255,.07);
+}
+/* griglia tecnica di sfondo */
+.glow-card::before, .cr-metric::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background-image:
+    linear-gradient(rgba(124,150,240,.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(124,150,240,.07) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 45%, #000 100%);
+}
+/* alone luminoso che sale dal bordo inferiore */
+.glow-card::after, .cr-metric::after {
+  content: ""; position: absolute; left: 8%; right: 8%; bottom: -62px; height: 124px;
+  border-radius: 50%; filter: blur(44px); opacity: .32; pointer-events: none;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  transition: opacity .3s ease;
+}
+.glow-card:hover::after, .cr-metric:hover::after { opacity: .55; }
+.glow-card > *, .cr-metric > * { position: relative; z-index: 1; }
+
+/* varianti di colore dell'alone */
+.glow-card.good::after { background: linear-gradient(90deg, var(--good), #4fd4a8); }
+.glow-card.bad::after { background: linear-gradient(90deg, var(--bad), #f59fb4); }
+.glow-card.warn::after { background: linear-gradient(90deg, #f5b74e, #f5d07e); }
+
+/* numero grande in evidenza */
+.glow-metric { display: flex; flex-direction: column; gap: 6px; padding: 20px; }
+.glow-metric-label { font-size: 13px; color: var(--ink-secondary); }
+.glow-metric-value { font-size: 40px; line-height: 1.05; font-weight: 700; color: #fff;
+  letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.glow-metric-sub { font-size: 12px; color: var(--ink-muted); }
+.glow-metric-delta { font-size: 13px; font-weight: 600; }
+.glow-metric-delta.up { color: var(--good); }
+.glow-metric-delta.down { color: var(--bad); }
+.glow-metric-head { display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; color: var(--ink-muted); margin-bottom: 4px; }
+
+/* contenitore grafico: la curva riceve un glow coerente */
+.glow-chart { position: relative; padding: 20px; min-height: 200px; }
+.glow-chart svg path, .glow-chart svg polyline { filter: drop-shadow(0 0 7px rgba(79,124,240,.55)); }
+.glow-chart .dot-live { filter: drop-shadow(0 0 9px rgba(124,160,255,.9)); }
+
+/* le metriche della pipeline ereditano lo stile: numero grande e leggibile */
+.cr-metric { padding: 16px 17px; }
+.cr-metric span { font-size: 12px; color: var(--ink-secondary); }
+.cr-metric strong { font-size: 30px; color: #fff; letter-spacing: -.02em; }

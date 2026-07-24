@@ -21,10 +21,23 @@ const EMPTY: Notif = { actionCount: 0, totalCount: 0, tokensMonth: 0, proposals:
 // attivo ONYX. Quando arriveranno gli altri brand, questa lista verrà dal DB.
 const BRANDS = [{ id: "onyx", name: "ONYX · Anti-russamento", active: true }];
 
+type Toast = {
+  key: string; kind: "approve" | "done" | "error";
+  title: string; body: string; proposalId?: number; href?: string;
+};
+
 export default function Topbar({ title }: { title?: string }) {
   const [n, setN] = useState<Notif>(EMPTY);
   const [openPanel, setOpenPanel] = useState<null | "notif" | "brand" | "account">(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const [busyId, setBusyId] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  // id già annunciati: evita di ri-mostrare lo stesso toast a ogni polling
+  const announced = useRef<Set<string>>(new Set());
+  const first = useRef(true);
+
+  const drop = (key: string) => setToasts((t) => t.filter((x) => x.key !== key));
 
   useEffect(() => {
     let alive = true;
@@ -32,13 +45,83 @@ export default function Topbar({ title }: { title?: string }) {
       try {
         const r = await fetch("/api/hermes/notifications");
         const j = await r.json();
-        if (alive && j.ok) setN(j as Notif);
+        if (!alive || !j.ok) return;
+        const next = j as Notif;
+        setN(next);
+
+        // Alla prima lettura registro senza annunciare (altrimenti pioverebbero
+        // toast per lavoro già visto); dai giri successivi annuncio le novità.
+        const fresh: Toast[] = [];
+        for (const p of next.proposals) {
+          const key = `prop-${p.id}`;
+          if (announced.current.has(key)) continue;
+          announced.current.add(key);
+          if (!first.current) {
+            fresh.push({
+              key, kind: "approve", proposalId: p.id,
+              title: "Un agente ha finito un lavoro",
+              body: `${p.title} — vuole scrivere in ${p.section_path}.`,
+              href: "/hermes/approvazioni",
+            });
+          }
+        }
+        for (const t of next.review) {
+          const key = `rev-${t.id}`;
+          if (announced.current.has(key)) continue;
+          announced.current.add(key);
+          if (!first.current) {
+            fresh.push({
+              key, kind: "done", title: "Task pronto da rivedere",
+              body: `#${t.id} · ${t.title}`, href: "/hermes/tasks",
+            });
+          }
+        }
+        for (const e of next.errors) {
+          const key = `err-${e.id}`;
+          if (announced.current.has(key)) continue;
+          announced.current.add(key);
+          if (!first.current) {
+            fresh.push({
+              key, kind: "error", title: `${e.agent} si è fermato`,
+              body: (e.error ?? "Errore non registrato").slice(0, 130), href: "/hermes/runs",
+            });
+          }
+        }
+        first.current = false;
+        if (fresh.length) setToasts((cur) => [...fresh, ...cur].slice(0, 4));
       } catch { /* offline: lascia lo stato precedente */ }
     };
     load();
     const iv = setInterval(load, 30000);
     return () => { alive = false; clearInterval(iv); };
   }, []);
+
+  // Approva/scarta direttamente dalla notifica: il lavoro viene applicato davvero.
+  async function decide(id: number, action: "approve" | "reject", toastKey?: string) {
+    setBusyId(id);
+    try {
+      const r = await fetch("/api/hermes/proposals", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, action }),
+      });
+      const j = await r.json();
+      if (j.ok) {
+        setN((cur) => ({
+          ...cur,
+          proposals: cur.proposals.filter((p) => p.id !== id),
+          actionCount: Math.max(0, cur.actionCount - 1),
+          totalCount: Math.max(0, cur.totalCount - 1),
+        }));
+        if (toastKey) drop(toastKey);
+        const confirmToast: Toast = {
+          key: `ok-${id}-${action}`, kind: "done",
+          title: action === "approve" ? "Approvato e scritto" : "Proposta scartata",
+          body: action === "approve" ? "Il contenuto è stato scritto nella Bibbia." : "Nessuna modifica applicata.",
+        };
+        setToasts((cur) => [confirmToast, ...cur].slice(0, 4));
+      }
+    } finally { setBusyId(null); }
+  }
 
   // chiude i pannelli cliccando fuori
   useEffect(() => {
@@ -54,6 +137,39 @@ export default function Topbar({ title }: { title?: string }) {
   const toggle = (p: "notif" | "brand" | "account") => setOpenPanel((cur) => (cur === p ? null : p));
 
   return (
+    <>
+    {/* Toast: compaiono da soli quando un agente consegna un lavoro */}
+    {toasts.length > 0 && (
+      <div className="tst-wrap">
+        {toasts.map((t) => (
+          <div className={`tst ${t.kind}`} key={t.key}>
+            <button className="tst-x" onClick={() => drop(t.key)} aria-label="Chiudi">×</button>
+            <span className={`tst-ic ${t.kind}`}>{t.kind === "error" ? "✕" : t.kind === "approve" ? "◔" : "✓"}</span>
+            <div className="tst-copy">
+              <strong>{t.title}</strong>
+              <p>{t.body}</p>
+              <div className="tst-act">
+                {t.proposalId && (
+                  <button className="tst-btn primary" disabled={busyId === t.proposalId}
+                    onClick={() => decide(t.proposalId as number, "approve", t.key)}>
+                    {busyId === t.proposalId ? "Applico…" : "Accetta"}
+                  </button>
+                )}
+                {t.href && (
+                  <Link className="tst-btn" href={t.href} onClick={() => drop(t.key)}>
+                    {t.proposalId ? "Guarda" : "Apri"}
+                  </Link>
+                )}
+                {!t.href && !t.proposalId && (
+                  <button className="tst-btn" onClick={() => drop(t.key)}>Ok</button>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+
     <div className="tb" ref={rootRef}>
       {title && <div className="tb-title">{title}</div>}
 
@@ -103,11 +219,29 @@ export default function Topbar({ title }: { title?: string }) {
               {n.proposals.length > 0 && (
                 <>
                   <div className="tb-sec">Da approvare · Bibbia</div>
-                  {n.proposals.slice(0, 5).map((p) => (
-                    <Link className="tb-item act" key={p.id} href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
-                      <span className="tb-item-t">{p.title}</span>
-                      <span className="tb-item-s">{p.section_path}{p.source_agent ? ` · ${p.source_agent}` : ""}</span>
-                    </Link>
+                  {n.proposals.slice(0, 6).map((p) => (
+                    <div className="tb-work" key={p.id}>
+                      <button className="tb-work-head" onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
+                        <span className="tb-work-plus">{expanded === p.id ? "−" : "+"}</span>
+                        <span className="tb-work-copy">
+                          <span className="tb-item-t">{p.title}</span>
+                          <span className="tb-item-s">{p.section_path}{p.source_agent ? ` · ${p.source_agent}` : ""}</span>
+                        </span>
+                      </button>
+                      {expanded === p.id && (
+                        <div className="tb-work-body">
+                          <Link className="tb-work-open" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
+                            Apri per leggere tutto il contenuto →
+                          </Link>
+                        </div>
+                      )}
+                      <div className="tb-work-act">
+                        <button className="tb-ok" disabled={busyId === p.id} onClick={() => decide(p.id, "approve")}>
+                          {busyId === p.id ? "…" : "✓ Accetta"}
+                        </button>
+                        <button className="tb-no" disabled={busyId === p.id} onClick={() => decide(p.id, "reject")}>Scarta</button>
+                      </div>
+                    </div>
                   ))}
                 </>
               )}
@@ -209,5 +343,6 @@ export default function Topbar({ title }: { title?: string }) {
         </div>
       </div>
     </div>
+    </>
   );
 }
