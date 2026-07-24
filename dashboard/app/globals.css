@@ -6587,10 +6587,20 @@ a.btn {
 /* i messaggi scorrono, il campo di scrittura resta in basso */
 .ws-chat .hm-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .ws-chat .hm-chat-scroll {
-  flex: 1; min-height: 0; max-height: none !important; overflow-y: auto; padding-right: 8px; }
+  flex: 1; min-height: 0; max-height: none !important; overflow-y: auto;
+  padding-right: 8px; padding-bottom: 6px; }
+/* La barra di scrittura resta in basso. Lo sfondo sfumato sta in un pseudo-
+   elemento DIETRO la pillola: cosi la pillola conserva il suo fondo e l'anello
+   di focus non viene tagliato dal bordo del contenitore. */
 .ws-chat .hm-input {
-  position: sticky; bottom: 0; padding-top: 12px; margin-top: 4px;
-  background: linear-gradient(0deg, var(--bg) 82%, transparent); }
+  position: sticky; bottom: 0; z-index: 2; margin-top: 10px;
+  background: var(--surface, #0d1017);
+}
+.ws-chat .hm-input::before {
+  content: ""; position: absolute; left: -10px; right: -10px; bottom: -14px; top: -22px;
+  z-index: -1; pointer-events: none;
+  background: linear-gradient(0deg, var(--bg) 62%, transparent);
+}
 /* le bolle respirano di più ora che la chat non sta in una card */
 .ws-chat .hm-bubble { max-width: min(760px, 100%); }
 
@@ -6609,3 +6619,6 @@ a.btn {
 /* nel workspace lo storico ha gia il suo interruttore nella barra */
 .ws-left .cs-head { display: none; }
 .ws-left .cs-foot { border-top-color: rgba(255,255,255,.06); }
+/* il pulsante di invio non deve sembrare incollato al bordo */
+.ws-chat .hm-input { padding: 7px; border-radius: 16px; }
+.ws-chat .hm-send { padding: 9px 20px; }
