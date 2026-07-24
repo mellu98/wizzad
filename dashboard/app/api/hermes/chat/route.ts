@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { executeHermesTool } from "@/lib/hermes/executor";
 import { assertHermesSelfImprovementAllowed, assertHermesToolAllowed, getHermesPermissions } from "@/lib/hermes/permissions";
-import { HERMES_ANTHROPIC_TOOLS, HERMES_WEB_SEARCH_TOOL } from "@/lib/hermes/tools";
+import { HERMES_ANTHROPIC_TOOLS, HERMES_WEB_TOOLS } from "@/lib/hermes/tools";
 import { TOOL_NAMES, parseToolCall } from "@/lib/hermes/contracts";
 
 export const dynamic = "force-dynamic";
@@ -177,7 +177,7 @@ export async function POST(req: Request) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 4500, system: SYSTEM_PROMPT + EXECUTOR_PROMPT, tools: [...TOOLS, ...((hermesPermissions.full_access || hermesPermissions.can_web) ? [HERMES_WEB_SEARCH_TOOL] : [])], tool_choice: { type: "any" }, messages }),
+      body: JSON.stringify({ model, max_tokens: 4500, system: SYSTEM_PROMPT + EXECUTOR_PROMPT, tools: [...TOOLS, ...((hermesPermissions.full_access || hermesPermissions.can_web) ? HERMES_WEB_TOOLS : [])], tool_choice: { type: "any" }, messages }),
     });
     json = await res.json();
   } catch (e) {
@@ -198,7 +198,7 @@ export async function POST(req: Request) {
     try {
       const operationalTools = [
         ...HERMES_ANTHROPIC_TOOLS,
-        ...((hermesPermissions.full_access || hermesPermissions.can_web) ? [HERMES_WEB_SEARCH_TOOL] : []),
+        ...((hermesPermissions.full_access || hermesPermissions.can_web) ? HERMES_WEB_TOOLS : []),
       ];
       const cycleMessages: unknown[] = [...messages];
       let cycleContent: Block[] = json.content ?? [];

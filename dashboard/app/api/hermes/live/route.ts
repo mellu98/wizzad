@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { closeStaleRuns } from "@/lib/hermes/self-heal";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
@@ -9,6 +10,9 @@ const BRAND = "onyx";
 // - ultimi run di telemetria (cosa è stato eseguito, con che esito)
 export async function GET() {
   const supabase = getServerSupabase();
+  // Il dock fa polling di questo endpoint: ne approfittiamo per auto-chiudere le
+  // run orfane, così l'UI non mostra mai attività "in corso" fantasma.
+  await closeStaleRuns(supabase);
   const [tasksRes, runsRes] = await Promise.all([
     supabase
       .from("hermes_tasks")

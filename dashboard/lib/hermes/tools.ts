@@ -30,4 +30,8 @@ Quando Full access è attivo, migliora autonomamente struttura, istruzioni, capa
 Usa la ricerca web per informazioni aggiornate quando disponibile. Chiedi conferma soltanto prima di azioni distruttive o irreversibili. Archiviare è reversibile a livello dati ma va comunque confermato se non richiesto esplicitamente.
 Non chiedere né mostrare segreti, non proporre SQL e non tentare nomi di tabelle o colonne liberi.`;
 
-export const HERMES_WEB_SEARCH_TOOL = { type: "web_search_20250305", name: "web_search", max_uses: 8 } as const;
+// Server-tool Anthropic (eseguiti lato Anthropic). Allineati al path agenti (lib/agents.ts):
+// versione 20260209 supportata da Sonnet 5 / Opus 4.x, con web_fetch incluso.
+export const HERMES_WEB_SEARCH_TOOL = { type: "web_search_20260209", name: "web_search", max_uses: 5 } as const;
+export const HERMES_WEB_FETCH_TOOL = { type: "web_fetch_20260209", name: "web_fetch", max_uses: 5 } as const;
+export const HERMES_WEB_TOOLS = [HERMES_WEB_SEARCH_TOOL, HERMES_WEB_FETCH_TOOL] as const;

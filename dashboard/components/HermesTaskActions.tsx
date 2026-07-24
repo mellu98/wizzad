@@ -27,6 +27,12 @@ export function MoveButtons({ id, status }: { id: number; status: string }) {
       {(status === "done" || status === "cancelled") && (
         <button className="btn" disabled={busy} onClick={() => act({ action: "archive" })} style={{ fontSize: 11.5, padding: "3px 8px" }}>Archivia</button>
       )}
+      {status !== "done" && status !== "cancelled" && (
+        <button className="btn" disabled={busy}
+          onClick={() => { if (confirm("Cestinare questo task? Uscirà dalla board operativa.")) act({ action: "cancel" }); }}
+          title="Cestina il task (lo porta in 'cancelled')"
+          style={{ fontSize: 11.5, padding: "3px 8px", marginLeft: "auto", color: "var(--bad)" }}>🗑 Cestina</button>
+      )}
     </div>
   );
 }

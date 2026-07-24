@@ -3,6 +3,7 @@ import LiveRefresh from "@/components/LiveRefresh";
 import PlaygroundShell from "@/components/PlaygroundShell";
 import type { AgentExecution, AgentStep, TraceRun, TraceTask } from "@/components/PlaygroundControlRoom";
 import { getServerSupabase } from "@/lib/supabase";
+import { closeStaleRuns } from "@/lib/hermes/self-heal";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
@@ -19,6 +20,9 @@ type RunRow = TraceRun & { task_id: number | null };
 
 export default async function PlaygroundPage() {
   const supabase = getServerSupabase();
+  // Auto-chiudi eventuali run orfane prima di mostrare lo stato, così il Playground
+  // non visualizza agenti "al lavoro" fantasma rimasti da un crash/timeout.
+  await closeStaleRuns(supabase);
   const [tasksRes, regRes, plansRes, bibbiaRes, freshRes, executionsRes] = await Promise.all([
     supabase.from("hermes_tasks")
       .select("id, plan_id, title, brief, status, agent, assigned_agent_id, area, depends_on, metadata, output, how, updated_at")

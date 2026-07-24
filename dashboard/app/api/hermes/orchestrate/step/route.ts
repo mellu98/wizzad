@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { runAgentOnTask } from "@/lib/agent-run";
 import { routeTask } from "@/lib/agent-orchestrate";
 import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
+import { closeStaleRuns } from "@/lib/hermes/self-heal";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -19,8 +20,8 @@ export async function POST(req: Request) {
 
   // self-healing: chiudi le run "fantasma" (running da troppo tempo per timeout
   // di funzione) prima di procedere, così non restano lock/costi appesi.
-  const stale = new Date(Date.now() - 15 * 60 * 1000).toISOString();
-  await supabase.from("hermes_runs").update({ status: "error", error: "run interrotta (timeout): chiusa dal sistema", finished_at: new Date().toISOString() }).eq("status", "running").lt("started_at", stale);
+  // Copre sia hermes_runs (telemetria) sia agent_runs (esecuzione agente).
+  await closeStaleRuns(supabase);
 
   const nextRes = await supabase.from("hermes_tasks").select("id, title, brief, agent, assigned_agent_id, depends_on, metadata").eq("brand", BRAND).eq("plan_id", body.plan_id).eq("status", "todo").order("priority").limit(1).maybeSingle();
   if (nextRes.error) return NextResponse.json({ ok: false, error: nextRes.error.message }, { status: 500 });

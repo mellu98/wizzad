@@ -30,6 +30,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
+  if (body.action === "cancel") {
+    // Cestina un task attivo: lo porta in 'cancelled' (storico, fuori dalla board
+    // operativa) e traccia l'azione come evento. Reversibile riportandolo in 'todo'.
+    const { data, error } = await supabase
+      .from("hermes_tasks")
+      .update({ status: "cancelled", updated_at: new Date().toISOString() })
+      .eq("id", body.id).eq("brand", BRAND).select("title").single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    await supabase.from("hermes_events").insert({ brand: BRAND, kind: "task_cancelled", title: "Task cestinato: " + (data?.title ?? body.id), body: body.note ?? null, ref: { task_id: body.id } });
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.action === "archive" || body.action === "unarchive") {
     const archived_at = body.action === "archive" ? new Date().toISOString() : null;
     const { error } = await supabase.from("hermes_tasks").update({ archived_at }).eq("id", body.id).eq("brand", BRAND);
