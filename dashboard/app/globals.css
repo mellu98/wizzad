@@ -6545,12 +6545,16 @@ a.btn {
 .dr-day { min-width: 0 !important; padding: 0 !important; box-sizing: border-box; }
 
 /* ═══════════════ WORKSPACE HERMES · chat sullo sfondo, colonne a scomparsa ═══════════════ */
-.ws { display: flex; flex-direction: column; height: calc(100vh - 118px); min-height: 520px; }
+.ws { display: flex; flex-direction: column; min-height: 0; }
+/* La pagina che contiene il workspace occupa esattamente la finestra: il
+   workspace prende l'altezza che avanza, senza lasciare spazio morto sotto
+   (il padding-bottom da 64px di .main creava una fascia vuota). */
+.main:has(.ws) { display: flex; flex-direction: column; height: 100vh; padding-bottom: 16px; overflow: hidden; }
+.main:has(.ws) .ws { flex: 1; min-height: 0; }
 
 /* barra in alto: sticky, con i due interruttori */
 .ws-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
-  padding: 0 0 12px; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,.07);
-  background: linear-gradient(180deg, var(--bg) 72%, transparent); }
+  padding: 0 0 14px; margin-bottom: 2px; background: var(--bg); }
 .ws-bar-mid { flex: 1; min-width: 0; display: flex; justify-content: center; }
 .ws-icon { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px;
   border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 12.5px;
@@ -6610,10 +6614,9 @@ a.btn {
 
 /* barra del workspace: gruppi a sinistra, niente vuoto al centro, e spazio a
    destra per non finire sotto la topbar globale (che e fissa in alto a destra) */
-.ws-bar { gap: 10px; padding-right: 480px; }
-@media (max-width: 1250px) { .ws-bar { padding-right: 0; padding-top: 44px; } }
+.ws-bar { gap: 10px; }
 .ws-bar-title { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap;
-  padding-left: 4px; border-left: 1px solid rgba(255,255,255,.1); margin-left: 2px; padding-left: 12px; }
+  border-left: 1px solid rgba(255,255,255,.09); padding-left: 14px; margin-left: 4px; }
 .ws-bar-mid { flex: 0 0 auto; justify-content: flex-start; }
 .ws-bar-spacer { flex: 1; }
 /* nel workspace lo storico ha gia il suo interruttore nella barra */
