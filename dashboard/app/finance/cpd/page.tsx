@@ -99,7 +99,7 @@ export default async function CpdPage() {
                   <div className="value">{fmt(latestMature?.logistic_cpd)}</div>
                   <div className="detail">costi logistici / consegne coorte</div>
                 </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--accent-2)" }}>
+                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
                   <div className="head"><span className="label">CPD totale (parziale)</span></div>
                   <div className="value">{fmt(latestMature?.total_cpd)}</div>
                   <div className="detail">

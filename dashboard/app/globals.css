@@ -13,6 +13,8 @@
   --accent-soft: rgba(124, 108, 240, 0.16);
   --series-1: #6366f1; /* indigo — validato su superficie scura */
   --series-2: #db2777; /* magenta — validato su superficie scura */
+  --series-3: #f59e0b; /* ambra — costi/attenzione */
+  --series-4: #14b8a6; /* teal — volumi/neutro */
   --good: #34d399;
   --good-soft: rgba(52, 211, 153, 0.14);
   --bad: #fb7185;
@@ -6308,3 +6310,66 @@ a.btn {
   border-radius: 12px; padding: 8px 14px; backdrop-filter: blur(10px); }
 .pg-crumb strong { color: var(--ink); }
 @media (max-width: 1100px) { .pg-crumb { left: 88px; } }
+
+/* ═══════════ CARD ANALISI (.kpi) · colore proprio, testo sempre leggibile ═══════════
+   Regola: il bagliore vive SOLO nella fascia bassa della card, mascherato, e non
+   passa mai dietro al numero. Il valore resta bianco pieno su fondo scuro. */
+.kpi {
+  position: relative; isolation: isolate; overflow: hidden;
+  background: linear-gradient(180deg, #15151d 0%, #0b0b11 100%) !important;
+  border: 1px solid rgba(255,255,255,.08) !important;
+  border-radius: 16px !important;
+  padding: 20px !important;
+  transition: border-color .2s ease, transform .2s ease;
+}
+/* bagliore: fascia bassa, dietro a tutto, sfumato a zero prima del testo */
+.kpi::after {
+  content: ""; position: absolute; left: -6%; right: -6%; bottom: -70px; height: 132px;
+  z-index: 0; pointer-events: none; border-radius: 50%;
+  background: var(--kpi-accent, var(--accent));
+  filter: blur(44px); opacity: .38; transition: opacity .3s ease;
+}
+.kpi:hover::after { opacity: .55; }
+.kpi:hover { border-color: rgba(255,255,255,.16) !important; transform: translateY(-2px); }
+/* barra colorata di identificazione (resta sopra il bagliore) */
+.kpi::before { z-index: 2; }
+/* tutto il contenuto sta sopra al bagliore */
+.kpi > * { position: relative; z-index: 2; }
+/* testo: contrasto pieno, nessuna trasparenza sul dato importante */
+.kpi .value {
+  font-size: 34px !important; font-weight: 700 !important; color: #ffffff !important;
+  letter-spacing: -.025em; line-height: 1.12; font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 12px rgba(0,0,0,.55);
+}
+.kpi .label { color: #c8c8d4 !important; font-weight: 500; }
+.kpi .detail { color: #8e8e9e !important; }
+.kpi .head { position: relative; z-index: 2; }
+
+/* ═══════════════════════ PAGINA PIANI ═══════════════════════ */
+.pl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(390px, 1fr)); gap: 14px; align-items: start; }
+.pl-card { padding: 20px; display: flex; flex-direction: column; gap: 13px; }
+.pl-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pl-head h2 { font-size: 16px; font-weight: 600; color: #fff; margin: 0 0 5px; line-height: 1.3; }
+.pl-desc { font-size: 12.5px; line-height: 1.5; color: var(--ink-secondary); margin: 0; }
+.pl-status { font-size: 10px; letter-spacing: .08em; font-weight: 700; padding: 4px 9px;
+  border-radius: 999px; flex: none; text-transform: uppercase;
+  background: var(--surface-2); color: var(--ink-muted); }
+.pl-status.active { background: var(--good-soft); color: var(--good); }
+.pl-status.draft { background: var(--accent-soft); color: var(--accent); }
+.pl-status.paused { background: rgba(245,183,78,.14); color: #f5b74e; }
+.pl-prog { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pl-prog-bar { flex: 1; min-width: 120px; height: 6px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+.pl-prog-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.pl-prog-n { font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.pl-blocked { font-size: 11.5px; color: var(--bad); }
+.pl-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px;
+  border-top: 1px solid rgba(255,255,255,.06); padding-top: 12px; }
+.pl-tasks li { display: flex; align-items: baseline; gap: 9px; font-size: 12.5px; }
+.pl-dot { width: 7px; height: 7px; border-radius: 999px; flex: none; background: var(--ink-muted); }
+.pl-dot.done { background: var(--good); }
+.pl-dot.blocked { background: var(--bad); }
+.pl-dot.in_progress { background: #f5b74e; }
+.pl-task-title { flex: 1; min-width: 0; color: var(--ink); line-height: 1.4; }
+.pl-tasks li.done .pl-task-title { color: var(--ink-muted); text-decoration: line-through; }
+.pl-task-meta { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+.pl-open { font-size: 12.5px; color: var(--accent); text-decoration: none; margin-top: 2px; }

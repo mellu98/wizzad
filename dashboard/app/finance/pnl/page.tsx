@@ -189,7 +189,7 @@ export default async function Analisi({
                   <div className="value">{fmt(tot.revenue)}</div>
                   <div className="detail">{tot.orders_card + tot.orders_cod} ordini</div>
                 </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--accent-2)" }}>
+                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
                   <div className="head"><span className="label">Costi totali</span></div>
                   <div className="value">
                     {fmt(tot.ad_spend + tot.shipping + tot.giacenze_cost + tot.fees + tot.manual_costs)}

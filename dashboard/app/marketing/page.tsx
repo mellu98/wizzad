@@ -65,7 +65,7 @@ export default async function MarketingPage() {
                   <div className="value">{eur.format(thisMonth)}</div>
                   <div className="detail">da Meta Insights API</div>
                 </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--accent-2)" }}>
+                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
                   <div className="head"><span className="label">Totale storico</span></div>
                   <div className="value">{eur.format(total)}</div>
                   <div className="detail">{rows.length} giorni con spesa</div>

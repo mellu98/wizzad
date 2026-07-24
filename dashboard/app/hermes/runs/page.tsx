@@ -64,7 +64,7 @@ export default async function RunsPage() {
                   <div className="value">{totTok.toLocaleString("it-IT")}</div>
                   <div className="detail">input + output</div>
                 </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--accent-2)" }}>
+                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
                   <div className="head"><span className="label">Costo stimato</span></div>
                   <div className="value">{eur.format(totCost)}</div>
                   <div className="detail">prezzi modello correnti</div>

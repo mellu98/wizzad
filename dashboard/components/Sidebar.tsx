@@ -43,6 +43,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Numeri & Scala", href: "/tools/numeri" },
         ],
       },
+      { label: "Piani", ic: "◫", href: "/hermes/piani" },
       { label: "Task", ic: "☰", href: "/hermes/tasks" },
       { label: "Pipeline", ic: "◉", href: "/hermes/playground" },
       { label: "Approvazioni", ic: "✓", href: "/hermes/approvazioni" },
