@@ -1,5 +1,6 @@
 import Sidebar from "@/components/Sidebar";
 import HermesChat from "@/components/HermesChat";
+import ChatSidebar from "@/components/ChatSidebar";
 import HermesAdvisor from "@/components/HermesAdvisor";
 import BibbiaProposals from "@/components/BibbiaProposals";
 import ClaudeKeys from "@/components/ClaudeKeys";
@@ -104,21 +105,13 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
                   <h3>Chat con Hermes</h3>
                   <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                     <ClaudeKeys compact />
-                    <a className="btn" href="/hermes?c=new">+ Nuova chat</a>
                   </div>
                 </div>
-                {convs.length > 0 && (
-                  <div className="hm-convs">
-                    {convs.map((cv) => (
-                      <a key={cv.id} href={`/hermes?c=${cv.id}`}
-                        className={`hm-conv ${selectedId === cv.id ? "active" : ""}`}>
-                        {cv.title.length > 28 ? cv.title.slice(0, 27) + "…" : cv.title}
-                      </a>
-                    ))}
-                  </div>
-                )}
-                <HermesChat key={selectedId ?? "new"} conversationId={selectedId}
-                  initial={initialMsgs} />
+                <div className="hm-chat-row">
+                  <HermesChat key={selectedId ?? "new"} conversationId={selectedId}
+                    initial={initialMsgs} />
+                  <ChatSidebar selectedId={selectedId} />
+                </div>
               </div>
               <div>
                 <div className="panel" style={{ marginBottom: 14 }}>

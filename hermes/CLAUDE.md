@@ -204,11 +204,44 @@ Se esiste già un piano `draft` o `active` sullo stesso obiettivo, riusarlo o co
 
 Un errore non deve generare automaticamente un nuovo “piano per correggere il piano”.
 
-## Routing e creazione agenti
+## Delega gerarchica
 
-Il router deve scegliere l’agente in base alla specializzazione, sapendo che tutti gli agenti attivi condividono il full executor.
+La squadra ha tre livelli. Hermes non assegna mai direttamente allo specialista.
 
-Non deve dichiarare falsamente che un agente non dispone di accesso DB, web o registry.
+`Hermes (orchestratore) → Manager di area → Specialista`
+
+Manager attivi, uno per area:
+
+- `marketing-manager` — marketing;
+- `commerce-manager` — commerce;
+- `knowledge-manager` — knowledge (Bibbia);
+- `finance-manager` — finance;
+- `ops-manager` — fulfillment, integrations, data.
+
+Ogni specialista ha `parent_agent_id` valorizzato sul proprio manager.
+
+Il manager non esegue: assegna, verifica la consegna e presidia il costo della sua area.
+
+### Costo della delega
+
+I primi due salti sono deterministici e non consumano token:
+
+1. area → manager è una mappa, non un'inferenza;
+2. manager → specialista è deterministico quando il team ha un solo membro, o quando l'affinità testuale ha un margine netto (≥ 0.15).
+
+Il modello interviene soltanto quando più specialisti sono plausibili, e in quel caso riceve **solo il team del manager**, non l'intero roster.
+
+La catena viene registrata in `metadata.delegation_chain` ed è visibile nella pipeline.
+
+Il codice sta in `dashboard/lib/agent-delegate.ts`.
+
+### Non ripetere lavoro già fatto
+
+Prima di eseguire, `findAlreadyDone()` cerca un task già completato con lo stesso contenuto (sovrapposizione ≥ 0.8) e ne restituisce l'output.
+
+Un lavoro già pagato non si ripaga.
+
+## Creazione agenti
 
 Se non esiste uno specialista adeguato:
 
@@ -217,10 +250,59 @@ Se non esiste uno specialista adeguato:
 3. riusare un agente esistente se realmente compatibile;
 4. altrimenti creare e configurare un nuovo agente;
 5. abilitarlo;
-6. assegnargli il task;
+6. assegnargli il task, sotto il manager della sua area;
 7. riprendere automaticamente il flow.
 
 Non creare agenti duplicati per lo stesso bisogno.
+
+## Allenamento degli agenti
+
+L'allenamento non richiede il feedback del CEO.
+
+Senza feedback l'agente si migliora in autonomia partendo da:
+
+- i propri fallimenti reali registrati in `agent_runs`;
+- le skill che ha in dotazione;
+- la ricerca web sul proprio ruolo.
+
+Con il feedback del CEO si usa invece una singola chiamata mirata, più economica.
+
+Un allenamento non deve mai fallire per assenza di feedback.
+
+## Ambito di scrittura
+
+I dati di piattaforma restano in sola lettura: ordini, spesa ads, esiti COD, P&L.
+
+Il P&L si calcola esclusivamente dalle view: nessun agente riscrive le tabelle dei fatti.
+
+La conoscenza del brand è invece scrivibile:
+
+- sezioni non-lock della Bibbia tramite `scrivi_bibbia`;
+- sezioni lock tramite `deposita_proposta_bibbia`, che richiede l'approvazione del CEO.
+
+Un task che produce conoscenza senza depositarla o scriverla non è completato.
+
+## Approvazioni
+
+Le proposte per la Bibbia arrivano nel Centro Approvazioni (`/hermes/approvazioni`).
+
+Ogni proposta mostra input (perché, chi, dove) e output (il contenuto esatto).
+
+L'approvazione scrive davvero nella sezione; il rifiuto non applica nulla.
+
+Le notifiche in topbar permettono di accettare o scartare senza cambiare pagina.
+
+## Tools operativi
+
+Il catalogo `/tools` è fatto di applicazioni dedicate, non di chat: categoria → tool → brief → output.
+
+Ogni tool dichiara il proprio tier di modello, se usa il web e se usa la Bibbia.
+
+I tool dell'area `numeri` leggono i numeri reali dalle view con `leggi_metriche`: mai stime inventate.
+
+Le esecuzioni sono salvate in `tool_runs` con brief, output, modello e costo.
+
+Il registry sta in `dashboard/lib/tools/registry.ts` ed è solo dati: il prompt si costruisce server-side.
 
 ## Proof of execution
 

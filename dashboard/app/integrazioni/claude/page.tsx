@@ -28,6 +28,16 @@ export default async function ClaudePage() {
     error = e instanceof Error ? e.message : String(e);
   }
 
+  // Ambito reale dei permessi: letto dal DB, non scritto a mano.
+  let fullAccess = false;
+  let canWeb = false;
+  try {
+    const perm = await supabase.from("hermes_executor_settings").select("full_access, can_web").limit(1).maybeSingle();
+    const row = perm.data as { full_access: boolean; can_web: boolean } | null;
+    fullAccess = !!row?.full_access;
+    canWeb = !!row?.can_web;
+  } catch { /* permessi non leggibili: resta il valore prudente */ }
+
   const totTokens = usage.reduce((a, r) => a + n(r.tokens), 0);
   const since30 = (() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toISOString(); })();
   const chats30 = usage.filter((r) => r.created_at >= since30).length;
@@ -44,10 +54,11 @@ export default async function ClaudePage() {
           <div className="greet">✦ Analisi dei dati · assistente P&amp;L</div>
           <h1 style={{ fontSize: 24 }}>Claude AI</h1>
           <p className="sim-note" style={{ maxWidth: 700, marginTop: 8 }}>
-            Claude serve <b>solo per analizzare i dati già in piattaforma</b>:
-            ordini, spesa ads, esiti COD, P&amp;L. Lo interroghi dalla chat nella
-            Dashboard («quanto ho guadagnato a maggio?», «perché luglio è
-            negativo?»). Non genera creativi — quello è KIE AI.
+            Claude è il motore di Hermes e degli agenti. I <b>dati di piattaforma</b>
+            (ordini, spesa ads, esiti COD, P&amp;L) restano in <b>sola lettura</b>: il P&amp;L si
+            calcola solo dalle view, nessuno li riscrive. Sulla <b>conoscenza del brand</b>
+            invece scrive davvero: gli agenti compilano le sezioni della Bibbia dalle
+            ricerche che gli chiedi, e le sezioni protette passano dalla tua approvazione.
           </p>
         </div>
 
@@ -73,8 +84,14 @@ export default async function ClaudePage() {
               </div>
               <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
                 <div className="head"><span className="label">Ambito</span></div>
-                <div className="value" style={{ fontSize: 22 }}>Sola lettura</div>
-                <div className="detail">nessuna modifica ai dati</div>
+                <div className="value" style={{ fontSize: 22 }}>
+                  {fullAccess ? "Scrittura verificata" : "Sola lettura"}
+                </div>
+                <div className="detail">
+                  {fullAccess
+                    ? `Bibbia, task, agenti e run${canWeb ? " · web attivo" : ""} — dati di piattaforma in lettura`
+                    : "nessuna modifica ai dati"}
+                </div>
               </div>
             </div>
             <div className="panel" style={{ marginTop: 18 }}>

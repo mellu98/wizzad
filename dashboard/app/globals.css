@@ -6467,3 +6467,68 @@ a.btn {
   .dr-presets { width: auto; flex-direction: row; flex-wrap: wrap;
     border-right: none !important; border-bottom: 1px solid rgba(255,255,255,.07); }
 }
+
+/* ═══════════════ GESTIONE CHAT · pannello laterale ═══════════════ */
+.hm-chat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+@media (max-width: 900px) { .hm-chat-row { grid-template-columns: minmax(0, 1fr); } }
+
+.cs { width: 258px; display: flex; flex-direction: column; gap: 9px; max-height: 620px;
+  background: rgba(255,255,255,.025); border: 1px solid rgba(255,255,255,.07);
+  border-radius: 14px; padding: 12px; }
+.cs-head { display: flex; align-items: center; justify-content: space-between; }
+.cs-kicker { font-size: 10px; letter-spacing: .14em; color: var(--ink-muted); }
+.cs-collapse { background: none; border: none; color: var(--ink-muted); cursor: pointer;
+  font-size: 14px; padding: 2px 5px; border-radius: 6px; }
+.cs-collapse:hover { color: var(--ink); background: rgba(255,255,255,.07); }
+.cs-new { width: 100%; font-size: 13px; font-weight: 600; padding: 9px; border-radius: 10px;
+  cursor: pointer; background: var(--accent); color: #fff; border: none; font-family: inherit; }
+.cs-new:hover { opacity: .9; }
+.cs-tools { display: flex; gap: 6px; }
+.cs-search { flex: 1; min-width: 0; background: var(--bg); color: var(--ink); font-size: 12.5px;
+  border: 1px solid var(--border); border-radius: 9px; padding: 7px 10px; outline: none; font-family: inherit; }
+.cs-search:focus { border-color: var(--accent); }
+.cs-pick { font-size: 11.5px; padding: 7px 10px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+  background: transparent; color: var(--ink-muted); border: 1px solid var(--border); font-family: inherit; }
+.cs-pick.on, .cs-pick:hover { color: var(--ink); border-color: var(--border-strong); }
+.cs-bulk { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; color: var(--ink-muted); background: var(--surface-2);
+  border-radius: 9px; padding: 7px 10px; }
+.cs-bulk-del { font-size: 11.5px; font-weight: 600; padding: 5px 11px; border-radius: 7px; cursor: pointer;
+  background: var(--bad-soft); color: var(--bad); border: none; font-family: inherit; }
+.cs-bulk-del:disabled { opacity: .4; cursor: not-allowed; }
+
+.cs-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; margin: 0 -4px; padding: 0 4px; }
+.cs-sec { font-size: 10px; letter-spacing: .1em; color: var(--ink-muted); padding: 9px 4px 4px; }
+.cs-item { position: relative; display: flex; align-items: center; gap: 6px; border-radius: 9px; }
+.cs-item:hover { background: rgba(255,255,255,.05); }
+.cs-item.on { background: var(--accent-soft); }
+.cs-check { accent-color: var(--accent); margin-left: 7px; }
+.cs-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left;
+  background: none; border: none; cursor: pointer; padding: 8px 9px; font-family: inherit; }
+.cs-title { font-size: 12.5px; color: var(--ink); line-height: 1.35; display: block;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-item.on .cs-title { color: var(--accent); font-weight: 600; }
+.cs-pin { color: var(--accent); margin-right: 4px; }
+.cs-when { font-size: 10.5px; color: var(--ink-muted); }
+.cs-rename { flex: 1; min-width: 0; margin: 4px; background: var(--bg); color: var(--ink);
+  border: 1px solid var(--accent); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; font-family: inherit; outline: none; }
+.cs-menu-wrap { position: relative; }
+.cs-dots { background: none; border: none; color: var(--ink-muted); cursor: pointer; font-size: 15px;
+  padding: 4px 8px; border-radius: 7px; opacity: 0; transition: opacity .12s ease; }
+.cs-item:hover .cs-dots, .cs-item.on .cs-dots { opacity: 1; }
+.cs-dots:hover { color: var(--ink); background: rgba(255,255,255,.08); }
+.cs-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 160px;
+  background: #1a1a22; border: 1px solid rgba(255,255,255,.11); border-radius: 11px; padding: 5px;
+  box-shadow: 0 16px 36px rgba(0,0,0,.55); display: flex; flex-direction: column; }
+.cs-menu button { text-align: left; background: none; border: none; cursor: pointer; font-family: inherit;
+  font-size: 12.5px; color: var(--ink-secondary); padding: 8px 10px; border-radius: 8px; }
+.cs-menu button:hover { background: rgba(255,255,255,.07); color: var(--ink); }
+.cs-menu button.danger { color: var(--bad); }
+.cs-menu button.danger:hover { background: var(--bad-soft); }
+.cs-empty { font-size: 12.5px; color: var(--ink-muted); text-align: center; padding: 22px 8px; }
+.cs-foot { font-size: 11px; color: var(--ink-muted); text-align: center; padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,.06); }
+.cs-reopen { align-self: start; display: flex; align-items: center; gap: 7px; font-size: 12.5px;
+  padding: 9px 13px; border-radius: 10px; cursor: pointer; background: var(--surface-2);
+  color: var(--ink-secondary); border: 1px solid var(--border); font-family: inherit; white-space: nowrap; }
+.cs-reopen:hover { color: var(--ink); border-color: var(--border-strong); }
