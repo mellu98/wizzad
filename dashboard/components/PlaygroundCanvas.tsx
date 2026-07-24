@@ -95,6 +95,10 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
   }
 
   function onPointerDown(e: React.PointerEvent) {
+    // Il pannello di dettaglio vive dentro il canvas: senza questa uscita il
+    // pan cattura il puntatore (setPointerCapture) e il click sui suoi bottoni
+    // non viene mai emesso ("mostra tutto" risultava non cliccabile).
+    if ((e.target as Element).closest("[data-ui]")) return;
     // click sul cestino di un task -> ferma il task
     const trash = (e.target as Element).closest("[data-trash]");
     if (trash) { trashTask(Number(trash.getAttribute("data-trash"))); return; }
@@ -236,7 +240,7 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
       {selected != null && (() => {
         const st = taskStats?.[selected];
         return (
-          <div data-scroll style={{
+          <div data-scroll data-ui style={{
             position: "fixed", top: 70, right: 18, bottom: 18, width: 380, maxWidth: "calc(100vw - 36px)", zIndex: 35,
             display: "flex", flexDirection: "column",
             background: "color-mix(in srgb, var(--bg-deep, #0d1017) 94%, transparent)",

@@ -3,6 +3,7 @@ import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef, type AgentRow } from "@/lib/agents";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
+import { buildChain, loadAgents } from "@/lib/agent-delegate";
 
 type SB = ReturnType<typeof getServerSupabase>;
 const BRAND = "onyx";
@@ -194,12 +195,50 @@ export async function routeTask(sb: SB, opts: { taskId?: number; title: string; 
   const agentsRes = await sb.from("agent_registry").select("id, display_name, role, area, mission, enabled").neq("id", "agent-smith");
   const pool = ((agentsRes.data as { id: string; display_name: string; role: string; area: string; mission: string; enabled: boolean }[]) ?? []).filter((a) => a.enabled);
 
+  // ── Delega a livelli (Hermes → manager di area → specialista) ──────────────
+  // Il salto Hermes→manager e, quando la corrispondenza è netta, anche
+  // manager→specialista sono deterministici: nessun token speso.
+  let taskArea: string | null = null;
+  if (opts.taskId) {
+    const t = await sb.from("hermes_tasks").select("area").eq("id", opts.taskId).maybeSingle();
+    taskArea = (t.data as { area: string | null } | null)?.area ?? null;
+  }
+  const agentsForChain = await loadAgents(sb);
+  const chain = await buildChain(sb, { title: opts.title, brief: opts.brief, area: taskArea }, agentsForChain);
+
+  if (chain.specialistId && chain.method === "deterministico") {
+    const runId0 = await startRun(sb, {
+      brand: BRAND, task_id: opts.taskId ?? null, kind: "agent-route", route: "lib:routeTask(delega)",
+      model: "", input_summary: `Delega: ${chain.labels.join(" → ")}`,
+    });
+    if (opts.taskId) {
+      const cur = await sb.from("hermes_tasks").select("metadata").eq("id", opts.taskId).maybeSingle();
+      const meta = ((cur.data as { metadata: Record<string, unknown> | null } | null)?.metadata) ?? {};
+      await sb.from("hermes_tasks").update({
+        agent: chain.specialistId,
+        assigned_agent_id: chain.specialistId,
+        metadata: { ...meta, delegation_chain: chain.path, delegation_method: chain.method },
+        updated_at: new Date().toISOString(),
+      }).eq("id", opts.taskId);
+    }
+    await finishRun(sb, runId0, {
+      status: "success", model: "(nessuno)", input_tokens: 0, output_tokens: 0,
+      output_summary: `${chain.labels.join(" → ")} — ${chain.reason}`,
+    });
+    return { ok: true, agentId: chain.specialistId, created: null, needNew: false, reason: chain.reason };
+  }
+
   const runId = await startRun(sb, { brand: BRAND, task_id: opts.taskId ?? null, kind: "agent-route", route: "lib:routeTask", model: "", input_summary: `Routing: ${opts.title}` });
   const { secrets, config } = await resolveCreds("claude");
   if (!secrets.api_key) { await finishRun(sb, runId, { status: "error", error: "API key mancante" }); return { ok: false, agentId: null, created: null, needNew: false, reason: "", error: "API key mancante" }; }
   const model = modelForTier("fast", config.model || "");
 
-  const rosterCtx = pool.length ? pool.map((a) => `- ${a.id} · ${a.display_name} (${a.role}, area ${a.area}): ${a.mission}`).join("\n") : "(nessun agente attivo)";
+  // Contesto ristretto: se il manager di area esiste, il modello sceglie solo
+  // fra i suoi specialisti invece che fra tutti gli agenti. Prompt più corto,
+  // scelta più pertinente, meno token.
+  const teamIds = new Set(agentsForChain.filter((a) => a.parent_agent_id === chain.managerId).map((a) => a.id));
+  const routingPool = chain.managerId && teamIds.size > 0 ? pool.filter((a) => teamIds.has(a.id)) : pool;
+  const rosterCtx = routingPool.length ? routingPool.map((a) => `- ${a.id} · ${a.display_name} (${a.role}, area ${a.area}): ${a.mission}`).join("\n") : "(nessun agente attivo)";
   const system = "Sei il router di Hermes: assegni ogni task all'agente specialista giusto. Tutti gli agenti attivi condividono l'executor server reale per agenti, task, run e step, oltre a web, metriche e Bibbia. Valuta quindi la specializzazione, non inventare mancanze di accesso. Se una capability richiesta non esiste nel runtime, il gate deterministico blocca prima di te. Preferisci un agente esistente adatto; need_new_agent solo se nessuno copre il dominio. In italiano.";
   const userMsg = `AGENTI ATTIVI:\n${rosterCtx}\n\nTASK:\nTitolo: ${opts.title}\nBrief: ${opts.brief || "(nessuno)"}\n\nScegli o segnala che serve un nuovo agente.`;
 

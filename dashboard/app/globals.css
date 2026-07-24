@@ -6373,3 +6373,97 @@ a.btn {
 .pl-tasks li.done .pl-task-title { color: var(--ink-muted); text-decoration: line-through; }
 .pl-task-meta { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
 .pl-open { font-size: 12.5px; color: var(--accent); text-decoration: none; margin-top: 2px; }
+/* catena di delega nella tappa "chi lo esegue" */
+.cr-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 7px; }
+.cr-chain-node { font-size: 9.5px; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+  background: rgba(255,255,255,.05); color: var(--ink-muted); border: 1px solid rgba(255,255,255,.07); }
+.cr-chain-node.last { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }
+.cr-chain-node:not(:last-child)::after { content: " →"; color: var(--ink-muted); }
+
+/* ═══════════ SELETTORE PERIODO · misure certe, mai fuori schermo ═══════════
+   Prima il popup si allargava a piacere e la colonna dei preset finiva oltre il
+   bordo sinistro. Ora: larghezze fisse, celle quadrate, e su schermi stretti
+   le due colonne si impilano. */
+.dr-pop {
+  width: 452px; max-width: calc(100vw - 28px);
+  border-radius: 18px !important;
+  background: #14141b !important;
+  border: 1px solid rgba(255,255,255,.1) !important;
+  box-shadow: 0 26px 64px rgba(0,0,0,.6) !important;
+  align-items: stretch;
+}
+/* resta sempre dentro la finestra */
+.dr-pop.align-right { right: 0; left: auto; }
+
+.dr-presets {
+  min-width: 0 !important; width: 152px; flex: none;
+  background: rgba(255,255,255,.025) !important;
+  border-right: 1px solid rgba(255,255,255,.07) !important;
+  padding: 12px 10px !important; gap: 1px !important;
+}
+.dr-preset { padding: 8px 12px !important; font-size: 12.5px; border-radius: 9px !important; }
+.dr-preset:hover { background: rgba(255,255,255,.06) !important; }
+.dr-preset.active {
+  background: var(--accent-soft) !important; color: var(--accent) !important; font-weight: 600;
+}
+
+.dr-cal-wrap { flex: 1; min-width: 0 !important; padding: 14px 16px 16px !important; }
+.dr-cal-head { margin-bottom: 12px !important; }
+.dr-cal-head span { font-size: 14px !important; color: #fff !important; }
+.dr-cal-head button {
+  width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center;
+  justify-content: center; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08);
+  color: var(--ink-secondary); cursor: pointer; font-size: 13px; }
+.dr-cal-head button:hover { background: rgba(255,255,255,.1); color: #fff; }
+
+/* griglia: celle quadrate, niente allargamenti */
+.dr-grid { grid-template-columns: repeat(7, 1fr) !important; gap: 2px !important; }
+.dr-dow { font-size: 10.5px; color: var(--ink-muted); text-align: center; padding-bottom: 4px; }
+.dr-day {
+  aspect-ratio: 1 / 1; width: auto !important; height: auto !important;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12.5px; border-radius: 9px !important; border: none; cursor: pointer;
+  background: transparent; color: var(--ink-secondary); font-family: inherit;
+  transition: background .12s ease, color .12s ease;
+}
+.dr-day:not(.empty):hover { background: rgba(255,255,255,.09) !important; color: #fff !important; }
+.dr-day.inrange { background: rgba(124,108,240,.16) !important; color: #e9e9f5 !important; border-radius: 0 !important; }
+.dr-day.start, .dr-day.end {
+  background: var(--accent) !important; color: #fff !important; font-weight: 700; border-radius: 9px !important;
+}
+.dr-day.start { border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+.dr-day.end { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+.dr-day.start.end { border-radius: 9px !important; }
+.dr-day.today:not(.start):not(.end) { box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
+.dr-day.empty { background: transparent !important; cursor: default; }
+
+/* piede: intervallo scelto a sinistra, azioni a destra */
+.dr-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 14px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,.08);
+}
+.dr-foot-range { font-size: 12px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+.dr-foot-actions { display: flex; gap: 8px; }
+.dr-cancel, .dr-apply {
+  font-size: 12.5px; font-weight: 600; padding: 8px 16px; border-radius: 9px;
+  cursor: pointer; font-family: inherit; border: 1px solid transparent;
+}
+.dr-cancel { background: transparent; color: var(--ink-secondary); border-color: rgba(255,255,255,.1); }
+.dr-cancel:hover { color: #fff; border-color: rgba(255,255,255,.2); }
+.dr-apply { background: var(--accent); color: #fff; }
+.dr-apply:hover { opacity: .9; }
+
+/* trigger più leggibile */
+.dr-trigger {
+  display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 14px;
+  border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+  color: var(--ink); font-size: 13px; font-family: inherit; cursor: pointer;
+}
+.dr-trigger:hover { border-color: var(--border-strong); }
+
+/* schermi stretti: preset sopra, calendario sotto */
+@media (max-width: 560px) {
+  .dr-pop { flex-direction: column; width: calc(100vw - 28px); }
+  .dr-presets { width: auto; flex-direction: row; flex-wrap: wrap;
+    border-right: none !important; border-bottom: 1px solid rgba(255,255,255,.07); }
+}

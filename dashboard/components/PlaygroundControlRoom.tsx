@@ -29,6 +29,7 @@ export type TraceTask = {
   depends_on: number[];
   flow_kind: string | null;
   agent_id: string | null;
+  delegation_chain?: string[];
   agent_name: string | null;
   agent_role: string | null;
   output: string | null;
@@ -81,6 +82,16 @@ function duration(start: string, finish: string | null) {
 function latestRun(task: TraceTask, kind?: string) {
   return task.runs.find((run) => !kind || run.kind === kind) ?? null;
 }
+
+// nomi brevi per la catena di delega mostrata nella tappa 3
+const AGENT_SHORT: Record<string, string> = {
+  orchestratore: "Hermes",
+  "marketing-manager": "Marketing Mgr",
+  "commerce-manager": "Commerce Mgr",
+  "knowledge-manager": "Knowledge Mgr",
+  "finance-manager": "Finance Mgr",
+  "ops-manager": "Ops Mgr",
+};
 
 export default function PlaygroundControlRoom({ traces, agentExecutions }: Props) {
   const [openTask, setOpenTask] = useState<number | null>(traces[0]?.id ?? null);
@@ -138,7 +149,7 @@ export default function PlaygroundControlRoom({ traces, agentExecutions }: Props
                   <div className="cr-flow">
                     <div className="cr-stage good"><small>1 · Orchestrator</small><b>Hermes</b><em>ha creato/delegato</em></div>
                     <div className={`cr-stage ${tone(task.status)}`}><small>2 · Task</small><b>{STATUS[task.status] ?? task.status}</b><em>{task.depends_on.length ? `dipende da ${task.depends_on.map((id) => `#${id}`).join(", ")}` : `area ${task.area ?? "—"}`}</em></div>
-                    <div className={`cr-stage ${task.agent_id ? "good" : task.depends_on.length ? "live" : "bad"}`}><small>3 · Agente chiamato</small><b>{task.agent_name ?? task.agent_id ?? (task.depends_on.length ? "AGENT SMITH" : "NESSUN AGENTE")}</b><em>{task.agent_role ?? (task.depends_on.length ? "sta creando lo specialista" : "assegnazione mancante")}</em></div>
+                    <div className={`cr-stage ${task.agent_id ? "good" : task.depends_on.length ? "live" : "bad"}`}><small>3 · Chi lo esegue</small><b>{task.agent_name ?? task.agent_id ?? (task.depends_on.length ? "AGENT SMITH" : "NESSUN AGENTE")}</b><em>{task.agent_role ?? (task.depends_on.length ? "sta creando lo specialista" : "assegnazione mancante")}</em>{(task.delegation_chain?.length ?? 0) > 1 && (<span className="cr-chain">{task.delegation_chain!.map((step, i) => (<span key={step + i} className={`cr-chain-node ${i === task.delegation_chain!.length - 1 ? "last" : ""}`}>{AGENT_SHORT[step] ?? step}</span>))}</span>)}</div>
                     <div className={`cr-stage ${tone(run?.status ?? route?.status ?? "idle")}`}><small>4 · Esecuzione</small><b>{run ? STATUS[run.status] ?? run.status : route ? "Routing completato" : "Mai avviata"}</b><em>{run?.model ?? route?.model ?? "nessun modello"}</em></div>
                     <div className={`cr-stage ${task.output?.trim() ? "good" : task.status === "done" ? "bad" : "idle"}`}><small>5 · Verifica</small><b>{verify}</b><em>{task.output?.trim() ? "deliverable disponibile" : "nessuna prova finale"}</em></div>
                   </div>

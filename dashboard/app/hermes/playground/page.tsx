@@ -78,6 +78,9 @@ export default async function PlaygroundPage() {
       plan_name: task.plan_id ? planById.get(task.plan_id) ?? `Piano #${task.plan_id}` : null,
       depends_on: Array.isArray(task.depends_on) ? task.depends_on : [],
       flow_kind: typeof task.metadata?.kind === "string" ? task.metadata.kind : null,
+      delegation_chain: Array.isArray(task.metadata?.delegation_chain)
+        ? (task.metadata.delegation_chain as unknown[]).map(String)
+        : [],
       agent_id: agentId,
       agent_name: agent?.display_name ?? null,
       agent_role: agent?.role ?? null,
