@@ -6597,3 +6597,15 @@ a.btn {
 /* nel workspace lo storico chat non ha bordo proprio: è già una colonna */
 .ws-left .cs { width: auto; max-height: none; height: 100%; background: transparent;
   border: none; padding: 0 4px 0 0; }
+
+/* barra del workspace: gruppi a sinistra, niente vuoto al centro, e spazio a
+   destra per non finire sotto la topbar globale (che e fissa in alto a destra) */
+.ws-bar { gap: 10px; padding-right: 480px; }
+@media (max-width: 1250px) { .ws-bar { padding-right: 0; padding-top: 44px; } }
+.ws-bar-title { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap;
+  padding-left: 4px; border-left: 1px solid rgba(255,255,255,.1); margin-left: 2px; padding-left: 12px; }
+.ws-bar-mid { flex: 0 0 auto; justify-content: flex-start; }
+.ws-bar-spacer { flex: 1; }
+/* nel workspace lo storico ha gia il suo interruttore nella barra */
+.ws-left .cs-head { display: none; }
+.ws-left .cs-foot { border-top-color: rgba(255,255,255,.06); }

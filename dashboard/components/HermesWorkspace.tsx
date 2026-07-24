@@ -37,7 +37,9 @@ export default function HermesWorkspace({
           <span className="ws-icon-label">Chat</span>
         </button>
 
+        <span className="ws-bar-title">Hermes</span>
         <div className="ws-bar-mid">{topbar}</div>
+        <span className="ws-bar-spacer" />
 
         <button className={`ws-icon ${showControls ? "on" : ""}`} onClick={toggleControls}
           title={showControls ? "Chiudi il pannello" : "Apri il pannello di controllo"} aria-pressed={showControls}>

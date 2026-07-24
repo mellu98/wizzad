@@ -6,6 +6,7 @@
 // accordion o attenuare al 30% per leggere i dati sotto.
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type Tab = "note" | "task" | "chat";
 type Msg = { role: string; content: string; err?: boolean };
@@ -26,6 +27,7 @@ const STATUS_LABEL: Record<string, string> = {
 const RUN_LABEL: Record<string, string> = { running: "In corso", success: "Riuscito", error: "Errore" };
 
 export default function HermesDock() {
+  const pathname = usePathname();
   const [open, setOpen] = useState(true);
   const [dim, setDim] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
@@ -114,8 +116,14 @@ export default function HermesDock() {
     } finally { setBusy(false); }
   }
 
+  // Nella pagina della chat di Hermes il dock duplicherebbe la conversazione:
+  // li non si mostra (gli hook restano invariati, l'uscita e solo sul render).
+  const hidden = pathname === "/hermes";
+
   const runsByTask = (id: number) => live.runs.filter((r) => r.task_id === id);
   const activeCount = live.tasks.filter((t) => t.status === "in_progress").length;
+
+  if (hidden) return null;
 
   return (
     <>
