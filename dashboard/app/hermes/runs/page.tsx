@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import DateRangePicker from "@/components/DateRangePicker";
 import LiveRefresh from "@/components/LiveRefresh";
 import { getServerSupabase } from "@/lib/supabase";
 
@@ -19,14 +20,31 @@ type Task = { id: number; title: string };
 
 const ST: Record<string, string> = { success: "var(--good, #35d07f)", error: "var(--bad, #ff6b6b)", running: "var(--series-2, #f2b84b)" };
 
-export default async function RunsPage() {
+export default async function RunsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const sp = await searchParams;
   const supabase = getServerSupabase();
+
+  // Periodo: default ultimi 30 giorni, sovrascrivibile dal selettore.
+  const today = new Date();
+  const start = new Date(today);
+  start.setDate(start.getDate() - 29);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const periodFrom = sp.from ?? iso(start);
+  const periodTo = sp.to ?? iso(today);
+  const toExclusive = new Date(periodTo);
+  toExclusive.setDate(toExclusive.getDate() + 1);
   let error: string | null = null;
   let runs: Run[] = [];
   let tasks: Record<number, string> = {};
 
   const [rRes, tRes] = await Promise.all([
-    supabase.from("hermes_runs").select("*").eq("brand", BRAND).order("started_at", { ascending: false }).limit(100),
+    supabase.from("hermes_runs").select("*").eq("brand", BRAND)
+      .gte("started_at", periodFrom).lt("started_at", iso(toExclusive))
+      .order("started_at", { ascending: false }).limit(200),
     supabase.from("hermes_tasks").select("id, title").eq("brand", BRAND),
   ]);
   if (rRes.error) error = rRes.error.message;
@@ -45,6 +63,7 @@ export default async function RunsPage() {
       <main className="main">
         <div className="topbar">
           <div className="breadcrumb"><span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Esecuzioni &amp; consumi</span></div>
+          <DateRangePicker from={periodFrom} to={periodTo} basePath="/hermes/runs" />
           <LiveRefresh intervalMs={15000} />
         </div>
 
@@ -57,7 +76,7 @@ export default async function RunsPage() {
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
                   <div className="head"><span className="label">Esecuzioni</span></div>
                   <div className="value">{runs.length}</div>
-                  <div className="detail">ultime 100 azioni autonome</div>
+                  <div className="detail">azioni autonome nel periodo</div>
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
                   <div className="head"><span className="label">Token totali</span></div>

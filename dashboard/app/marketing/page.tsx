@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -8,15 +9,29 @@ const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" 
 
 type SpendRow = { date: string; spend: number };
 
-export default async function MarketingPage() {
+export default async function MarketingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
+  const sp = await searchParams;
   const supabase = getServerSupabase();
   let error: string | null = null;
   let rows: SpendRow[] = [];
+
+  // Periodo: default mese corrente, sovrascrivibile dal selettore.
+  const today = new Date();
+  const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const periodFrom = sp.from ?? iso(monthStart);
+  const periodTo = sp.to ?? iso(today);
 
   const res = await supabase
     .from("ad_spend_daily")
     .select("date, spend")
     .eq("brand", "onyx")
+    .gte("date", periodFrom)
+    .lte("date", periodTo)
     .order("date", { ascending: false });
   if (res.error) error = res.error.message;
   else {
@@ -32,9 +47,7 @@ export default async function MarketingPage() {
   const sumDays = (n: number) =>
     rows.slice(0, n).reduce((acc, r) => acc + r.spend, 0);
   const total = rows.reduce((acc, r) => acc + r.spend, 0);
-  const thisMonth = rows
-    .filter((r) => r.date.slice(0, 7) === new Date().toISOString().slice(0, 7))
-    .reduce((acc, r) => acc + r.spend, 0);
+  const media = rows.length ? total / rows.length : 0;
 
   return (
     <div className="shell">
@@ -47,6 +60,7 @@ export default async function MarketingPage() {
             <span>/</span>
             <span className="cur">Advertising</span>
           </div>
+          <DateRangePicker from={periodFrom} to={periodTo} basePath="/marketing" />
         </div>
 
         {error ? (
@@ -56,26 +70,26 @@ export default async function MarketingPage() {
             <section>
               <div className="kpis">
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
-                  <div className="head"><span className="label">Ultimi 7 giorni</span></div>
-                  <div className="value">{eur.format(sumDays(7))}</div>
-                  <div className="detail">spesa Meta (reale)</div>
-                </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
-                  <div className="head"><span className="label">Mese corrente</span></div>
-                  <div className="value">{eur.format(thisMonth)}</div>
-                  <div className="detail">da Meta Insights API</div>
+                  <div className="head"><span className="label">Spesa nel periodo</span></div>
+                  <div className="value">{eur.format(total)}</div>
+                  <div className="detail">{rows.length} giorni con spesa · Meta (reale)</div>
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
-                  <div className="head"><span className="label">Totale storico</span></div>
-                  <div className="value">{eur.format(total)}</div>
-                  <div className="detail">{rows.length} giorni con spesa</div>
+                  <div className="head"><span className="label">Media giornaliera</span></div>
+                  <div className="value">{eur.format(media)}</div>
+                  <div className="detail">sui giorni con spesa nel periodo</div>
+                </div>
+                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
+                  <div className="head"><span className="label">Ultimi 7 giorni</span></div>
+                  <div className="value">{eur.format(sumDays(7))}</div>
+                  <div className="detail">dentro il periodo selezionato</div>
                 </div>
               </div>
             </section>
 
             <section style={{ marginTop: 18 }}>
               <div className="panel">
-                <div className="panel-head"><h3>Spesa giornaliera (ultimi 21 giorni)</h3></div>
+                <div className="panel-head"><h3>Spesa giornaliera nel periodo</h3></div>
                 <div className="table-wrap">
                   <table>
                     <thead>

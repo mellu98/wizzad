@@ -6532,3 +6532,12 @@ a.btn {
   padding: 9px 13px; border-radius: 10px; cursor: pointer; background: var(--surface-2);
   color: var(--ink-secondary); border: 1px solid var(--border); font-family: inherit; white-space: nowrap; }
 .cs-reopen:hover { color: var(--ink); border-color: var(--border-strong); }
+
+/* fix calendario tagliato: con `1fr` il minimo e `auto`, quindi le celle non si
+   comprimono e la griglia sfonda il contenitore (ultime colonne tagliate). */
+.dr-pop { width: 470px; }
+.dr-presets { width: 146px; }
+.dr-cal-wrap { min-width: 0 !important; overflow: hidden; }
+.dr-grid, .dr-dow { grid-template-columns: repeat(7, minmax(0, 1fr)) !important; }
+.dr-dow { display: grid; gap: 2px; }
+.dr-day { min-width: 0 !important; padding: 0 !important; box-sizing: border-box; }
