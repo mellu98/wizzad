@@ -32,10 +32,16 @@ export default function BibbiaProposals() {
   }
 
   if (loading) return <div className="bp-empty">Carico le proposte…</div>;
-  if (items.length === 0) return <div className="bp-empty">Nessuna proposta in attesa. Gli agenti depositano qui i contenuti per la Bibbia.</div>;
+  if (items.length === 0) return (
+    <div className="bp-empty">
+      Nessuna proposta in attesa. Gli agenti depositano qui i contenuti per la Bibbia.
+      <a className="bp-link" href="/hermes/approvazioni">Apri il centro approvazioni →</a>
+    </div>
+  );
 
   return (
     <div className="bp">
+      <a className="bp-link top" href="/hermes/approvazioni">Vedi tutto nel centro approvazioni →</a>
       {items.map((p) => (
         <div key={p.id} className="bp-item">
           <div className="bp-top">

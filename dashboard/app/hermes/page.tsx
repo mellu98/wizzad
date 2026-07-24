@@ -1,4 +1,5 @@
 import Sidebar from "@/components/Sidebar";
+import Topbar from "@/components/Topbar";
 import HermesChat from "@/components/HermesChat";
 import HermesAdvisor from "@/components/HermesAdvisor";
 import BibbiaProposals from "@/components/BibbiaProposals";
@@ -73,6 +74,7 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
     <div className="shell">
       <Sidebar active="Hermes" />
       <main className="main">
+        <Topbar />
         <div className="topbar">
           <div className="breadcrumb">
             <span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Orchestrator</span>

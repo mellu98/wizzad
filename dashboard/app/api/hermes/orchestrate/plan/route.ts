@@ -74,11 +74,11 @@ export async function POST(req: Request) {
   const [agentsRes, skillsRes, bibbiaRes] = await Promise.all([
     supabase.from("agent_registry").select("id, display_name, role, area, mission, enabled").neq("id", "agent-smith"),
     supabase.from("hermes_skills").select("name, description"),
-    supabase.from("bibbia_sections").select("section_group, title, content").eq("brand", BRAND),
+    supabase.from("bibbia_sections").select("path, section_group, title, content, locked").eq("brand", BRAND).order("path"),
   ]);
   const agents = ((agentsRes.data as { id: string; display_name: string; role: string; area: string; mission: string; enabled: boolean }[]) ?? []);
   const skills = ((skillsRes.data as { name: string; description: string }[]) ?? []);
-  const bibbia = ((bibbiaRes.data as { section_group: string; title: string; content: string }[]) ?? []);
+  const bibbia = ((bibbiaRes.data as { path: string; section_group: string; title: string; content: string | null; locked: boolean }[]) ?? []);
 
   const runId = await startRun(supabase, { brand: BRAND, task_id: null, kind: "orchestrate-plan", route: ROUTE, model: "", input_summary: goal });
   const { secrets, config } = await resolveCreds("claude");
@@ -87,13 +87,28 @@ export async function POST(req: Request) {
 
   const agentsCtx = agents.length ? agents.map((a) => `- ${a.display_name} (${a.role}, area ${a.area}, ${a.enabled ? "attivo" : "spento"}): ${a.mission}`).join("\n") : "(nessun agente)";
   const skillsCtx = skills.length ? skills.map((s) => `- ${s.name}: ${s.description}`).join("\n") : "(nessuna)";
-  const bibbiaCtx = bibbia.filter((b) => b.content.trim()).map((b) => `${b.section_group}/${b.title}`).join(", ") || "(Bibbia vuota)";
+  // Il planner deve vedere ANCHE le sezioni vuote con il path esatto: senza
+  // questo non può pianificare di riempirle (era la causa della Bibbia ferma).
+  const filledCtx = bibbia.filter((b) => (b.content ?? "").trim().length > 30)
+    .map((b) => `- ${b.path} (${b.title}) — già compilata`).join("\n") || "(nessuna)";
+  const emptyCtx = bibbia.filter((b) => (b.content ?? "").trim().length <= 30)
+    .map((b) => `- ${b.path} (${b.title})${b.locked ? " [LOCK: serve proposta]" : ""} — VUOTA`).join("\n") || "(nessuna)";
+
   const system =
     "Sei Hermes, orchestratore di un e-commerce DTC (ONYX). Scomponi l'obiettivo del CEO in un piano di pochi task concreti, ognuno affidabile a UN agente specialista. " +
-    "Preferisci ruoli coerenti con gli agenti già esistenti; introduci un ruolo nuovo solo se serve davvero. Ordina i task per dipendenza. In italiano.";
+    "Preferisci ruoli coerenti con gli agenti già esistenti; introduci un ruolo nuovo solo se serve davvero. Ordina i task per dipendenza. In italiano.\n\n" +
+    "REGOLE DI DELEGA (obbligatorie):\n" +
+    "1. Ogni task deve avere una DESTINAZIONE concreta: dove finisce il risultato. Se il risultato è conoscenza di brand, la destinazione è un path ESATTO di sezione Bibbia scelto dall'elenco fornito. Scrivi il path nel brief.\n" +
+    "2. Nel brief indica lo STRUMENTO da usare: `scrivi_bibbia` per le sezioni non-lock, `deposita_proposta_bibbia` per quelle marcate LOCK. Il task non è finito finché il tool non ha restituito ok/verified.\n" +
+    "3. Un task che produce solo testo senza scriverlo da nessuna parte è VIETATO: riformulalo con la destinazione.\n" +
+    "4. Non creare task che dipendono da risorse esterne non verificate (una landing, un URL, un account) se non sei certo che esistano: preferisci task che l'agente può completare con ciò che ha (Bibbia, metriche, ricerca web).\n" +
+    "5. Priorità alle sezioni VUOTE della Bibbia quando l'obiettivo riguarda il brand: sono il buco reale da chiudere.";
+
   const userMsg =
-    `AGENTI ESISTENTI:\n${agentsCtx}\n\nSKILL:\n${skillsCtx}\n\nSEZIONI BIBBIA COMPILATE:\n${bibbiaCtx}\n\n` +
-    `OBIETTIVO DEL CEO:\n${goal}\n\nProduci il piano (max ${maxSteps} step).`;
+    `AGENTI ESISTENTI:\n${agentsCtx}\n\nSKILL:\n${skillsCtx}\n\n` +
+    `SEZIONI BIBBIA GIÀ COMPILATE:\n${filledCtx}\n\n` +
+    `SEZIONI BIBBIA DA RIEMPIRE (usa questi path esatti come destinazione):\n${emptyCtx}\n\n` +
+    `OBIETTIVO DEL CEO:\n${goal}\n\nProduci il piano (max ${maxSteps} step). Ogni brief deve dire: cosa produrre, in quale path scrivere e con quale strumento.`;
 
   const r = await callTool({ apiKey: secrets.api_key, model, system, userMsg, tool: TOOL, maxTokens: 2500 });
   if (!r.ok || !r.input) { await finishRun(supabase, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Pianificazione fallita" }); return NextResponse.json({ ok: false, error: r.error ?? "Pianificazione fallita" }, { status: 502 }); }

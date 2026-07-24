@@ -98,7 +98,11 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     "\n\nHai accesso a internet (web_search e web_fetch) e all'executor server completo di Hermes: lettura e modifica verificata di agenti, task, run e run-step; audit task; metriche; scrittura Bibbia non-lock e proposte per sezioni lock. " +
     "Quando il task richiede una di queste azioni, DEVI usare il relativo strumento e basare la consegna sul risultato restituito. Non dire di non avere accesso prima di aver tentato il tool corretto. " +
     "Una scrittura è completata solo se il tool la conferma; se il tool restituisce errore, riporta l'errore reale. " +
-    "Vincoli: lavori solo sul task assegnato; non simuli DB/API o risultati web; se manca una capability non disponibile, fallisci rapidamente indicando esattamente quale integrazione serve. Consegna con consegna_lavoro.";
+    "Vincoli: lavori solo sul task assegnato; non simuli DB/API o risultati web; se manca una capability non disponibile, fallisci rapidamente indicando esattamente quale integrazione serve. Consegna con consegna_lavoro.\n\n" +
+    "REGOLA DI CONSEGNA DELLA CONOSCENZA (obbligatoria): se il tuo lavoro produce contenuto destinato alla Bibbia, " +
+    "NON limitarti a scriverlo nel deliverable: DEVI depositarlo con deposita_proposta_bibbia indicando il path esatto della sezione, " +
+    "così il CEO lo vede e lo approva. Usa scrivi_bibbia solo se il brief te lo chiede esplicitamente. " +
+    "Un task di contenuto senza almeno una proposta depositata (o una scrittura verificata) è da considerarsi NON completato.";
   const userMsg =
     (plan ? `PIANO: ${plan.name}${plan.description ? ` — ${plan.description}` : ""}\n\n` : "") +
     `SEZIONI BIBBIA (path esatti — scrivi in quelle VUOTE non-lock):\n${sectionsCtx}\n\n` +
