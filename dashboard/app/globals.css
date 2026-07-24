@@ -6553,8 +6553,11 @@ a.btn {
 .main:has(.ws) .ws { flex: 1; min-height: 0; }
 
 /* barra in alto: sticky, con i due interruttori */
-.ws-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px;
-  padding: 0 0 14px; margin-bottom: 2px; background: var(--bg); }
+/* Nessuno sfondo: i messaggi scorrono dentro .ws-chat, non sotto la barra,
+   quindi un fondo pieno dipingerebbe solo un rettangolo scuro sopra il
+   gradiente della pagina. */
+.ws-bar { display: flex; align-items: center; gap: 12px;
+  padding: 0 0 14px; margin-bottom: 2px; background: transparent; }
 .ws-bar-mid { flex: 1; min-width: 0; display: flex; justify-content: center; }
 .ws-icon { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 13px;
   border-radius: 10px; cursor: pointer; font-family: inherit; font-size: 12.5px;
