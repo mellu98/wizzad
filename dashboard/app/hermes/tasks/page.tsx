@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import Topbar from "@/components/Topbar";
 import LiveRefresh from "@/components/LiveRefresh";
 import { MoveButtons } from "@/components/HermesTaskActions";
 import { getServerSupabase } from "@/lib/supabase";
@@ -39,6 +40,7 @@ export default async function HermesTasksPage() {
     <div className="shell">
       <Sidebar active="Tasks" />
       <main className="main">
+        <Topbar />
         <div className="topbar">
           <div className="breadcrumb">
             <span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Tasks</span>

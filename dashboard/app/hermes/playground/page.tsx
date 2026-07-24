@@ -144,7 +144,7 @@ export default async function PlaygroundPage() {
           agentExecutions={agentExecutions}
         />
       )}
-      <div style={{ position: "relative", zIndex: 40, width: "fit-content" }}><Sidebar active="Playground" /></div>
+      <div className="pg-side"><Sidebar active="Pipeline" /></div>
       <div style={{ position: "fixed", top: 14, right: 18, zIndex: 30, display: "flex", gap: 12, alignItems: "center", background: "color-mix(in srgb, var(--bg-deep, #0d1017) 82%, transparent)", border: "1px solid var(--border)", borderRadius: 12, padding: "8px 14px", fontSize: 12.5 }}>
         <span style={{ color: "var(--ink-muted)" }}>Hermes / <strong style={{ color: "var(--ink)" }}>Playground</strong></span>
         <span style={{ color: "var(--ink-muted)" }}>control room · lavagna · flusso SIA</span>

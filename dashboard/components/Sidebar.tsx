@@ -1,88 +1,103 @@
 "use client";
 
+// Navigazione principale. Struttura piatta e leggibile (stile catalogo):
+// poche sezioni, figli annidati sotto una guida verticale, badge per le novità.
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
+type Child = { label: string; href: string };
 type NavItem = {
   label: string;
   ic: string;
   href: string;
-  children?: { label: string; ic: string; href: string }[];
+  badge?: string;
+  /** figli sempre visibili sotto il parent (come il catalogo tool) */
+  children?: Child[];
+  /** se true i figli si aprono solo su click */
+  collapsible?: boolean;
 };
 
 const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: "MISSION CONTROL",
+    group: "",
     items: [
+      { label: "Chat Hermes", ic: "◈", href: "/hermes" },
       { label: "Dashboard", ic: "◩", href: "/" },
-      { label: "Graphify", ic: "◎", href: "/graph" },
     ],
   },
   {
-    group: "PIANO",
-    items: [{ label: "Simulatore", ic: "◐", href: "/piano/simulatore" }],
-  },
-  {
-    group: "VENDITE",
-    items: [{ label: "Ordini", ic: "▤", href: "/vendite/ordini" }],
-  },
-  {
-    group: "FULFILLMENT",
-    items: [{ label: "Pipeline COD", ic: "◇", href: "/fulfillment" }],
-  },
-  {
-    group: "FINANCE",
+    group: "LAVORO",
     items: [
-      { label: "P&L", ic: "◴", href: "/finance/pnl" },
-      { label: "CPD Coorti", ic: "◉", href: "/finance/cpd" },
-    ],
-  },
-  {
-    group: "MARKETING",
-    items: [{ label: "Advertising", ic: "△", href: "/marketing" }],
-  },
-  {
-    group: "HERMES",
-    items: [
-      { label: "Hermes", ic: "◈", href: "/hermes" },
+      {
+        label: "Tools",
+        ic: "✦",
+        href: "/tools",
+        badge: "NUOVO",
+        children: [
+          { label: "Creatività & Video", href: "/tools/creativita" },
+          { label: "Copy & Pagine", href: "/tools/copy" },
+          { label: "Mercato & Angle", href: "/tools/mercato" },
+          { label: "COD & Consegna", href: "/tools/cod" },
+          { label: "Numeri & Scala", href: "/tools/numeri" },
+        ],
+      },
+      { label: "Task", ic: "☰", href: "/hermes/tasks" },
+      { label: "Pipeline", ic: "◉", href: "/hermes/playground" },
+      { label: "Approvazioni", ic: "✓", href: "/hermes/approvazioni" },
       { label: "Autopilot", ic: "➤", href: "/hermes/autopilot" },
-      { label: "Tasks", ic: "☰", href: "/hermes/tasks" },
-      { label: "Playground", ic: "◉", href: "/hermes/playground" },
+    ],
+  },
+  {
+    group: "INTELLIGENZA",
+    items: [
+      { label: "Agenti", ic: "✧", href: "/hermes/agenti" },
       { label: "Skills", ic: "❖", href: "/hermes/skills" },
       { label: "Esecuzioni", ic: "▦", href: "/hermes/runs" },
-      { label: "Officina Agenti", ic: "✦", href: "/hermes/agenti" },
       {
         label: "Bibbia",
         ic: "▤",
         href: "/bibbia",
+        collapsible: true,
         children: [
-          { label: "Brand Core", ic: "◈", href: "/bibbia/00-brand-core" },
-          { label: "Prodotto", ic: "◫", href: "/bibbia/01-product" },
-          { label: "Avatar", ic: "◔", href: "/bibbia/02-avatar" },
-          { label: "Competitor", ic: "◧", href: "/bibbia/03-competitor" },
-          { label: "Strategia", ic: "◑", href: "/bibbia/04-strategia" },
-          { label: "Art Direction", ic: "✎", href: "/bibbia/05-art-direction" },
-          { label: "Base Dati", ic: "▦", href: "/bibbia/06-base-dati" },
+          { label: "Brand Core", href: "/bibbia/00-brand-core" },
+          { label: "Prodotto", href: "/bibbia/01-product" },
+          { label: "Avatar", href: "/bibbia/02-avatar" },
+          { label: "Competitor", href: "/bibbia/03-competitor" },
+          { label: "Strategia", href: "/bibbia/04-strategia" },
+          { label: "Art Direction", href: "/bibbia/05-art-direction" },
+          { label: "Base Dati", href: "/bibbia/06-base-dati" },
         ],
       },
-      { label: "Agenti AI", ic: "✦", href: "/ai" },
     ],
   },
   {
-    group: "IMPOSTAZIONI",
+    group: "BUSINESS",
     items: [
+      { label: "Ordini", ic: "▤", href: "/vendite/ordini" },
+      { label: "Pipeline COD", ic: "◇", href: "/fulfillment" },
+      { label: "P&L", ic: "◴", href: "/finance/pnl" },
+      { label: "CPD Coorti", ic: "◉", href: "/finance/cpd" },
+      { label: "Advertising", ic: "△", href: "/marketing" },
+      { label: "Simulatore", ic: "◐", href: "/piano/simulatore" },
+    ],
+  },
+  {
+    group: "SISTEMA",
+    items: [
+      { label: "Graphify", ic: "◎", href: "/graph" },
       {
         label: "Integrazioni",
         ic: "⇄",
         href: "/integrazioni",
+        collapsible: true,
         children: [
-          { label: "Panoramica", ic: "▚", href: "/integrazioni" },
-          { label: "Shopify", ic: "S", href: "/integrazioni/shopify" },
-          { label: "Meta Ads", ic: "M", href: "/integrazioni/meta" },
-          { label: "WiDrop", ic: "W", href: "/integrazioni/widrop" },
-          { label: "Claude AI", ic: "C", href: "/integrazioni/claude" },
-          { label: "KIE AI", ic: "K", href: "/integrazioni/kie" },
+          { label: "Shopify", href: "/integrazioni/shopify" },
+          { label: "Meta Ads", href: "/integrazioni/meta" },
+          { label: "WiDrop", href: "/integrazioni/widrop" },
+          { label: "Claude AI", href: "/integrazioni/claude" },
+          { label: "KIE AI", href: "/integrazioni/kie" },
         ],
       },
     ],
@@ -91,20 +106,15 @@ const NAV: { group: string; items: NavItem[] }[] = [
 
 export default function Sidebar({ active }: { active?: string }) {
   const pathname = usePathname();
-  const inIntegrazioni = pathname.startsWith("/integrazioni");
   const [collapsed, setCollapsed] = useState(false);
-  const [open, setOpen] = useState<Record<string, boolean>>({
-    Integrazioni: inIntegrazioni,
-  });
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setCollapsed(localStorage.getItem("jarvis.sidebar") === "collapsed");
   }, []);
 
   const isActive = (href: string) =>
-    href === "/"
-      ? pathname === "/"
-      : pathname === href || pathname.startsWith(href + "/");
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
   function toggleSidebar() {
     setCollapsed((current) => {
@@ -122,80 +132,65 @@ export default function Sidebar({ active }: { active?: string }) {
           <span className="name">Jarvis</span>
           <span className="tag">e-commerce OS</span>
         </span>
-        <button
-          className="sidebar-toggle"
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={collapsed ? "Apri navigazione" : "Chiudi navigazione"}
-          aria-expanded={!collapsed}
-        >
+        <button className="sidebar-toggle" type="button" onClick={toggleSidebar}
+          aria-label={collapsed ? "Apri navigazione" : "Chiudi navigazione"} aria-expanded={!collapsed}>
           {collapsed ? "›" : "‹"}
         </button>
       </div>
 
       <nav className="os-nav" aria-label="Navigazione principale">
-        {NAV.map((section) => (
-          <div className="os-nav-section" key={section.group}>
-            <div className="nav-group">{section.group}</div>
+        {NAV.map((section, i) => (
+          <div className="os-nav-section" key={section.group || `top-${i}`}>
+            {section.group && <div className="nav-group">{section.group}</div>}
+
             {section.items.map((item) => {
               const parentActive = isActive(item.href) || active === item.label;
+              const inBranch = item.children?.some((c) => isActive(c.href)) ?? false;
+              // I figli non-collapsible restano sempre visibili (come un catalogo);
+              // quelli collapsible si aprono su click o quando sei dentro il ramo.
+              const expanded = item.collapsible
+                ? (open[item.label] ?? (parentActive || inBranch))
+                : true;
 
-              if (item.children) {
-                const expanded = open[item.label] ?? false;
+              if (!item.children) {
                 return (
-                  <div key={item.label}>
-                    <div className="nav-row">
-                      <Link
-                        className={`nav-item grow ${parentActive ? "active" : ""}`}
-                        href={item.href}
-                        title={collapsed ? item.label : undefined}
-                      >
-                        <span className="ic">{item.ic}</span>
-                        <span className="nav-label">{item.label}</span>
-                      </Link>
-                      <button
-                        className={`nav-burger ${expanded ? "open" : ""}`}
-                        type="button"
-                        aria-label={`${expanded ? "Chiudi" : "Apri"} ${item.label}`}
-                        aria-expanded={expanded}
-                        onClick={() =>
-                          setOpen((current) => ({
-                            ...current,
-                            [item.label]: !expanded,
-                          }))
-                        }
-                      >
-                        ⌄
-                      </button>
-                    </div>
-                    {expanded && !collapsed && (
-                      <div className="nav-sub">
-                        {item.children.map((child) => (
-                          <Link
-                            key={child.href}
-                            className={`nav-item sub ${isActive(child.href) ? "active" : ""}`}
-                            href={child.href}
-                          >
-                            <span className="ic">{child.ic}</span>
-                            <span className="nav-label">{child.label}</span>
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <Link key={item.label} className={`nav-item ${parentActive ? "active" : ""}`}
+                    href={item.href} title={collapsed ? item.label : undefined}>
+                    <span className="ic">{item.ic}</span>
+                    <span className="nav-label">{item.label}</span>
+                    {item.badge && <span className="nav-badge">{item.badge}</span>}
+                  </Link>
                 );
               }
 
               return (
-                <Link
-                  key={item.label}
-                  className={`nav-item ${parentActive ? "active" : ""}`}
-                  href={item.href}
-                  title={collapsed ? item.label : undefined}
-                >
-                  <span className="ic">{item.ic}</span>
-                  <span className="nav-label">{item.label}</span>
-                </Link>
+                <div key={item.label}>
+                  <div className="nav-row">
+                    <Link className={`nav-item grow ${parentActive ? "active" : ""}`} href={item.href}
+                      title={collapsed ? item.label : undefined}>
+                      <span className="ic">{item.ic}</span>
+                      <span className="nav-label">{item.label}</span>
+                      {item.badge && <span className="nav-badge">{item.badge}</span>}
+                    </Link>
+                    {item.collapsible && (
+                      <button className={`nav-burger ${expanded ? "open" : ""}`} type="button"
+                        aria-label={`${expanded ? "Chiudi" : "Apri"} ${item.label}`} aria-expanded={expanded}
+                        onClick={() => setOpen((cur) => ({ ...cur, [item.label]: !expanded }))}>
+                        ⌄
+                      </button>
+                    )}
+                  </div>
+                  {expanded && !collapsed && (
+                    <div className="nav-sub">
+                      {item.children.map((child) => (
+                        <Link key={child.href} className={`nav-item sub ${isActive(child.href) ? "active" : ""}`}
+                          href={child.href}>
+                          <span className="nav-label">{child.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -203,9 +198,10 @@ export default function Sidebar({ active }: { active?: string }) {
       </nav>
 
       <div className="spacer" />
-      <div className="foot os-foot">
-        <span className="os-foot-dot" />
-        <span>Supabase · dati live</span>
+      <div className="os-tagline">
+        <div className="os-tagline-h">/ IL TUO E-COMMERCE OS</div>
+        <p>Hermes e i suoi agenti lavorano sui tuoi dati reali, sempre verificati.</p>
+        <span className="os-tagline-b">Jarvis · ONYX</span>
       </div>
     </aside>
   );

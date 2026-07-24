@@ -1,4 +1,5 @@
 import Sidebar from "@/components/Sidebar";
+import Topbar from "@/components/Topbar";
 import LiveRefresh from "@/components/LiveRefresh";
 import AgentFactory from "@/components/AgentFactory";
 import { getServerSupabase } from "@/lib/supabase";
@@ -39,6 +40,7 @@ export default async function AgentiPage() {
     <div className="shell">
       <Sidebar active="Officina Agenti" />
       <main className="main">
+        <Topbar />
         <div className="topbar">
           <div className="breadcrumb"><span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Officina Agenti</span></div>
           <LiveRefresh intervalMs={20000} />
