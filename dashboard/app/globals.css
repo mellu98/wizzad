@@ -6772,3 +6772,16 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 .pg-tool:disabled { opacity: .5; cursor: not-allowed; }
 .pg-tools-hint { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
 @media (max-width: 900px) { .pg-tools-hint { display: none; } }
+/* organizzazione del lavoro proposta in chat, da approvare */
+.hm-flow { margin-top: 10px; border-radius: 13px; padding: 13px 15px;
+  background: rgba(124,108,240,.06); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.hm-flow-head { font-size: 10.5px; letter-spacing: .1em; color: var(--accent); margin-bottom: 7px; }
+.hm-flow-title { font-size: 13.5px; font-weight: 600; color: var(--ink); margin-bottom: 10px; }
+.hm-flow-steps { margin: 0 0 12px; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.hm-flow-steps li { font-size: 12.5px; color: var(--ink-secondary); line-height: 1.45; }
+.hm-flow-steps li.final { color: var(--accent); }
+.hm-flow-st { color: var(--ink); }
+.hm-flow-ag { display: block; font-size: 11px; color: var(--ink-muted); }
+.hm-flow-single { font-size: 12.5px; color: var(--ink-muted); margin-bottom: 12px; }
+.hm-flow-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hm-flow-open { font-size: 12.5px; color: var(--accent); text-decoration: none; }

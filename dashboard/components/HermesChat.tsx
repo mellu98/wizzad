@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import RunFlowButton from "@/components/RunFlowButton";
 import Markdown from "@/components/Markdown";
 
 type Plan = { id: number | null; name: string; steps: { title: string }[] };
-type Msg = { role: string; content: string; err?: boolean; plan?: Plan; done?: boolean };
+type TaskFlow = {
+  task_id: number; title: string; needed: boolean;
+  steps: { id: number; title: string; agent: string | null; is_final: boolean }[];
+};
+type Msg = { role: string; content: string; err?: boolean; plan?: Plan; done?: boolean; flow?: TaskFlow };
 
 const MAX_ITERS = 12;
 const eur4 = (n: number) => "€ " + (n ?? 0).toFixed(4);
@@ -47,7 +52,7 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
     try {
       const j = await post("/api/hermes/chat", { message, conversation_id: convId ?? undefined });
       if (!j.ok) throw new Error(j.error ?? "Errore sconosciuto");
-      setMsgs((m) => [...m, { role: "hermes", content: j.reply, plan: j.plan && j.plan.id ? j.plan : undefined }]);
+      setMsgs((m) => [...m, { role: "hermes", content: j.reply, plan: j.plan && j.plan.id ? j.plan : undefined, flow: j.task_flow ?? undefined }]);
       if (!convId && j.conversation_id) {
         setConvId(j.conversation_id);
         window.history.replaceState(null, "", "/hermes?c=" + j.conversation_id);
@@ -120,6 +125,32 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
               <div className="hm-bubble">
                 {m.role === "ceo" || m.err ? m.content : <Markdown>{m.content}</Markdown>}
               </div>
+              {m.flow && (
+                <div className="hm-flow">
+                  <div className="hm-flow-head">
+                    Come organizzo il lavoro · task #{m.flow.task_id}
+                  </div>
+                  <div className="hm-flow-title">{m.flow.title}</div>
+                  {m.flow.steps.length > 0 ? (
+                    <ol className="hm-flow-steps">
+                      {m.flow.steps.map((st) => (
+                        <li key={st.id} className={st.is_final ? "final" : ""}>
+                          <span className="hm-flow-st">{st.title}</span>
+                          <span className="hm-flow-ag">{st.agent ?? "agente da creare"}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <div className="hm-flow-single">
+                      Lavoro breve: un solo passaggio, nessuna suddivisione necessaria.
+                    </div>
+                  )}
+                  <div className="hm-flow-actions">
+                    <RunFlowButton taskId={m.flow.task_id} compact />
+                    <a className="hm-flow-open" href={`/hermes/tasks/${m.flow.task_id}`}>Apri il task →</a>
+                  </div>
+                </div>
+              )}
               {m.plan && m.plan.id && (
                 <div className="hm-plan">
                   <div className="hm-plan-head">{m.plan.name ? m.plan.name : "Piano pronto"}{m.plan.steps.length ? ` · ${m.plan.steps.length} step` : ""}</div>

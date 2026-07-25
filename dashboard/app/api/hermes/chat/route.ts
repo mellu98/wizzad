@@ -20,9 +20,9 @@ const SYSTEM_PROMPT =
   "Se il CEO chiede di fare qualcosa e puoi farlo con i tool, eseguilo subito. Usa proponi_piano solo quando l'obiettivo richiede davvero 2-3 task distinti; con Full access il piano parte subito. Usa rispondi per domande, stato o dati esterni realmente mancanti. Non chiedere conferma per operazioni reversibili. " +
   "Non creare piani duplicati. Se esiste un piano attivo sullo stesso obiettivo, continua quello. Se una run o scrittura fallisce, riporta l'errore reale e correggi la causa concreta: non generare automaticamente un nuovo piano di miglioramento o una skill di processo. " +
   "La Bibbia del brand è la fonte di verità; le sezioni lock cambiano solo con approvazione umana; il confidence non altera i numeri; il fatturato COD si riconosce alla consegna. In italiano, concreto.\n\n" +
-  "LAVORI LUNGHI — REGOLA FERMA. In chat NON esegui ricerche multi-fonte, studi di competitor, analisi di siti o compilazioni estese: la chat ha pochi secondi e andresti fuori tempo. " +
-  "Per questi lavori il tuo compito è STRUTTURARE: crea il task con create_task (titolo concreto, brief con destinazione e fonte), poi rispondi dicendo cosa hai creato e che l'esecuzione parte dalla Pipeline, dove il task viene spezzato in sottotask e ogni step gira in una chiamata breve con il proprio specialista. " +
-  "Esegui direttamente in chat solo operazioni brevi: leggere lo stato, cambiare uno stato, scrivere una sezione già pronta, rispondere a una domanda.";
+  "LAVORI OPERATIVI — REGOLA FERMA. Quando il CEO chiede di fare un lavoro (ricerca, analisi, studio di un competitor, produzione di contenuto) NON eseguirlo in chat e non limitarti a raccontarlo: usa organizza_lavoro. " +
+  "Quel tool crea il task, lo spezza in sottotask con gli specialisti giusti e mostra al CEO come hai organizzato il lavoro: lui approva con un pulsante e parte. Proporre e attendere il sì è il comportamento predefinito. " +
+  "Esegui direttamente in chat solo operazioni istantanee: leggere lo stato, cambiare uno stato, scrivere una sezione già pronta, rispondere a una domanda.";
 
 async function buildState(conversationId: number | null) {
   const supabase = getServerSupabase();
@@ -144,6 +144,23 @@ export async function POST(req: Request) {
       input_schema: { type: "object", properties: { messaggio: { type: "string" } }, required: ["messaggio"] },
     },
     {
+      name: "organizza_lavoro",
+      description:
+        "USA QUESTO quando il CEO chiede un lavoro operativo che richiede ricerca, analisi multi-fonte o produzione di contenuto. " +
+        "Non eseguirlo: crei il task e lo spezzi in sottotask, poi mostri al CEO come hai organizzato il lavoro e ASPETTI la sua approvazione. " +
+        "E' la modalita' predefinita per qualunque cosa non sia una domanda o un'operazione istantanea.",
+      input_schema: {
+        type: "object",
+        properties: {
+          titolo: { type: "string", description: "Titolo concreto del lavoro." },
+          brief: { type: "string", description: "Obiettivo, cosa produrre, dove finisce il risultato (path Bibbia se applicabile)." },
+          area: { type: "string", enum: ["mission", "agents", "planning", "finance", "commerce", "fulfillment", "marketing", "integrations", "data", "knowledge", "system"] },
+          messaggio: { type: "string", description: "Una o due righe al CEO: come hai organizzato il lavoro." },
+        },
+        required: ["titolo", "brief", "area", "messaggio"],
+      },
+    },
+    {
       name: "proponi_piano",
       description: "Quando il CEO dà un NUOVO obiettivo operativo o chiede di FARE/creare/analizzare/ricercare qualcosa (e non c'è già un piano in attesa che copre lo stesso obiettivo), proponi un piano eseguibile.",
       input_schema: {
@@ -195,6 +212,7 @@ export async function POST(req: Request) {
   let reply = "";
   let plan: { id: number | null; name: string; steps: { title: string }[] } | null = null;
   let executePlanId: number | null = null;
+  let taskFlow: { task_id: number; title: string; steps: { id: number; title: string; agent: string | null; is_final: boolean }[]; needed: boolean } | null = null;
   let msgPlanId: number | null = null;
 
   if (block?.name && TOOL_NAMES.includes(block.name as (typeof TOOL_NAMES)[number]) && block.input && block.id) {
@@ -284,6 +302,39 @@ export async function POST(req: Request) {
     } catch (error) {
       reply = `Operazione fallita: ${error instanceof Error ? error.message : String(error)}`;
     }
+  } else if (block?.name === "organizza_lavoro" && block.input) {
+    // Crea il task e lo spezza subito: al CEO mostriamo l'organizzazione
+    // proposta, e l'esecuzione parte solo col suo via.
+    const inp = block.input as { titolo?: string; brief?: string; area?: string; messaggio?: string };
+    const titolo = String(inp.titolo ?? "").trim();
+    if (titolo) {
+      const ins = await supabase.from("hermes_tasks").insert({
+        brand: BRAND,
+        title: titolo.slice(0, 200),
+        brief: inp.brief ?? null,
+        area: inp.area ?? "planning",
+        status: "todo",
+        priority: 5,
+      }).select("id, title, brief, area, plan_id").single();
+      const created = ins.data as { id: number; title: string; brief: string | null; area: string | null; plan_id: number | null } | null;
+
+      if (created) {
+        const { decomposeTask } = await import("@/lib/agent-decompose");
+        const split = await decomposeTask(supabase, created);
+        const subsRes = await supabase.from("hermes_tasks")
+          .select("id, title, agent, metadata")
+          .eq("parent_task_id", created.id).order("priority");
+        const subs = ((subsRes.data as { id: number; title: string; agent: string | null; metadata: Record<string, unknown> | null }[] | null) ?? [])
+          .map((x) => ({ id: x.id, title: x.title, agent: x.agent, is_final: x.metadata?.is_final === true }));
+
+        taskFlow = { task_id: created.id, title: created.title, steps: subs, needed: split.needed };
+        reply = `${inp.messaggio ?? "Ecco come organizzo il lavoro."}`;
+      } else {
+        reply = "Non sono riuscito a creare il task.";
+      }
+    } else {
+      reply = "Titolo mancante: non posso organizzare il lavoro.";
+    }
   } else if (block?.name === "avvia_piano" && block.input) {
     const inp = block.input as { plan_id?: number; messaggio?: string };
     const pid = Number(inp.plan_id) || pending?.id || null;
@@ -355,5 +406,5 @@ export async function POST(req: Request) {
   ]);
   await supabase.from("hermes_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model, tokens });
-  return NextResponse.json({ ok: true, reply, conversation_id: conversationId, plan, execute_plan_id: executePlanId });
+  return NextResponse.json({ ok: true, reply, conversation_id: conversationId, plan, execute_plan_id: executePlanId, task_flow: taskFlow });
 }
