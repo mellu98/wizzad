@@ -20,9 +20,23 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
   useEffect(() => { setMsgs(initial); setConvId(conversationId); }, [conversationId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
 
+  // La piattaforma, quando una funzione supera il tempo massimo, risponde con
+  // una pagina di errore in testo: r.json() esplodeva con "Unexpected token 'A'".
+  // Qui l'errore diventa un messaggio comprensibile invece di un crash.
   async function post(url: string, body: unknown) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    return r.json();
+    const raw = await r.text();
+    try {
+      return JSON.parse(raw);
+    } catch {
+      const timeout = r.status === 504 || /timeout|timed out|an error occurred/i.test(raw);
+      return {
+        ok: false,
+        error: timeout
+          ? "La richiesta ha superato il tempo massimo. Dammi un obiettivo piu circoscritto: Hermes lo spezza in sottotask piu piccoli."
+          : `Risposta non valida dal server (${r.status}).`,
+      };
+    }
   }
 
   async function send() {

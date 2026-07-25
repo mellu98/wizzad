@@ -81,6 +81,13 @@ export default async function PlaygroundPage() {
       delegation_chain: Array.isArray(task.metadata?.delegation_chain)
         ? (task.metadata.delegation_chain as unknown[]).map(String)
         : [],
+      subtasks: tasks
+        .filter((t) => t.metadata?.subtask_of === task.id)
+        .map((t) => ({
+          id: t.id, title: t.title, status: t.status,
+          agent: t.assigned_agent_id ?? t.agent,
+          is_final: t.metadata?.is_final === true,
+        })),
       agent_id: agentId,
       agent_name: agent?.display_name ?? null,
       agent_role: agent?.role ?? null,

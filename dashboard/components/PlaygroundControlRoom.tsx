@@ -30,6 +30,7 @@ export type TraceTask = {
   flow_kind: string | null;
   agent_id: string | null;
   delegation_chain?: string[];
+  subtasks?: { id: number; title: string; status: string; agent: string | null; is_final: boolean }[];
   agent_name: string | null;
   agent_role: string | null;
   output: string | null;
@@ -165,6 +166,19 @@ export default function PlaygroundControlRoom({ traces, agentExecutions }: Props
                 </button>
                 {openTask === task.id && <div className="cr-detail">
                   {task.brief && <p className="cr-brief">{task.brief}</p>}
+                  {(task.subtasks?.length ?? 0) > 0 && (
+                    <div className="cr-subs">
+                      <div className="cr-subs-h">Sottotask ({task.subtasks!.length}) — lavori stretti, una chiamata breve ciascuno</div>
+                      {task.subtasks!.map((st) => (
+                        <div className={`cr-sub ${st.status} ${st.is_final ? "final" : ""}`} key={st.id}>
+                          <i className={`cr-dot ${tone(st.status)}`} />
+                          <span className="cr-sub-title">{st.title}</span>
+                          <span className="cr-sub-agent">{st.agent ?? "nessun agente"}</span>
+                          <span className="cr-sub-state">{STATUS[st.status] ?? st.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {task.runs.length === 0 ? <p className="cr-brief">Nessuna route o esecuzione registrata.</p> : task.runs.map((item) => (
                     <div className="cr-run" key={item.id}>
                       <i className={`cr-dot ${tone(item.status)}`} />

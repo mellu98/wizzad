@@ -6647,3 +6647,15 @@ body:has(.os-sidebar.collapsed) .pg-crumb { left: 96px; }
 .cr-grid:has(.cr-empty) { grid-template-columns: minmax(0, 1fr); }
 .cr-grid:has(.cr-empty) .cr-side { position: static; max-height: none;
   display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+/* i toast non devono coprire il pannello notifiche quando e aperto */
+body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
+/* albero dei sottotask dentro il dettaglio del task */
+.cr-subs { border-left: 2px solid var(--accent); padding-left: 12px; margin: 4px 0 2px;
+  display: flex; flex-direction: column; gap: 6px; }
+.cr-subs-h { font-size: 10.5px; letter-spacing: .06em; color: var(--ink-muted); }
+.cr-sub { display: flex; align-items: baseline; gap: 9px; padding: 7px 10px; border-radius: 9px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; }
+.cr-sub.final { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.cr-sub-title { flex: 1; min-width: 0; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
+.cr-sub-agent { font-size: 11px; color: var(--accent); white-space: nowrap; }
+.cr-sub-state { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }

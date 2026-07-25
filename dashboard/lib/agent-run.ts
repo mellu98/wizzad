@@ -33,6 +33,35 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status, metadata").eq("id", taskId).single();
   if (tRes.error) return { ok: false, error: tRes.error.message, taskId };
   const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string; metadata: Record<string, unknown> | null };
+
+  // Un task padre non si esegue: aspetta i propri sottotask.
+  if (task.metadata?.decomposed === true) {
+    return { ok: false, error: "Task spezzato in sottotask: eseguili singolarmente.", taskId, status: "blocked" };
+  }
+
+  // Difesa dal timeout: un obiettivo troppo largo viene STRUTTURATO invece di
+  // essere tentato in una chiamata sola che finirebbe fuori tempo massimo.
+  // I sottotask sono lavori stretti, ognuno in una chiamata breve.
+  const isSubtask = typeof task.metadata?.subtask_of === "number";
+  if (!isSubtask) {
+    const { needsSplit } = await import("@/lib/agent-decompose-guard");
+    if (needsSplit(task.title, task.brief)) {
+      const { decomposeTask } = await import("@/lib/agent-decompose");
+      const areaRes = await sb.from("hermes_tasks").select("area").eq("id", taskId).maybeSingle();
+      const split = await decomposeTask(sb, {
+        id: task.id, title: task.title, brief: task.brief,
+        area: (areaRes.data as { area: string | null } | null)?.area ?? null,
+        plan_id: task.plan_id,
+      });
+      if (split.ok && split.needed) {
+        return {
+          ok: true, taskId, status: "blocked",
+          deliverable: `Spezzato in ${split.created.length} sottotask: ${split.created.map((c) => `#${c.id} ${c.title}`).join(" · ")}`,
+        };
+      }
+    }
+  }
+
   if (!task.agent) return { ok: false, error: "Task senza agente assegnato", taskId };
 
   const aRes = await sb.from("agent_registry").select("*").eq("id", task.agent).single();
