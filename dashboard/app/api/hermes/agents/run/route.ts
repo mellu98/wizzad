@@ -37,6 +37,18 @@ export async function POST(req: Request) {
   const workStepId = await addStep(db, runId, agent, area, "Agente in esecuzione: contesto, web, modello e strumenti", "running");
 
   const result = await runAgentOnTask(db, body.task_id);
+
+  // L'agente puo' essere stato assegnato (o creato) durante l'esecuzione: la
+  // run era stata aperta come "unassigned", la allineo all'agente vero.
+  if (agent === "unassigned" && runId) {
+    const after = await db.from("hermes_tasks").select("agent, assigned_agent_id").eq("id", body.task_id).maybeSingle();
+    const real = (after.data as { agent: string | null; assigned_agent_id: string | null } | null);
+    const realAgent = real?.assigned_agent_id ?? real?.agent;
+    if (realAgent) {
+      await db.from("agent_runs").update({ agent: realAgent }).eq("id", runId);
+      await db.from("agent_run_steps").update({ agent: realAgent }).eq("run_id", runId);
+    }
+  }
   if (workStepId) {
     await db.from("agent_run_steps").update({
       status: result.ok ? "done" : "error",

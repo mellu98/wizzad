@@ -85,7 +85,57 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     }
   }
 
-  if (!task.agent) return { ok: false, error: "Task senza agente assegnato", taskId };
+  // Assegnazione auto-risolvente: un task senza agente non si ferma. Prima si
+  // cerca lo specialista giusto nella catena di delega; se davvero non esiste
+  // nessuno per quel bisogno, l'Officina lo crea e lo attiva. Ci si arrende
+  // solo se anche la creazione fallisce, e con l'errore vero.
+  if (!task.agent) {
+    const areaRow = await sb.from("hermes_tasks").select("area").eq("id", taskId).maybeSingle();
+    const taskArea = (areaRow.data as { area: string | null } | null)?.area ?? null;
+
+    const { buildChain, loadAgents } = await import("@/lib/agent-delegate");
+    let roster = await loadAgents(sb);
+    let chain = await buildChain(sb, { title: task.title, brief: task.brief, area: taskArea }, roster);
+    let chosen = chain.specialistId;
+
+    if (!chosen) {
+      try {
+        const { designAgent } = await import("@/lib/agent-orchestrate");
+        const made = await designAgent(sb, {
+          need: `${task.title}. ${task.brief ?? ""}`.slice(0, 600),
+          area: taskArea ?? undefined,
+          autoEnable: true,
+          planId: task.plan_id ?? null,
+        });
+        if (made.ok && made.agentId) {
+          await sb.from("agent_registry").update({ enabled: true }).eq("id", made.agentId);
+          roster = await loadAgents(sb);
+          chain = await buildChain(sb, { title: task.title, brief: task.brief, area: taskArea }, roster);
+          chosen = chain.specialistId ?? made.agentId;
+        }
+      } catch { /* la creazione puo fallire: sotto si riporta l'errore vero */ }
+    }
+
+    if (!chosen) {
+      const error = "Nessun agente assegnabile e creazione automatica fallita.";
+      await sb.from("hermes_tasks").update({ status: "blocked", output: error, updated_at: new Date().toISOString() }).eq("id", taskId);
+      return { ok: false, error, taskId, status: "blocked" };
+    }
+
+    await sb.from("hermes_tasks").update({
+      agent: chosen,
+      assigned_agent_id: chosen,
+      metadata: { ...(task.metadata ?? {}), delegation_chain: chain.path, delegation_method: chain.method, auto_assigned: true },
+      updated_at: new Date().toISOString(),
+    }).eq("id", taskId);
+    task.agent = chosen;
+    await sb.from("hermes_events").insert({
+      brand: BRAND, kind: "info",
+      title: `Agente assegnato automaticamente al task #${taskId}`,
+      body: `${chain.labels.join(" → ")} — ${chain.reason}`,
+      ref: { task_id: taskId },
+    });
+  }
 
   const aRes = await sb.from("agent_registry").select("*").eq("id", task.agent).single();
   if (aRes.error) return { ok: false, error: `Agente ${task.agent} non trovato`, taskId, agentId: task.agent };
