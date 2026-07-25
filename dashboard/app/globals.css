@@ -6628,3 +6628,22 @@ a.btn {
 /* il pulsante di invio non deve sembrare incollato al bordo */
 .ws-chat .hm-input { padding: 7px; border-radius: 16px; }
 .ws-chat .hm-send { padding: 9px 20px; }
+
+/* ═══════ PIPELINE · si adatta alla sidebar chiusa ═══════
+   Le due viste avevano un padding sinistro fisso (252px / 300px) pensato per la
+   sidebar aperta: con la sidebar chiusa (72px) restava un buco a sinistra e le
+   colonne finivano tagliate a destra. */
+body:has(.os-sidebar.collapsed) .cr-root { padding-left: 104px; }
+body:has(.os-sidebar.collapsed) .sia { padding-left: 104px; }
+body:has(.os-sidebar.collapsed) .pg-crumb { left: 96px; }
+
+/* con pochi task la colonna non deve lasciare un vuoto enorme */
+.cr-list:empty { display: none; }
+.cr-empty { background: var(--surface); border: 1px dashed rgba(255,255,255,.12);
+  border-radius: 14px; padding: 40px 26px; text-align: center; }
+.cr-empty h3 { font-size: 15px; color: var(--ink); margin: 0 0 8px; }
+.cr-empty p { font-size: 13px; line-height: 1.6; color: var(--ink-secondary); margin: 0 auto; max-width: 460px; }
+/* senza task la colonna laterale non deve restare sospesa in alto a destra */
+.cr-grid:has(.cr-empty) { grid-template-columns: minmax(0, 1fr); }
+.cr-grid:has(.cr-empty) .cr-side { position: static; max-height: none;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }

@@ -137,6 +137,15 @@ export default function PlaygroundControlRoom({ traces, agentExecutions }: Props
       </section>
       <div className="cr-grid">
         <section className="cr-list" aria-label="Flussi task">
+          {traces.length === 0 && (
+            <div className="cr-empty">
+              <h3>Nessun task in pipeline</h3>
+              <p>
+                Dai un obiettivo a Hermes dalla chat: costruisce il piano, delega al manager di area
+                e qui vedi il flusso passo per passo, con agente, costi ed errori reali.
+              </p>
+            </div>
+          )}
           {traces.map((task) => {
             const route = latestRun(task, "agent-route");
             const run = latestRun(task, "agent-run");
