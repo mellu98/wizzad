@@ -7,7 +7,11 @@
 import { useEffect, useRef, useState } from "react";
 
 type Source = { id: string; label: string; detail: string; active: boolean };
-type AgentNode = { id: string; label: string; active: boolean };
+type TeamMember = { id: string; label: string; role: string; active: boolean; tasks: { id: number; label: string; status: string }[] };
+type AgentNode = {
+  id: string; label: string; active: boolean;
+  isManager?: boolean; team?: TeamMember[]; tasks?: { id: number; label: string; status: string }[];
+};
 type SubNode = { id: number; label: string; status: string; agent: string | null };
 type TaskNode = { id: number; label: string; status: string; agent: string | null; subtasks?: SubNode[] };
 type Pos = { x: number; y: number };
@@ -31,6 +35,8 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
   sources: Source[]; agents: AgentNode[]; tasks: TaskNode[]; taskStats?: Record<number, TaskStat>;
 }) {
   const [selected, setSelected] = useState<number | null>(null);
+  // manager aperto: mostra il suo spazio di lavoro (squadra + lavori in corso)
+  const [openMgr, setOpenMgr] = useState<string | null>(null);
   const [openRuns, setOpenRuns] = useState<Record<number, boolean>>({});
   const [openDeliv, setOpenDeliv] = useState(true);
   const agentIds = new Set(agents.map((a) => a.id));
@@ -144,6 +150,13 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     if (flow) {
       const [act, id] = (flow.getAttribute("data-flow") ?? "").split(":");
       if (act && id) flowAction(Number(id), act as "pause_flow" | "resume_flow" | "delete_flow");
+      return;
+    }
+    // click sul manager -> apre/chiude il suo spazio di lavoro
+    const mgr = (e.target as Element).closest("[data-mgr]");
+    if (mgr) {
+      const mid = mgr.getAttribute("data-mgr")!;
+      setOpenMgr((cur) => (cur === mid ? null : mid));
       return;
     }
     // click sul cestino di un task -> ferma il task
@@ -289,6 +302,22 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
             const h = n.kind === "hermes" ? 74 : n.kind === "sub" ? 48 : 58;
             return (
               <g key={n.id} data-node={n.id} transform={`translate(${p.x - n.w / 2}, ${p.y - h / 2})`} style={{ cursor: "move" }}>
+                {n.kind === "agent" && (() => {
+                  const aid = n.id.slice(3);
+                  const ag = agents.find((a) => a.id === aid);
+                  if (!ag?.isManager) return null;
+                  const open = openMgr === aid;
+                  return (
+                    <g data-mgr={aid} transform={`translate(${n.w - 26}, ${h / 2 - 11})`} style={{ cursor: "pointer" }}>
+                      <circle cx={11} cy={11} r={11} fill={open ? "var(--accent, #7c6cf0)" : "var(--bg, #07090d)"}
+                        stroke="var(--accent, #7c6cf0)" strokeWidth={1.3} />
+                      <text x={11} y={15.5} textAnchor="middle" fontSize={13} fontWeight={700}
+                        fill={open ? "#fff" : "var(--accent, #7c6cf0)"} style={{ pointerEvents: "none" }}>
+                        {open ? "−" : "+"}
+                      </text>
+                    </g>
+                  );
+                })()}
                 <rect width={n.w} height={h} rx={14}
                   fill="var(--bg-deep, #0d1017)"
                   stroke={n.active ? "var(--good, #35d07f)" : n.kind === "sub" ? "rgba(255,255,255,.14)" : "var(--border, #232a36)"}
@@ -329,6 +358,68 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
               </g>
             );
           })}
+
+          {/* Spazio di lavoro del manager aperto: la sua squadra e i lavori in
+              corso, dentro un contorno proprio accanto a lui. */}
+          {(() => {
+            if (!openMgr) return null;
+            const ag = agents.find((a) => a.id === openMgr);
+            if (!ag?.team?.length) return null;
+            const anchor = P("ag:" + openMgr);
+            const X = anchor.x + 150, Y = anchor.y - 40;
+            const CARD_H = 66, PAD = 18;
+            let cursorY = 46;
+            const rows = ag.team.map((m) => {
+              const y = cursorY;
+              cursorY += CARD_H + (m.tasks.length ? m.tasks.length * 26 + 8 : 0) + 10;
+              return { m, y };
+            });
+            const boxH = cursorY + PAD;
+            return (
+              <g transform={`translate(${X}, ${Y})`}>
+                <path d={`M -40 ${anchor.y - Y} L 0 ${anchor.y - Y}`} stroke="var(--accent, #7c6cf0)" strokeWidth={1.6} fill="none" />
+                <rect width={340} height={boxH} rx={18}
+                  fill="rgba(10,10,16,.96)" stroke="var(--accent, #7c6cf0)" strokeWidth={1.5} />
+                <text x={PAD} y={26} fontSize={11} letterSpacing="1.1" fill="var(--accent, #7c6cf0)">
+                  SQUADRA · {ag.label.toUpperCase()}
+                </text>
+                <g data-mgr={openMgr} transform={`translate(${340 - 32}, 12)`} style={{ cursor: "pointer" }}>
+                  <rect width={22} height={20} rx={6} fill="transparent" stroke="rgba(255,255,255,.18)" />
+                  <text x={11} y={14.5} textAnchor="middle" fontSize={11} fill="var(--ink-muted, #7d8590)"
+                    style={{ pointerEvents: "none" }}>×</text>
+                </g>
+
+                {rows.map(({ m, y }) => (
+                  <g key={m.id} transform={`translate(${PAD}, ${y})`}>
+                    <rect width={340 - PAD * 2} height={CARD_H} rx={12}
+                      fill="rgba(255,255,255,.035)"
+                      stroke={m.active ? "var(--good, #35d07f)" : "rgba(255,255,255,.12)"} strokeWidth={1.1} />
+                    {m.active && <circle cx={340 - PAD * 2 - 14} cy={14} r={3.6} fill="var(--good, #35d07f)" />}
+                    <text x={12} y={22} fontSize={12.5} fontWeight={700} fill="var(--ink, #e6e9f0)">
+                      {m.label.length > 26 ? m.label.slice(0, 25) + "…" : m.label}
+                    </text>
+                    <text x={12} y={38} fontSize={10} fill="var(--ink-muted, #7d8590)">
+                      {m.role.length > 38 ? m.role.slice(0, 37) + "…" : m.role}
+                    </text>
+                    <text x={12} y={54} fontSize={10} fill={m.active ? "var(--good, #35d07f)" : "var(--ink-muted, #7d8590)"}>
+                      {m.active ? "al lavoro" : m.tasks.length ? `${m.tasks.length} in coda` : "in attesa"}
+                    </text>
+
+                    {m.tasks.map((t, k) => (
+                      <g key={t.id} data-plus={t.id} transform={`translate(14, ${CARD_H + 4 + k * 26})`} style={{ cursor: "pointer" }}>
+                        <rect width={340 - PAD * 2 - 28} height={22} rx={7}
+                          fill="rgba(255,255,255,.02)"
+                          stroke={t.status === "in_progress" ? "var(--good, #35d07f)" : "rgba(255,255,255,.09)"} strokeWidth={1} />
+                        <text x={9} y={15} fontSize={10.5} fill="var(--ink-secondary, #a6adb8)" style={{ pointerEvents: "none" }}>
+                          #{t.id} {t.label.length > 30 ? t.label.slice(0, 29) + "…" : t.label}
+                        </text>
+                      </g>
+                    ))}
+                  </g>
+                ))}
+              </g>
+            );
+          })()}
         </g>
       </svg>
 

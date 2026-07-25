@@ -14,7 +14,7 @@ type TaskRow = {
   depends_on: number[] | null; metadata: Record<string, unknown> | null;
   output: string | null; how: string | null; updated_at: string;
 };
-type AgentRow = { id: string; display_name: string; role: string; area: string; status: string; enabled: boolean };
+type AgentRow = { id: string; display_name: string; role: string; area: string; status: string; enabled: boolean; parent_agent_id: string | null };
 type PlanRow = { id: number; name: string };
 type RunRow = TraceRun & { task_id: number | null };
 
@@ -29,7 +29,7 @@ export default async function PlaygroundPage() {
       .eq("brand", BRAND).is("archived_at", null)
       .in("status", ["in_progress", "blocked", "review", "todo", "done"])
       .order("updated_at", { ascending: false }).limit(20),
-    supabase.from("agent_registry").select("id, display_name, role, area, status, enabled").order("priority"),
+    supabase.from("agent_registry").select("id, display_name, role, area, status, enabled, parent_agent_id").order("priority"),
     supabase.from("hermes_plans").select("id, name").eq("brand", BRAND),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND),
     supabase.from("v_source_freshness").select("source, last_success_at, is_stale"),
@@ -136,7 +136,32 @@ export default async function PlaygroundPage() {
     { id: "meta", label: "Meta Ads", detail: freshBy("meta") ? (freshBy("meta")!.is_stale ? "stantio" : "fresco") : "nessuna run loggata", active: false },
     { id: "skills", label: "Skills (SOP)", detail: "procedure condivise", active: anyInProgress },
   ];
-  const agents = [...shown.values()].map((agent) => ({ id: agent.id, label: agent.display_name, active: activeAgents.has(agent.id) }));
+  // Ogni manager porta con se' la propria squadra e il lavoro dei suoi
+  // specialisti: cliccandolo si apre il suo spazio di lavoro sulla lavagna.
+  const taskOf = (agentId: string) =>
+    tasks
+      .filter((t) => (t.assigned_agent_id ?? t.agent) === agentId)
+      .map((t) => ({ id: t.id, label: t.title, status: t.status }));
+
+  const agents = [...shown.values()].map((agent) => {
+    const team = registry
+      .filter((a) => a.parent_agent_id === agent.id && a.enabled)
+      .map((a) => ({
+        id: a.id,
+        label: a.display_name,
+        role: a.role,
+        active: activeAgents.has(a.id),
+        tasks: taskOf(a.id),
+      }));
+    return {
+      id: agent.id,
+      label: agent.display_name,
+      active: activeAgents.has(agent.id),
+      isManager: team.length > 0,
+      team,
+      tasks: taskOf(agent.id),
+    };
+  });
 
   return (
     <div>
