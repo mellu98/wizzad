@@ -27,7 +27,27 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
   const subs = (data as { id: number; title: string; status: string; depends_on: number[] | null; metadata: Record<string, unknown> | null }[] | null) ?? [];
-  if (subs.length === 0) return NextResponse.json({ ok: false, error: "Nessun sottotask per questo task" }, { status: 404 });
+
+  // Lavoro breve: nessuna suddivisione necessaria, quindi il "flusso" è il task
+  // stesso. Lo eseguo direttamente invece di rispondere che non c'è nulla da
+  // fare — dal punto di vista del CEO il pulsante è lo stesso.
+  if (subs.length === 0) {
+    const self = await supabase.from("hermes_tasks")
+      .select("id, title, status").eq("id", body.parent_id).eq("brand", BRAND).maybeSingle();
+    const task = self.data as { id: number; title: string; status: string } | null;
+    if (!task) return NextResponse.json({ ok: false, error: "Task inesistente" }, { status: 404 });
+    if (task.status === "done" || task.status === "review") {
+      return NextResponse.json({ ok: true, finished: true, remaining: 0, message: "Task già completato." });
+    }
+    const result = await runAgentOnTask(supabase, task.id);
+    return NextResponse.json({
+      ok: result.ok,
+      finished: result.ok,
+      step: { id: task.id, title: task.title },
+      remaining: result.ok ? 0 : 1,
+      error: result.error ?? null,
+    });
+  }
 
   const doneIds = new Set(subs.filter((s) => s.status === "done").map((s) => s.id));
   const pending = subs.filter((s) => s.status === "todo" || s.status === "blocked");

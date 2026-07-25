@@ -18,7 +18,7 @@ const KIND_IC: Record<string, string> = {
 };
 
 type EventRow = { id: number; kind: string; title: string; body: string | null; created_at: string };
-type MsgRow = { role: string; content: string; plan_id: number | null };
+type MsgRow = { role: string; content: string; plan_id: number | null; task_id: number | null };
 type ConvRow = { id: number; title: string; updated_at: string };
 type PlanRow = { id: number; name: string; description: string | null; status: string };
 type TaskRow = { status: string };
@@ -41,7 +41,7 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
   const [eventsRes, msgsRes, plansRes, tasksRes, bibbiaRes] = await Promise.all([
     supabase.from("hermes_events").select("id, kind, title, body, created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(25),
     selectedId
-      ? supabase.from("hermes_messages").select("role, content, plan_id").eq("brand", BRAND).eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(80)
+      ? supabase.from("hermes_messages").select("role, content, plan_id, task_id").eq("brand", BRAND).eq("conversation_id", selectedId).order("created_at", { ascending: true }).limit(80)
       : Promise.resolve({ data: [] as MsgRow[], error: null }),
     supabase.from("hermes_plans").select("id, name, description, status").eq("brand", BRAND).order("id"),
     supabase.from("hermes_tasks").select("status").eq("brand", BRAND),
@@ -61,9 +61,34 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
   // piani eseguibili (draft/active, non done) per riattaccare il bottone
   // "Approva ed esegui" ai messaggi che li hanno proposti, anche dopo reload.
   const execPlans = new Map(plans.filter((p) => p.status === "draft" || p.status === "active").map((p) => [p.id, p.name]));
+
+  // Il pulsante "Esegui il flusso" deve sopravvivere al reload: ricostruisco la
+  // proposta dai task ancora eseguibili citati nei messaggi.
+  const flowIds = msgs.map((m) => m.task_id).filter((x): x is number => typeof x === "number");
+  type FlowStep = { id: number; title: string; agent: string | null; is_final: boolean };
+  const flows = new Map<number, { task_id: number; title: string; needed: boolean; steps: FlowStep[] }>();
+  if (flowIds.length > 0) {
+    const [parentsRes, kidsRes] = await Promise.all([
+      supabase.from("hermes_tasks").select("id, title, status").in("id", flowIds).is("archived_at", null),
+      supabase.from("hermes_tasks").select("id, title, agent, metadata, parent_task_id, priority").in("parent_task_id", flowIds).order("priority"),
+    ]);
+    const kids = (kidsRes.data as { id: number; title: string; agent: string | null; metadata: Record<string, unknown> | null; parent_task_id: number }[]) ?? [];
+    for (const p of ((parentsRes.data as { id: number; title: string; status: string }[]) ?? [])) {
+      if (p.status === "done" || p.status === "cancelled") continue;
+      const steps = kids.filter((k) => k.parent_task_id === p.id)
+        .map((k) => ({ id: k.id, title: k.title, agent: k.agent, is_final: k.metadata?.is_final === true }));
+      flows.set(p.id, { task_id: p.id, title: p.title, needed: steps.length > 0, steps });
+    }
+  }
+
   const initialMsgs = msgs.map((m) => {
     const pn = m.plan_id != null ? execPlans.get(m.plan_id) : undefined;
-    return { role: m.role, content: m.content, plan: pn ? { id: m.plan_id as number, name: pn, steps: [] as { title: string }[] } : undefined };
+    return {
+      role: m.role,
+      content: m.content,
+      plan: pn ? { id: m.plan_id as number, name: pn, steps: [] as { title: string }[] } : undefined,
+      flow: m.task_id != null ? flows.get(m.task_id) : undefined,
+    };
   });
 
   return (

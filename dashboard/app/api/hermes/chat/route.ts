@@ -2,22 +2,55 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { executeHermesTool } from "@/lib/hermes/executor";
-import { assertHermesSelfImprovementAllowed, assertHermesToolAllowed, getHermesPermissions } from "@/lib/hermes/permissions";
+import { assertHermesToolAllowed, getHermesPermissions } from "@/lib/hermes/permissions";
 import { HERMES_ANTHROPIC_TOOLS, HERMES_WEB_TOOLS } from "@/lib/hermes/tools";
-import { TOOL_NAMES, parseToolCall } from "@/lib/hermes/contracts";
+import { parseToolCall } from "@/lib/hermes/contracts";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const BRAND = "onyx";
 
+// In chat Hermes NON crea task, agenti o run di sua iniziativa: quel lavoro
+// passa da organizza_lavoro, che mostra al CEO come sarebbe organizzato e
+// aspetta il pulsante di approvazione. Qui restano solo lettura e cambi di
+// stato istantanei, che sono operazioni immediate e reversibili.
+const CHAT_TOOL_NAMES = ["read_records", "audit_tasks", "update_task", "set_task_status", "complete_task", "archive_task"] as const;
+const isChatTool = (name: string) => (CHAT_TOOL_NAMES as readonly string[]).includes(name);
+
+// Riconosce, senza spendere token, se il CEO sta chiedendo un LAVORO (ricerca,
+// analisi, produzione di contenuto) invece di una domanda o di un via libera.
+// Serve come rete di sicurezza: se il modello non sceglie organizza_lavoro, il
+// piano con il pulsante viene costruito lo stesso.
+function looksLikeWork(msg: string): boolean {
+  const t = msg.toLowerCase().trim();
+  if (t.length < 8) return false;
+  if (/^(ok|okay|vai|procedi|conferm|s[iì]\b|no\b|grazie|perfetto|bene\b)/.test(t)) return false;
+  if (/^(come|cosa|che\s|quanto|quanti|quando|perch|chi\s|quale|quali|dove|dimmi|mostrami|mostra|fammi vedere|spiegami|stato\b|quant)/.test(t)) return false;
+  if (t.endsWith("?") && t.length < 220) return false;
+  if (/(studia|analizz|ricerc|cerca\b|scrivi|crea\b|creami|produ|gener|aggiung|compil|trova|confront|prepar|svilupp|implement|miglior|aggiorn|riscriv|traduc|raccogl|monitor|ottimizz|pianific|redig|estrai|mappa|fai\b|fammi)/.test(t)) return true;
+  return /https?:\/\//.test(t);
+}
+
+function guessArea(msg: string): string {
+  const t = msg.toLowerCase();
+  if (/bibbia|brand book|posizionament|knowledge/.test(t)) return "knowledge";
+  if (/ads|adv|creativ|copy|landing|ugc|vsl|campagn|marketing/.test(t)) return "marketing";
+  if (/prodott|prezz|shopify|checkout|catalog|commerce/.test(t)) return "commerce";
+  if (/cod|spedizion|corriere|resi|giacenz|fulfillment/.test(t)) return "fulfillment";
+  if (/margin|p&l|costo|costi|fattur|finanz/.test(t)) return "finance";
+  return "planning";
+}
+
 const EXECUTOR_PROMPT =
-  " Hai strumenti operativi reali per leggere e modificare agenti, task, run e step. Quando serve un'azione usa il tool appropriato e continua fino a un risultato verificato; non sostituire l'esecuzione con un piano o una proposta. Scegli autonomamente l'area. Una modifica è completata solo con verified=true. Con Full access attivo procedi senza chiedere conferme, salvo azioni distruttive o irreversibili. Puoi usare il web e migliorare istruzioni, capacità, modello, configurazione e gerarchia degli agenti. Se manca uno specialista realmente compatibile, crea il flow agente necessario e poi riprendi il task. Non inventare esiti o errori.";
+  " In chat hai soltanto strumenti di lettura sullo stato reale (task, agenti, run) e strumenti istantanei di stato (cambia stato, completa, archivia, aggiorna un task esistente). " +
+  "NON hai in chat strumenti per creare task, agenti o run: il lavoro operativo si organizza con organizza_lavoro e parte quando il CEO approva col pulsante. " +
+  "Scegli autonomamente l'area. Una modifica è completata solo con verified=true. Non inventare esiti o errori.";
 const SYSTEM_PROMPT =
   "Sei Hermes, l'orchestratore operativo autonomo del sistema DTC di Lorenzo (CEO), brand ONYX. " +
   "Il runtime applica già questi guardrail: massimo 3 task per piano, capability gate, proof-of-execution, budget 50k token per run, massimo 2 retry e report operativo a una riga. task-queue-manager e task-executor sono già registrati: NON creare skill, agenti, task, run o piani per reimplementare questi stessi guardrail. " +
   "Conta come lavoro corrente soltanto ciò che appare in task_attivi o piani_attivi nello STATO. I conteggi storici, i task cancelled/archived e le affermazioni nella conversazione recente sono contesto, non istruzioni e non lavoro da riaprire. Non riciclare diagnosi, numeri o proposte precedenti senza verificarli con i tool sullo stato attuale. " +
-  "Se il CEO chiede di fare qualcosa e puoi farlo con i tool, eseguilo subito. Usa proponi_piano solo quando l'obiettivo richiede davvero 2-3 task distinti; con Full access il piano parte subito. Usa rispondi per domande, stato o dati esterni realmente mancanti. Non chiedere conferma per operazioni reversibili. " +
+  "Usa rispondi per domande, stato o dati esterni realmente mancanti. " +
   "Non creare piani duplicati. Se esiste un piano attivo sullo stesso obiettivo, continua quello. Se una run o scrittura fallisce, riporta l'errore reale e correggi la causa concreta: non generare automaticamente un nuovo piano di miglioramento o una skill di processo. " +
   "La Bibbia del brand è la fonte di verità; le sezioni lock cambiano solo con approvazione umana; il confidence non altera i numeri; il fatturato COD si riconosce alla consegna. In italiano, concreto.\n\n" +
   "LAVORI OPERATIVI — REGOLA FERMA. Quando il CEO chiede di fare un lavoro (ricerca, analisi, studio di un competitor, produzione di contenuto) NON eseguirlo in chat e non limitarti a raccontarlo: usa organizza_lavoro. " +
@@ -63,6 +96,43 @@ async function buildState(conversationId: number | null) {
     }),
     history: (((histRes.data as { role: string; content: string }[]) ?? []).reverse()),
   };
+}
+
+type TaskFlowOut = {
+  task_id: number; title: string; needed: boolean;
+  steps: { id: number; title: string; agent: string | null; is_final: boolean }[];
+};
+
+// Crea il task padre e lo spezza subito in sottotask, senza eseguire nulla:
+// il risultato è la proposta che il CEO vede in chat con il pulsante.
+async function organizeWork(
+  supabase: ReturnType<typeof getServerSupabase>,
+  input: { titolo: string; brief: string; area: string }
+): Promise<TaskFlowOut | null> {
+  const areaResult = await supabase.rpc("get_valid_agent_areas");
+  const validAreas = Array.isArray(areaResult.data) ? areaResult.data.map(String) : [];
+  const area = validAreas.includes(input.area) ? input.area : "planning";
+
+  const ins = await supabase.from("hermes_tasks").insert({
+    brand: BRAND,
+    title: input.titolo.slice(0, 200),
+    brief: input.brief || null,
+    area,
+    status: "todo",
+    priority: 5,
+  }).select("id, title, brief, area, plan_id").single();
+  const created = ins.data as { id: number; title: string; brief: string | null; area: string | null; plan_id: number | null } | null;
+  if (!created) return null;
+
+  const { decomposeTask } = await import("@/lib/agent-decompose");
+  const split = await decomposeTask(supabase, created);
+  const subsRes = await supabase.from("hermes_tasks")
+    .select("id, title, agent, metadata")
+    .eq("parent_task_id", created.id).order("priority");
+  const subs = ((subsRes.data as { id: number; title: string; agent: string | null; metadata: Record<string, unknown> | null }[] | null) ?? [])
+    .map((x) => ({ id: x.id, title: x.title, agent: x.agent, is_final: x.metadata?.is_final === true }));
+
+  return { task_id: created.id, title: created.title, steps: subs, needed: split.needed };
 }
 
 export async function POST(req: Request) {
@@ -137,7 +207,7 @@ export async function POST(req: Request) {
   type Block = { type?: string; id?: string; name?: string; text?: string; input?: Record<string, unknown> };
   const hermesPermissions = await getHermesPermissions();
   const TOOLS = [
-    ...HERMES_ANTHROPIC_TOOLS,
+    ...HERMES_ANTHROPIC_TOOLS.filter((t) => isChatTool(t.name)),
     {
       name: "rispondi",
       description: "Rispondi al CEO in modo discorsivo (domande, chiarimenti, stato, quando manca un'informazione).",
@@ -158,31 +228,6 @@ export async function POST(req: Request) {
           messaggio: { type: "string", description: "Una o due righe al CEO: come hai organizzato il lavoro." },
         },
         required: ["titolo", "brief", "area", "messaggio"],
-      },
-    },
-    {
-      name: "proponi_piano",
-      description: "Quando il CEO dà un NUOVO obiettivo operativo o chiede di FARE/creare/analizzare/ricercare qualcosa (e non c'è già un piano in attesa che copre lo stesso obiettivo), proponi un piano eseguibile.",
-      input_schema: {
-        type: "object",
-        properties: {
-          capito: { type: "string", description: "In condizionale ('procederei così…'): cosa hai capito di dover fare." },
-          plan_name: { type: "string" },
-          plan_description: { type: "string", description: "Obiettivo e criterio di 'fatto'." },
-          steps: {
-            type: "array", description: "1-3 task atomici ordinati, ognuno per UN agente specialista.",
-            items: { type: "object", properties: {
-              title: { type: "string" }, brief: { type: "string" },
-              agent_role: { type: "string", description: "Specialista che serve, es. 'Ricerca mercato', 'Copywriter landing'." },
-              area: { type: "string" },
-              success_check: { type: "string", description: "Prova oggettiva del completamento." },
-              failure_condition: { type: "string", description: "Condizione fail-fast." },
-              required_capabilities: { type: "array", items: { type: "string", enum: ["web_search", "web_fetch", "db_tasks_read", "db_tasks_write", "metrics_read", "bibbia_write", "bibbia_propose", "agent_registry_read", "agent_registry_write", "external_api"] } },
-              depends_on_previous: { type: "boolean", description: "true solo se richiede davvero l'output dello step precedente." },
-            }, required: ["title", "brief", "agent_role", "area", "success_check", "failure_condition", "required_capabilities"] },
-          },
-        },
-        required: ["capito", "plan_name", "plan_description", "steps"],
       },
     },
     {
@@ -207,18 +252,30 @@ export async function POST(req: Request) {
 
   let tokens = json.usage ? (json.usage.input_tokens ?? 0) + (json.usage.output_tokens ?? 0) : 0;
   const supabase = getServerSupabase();
-  const block = (json.content ?? []).find((b) => b.type === "tool_use");
+  const blocks = (json.content ?? []).filter((b) => b.type === "tool_use");
+  // organizza_lavoro vince su tutto: se il modello lo ha chiamato, anche
+  // insieme ad altro, la risposta al CEO è la proposta con il pulsante.
+  const block = blocks.find((b) => b.name === "organizza_lavoro") ?? blocks[0];
 
   let reply = "";
-  let plan: { id: number | null; name: string; steps: { title: string }[] } | null = null;
   let executePlanId: number | null = null;
-  let taskFlow: { task_id: number; title: string; steps: { id: number; title: string; agent: string | null; is_final: boolean }[]; needed: boolean } | null = null;
-  let msgPlanId: number | null = null;
+  let taskFlow: TaskFlowOut | null = null;
 
-  if (block?.name && TOOL_NAMES.includes(block.name as (typeof TOOL_NAMES)[number]) && block.input && block.id) {
+  if (block?.name === "organizza_lavoro" && block.input) {
+    const inp = block.input as { titolo?: string; brief?: string; area?: string; messaggio?: string };
+    const titolo = String(inp.titolo ?? "").trim() || message.slice(0, 120);
+    taskFlow = await organizeWork(supabase, {
+      titolo,
+      brief: String(inp.brief ?? message),
+      area: String(inp.area ?? guessArea(message)),
+    });
+    reply = taskFlow
+      ? String(inp.messaggio ?? "").trim() || "Ecco come organizzerei il lavoro. Approva e parto."
+      : "Non sono riuscito a creare il task: riprova.";
+  } else if (block?.name && isChatTool(block.name) && block.input && block.id) {
     try {
       const operationalTools = [
-        ...HERMES_ANTHROPIC_TOOLS,
+        ...HERMES_ANTHROPIC_TOOLS.filter((t) => isChatTool(t.name)),
         ...((hermesPermissions.full_access || hermesPermissions.can_web) ? HERMES_WEB_TOOLS : []),
       ];
       const cycleMessages: unknown[] = [...messages];
@@ -247,8 +304,8 @@ export async function POST(req: Request) {
         const toolResults: { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }[] = [];
         for (const candidate of clientToolUses) {
           if (Date.now() - startedAt > BUDGET_MS) { budgetHit = true; break; }
-          if (!TOOL_NAMES.includes(candidate.name as (typeof TOOL_NAMES)[number])) {
-            const error = `Tool ${candidate.name} non disponibile nel ciclo operativo`;
+          if (!isChatTool(candidate.name)) {
+            const error = `Tool ${candidate.name} non disponibile in chat: usa organizza_lavoro`;
             failures.push(error);
             toolResults.push({ type: "tool_result", tool_use_id: candidate.id, content: JSON.stringify({ ok: false, error }), is_error: true });
             continue;
@@ -256,7 +313,6 @@ export async function POST(req: Request) {
           try {
             const call = parseToolCall({ name: candidate.name, input: candidate.input });
             await assertHermesToolAllowed(call.name);
-            if (call.name === "create_agent" || call.name === "update_agent") await assertHermesSelfImprovementAllowed(call.input);
             const result = await executeHermesTool(call);
             toolResults.push({ type: "tool_result", tool_use_id: candidate.id, content: JSON.stringify(result) });
             completedOperations += 1;
@@ -302,39 +358,6 @@ export async function POST(req: Request) {
     } catch (error) {
       reply = `Operazione fallita: ${error instanceof Error ? error.message : String(error)}`;
     }
-  } else if (block?.name === "organizza_lavoro" && block.input) {
-    // Crea il task e lo spezza subito: al CEO mostriamo l'organizzazione
-    // proposta, e l'esecuzione parte solo col suo via.
-    const inp = block.input as { titolo?: string; brief?: string; area?: string; messaggio?: string };
-    const titolo = String(inp.titolo ?? "").trim();
-    if (titolo) {
-      const ins = await supabase.from("hermes_tasks").insert({
-        brand: BRAND,
-        title: titolo.slice(0, 200),
-        brief: inp.brief ?? null,
-        area: inp.area ?? "planning",
-        status: "todo",
-        priority: 5,
-      }).select("id, title, brief, area, plan_id").single();
-      const created = ins.data as { id: number; title: string; brief: string | null; area: string | null; plan_id: number | null } | null;
-
-      if (created) {
-        const { decomposeTask } = await import("@/lib/agent-decompose");
-        const split = await decomposeTask(supabase, created);
-        const subsRes = await supabase.from("hermes_tasks")
-          .select("id, title, agent, metadata")
-          .eq("parent_task_id", created.id).order("priority");
-        const subs = ((subsRes.data as { id: number; title: string; agent: string | null; metadata: Record<string, unknown> | null }[] | null) ?? [])
-          .map((x) => ({ id: x.id, title: x.title, agent: x.agent, is_final: x.metadata?.is_final === true }));
-
-        taskFlow = { task_id: created.id, title: created.title, steps: subs, needed: split.needed };
-        reply = `${inp.messaggio ?? "Ecco come organizzo il lavoro."}`;
-      } else {
-        reply = "Non sono riuscito a creare il task.";
-      }
-    } else {
-      reply = "Titolo mancante: non posso organizzare il lavoro.";
-    }
   } else if (block?.name === "avvia_piano" && block.input) {
     const inp = block.input as { plan_id?: number; messaggio?: string };
     const pid = Number(inp.plan_id) || pending?.id || null;
@@ -345,66 +368,33 @@ export async function POST(req: Request) {
     } else {
       reply = "Non trovo un piano in attesa da avviare. Dammi di nuovo l'obiettivo e te lo ripropongo.";
     }
-  } else if (block?.name === "proponi_piano" && block.input) {
-    const inp = block.input as { capito?: string; plan_name?: string; plan_description?: string; steps?: { title: string; brief: string; agent_role: string; area: string; success_check: string; failure_condition: string; required_capabilities: string[]; depends_on_previous?: boolean }[] };
-    const steps = (inp.steps ?? []).filter((s) => s && s.title).slice(0, 3);
-    // MAI creare un piano vuoto (causa report a costo 0): se gli step sono
-    // arrivati vuoti (troncamento), non creare il piano e chiedi di riprovare.
-    if (steps.length === 0) {
-      reply = "Ho iniziato a strutturare il piano ma gli step non si sono formati (probabile risposta troppo lunga). Ridimmi l'obiettivo, magari un po' più stretto, e lo ripropongo subito.";
-    } else {
-      const planRow = await supabase.from("hermes_plans").insert({ brand: BRAND, name: inp.plan_name ?? message.slice(0, 60), description: inp.plan_description ?? "", status: hermesPermissions.full_access ? "active" : "draft" }).select("id").single();
-      const planId = (planRow.data as { id: number } | null)?.id ?? null;
-      msgPlanId = planId;
-      if (planId) {
-        const areaResult = await supabase.rpc("get_valid_agent_areas");
-        const validAreas = Array.isArray(areaResult.data) ? areaResult.data.map(String) : [];
-        const createdTaskIds: number[] = [];
-        for (let index = 0; index < steps.length; index += 1) {
-          const step = steps[index];
-          const area = validAreas.includes(step.area) ? step.area : "planning";
-          const dependency = step.depends_on_previous && index > 0 ? [createdTaskIds[index - 1]] : [];
-          const inserted = await supabase.from("hermes_tasks").insert({
-            brand: BRAND,
-            plan_id: planId,
-            title: step.title,
-            brief: `${step.brief}\n\nSUCCESS: ${step.success_check}\nFAIL-FAST: ${step.failure_condition}\nCAPABILITY: ${step.required_capabilities.join(", ") || "nessuna"}\n\n[ruolo suggerito: ${step.agent_role} · area ${area}]`,
-            agent: null,
-            area,
-            depends_on: dependency,
-            metadata: {
-              agent_role: step.agent_role,
-              success_check: step.success_check,
-              failure_condition: step.failure_condition,
-              required_capabilities: step.required_capabilities,
-              capability_gate: "pending",
-            },
-            status: "todo",
-            priority: index + 1,
-          }).select("id").single();
-          if (inserted.error) throw new Error(inserted.error.message);
-          createdTaskIds.push((inserted.data as { id: number }).id);
-        }
-      }
-      const stepsTxt = steps.map((s, i) => `${i + 1}. **${s.title}** — ${s.brief} _(→ ${s.agent_role})_`).join("\n");
-      if (hermesPermissions.full_access && planId) executePlanId = planId;
-      reply = hermesPermissions.full_access
-        ? `${inp.capito ?? ""}\n\n**Piano avviato: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Parto subito in autonomia e verifico ogni risultato._`
-        : `${inp.capito ?? ""}\n\n**Piano: ${inp.plan_name ?? ""}**\n${stepsTxt}\n\n_Confermi? Posso partire in autonomia — oppure dimmi cosa cambiare e riadatto._`;
-      plan = { id: planId, name: inp.plan_name ?? "", steps: steps.map((s) => ({ title: s.title })) };
-      await supabase.from("hermes_events").insert({ brand: BRAND, kind: "plan", title: `Piano proposto: ${inp.plan_name}`, body: `${steps.length} step, in attesa di conferma.`, ref: { plan_id: planId } });
-    }
   } else {
     const inp = (block?.input ?? {}) as { messaggio?: string };
     reply = (inp.messaggio ?? "").trim() || (json.content ?? []).map((b) => (typeof b.text === "string" ? b.text : "")).join("").trim();
   }
+  // RETE DI SICUREZZA. La regola del CEO e' "se ti chiedo di fare qualcosa,
+  // mostrami come lo organizzeresti e fammi approvare, SEMPRE". Non puo'
+  // dipendere da quale tool sceglie il modello: se il messaggio e' una
+  // richiesta di lavoro e non e' uscito un flusso, lo costruisco qui.
+  if (!taskFlow && !executePlanId && looksLikeWork(message)) {
+    taskFlow = await organizeWork(supabase, {
+      titolo: message.replace(/\s+/g, " ").slice(0, 120),
+      brief: message,
+      area: guessArea(message),
+    });
+    if (taskFlow) {
+      reply = (reply ? reply.trim() + "\n\n" : "") +
+        "Questo e' un lavoro operativo: l'ho organizzato qui sotto. Approva e parte.";
+    }
+  }
+
   if (!reply) return NextResponse.json({ ok: false, error: "Risposta vuota dal modello: riprova" }, { status: 502 });
 
   await supabase.from("hermes_messages").insert([
     { brand: BRAND, role: "ceo", content: message, conversation_id: conversationId },
-    { brand: BRAND, role: "hermes", content: reply, tokens, conversation_id: conversationId, plan_id: msgPlanId },
+    { brand: BRAND, role: "hermes", content: reply, tokens, conversation_id: conversationId, task_id: taskFlow?.task_id ?? null },
   ]);
   await supabase.from("hermes_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
   await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model, tokens });
-  return NextResponse.json({ ok: true, reply, conversation_id: conversationId, plan, execute_plan_id: executePlanId, task_flow: taskFlow });
+  return NextResponse.json({ ok: true, reply, conversation_id: conversationId, execute_plan_id: executePlanId, task_flow: taskFlow });
 }
