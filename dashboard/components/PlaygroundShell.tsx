@@ -7,7 +7,8 @@ import SiaBoard from "@/components/SiaBoard";
 
 type Source = { id: string; label: string; detail: string; active: boolean };
 type AgentNode = { id: string; label: string; active: boolean };
-type TaskNode = { id: number; label: string; status: string; agent: string | null };
+type SubNode = { id: number; label: string; status: string; agent: string | null };
+type TaskNode = { id: number; label: string; status: string; agent: string | null; subtasks?: SubNode[] };
 type CanvasRun = {
   id: number; task_id: number | null; kind: string; route: string | null; model: string | null;
   status: string; input_tokens: number | null; output_tokens: number | null; total_tokens: number | null;

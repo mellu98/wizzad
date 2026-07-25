@@ -8,7 +8,8 @@ import { useEffect, useRef, useState } from "react";
 
 type Source = { id: string; label: string; detail: string; active: boolean };
 type AgentNode = { id: string; label: string; active: boolean };
-type TaskNode = { id: number; label: string; status: string; agent: string | null };
+type SubNode = { id: number; label: string; status: string; agent: string | null };
+type TaskNode = { id: number; label: string; status: string; agent: string | null; subtasks?: SubNode[] };
 type Pos = { x: number; y: number };
 
 type Run = {
@@ -34,18 +35,43 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
   const [openDeliv, setOpenDeliv] = useState(true);
   const agentIds = new Set(agents.map((a) => a.id));
   // ---- nodi e posizioni di default (coordinate mondo) ----
-  const nodes: { id: string; kind: "source" | "hermes" | "agent" | "task"; title: string; sub: string; active: boolean; w: number }[] = [
+  const nodes: { id: string; kind: "source" | "hermes" | "agent" | "task" | "sub"; title: string; sub: string; active: boolean; w: number }[] = [
     ...sources.map((s) => ({ id: "src:" + s.id, kind: "source" as const, title: s.label, sub: s.detail, active: s.active, w: 200 })),
     { id: "hermes", kind: "hermes" as const, title: "HERMES", sub: "orchestrator · S-D-M-V-I-A-I", active: true, w: 230 },
     ...agents.map((a) => ({ id: "ag:" + a.id, kind: "agent" as const, title: a.label, sub: a.active ? "al lavoro" : "in attesa", active: a.active, w: 200 })),
     ...tasks.map((t) => ({ id: "task:" + t.id, kind: "task" as const, title: t.label, sub: (t.agent ? "agente: " + t.agent + " · " : "") + t.status, active: t.status === "in_progress", w: 240 })),
+    ...tasks.flatMap((t) => (t.subtasks ?? []).map((st, j) => ({
+      id: "sub:" + st.id, kind: "sub" as const,
+      title: `${j + 1}. ${st.label}`,
+      sub: (st.agent ? st.agent + " · " : "") + (STATUS_LABEL[st.status] ?? st.status),
+      active: st.status === "in_progress", w: 250,
+    }))),
   ];
 
   const defaults: Record<string, Pos> = {};
   sources.forEach((s, i) => { defaults["src:" + s.id] = { x: 260, y: 180 + i * 150 }; });
   defaults["hermes"] = { x: 900, y: 380 };
   agents.forEach((a, i) => { defaults["ag:" + a.id] = { x: 1540, y: 160 + i * 130 }; });
-  tasks.forEach((t, i) => { defaults["task:" + t.id] = { x: 380 + i * 300, y: 800 }; });
+  // I task con sottotask diventano GRUPPI: il padre in cima, i figli sotto,
+  // dentro un contorno che li separa visivamente dal resto della lavagna.
+  const GROUP_W = 300, SUB_H = 62, GROUP_GAP = 60;
+  let groupX = 300;
+  const groupBox: Record<number, { x: number; y: number; w: number; h: number }> = {};
+  tasks.forEach((t) => {
+    const subs = t.subtasks ?? [];
+    const topY = 820;
+    defaults["task:" + t.id] = { x: groupX + GROUP_W / 2, y: topY };
+    subs.forEach((st, j) => {
+      defaults["sub:" + st.id] = { x: groupX + GROUP_W / 2, y: topY + 92 + j * SUB_H };
+    });
+    if (subs.length > 0) {
+      groupBox[t.id] = {
+        x: groupX - 22, y: topY - 58,
+        w: GROUP_W + 44, h: 92 + subs.length * SUB_H + 34,
+      };
+    }
+    groupX += GROUP_W + GROUP_GAP + (subs.length > 0 ? 20 : 0);
+  });
 
   const [pos, setPos] = useState<Record<string, Pos>>(defaults);
   const [view, setView] = useState({ x: 0, y: 0, k: 0.9 });
@@ -86,6 +112,20 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
+  async function flowAction(tid: number, action: "pause_flow" | "resume_flow" | "delete_flow") {
+    const msg = action === "delete_flow"
+      ? "Eliminare tutto il flusso (task padre e sottotask)? Restano come storico."
+      : null;
+    if (msg && !confirm(msg)) return;
+    try {
+      await fetch("/api/hermes/task", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: tid, action }),
+      });
+      location.reload();
+    } catch { /* ignora */ }
+  }
+
   async function trashTask(tid: number) {
     if (!confirm("Fermare questo task? Non verrà più eseguito (resta tracciato negli eventi).")) return;
     try {
@@ -99,6 +139,13 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     // pan cattura il puntatore (setPointerCapture) e il click sui suoi bottoni
     // non viene mai emesso ("mostra tutto" risultava non cliccabile).
     if ((e.target as Element).closest("[data-ui]")) return;
+    // controlli del gruppo: pausa / riprendi / elimina flusso
+    const flow = (e.target as Element).closest("[data-flow]");
+    if (flow) {
+      const [act, id] = (flow.getAttribute("data-flow") ?? "").split(":");
+      if (act && id) flowAction(Number(id), act as "pause_flow" | "resume_flow" | "delete_flow");
+      return;
+    }
     // click sul cestino di un task -> ferma il task
     const trash = (e.target as Element).closest("[data-trash]");
     if (trash) { trashTask(Number(trash.getAttribute("data-trash"))); return; }
@@ -188,22 +235,71 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
           {tasks.map((t) => (t.agent && agentIds.has(t.agent))
             ? edge("task:" + t.id, "ag:" + t.agent, t.status === "in_progress", "e4" + t.id) : null)}
 
+          {/* Gruppi: ogni task con sottotask ha il suo contorno, separato dal
+              resto della lavagna, con i controlli del flusso in alto. */}
+          {tasks.map((t) => {
+            const box = groupBox[t.id];
+            if (!box) return null;
+            const anchor = P("task:" + t.id);
+            const dx = anchor.x - (defaults["task:" + t.id]?.x ?? anchor.x);
+            const dy = anchor.y - (defaults["task:" + t.id]?.y ?? anchor.y);
+            const paused = t.status === "blocked";
+            const working = t.subtasks?.some((st) => st.status === "in_progress");
+            const doneN = (t.subtasks ?? []).filter((st) => st.status === "done").length;
+            return (
+              <g key={"grp" + t.id} transform={`translate(${box.x + dx}, ${box.y + dy})`}>
+                <rect width={box.w} height={box.h} rx={18}
+                  fill="rgba(124,108,240,.035)"
+                  stroke={working ? "var(--good, #35d07f)" : paused ? "#f5b74e" : "rgba(124,108,240,.42)"}
+                  strokeWidth={1.4} strokeDasharray={paused ? "7 5" : "0"} />
+                <text x={16} y={22} fontSize={10.5} letterSpacing="1.2"
+                  fill={paused ? "#f5b74e" : "var(--accent, #7c6cf0)"}>
+                  {paused ? "FLUSSO IN PAUSA" : working ? "FLUSSO ATTIVO" : "FLUSSO"} · {doneN}/{t.subtasks?.length ?? 0}
+                </text>
+
+                {/* pausa / riprendi */}
+                <g data-flow={`${paused ? "resume_flow" : "pause_flow"}:${t.id}`}
+                   transform={`translate(${box.w - 62}, 8)`} style={{ cursor: "pointer" }}>
+                  <rect width={24} height={22} rx={7} fill="var(--bg, #07090d)"
+                    stroke={paused ? "var(--good, #35d07f)" : "#f5b74e"} strokeWidth={1.1} />
+                  <text x={12} y={16} textAnchor="middle" fontSize={11}
+                    fill={paused ? "var(--good, #35d07f)" : "#f5b74e"} style={{ pointerEvents: "none" }}>
+                    {paused ? "▶" : "❚❚"}
+                  </text>
+                </g>
+                {/* elimina tutto il flusso */}
+                <g data-flow={`delete_flow:${t.id}`} transform={`translate(${box.w - 34}, 8)`} style={{ cursor: "pointer" }}>
+                  <rect width={24} height={22} rx={7} fill="var(--bg, #07090d)"
+                    stroke="var(--bad, #ff6b6b)" strokeWidth={1.1} />
+                  <text x={12} y={16} textAnchor="middle" fontSize={11} fill="var(--bad, #ff6b6b)"
+                    style={{ pointerEvents: "none" }}>✕</text>
+                </g>
+              </g>
+            );
+          })}
+
+          {/* collegamenti interni al gruppo: padre → step → step */}
+          {tasks.flatMap((t) => (t.subtasks ?? []).map((st, j) => {
+            const from = j === 0 ? "task:" + t.id : "sub:" + (t.subtasks ?? [])[j - 1].id;
+            return edge(from, "sub:" + st.id, st.status === "in_progress", `se${st.id}`);
+          }))}
+
           {nodes.map((n) => {
             const p = P(n.id);
-            const h = n.kind === "hermes" ? 74 : 58;
+            const h = n.kind === "hermes" ? 74 : n.kind === "sub" ? 48 : 58;
             return (
               <g key={n.id} data-node={n.id} transform={`translate(${p.x - n.w / 2}, ${p.y - h / 2})`} style={{ cursor: "move" }}>
                 <rect width={n.w} height={h} rx={14}
                   fill="var(--bg-deep, #0d1017)"
-                  stroke={n.active ? "var(--good, #35d07f)" : "var(--border, #232a36)"}
+                  stroke={n.active ? "var(--good, #35d07f)" : n.kind === "sub" ? "rgba(255,255,255,.14)" : "var(--border, #232a36)"}
                   strokeWidth={n.kind === "hermes" ? 2 : n.active ? 1.6 : 1} />
                 {n.active && n.kind !== "hermes" && <circle cx={n.w - 13} cy={13} r={3.6} fill="var(--good, #35d07f)" />}
                 <text x={n.kind === "hermes" ? n.w / 2 : 14} y={n.kind === "hermes" ? 32 : 24}
                   textAnchor={n.kind === "hermes" ? "middle" : "start"}
-                  fill="var(--ink, #e6e9f0)" fontSize={n.kind === "hermes" ? 17 : 13} fontWeight={700}>
-                  {n.title.length > 30 ? n.title.slice(0, 29) + "…" : n.title}
+                  fill="var(--ink, #e6e9f0)" fontSize={n.kind === "hermes" ? 17 : n.kind === "sub" ? 11.5 : 13} fontWeight={n.kind === "sub" ? 600 : 700}>
+                  {n.title.length > (n.kind === "sub" ? 34 : 30) ? n.title.slice(0, n.kind === "sub" ? 33 : 29) + "…" : n.title}
                 </text>
-                <text x={n.kind === "hermes" ? n.w / 2 : 14} y={n.kind === "hermes" ? 52 : 42}
+                <text x={n.kind === "hermes" ? n.w / 2 : 14} y={n.kind === "hermes" ? 52 : n.kind === "sub" ? 36 : 42}
                   textAnchor={n.kind === "hermes" ? "middle" : "start"}
                   fill="var(--ink-muted, #7d8590)" fontSize={10.5}>
                   {n.sub.length > 36 ? n.sub.slice(0, 35) + "…" : n.sub}

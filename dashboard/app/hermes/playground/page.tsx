@@ -148,7 +148,18 @@ export default async function PlaygroundPage() {
         <PlaygroundShell
           sources={sources}
           agents={agents}
-          tasks={tasks.map((task) => ({ id: task.id, label: task.title, status: task.status, agent: task.assigned_agent_id ?? task.agent }))}
+          tasks={tasks
+            .filter((task) => typeof task.metadata?.subtask_of !== "number")
+            .map((task) => ({
+              id: task.id, label: task.title, status: task.status,
+              agent: task.assigned_agent_id ?? task.agent,
+              subtasks: tasks
+                .filter((t) => t.metadata?.subtask_of === task.id)
+                .map((t) => ({
+                  id: t.id, label: t.title, status: t.status,
+                  agent: agentById.get(t.assigned_agent_id ?? t.agent ?? "")?.display_name ?? t.assigned_agent_id ?? t.agent ?? null,
+                })),
+            }))}
           taskStats={taskStats}
           traces={traces}
           agentExecutions={agentExecutions}
