@@ -30,9 +30,9 @@ export type RunResult = { ok: boolean; error?: string; taskId: number; agentId?:
 // gli passa le skill (SOP) su cui si appoggia + il contesto, e ne salva
 // l'output sul task. È il "runner generico": qualsiasi agente può girare qui.
 export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult> {
-  const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status, metadata").eq("id", taskId).single();
+  const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status, metadata, depends_on").eq("id", taskId).single();
   if (tRes.error) return { ok: false, error: tRes.error.message, taskId };
-  const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string; metadata: Record<string, unknown> | null };
+  const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string; metadata: Record<string, unknown> | null; depends_on: number[] | null };
 
   // Un task padre non si esegue: aspetta i propri sottotask.
   if (task.metadata?.decomposed === true) {
@@ -59,6 +59,29 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
           deliverable: `Spezzato in ${split.created.length} sottotask: ${split.created.map((c) => `#${c.id} ${c.title}`).join(" · ")}`,
         };
       }
+    }
+  }
+
+  // Sequenza reale: uno step non parte finche' i suoi predecessori non sono
+  // completati. E' cio' che rende "step 1 lavora, step 2 aspetta" un fatto e
+  // non una promessa nel brief.
+  let siblingCtx = "";
+  const deps = Array.isArray(task.depends_on) ? task.depends_on : [];
+  if (deps.length > 0) {
+    const depRes = await sb.from("hermes_tasks").select("id, title, status, output").in("id", deps);
+    const depRows = (depRes.data as { id: number; title: string; status: string; output: string | null }[] | null) ?? [];
+    const pending = depRows.filter((d) => d.status !== "done");
+    if (pending.length > 0) {
+      return {
+        ok: false, taskId, status: "blocked",
+        error: `In attesa dello step precedente: ${pending.map((d) => `#${d.id} ${d.title}`).join(", ")}`,
+      };
+    }
+    // I predecessori sono pronti: il loro lavoro diventa il contesto di questo.
+    const withOutput = depRows.filter((d) => (d.output ?? "").trim());
+    if (withOutput.length > 0) {
+      siblingCtx = "\n\nRISULTATI DEGLI STEP PRECEDENTI (usali, non rifare il loro lavoro):\n" +
+        withOutput.map((d) => `### #${d.id} — ${d.title}\n${(d.output ?? "").slice(0, 6000)}`).join("\n\n");
     }
   }
 
@@ -138,6 +161,7 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     `SKILL A DISPOSIZIONE:\n${skillsCtx}\n\n` +
     `TASK DA ESEGUIRE:\nTitolo: ${task.title}\nBrief: ${task.brief || "(nessuno)"}` +
     (webCtx ? `\n\nCONTENUTO WEB GIÀ SCARICATO:${webCtx}` : "") +
+    siblingCtx +
     `\n\nProduci il deliverable completo.`;
 
   const execTool = makeToolExecutor(sb, { brand: BRAND, taskId, agentId: agent.id });

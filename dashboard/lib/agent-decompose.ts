@@ -37,12 +37,14 @@ const DECOMPOSE_TOOL: ToolDef = {
         items: {
           type: "object",
           properties: {
-            titolo: { type: "string", description: "Cosa fa, in modo specifico e stretto. Es. 'Studia la landing di ZQuiet: struttura e copy'." },
-            brief: { type: "string", description: "Istruzioni operative: cosa guardare, cosa estrarre, dove finisce il risultato." },
-            fonte: { type: "string", description: "URL o fonte da usare, se applicabile. Stringa vuota se non serve." },
+            titolo: { type: "string", description: "Cosa fa, in modo specifico e stretto. Es. 'Recensioni ZQuiet su Trustpilot'." },
+            brief: { type: "string", description: "Istruzioni operative per UNA sola cosa: quale fonte, cosa estrarre, dove finisce il risultato." },
+            fonte: { type: "string", description: "La singola fonte/URL da usare (es. 'Amazon', 'Trustpilot', 'https://...'). Stringa vuota se non serve." },
+            ruolo: { type: "string", description: "Il tipo di specialista che serve, es. 'raccolta recensioni', 'analisi landing page', 'estrazione ad library'." },
+            sequenziale: { type: "boolean", description: "true se questo passo deve aspettare che finisca il precedente (stessa fonte da esaurire, o serve il suo output)." },
             finale: { type: "boolean", description: "true SOLO per l'ultimo passo di sintesi, che raccoglie gli altri e scrive il risultato." },
           },
-          required: ["titolo", "brief", "fonte", "finale"],
+          required: ["titolo", "brief", "fonte", "ruolo", "sequenziale", "finale"],
         },
       },
     },
@@ -86,11 +88,17 @@ export async function decomposeTask(
     "Spezza l'obiettivo in sottotask piccoli, specifici e indipendenti, ognuno completabile in una singola chiamata breve " +
     "(pochi minuti di lavoro, una fonte, un output stretto). Regole:\n" +
     "1. Massimo 5 sottotask. Meglio 3 buoni che 5 vaghi.\n" +
-    "2. Ogni sottotask ha UN obiettivo solo. Se un titolo contiene 'e' che unisce due lavori diversi, va spezzato ancora.\n" +
-    "3. I sottotask di raccolta devono poter girare in parallelo: non farli dipendere l'uno dall'altro.\n" +
-    "4. L'ultimo sottotask (finale=true) è la sintesi: raccoglie gli altri e scrive il risultato dove serve.\n" +
-    "5. Se il task è già piccolo, rispondi serve_decomposizione=false e lista vuota.\n" +
-    "Esempio: 'studia il competitor X' → studia la landing · studia offerta e prezzi · studia le recensioni · sintesi in Bibbia.\n" +
+    "2. UNA COSA PER VOLTA. Un sottotask = un obiettivo + UNA fonte. 'Cerca recensioni su Amazon, Trustpilot e Reddit' NON è un sottotask: sono tre.\n" +
+    "3. Se il lavoro tocca più fonti, fai un sottotask per fonte e mettili in sequenza (sequenziale=true dal secondo in poi): step 1 lavora, step 2 aspetta, step 3 aspetta.\n" +
+    "4. Indica per ognuno il `ruolo` dello specialista che serve: se non esiste verrà creato.\n" +
+    "5. L'ultimo sottotask (finale=true) è la sintesi: NON raccoglie dati nuovi, riorganizza quelli raccolti dagli altri e produce la risposta completa.\n" +
+    "6. Se il task è già piccolo e monofonte, rispondi serve_decomposizione=false e lista vuota.\n\n" +
+    "Esempio — 'studia le recensioni di X':\n" +
+    "  1. Recensioni di X su Amazon (fonte: Amazon)\n" +
+    "  2. Recensioni di X su Trustpilot (fonte: Trustpilot, sequenziale)\n" +
+    "  3. Recensioni di X su Reddit e blog (fonte: Reddit, sequenziale)\n" +
+    "  4. Sintesi dei temi ricorrenti (finale)\n\n" +
+    "Esempio — 'studia il competitor X': landing · offerta e prezzi · recensioni · ad library · sintesi.\n" +
     "In italiano.";
   const userMsg =
     `TASK DA STRUTTURARE:\nTitolo: ${task.title}\nBrief: ${task.brief || "(nessuno)"}\nArea: ${task.area ?? "—"}\n\n` +
@@ -101,7 +109,7 @@ export async function decomposeTask(
 
   const p = r.input as {
     serve_decomposizione?: boolean; motivo?: string;
-    sottotask?: { titolo: string; brief: string; fonte: string; finale: boolean }[];
+    sottotask?: { titolo: string; brief: string; fonte: string; ruolo: string; sequenziale: boolean; finale: boolean }[];
   };
   const list = (p.sottotask ?? []).filter((s) => s.titolo?.trim()).slice(0, 5);
   if (p.serve_decomposizione === false || list.length === 0) {
@@ -109,32 +117,66 @@ export async function decomposeTask(
   }
 
   // Ogni sottotask riceve il proprio specialista tramite la catena di delega.
-  const agents = await loadAgents(sb);
+  // Se lo specialista non esiste, l'Officina lo crea: un ruolo scoperto non
+  // deve bloccare il flusso.
+  let agents = await loadAgents(sb);
   const created: { id: number; title: string; agent: string | null }[] = [];
   const collectorIds: number[] = [];
+  let previousId: number | null = null;
 
   for (const [i, sub] of list.entries()) {
-    const chain = await buildChain(sb, { title: sub.titolo, brief: sub.brief, area: task.area }, agents);
-    const agentId = chain.specialistId;
     const isFinal = sub.finale === true || i === list.length - 1;
+    let chain = await buildChain(sb, { title: sub.titolo, brief: sub.brief, area: task.area }, agents);
+
+    // La sintesi la fa il MANAGER di area: riorganizza il lavoro dei suoi
+    // specialisti e produce la risposta completa per Hermes.
+    let agentId = isFinal ? (chain.managerId ?? chain.specialistId) : chain.specialistId;
+
+    if (!agentId && !isFinal) {
+      try {
+        const { designAgent } = await import("@/lib/agent-orchestrate");
+        const made = await designAgent(sb, {
+          need: `${sub.ruolo || sub.titolo}. Lavoro stretto e ripetibile: ${sub.brief}`.slice(0, 600),
+          area: task.area ?? undefined,
+          autoEnable: true,
+          planId: task.plan_id ?? null,
+        });
+        if (made.ok && made.agentId) {
+          await sb.from("agent_registry").update({ enabled: true }).eq("id", made.agentId);
+          agents = await loadAgents(sb);
+          chain = await buildChain(sb, { title: sub.titolo, brief: sub.brief, area: task.area }, agents);
+          agentId = chain.specialistId ?? made.agentId;
+        }
+      } catch { /* creazione fallita: il sottotask resta senza agente e si vede */ }
+    }
+
+    // Sequenza: se il passo e marcato sequenziale aspetta il precedente.
+    // La sintesi aspetta tutti i raccoglitori.
+    const deps = isFinal
+      ? (collectorIds.length > 0 ? collectorIds : null)
+      : (sub.sequenziale === true && previousId ? [previousId] : null);
 
     const ins = await sb.from("hermes_tasks").insert({
       brand: BRAND,
       plan_id: task.plan_id ?? null,
       parent_task_id: task.id,
       title: sub.titolo.slice(0, 200),
-      brief: `${sub.brief}${sub.fonte?.trim() ? `\n\nFONTE: ${sub.fonte.trim()}` : ""}` +
-        `\n\n[sottotask di #${task.id} — lavoro stretto: un obiettivo solo, una chiamata breve]`,
+      brief: isFinal
+        ? `${sub.brief}\n\n[SINTESI — non raccogliere dati nuovi: riorganizza gli output dei sottotask fratelli e produci la risposta completa]`
+        : `${sub.brief}${sub.fonte?.trim() ? `\n\nFONTE UNICA: ${sub.fonte.trim()}` : ""}` +
+          `\n\n[sottotask ${i + 1}/${list.length} di #${task.id} — UNA cosa sola, una fonte sola, una chiamata breve]`,
       area: task.area ?? "planning",
       status: "todo",
       priority: i + 1,
       agent: agentId,
       assigned_agent_id: agentId,
-      // la sintesi parte solo dopo i fratelli che raccolgono
-      depends_on: isFinal && collectorIds.length > 0 ? collectorIds : null,
+      depends_on: deps,
       metadata: {
         subtask_of: task.id,
+        step: i + 1,
         is_final: isFinal,
+        sequential: sub.sequenziale === true,
+        source: sub.fonte || null,
         delegation_chain: chain.path,
         delegation_method: chain.method,
       },
@@ -143,7 +185,7 @@ export async function decomposeTask(
     const row = ins.data as { id: number; title: string } | null;
     if (row) {
       created.push({ id: row.id, title: row.title, agent: agentId });
-      if (!isFinal) collectorIds.push(row.id);
+      if (!isFinal) { collectorIds.push(row.id); previousId = row.id; }
     }
   }
 
