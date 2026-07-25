@@ -122,12 +122,11 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
           ...(tools.length ? { tools } : {}),
           messages,
         }),
-        signal: AbortSignal.timeout(240_000),
       });
       json = await res.json();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
-      return fail(/timeout|abort/i.test(msg) ? "Timeout della generazione. Riprova, o riduci la lunghezza del brief." : msg);
+      return fail(msg);
     }
     if (json.error) return fail(json.error.message ?? "Errore API Claude");
 

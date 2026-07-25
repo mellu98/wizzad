@@ -118,6 +118,29 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
+  const [runningFlow, setRunningFlow] = useState<number | null>(null);
+
+  // Esegue il flusso: uno step per chiamata, finche' non finisce.
+  async function runFlow(tid: number) {
+    if (runningFlow) return;
+    setRunningFlow(tid);
+    try {
+      for (let i = 0; i < 25; i += 1) {
+        const r = await fetch("/api/hermes/tasks/next-step", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ parent_id: tid }),
+        });
+        const raw = await r.text();
+        let j: Record<string, unknown>;
+        try { j = JSON.parse(raw); } catch { break; }
+        if (j.finished) break;
+        if (!j.ok && !j.step && !j.steps) break;
+        if (typeof j.remaining === "number" && j.remaining <= 0) break;
+      }
+    } catch { /* lo stato reale si vede al reload */ }
+    finally { setRunningFlow(null); location.reload(); }
+  }
+
   async function flowAction(tid: number, action: "pause_flow" | "resume_flow" | "delete_flow") {
     const msg = action === "delete_flow"
       ? "Eliminare tutto il flusso (task padre e sottotask)? Restano come storico."
@@ -145,6 +168,9 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     // pan cattura il puntatore (setPointerCapture) e il click sui suoi bottoni
     // non viene mai emesso ("mostra tutto" risultava non cliccabile).
     if ((e.target as Element).closest("[data-ui]")) return;
+    // esegui il flusso
+    const play = (e.target as Element).closest("[data-run]");
+    if (play) { runFlow(Number(play.getAttribute("data-run"))); return; }
     // controlli del gruppo: pausa / riprendi / elimina flusso
     const flow = (e.target as Element).closest("[data-flow]");
     if (flow) {
@@ -270,6 +296,15 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
                   {paused ? "FLUSSO IN PAUSA" : working ? "FLUSSO ATTIVO" : "FLUSSO"} · {doneN}/{t.subtasks?.length ?? 0}
                 </text>
 
+                {/* esegui il flusso */}
+                <g data-run={t.id} transform={`translate(${box.w - 90}, 8)`} style={{ cursor: "pointer" }}>
+                  <rect width={24} height={22} rx={7} fill="var(--bg, #07090d)"
+                    stroke="var(--good, #35d07f)" strokeWidth={1.1} />
+                  <text x={12} y={16} textAnchor="middle" fontSize={10} fill="var(--good, #35d07f)"
+                    style={{ pointerEvents: "none" }}>
+                    {runningFlow === t.id ? "•••" : "▶"}
+                  </text>
+                </g>
                 {/* pausa / riprendi */}
                 <g data-flow={`${paused ? "resume_flow" : "pause_flow"}:${t.id}`}
                    transform={`translate(${box.w - 62}, 8)`} style={{ cursor: "pointer" }}>

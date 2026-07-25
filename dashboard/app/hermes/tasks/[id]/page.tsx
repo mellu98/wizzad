@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import LiveRefresh from "@/components/LiveRefresh";
 import Markdown from "@/components/Markdown";
+import RunFlowButton from "@/components/RunFlowButton";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -114,6 +115,14 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           <h1 className="tc-title">{task.title}</h1>
           {task.parent_task_id && (
             <Link className="td-parent" href={`/hermes/tasks/${task.parent_task_id}`}>↑ sottotask di #{task.parent_task_id}</Link>
+          )}
+          {subs.length > 0 && (
+            <div className="td-actions">
+              <RunFlowButton taskId={task.id} />
+              <span className="td-actions-hint">
+                Uno step per chiamata: la sequenza puo durare quanto serve, nessuna richiesta resta appesa.
+              </span>
+            </div>
           )}
         </div>
 

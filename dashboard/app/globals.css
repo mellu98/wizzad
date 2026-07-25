@@ -6740,3 +6740,24 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 .t-link:hover { color: var(--accent); }
 .cr-id-link { text-decoration: none; }
 .cr-id-link:hover { color: var(--accent); text-decoration: underline; }
+
+/* ═══════════ ESEGUI IL FLUSSO ═══════════ */
+.rf { display: flex; flex-direction: column; gap: 8px; }
+.rf.compact { gap: 6px; }
+.rf-btn { align-self: flex-start; font-size: 13px; font-weight: 600; padding: 9px 18px;
+  border-radius: 10px; cursor: pointer; border: none; font-family: inherit;
+  background: var(--good); color: #06231a; }
+.rf-btn:hover { opacity: .9; }
+.rf-btn.on { background: #f5b74e; color: #241a05; }
+.rf-spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid var(--border);
+  border-top-color: var(--good); animation: tr-spin .8s linear infinite; }
+.rf-log { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
+.rf-line { display: flex; gap: 8px; font-size: 12px; align-items: baseline; }
+.rf-line.ok { color: var(--good); }
+.rf-line.ko { color: var(--bad); }
+.rf-line-t { color: var(--ink-secondary); }
+.rf-line-e { color: var(--bad); font-size: 11.5px; }
+.rf-msg { font-size: 12.5px; color: var(--ink-secondary); background: var(--surface-2);
+  border-left: 2px solid var(--accent); border-radius: 8px; padding: 8px 11px; }
+.td-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+.td-actions-hint { font-size: 12px; color: var(--ink-muted); }

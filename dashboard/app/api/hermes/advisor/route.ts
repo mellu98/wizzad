@@ -4,7 +4,7 @@ import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, type ToolDef } from "@/lib/agents";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 45;
+export const maxDuration = 300;
 const BRAND = "onyx";
 const IMPLEMENTED_GUARDRAILS = [
   "capability gate obbligatorio tramite task-queue-manager",

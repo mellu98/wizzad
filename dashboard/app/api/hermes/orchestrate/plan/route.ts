@@ -6,7 +6,7 @@ import { startRun, finishRun } from "@/lib/hermes-run";
 import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 const BRAND = "onyx";
 const ROUTE = "/api/hermes/orchestrate/plan";
 
