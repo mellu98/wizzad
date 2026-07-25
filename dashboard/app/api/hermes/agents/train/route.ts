@@ -5,7 +5,7 @@ import { callTool, callAgentWeb, modelForTier, snapshotAgentVersion, type ToolDe
 import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 90;
+export const maxDuration = 300;
 const BRAND = "onyx";
 const ROUTE = "/api/hermes/agents/train";
 

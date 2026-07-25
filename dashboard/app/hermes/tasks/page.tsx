@@ -72,7 +72,7 @@ export default async function HermesTasksPage() {
                           {t.agent && <span style={{ color: "var(--ink-muted)" }}>· {t.agent}</span>}
                           {t.skill && <span style={{ color: "var(--ink-muted)" }}>· {t.skill}</span>}
                         </div>
-                        <div style={{ fontSize: 13, fontWeight: 600, margin: "4px 0" }}>{t.title}</div>
+                        <div style={{ fontSize: 13, fontWeight: 600, margin: "4px 0" }}><a className="t-link" href={`/hermes/tasks/${t.id}`}>{t.title}</a></div>
                         {t.brief && <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>{t.brief}</div>}
                         <MoveButtons id={t.id} status={t.status} />
                       </div>

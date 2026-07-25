@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { runAgentOnTask } from "@/lib/agent-run";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 const BRAND = "onyx";
 
 // POST { parent_id } — esegue il PROSSIMO sottotask pronto, uno solo.

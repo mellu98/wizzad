@@ -5,7 +5,7 @@ import { callTool } from "@/lib/agents";
 import { findTool } from "@/lib/tools/registry";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 const BRAND = "onyx";
 
 // POST { category, tool } — compila il brief partendo dal brand attivo.

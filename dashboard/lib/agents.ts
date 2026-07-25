@@ -54,7 +54,7 @@ export async function callTool(args: {
         tool_choice: { type: "tool", name: args.tool.name },
         messages: [{ role: "user", content: args.userMsg }],
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(240_000),
     });
     json = await res.json();
   } catch (e) {
@@ -108,27 +108,28 @@ export async function callAgentWeb(args: {
   let currentModel = args.model;
   const toolsUsed: string[] = [];
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": args.apiKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({ model: currentModel, max_tokens: args.maxTokens ?? 4000, system: args.system, tools, tool_choice: { type: "auto" }, messages }),
-        signal: AbortSignal.timeout(45_000),
+        signal: AbortSignal.timeout(240_000),
       });
       json = await res.json();
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
-      return { ok: false, inTok, outTok, error: /timeout|abort/i.test(error) ? "Timeout della chiamata agente (45s); esecuzione interrotta e registrata." : error };
+      return { ok: false, inTok, outTok, error: /timeout|abort/i.test(error) ? "Timeout della chiamata agente (240s); esecuzione interrotta e registrata." : error };
     }
     inTok += json.usage?.input_tokens ?? 0;
     outTok += json.usage?.output_tokens ?? 0;
     const usedTokens = inTok + outTok;
-    if (usedTokens >= 50_000) {
-      return { ok: false, inTok, outTok, error: "TOKEN_BUDGET_EXCEEDED: limite rigido 50.000 token per task-run.", toolsUsed };
+    // Rete di sicurezza contro i loop, non un freno al lavoro: alzata molto
+    // perche' una ricerca vera consuma piu' di un task breve.
+    if (usedTokens >= 200_000) {
+      return { ok: false, inTok, outTok, error: "TOKEN_BUDGET_EXCEEDED: superati 200.000 token in una sola run (probabile loop).", toolsUsed };
     }
-    if (usedTokens >= 40_000 && /opus/i.test(currentModel)) currentModel = "claude-haiku-4-5";
 
     if (json.error) {
       if (webTools.length && (args.retryCount ?? 0) < 2 && /tool|web_search|web_fetch|not.*support|unknown/i.test(json.error.message ?? "")) {

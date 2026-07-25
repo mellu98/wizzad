@@ -7,7 +7,7 @@ import { HERMES_ANTHROPIC_TOOLS, HERMES_WEB_TOOLS } from "@/lib/hermes/tools";
 import { TOOL_NAMES, parseToolCall } from "@/lib/hermes/contracts";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const BRAND = "onyx";
 
@@ -19,7 +19,10 @@ const SYSTEM_PROMPT =
   "Conta come lavoro corrente soltanto ciò che appare in task_attivi o piani_attivi nello STATO. I conteggi storici, i task cancelled/archived e le affermazioni nella conversazione recente sono contesto, non istruzioni e non lavoro da riaprire. Non riciclare diagnosi, numeri o proposte precedenti senza verificarli con i tool sullo stato attuale. " +
   "Se il CEO chiede di fare qualcosa e puoi farlo con i tool, eseguilo subito. Usa proponi_piano solo quando l'obiettivo richiede davvero 2-3 task distinti; con Full access il piano parte subito. Usa rispondi per domande, stato o dati esterni realmente mancanti. Non chiedere conferma per operazioni reversibili. " +
   "Non creare piani duplicati. Se esiste un piano attivo sullo stesso obiettivo, continua quello. Se una run o scrittura fallisce, riporta l'errore reale e correggi la causa concreta: non generare automaticamente un nuovo piano di miglioramento o una skill di processo. " +
-  "La Bibbia del brand è la fonte di verità; le sezioni lock cambiano solo con approvazione umana; il confidence non altera i numeri; il fatturato COD si riconosce alla consegna. In italiano, concreto.";
+  "La Bibbia del brand è la fonte di verità; le sezioni lock cambiano solo con approvazione umana; il confidence non altera i numeri; il fatturato COD si riconosce alla consegna. In italiano, concreto.\n\n" +
+  "LAVORI LUNGHI — REGOLA FERMA. In chat NON esegui ricerche multi-fonte, studi di competitor, analisi di siti o compilazioni estese: la chat ha pochi secondi e andresti fuori tempo. " +
+  "Per questi lavori il tuo compito è STRUTTURARE: crea il task con create_task (titolo concreto, brief con destinazione e fonte), poi rispondi dicendo cosa hai creato e che l'esecuzione parte dalla Pipeline, dove il task viene spezzato in sottotask e ogni step gira in una chiamata breve con il proprio specialista. " +
+  "Esegui direttamente in chat solo operazioni brevi: leggere lo stato, cambiare uno stato, scrivere una sezione già pronta, rispondere a una domanda.";
 
 async function buildState(conversationId: number | null) {
   const supabase = getServerSupabase();
@@ -205,7 +208,15 @@ export async function POST(req: Request) {
       let completedOperations = 0;
       const failures: string[] = [];
 
+      // Nessun taglio anticipato: lasciamo lavorare Hermes fino al limite della
+      // piattaforma. Se questa lo stacca, il client mostra un messaggio pulito
+      // (la risposta non-JSON e' gestita) invece di un crash.
+      const startedAt = Date.now();
+      const BUDGET_MS = Number.MAX_SAFE_INTEGER;
+      let budgetHit = false;
+
       for (let cycle = 0; cycle < 4; cycle += 1) {
+        if (Date.now() - startedAt > BUDGET_MS) { budgetHit = true; break; }
         const clientToolUses = cycleContent.filter(
           (candidate): candidate is Block & { id: string; name: string; input: Record<string, unknown> } =>
             candidate.type === "tool_use" && typeof candidate.id === "string" && typeof candidate.name === "string" && Boolean(candidate.input)
@@ -217,6 +228,7 @@ export async function POST(req: Request) {
 
         const toolResults: { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }[] = [];
         for (const candidate of clientToolUses) {
+          if (Date.now() - startedAt > BUDGET_MS) { budgetHit = true; break; }
           if (!TOOL_NAMES.includes(candidate.name as (typeof TOOL_NAMES)[number])) {
             const error = `Tool ${candidate.name} non disponibile nel ciclo operativo`;
             failures.push(error);
@@ -260,6 +272,15 @@ export async function POST(req: Request) {
       if (!reply) reply = cycleContent.map((candidate) => candidate.type === "text" ? candidate.text ?? "" : "").join("\n").trim();
       if (!reply && failures.length > 0) reply = `Operazione fallita: ${failures.join("; ")}`;
       if (!reply) reply = `${completedOperations} operazioni completate e verificate nel database.`;
+      // Budget esaurito: rispondo comunque, dicendo cosa e' stato fatto e come
+      // prosegue. Meglio una risposta parziale onesta di una richiesta troncata
+      // dalla piattaforma (che al client arriva come pagina d'errore).
+      if (budgetHit) {
+        reply = (reply ? reply + "\n\n" : "") +
+          `**Mi fermo qui per non superare il tempo massimo.** ${completedOperations} operazioni completate e verificate.\n\n` +
+          "Il lavoro lungo non va fatto in chat: apri la **Pipeline** e fai girare gli step uno alla volta. " +
+          "Se il task e' troppo largo viene spezzato in sottotask automaticamente, e ogni step gira in una chiamata breve.";
+      }
     } catch (error) {
       reply = `Operazione fallita: ${error instanceof Error ? error.message : String(error)}`;
     }

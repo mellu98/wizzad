@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { decomposeTask } from "@/lib/agent-decompose";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 const BRAND = "onyx";
 
 // POST { task_id } — spezza un task in sottotask piccoli e li assegna.

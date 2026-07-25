@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { designAgent } from "@/lib/agent-orchestrate";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 90;
+export const maxDuration = 300;
 
 // POST { need, area?, name?, auto_enable? }
 export async function POST(req: Request) {

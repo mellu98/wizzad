@@ -92,8 +92,8 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
   const wantsMetrics = spec.category === "numeri";
   const tools: unknown[] = [];
   if (spec.useWeb) {
-    tools.push({ type: "web_search_20260209", name: "web_search", max_uses: 2 });
-    tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: 2 });
+    tools.push({ type: "web_search_20260209", name: "web_search", max_uses: 5 });
+    tools.push({ type: "web_fetch_20260209", name: "web_fetch", max_uses: 5 });
   }
   if (wantsMetrics) tools.push(METRICHE_TOOL);
 
@@ -109,7 +109,7 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
   let text = "";
 
   // Loop agentico: massimo 4 giri (web/metriche → risposta finale).
-  for (let i = 0; i < 3; i += 1) {
+  for (let i = 0; i < 5; i += 1) {
     let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     try {
       const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -122,7 +122,7 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
           ...(tools.length ? { tools } : {}),
           messages,
         }),
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(240_000),
       });
       json = await res.json();
     } catch (e) {
