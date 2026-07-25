@@ -119,6 +119,49 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
   }, []);
 
   const [runningFlow, setRunningFlow] = useState<number | null>(null);
+  const [busyNode, setBusyNode] = useState<string | null>(null);
+
+  async function post(url: string, body: unknown) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const raw = await r.text();
+    try { return JSON.parse(raw); } catch { return { ok: false, error: "Risposta non valida dal server." }; }
+  }
+
+  // Nuovo task direttamente dalla lavagna.
+  async function newTask() {
+    const title = prompt("Titolo del task (Hermes lo spezza da solo se e troppo largo):");
+    if (!title?.trim()) return;
+    setBusyNode("new");
+    const j = await post("/api/hermes/task", { action: "create", title });
+    setBusyNode(null);
+    if (j.ok) location.reload(); else alert(j.error ?? "Creazione fallita");
+  }
+
+  // Spezza il task in sottotask senza uscire dalla lavagna.
+  async function splitTask(tid: number) {
+    setBusyNode("split:" + tid);
+    const j = await post("/api/hermes/tasks/decompose", { task_id: tid });
+    setBusyNode(null);
+    if (j.ok && j.needed) location.reload();
+    else alert(j.ok ? (j.reason || "Il task e gia abbastanza piccolo: eseguilo direttamente.") : (j.error ?? "Decomposizione fallita"));
+  }
+
+  // Esegue UN solo step (o un task singolo).
+  async function runOne(tid: number) {
+    setBusyNode("run:" + tid);
+    const j = await post("/api/hermes/agents/run", { task_id: tid });
+    setBusyNode(null);
+    if (!j.ok) alert(j.error ?? "Esecuzione fallita");
+    location.reload();
+  }
+
+  // Accende/spegne un agente.
+  async function toggleAgent(aid: string, enabled: boolean) {
+    setBusyNode("ag:" + aid);
+    await post("/api/hermes/agents/update", { id: aid, action: "toggle", enabled: !enabled });
+    setBusyNode(null);
+    location.reload();
+  }
 
   // Esegue il flusso: uno step per chiamata, finche' non finisce.
   async function runFlow(tid: number) {
@@ -168,6 +211,19 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
     // pan cattura il puntatore (setPointerCapture) e il click sui suoi bottoni
     // non viene mai emesso ("mostra tutto" risultava non cliccabile).
     if ((e.target as Element).closest("[data-ui]")) return;
+    // spezza in sottotask
+    const split = (e.target as Element).closest("[data-split]");
+    if (split) { splitTask(Number(split.getAttribute("data-split"))); return; }
+    // esegui un singolo step
+    const one = (e.target as Element).closest("[data-runone]");
+    if (one) { runOne(Number(one.getAttribute("data-runone"))); return; }
+    // accendi/spegni agente
+    const pow = (e.target as Element).closest("[data-power]");
+    if (pow) {
+      const [aid, en] = (pow.getAttribute("data-power") ?? "").split(":");
+      if (aid) toggleAgent(aid, en === "1");
+      return;
+    }
     // esegui il flusso
     const play = (e.target as Element).closest("[data-run]");
     if (play) { runFlow(Number(play.getAttribute("data-run"))); return; }
@@ -340,6 +396,18 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
                 {n.kind === "agent" && (() => {
                   const aid = n.id.slice(3);
                   const ag = agents.find((a) => a.id === aid);
+                  return (
+                    <g data-power={`${aid}:${ag?.active ? 1 : 0}`} transform={`translate(10, ${h - 16})`} style={{ cursor: "pointer" }}>
+                      <rect width={26} height={12} rx={6} fill={ag?.active ? "rgba(53,208,127,.22)" : "rgba(255,255,255,.06)"}
+                        stroke={ag?.active ? "var(--good, #35d07f)" : "rgba(255,255,255,.16)"} strokeWidth={1} />
+                      <circle cx={ag?.active ? 19 : 7} cy={6} r={4}
+                        fill={ag?.active ? "var(--good, #35d07f)" : "var(--ink-muted, #7d8590)"} style={{ pointerEvents: "none" }} />
+                    </g>
+                  );
+                })()}
+                {n.kind === "agent" && (() => {
+                  const aid = n.id.slice(3);
+                  const ag = agents.find((a) => a.id === aid);
                   if (!ag?.isManager) return null;
                   const open = openMgr === aid;
                   return (
@@ -368,6 +436,19 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
                   fill="var(--ink-muted, #7d8590)" fontSize={10.5}>
                   {n.sub.length > 36 ? n.sub.slice(0, 35) + "…" : n.sub}
                 </text>
+                {n.kind === "sub" && (() => {
+                  const sid = Number(n.id.slice(4));
+                  return (
+                    <g data-runone={sid} transform={`translate(${n.w - 28}, ${h / 2 - 10})`} style={{ cursor: "pointer" }}>
+                      <circle cx={10} cy={10} r={10} fill="var(--bg, #07090d)"
+                        stroke="var(--good, #35d07f)" strokeWidth={1.1} />
+                      <text x={10} y={14} textAnchor="middle" fontSize={9} fill="var(--good, #35d07f)"
+                        style={{ pointerEvents: "none" }}>
+                        {busyNode === "run:" + sid ? "•" : "▶"}
+                      </text>
+                    </g>
+                  );
+                })()}
                 {n.kind === "task" && (() => {
                   const tid = Number(n.id.slice(5));
                   const open = selected === tid;
@@ -380,6 +461,15 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
                         <text x={11} y={16} textAnchor="middle" fontSize={17} fontWeight={700}
                           fill={open ? "#07090d" : "var(--good, #35d07f)"} style={{ pointerEvents: "none" }}>
                           {open ? "×" : "+"}
+                        </text>
+                      </g>
+                      {/* spezza in sottotask */}
+                      <g data-split={tid} transform={`translate(${n.w - 58}, 6)`} style={{ cursor: "pointer" }}>
+                        <circle cx={11} cy={11} r={11} fill="var(--bg, #07090d)"
+                          stroke="var(--accent, #7c6cf0)" strokeWidth={1.2} opacity={0.9} />
+                        <text x={11} y={15.5} textAnchor="middle" fontSize={11} fill="var(--accent, #7c6cf0)"
+                          style={{ pointerEvents: "none" }}>
+                          {busyNode === "split:" + tid ? "•" : "⑂"}
                         </text>
                       </g>
                       {/* cestino: ferma il task */}
@@ -569,6 +659,16 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
           </div>
         );
       })()}
+
+      {/* barra di lavoro: si crea e si opera senza uscire dalla lavagna */}
+      <div className="pg-tools" data-ui>
+        <button className="pg-tool primary" onClick={newTask} disabled={busyNode === "new"}>
+          {busyNode === "new" ? "Creo…" : "+ Nuovo task"}
+        </button>
+        <span className="pg-tools-hint">
+          ⑂ spezza · ▶ esegui · ❚❚ pausa · ✕ elimina · + dettagli
+        </span>
+      </div>
 
       {/* controlli flottanti (a sinistra: il dock Hermes sta in basso a destra) */}
       <div style={{ position: "absolute", left: 18, bottom: 18, display: "flex", gap: 8, zIndex: 2 }}>

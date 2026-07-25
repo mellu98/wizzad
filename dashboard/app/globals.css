@@ -6761,3 +6761,14 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
   border-left: 2px solid var(--accent); border-radius: 8px; padding: 8px 11px; }
 .td-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
 .td-actions-hint { font-size: 12px; color: var(--ink-muted); }
+/* barra di lavoro della lavagna */
+.pg-tools { position: absolute; left: 18px; top: 62px; z-index: 3; display: flex; align-items: center; gap: 12px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent); border: 1px solid var(--border);
+  border-radius: 12px; padding: 8px 12px; backdrop-filter: blur(10px); }
+.pg-tool { font-size: 12.5px; font-weight: 600; padding: 7px 14px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); font-family: inherit; }
+.pg-tool.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.pg-tool:hover:not(:disabled) { opacity: .9; }
+.pg-tool:disabled { opacity: .5; cursor: not-allowed; }
+.pg-tools-hint { font-size: 11px; color: var(--ink-muted); white-space: nowrap; }
+@media (max-width: 900px) { .pg-tools-hint { display: none; } }

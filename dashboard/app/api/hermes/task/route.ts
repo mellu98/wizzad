@@ -7,13 +7,30 @@ const STATUSES = ["todo", "in_progress", "review", "done", "blocked"];
 
 // POST { id, action: "move", status } | { id, action: "feedback", rating, note }
 export async function POST(req: Request) {
-  let body: { id?: number; action?: string; status?: string; rating?: string; note?: string };
+  let body: { id?: number; action?: string; status?: string; rating?: string; note?: string; title?: string; brief?: string; area?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 });
   }
   const supabase = getServerSupabase();
+
+  // Creazione dalla lavagna: serve solo il titolo, il resto ha default sensati.
+  if (body.action === "create") {
+    const title = (body.title ?? "").trim();
+    if (!title) return NextResponse.json({ ok: false, error: "Titolo mancante" }, { status: 400 });
+    const { data, error } = await supabase.from("hermes_tasks").insert({
+      brand: BRAND,
+      title: title.slice(0, 200),
+      brief: body.brief?.trim() || null,
+      area: body.area ?? "planning",
+      status: "todo",
+      priority: 5,
+    }).select("id, title").single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, task: data });
+  }
+
   if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
 
   if (body.action === "move") {
