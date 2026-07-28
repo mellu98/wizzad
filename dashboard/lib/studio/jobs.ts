@@ -36,7 +36,7 @@ export type AvvioJob =
 async function avvia(
   kind: "image" | "video",
   input: Record<string, unknown>,
-  ctx: { projectId?: number | null; sceneId?: number | null },
+  ctx: { projectId?: number | null; sceneId?: number | null; avatarId?: number | null },
   lancia: () => Promise<{ ok: true; externalId: string; model: string } | { ok: false; error: string }>
 ): Promise<AvvioJob> {
   const supabase = getServerSupabase();
@@ -57,6 +57,7 @@ async function avvia(
     brand: BRAND,
     project_id: ctx.projectId ?? null,
     scene_id: ctx.sceneId ?? null,
+    avatar_id: ctx.avatarId ?? null,
     provider: "kie",
     kind,
     model: task.model,
@@ -80,12 +81,12 @@ async function avvia(
 
 export async function avviaImmagine(opts: {
   prompt: string; aspectRatio?: string; riferimenti?: string[];
-  projectId?: number | null; sceneId?: number | null; slot?: "start" | "end";
+  projectId?: number | null; sceneId?: number | null; avatarId?: number | null; slot?: "start" | "end";
 }): Promise<AvvioJob> {
   return avvia(
     "image",
     { prompt: opts.prompt, aspect_ratio: opts.aspectRatio, riferimenti: opts.riferimenti ?? [], slot: opts.slot ?? "start" },
-    { projectId: opts.projectId, sceneId: opts.sceneId },
+    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId },
     () => generaImmagine({ prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti })
   );
 }
@@ -113,12 +114,12 @@ export async function avviaVideo(opts: {
 export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: number; completati: number; falliti: number }> {
   const supabase = getServerSupabase();
   const { data } = await supabase.from("studio_jobs")
-    .select("id, external_id, kind, scene_id, project_id, spend_id, input, status")
+    .select("id, external_id, kind, scene_id, project_id, avatar_id, spend_id, input, status")
     .eq("brand", BRAND).in("status", ["queued", "running"])
     .not("external_id", "is", null)
     .order("created_at", { ascending: true }).limit(limite);
 
-  const jobs = (data as (JobRow & { input: Record<string, unknown> })[] | null) ?? [];
+  const jobs = (data as (JobRow & { input: Record<string, unknown>; avatar_id: number | null })[] | null) ?? [];
   let completati = 0, falliti = 0, aggiornati = 0;
 
   for (const job of jobs) {
@@ -150,6 +151,14 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
       status: "done", progress: 100, output: { urls },
       cost_actual: st.costo ?? null, finished_at: new Date().toISOString(),
     }).eq("id", job.id);
+
+    // Ritratto di avatar: il risultato diventa un riferimento bloccato, che è
+    // esattamente il motivo per cui l'abbiamo generato.
+    if (urls[0] && job.avatar_id) {
+      const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", job.avatar_id).maybeSingle();
+      const refs = [...(((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? []), urls[0]].slice(0, 6);
+      await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() }).eq("id", job.avatar_id);
+    }
 
     // L'asset entra in libreria con prompt e modello: senza, una cosa venuta
     // bene non si può rifare.

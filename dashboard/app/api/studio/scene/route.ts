@@ -8,13 +8,22 @@ const BRAND = "onyx";
 // elimina. Le generazioni passano da /api/studio/genera.
 export async function POST(req: Request) {
   let body: {
-    azione?: "salva" | "aggiungi" | "duplica" | "elimina";
+    azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript";
     scena_id?: number; progetto_id?: number;
     speech?: string; prompt?: string; beat?: string; durata?: number;
-    start_image_url?: string;
+    start_image_url?: string; transcript?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
+
+  if (body.azione === "salva_transcript") {
+    if (!body.progetto_id) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
+    const { error } = await supabase.from("studio_projects")
+      .update({ reference_transcript: body.transcript ?? "", updated_at: new Date().toISOString() })
+      .eq("id", body.progetto_id).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
 
   if (body.azione === "salva") {
     if (!body.scena_id) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });

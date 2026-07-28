@@ -4,6 +4,8 @@ import Sidebar from "@/components/Sidebar";
 import StudioBoard from "@/components/StudioBoard";
 import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig } from "@/lib/studio/providers";
+import { elevenConfig } from "@/lib/studio/elevenlabs";
+import { stileById } from "@/lib/studio/styles";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
@@ -11,6 +13,7 @@ const BRAND = "onyx";
 type Progetto = {
   id: number; name: string; angle: string | null; brief: string | null;
   aspect_ratio: string; avatar_id: number | null; voice_id: string | null; status: string;
+  style: string | null; reference_video_url: string | null; reference_transcript: string | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -19,12 +22,13 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   if (!pid) notFound();
 
   const supabase = getServerSupabase();
-  const [pRes, sRes, aRes, bRes, cfg] = await Promise.all([
+  const [pRes, sRes, aRes, bRes, cfg, eleven] = await Promise.all([
     supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
-    supabase.from("studio_assets").select("id, kind, url, prompt, created_at, scene_id").eq("project_id", pid).order("id", { ascending: false }).limit(60),
+    supabase.from("studio_assets").select("id, kind, url, prompt, created_at, scene_id, meta").eq("project_id", pid).order("id", { ascending: false }).limit(60),
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
     kieConfig(),
+    elevenConfig(),
   ]);
   const progetto = pRes.data as Progetto | null;
   if (!progetto) notFound();
@@ -38,6 +42,25 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     avatarPronto = (a?.reference_urls?.length ?? 0) > 0;
   }
 
+  const stile = stileById(progetto.style);
+  const budget = bRes.data as { daily_cap: number; residuo: number; speso: number } | null;
+  const sceneRows = (sRes.data as { prompt: string | null }[] | null) ?? [];
+  const conRegia = sceneRows.filter((x) => (x.prompt ?? "").trim()).length;
+
+  // Cosa manca per partire, calcolato sui fatti: ogni voce porta dove si sistema.
+  const checklist = [
+    { label: "KIE collegato", ok: !!cfg, href: "/integrazioni/kie", nota: cfg ? "" : "Serve la API key per generare immagini e clip" },
+    { label: "Budget AI", ok: Number(budget?.daily_cap ?? 0) > 0, href: "/studio", nota: "Tetto a zero = generazioni ferme" },
+    {
+      label: stile.serveAvatar ? "Avatar con foto" : "Avatar (facoltativo per questo stile)",
+      ok: stile.serveAvatar ? avatarPronto : true,
+      href: "/studio", nota: "Le foto di riferimento tengono lo stesso volto in tutte le clip",
+    },
+    { label: "Voce", ok: !!(progetto.voice_id || eleven?.voiceDefault), nota: "Scegli la voce dal selettore qui sopra" },
+    { label: "Riferimento caricato", ok: !!progetto.reference_video_url, nota: "Facoltativo ma consigliato: tab Riferimento" },
+    { label: `Regia scritta (${conRegia}/${sceneRows.length})`, ok: sceneRows.length > 0 && conRegia === sceneRows.length, nota: "Ogni scena deve avere il suo prompt" },
+  ];
+
   return (
     <div className="shell">
       <Sidebar active="Studio" />
@@ -50,6 +73,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           </div>
           <div className="sb-meta">
             {progetto.angle && <span className="sb-meta-angle">{progetto.angle}</span>}
+            <span className="sb-meta-chip">{stile.icon} {stile.nome}</span>
             <span className="sb-meta-chip">{progetto.aspect_ratio}</span>
             {avatarNome && <span className="sb-meta-chip">👤 {avatarNome}{!avatarPronto && " ⚠"}</span>}
           </div>
@@ -65,6 +89,10 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           stimaImmagine={cfg?.stimaImage ?? 0.05}
           stimaVideo={cfg?.stimaVideo ?? 0.5}
           avatarPronto={avatarPronto}
+          videoRiferimento={progetto.reference_video_url}
+          transcript={progetto.reference_transcript}
+          stileNome={`${stile.icon} ${stile.nome}`}
+          checklist={checklist}
         />
       </main>
     </div>

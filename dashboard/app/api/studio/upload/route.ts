@@ -1,0 +1,85 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { trascrivi } from "@/lib/studio/elevenlabs";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+const BRAND = "onyx";
+
+// Upload verso lo Studio SENZA passare dal server: il browser chiede un URL
+// firmato e carica dritto su Supabase Storage. Le funzioni serverless hanno
+// limiti di body di pochi MB, e un'ad di riferimento li supera sempre.
+//
+// Poi "registra": il file diventa un riferimento del progetto (con
+// trascrizione Scribe automatica), un frame marcato, o una foto di avatar.
+export async function POST(req: Request) {
+  let body: {
+    azione?: "firma" | "registra_video" | "registra_frame" | "registra_avatar" | "trascrivi";
+    nome?: string; content_type?: string;
+    progetto_id?: number; avatar_id?: number; path?: string; t?: number;
+  };
+  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  const supabase = getServerSupabase();
+
+  if (body.azione === "firma") {
+    const est = (body.nome ?? "file").split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+    const path = `upload/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${est}`;
+    const { data, error } = await supabase.storage.from("studio").createSignedUploadUrl(path);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, url: data.signedUrl, path });
+  }
+
+  const publicUrl = (path: string) => supabase.storage.from("studio").getPublicUrl(path).data.publicUrl;
+
+  if (body.azione === "registra_video") {
+    if (!body.progetto_id || !body.path) return NextResponse.json({ ok: false, error: "progetto_id e path obbligatori" }, { status: 400 });
+    const url = publicUrl(body.path);
+    const up = await supabase.from("studio_projects")
+      .update({ reference_video_url: url, updated_at: new Date().toISOString() })
+      .eq("id", body.progetto_id).eq("brand", BRAND);
+    if (up.error) return NextResponse.json({ ok: false, error: up.error.message }, { status: 500 });
+
+    // Trascrizione subito, con l'esito vero: se Scribe non risponde il video
+    // resta e il transcript si può incollare a mano o riprovare.
+    const tr = await trascrivi(url);
+    if (tr.ok && tr.testo) {
+      await supabase.from("studio_projects").update({ reference_transcript: tr.testo }).eq("id", body.progetto_id);
+    }
+    return NextResponse.json({ ok: true, url, trascritto: tr.ok, transcript: tr.testo ?? null, errore_trascrizione: tr.ok ? null : tr.error });
+  }
+
+  if (body.azione === "trascrivi") {
+    if (!body.progetto_id) return NextResponse.json({ ok: false, error: "progetto_id obbligatorio" }, { status: 400 });
+    const pr = await supabase.from("studio_projects").select("reference_video_url").eq("id", body.progetto_id).eq("brand", BRAND).maybeSingle();
+    const url = (pr.data as { reference_video_url: string | null } | null)?.reference_video_url;
+    if (!url) return NextResponse.json({ ok: false, error: "Nessun video di riferimento caricato" }, { status: 400 });
+    const tr = await trascrivi(url);
+    if (!tr.ok) return NextResponse.json({ ok: false, error: tr.error }, { status: 400 });
+    await supabase.from("studio_projects").update({ reference_transcript: tr.testo ?? "" }).eq("id", body.progetto_id);
+    return NextResponse.json({ ok: true, transcript: tr.testo });
+  }
+
+  if (body.azione === "registra_frame") {
+    if (!body.progetto_id || !body.path) return NextResponse.json({ ok: false, error: "progetto_id e path obbligatori" }, { status: 400 });
+    const url = publicUrl(body.path);
+    const { data, error } = await supabase.from("studio_assets").insert({
+      brand: BRAND, project_id: body.progetto_id, kind: "frame", url,
+      source: "reference", prompt: null, meta: { t: body.t ?? null },
+    }).select("id").single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, id: (data as { id: number }).id, url });
+  }
+
+  if (body.azione === "registra_avatar") {
+    if (!body.avatar_id || !body.path) return NextResponse.json({ ok: false, error: "avatar_id e path obbligatori" }, { status: 400 });
+    const url = publicUrl(body.path);
+    const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", body.avatar_id).eq("brand", BRAND).maybeSingle();
+    if (!av.data) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
+    const refs = [...(((av.data as { reference_urls: string[] }).reference_urls) ?? []), url].slice(0, 6);
+    const up = await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() }).eq("id", body.avatar_id);
+    if (up.error) return NextResponse.json({ ok: false, error: up.error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, url, riferimenti: refs.length });
+  }
+
+  return NextResponse.json({ ok: false, error: "azione non valida" }, { status: 400 });
+}

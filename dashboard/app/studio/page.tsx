@@ -5,6 +5,8 @@ import CopyBlock from "@/components/CopyBlock";
 import BudgetAI from "@/components/BudgetAI";
 import McpKeys from "@/components/McpKeys";
 import StudioNewProject from "@/components/StudioNewProject";
+import AvatarManager from "@/components/AvatarManager";
+import { stileById } from "@/lib/studio/styles";
 import { getServerSupabase } from "@/lib/supabase";
 import { statoProvider } from "@/lib/studio/providers";
 
@@ -14,7 +16,7 @@ const BRAND = "onyx";
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
 type Budget = { daily_cap: number; autonomous: boolean; prenotato: number; speso: number; residuo: number; operazioni_oggi: number };
-type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string };
+type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null };
 type Avatar = { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null };
 type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
 type Key = { id: number; name: string; scopes: string[]; last_used_at: string | null; uses: number; revoked: boolean };
@@ -28,7 +30,7 @@ export default async function StudioPage() {
   const supabase = getServerSupabase();
   const [budRes, progRes, avRes, jobRes, keyRes, prov] = await Promise.all([
     supabase.from("v_ai_budget_today").select("*").eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_projects").select("id, name, angle, status, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(12),
+    supabase.from("studio_projects").select("id, name, angle, status, created_at, style").eq("brand", BRAND).order("id", { ascending: false }).limit(12),
     supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("brand", BRAND).order("id"),
     supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
     supabase.from("mcp_keys").select("id, name, scopes, last_used_at, uses, revoked").eq("brand", BRAND).order("id", { ascending: false }),
@@ -96,102 +98,88 @@ export default async function StudioPage() {
           </div>
         </section>
 
-        <section style={{ marginTop: 18 }} className="tk-cols">
+        <section style={{ marginTop: 18 }}>
           <div className="panel">
-            <div className="panel-head"><h3>Il rubinetto del lavoro AI</h3></div>
-            <p className="sim-note">
-              È un tetto <b>giornaliero in euro, separato dalla spesa pubblicitaria</b>. Meta compra clic,
-              questo compra lavoro. Il sistema <b>prenota prima di spendere</b>: se un video costa più di
-              quello che resta, non parte — e un job fallito rilascia la prenotazione invece di bruciare il tetto.
-            </p>
-            <BudgetAI
-              cap={b.daily_cap} autonomous={b.autonomous}
-              prenotato={b.prenotato} speso={b.speso} residuo={b.residuo}
-              operazioni={b.operazioni_oggi}
-            />
-          </div>
-
-          <div className="panel">
-            <div className="panel-head"><h3>Il tuo Claude entra da qui</h3></div>
-            <p className="sim-note">
-              Genera una chiave, incollala nella configurazione di Claude Desktop e il tuo Claude vede i
-              numeri veri, la Bibbia e lo Studio. <b>Il ragionamento lo paga il tuo abbonamento</b>, non il
-              budget API di Jarvis: qui dentro passano solo dati e comandi.
-            </p>
-            <McpKeys chiavi={chiavi} base={base} />
+            <div className="panel-head">
+              <h3>Le tue ads</h3>
+              <StudioNewProject avatars={avatars.map((a) => ({ id: a.id, name: a.name }))} />
+            </div>
+            {progetti.length === 0 ? (
+              <p className="tk-muted">
+                Nessuna ad in lavorazione. Premi <b>＋ Nuova ad</b>: scegli il formato (UGC, Skeleton,
+                Claymation, Podcast…), l&apos;angolo, l&apos;avatar — e il progetto parte già con i 7 beat.
+              </p>
+            ) : (
+              <div className="st-grid">
+                {progetti.map((p) => {
+                  const st = stileById(p.style);
+                  return (
+                    <Link key={p.id} className="st-card" href={`/studio/${p.id}`}>
+                      <div className="st-card-top">
+                        <span className="st-card-ic">{st.icon}</span>
+                        <span className={`st-card-status st-${p.status}`}>{p.status}</span>
+                      </div>
+                      <b>{p.name}</b>
+                      <em>{p.angle ?? st.nome}</em>
+                      <span className="st-card-stile">{st.nome}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </section>
 
         <section style={{ marginTop: 18 }}>
           <div className="panel">
-            <div className="panel-head"><h3>Configurazione per Claude Desktop</h3></div>
+            <div className="panel-head"><h3>Avatar — i personaggi ricorrenti</h3></div>
             <p className="sim-note">
-              File <code>claude_desktop_config.json</code> (Impostazioni → Sviluppatore → Modifica config).
-              Sostituisci <code>IL_TUO_TOKEN</code> con la chiave generata qui sopra e riavvia Claude.
-              In alternativa, come connettore remoto usa direttamente{" "}
-              <code>{base}/api/mcp/&lt;token&gt;</code>: il token nell&apos;URL vale quanto quello
-              nell&apos;header, quindi trattalo come una password.
+              L&apos;avatar non è una descrizione nel prompt: è un personaggio con <b>foto di riferimento
+              bloccate</b>, allegate a ogni generazione. Genera il ritratto con l&apos;AI (ogni ritratto in
+              più parte dai precedenti: stessa persona, altra situazione) o carica foto tue.
             </p>
-            <CopyBlock code={config} />
+            <AvatarManager avatars={avatars} />
           </div>
         </section>
 
-        <section style={{ marginTop: 18 }} className="tk-cols">
-          <div className="panel">
-            <div className="panel-head"><h3>Avatar</h3></div>
-            <p className="sim-note">
-              L&apos;avatar non è una descrizione nel prompt: è un record con <b>immagini di riferimento
-              bloccate</b>, allegate a ogni generazione. È l&apos;unico modo per avere lo stesso volto in
-              tutte le clip — il motivo per cui le ads AI di solito si riconoscono è che questo passaggio manca.
-            </p>
-            {avatars.length === 0 ? (
-              <p className="tk-muted">Nessun avatar. Il tuo Claude può crearne uno con <code>studio_avatar_crea</code>.</p>
-            ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Nome</th><th>Riferimenti</th><th>Voce</th></tr></thead>
-                  <tbody>
-                    {avatars.map((a) => (
-                      <tr key={a.id}>
-                        <td>#{a.id} {a.name}</td>
-                        <td>{a.reference_urls?.length ?? 0}{(a.reference_urls?.length ?? 0) === 0 && <span className="tk-bad"> ⚠</span>}</td>
-                        <td>{a.voice_id ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <div className="panel">
-            <div className="panel-head">
-              <h3>Progetti</h3>
-              <StudioNewProject avatars={avatars.map((a) => ({ id: a.id, name: a.name }))} />
-            </div>
-            {progetti.length === 0 ? (
-              <p className="tk-muted">
-                Nessun progetto. Creane uno qui sopra, oppure da Claude Desktop con{" "}
-                <code>studio_progetto_crea</code>.
+        <details className="st-settings">
+          <summary>Impostazioni: budget AI, accesso MCP, configurazione Claude Desktop</summary>
+          <section style={{ marginTop: 14 }} className="tk-cols">
+            <div className="panel">
+              <div className="panel-head"><h3>Il rubinetto del lavoro AI</h3></div>
+              <p className="sim-note">
+                Tetto <b>giornaliero in euro, separato dalla spesa pubblicitaria</b>. Il sistema
+                <b> prenota prima di spendere</b>: senza capienza il job non parte, e un fallimento
+                rilascia la prenotazione.
               </p>
-            ) : (
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Progetto</th><th>Angolo</th><th>Stato</th></tr></thead>
-                  <tbody>
-                    {progetti.map((p) => (
-                      <tr key={p.id}>
-                        <td><Link className="day-link" href={`/studio/${p.id}`}>#{p.id} {p.name}</Link></td>
-                        <td className="tk-url">{p.angle ?? "—"}</td>
-                        <td>{p.status}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </section>
+              <BudgetAI
+                cap={b.daily_cap} autonomous={b.autonomous}
+                prenotato={b.prenotato} speso={b.speso} residuo={b.residuo}
+                operazioni={b.operazioni_oggi}
+              />
+            </div>
+            <div className="panel">
+              <div className="panel-head"><h3>Il tuo Claude entra da qui</h3></div>
+              <p className="sim-note">
+                Genera una chiave e incollala in Claude Desktop: vede numeri veri, Bibbia e Studio.
+                <b> Il ragionamento lo paga il tuo abbonamento</b>, non il budget API di Jarvis.
+              </p>
+              <McpKeys chiavi={chiavi} base={base} />
+            </div>
+          </section>
+          <section style={{ marginTop: 14 }}>
+            <div className="panel">
+              <div className="panel-head"><h3>Configurazione per Claude Desktop</h3></div>
+              <p className="sim-note">
+                File <code>claude_desktop_config.json</code> (Impostazioni → Sviluppatore). Sostituisci{" "}
+                <code>IL_TUO_TOKEN</code> e riavvia Claude. In alternativa usa{" "}
+                <code>{base}/api/mcp/&lt;token&gt;</code> come connettore remoto: il token nell&apos;URL
+                vale quanto una password.
+              </p>
+              <CopyBlock code={config} />
+            </div>
+          </section>
+        </details>
 
         <section style={{ marginTop: 18, marginBottom: 24 }}>
           <div className="panel">

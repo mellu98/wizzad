@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import StudioReference from "@/components/StudioReference";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
 // speech, regia e i tre bottoni di generazione — immagine, clip, voce — col
@@ -20,19 +21,24 @@ type Scena = {
 type Asset = { id: number; kind: string; url: string; prompt: string | null; created_at: string; scene_id: number | null };
 type Voce = { voice_id: string; name: string; category: string | null };
 type Budget = { daily_cap: number; residuo: number; speso: number } | null;
+type Check = { label: string; ok: boolean; href?: string; nota?: string };
 
 const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
-  stimaImmagine, stimaVideo, avatarPronto,
+  stimaImmagine, stimaVideo, avatarPronto, videoRiferimento, transcript, stileNome, checklist,
 }: {
   progettoId: number; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number; avatarPronto: boolean;
+  videoRiferimento: string | null; transcript: string | null;
+  stileNome: string; checklist: Check[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"storyboard" | "immagini" | "video">("storyboard");
+  const [tab, setTab] = useState<"storyboard" | "riferimento" | "immagini" | "video">(
+    sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
+  );
   const [scene, setScene] = useState<Scena[]>(sceneIniziali);
   const [budget, setBudget] = useState<Budget>(budgetIniziale);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
@@ -169,7 +175,8 @@ export default function StudioBoard({
     } finally { setBusy((b) => ({ ...b, tutto: false })); }
   }
 
-  const immagini = assets.filter((a) => a.kind === "image" || a.kind === "frame");
+  const immagini = assets.filter((a) => a.kind === "image");
+  const frames = assets.filter((a) => a.kind === "frame");
   const video = assets.filter((a) => a.kind === "video");
   const generando = scene.some((s) => s.status === "generating");
 
@@ -177,7 +184,12 @@ export default function StudioBoard({
     <div className="sb">
       <div className="sb-bar">
         <div className="sb-tabs">
-          {([["storyboard", "Storyboard"], ["immagini", `Immagini · ${immagini.length}`], ["video", `Video · ${video.length}`]] as const).map(([k, l]) => (
+          {([
+            ["storyboard", "Storyboard"],
+            ["riferimento", `Riferimento${frames.length ? ` · ${frames.length}` : ""}`],
+            ["immagini", `Immagini · ${immagini.length}`],
+            ["video", `Video · ${video.length}`],
+          ] as const).map(([k, l]) => (
             <button key={k} className={`sb-tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)} type="button">{l}</button>
           ))}
         </div>
@@ -192,13 +204,17 @@ export default function StudioBoard({
         </div>
       </div>
 
-      {budget && (
-        <div className="sb-budget">
-          Budget AI oggi: <b>{eur(Number(budget.residuo))}</b> su {eur(Number(budget.daily_cap))}
-          {Number(budget.daily_cap) <= 0 && <span className="tk-bad"> — tetto a zero: le generazioni KIE non partono (la voce ElevenLabs sì)</span>}
-          {!avatarPronto && <span className="tk-warn"> · nessun avatar con riferimenti sul progetto: la coerenza del volto non è garantita</span>}
-        </div>
-      )}
+      <div className="sb-check">
+        <span className="sb-check-stile">{stileNome}</span>
+        {checklist.map((c) => (
+          <a key={c.label} className={`sb-check-item ${c.ok ? "ok" : "ko"}`}
+            href={c.href ?? "#"} title={c.nota ?? ""}
+            onClick={(e) => { if (!c.href) e.preventDefault(); }}>
+            {c.ok ? "✓" : "○"} {c.label}
+          </a>
+        ))}
+        {budget && <span className="sb-check-item bud">Budget oggi {eur(Number(budget.residuo))} / {eur(Number(budget.daily_cap))}</span>}
+      </div>
       {msg && <div className="sb-msg">{msg}</div>}
       {tuttoLog && <pre className="sb-log">{tuttoLog}</pre>}
 
@@ -287,7 +303,17 @@ export default function StudioBoard({
         </div>
       )}
 
-      {tab !== "storyboard" && (
+      {tab === "riferimento" && (
+        <StudioReference
+          progettoId={progettoId}
+          videoUrl={videoRiferimento}
+          transcript={transcript}
+          frames={frames.map((f) => ({ id: f.id, url: f.url, t: (f as unknown as { meta?: { t?: number } }).meta?.t ?? null }))}
+          scene={scene.map((s) => ({ id: s.id, idx: s.idx, beat: s.beat }))}
+        />
+      )}
+
+      {(tab === "immagini" || tab === "video") && (
         <div className="sb-lib">
           {(tab === "immagini" ? immagini : video).length === 0 && (
             <p className="tk-muted">Ancora niente qui: ogni generazione finita entra in libreria con il prompt che l&apos;ha prodotta.</p>
@@ -298,7 +324,20 @@ export default function StudioBoard({
                 ? <video src={a.url} controls playsInline />
                 : <img src={a.url} alt={a.prompt ?? ""} loading="lazy" />}
               <figcaption title={a.prompt ?? ""}>{(a.prompt ?? "—").slice(0, 80)}</figcaption>
-              <a className="sb-lib-dl" href={a.url} target="_blank" rel="noreferrer" download>Scarica</a>
+              <div className="sb-lib-acts">
+                {a.kind !== "video" && (
+                  <select defaultValue="" onChange={async (e) => {
+                    const sid = Number(e.target.value);
+                    if (!sid) return;
+                    await post("/api/studio/scene", { azione: "salva", scena_id: sid, start_image_url: a.url });
+                    router.refresh();
+                  }}>
+                    <option value="" disabled>→ usa in scena…</option>
+                    {scene.map((s) => <option key={s.id} value={s.id}>Scena {s.idx}</option>)}
+                  </select>
+                )}
+                <a className="sb-lib-dl" href={a.url} target="_blank" rel="noreferrer" download>Scarica</a>
+              </div>
             </figure>
           ))}
         </div>

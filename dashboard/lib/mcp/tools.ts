@@ -4,6 +4,7 @@ import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { statoProvider } from "@/lib/studio/providers";
 import { listaVoci, sintetizzaVoce } from "@/lib/studio/elevenlabs";
+import { STILI_AD, STILE_DEFAULT, stileById } from "@/lib/studio/styles";
 import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
 
 // Gli strumenti che Jarvis espone al Claude del CEO via MCP.
@@ -103,6 +104,7 @@ export const MCP_TOOLS: McpTool[] = [
       angolo: str("L'angolo di comunicazione, es. 'il partner non dorme più'"),
       brief: str("Cosa deve ottenere l'ad e a chi parla"),
       avatar_id: numero("Id dell'avatar da usare (da studio_avatar_lista)"),
+      stile: { type: "string", enum: ["ugc","unboxing","podcast","skeleton","cartoon3d","claymation","animation2d","talking_object","vsl","singing"], description: "Formato dell'ad: entra in ogni generazione del progetto. Per ONYX lo skeleton (via aerea che vibra) e l'ugc sono i piu' adatti." },
       formato: { type: "string", enum: ["9:16", "1:1", "16:9"], description: "Default 9:16" },
       riferimento: str("URL di un'ad di riferimento da cui è derivata"),
     }, ["nome"]),
@@ -446,6 +448,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         angle: String(args.angolo ?? "") || null,
         brief: String(args.brief ?? "") || null,
         reference_url: String(args.riferimento ?? "") || null,
+        style: STILI_AD.some((x) => x.id === String(args.stile)) ? String(args.stile) : STILE_DEFAULT,
         aspect_ratio: String(args.formato ?? "9:16"),
         avatar_id: Number(args.avatar_id) || null,
         status: "draft",
@@ -489,10 +492,11 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       const sid = Number(args.scena_id);
       if (!sid) return "Errore: scena_id obbligatorio.";
       const { data } = await sb.from("studio_scenes")
-        .select("id, project_id, prompt, speech, beat, studio_projects(aspect_ratio, avatar_id)")
+        .select("id, project_id, prompt, speech, beat, studio_projects(aspect_ratio, avatar_id, style)")
         .eq("id", sid).eq("brand", BRAND).maybeSingle();
-      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string; avatar_id: number | null } }) | null;
+      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string; avatar_id: number | null; style: string | null } }) | null;
       if (!sc) return `Scena ${sid} inesistente.`;
+      const stile = stileById(sc.studio_projects?.style);
 
       let riferimenti: string[] = [];
       const avatarId = sc.studio_projects?.avatar_id ?? null;
@@ -505,7 +509,8 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       if (!prompt) return "Errore: la scena non ha una regia e non ne hai passata una.";
 
       const r = await avviaImmagine({
-        prompt, aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
+        prompt: `${prompt}\n\n${stile.immagine}`,
+        aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
         riferimenti, projectId: Number(sc.project_id), sceneId: sid,
         slot: args.slot === "end" ? "end" : "start",
       });
@@ -522,18 +527,23 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       const sid = Number(args.scena_id);
       if (!sid) return "Errore: scena_id obbligatorio.";
       const { data } = await sb.from("studio_scenes")
-        .select("id, project_id, prompt, speech, duration_s, start_image_url, studio_projects(aspect_ratio)")
+        .select("id, project_id, prompt, speech, duration_s, start_image_url, studio_projects(aspect_ratio, style)")
         .eq("id", sid).eq("brand", BRAND).maybeSingle();
-      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string } }) | null;
+      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string; style: string | null } }) | null;
       if (!sc) return `Scena ${sid} inesistente.`;
+      const stile = stileById(sc.studio_projects?.style);
       if (!sc.start_image_url) {
         return `La scena ${sid} non ha ancora l'immagine iniziale. Genera prima quella con studio_genera_immagine: è il frame che tiene la coerenza del personaggio, senza si parte da zero e il volto cambia.`;
       }
       const prompt = String(args.prompt ?? sc.prompt ?? "").trim();
       if (!prompt) return "Errore: la scena non ha una regia.";
+      const speech = String(sc.speech ?? "").trim();
+      const promptVideo = (speech
+        ? `${prompt}\n\nLa persona nella scena parla in italiano e dice, con tono naturale: "${speech}". Lip-sync accurato, nessun sottotitolo impresso.`
+        : prompt) + `\n\n${stile.video}`;
 
       const r = await avviaVideo({
-        prompt, immagineIniziale: String(sc.start_image_url),
+        prompt: promptVideo, immagineIniziale: String(sc.start_image_url),
         aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
         durata: Number(sc.duration_s) || 8,
         projectId: Number(sc.project_id), sceneId: sid,

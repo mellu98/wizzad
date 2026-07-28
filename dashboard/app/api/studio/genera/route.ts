@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
+import { stileById } from "@/lib/studio/styles";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -10,19 +11,52 @@ const BRAND = "onyx";
 // Le tre generazioni di una scena: immagine (KIE, budget prenotato), clip
 // (KIE image-to-video, budget prenotato), voce (ElevenLabs, abbonamento flat).
 export async function POST(req: Request) {
-  let body: { scena_id?: number; tipo?: "immagine" | "video" | "voce"; prompt?: string; slot?: "start" | "end" };
+  let body: {
+    scena_id?: number; tipo?: "immagine" | "video" | "voce" | "ricrea";
+    prompt?: string; slot?: "start" | "end";
+    progetto_id?: number; frame_url?: string;
+  };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  const supabase = getServerSupabase();
+
+  // "Ricrea con AI": il Banana Clone. Un frame del riferimento viene rigenerato
+  // con la stessa composizione, nello stile del progetto e col nostro prodotto.
+  if (body.tipo === "ricrea") {
+    const pid = Number(body.progetto_id);
+    const frame = String(body.frame_url ?? "").trim();
+    if (!pid || !frame) return NextResponse.json({ ok: false, error: "progetto_id e frame_url obbligatori" }, { status: 400 });
+    const pr = await supabase.from("studio_projects").select("style, aspect_ratio, avatar_id").eq("id", pid).eq("brand", BRAND).maybeSingle();
+    const prog = pr.data as { style: string; aspect_ratio: string; avatar_id: number | null } | null;
+    if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
+    const stile = stileById(prog.style);
+    let avatarRefs: string[] = [];
+    if (prog.avatar_id) {
+      const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", prog.avatar_id).maybeSingle();
+      avatarRefs = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
+    }
+    const prompt = (body.prompt?.trim()) ||
+      `Ricrea fedelmente questa inquadratura: stessa composizione, stessa disposizione e stessa luce. Sostituisci il prodotto con il bite anti-russamento ONYX e la persona con il personaggio dei riferimenti. Rimuovi ogni testo e sottotitolo impresso. ${stile.immagine}`;
+    const r = await avviaImmagine({
+      prompt, aspectRatio: prog.aspect_ratio ?? "9:16",
+      riferimenti: [frame, ...avatarRefs].slice(0, 5),
+      projectId: pid,
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+  }
+
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
-
-  const supabase = getServerSupabase();
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, studio_projects(aspect_ratio, avatar_id, voice_id)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", BRAND).maybeSingle();
   const sc = data as (Record<string, unknown> & {
-    studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null };
+    studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
   }) | null;
   if (!sc) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
+  // Lo stile del progetto entra in OGNI generazione: è il pacchetto di regole
+  // che tiene le sette scene nello stesso mondo visivo.
+  const stile = stileById(sc.studio_projects?.style);
 
   if (body.tipo === "voce") {
     const r = await sintetizzaVoce({
@@ -45,7 +79,8 @@ export async function POST(req: Request) {
       riferimenti = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
     }
     const r = await avviaImmagine({
-      prompt, aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
+      prompt: `${prompt}\n\n${stile.immagine}`,
+      aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
       riferimenti, projectId: Number(sc.project_id), sceneId: sid,
       slot: body.slot === "end" ? "end" : "start",
     });
@@ -60,9 +95,9 @@ export async function POST(req: Request) {
     // Veo 3 genera l'audio nativamente: la battuta va DENTRO il prompt, ed è
     // così che le scene parlano (stesso trucco di MaxFusion con Veo 3.1).
     const speech = String(sc.speech ?? "").trim();
-    const promptVideo = speech
-      ? `${prompt}\n\nLa persona nella scena parla in italiano e dice, con tono naturale da video fatto in casa: "${speech}". Lip-sync accurato, nessun sottotitolo impresso.`
-      : prompt;
+    const promptVideo = (speech
+      ? `${prompt}\n\nLa persona nella scena parla in italiano e dice, con tono naturale: "${speech}". Lip-sync accurato, nessun sottotitolo impresso.`
+      : prompt) + `\n\n${stile.video}`;
     const r = await avviaVideo({
       prompt: promptVideo, immagineIniziale: String(sc.start_image_url),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",

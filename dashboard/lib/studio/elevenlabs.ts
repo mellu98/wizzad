@@ -113,17 +113,17 @@ export async function sintetizzaVoce(opts: {
   }
 }
 
-/** Trascrizione (Scribe) — servirà a CopyLab per leggere le ads di riferimento. */
+/** Trascrizione (Scribe): legge le ads di riferimento caricate su Studio. */
 export async function trascrivi(fileUrl: string): Promise<{ ok: boolean; testo?: string; error?: string }> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato" };
   try {
-    const media = await fetch(fileUrl);
-    if (!media.ok) return { ok: false, error: `File non raggiungibile (HTTP ${media.status})` };
-    const blob = await media.blob();
+    // Il file resta nello storage: a Scribe passa solo l'URL. Scaricare un
+    // video dentro una funzione serverless è il modo classico di superare i
+    // limiti di memoria proprio sui riferimenti più utili.
     const form = new FormData();
     form.append("model_id", "scribe_v1");
-    form.append("file", blob, "riferimento");
+    form.append("cloud_storage_url", fileUrl);
     const res = await fetch(`${BASE}/v1/speech-to-text`, {
       method: "POST", headers: { "xi-api-key": cfg.key }, body: form,
     });
