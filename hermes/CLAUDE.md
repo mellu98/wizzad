@@ -496,6 +496,56 @@ Il join fra spesa e fatturato passa da `campaign_id`, che arriva da `utm_campaig
 
 La Conversions API richiede `pixel_id` e un token nel connettore Meta. Senza, la raccolta funziona lo stesso e l'inoltro viene marcato come saltato con il motivo reale.
 
+## Control Tower — soglie e decisioni sulle ads
+
+Spec completa: `docs/control-tower-spec.md`. Vive dentro la sezione Track'em.
+
+### La soglia
+
+Tutto è normalizzato per **ordine acquisito**: è l'unità che un'inserzione può comprare, e la resa della consegna sta dentro il numero, non a piè di pagina.
+
+```
+CPA_target    = R_acq × (1 − margine) − Cvar_acq − Cfix_acq
+CPA_breakeven = R_acq − Cvar_acq − Cfix_acq
+```
+
+Due numeri diversi: il break-even è il muro, il target è l'obiettivo. Il margine obiettivo sta in `margin_targets` e lo cambia il CEO.
+
+### I tre CPA
+
+- **CPA Meta**: spesa / acquisti dichiarati. Ottimista.
+- **CPA reale**: spesa / ordini attribuiti da Track'em.
+- **CPA consegnato**: spesa / ordini davvero pagati.
+
+Il divario 1↔2 è un problema di tracciamento; il divario 2↔3 è un problema di logistica o di qualità del lead. Vanno mostrati insieme, sempre.
+
+### Verdetti
+
+`lib/ads/verdict.ts` è una funzione **pura**: nessuna query, nessun I/O. È la funzione che spegne le inserzioni, quindi deve essere verificabile riga per riga.
+
+Le conversioni sono eventi rari, quindi si usa Poisson e non l'impressione del momento: a `k × CPA_target` di spesa senza ordini, la probabilità di sbagliare a spegnere è `e^(−k)` — a 2× è il 13,5%, e va scritto in interfaccia.
+
+Cinque verdetti: `attesa`, `scala`, `tieni`, `modifica`, `stacca`. La leva diagnostica confronta l'inserzione con la mediana del brand: CTR basso è creatività, CVR basso è landing, CPM alto è pubblico, **consegna sotto la media è qualità del lead**.
+
+Il verdetto non viene mai scritto in tabella: si ricalcola. Un verdetto salvato è un verdetto scaduto.
+
+### Tabelle e view
+
+Tabelle: `meta_entities`, `meta_insights_daily`, `margin_targets`.
+
+View: `v_unit_economics`, `v_cpa_target`, `v_cpa_sensitivity`, `v_ads_daily`, `v_ads_window`, `v_today_pace`.
+
+### Ingestione Meta
+
+`lib/ads/meta-sync.ts` scarica anagrafica (cosa esiste e se è acceso) e insights per inserzione. Idempotente su `(brand, date, ad_id)`: Meta ritocca i numeri per ~72h, reingerire è la norma.
+
+Quando la sincronizzazione per inserzione scrive un giorno, rimuove da `ad_spend_daily` la vecchia riga aggregata `campaign_id = '_all'` di quel giorno: senza, la spesa verrebbe contata due volte nel P&L.
+
+### Dipendenze da configurare
+
+- `recurring_costs` vuota significa `Cfix_acq = 0` e quindi una soglia ottimista. La view lo dichiara con `costi_fissi_mancanti`.
+- Il CPA reale per inserzione richiede `utm_term={{ad.id}}` sugli URL delle ads, altrimenti l'attribuzione si ferma alla campagna.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.

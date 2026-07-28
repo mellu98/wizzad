@@ -2,6 +2,7 @@ import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import DateRangePicker from "@/components/DateRangePicker";
 import TrackemActions from "@/components/TrackemActions";
+import TrackemTabs from "@/components/TrackemTabs";
 import { getServerSupabase } from "@/lib/supabase";
 import { MATCH_LABEL, SOURCE_LABEL } from "@/lib/trackem/types";
 
@@ -20,6 +21,10 @@ type SourceRow = { giorno: string; source: string; campaign_id: string | null; o
 type CampRow = { giorno: string; campaign_id: string | null; spend: number; ordini: number; revenue: number; roas: number | null; cpa: number | null };
 type AccRow = { giorno: string; ordini_totali: number; ordini_attribuiti: number; match_forte: number; accuratezza_pct: number };
 type EventRow = { event_id: string; event_name: string; occurred_at: string; url: string | null; value: number | null; order_ref: string | null; forwarded: Record<string, { ok?: boolean; error?: string; skipped?: string }> | null };
+type PaceRow = {
+  cpa_target: number; cpa_breakeven: number; spesa_oggi: number; ordini_oggi: number;
+  cpa_oggi: number | null; budget_residuo_target: number; budget_residuo_breakeven: number; ora_corrente: number;
+};
 type AttrRow = { order_ref: string; order_created_at: string | null; revenue: number; source: string; campaign_id: string | null; matched_by: string };
 
 const EVENT_LABEL: Record<string, string> = {
@@ -48,13 +53,14 @@ export default async function TrackemPage({
   const to = sp.to ?? iso(today);
   const toEnd = to + "T23:59:59.999Z";
 
-  const [dailyRes, srcRes, campRes, accRes, evRes, attrRes] = await Promise.all([
+  const [dailyRes, srcRes, campRes, accRes, evRes, attrRes, paceRes] = await Promise.all([
     supabase.from("v_trackem_daily").select("*").eq("brand", BRAND).gte("giorno", from).lte("giorno", to).order("giorno", { ascending: false }),
     supabase.from("v_trackem_source_daily").select("*").eq("brand", BRAND).gte("giorno", from).lte("giorno", to),
     supabase.from("v_trackem_campaign_performance").select("*").eq("brand", BRAND).gte("giorno", from).lte("giorno", to),
     supabase.from("v_trackem_accuracy").select("*").eq("brand", BRAND).gte("giorno", from).lte("giorno", to).order("giorno", { ascending: false }),
     supabase.from("trackem_events").select("event_id, event_name, occurred_at, url, value, order_ref, forwarded").eq("brand", BRAND).order("occurred_at", { ascending: false }).limit(25),
     supabase.from("trackem_attribution").select("order_ref, order_created_at, revenue, source, campaign_id, matched_by").eq("brand", BRAND).gte("order_created_at", from).lte("order_created_at", toEnd).order("order_created_at", { ascending: false }).limit(30),
+    supabase.from("v_today_pace").select("*").eq("brand", BRAND).maybeSingle(),
   ]);
 
   const error = dailyRes.error?.message ?? srcRes.error?.message ?? campRes.error?.message ?? accRes.error?.message ?? null;
@@ -64,6 +70,7 @@ export default async function TrackemPage({
   const acc = (accRes.data as AccRow[]) ?? [];
   const events = (evRes.data as EventRow[]) ?? [];
   const attrib = (attrRes.data as AttrRow[]) ?? [];
+  const pace = paceRes.data as PaceRow | null;
 
   const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((a, r) => a + (Number(f(r)) || 0), 0);
 
@@ -119,6 +126,34 @@ export default async function TrackemPage({
           </div>
           <DateRangePicker from={from} to={to} basePath="/trackem" />
         </div>
+
+        <TrackemTabs />
+
+        {pace && (
+          <div className="tk-oggi">
+            <div className="tk-oggi-t">Oggi, ore {pace.ora_corrente}</div>
+            <div className="tk-oggi-g">
+              <div><span>Spesa</span><b>{eur.format(Number(pace.spesa_oggi))}</b></div>
+              <div><span>Ordini</span><b>{num.format(Number(pace.ordini_oggi))}</b></div>
+              <div>
+                <span>CPA di oggi</span>
+                <b className={pace.cpa_oggi == null ? "" : Number(pace.cpa_oggi) <= Number(pace.cpa_target) ? "tk-good" : Number(pace.cpa_oggi) <= Number(pace.cpa_breakeven) ? "tk-warn" : "tk-bad"}>
+                  {pace.cpa_oggi != null ? eur.format(Number(pace.cpa_oggi)) : "—"}
+                </b>
+              </div>
+              <div><span>Target</span><b>{eur.format(Number(pace.cpa_target))}</b></div>
+              <div className="tk-oggi-hi">
+                <span>Puoi ancora spendere</span>
+                <b>{eur.format(Number(pace.budget_residuo_target))}</b>
+              </div>
+            </div>
+            <p className="tk-oggi-n">
+              Restando al CPA target sugli ordini gia arrivati oggi. Fino al break-even il margine e{" "}
+              {eur.format(Number(pace.budget_residuo_breakeven))}. Il dato di oggi e rumoroso per costruzione:
+              e un ritmo, non un verdetto.
+            </p>
+          </div>
+        )}
 
         {error && <div className="error-box"><strong>Errore:</strong> {error}</div>}
 

@@ -87,7 +87,11 @@ const NAV: { group: string; items: NavItem[] }[] = [
         href: "/trackem",
         badge: "NUOVO",
         collapsible: true,
-        children: [{ label: "Installazione", href: "/trackem/setup" }],
+        children: [
+          { label: "Soglie", href: "/trackem/soglie" },
+          { label: "Inserzioni", href: "/trackem/ads" },
+          { label: "Installazione", href: "/trackem/setup" },
+        ],
       },
       { label: "Simulatore", ic: "◐", href: "/piano/simulatore" },
     ],

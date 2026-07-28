@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import Sidebar from "@/components/Sidebar";
 import TrackemSelfTest from "@/components/TrackemSelfTest";
+import TrackemTabs from "@/components/TrackemTabs";
 import CopyBlock from "@/components/CopyBlock";
 import { getServerSupabase } from "@/lib/supabase";
 import { getCapiConfig } from "@/lib/trackem/capi";
@@ -65,6 +66,8 @@ trackem.initiateCheckout({ value: 39.90 });`;
             <span>/</span><span className="cur">Installazione</span>
           </div>
         </div>
+
+        <TrackemTabs />
 
         <section>
           <div className="kpis">
