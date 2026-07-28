@@ -143,16 +143,97 @@ tutorial, dove chiude in Premiere. Aggiungere un renderer è un pezzo a sé.
 
 ---
 
-## 6. Cosa resta fuori, dichiarato
+## 6. Fase 2 — ricreare l'esperienza MaxFusion dentro Studio
 
-- **CopyLab** (caricare un'ad vincente ed estrarne trascrizione e key frame)
-  richiede un servizio di estrazione frame e trascrizione: è la fase 2.
-- **Clonazione voce** richiede una chiave ElevenLabs propria.
-- **Montaggio automatico** richiede un renderer video e uno storage: fase 3.
-- **Pubblicazione su Meta** resta manuale o dietro approvazione: spende soldi
-  veri fuori dal sistema.
+Analisi dal tutorial (video + schermate). MaxFusion è fatto di TRE viste per
+progetto — **Videos | Images | Storyboard** — più un laboratorio, **CopyLab**.
 
----
+### 6.1 Le schermate di MaxFusion, una per una
+
+**CopyLab (il laboratorio di reverse-engineering)**
+1. trascini l'ad vincente → player al centro, **trascrizione automatica** nel
+   pannello destro (tab Transcription / Audio / InstaClone);
+2. **Choose frames**: timeline sotto il player, bottone *Mark frame* a ogni
+   cambio scena, marker viola sulla barra, *Save frames*;
+3. striscia di **miniature numerate con timestamp** sotto il player;
+4. menu contestuale per frame: *Send to Banana Clone* · *Add to Images* ·
+   *Send to Storyboard* · *Download* · *Delete*;
+5. **Banana Clone**: rigenera il frame con l'AI — stessa composizione, stesso
+   layout, versione nuova (col tuo prodotto);
+6. **InstaClone**: clona la voce dal video caricato (nome, lingua,
+   descrizione), oppure *Choose voice actors*: griglia di voci con filtri
+   lingua/genere/età, anteprima, *Design New Voice*, *My Voices*.
+
+**Storyboard (la catena di montaggio)**
+- una **card per scena**: badge *Scene N*, modello (Veo 3.1), formato (9:16),
+  durata (8s), toggle Images/Videos, slot **Start** e **End** frame, colonna
+  **Speech**, colonna **Prompt** (regia). Icone duplica/elimina, "+" per
+  inserire una scena;
+- **composer in basso**: scena attiva, modello, speech, descrizione della
+  scena, scelta/upload immagine, *Choose voice*, **Generate col costo in
+  crediti scritto sul bottone**;
+- *Generate all* in alto a destra;
+- scena venuta male → ritocchi il prompt e rigeneri SOLO quella; se fallisce,
+  **i crediti tornano indietro**;
+- **Videos / Images**: la libreria del progetto, tutto ciò che è stato
+  generato o importato.
+
+Fuori dal tool: montaggio finale (musica, transizioni) in Premiere.
+
+### 6.2 Cosa Jarvis ha già (e non va rifatto)
+
+| Pezzo MaxFusion | In Jarvis | Stato |
+|---|---|---|
+| Crediti col rimborso su errore | budget AI con prenota/consolida/rilascia | fatto, più rigoroso |
+| Coerenza del personaggio | registro avatar con riferimenti bloccati | fatto, più forte (loro non ce l'hanno) |
+| Scene con start/end frame, speech, prompt, durata, modello | `studio_scenes` | schema fatto, UI da fare |
+| Banana Clone | nano-banana con `image_urls` (già nel provider) | manca solo il bottone |
+| Libreria | `studio_assets` con prompt e modello | schema fatto, UI da fare |
+| Generazioni asincrone per scena | `studio_jobs` + KIE createTask/recordInfo | fatto |
+
+### 6.3 Il piano, in quattro fasi
+
+**Fase A — Storyboard visivo** (`/studio/[id]`) — il cuore.
+- Tre tab per progetto: **Video | Immagini | Storyboard**, come MaxFusion.
+- Card scena identiche al modello: start/end frame cliccabili (genera /
+  scegli dalla libreria / carica), speech, prompt di regia, formato, durata,
+  stato del job in tempo reale, **costo stimato scritto sul bottone Genera**.
+- *Genera tutto* in alto: lancia le scene in sequenza, una chiamata per
+  scena (stessa difesa anti-timeout della pipeline Hermes).
+- Rigenera la singola scena; il rilascio della prenotazione sui fallimenti
+  c'è già.
+- Servono le API interne (finora lo Studio si comanda solo via MCP).
+
+**Fase B — CopyLab** (`/studio/copylab`).
+- Upload dell'ad di riferimento su **Supabase Storage** (bucket `studio`).
+- Player + timeline con *Segna frame*: l'estrazione dei frame avviene
+  **nel browser via canvas** — niente ffmpeg server-side, funziona su Vercel,
+  ed è anche più preciso perché scegli tu il fotogramma esatto.
+- Striscia miniature con timestamp; per frame: **Ricrea con AI** (nano-banana
+  con il frame come riferimento = Banana Clone), **→ Libreria**,
+  **→ Storyboard** (diventa lo start frame di una scena nuova), Scarica.
+- Trascrizione: il video caricato passa da un modello STT. Scelta consigliata:
+  il modello speech-to-text disponibile sul market KIE (stessa chiave, stesso
+  contatore budget); ripiego onesto: campo per incollare il transcript a mano.
+
+**Fase C — Voce.**
+- Veo 3 genera l'audio nativamente: lo **speech va dentro il prompt video**
+  come battuta di dialogo. È così che MaxFusion fa parlare le scene da 8s.
+  Richiede solo di formattare il prompt (speech + regia) nel provider.
+- Voci da catalogo / clonazione = ElevenLabs con chiave propria: dopo, campo
+  già previsto sull'avatar (`voice_id`).
+
+**Fase D — Rifiniture.**
+- Duplica scena, riordino, inserisci scena in mezzo.
+- End frame anche generato (già previsto dallo slot `end`).
+- Export: lista clip scaricabili in ordine di scena. Il montaggio resta fuori,
+  come nel flusso MaxFusion (lui chiude in Premiere).
+
+### 6.4 Cosa resta dichiaratamente fuori
+
+- Montaggio automatico (renderer + musica): fase successiva, pezzo a sé.
+- Clonazione voce: richiede chiave ElevenLabs.
+- Pubblicazione su Meta: manuale o dietro approvazione — spende soldi veri.
 
 ## 7. Regole ferme
 
