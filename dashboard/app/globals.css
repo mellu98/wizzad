@@ -3569,7 +3569,15 @@ a.btn {
   overflow-x: hidden;
   overflow-y: auto;
   /* La barra si vede: nascosta, niente diceva che il menu continuava sotto
-     il bordo, ed era il motivo per cui metà navigazione sembrava sparita. */
+     il bordo, ed era il motivo per cui metà navigazione sembrava sparita.
+     Ma deve stare FUORI dalle voci: la riga attiva ha un indicatore viola sul
+     bordo destro, e la barra ci passava sopra tagliandolo. Il padding la
+     tiene lontana, il margine negativo la manda nel bordo della sidebar, e
+     lo spazio resta riservato anche quando non serve, così le voci non
+     saltano di lato passando da una pagina all'altra. */
+  scrollbar-gutter: stable;
+  padding-right: 6px;
+  margin-right: -9px;
   scrollbar-width: thin;
   scrollbar-color: rgba(148, 168, 212, 0.22) transparent;
 }
