@@ -8,8 +8,15 @@ import type { NextRequest } from "next/server";
 // uno serve JavaScript statico, l'altro accetta solo scritture.
 const PUBBLICI = ["/api/trackem/script", "/api/trackem/collect"];
 
+// L'MCP ha la sua autenticazione a token: il Basic Auth del browser lo
+// bloccherebbe, e Claude Desktop non sa mandarlo. Il prefisso resta comunque
+// protetto — semplicemente da una chiave in `mcp_keys` invece che dalla password.
+const PREFISSI_PUBBLICI = ["/api/mcp"];
+
 export function middleware(req: NextRequest) {
-  if (PUBBLICI.some((p) => req.nextUrl.pathname === p)) return NextResponse.next();
+  const path = req.nextUrl.pathname;
+  if (PUBBLICI.includes(path)) return NextResponse.next();
+  if (PREFISSI_PUBBLICI.some((p) => path === p || path.startsWith(p + "/"))) return NextResponse.next();
 
   const password = process.env.DASHBOARD_PASSWORD;
   if (!password) return NextResponse.next();

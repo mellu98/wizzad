@@ -1,0 +1,583 @@
+import "server-only";
+import { getServerSupabase } from "@/lib/supabase";
+import { leggiBudget } from "@/lib/studio/budget";
+import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
+import { statoProvider } from "@/lib/studio/providers";
+import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
+
+// Gli strumenti che Jarvis espone al Claude del CEO via MCP.
+//
+// Il modello mentale: Claude Desktop è il regista, Jarvis è lo studio, KIE è
+// la mano che disegna. Claude non deve sapere come si chiama un modello sul
+// market di KIE né come si costruisce la richiesta: chiede una cosa in
+// italiano, Jarvis traduce, prenota il budget e lancia il job.
+
+const BRAND = "onyx";
+
+export type McpTool = {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  scrittura?: boolean;
+};
+
+const obj = (props: Record<string, unknown>, required: string[] = []) => ({
+  type: "object", properties: props, required,
+});
+const str = (description: string) => ({ type: "string", description });
+const numero = (description: string) => ({ type: "number", description });
+
+export const MCP_TOOLS: McpTool[] = [
+  {
+    name: "stato_business",
+    description: "Fotografia del brand ONYX adesso: ordini, consegne, P&L del periodo, soglie CPA, accuratezza del tracciamento e cosa non torna. Parti sempre da qui.",
+    inputSchema: obj({ giorni: numero("Finestra in giorni (default 30)") }),
+  },
+  {
+    name: "soglie_cpa",
+    description: "Il CPA massimo sostenibile: break-even, target al margine impostato, ROAS target su Meta, la scomposizione voce per voce e la sensibilità al tasso di consegna.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "ads_verdetti",
+    description: "Le inserzioni Meta con i tre CPA (Meta, reale, consegnato), il tasso di consegna per inserzione e il verdetto calcolato: scala, tieni, modifica, stacca o in attesa.",
+    inputSchema: obj({ solo_da_decidere: { type: "boolean", description: "Solo quelle con verdetto stacca o modifica" } }),
+  },
+  {
+    name: "trackem_dati",
+    description: "Tracciamento first-party: funnel, ordini attribuiti per sorgente e campagna, accuratezza dell'attribuzione.",
+    inputSchema: obj({ giorni: numero("Finestra in giorni (default 28)") }),
+  },
+  {
+    name: "bibbia_leggi",
+    description: "Legge la Bibbia del brand: posizionamento, prodotto, avatar, competitor, strategia, art direction. È il contesto da cui parte ogni creatività.",
+    inputSchema: obj({ path: str("Path della sezione, es. 02-avatar/dolori. Vuoto = indice di tutte le sezioni.") }),
+  },
+  {
+    name: "bibbia_scrivi",
+    description: "Scrive in una sezione NON bloccata della Bibbia. Se la sezione è bloccata deposita automaticamente una proposta per l'approvazione del CEO.",
+    inputSchema: obj({
+      path: str("Path esatto della sezione"),
+      contenuto: str("Il testo da scrivere"),
+      modo: { type: "string", enum: ["append", "replace"], description: "append (default) aggiunge in coda" },
+    }, ["path", "contenuto"]),
+    scrittura: true,
+  },
+  {
+    name: "task_crea",
+    description: "Crea un task operativo nella pipeline di Jarvis, che gli agenti possono poi eseguire.",
+    inputSchema: obj({
+      titolo: str("Titolo concreto"),
+      brief: str("Cosa produrre e dove finisce il risultato"),
+      area: { type: "string", enum: ["mission","agents","planning","finance","commerce","fulfillment","marketing","integrations","data","knowledge","system"] },
+    }, ["titolo"]),
+    scrittura: true,
+  },
+  {
+    name: "budget_ai",
+    description: "Il budget AI di oggi: tetto giornaliero, quanto è prenotato, quanto speso, quanto resta. Controllalo PRIMA di lanciare generazioni.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "studio_avatar_crea",
+    description: "Registra un avatar (personaggio) con immagini di riferimento bloccate. È il record che garantisce lo stesso volto in tutte le clip: senza, ogni scena avrà una persona diversa.",
+    inputSchema: obj({
+      nome: str("Nome del personaggio"),
+      descrizione: str("Aspetto, età, tono, come si veste, dove sta"),
+      riferimenti: { type: "array", items: { type: "string" }, description: "URL delle immagini di riferimento (max 5)" },
+      voce: str("Id o nome della voce da usare"),
+    }, ["nome"]),
+    scrittura: true,
+  },
+  {
+    name: "studio_avatar_lista",
+    description: "Gli avatar già registrati, con i loro riferimenti. Riusa sempre un avatar esistente invece di crearne uno nuovo per la stessa persona.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "studio_progetto_crea",
+    description: "Crea un progetto creativo: un'ad da produrre. Angolo, brief, formato e avatar.",
+    inputSchema: obj({
+      nome: str("Nome del progetto"),
+      angolo: str("L'angolo di comunicazione, es. 'il partner non dorme più'"),
+      brief: str("Cosa deve ottenere l'ad e a chi parla"),
+      avatar_id: numero("Id dell'avatar da usare (da studio_avatar_lista)"),
+      formato: { type: "string", enum: ["9:16", "1:1", "16:9"], description: "Default 9:16" },
+      riferimento: str("URL di un'ad di riferimento da cui è derivata"),
+    }, ["nome"]),
+    scrittura: true,
+  },
+  {
+    name: "studio_storyboard_scrivi",
+    description: "Scrive lo storyboard di un progetto: una scena per beat. Struttura consigliata: hook, problema, agitazione, dimostrazione, prova, offerta, cta. Sostituisce le scene esistenti.",
+    inputSchema: obj({
+      progetto_id: numero("Id del progetto"),
+      scene: {
+        type: "array",
+        description: "Le scene in ordine",
+        items: obj({
+          beat: str("hook | problema | agitazione | dimostrazione | prova | offerta | cta"),
+          speech: str("Il parlato della scena, in italiano, come lo direbbe una persona vera"),
+          prompt: str("Regia: inquadratura, ambiente, azione, luce. Non descrivere il volto: ci pensa l'avatar."),
+          durata: numero("Secondi, default 8"),
+        }, ["speech", "prompt"]),
+      },
+    }, ["progetto_id", "scene"]),
+    scrittura: true,
+  },
+  {
+    name: "studio_genera_immagine",
+    description: "Genera l'immagine di una scena con KIE, allegando automaticamente i riferimenti dell'avatar del progetto. Prenota il budget prima di partire: se non c'è capienza non parte e te lo dice.",
+    inputSchema: obj({
+      scena_id: numero("Id della scena"),
+      prompt: str("Sovrascrive il prompt della scena, se serve"),
+      slot: { type: "string", enum: ["start", "end"], description: "Frame iniziale (default) o finale" },
+    }, ["scena_id"]),
+    scrittura: true,
+  },
+  {
+    name: "studio_genera_video",
+    description: "Genera la clip di una scena partendo dalla sua immagine iniziale (image-to-video). Richiede che l'immagine sia già stata generata: è il passaggio che tiene la coerenza.",
+    inputSchema: obj({
+      scena_id: numero("Id della scena"),
+      prompt: str("Sovrascrive la regia della scena, se serve"),
+    }, ["scena_id"]),
+    scrittura: true,
+  },
+  {
+    name: "studio_stato",
+    description: "Stato di un progetto: scene, immagini, clip, job in corso e costi. Aggiorna anche i job interrogando il provider, quindi usalo per sapere se una generazione è finita.",
+    inputSchema: obj({ progetto_id: numero("Id del progetto. Vuoto = elenco progetti.") }),
+  },
+];
+
+// ── esecuzione ─────────────────────────────────────────────────────────────
+
+const eur = (n: number) => n.toFixed(2).replace(".", ",") + " €";
+const pct = (n: number | null | undefined, d = 1) =>
+  n == null ? "n/d" : (100 * Number(n)).toFixed(d).replace(".", ",") + "%";
+
+export async function eseguiTool(name: string, args: Record<string, unknown>): Promise<string> {
+  const sb = getServerSupabase();
+
+  switch (name) {
+    case "stato_business": {
+      const giorni = Math.min(Math.max(Number(args.giorni) || 30, 1), 365);
+      const da = new Date(Date.now() - giorni * 864e5).toISOString();
+      const [ord, sog, acc, prov, bud] = await Promise.all([
+        sb.from("v_order_economics").select("is_delivered, is_terminal, had_giacenza, realized_revenue, total_non_ad_cost, gross_order_value").eq("brand", BRAND).gte("acquisition_date", da.slice(0, 10)),
+        sb.from("v_cpa_target").select("*").eq("brand", BRAND).maybeSingle(),
+        sb.from("v_trackem_accuracy").select("ordini_totali, ordini_attribuiti").eq("brand", BRAND).gte("giorno", da.slice(0, 10)),
+        statoProvider(),
+        leggiBudget(),
+      ]);
+      const o = (ord.data as Record<string, number | boolean>[]) ?? [];
+      const s = sog.data as Record<string, unknown> | null;
+      const a = (acc.data as { ordini_totali: number; ordini_attribuiti: number }[]) ?? [];
+      const tot = a.reduce((x, r) => x + Number(r.ordini_totali), 0);
+      const attr = a.reduce((x, r) => x + Number(r.ordini_attribuiti), 0);
+      const revenue = o.reduce((x, r) => x + Number(r.realized_revenue ?? 0), 0);
+      const costi = o.reduce((x, r) => x + Number(r.total_non_ad_cost ?? 0), 0);
+
+      return [
+        `STATO ONYX — ultimi ${giorni} giorni`,
+        ``,
+        `Ordini acquisiti: ${o.length} · consegnati: ${o.filter((r) => r.is_delivered).length} · giacenze: ${o.filter((r) => r.had_giacenza).length}`,
+        `Tasso di consegna: ${pct(s?.delivery_rate as number)}`,
+        `Fatturato incassato: ${eur(revenue)} · costi non-ads: ${eur(costi)} · margine prima delle ads: ${eur(revenue - costi)}`,
+        ``,
+        `SOGLIE`,
+        `CPA break-even: ${eur(Number(s?.cpa_breakeven ?? 0))} — oltre questo si perde denaro`,
+        `CPA target (margine ${pct(s?.target_net_margin as number, 0)}): ${eur(Number(s?.cpa_target ?? 0))}`,
+        `ROAS target su Meta: ${s?.roas_target_meta ?? "n/d"}×`,
+        `CPA reale attuale: ${s?.cpa_reale != null ? eur(Number(s.cpa_reale)) : "n/d"} · margine netto attuale: ${pct(s?.margine_netto_attuale as number)}`,
+        s?.costi_fissi_mancanti ? `ATTENZIONE: nessun costo ricorrente configurato, la soglia è ottimista.` : ``,
+        ``,
+        `TRACCIAMENTO`,
+        `Ordini attribuiti: ${attr} su ${tot} (${tot ? pct(attr / tot) : "n/d"})`,
+        ``,
+        `STUDIO`,
+        `Provider: ${prov.dettaglio}`,
+        `Budget AI oggi: tetto ${eur(bud.daily_cap)} · speso ${eur(bud.speso)} · residuo ${eur(bud.residuo)}`,
+        `Affidabilità dati: ${s?.confidence ?? "n/d"}%`,
+      ].filter(Boolean).join("\n");
+    }
+
+    case "soglie_cpa": {
+      const [t, sens] = await Promise.all([
+        sb.from("v_cpa_target").select("*").eq("brand", BRAND).maybeSingle(),
+        sb.from("v_cpa_sensitivity").select("*").eq("brand", BRAND).order("delta_pt"),
+      ]);
+      const s = t.data as Record<string, unknown> | null;
+      if (!s) return "Non ci sono ancora ordini da cui ricavare le soglie.";
+      const n = (k: string) => Number(s[k] ?? 0);
+      const righe = ((sens.data as Record<string, unknown>[]) ?? []).map(
+        (r) => `  ${Number(r.delta_pt) > 0 ? "+" : ""}${r.delta_pt} punti → consegna ${pct(r.delivery_rate_ipotesi as number)} · CPA target ${eur(Number(r.cpa_target_ipotesi))}`
+      );
+      return [
+        `SOGLIE — calcolate su ${s.n_acq} ordini acquisiti negli ultimi ${s.lookback_days} giorni`,
+        ``,
+        `CPA break-even: ${eur(n("cpa_breakeven"))}`,
+        `CPA target (margine ${pct(n("target_net_margin"), 0)}): ${eur(n("cpa_target"))}`,
+        `ROAS target su Meta: ${s.roas_target_meta}× (AOV lordo ${eur(n("aov_lordo"))})`,
+        ``,
+        `SCOMPOSIZIONE per ordine acquisito`,
+        `  Fatturato incassato      ${eur(n("r_acq"))}`,
+        `  − prodotto               ${eur(n("cogs_acq"))}`,
+        `  − spedizione             ${eur(n("spedizione_acq"))}`,
+        `  − giacenze               ${eur(n("giacenza_acq"))}`,
+        `  − resi                   ${eur(n("reso_acq"))}`,
+        `  − fee                    ${eur(n("fee_acq"))}`,
+        `  − altri variabili        ${eur(n("altri_acq"))}`,
+        `  − costi fissi            ${eur(n("cfix_acq"))}${s.costi_fissi_mancanti ? "  ← NON CONFIGURATI, soglia ottimista" : ""}`,
+        ``,
+        `SENSIBILITÀ al tasso di consegna (oggi ${pct(n("delivery_rate"))})`,
+        ...righe,
+        ``,
+        `Tutto è normalizzato per ordine ACQUISITO: la resa della consegna è già dentro questi numeri.`,
+      ].join("\n");
+    }
+
+    case "ads_verdetti": {
+      const [w, t] = await Promise.all([
+        sb.from("v_ads_window").select("*").eq("brand", BRAND),
+        sb.from("v_cpa_target").select("cpa_target, cpa_breakeven, delivery_rate, kill_multiple, min_orders_for_verdict").eq("brand", BRAND).maybeSingle(),
+      ]);
+      const rows = (w.data as Record<string, unknown>[]) ?? [];
+      if (rows.length === 0) return "Nessun dato per inserzione. Serve una sincronizzazione Meta a livello ad (pulsante 'Aggiorna da Meta' in Track'em → Inserzioni).";
+      const s = t.data as Record<string, number> | null;
+      const soglie: SoglieBrand = {
+        cpaTarget: Number(s?.cpa_target ?? 0),
+        cpaBreakeven: Number(s?.cpa_breakeven ?? 0),
+        killMultiple: Number(s?.kill_multiple ?? 2),
+        minOrdini: Number(s?.min_orders_for_verdict ?? 3),
+        deliveryRate: s?.delivery_rate != null ? Number(s.delivery_rate) : null,
+        ctrMediana: mediana(rows.map((r) => (r.ctr != null ? Number(r.ctr) : null))),
+        cpmMediana: mediana(rows.map((r) => (r.cpm != null ? Number(r.cpm) : null))),
+        cvrMediana: mediana(rows.map((r) => (r.cvr != null ? Number(r.cvr) : null))),
+      };
+      const soloDaDecidere = args.solo_da_decidere === true;
+      const out = rows.map((r) => {
+        const e = valutaAd({
+          ad_id: String(r.ad_id), spend: Number(r.spend ?? 0),
+          ordini_reali: Number(r.ordini_reali ?? 0), meta_purchases: Number(r.meta_purchases ?? 0),
+          consegnati: Number(r.consegnati ?? 0), terminali: Number(r.terminali ?? 0),
+          impressions: Number(r.impressions ?? 0), link_clicks: Number(r.link_clicks ?? 0),
+          frequency: r.frequency != null ? Number(r.frequency) : null,
+          ctr: r.ctr != null ? Number(r.ctr) : null,
+          cpm: r.cpm != null ? Number(r.cpm) : null,
+          cvr: r.cvr != null ? Number(r.cvr) : null,
+          delivery_rate_ad: r.delivery_rate_ad != null ? Number(r.delivery_rate_ad) : null,
+          effective_status: (r.effective_status as string) ?? null,
+        }, soglie);
+        return { r, e };
+      })
+        .filter(({ e }) => !soloDaDecidere || e.verdetto === "stacca" || e.verdetto === "modifica")
+        .sort((a, b) => Number(b.r.spend) - Number(a.r.spend))
+        .map(({ r, e }) => [
+          `${r.ad_name ?? r.ad_id} [${r.effective_status ?? "?"}] → ${e.verdetto.toUpperCase()}`,
+          `  spesa ${eur(Number(r.spend))} · CPA Meta ${r.cpa_meta ? eur(Number(r.cpa_meta)) : "n/d"} · CPA reale ${r.cpa_reale ? eur(Number(r.cpa_reale)) : "n/d"} · CPA consegnato ${r.cpa_consegnato ? eur(Number(r.cpa_consegnato)) : "n/d"} · consegna ${pct(r.delivery_rate_ad as number)}`,
+          `  ${e.motivo}`,
+          `  → ${e.azione}`,
+        ].join("\n"));
+
+      return [
+        `INSERZIONI — target ${eur(soglie.cpaTarget)} · break-even ${eur(soglie.cpaBreakeven)}`,
+        ``,
+        ...(out.length ? out : ["Nessuna inserzione con questi filtri."]),
+      ].join("\n\n");
+    }
+
+    case "trackem_dati": {
+      const giorni = Math.min(Math.max(Number(args.giorni) || 28, 1), 365);
+      const da = new Date(Date.now() - giorni * 864e5).toISOString().slice(0, 10);
+      const [d, s, a] = await Promise.all([
+        sb.from("v_trackem_daily").select("*").eq("brand", BRAND).gte("giorno", da),
+        sb.from("v_trackem_source_daily").select("*").eq("brand", BRAND).gte("giorno", da),
+        sb.from("v_trackem_accuracy").select("*").eq("brand", BRAND).gte("giorno", da),
+      ]);
+      const dd = (d.data as Record<string, number>[]) ?? [];
+      const sum = (k: string) => dd.reduce((x, r) => x + Number(r[k] ?? 0), 0);
+      const perSorgente = new Map<string, { ordini: number; revenue: number }>();
+      for (const r of ((s.data as Record<string, unknown>[]) ?? [])) {
+        const k = String(r.source);
+        const cur = perSorgente.get(k) ?? { ordini: 0, revenue: 0 };
+        cur.ordini += Number(r.ordini ?? 0); cur.revenue += Number(r.revenue ?? 0);
+        perSorgente.set(k, cur);
+      }
+      const acc = (a.data as Record<string, number>[]) ?? [];
+      const tot = acc.reduce((x, r) => x + Number(r.ordini_totali ?? 0), 0);
+      const att = acc.reduce((x, r) => x + Number(r.ordini_attribuiti ?? 0), 0);
+      if (dd.length === 0) return "Track'em non ha ancora ricevuto eventi: lo script non è installato sul negozio.";
+      return [
+        `TRACK'EM — ultimi ${giorni} giorni`,
+        `Visitatori ${sum("visitatori")} · sessioni ${sum("sessioni")} · carrelli ${sum("add_to_cart")} · checkout ${sum("initiate_checkout")} · acquisti ${sum("purchase")}`,
+        ``,
+        `Fatturato attribuito per sorgente:`,
+        ...[...perSorgente.entries()].map(([k, v]) => `  ${k}: ${v.ordini} ordini · ${eur(v.revenue)}`),
+        ``,
+        `Accuratezza: ${att} ordini agganciati su ${tot} (${tot ? pct(att / tot) : "n/d"})`,
+      ].join("\n");
+    }
+
+    case "bibbia_leggi": {
+      const path = String(args.path ?? "").trim();
+      if (!path) {
+        const { data } = await sb.from("bibbia_sections").select("path, title, locked, content").eq("brand", BRAND).order("path");
+        const rows = (data as { path: string; title: string; locked: boolean; content: string | null }[]) ?? [];
+        return ["INDICE BIBBIA", ...rows.map((r) => `${r.locked ? "🔒" : "  "} ${r.path} — ${r.title} (${(r.content ?? "").trim().length ? "compilata" : "vuota"})`)].join("\n");
+      }
+      const { data } = await sb.from("bibbia_sections").select("path, title, content, locked").eq("brand", BRAND).eq("path", path).maybeSingle();
+      const r = data as { path: string; title: string; content: string | null; locked: boolean } | null;
+      if (!r) return `Sezione "${path}" inesistente. Chiedi l'indice senza path.`;
+      return `${r.path} — ${r.title}${r.locked ? " (BLOCCATA)" : ""}\n\n${r.content ?? "(vuota)"}`;
+    }
+
+    case "bibbia_scrivi": {
+      const path = String(args.path ?? "").trim();
+      const contenuto = String(args.contenuto ?? "").trim();
+      if (!path || !contenuto) return "Errore: path e contenuto sono obbligatori.";
+      const { data } = await sb.from("bibbia_sections").select("id, content, locked, title").eq("brand", BRAND).eq("path", path).maybeSingle();
+      const sec = data as { id: number; content: string | null; locked: boolean; title: string } | null;
+      if (!sec) return `Sezione "${path}" inesistente.`;
+
+      if (sec.locked) {
+        const ins = await sb.from("bibbia_proposals").insert({
+          brand: BRAND, section_path: path, section_title: sec.title,
+          title: "Proposta da Claude (MCP)", proposed_content: contenuto,
+          rationale: "Depositata via MCP: la sezione è bloccata e richiede la tua approvazione.",
+          source_agent: "mcp",
+        }).select("id").single();
+        if (ins.error) return `Errore nel deposito della proposta: ${ins.error.message}`;
+        return `La sezione "${path}" è bloccata: ho depositato una proposta (id ${(ins.data as { id: number }).id}) nel Centro Approvazioni. Non è stato scritto nulla.`;
+      }
+
+      const modo = String(args.modo ?? "append");
+      const prev = sec.content ?? "";
+      const next = modo === "replace" || !prev.trim() ? contenuto : `${prev.trim()}\n\n${contenuto}`;
+      if (prev.trim()) {
+        await sb.from("hermes_events").insert({ brand: BRAND, kind: "info", title: `Backup Bibbia ${path} (pre-scrittura MCP)`, body: prev.slice(0, 4000) });
+      }
+      const w = await sb.from("bibbia_sections").update({ content: next }).eq("id", sec.id);
+      if (w.error) return `Errore scrittura: ${w.error.message}`;
+      const v = await sb.from("bibbia_sections").select("content").eq("id", sec.id).maybeSingle();
+      if ((v.data as { content: string } | null)?.content !== next) return "Errore: verifica dopo la scrittura fallita.";
+      return `Scritto e verificato in ${path} (${modo}).`;
+    }
+
+    case "task_crea": {
+      const titolo = String(args.titolo ?? "").trim();
+      if (!titolo) return "Errore: titolo obbligatorio.";
+      const { data, error } = await sb.from("hermes_tasks").insert({
+        brand: BRAND, title: titolo.slice(0, 200), brief: String(args.brief ?? "") || null,
+        area: String(args.area ?? "planning"), status: "todo", priority: 5,
+      }).select("id, title").single();
+      if (error) return `Errore: ${error.message}`;
+      const t = data as { id: number; title: string };
+      return `Task #${t.id} creato: "${t.title}". Lo trovi nella pipeline di Jarvis.`;
+    }
+
+    case "budget_ai": {
+      const b = await leggiBudget();
+      const prov = await statoProvider();
+      if (b.daily_cap <= 0) {
+        return `Budget AI non impostato: il tetto giornaliero è a zero, quindi nessuna generazione può partire. Impostalo in Jarvis → Studio.\n\nProvider: ${prov.dettaglio}`;
+      }
+      return [
+        `BUDGET AI DI OGGI`,
+        `Tetto: ${eur(b.daily_cap)}`,
+        `Prenotato (job in corso): ${eur(b.prenotato)}`,
+        `Speso: ${eur(b.speso)} su ${b.operazioni_oggi} operazioni`,
+        `Residuo: ${eur(b.residuo)}`,
+        `Modalità autonoma: ${b.autonomous ? "attiva" : "spenta"}`,
+        ``,
+        `Provider: ${prov.dettaglio}`,
+      ].join("\n");
+    }
+
+    case "studio_avatar_crea": {
+      const nome = String(args.nome ?? "").trim();
+      if (!nome) return "Errore: nome obbligatorio.";
+      const rif = Array.isArray(args.riferimenti) ? (args.riferimenti as string[]).filter((x) => typeof x === "string").slice(0, 5) : [];
+      const { data, error } = await sb.from("studio_avatars").upsert({
+        brand: BRAND, name: nome, description: String(args.descrizione ?? "") || null,
+        reference_urls: rif, voice_id: String(args.voce ?? "") || null,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "brand,name" }).select("id, name").single();
+      if (error) return `Errore: ${error.message}`;
+      const a = data as { id: number; name: string };
+      return [
+        `Avatar #${a.id} "${a.name}" registrato con ${rif.length} immagini di riferimento.`,
+        rif.length === 0
+          ? `ATTENZIONE: senza riferimenti la coerenza del volto non è garantita. Genera prima un'immagine del personaggio e registrala qui: è il passaggio che fa la differenza fra un'ad credibile e una che sembra AI.`
+          : `Ogni generazione di questo progetto partirà da questi riferimenti.`,
+      ].join("\n");
+    }
+
+    case "studio_avatar_lista": {
+      const { data } = await sb.from("studio_avatars").select("id, name, description, reference_urls, voice_id, status").eq("brand", BRAND).order("id");
+      const rows = (data as Record<string, unknown>[]) ?? [];
+      if (rows.length === 0) return "Nessun avatar registrato. Creane uno con studio_avatar_crea prima di produrre un'ad.";
+      return rows.map((r) =>
+        `#${r.id} ${r.name} — ${r.description ?? "senza descrizione"}\n  riferimenti: ${(r.reference_urls as string[])?.length ?? 0} · voce: ${r.voice_id ?? "n/d"}`
+      ).join("\n");
+    }
+
+    case "studio_progetto_crea": {
+      const nome = String(args.nome ?? "").trim();
+      if (!nome) return "Errore: nome obbligatorio.";
+      const { data, error } = await sb.from("studio_projects").insert({
+        brand: BRAND, name: nome.slice(0, 160),
+        angle: String(args.angolo ?? "") || null,
+        brief: String(args.brief ?? "") || null,
+        reference_url: String(args.riferimento ?? "") || null,
+        aspect_ratio: String(args.formato ?? "9:16"),
+        avatar_id: Number(args.avatar_id) || null,
+        status: "draft",
+      }).select("id, name").single();
+      if (error) return `Errore: ${error.message}`;
+      const p = data as { id: number; name: string };
+      return `Progetto #${p.id} "${p.name}" creato. Ora scrivi lo storyboard con studio_storyboard_scrivi (progetto_id ${p.id}).`;
+    }
+
+    case "studio_storyboard_scrivi": {
+      const pid = Number(args.progetto_id);
+      const scene = Array.isArray(args.scene) ? args.scene as Record<string, unknown>[] : [];
+      if (!pid || scene.length === 0) return "Errore: progetto_id e almeno una scena sono obbligatori.";
+      const prog = await sb.from("studio_projects").select("id, aspect_ratio").eq("id", pid).eq("brand", BRAND).maybeSingle();
+      if (!prog.data) return `Progetto ${pid} inesistente.`;
+
+      await sb.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
+      const righe = scene.slice(0, 20).map((s, i) => ({
+        brand: BRAND, project_id: pid, idx: i + 1,
+        beat: String(s.beat ?? "") || null,
+        speech: String(s.speech ?? "") || null,
+        prompt: String(s.prompt ?? "") || null,
+        duration_s: Math.min(Math.max(Number(s.durata) || 8, 2), 30),
+        status: "draft",
+      }));
+      const { error } = await sb.from("studio_scenes").insert(righe);
+      if (error) return `Errore: ${error.message}`;
+      await sb.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid);
+
+      const back = await sb.from("studio_scenes").select("id, idx, beat").eq("project_id", pid).order("idx");
+      const s = (back.data as { id: number; idx: number; beat: string | null }[]) ?? [];
+      return [
+        `Storyboard scritto: ${s.length} scene.`,
+        ...s.map((x) => `  scena ${x.idx} (id ${x.id}) — ${x.beat ?? "senza beat"}`),
+        ``,
+        `Ora genera le immagini con studio_genera_immagine (una per scena), poi le clip con studio_genera_video.`,
+      ].join("\n");
+    }
+
+    case "studio_genera_immagine": {
+      const sid = Number(args.scena_id);
+      if (!sid) return "Errore: scena_id obbligatorio.";
+      const { data } = await sb.from("studio_scenes")
+        .select("id, project_id, prompt, speech, beat, studio_projects(aspect_ratio, avatar_id)")
+        .eq("id", sid).eq("brand", BRAND).maybeSingle();
+      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string; avatar_id: number | null } }) | null;
+      if (!sc) return `Scena ${sid} inesistente.`;
+
+      let riferimenti: string[] = [];
+      const avatarId = sc.studio_projects?.avatar_id ?? null;
+      if (avatarId) {
+        const av = await sb.from("studio_avatars").select("reference_urls, description").eq("id", avatarId).maybeSingle();
+        riferimenti = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
+      }
+
+      const prompt = String(args.prompt ?? sc.prompt ?? "").trim();
+      if (!prompt) return "Errore: la scena non ha una regia e non ne hai passata una.";
+
+      const r = await avviaImmagine({
+        prompt, aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
+        riferimenti, projectId: Number(sc.project_id), sceneId: sid,
+        slot: args.slot === "end" ? "end" : "start",
+      });
+      if (!r.ok) return `Non parte: ${r.error}`;
+      return [
+        `Generazione avviata — job ${r.job_id} (task ${r.external_id}).`,
+        `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
+        riferimenti.length ? `Allegati ${riferimenti.length} riferimenti dell'avatar: il volto resterà lo stesso.` : `Nessun riferimento avatar: la coerenza NON è garantita.`,
+        `Controlla fra un minuto con studio_stato.`,
+      ].join("\n");
+    }
+
+    case "studio_genera_video": {
+      const sid = Number(args.scena_id);
+      if (!sid) return "Errore: scena_id obbligatorio.";
+      const { data } = await sb.from("studio_scenes")
+        .select("id, project_id, prompt, speech, duration_s, start_image_url, studio_projects(aspect_ratio)")
+        .eq("id", sid).eq("brand", BRAND).maybeSingle();
+      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string } }) | null;
+      if (!sc) return `Scena ${sid} inesistente.`;
+      if (!sc.start_image_url) {
+        return `La scena ${sid} non ha ancora l'immagine iniziale. Genera prima quella con studio_genera_immagine: è il frame che tiene la coerenza del personaggio, senza si parte da zero e il volto cambia.`;
+      }
+      const prompt = String(args.prompt ?? sc.prompt ?? "").trim();
+      if (!prompt) return "Errore: la scena non ha una regia.";
+
+      const r = await avviaVideo({
+        prompt, immagineIniziale: String(sc.start_image_url),
+        aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
+        durata: Number(sc.duration_s) || 8,
+        projectId: Number(sc.project_id), sceneId: sid,
+      });
+      if (!r.ok) return `Non parte: ${r.error}`;
+      await sb.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
+      return [
+        `Clip in generazione — job ${r.job_id} (task ${r.external_id}).`,
+        `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
+        `I video richiedono qualche minuto. Controlla con studio_stato.`,
+      ].join("\n");
+    }
+
+    case "studio_stato": {
+      // Aggiorno prima i job in corso: così lo stato che restituisco è vero.
+      const agg = await aggiornaJobInCorso(15);
+      const pid = Number(args.progetto_id);
+
+      if (!pid) {
+        const { data } = await sb.from("studio_projects").select("id, name, angle, status, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(20);
+        const rows = (data as Record<string, unknown>[]) ?? [];
+        if (rows.length === 0) return "Nessun progetto. Creane uno con studio_progetto_crea.";
+        return ["PROGETTI", ...rows.map((r) => `#${r.id} ${r.name} [${r.status}] — ${r.angle ?? "senza angolo"}`)].join("\n");
+      }
+
+      const [p, s, j] = await Promise.all([
+        sb.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
+        sb.from("studio_scenes").select("*").eq("project_id", pid).order("idx"),
+        sb.from("studio_jobs").select("id, kind, status, progress, error, cost_actual, cost_estimate, scene_id").eq("project_id", pid).order("id", { ascending: false }).limit(30),
+      ]);
+      const prog = p.data as Record<string, unknown> | null;
+      if (!prog) return `Progetto ${pid} inesistente.`;
+      const scene = (s.data as Record<string, unknown>[]) ?? [];
+      const jobs = (j.data as Record<string, unknown>[]) ?? [];
+      const costo = jobs.reduce((x, r) => x + Number(r.cost_actual ?? r.cost_estimate ?? 0), 0);
+      const inCorso = jobs.filter((r) => r.status === "running" || r.status === "queued");
+
+      return [
+        `PROGETTO #${prog.id} — ${prog.name} [${prog.status}]`,
+        prog.angle ? `Angolo: ${prog.angle}` : "",
+        ``,
+        `SCENE (${scene.length})`,
+        ...scene.map((sc) =>
+          `  ${sc.idx}. [${sc.beat ?? "—"}] ${sc.status}` +
+          `${sc.start_image_url ? " · immagine ✓" : " · immagine —"}` +
+          `${sc.video_url ? " · clip ✓" : " · clip —"}` +
+          `${sc.error ? ` · errore: ${sc.error}` : ""}` +
+          `\n     "${String(sc.speech ?? "").slice(0, 110)}"` +
+          `${sc.video_url ? `\n     ${sc.video_url}` : sc.start_image_url ? `\n     ${sc.start_image_url}` : ""}`
+        ),
+        ``,
+        `JOB: ${inCorso.length} in corso · ${jobs.filter((r) => r.status === "done").length} completati · ${jobs.filter((r) => r.status === "error").length} falliti`,
+        agg.aggiornati ? `(appena aggiornati ${agg.aggiornati} job: ${agg.completati} completati, ${agg.falliti} falliti)` : "",
+        `Costo del progetto finora: ${eur(costo)}`,
+        ...jobs.filter((r) => r.status === "error").map((r) => `  job ${r.id} (${r.kind}) fallito: ${r.error}`),
+      ].filter(Boolean).join("\n");
+    }
+
+    default:
+      return `Strumento sconosciuto: ${name}`;
+  }
+}

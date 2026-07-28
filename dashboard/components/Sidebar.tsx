@@ -93,6 +93,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Installazione", href: "/trackem/setup" },
         ],
       },
+      { label: "Studio", ic: "🎬", href: "/studio", badge: "NUOVO" },
       { label: "Simulatore", ic: "◐", href: "/piano/simulatore" },
     ],
   },

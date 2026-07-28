@@ -546,6 +546,52 @@ Quando la sincronizzazione per inserzione scrive un giorno, rimuove da `ad_spend
 - `recurring_costs` vuota significa `Cfix_acq = 0` e quindi una soglia ottimista. La view lo dichiara con `costi_fissi_mancanti`.
 - Il CPA reale per inserzione richiede `utm_term={{ad.id}}` sugli URL delle ads, altrimenti l'attribuzione si ferma alla campagna.
 
+## MCP — il Claude del CEO dentro Jarvis
+
+Spec Studio: `docs/studio-spec.md`.
+
+Jarvis espone un server MCP su `/api/mcp`. Il modello mentale:
+
+```
+Claude Desktop  →  MCP  →  Jarvis  →  KIE / Higgsfield
+  (il regista)              (lo studio)   (le mani)
+```
+
+Il ragionamento lo paga l'abbonamento del CEO, non il budget API di Jarvis. Da qui passano solo dati e comandi.
+
+### Autenticazione
+
+Token in `mcp_keys`, generato da `/studio`. Due modi, equivalenti: header `Authorization: Bearer <token>`, oppure token nel path (`/api/mcp/<token>`) per i client che non sanno mandare header. Il token nell'URL vale quanto una password.
+
+Le chiavi hanno scope: `read` oppure `read+write`. Con la sola lettura i tool di scrittura **spariscono da `tools/list`** e vengono rifiutati anche se chiamati per nome.
+
+Il prefisso `/api/mcp` è escluso dal Basic Auth: ha la propria autenticazione, e Claude Desktop non sa mandare la password del browser.
+
+### Strumenti
+
+Lettura: `stato_business`, `soglie_cpa`, `ads_verdetti`, `trackem_dati`, `bibbia_leggi`, `budget_ai`, `studio_avatar_lista`, `studio_stato`.
+
+Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte), `task_crea`, `studio_avatar_crea`, `studio_progetto_crea`, `studio_storyboard_scrivi`, `studio_genera_immagine`, `studio_genera_video`.
+
+### Studio — la fabbrica creativa
+
+Tabelle: `studio_avatars`, `studio_projects`, `studio_scenes`, `studio_assets`, `studio_jobs`.
+
+L'avatar **non è una descrizione nel prompt**: è un record con immagini di riferimento bloccate, allegate a ogni generazione. È l'unico modo per avere lo stesso volto in tutte le clip.
+
+Il video parte sempre dall'immagine della scena (image-to-video). Generare una clip senza il frame iniziale è rifiutato: è il passaggio che tiene la coerenza.
+
+### Budget AI
+
+`ai_budget.daily_cap` è un tetto giornaliero in euro **separato dalla spesa pubblicitaria**. Il meccanismo non conta a posteriori: **prenota prima di spendere**.
+
+1. prima del job si scrive `ai_spend` in stato `reserved` con la stima;
+2. se il residuo non copre la stima il job **non parte**;
+3. a fine job la riga passa a `settled` con il costo reale (`creditsConsumed` di KIE);
+4. se il job fallisce la prenotazione viene **rilasciata**: un errore non consuma tetto.
+
+`v_ai_budget_today` espone tetto, prenotato, speso e residuo. Tetto a zero significa fermo, ed è il default.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.

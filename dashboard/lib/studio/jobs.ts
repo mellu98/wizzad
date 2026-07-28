@@ -1,0 +1,177 @@
+import "server-only";
+import { getServerSupabase } from "@/lib/supabase";
+import { consolida, prenota, rilascia } from "./budget";
+import { generaImmagine, generaVideo, kieStato, stimaCosto } from "./providers";
+
+// La coda. Ogni generazione è un job: si prenota il budget, si crea il task
+// dal provider, e l'attesa avviene fuori dalla richiesta HTTP.
+//
+// Nessuna generazione parte senza prenotazione andata a buon fine, e nessun
+// fallimento consuma il tetto.
+
+const BRAND = "onyx";
+
+export type JobRow = {
+  id: number;
+  project_id: number | null;
+  scene_id: number | null;
+  provider: string;
+  kind: string;
+  model: string | null;
+  external_id: string | null;
+  status: string;
+  progress: number;
+  output: { urls?: string[] } | null;
+  error: string | null;
+  cost_estimate: number;
+  cost_actual: number | null;
+  spend_id: number | null;
+  created_at: string;
+};
+
+export type AvvioJob =
+  | { ok: true; job_id: number; external_id: string; stima: number; residuo: number }
+  | { ok: false; error: string };
+
+async function avvia(
+  kind: "image" | "video",
+  input: Record<string, unknown>,
+  ctx: { projectId?: number | null; sceneId?: number | null },
+  lancia: () => Promise<{ ok: true; externalId: string; model: string } | { ok: false; error: string }>
+): Promise<AvvioJob> {
+  const supabase = getServerSupabase();
+  const stima = await stimaCosto(kind);
+
+  // 1) Prima i soldi. Se non c'è capienza il provider non viene nemmeno chiamato.
+  const p = await prenota(stima, { provider: "kie", kind, note: `studio ${kind}` });
+  if (!p.ok) return { ok: false, error: p.error };
+
+  // 2) Poi il provider.
+  const task = await lancia();
+  if (!task.ok) {
+    await rilascia(p.spendId, task.error);
+    return { ok: false, error: task.error };
+  }
+
+  const { data, error } = await supabase.from("studio_jobs").insert({
+    brand: BRAND,
+    project_id: ctx.projectId ?? null,
+    scene_id: ctx.sceneId ?? null,
+    provider: "kie",
+    kind,
+    model: task.model,
+    input,
+    external_id: task.externalId,
+    status: "running",
+    cost_estimate: stima,
+    spend_id: p.spendId,
+    started_at: new Date().toISOString(),
+  }).select("id").single();
+
+  if (error) {
+    await rilascia(p.spendId, error.message);
+    return { ok: false, error: error.message };
+  }
+
+  await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
+
+  return { ok: true, job_id: (data as { id: number }).id, external_id: task.externalId, stima, residuo: p.residuoDopo };
+}
+
+export async function avviaImmagine(opts: {
+  prompt: string; aspectRatio?: string; riferimenti?: string[];
+  projectId?: number | null; sceneId?: number | null; slot?: "start" | "end";
+}): Promise<AvvioJob> {
+  return avvia(
+    "image",
+    { prompt: opts.prompt, aspect_ratio: opts.aspectRatio, riferimenti: opts.riferimenti ?? [], slot: opts.slot ?? "start" },
+    { projectId: opts.projectId, sceneId: opts.sceneId },
+    () => generaImmagine({ prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti })
+  );
+}
+
+export async function avviaVideo(opts: {
+  prompt: string; immagineIniziale?: string; aspectRatio?: string; durata?: number;
+  projectId?: number | null; sceneId?: number | null;
+}): Promise<AvvioJob> {
+  return avvia(
+    "video",
+    { prompt: opts.prompt, immagine_iniziale: opts.immagineIniziale, aspect_ratio: opts.aspectRatio, durata: opts.durata },
+    { projectId: opts.projectId, sceneId: opts.sceneId },
+    () => generaVideo({
+      prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
+      aspectRatio: opts.aspectRatio, durata: opts.durata,
+    })
+  );
+}
+
+/**
+ * Aggiorna i job in corso interrogando il provider. Idempotente: chiamarla due
+ * volte non riconsolida due volte il budget, perché lo stato cambia solo la
+ * prima. La chiama sia l'interfaccia sia l'MCP quando si chiede lo stato.
+ */
+export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: number; completati: number; falliti: number }> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("studio_jobs")
+    .select("id, external_id, kind, scene_id, project_id, spend_id, input, status")
+    .eq("brand", BRAND).in("status", ["queued", "running"])
+    .not("external_id", "is", null)
+    .order("created_at", { ascending: true }).limit(limite);
+
+  const jobs = (data as (JobRow & { input: Record<string, unknown> })[] | null) ?? [];
+  let completati = 0, falliti = 0, aggiornati = 0;
+
+  for (const job of jobs) {
+    const st = await kieStato(job.external_id as string);
+    aggiornati += 1;
+
+    if (st.stato === "in_corso") {
+      await supabase.from("studio_jobs").update({ progress: st.progresso ?? 0 }).eq("id", job.id);
+      continue;
+    }
+
+    if (st.stato === "fallito") {
+      falliti += 1;
+      if (job.spend_id) await rilascia(job.spend_id, st.error);
+      await supabase.from("studio_jobs").update({
+        status: "error", error: st.error ?? "fallito", finished_at: new Date().toISOString(), cost_actual: 0,
+      }).eq("id", job.id);
+      if (job.scene_id) {
+        await supabase.from("studio_scenes").update({ status: "error", error: st.error ?? "fallito" }).eq("id", job.scene_id);
+      }
+      continue;
+    }
+
+    // completato
+    completati += 1;
+    const urls = st.urls ?? [];
+    if (job.spend_id) await consolida(job.spend_id, st.costo ?? null);
+    await supabase.from("studio_jobs").update({
+      status: "done", progress: 100, output: { urls },
+      cost_actual: st.costo ?? null, finished_at: new Date().toISOString(),
+    }).eq("id", job.id);
+
+    // L'asset entra in libreria con prompt e modello: senza, una cosa venuta
+    // bene non si può rifare.
+    if (urls[0]) {
+      await supabase.from("studio_assets").insert({
+        brand: BRAND, project_id: job.project_id, scene_id: job.scene_id,
+        kind: job.kind === "video" ? "video" : "image",
+        url: urls[0], source: "generated",
+        prompt: String((job.input as Record<string, unknown>)?.prompt ?? ""),
+        model: null, meta: { job_id: job.id, urls },
+      });
+
+      if (job.scene_id) {
+        const slot = String((job.input as Record<string, unknown>)?.slot ?? "start");
+        const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        if (job.kind === "video") { patch.video_url = urls[0]; patch.status = "done"; }
+        else if (slot === "end") patch.end_image_url = urls[0];
+        else patch.start_image_url = urls[0];
+        await supabase.from("studio_scenes").update(patch).eq("id", job.scene_id);
+      }
+    }
+  }
+
+  return { aggiornati, completati, falliti };
+}
