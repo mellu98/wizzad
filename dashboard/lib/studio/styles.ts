@@ -14,9 +14,9 @@ export type StileAd = {
   tagline: string;
   /** quando conviene usarlo, mostrato nella scelta */
   quando: string;
-  /** suffisso di stile applicato a ogni generazione di frame */
+  /** suffisso per i MODELLI (in inglese: lo seguono meglio) — frame */
   immagine: string;
-  /** suffisso applicato alla generazione della clip */
+  /** suffisso per i MODELLI (in inglese) — clip */
   video: string;
   /** true se il formato vive su un personaggio ricorrente */
   serveAvatar: boolean;
@@ -29,8 +29,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🤳",
     tagline: "Una persona vera che parla al telefono.",
     quando: "Il formato base della prova sociale: testimonianza, routine serale, prima/dopo.",
-    immagine: "Stile UGC autentico: girato con uno smartphone, luce naturale domestica, leggera grana, inquadratura a mezzo busto leggermente imperfetta, ambiente italiano vissuto. Nessuna estetica da studio, nessun trucco da set.",
-    video: "Movimento naturale da video fatto in casa, camera quasi ferma con micro-oscillazioni da selfie, espressioni spontanee.",
+    immagine: "Authentic UGC style: shot on a smartphone, natural home lighting, slight grain, slightly imperfect half-body framing, lived-in Italian home interior. No studio aesthetics, no set styling.",
+    video: "Natural homemade-video motion, nearly static camera with subtle selfie-style micro shake, spontaneous expressions.",
     serveAvatar: true,
   },
   {
@@ -39,8 +39,8 @@ export const STILI_AD: StileAd[] = [
     icon: "📦",
     tagline: "Apre il pacco, prova il prodotto, verdetto.",
     quando: "Il flusso del tutorial MaxFusion: arrivo del pacco → prova → risultato 24 ore dopo.",
-    immagine: "Scena di unboxing in salotto: pacco di cartone, mani in primo piano, prodotto ben visibile e fedele, luce da finestra, stile fotografico realistico da smartphone.",
-    video: "Gesti delle mani realistici sul pacco e sul prodotto, camera fissa appoggiata, ritmo calmo.",
+    immagine: "Living-room unboxing scene: cardboard package, hands in the foreground, product clearly visible and faithful to the real one, window light, realistic smartphone photography style.",
+    video: "Realistic hand gestures on the package and product, fixed propped-up camera, calm pacing.",
     serveAvatar: true,
   },
   {
@@ -49,8 +49,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🎙",
     tagline: "Spezzone d'intervista con microfono.",
     quando: "Autorevolezza: il consiglio dell'esperto che sembra rubato a un episodio vero.",
-    immagine: "Frame da studio podcast: microfono dinamico in primo piano, cuffie, luce calda soffusa, sfondo scuro con pannelli fonoassorbenti e insegna neon soft, inquadratura frontale a mezzo busto.",
-    video: "Ripresa statica da podcast con taglio occasionale, il soggetto parla al microfono gesticolando poco.",
+    immagine: "Podcast studio frame: dynamic microphone in the foreground, headphones, warm soft lighting, dark background with acoustic panels and a soft neon sign, frontal half-body framing.",
+    video: "Static podcast shot with occasional cuts, the subject talks into the microphone with minimal gesturing.",
     serveAvatar: true,
   },
   {
@@ -59,8 +59,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🦴",
     tagline: "Il corpo traslucido che mostra cosa succede dentro.",
     quando: "Perfetto per il russamento: si VEDE la via aerea che vibra e poi si apre col bite.",
-    immagine: "Corpo umano traslucido stile radiografia 3D: scheletro visibile, organi e vie aeree che si illuminano di arancione/azzurro incandescente, ambiente reale (camera da letto), resa cinematografica fotorealistica.",
-    video: "Animazione medica 3D: l'area interessata pulsa e si illumina mentre la voce spiega, camera lenta che avvicina.",
+    immagine: "Translucent human body in 3D X-ray style: visible skeleton, organs and airways glowing incandescent orange/blue, real environment (bedroom), photorealistic cinematic rendering.",
+    video: "3D medical animation: the affected area pulses and glows while the voiceover explains, slow push-in camera.",
     serveAvatar: false,
   },
   {
@@ -69,8 +69,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🧑‍🎨",
     tagline: "Personaggi 3D da corto animato che spiegano.",
     quando: "Spiegazioni virali: il problema raccontato come una storia animata da 30 secondi.",
-    immagine: "Stile corto animato 3D tipo Pixar: personaggi con proporzioni leggermente caricaturali, occhi espressivi, illuminazione cinematografica calda, oppure sfondo griglia blu luminosa per i passaggi spiegazione.",
-    video: "Animazione 3D fluida da corto animato, espressioni marcate, camera che segue la scena.",
+    immagine: "Pixar-like 3D animated short style: characters with slightly caricatured proportions, expressive eyes, warm cinematic lighting, or a glowing blue grid background for explanation beats.",
+    video: "Fluid 3D animation like an animated short, exaggerated expressions, camera following the action.",
     serveAvatar: true,
   },
   {
@@ -79,8 +79,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🏺",
     tagline: "Plastilina in stop-motion.",
     quando: "Si ferma il pollice: estetica artigianale che nel feed non assomiglia a niente.",
-    immagine: "Stop-motion in plastilina: personaggi e oggetti modellati a mano con impronte visibili, set in miniatura, luce da studio calda, profondità di campo corta.",
-    video: "Movimento a scatti da stop-motion, 12 fps percepiti, piccole imperfezioni di posizione fra i fotogrammi.",
+    immagine: "Claymation stop-motion: hand-modeled clay characters and objects with visible fingerprints, miniature set, warm studio light, shallow depth of field.",
+    video: "Jerky stop-motion movement, perceived 12 fps, small position imperfections between frames.",
     serveAvatar: false,
   },
   {
@@ -89,8 +89,8 @@ export const STILI_AD: StileAd[] = [
     icon: "✏️",
     tagline: "Cartoon illustrato con nomi e frecce.",
     quando: "Storie con protagonista nominato (\"Paolo russa da 10 anni…\") e frecce rosse.",
-    immagine: "Illustrazione cartoon 2D pulita: linee morbide, colori pastello, personaggio espressivo al centro, possibile freccia rossa disegnata che indica il soggetto.",
-    video: "Animazione 2D limitata: il personaggio si muove per pose chiave, sfondo quasi fermo.",
+    immagine: "Clean 2D cartoon illustration: soft lines, pastel colors, expressive character in the center, optional hand-drawn red arrow pointing at the subject.",
+    video: "Limited 2D animation: the character moves through key poses, background almost still.",
     serveAvatar: false,
   },
   {
@@ -99,8 +99,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🗣",
     tagline: "Il prodotto ha una bocca e ti parla.",
     quando: "Rottura del pattern: il bite stesso che si presenta e risponde alle obiezioni.",
-    immagine: "Il prodotto antropomorfizzato con una bocca espressiva realistica, in scena reale (comodino, bagno), luce naturale, resa fotorealistica dell'oggetto fedele al prodotto vero.",
-    video: "L'oggetto parla con lip-sync sulla bocca, piccoli movimenti di 'corpo', camera fissa.",
+    immagine: "The product anthropomorphized with a realistic expressive mouth, in a real scene (nightstand, bathroom), natural light, photorealistic rendering faithful to the real product.",
+    video: "The object speaks with lip-synced mouth, small 'body' movements, fixed camera.",
     serveAvatar: false,
   },
   {
@@ -109,8 +109,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🎬",
     tagline: "Sequenze metaforiche + product shot, voce narrante.",
     quando: "Il video di vendita lungo: metafore visive (coltello nel riso), dettagli macro, niente volto fisso.",
-    immagine: "Still life pubblicitario ad alto contrasto: oggetto metaforico su fondo colorato pieno, oppure dettaglio macro fotorealistico del problema/prodotto, luce dura da studio.",
-    video: "B-roll pubblicitario: movimenti lenti di camera sul soggetto, stacchi netti, nessun parlato in scena (voce narrante fuori campo).",
+    immagine: "High-contrast advertising still life: metaphorical object on a solid colored background, or a photorealistic macro detail of the problem/product, hard studio light.",
+    video: "Advertising b-roll: slow camera moves on the subject, hard cuts, no on-screen speech (voiceover only).",
     serveAvatar: false,
   },
   {
@@ -119,8 +119,8 @@ export const STILI_AD: StileAd[] = [
     icon: "🎵",
     tagline: "Il messaggio diventa una canzone.",
     quando: "Ricordabilità pura: il jingle che resta in testa. L'audio musicale va prodotto a parte.",
-    immagine: "Scena da videoclip musicale: il personaggio canta verso camera, luci colorate morbide, ambiente domestico trasfigurato da concerto.",
-    video: "Il personaggio canta a tempo, camera che si muove sul ritmo, energia da videoclip.",
+    immagine: "Music-video scene: the character sings to camera, soft colored lights, a home environment transfigured into a concert.",
+    video: "The character sings on beat, camera moving with the rhythm, music-video energy.",
     serveAvatar: true,
   },
 ];

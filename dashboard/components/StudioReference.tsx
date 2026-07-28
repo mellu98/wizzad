@@ -101,6 +101,22 @@ export default function StudioReference({
     setBusy(null);
   }
 
+  // Dal transcript (qualunque lingua) allo storyboard italiano: adattamento,
+  // non traduzione. Sostituisce le scene: le clip già fatte restano in libreria.
+  async function adatta() {
+    if (busy) return;
+    if (!confirm("Adatto il transcript in uno storyboard italiano per ONYX. Le scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?")) return;
+    setBusy("adatta"); setMsg("Adatto lo script per ONYX…");
+    const r = await post("/api/studio/adatta", { progetto_id: progettoId });
+    if (r.ok) {
+      setMsg(`Storyboard pronto: ${r.n} scene in italiano (speech) con regia per i modelli. Vai nel tab Storyboard.`);
+      router.refresh();
+    } else {
+      setMsg(`Adattamento fallito: ${r.error}`);
+    }
+    setBusy(null);
+  }
+
   async function usaInScena(frame: Frame, scenaId: number) {
     if (!scenaId) return;
     const r = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, start_image_url: frame.url });
@@ -152,12 +168,17 @@ export default function StudioReference({
               <span className="rf-txt-btns">
                 <button className="tk-btn" onClick={ritrascrivi} disabled={!!busy} type="button">↻ Scribe</button>
                 <button className="tk-btn" onClick={salvaTranscript} disabled={!!busy} type="button">Salva</button>
+                <button className="sb-all" onClick={adatta} disabled={!!busy || !testo.trim()} type="button"
+                  title="Adatta (non traduce) il transcript in uno storyboard italiano per ONYX">
+                  {busy === "adatta" ? "…" : "🇮🇹 Adatta per ONYX"}
+                </button>
               </span>
             </div>
             <textarea value={testo} onChange={(e) => setTesto(e.target.value)}
               placeholder="La trascrizione compare qui dopo l'upload. Oppure incollala." />
             <p className="mt-nota">
-              Da qui il tuo Claude (via MCP) riscrive lo script per ONYX e lo spezza nei beat dello storyboard.
+              L&apos;ad può essere in qualunque lingua: <b>Adatta per ONYX</b> non traduce, riscrive —
+              speech in italiano parlato, regia in inglese per i modelli, beat che funzionano.
             </p>
           </div>
         </div>

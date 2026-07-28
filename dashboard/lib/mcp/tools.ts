@@ -539,7 +539,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       if (!prompt) return "Errore: la scena non ha una regia.";
       const speech = String(sc.speech ?? "").trim();
       const promptVideo = (speech
-        ? `${prompt}\n\nLa persona nella scena parla in italiano e dice, con tono naturale: "${speech}". Lip-sync accurato, nessun sottotitolo impresso.`
+        ? `${prompt}\n\nThe person in the scene speaks ITALIAN and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.`
         : prompt) + `\n\n${stile.video}`;
 
       const r = await avviaVideo({
@@ -594,21 +594,24 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         return ["PROGETTI", ...rows.map((r) => `#${r.id} ${r.name} [${r.status}] — ${r.angle ?? "senza angolo"}`)].join("\n");
       }
 
-      const [p, s, j] = await Promise.all([
+      const [p, sr, j] = await Promise.all([
         sb.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
         sb.from("studio_scenes").select("*").eq("project_id", pid).order("idx"),
         sb.from("studio_jobs").select("id, kind, status, progress, error, cost_actual, cost_estimate, scene_id").eq("project_id", pid).order("id", { ascending: false }).limit(30),
       ]);
       const prog = p.data as Record<string, unknown> | null;
       if (!prog) return `Progetto ${pid} inesistente.`;
-      const scene = (s.data as Record<string, unknown>[]) ?? [];
+      const scene = (sr.data as Record<string, unknown>[]) ?? [];
       const jobs = (j.data as Record<string, unknown>[]) ?? [];
       const costo = jobs.reduce((x, r) => x + Number(r.cost_actual ?? r.cost_estimate ?? 0), 0);
       const inCorso = jobs.filter((r) => r.status === "running" || r.status === "queued");
 
       return [
-        `PROGETTO #${prog.id} — ${prog.name} [${prog.status}]`,
+        `PROGETTO #${prog.id} — ${prog.name} [${prog.status}] · stile ${stileById(prog.style as string).nome}`,
         prog.angle ? `Angolo: ${prog.angle}` : "",
+        prog.reference_transcript
+          ? `TRANSCRIPT DEL RIFERIMENTO (adatta in italiano, non tradurre — speech ITA, regia ENG):\n${String(prog.reference_transcript).slice(0, 1500)}`
+          : "",
         ``,
         `SCENE (${scene.length})`,
         ...scene.map((sc) =>

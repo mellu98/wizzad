@@ -35,7 +35,7 @@ export async function POST(req: Request) {
       avatarRefs = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
     }
     const prompt = (body.prompt?.trim()) ||
-      `Ricrea fedelmente questa inquadratura: stessa composizione, stessa disposizione e stessa luce. Sostituisci il prodotto con il bite anti-russamento ONYX e la persona con il personaggio dei riferimenti. Rimuovi ogni testo e sottotitolo impresso. ${stile.immagine}`;
+      `Faithfully recreate this exact shot: same composition, same layout, same lighting. Replace the product with the ONYX anti-snoring mouthpiece and the person with the character from the reference images. Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
     const r = await avviaImmagine({
       prompt, aspectRatio: prog.aspect_ratio ?? "9:16",
       riferimenti: [frame, ...avatarRefs].slice(0, 5),
@@ -95,8 +95,10 @@ export async function POST(req: Request) {
     // Veo 3 genera l'audio nativamente: la battuta va DENTRO il prompt, ed è
     // così che le scene parlano (stesso trucco di MaxFusion con Veo 3.1).
     const speech = String(sc.speech ?? "").trim();
+    // Istruzioni in inglese (i modelli le seguono meglio), battuta in ITALIANO:
+    // è la lingua che il pubblico sente, qualunque sia la lingua dell'ad copiata.
     const promptVideo = (speech
-      ? `${prompt}\n\nLa persona nella scena parla in italiano e dice, con tono naturale: "${speech}". Lip-sync accurato, nessun sottotitolo impresso.`
+      ? `${prompt}\n\nThe person in the scene speaks ITALIAN and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.`
       : prompt) + `\n\n${stile.video}`;
     const r = await avviaVideo({
       prompt: promptVideo, immagineIniziale: String(sc.start_image_url),

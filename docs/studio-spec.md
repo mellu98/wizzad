@@ -236,6 +236,29 @@ Fuori dal tool: montaggio finale (musica, transizioni) in Premiere.
 - Montaggio automatico (renderer + musica): fase successiva, pezzo a sé.
 - Pubblicazione su Meta: manuale o dietro approvazione — spende soldi veri.
 
+## 6-bis. Le lingue — una politica sola
+
+Le ads di riferimento arrivano spesso dall'America. La regola è: **si carica
+l'originale così com'è**, e ogni pezzo del sistema parla la lingua del suo
+destinatario.
+
+| Campo | Lingua | Perché |
+|---|---|---|
+| Transcript del riferimento | originale (di solito EN) | è materiale di studio, Scribe rileva la lingua da solo |
+| **Speech** delle scene | **italiano** | è quello che il pubblico sente; Veo lo pronuncia e ElevenLabs lo sintetizza |
+| **Regia** delle scene | **inglese** | la leggono i modelli video/immagine, che seguono meglio l'inglese |
+| Suffissi di stile (`styles.ts`) | inglese | idem: sono per i modelli |
+| UI, nomi, tagline | italiano | sono per il CEO |
+
+Il ponte è **"Adatta per ONYX"** (`/api/studio/adatta`, bottone nel tab
+Riferimento): prende il transcript in qualunque lingua e produce lo
+storyboard — speech italiano ADATTATO (non tradotto: riferimenti culturali
+italiani, euro, contrassegno come leva di fiducia, niente claim medici),
+regia in inglese, beat giusti. Usa la chiave Claude di Jarvis, logga in
+`ai_usage`, e SOSTITUISCE le scene previa conferma (le clip già generate
+restano in libreria). Lo stesso lavoro può farlo Claude Desktop via MCP:
+`studio_stato` espone il transcript con la stessa istruzione.
+
 ## 7. Regole ferme
 
 - Nessun job parte senza prenotazione di budget andata a buon fine.

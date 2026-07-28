@@ -82,7 +82,7 @@ export async function POST(req: Request) {
     // Se l'avatar ha già dei riferimenti, il nuovo ritratto parte da quelli:
     // così ogni foto aggiunta è la STESSA persona in un'altra situazione.
     const prompt = (body.prompt?.trim()) ||
-      `Ritratto fotorealistico a mezzo busto di ${a.description}. Guarda in camera, espressione naturale, luce da finestra morbida, ambiente domestico italiano sfocato alle spalle. Aspetto autentico da persona vera, non da modello. Nessuna scritta.`;
+      `Photorealistic half-body portrait of: ${a.description}. Looking at the camera, natural expression, soft window light, blurred Italian home interior behind. Authentic real-person look, not a model. No text anywhere.`;
     const r = await avviaImmagine({
       prompt, aspectRatio: "9:16",
       riferimenti: a.reference_urls ?? [],

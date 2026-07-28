@@ -1,0 +1,135 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { resolveCreds } from "@/lib/integrations";
+import { stileById } from "@/lib/studio/styles";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+const BRAND = "onyx";
+
+// L'adattatore: dal transcript dell'ad di riferimento (di solito inglese)
+// allo storyboard italiano di ONYX.
+//
+// Non è una traduzione: un'ad americana tradotta letteralmente suona
+// americana. È un adattamento — stessi beat che funzionano, riferimenti
+// culturali nostri, e il prodotto è il nostro.
+//
+// Due lingue, due destinatari: lo SPEECH in italiano (lo sente il pubblico),
+// la REGIA in inglese (la leggono i modelli video, che la seguono meglio).
+
+type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number };
+
+export async function POST(req: Request) {
+  let body: { progetto_id?: number };
+  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  const pid = Number(body.progetto_id);
+  if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
+
+  const supabase = getServerSupabase();
+  const pr = await supabase.from("studio_projects")
+    .select("id, name, angle, brief, style, reference_transcript")
+    .eq("id", pid).eq("brand", BRAND).maybeSingle();
+  const prog = pr.data as { id: number; name: string; angle: string | null; brief: string | null; style: string | null; reference_transcript: string | null } | null;
+  if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
+  const transcript = (prog.reference_transcript ?? "").trim();
+  if (!transcript) return NextResponse.json({ ok: false, error: "Nessun transcript: carica il riferimento (o incollalo) nel tab Riferimento" }, { status: 400 });
+
+  const { secrets, config } = await resolveCreds("claude");
+  const apiKey = secrets.api_key;
+  if (!apiKey) return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
+  const model = config.model || "claude-sonnet-5";
+
+  const stile = stileById(prog.style);
+
+  // Il contesto brand: le sezioni compilate di posizionamento/prodotto/avatar,
+  // tagliate — servono i fatti, non un romanzo nel prompt.
+  const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", BRAND);
+  const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
+    .filter((s) => /^0[012]-/.test(s.path) && (s.content ?? "").trim())
+    .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 900)}`)
+    .join("\n\n")).slice(0, 6000);
+
+  const tool = {
+    name: "storyboard",
+    description: "Lo storyboard adattato per ONYX.",
+    input_schema: {
+      type: "object",
+      properties: {
+        scene: {
+          type: "array",
+          description: "Da 4 a 8 scene, in ordine.",
+          items: {
+            type: "object",
+            properties: {
+              beat: { type: "string", enum: ["hook", "problema", "agitazione", "dimostrazione", "prova", "offerta", "cta"] },
+              speech: { type: "string", description: "ITALIANO parlato, colloquiale. Max ~22 parole per scena da 8 secondi. Adattato, non tradotto." },
+              regia: { type: "string", description: "IN ENGLISH, for the video model: shot, setting, action, light. Never describe the face (the avatar reference handles it)." },
+              durata: { type: "number", description: "Secondi, default 8" },
+            },
+            required: ["beat", "speech", "regia"],
+          },
+        },
+      },
+      required: ["scene"],
+    },
+  };
+
+  const system =
+    "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno. " +
+    "Ricevi il transcript di un'ad vincente di un competitor (spesso in inglese) e lo ADATTI per il mercato italiano: stessi beat che funzionano, ma NON tradurre letteralmente — riscrivi come parlerebbe una persona italiana vera, riferimenti culturali italiani, prezzi in euro, pagamento alla consegna come leva di fiducia. " +
+    "Lo speech è quello che il pubblico SENTE: italiano colloquiale, frasi corte, zero claim medici assoluti (niente 'cura', 'elimina per sempre'). " +
+    "La regia è per i modelli video e va in INGLESE: inquadratura, ambiente, azione, luce. Mai descrivere il volto. " +
+    `Formato dell'ad: ${stile.nome} — ${stile.quando}` +
+    (prog.angle ? ` Angolo scelto: ${prog.angle}.` : "");
+
+  let json: { content?: { type: string; name?: string; input?: { scene?: SceneOut[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model, max_tokens: 3000, system,
+        tools: [tool], tool_choice: { type: "tool", name: "storyboard" },
+        messages: [{
+          role: "user",
+          content:
+            (contesto ? `CONTESTO BRAND (dalla Bibbia):\n${contesto}\n\n` : "") +
+            `TRANSCRIPT DELL'AD DI RIFERIMENTO:\n${transcript.slice(0, 8000)}\n\n` +
+            "Adatta questo script per ONYX nello storyboard.",
+        }],
+      }),
+    });
+    json = await res.json();
+    if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
+  }
+
+  const blocco = (json.content ?? []).find((b) => b.type === "tool_use" && b.name === "storyboard");
+  const scene = (blocco?.input?.scene ?? []).filter((s) => (s.speech ?? "").trim() && (s.regia ?? "").trim()).slice(0, 8);
+  if (scene.length === 0) return NextResponse.json({ ok: false, error: "Il modello non ha prodotto scene: riprova" }, { status: 502 });
+
+  // Sostituisce lo storyboard (la UI chiede conferma prima). Le clip già
+  // generate non si perdono: restano nella libreria del progetto.
+  await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
+  const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => ({
+    brand: BRAND, project_id: pid, idx: i + 1,
+    beat: s.beat ?? null,
+    speech: (s.speech ?? "").trim(),
+    prompt: (s.regia ?? "").trim(),
+    duration_s: Math.min(Math.max(Number(s.durata) || 8, 2), 30),
+    status: "draft",
+  })));
+  if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+  await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid);
+
+  const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
+  await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-adatta", model, tokens });
+
+  return NextResponse.json({
+    ok: true,
+    scene: scene.map((s) => ({ beat: s.beat, speech: s.speech })),
+    n: scene.length,
+    tokens,
+  });
+}
