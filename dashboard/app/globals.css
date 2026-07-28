@@ -3568,16 +3568,23 @@ a.btn {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-width: none;
+  /* La barra si vede: nascosta, niente diceva che il menu continuava sotto
+     il bordo, ed era il motivo per cui metà navigazione sembrava sparita. */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 168, 212, 0.22) transparent;
 }
 
-.os-nav::-webkit-scrollbar {
-  display: none;
+.os-nav::-webkit-scrollbar { width: 5px; }
+.os-nav::-webkit-scrollbar-track { background: transparent; }
+.os-nav::-webkit-scrollbar-thumb {
+  background: rgba(148, 168, 212, 0.18);
+  border-radius: 999px;
 }
+.os-nav:hover::-webkit-scrollbar-thumb { background: rgba(148, 168, 212, 0.34); }
 
 .os-nav .nav-group {
-  margin-top: 16px;
-  padding: 0 10px 7px;
+  margin-top: 12px;
+  padding: 0 10px 5px;
   color: #505972;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 8px;
@@ -3586,9 +3593,9 @@ a.btn {
 }
 
 .os-nav .nav-item {
-  min-height: 38px;
+  min-height: 32px;
   gap: 10px;
-  padding: 9px 10px;
+  padding: 6px 10px;
   border: 1px solid transparent;
   border-radius: 9px;
   color: #8d96ab;
@@ -4908,9 +4915,11 @@ a.btn {
 }
 
 .os-sidebar .os-nav .nav-item {
-  min-height: 46px;
-  gap: 13px;
-  padding: 11px 13px;
+  /* Righe compatte: con quindici voci, 46px l'una mandavano metà
+     navigazione sotto il bordo della finestra. */
+  min-height: 34px;
+  gap: 12px;
+  padding: 7px 12px;
   border: 1px solid transparent;
   border-radius: 13px;
   color: #92919e;
@@ -4956,8 +4965,8 @@ a.btn {
 }
 
 .os-sidebar .os-nav .nav-item.sub {
-  min-height: 36px;
-  padding: 7px 10px;
+  min-height: 27px;
+  padding: 4px 10px;
   border-radius: 9px;
   font-size: 12px;
 }
@@ -5671,7 +5680,7 @@ a.btn {
   display: flex; flex-direction: column; gap: 1px; }
 .nav-sub::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px;
   width: 1px; background: var(--border-strong); }
-.nav-item.sub { font-size: 12.5px; padding: 6px 10px; color: var(--ink-muted); }
+.nav-item.sub { font-size: 12px; padding: 4px 10px; min-height: 26px; color: var(--ink-muted); }
 .nav-item.sub:hover { color: var(--ink); }
 .nav-item.sub.active { color: var(--ink); background: var(--surface-hover); font-weight: 600; }
 .os-tagline { padding: 16px 18px 18px; border-top: 1px solid var(--border); }
@@ -7218,3 +7227,13 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 }
 .mk-rev:hover { color: var(--bad); border-color: var(--bad); }
 .mk-revoked td { opacity: 0.45; }
+
+/* Piede della sidebar: una riga sola, così lo spazio va alla navigazione. */
+.os-sidebar .os-tagline {
+  margin-top: 10px;
+  padding: 9px 12px 0;
+  border-top: 1px solid var(--border);
+}
+.os-sidebar .os-tagline p, .os-sidebar .os-tagline-h { display: none; }
+.os-sidebar .os-tagline-b { font-size: 10px; color: var(--ink-muted); letter-spacing: 0.06em; }
+.os-sidebar.collapsed .os-tagline { display: none; }

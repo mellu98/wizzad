@@ -28,7 +28,9 @@ const RUN_LABEL: Record<string, string> = { running: "In corso", success: "Riusc
 
 export default function HermesDock() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(true);
+  // Chiuso per difetto: aperto copriva il contenuto della pagina sotto.
+  // Resta una pastiglia in basso a destra, e lo apri quando ti serve.
+  const [open, setOpen] = useState(false);
   const [dim, setDim] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
 
@@ -48,7 +50,7 @@ export default function HermesDock() {
 
   // ripristina stato dock
   useEffect(() => {
-    setOpen(localStorage.getItem(LS_OPEN) !== "0");
+    setOpen(localStorage.getItem(LS_OPEN) === "1");
     const t = localStorage.getItem(LS_TAB) as Tab | null;
     if (t === "note" || t === "task" || t === "chat") setTab(t);
     setNote(localStorage.getItem(LS_NOTE) ?? "");

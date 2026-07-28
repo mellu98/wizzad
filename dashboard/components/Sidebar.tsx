@@ -1,7 +1,6 @@
 "use client";
 
-// Navigazione principale. Struttura piatta e leggibile (stile catalogo):
-// poche sezioni, figli annidati sotto una guida verticale, badge per le novità.
+// Navigazione principale.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,28 +12,57 @@ type NavItem = {
   ic: string;
   href: string;
   badge?: string;
-  /** figli sempre visibili sotto il parent (come il catalogo tool) */
+  /** sottovoci: restano chiuse finché non entri nel ramo o apri il chevron */
   children?: Child[];
-  /** se true i figli si aprono solo su click */
-  collapsible?: boolean;
 };
 
+// Quattro gruppi, quindici voci. Il criterio non è "dove sta il codice" ma
+// "cosa stai facendo": guardo i numeri, produco qualcosa, faccio lavorare
+// l'AI, configuro. Tutto il resto è annidato sotto il suo genitore, perché
+// una navigazione con quaranta righe non è una navigazione.
 const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "",
     items: [
-      { label: "Chat Hermes", ic: "◈", href: "/hermes" },
+      { label: "Hermes", ic: "◈", href: "/hermes" },
       { label: "Dashboard", ic: "◩", href: "/" },
     ],
   },
   {
-    group: "LAVORO",
+    group: "NUMERI",
+    items: [
+      {
+        label: "P&L",
+        ic: "◴",
+        href: "/finance/pnl",
+        children: [
+          { label: "CPD per coorti", href: "/finance/cpd" },
+          { label: "Simulatore", href: "/piano/simulatore" },
+        ],
+      },
+      { label: "Ordini", ic: "▤", href: "/vendite/ordini" },
+      { label: "Consegne COD", ic: "◇", href: "/fulfillment" },
+      {
+        label: "Track'em",
+        ic: "◎",
+        href: "/trackem",
+        badge: "NUOVO",
+        children: [
+          { label: "Soglie CPA", href: "/trackem/soglie" },
+          { label: "Inserzioni", href: "/trackem/ads" },
+          { label: "Spesa Meta", href: "/marketing" },
+          { label: "Installazione", href: "/trackem/setup" },
+        ],
+      },
+    ],
+  },
+  {
+    group: "PRODURRE",
     items: [
       {
         label: "Tools",
         ic: "✦",
         href: "/tools",
-        badge: "NUOVO",
         children: [
           { label: "Creatività & Video", href: "/tools/creativita" },
           { label: "Copy & Pagine", href: "/tools/copy" },
@@ -43,24 +71,11 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Numeri & Scala", href: "/tools/numeri" },
         ],
       },
-      { label: "Piani", ic: "◫", href: "/hermes/piani" },
-      { label: "Task", ic: "☰", href: "/hermes/tasks" },
-      { label: "Pipeline", ic: "◉", href: "/hermes/playground" },
-      { label: "Approvazioni", ic: "✓", href: "/hermes/approvazioni" },
-      { label: "Autopilot", ic: "➤", href: "/hermes/autopilot" },
-    ],
-  },
-  {
-    group: "INTELLIGENZA",
-    items: [
-      { label: "Agenti", ic: "✧", href: "/hermes/agenti" },
-      { label: "Skills", ic: "❖", href: "/hermes/skills" },
-      { label: "Esecuzioni", ic: "▦", href: "/hermes/runs" },
+      { label: "Studio", ic: "▶", href: "/studio", badge: "NUOVO" },
       {
         label: "Bibbia",
-        ic: "▤",
+        ic: "❖",
         href: "/bibbia",
-        collapsible: true,
         children: [
           { label: "Brand Core", href: "/bibbia/00-brand-core" },
           { label: "Prodotto", href: "/bibbia/01-product" },
@@ -74,46 +89,41 @@ const NAV: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    group: "BUSINESS",
+    group: "LAVORO AI",
     items: [
-      { label: "Ordini", ic: "▤", href: "/vendite/ordini" },
-      { label: "Pipeline COD", ic: "◇", href: "/fulfillment" },
-      { label: "P&L", ic: "◴", href: "/finance/pnl" },
-      { label: "CPD Coorti", ic: "◉", href: "/finance/cpd" },
-      { label: "Advertising", ic: "△", href: "/marketing" },
+      { label: "Task", ic: "☰", href: "/hermes/tasks" },
+      { label: "Lavagna", ic: "⬡", href: "/hermes/playground" },
+      { label: "Approvazioni", ic: "✓", href: "/hermes/approvazioni" },
       {
-        label: "Track'em",
-        ic: "◎",
-        href: "/trackem",
-        badge: "NUOVO",
-        collapsible: true,
+        label: "Agenti",
+        ic: "✧",
+        href: "/hermes/agenti",
         children: [
-          { label: "Soglie", href: "/trackem/soglie" },
-          { label: "Inserzioni", href: "/trackem/ads" },
-          { label: "Installazione", href: "/trackem/setup" },
+          { label: "Skills", href: "/hermes/skills" },
+          { label: "Esecuzioni", href: "/hermes/runs" },
+          { label: "Piani", href: "/hermes/piani" },
+          { label: "Autopilot", href: "/hermes/autopilot" },
         ],
       },
-      { label: "Studio", ic: "🎬", href: "/studio", badge: "NUOVO" },
-      { label: "Simulatore", ic: "◐", href: "/piano/simulatore" },
     ],
   },
   {
     group: "SISTEMA",
     items: [
-      { label: "Graphify", ic: "◎", href: "/graph" },
       {
         label: "Integrazioni",
         ic: "⇄",
         href: "/integrazioni",
-        collapsible: true,
         children: [
           { label: "Shopify", href: "/integrazioni/shopify" },
           { label: "Meta Ads", href: "/integrazioni/meta" },
           { label: "WiDrop", href: "/integrazioni/widrop" },
           { label: "Claude AI", href: "/integrazioni/claude" },
           { label: "KIE AI", href: "/integrazioni/kie" },
+          { label: "Higgsfield", href: "/integrazioni" },
         ],
       },
+      { label: "Graphify", ic: "◉", href: "/graph" },
     ],
   },
 ];
@@ -126,6 +136,11 @@ export default function Sidebar({ active }: { active?: string }) {
   useEffect(() => {
     setCollapsed(localStorage.getItem("jarvis.sidebar") === "collapsed");
   }, []);
+
+  // Cambiando pagina l'apertura torna a seguire la rotta: apri Tools, vai in
+  // Track'em, e Tools si richiude da solo. Senza questo la sidebar cresce a
+  // ogni click finché metà voci finiscono sotto il bordo.
+  useEffect(() => { setOpen({}); }, [pathname]);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
@@ -160,11 +175,10 @@ export default function Sidebar({ active }: { active?: string }) {
             {section.items.map((item) => {
               const parentActive = isActive(item.href) || active === item.label;
               const inBranch = item.children?.some((c) => isActive(c.href)) ?? false;
-              // I figli non-collapsible restano sempre visibili (come un catalogo);
-              // quelli collapsible si aprono su click o quando sei dentro il ramo.
-              const expanded = item.collapsible
-                ? (open[item.label] ?? (parentActive || inBranch))
-                : true;
+              // Chiuse per difetto: si aprono quando sei dentro quel ramo, o
+              // quando lo apri tu. Una sidebar sempre tutta espansa non è un
+              // indice, è un muro.
+              const expanded = open[item.label] ?? (parentActive || inBranch);
 
               if (!item.children) {
                 return (
@@ -186,13 +200,11 @@ export default function Sidebar({ active }: { active?: string }) {
                       <span className="nav-label">{item.label}</span>
                       {item.badge && <span className="nav-badge">{item.badge}</span>}
                     </Link>
-                    {item.collapsible && (
-                      <button className={`nav-burger ${expanded ? "open" : ""}`} type="button"
-                        aria-label={`${expanded ? "Chiudi" : "Apri"} ${item.label}`} aria-expanded={expanded}
-                        onClick={() => setOpen((cur) => ({ ...cur, [item.label]: !expanded }))}>
-                        ⌄
-                      </button>
-                    )}
+                    <button className={`nav-burger ${expanded ? "open" : ""}`} type="button"
+                      aria-label={`${expanded ? "Chiudi" : "Apri"} ${item.label}`} aria-expanded={expanded}
+                      onClick={() => setOpen({ [item.label]: !expanded })}>
+                      ⌄
+                    </button>
                   </div>
                   {expanded && !collapsed && (
                     <div className="nav-sub">
@@ -211,12 +223,9 @@ export default function Sidebar({ active }: { active?: string }) {
         ))}
       </nav>
 
-      <div className="spacer" />
-      <div className="os-tagline">
-        <div className="os-tagline-h">/ IL TUO E-COMMERCE OS</div>
-        <p>Hermes e i suoi agenti lavorano sui tuoi dati reali, sempre verificati.</p>
-        <span className="os-tagline-b">Jarvis · ONYX</span>
-      </div>
+      {/* Una riga, non un blocco: il vecchio piede decorativo si mangiava
+          centoventi pixel di navigazione, ed erano le ultime voci del menu. */}
+      <div className="os-tagline"><span className="os-tagline-b">Jarvis · ONYX</span></div>
     </aside>
   );
 }
