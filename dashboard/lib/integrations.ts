@@ -14,7 +14,7 @@ export type FieldDef = {
 };
 
 export type ConnectorDef = {
-  id: "shopify" | "meta" | "widrop" | "supabase" | "claude" | "kie" | "higgsfield";
+  id: "shopify" | "meta" | "widrop" | "supabase" | "claude" | "kie" | "higgsfield" | "elevenlabs";
   name: string;
   icon: string;
   accent: string;
@@ -99,6 +99,19 @@ export const CONNECTORS: ConnectorDef[] = [
     blurb: "Database e view P&L. È la spina dorsale: gestito dalle env di deploy.",
     managed: false,
     fields: [],
+  },
+  {
+    id: "elevenlabs",
+    name: "ElevenLabs",
+    icon: "🎙",
+    accent: "#22d3ee",
+    blurb: "Voci per le clip dello Studio: catalogo, cloni e trascrizione. Abbonamento flat: non consuma il budget AI a consumo.",
+    managed: true,
+    fields: [
+      { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "sk_…" },
+      { name: "voice_id", label: "Voce predefinita (voice id)", secret: false, where: "config", placeholder: "vuoto = scegli per progetto" },
+      { name: "model_tts", label: "Modello TTS", secret: false, where: "config", placeholder: "eleven_multilingual_v2" },
+    ],
   },
   {
     id: "higgsfield",

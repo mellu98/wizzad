@@ -212,16 +212,18 @@ Fuori dal tool: montaggio finale (musica, transizioni) in Premiere.
 - Striscia miniature con timestamp; per frame: **Ricrea con AI** (nano-banana
   con il frame come riferimento = Banana Clone), **→ Libreria**,
   **→ Storyboard** (diventa lo start frame di una scena nuova), Scarica.
-- Trascrizione: il video caricato passa da un modello STT. Scelta consigliata:
-  il modello speech-to-text disponibile sul market KIE (stessa chiave, stesso
-  contatore budget); ripiego onesto: campo per incollare il transcript a mano.
+- Trascrizione: **ElevenLabs Scribe** (stessa chiave della voce, abbonamento
+  flat); ripiego onesto: campo per incollare il transcript a mano.
 
-**Fase C — Voce.**
-- Veo 3 genera l'audio nativamente: lo **speech va dentro il prompt video**
-  come battuta di dialogo. È così che MaxFusion fa parlare le scene da 8s.
-  Richiede solo di formattare il prompt (speech + regia) nel provider.
-- Voci da catalogo / clonazione = ElevenLabs con chiave propria: dopo, campo
-  già previsto sull'avatar (`voice_id`).
+**Fase C — Voce (decisa: ElevenLabs, il CEO ha l'abbonamento).**
+- Due strade che convivono: **Veo 3 genera l'audio nativamente** (lo speech
+  entra nel prompt video come battuta di dialogo — implementato in
+  `/api/studio/genera`), e **ElevenLabs sintetizza la traccia** per scena
+  (`lib/studio/elevenlabs.ts`), salvata nel bucket `studio` e agganciata alla
+  scena. Catalogo voci e cloni dal selettore del progetto.
+- Abbonamento flat: **non passa dal budget AI a consumo**; il limite vero sono
+  i caratteri del piano, mostrati in Integrazioni.
+- La trascrizione di CopyLab userà **Scribe** (`trascrivi()` già pronta).
 
 **Fase D — Rifiniture.**
 - Duplica scena, riordino, inserisci scena in mezzo.
@@ -232,7 +234,6 @@ Fuori dal tool: montaggio finale (musica, transizioni) in Premiere.
 ### 6.4 Cosa resta dichiaratamente fuori
 
 - Montaggio automatico (renderer + musica): fase successiva, pezzo a sé.
-- Clonazione voce: richiede chiave ElevenLabs.
 - Pubblicazione su Meta: manuale o dietro approvazione — spende soldi veri.
 
 ## 7. Regole ferme

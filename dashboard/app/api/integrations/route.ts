@@ -88,6 +88,7 @@ async function verify(connector: string): Promise<VerifyResult> {
     if (connector === "widrop") return await verifyWidrop();
     if (connector === "claude") return await verifyClaude();
     if (connector === "kie") return await verifyKie();
+    if (connector === "elevenlabs") return await verifyElevenLabs();
   } catch (e) {
     return { ok: false, detail: e instanceof Error ? e.message : String(e) };
   }
@@ -262,6 +263,21 @@ async function verifyClaude(): Promise<VerifyResult> {
     return { ok: true, detail: `Chiave valida · modello ${model}` };
   } catch (e) {
     return { ok: false, detail: `Rete Claude: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+async function verifyElevenLabs(): Promise<VerifyResult> {
+  const { secrets } = await resolveCreds("elevenlabs");
+  const key = secrets.api_key;
+  if (!key) return { ok: false, detail: "API key mancante" };
+  try {
+    const res = await fetch("https://api.elevenlabs.io/v1/user", { headers: { "xi-api-key": key } });
+    if (!res.ok) return { ok: false, detail: `ElevenLabs: HTTP ${res.status} — chiave non valida?` };
+    const j = await res.json() as { subscription?: { tier?: string; character_count?: number; character_limit?: number } };
+    const sub = j.subscription;
+    return { ok: true, detail: sub ? `Piano ${sub.tier} · ${sub.character_count?.toLocaleString("it-IT")}/${sub.character_limit?.toLocaleString("it-IT")} caratteri` : "Chiave valida" };
+  } catch (e) {
+    return { ok: false, detail: `Rete ElevenLabs: ${e instanceof Error ? e.message : String(e)}` };
   }
 }
 

@@ -569,9 +569,9 @@ Il prefisso `/api/mcp` è escluso dal Basic Auth: ha la propria autenticazione, 
 
 ### Strumenti
 
-Lettura: `stato_business`, `soglie_cpa`, `ads_verdetti`, `trackem_dati`, `bibbia_leggi`, `budget_ai`, `studio_avatar_lista`, `studio_stato`.
+Lettura: `stato_business`, `soglie_cpa`, `ads_verdetti`, `trackem_dati`, `bibbia_leggi`, `budget_ai`, `studio_avatar_lista`, `studio_voci_lista`, `studio_stato`.
 
-Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte), `task_crea`, `studio_avatar_crea`, `studio_progetto_crea`, `studio_storyboard_scrivi`, `studio_genera_immagine`, `studio_genera_video`.
+Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte), `task_crea`, `studio_avatar_crea`, `studio_progetto_crea`, `studio_storyboard_scrivi`, `studio_genera_immagine`, `studio_genera_video`, `studio_genera_voce` (ElevenLabs, abbonamento flat: non tocca il budget AI).
 
 ### Studio — la fabbrica creativa
 

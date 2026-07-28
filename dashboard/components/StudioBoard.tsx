@@ -1,0 +1,308 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+// Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
+// speech, regia e i tre bottoni di generazione — immagine, clip, voce — col
+// costo stimato scritto sopra, come i crediti sul bottone Generate.
+//
+// "Genera tutto" lavora in due ondate: prima le immagini mancanti (parallele,
+// sono veloci), poi le clip delle scene che hanno il frame (parallele, KIE
+// regge le code). Una chiamata per generazione: l'attesa è del polling, mai
+// di una singola richiesta HTTP.
+
+type Scena = {
+  id: number; idx: number; beat: string | null; speech: string | null; prompt: string | null;
+  duration_s: number; start_image_url: string | null; end_image_url: string | null;
+  video_url: string | null; audio_url: string | null; status: string; error: string | null;
+};
+type Asset = { id: number; kind: string; url: string; prompt: string | null; created_at: string; scene_id: number | null };
+type Voce = { voice_id: string; name: string; category: string | null };
+type Budget = { daily_cap: number; residuo: number; speso: number } | null;
+
+const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
+
+export default function StudioBoard({
+  progettoId, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
+  stimaImmagine, stimaVideo, avatarPronto,
+}: {
+  progettoId: number; formato: string; voceProgetto: string | null;
+  scene: Scena[]; assets: Asset[]; budget: Budget;
+  stimaImmagine: number; stimaVideo: number; avatarPronto: boolean;
+}) {
+  const router = useRouter();
+  const [tab, setTab] = useState<"storyboard" | "immagini" | "video">("storyboard");
+  const [scene, setScene] = useState<Scena[]>(sceneIniziali);
+  const [budget, setBudget] = useState<Budget>(budgetIniziale);
+  const [busy, setBusy] = useState<Record<string, boolean>>({});
+  const [msg, setMsg] = useState<string | null>(null);
+  const [tuttoLog, setTuttoLog] = useState<string | null>(null);
+  const [voci, setVoci] = useState<Voce[]>([]);
+  const [voce, setVoce] = useState<string>(voceProgetto ?? "");
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  async function post(url: string, body: unknown) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const raw = await r.text();
+    try { return JSON.parse(raw); } catch { return { ok: false, error: `Risposta non valida (${r.status})` }; }
+  }
+
+  const refresh = useCallback(async () => {
+    const j = await post("/api/studio/refresh", { progetto_id: progettoId });
+    if (j.ok) {
+      setScene(j.scene as Scena[]);
+      if (j.budget) setBudget(j.budget as Budget);
+      return (j.job_attivi as unknown[]).length;
+    }
+    return 0;
+  }, [progettoId]);
+
+  // Polling solo quando serve: parte con una generazione, si ferma quando non
+  // c'è più nulla in coda.
+  const avviaPolling = useCallback(() => {
+    if (pollRef.current) return;
+    pollRef.current = setInterval(async () => {
+      const attivi = await refresh();
+      if (attivi === 0 && pollRef.current) {
+        clearInterval(pollRef.current); pollRef.current = null;
+        router.refresh();
+      }
+    }, 6000);
+  }, [refresh, router]);
+  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+
+  // Voci ElevenLabs, caricate una volta al bisogno.
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const r = await fetch("/api/studio/voci");
+        const j = await r.json();
+        if (vivo && j.ok) setVoci(j.voci as Voce[]);
+      } catch { /* senza chiave il selettore resta vuoto, con l'avviso */ }
+    })();
+    return () => { vivo = false; };
+  }, []);
+
+  function patchScena(id: number, patch: Partial<Scena>) {
+    setScene((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  }
+
+  async function salva(id: number, campo: "speech" | "prompt" | "durata", valore: string | number) {
+    await post("/api/studio/scene", { azione: "salva", scena_id: id, [campo]: valore });
+  }
+
+  async function genera(s: Scena, tipo: "immagine" | "video" | "voce") {
+    const k = `${s.id}-${tipo}`;
+    if (busy[k]) return;
+    setBusy((b) => ({ ...b, [k]: true })); setMsg(null);
+    try {
+      const j = await post("/api/studio/genera", { scena_id: s.id, tipo });
+      if (!j.ok) { setMsg(`Scena ${s.idx}: ${j.error}`); return; }
+      if (tipo === "voce") {
+        patchScena(s.id, { audio_url: j.audio_url });
+        setMsg(`Scena ${s.idx}: voce pronta (${j.caratteri} caratteri, abbonamento ElevenLabs).`);
+      } else {
+        patchScena(s.id, { status: "generating" });
+        setMsg(`Scena ${s.idx}: ${tipo} in generazione · prenotati ${eur(j.stima)} · restano ${eur(j.residuo)} oggi.`);
+        avviaPolling();
+      }
+    } finally { setBusy((b) => ({ ...b, [k]: false })); }
+  }
+
+  async function salvaVoce(v: string) {
+    setVoce(v);
+    await post("/api/studio/voci", { progetto_id: progettoId, voice_id: v });
+  }
+
+  async function azioneScena(id: number, azione: "duplica" | "elimina") {
+    if (azione === "elimina" && !confirm("Eliminare questa scena?")) return;
+    const j = await post("/api/studio/scene", { azione, scena_id: id });
+    if (j.ok) router.refresh();
+  }
+  async function aggiungiScena() {
+    const j = await post("/api/studio/scene", { azione: "aggiungi", progetto_id: progettoId });
+    if (j.ok) router.refresh();
+  }
+
+  // Le due ondate. Ogni riga del log è un fatto avvenuto, non una promessa.
+  async function generaTutto() {
+    if (busy.tutto) return;
+    setBusy((b) => ({ ...b, tutto: true }));
+    const log: string[] = [];
+    const scrivi = (r: string) => { log.push(r); setTuttoLog(log.join("\n")); };
+    try {
+      const senzaImmagine = scene.filter((s) => !s.start_image_url && (s.prompt ?? "").trim());
+      const senzaPrompt = scene.filter((s) => !(s.prompt ?? "").trim());
+      if (senzaPrompt.length) scrivi(`⚠ ${senzaPrompt.length} scene senza regia: le salto (scrivi il prompt).`);
+
+      if (senzaImmagine.length) {
+        scrivi(`① Immagini: ${senzaImmagine.length} da generare…`);
+        for (const s of senzaImmagine) {
+          const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "immagine" });
+          scrivi(j.ok ? `  scena ${s.idx}: immagine avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
+          if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
+        }
+        // attesa onesta: interrogo finché le immagini non sono arrivate
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 6000));
+          const attivi = await refresh();
+          if (attivi === 0) break;
+        }
+        scrivi("  immagini: fatto (o in errore — vedi le card).");
+      }
+
+      const j2 = await post("/api/studio/refresh", { progetto_id: progettoId });
+      const fresche = (j2.ok ? j2.scene : scene) as Scena[];
+      const pronte = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim());
+      if (pronte.length === 0) { scrivi("② Clip: nessuna scena pronta (serve l'immagine iniziale)."); return; }
+
+      scrivi(`② Clip: ${pronte.length} da generare…`);
+      for (const s of pronte) {
+        const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "video" });
+        scrivi(j.ok ? `  scena ${s.idx}: clip avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
+        if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
+      }
+      scrivi("I video richiedono minuti: lo stato si aggiorna da solo qui sotto.");
+      avviaPolling();
+    } finally { setBusy((b) => ({ ...b, tutto: false })); }
+  }
+
+  const immagini = assets.filter((a) => a.kind === "image" || a.kind === "frame");
+  const video = assets.filter((a) => a.kind === "video");
+  const generando = scene.some((s) => s.status === "generating");
+
+  return (
+    <div className="sb">
+      <div className="sb-bar">
+        <div className="sb-tabs">
+          {([["storyboard", "Storyboard"], ["immagini", `Immagini · ${immagini.length}`], ["video", `Video · ${video.length}`]] as const).map(([k, l]) => (
+            <button key={k} className={`sb-tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)} type="button">{l}</button>
+          ))}
+        </div>
+        <div className="sb-right">
+          <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs)">
+            <option value="">{voci.length ? "Voce del progetto…" : "Voci: configura ElevenLabs"}</option>
+            {voci.map((v) => <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>)}
+          </select>
+          <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
+            {busy.tutto ? "In lavorazione…" : "▶ Genera tutto"}
+          </button>
+        </div>
+      </div>
+
+      {budget && (
+        <div className="sb-budget">
+          Budget AI oggi: <b>{eur(Number(budget.residuo))}</b> su {eur(Number(budget.daily_cap))}
+          {Number(budget.daily_cap) <= 0 && <span className="tk-bad"> — tetto a zero: le generazioni KIE non partono (la voce ElevenLabs sì)</span>}
+          {!avatarPronto && <span className="tk-warn"> · nessun avatar con riferimenti sul progetto: la coerenza del volto non è garantita</span>}
+        </div>
+      )}
+      {msg && <div className="sb-msg">{msg}</div>}
+      {tuttoLog && <pre className="sb-log">{tuttoLog}</pre>}
+
+      {tab === "storyboard" && (
+        <div className="sb-scenes">
+          {scene.map((s) => (
+            <div key={s.id} className={`sb-scene ${s.status === "error" ? "err" : ""}`}>
+              <div className="sb-scene-head">
+                <span className="sb-n">Scena {s.idx}</span>
+                {s.beat && <span className="sb-beat">{s.beat}</span>}
+                <input
+                  className="sb-dur" type="number" min={2} max={30} value={s.duration_s}
+                  onChange={(e) => patchScena(s.id, { duration_s: Number(e.target.value) })}
+                  onBlur={(e) => salva(s.id, "durata", Number(e.target.value))}
+                  title="Durata in secondi"
+                /><span className="sb-dur-s">s</span>
+                <span className={`sb-st sb-st-${s.status}`}>
+                  {s.status === "generating" ? "in generazione…" : s.status === "done" ? "clip pronta" : s.status === "error" ? "errore" : "bozza"}
+                </span>
+                <span className="sb-tools">
+                  <button onClick={() => azioneScena(s.id, "duplica")} title="Duplica" type="button">⧉</button>
+                  <button onClick={() => azioneScena(s.id, "elimina")} title="Elimina" type="button">✕</button>
+                </span>
+              </div>
+
+              <div className="sb-scene-body">
+                <div className="sb-frames">
+                  <div className={`sb-frame ${formato === "9:16" ? "tall" : ""}`}>
+                    {s.video_url ? (
+                      <video src={s.video_url} controls playsInline />
+                    ) : s.start_image_url ? (
+                      <img src={s.start_image_url} alt={`Scena ${s.idx}`} />
+                    ) : (
+                      <button className="sb-frame-gen" type="button" disabled={busy[`${s.id}-immagine`]}
+                        onClick={() => genera(s, "immagine")}>
+                        {busy[`${s.id}-immagine`] ? "…" : <>Genera<br />start frame<br /><em>{eur(stimaImmagine)}</em></>}
+                      </button>
+                    )}
+                  </div>
+                  {s.audio_url && <audio className="sb-audio" src={s.audio_url} controls />}
+                </div>
+
+                <div className="sb-fields">
+                  <label>Speech
+                    <textarea
+                      value={s.speech ?? ""} placeholder="Cosa dice la persona, come lo direbbe davvero…"
+                      onChange={(e) => patchScena(s.id, { speech: e.target.value })}
+                      onBlur={(e) => salva(s.id, "speech", e.target.value)}
+                    />
+                  </label>
+                  <label>Regia
+                    <textarea
+                      value={s.prompt ?? ""} placeholder="Inquadratura, ambiente, azione, luce. Il volto lo mette l'avatar."
+                      onChange={(e) => patchScena(s.id, { prompt: e.target.value })}
+                      onBlur={(e) => salva(s.id, "prompt", e.target.value)}
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {s.error && <div className="sb-err">Errore: {s.error} — la prenotazione è stata rilasciata, ritocca la regia e riprova.</div>}
+
+              <div className="sb-scene-actions">
+                {s.start_image_url && (
+                  <button className="sb-btn" type="button" disabled={busy[`${s.id}-immagine`]}
+                    onClick={() => genera(s, "immagine")}>
+                    ↻ Rigenera frame · {eur(stimaImmagine)}
+                  </button>
+                )}
+                <button className="sb-btn sb-btn-go" type="button"
+                  disabled={!s.start_image_url || busy[`${s.id}-video`] || s.status === "generating"}
+                  title={!s.start_image_url ? "Serve prima l'immagine iniziale" : ""}
+                  onClick={() => genera(s, "video")}>
+                  {s.video_url ? "↻ Rigenera clip" : "▶ Genera clip"} · {eur(stimaVideo)}
+                </button>
+                <button className="sb-btn" type="button" disabled={busy[`${s.id}-voce`] || !(s.speech ?? "").trim()}
+                  title={!(s.speech ?? "").trim() ? "Scrivi prima lo speech" : "ElevenLabs: non tocca il budget AI"}
+                  onClick={() => genera(s, "voce")}>
+                  {s.audio_url ? "↻ Rigenera voce" : "♪ Genera voce"}
+                </button>
+              </div>
+            </div>
+          ))}
+          <button className="sb-add" onClick={aggiungiScena} type="button">＋ Aggiungi scena</button>
+          {generando && <p className="sb-note">Generazioni in corso: la pagina si aggiorna da sola ogni pochi secondi.</p>}
+        </div>
+      )}
+
+      {tab !== "storyboard" && (
+        <div className="sb-lib">
+          {(tab === "immagini" ? immagini : video).length === 0 && (
+            <p className="tk-muted">Ancora niente qui: ogni generazione finita entra in libreria con il prompt che l&apos;ha prodotta.</p>
+          )}
+          {(tab === "immagini" ? immagini : video).map((a) => (
+            <figure key={a.id} className="sb-lib-item">
+              {a.kind === "video"
+                ? <video src={a.url} controls playsInline />
+                : <img src={a.url} alt={a.prompt ?? ""} loading="lazy" />}
+              <figcaption title={a.prompt ?? ""}>{(a.prompt ?? "—").slice(0, 80)}</figcaption>
+              <a className="sb-lib-dl" href={a.url} target="_blank" rel="noreferrer" download>Scarica</a>
+            </figure>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

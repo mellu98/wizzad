@@ -4,6 +4,7 @@ import Sidebar from "@/components/Sidebar";
 import CopyBlock from "@/components/CopyBlock";
 import BudgetAI from "@/components/BudgetAI";
 import McpKeys from "@/components/McpKeys";
+import StudioNewProject from "@/components/StudioNewProject";
 import { getServerSupabase } from "@/lib/supabase";
 import { statoProvider } from "@/lib/studio/providers";
 
@@ -164,12 +165,14 @@ export default async function StudioPage() {
           </div>
 
           <div className="panel">
-            <div className="panel-head"><h3>Progetti</h3></div>
+            <div className="panel-head">
+              <h3>Progetti</h3>
+              <StudioNewProject avatars={avatars.map((a) => ({ id: a.id, name: a.name }))} />
+            </div>
             {progetti.length === 0 ? (
               <p className="tk-muted">
-                Nessun progetto. Da Claude Desktop: <code>studio_progetto_crea</code> →{" "}
-                <code>studio_storyboard_scrivi</code> → <code>studio_genera_immagine</code> →{" "}
-                <code>studio_genera_video</code>.
+                Nessun progetto. Creane uno qui sopra, oppure da Claude Desktop con{" "}
+                <code>studio_progetto_crea</code>.
               </p>
             ) : (
               <div className="table-wrap">
@@ -178,7 +181,7 @@ export default async function StudioPage() {
                   <tbody>
                     {progetti.map((p) => (
                       <tr key={p.id}>
-                        <td>#{p.id} {p.name}</td>
+                        <td><Link className="day-link" href={`/studio/${p.id}`}>#{p.id} {p.name}</Link></td>
                         <td className="tk-url">{p.angle ?? "—"}</td>
                         <td>{p.status}</td>
                       </tr>

@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { statoProvider } from "@/lib/studio/providers";
+import { listaVoci, sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
 
 // Gli strumenti che Jarvis espone al Claude del CEO via MCP.
@@ -141,6 +142,20 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: obj({
       scena_id: numero("Id della scena"),
       prompt: str("Sovrascrive la regia della scena, se serve"),
+    }, ["scena_id"]),
+    scrittura: true,
+  },
+  {
+    name: "studio_voci_lista",
+    description: "Le voci ElevenLabs disponibili (catalogo + cloni del CEO). Serve per scegliere la voce di un progetto.",
+    inputSchema: obj({}),
+  },
+  {
+    name: "studio_genera_voce",
+    description: "Sintetizza lo speech di una scena con ElevenLabs (abbonamento flat del CEO: non consuma il budget AI). L'audio finisce sulla scena e in libreria.",
+    inputSchema: obj({
+      scena_id: numero("Id della scena"),
+      voce: str("Voice id ElevenLabs; vuoto = voce del progetto o predefinita"),
     }, ["scena_id"]),
     scrittura: true,
   },
@@ -530,6 +545,31 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
         `I video richiedono qualche minuto. Controlla con studio_stato.`,
       ].join("\n");
+    }
+
+    case "studio_voci_lista": {
+      const r = await listaVoci();
+      if (!r.ok) return r.error ?? "ElevenLabs non configurato";
+      if (r.voci.length === 0) return "Nessuna voce sull'account ElevenLabs.";
+      return ["VOCI ELEVENLABS", ...r.voci.map((v) =>
+        `${v.voice_id} — ${v.name}${v.category === "cloned" ? " (clone)" : ""}`)].join("\n");
+    }
+
+    case "studio_genera_voce": {
+      const sid = Number(args.scena_id);
+      if (!sid) return "Errore: scena_id obbligatorio.";
+      const { data } = await sb.from("studio_scenes")
+        .select("id, speech, voice_id, studio_projects(voice_id)")
+        .eq("id", sid).eq("brand", BRAND).maybeSingle();
+      const sc = data as (Record<string, unknown> & { studio_projects?: { voice_id: string | null } }) | null;
+      if (!sc) return `Scena ${sid} inesistente.`;
+      const r = await sintetizzaVoce({
+        testo: String(sc.speech ?? ""),
+        voiceId: String(args.voce ?? "").trim() || (sc.voice_id as string) || sc.studio_projects?.voice_id || null,
+        sceneId: sid,
+      });
+      if (!r.ok) return `Non parte: ${r.error}`;
+      return `Voce generata (${r.caratteri} caratteri, voce ${r.voiceId}).\nAudio: ${r.url}\nAbbonamento ElevenLabs: nessun consumo del budget AI.`;
     }
 
     case "studio_stato": {
