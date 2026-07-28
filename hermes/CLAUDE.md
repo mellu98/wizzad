@@ -458,6 +458,44 @@ La Bibbia è la fonte di verità strategica del brand.
 - Non inventare dati mancanti.
 - Il confidence descrive l’affidabilità, ma non modifica i numeri.
 
+## Track'em
+
+Track'em è il tracking first-party del sistema: raccoglie gli eventi del negozio, li inoltra alle piattaforme ads e lega ogni ordine reale alla campagna che l'ha pagato.
+
+Il codice sta in `dashboard/lib/trackem/` e nelle route `dashboard/app/api/trackem/`.
+
+### Percorso di un evento
+
+1. lo script `/api/trackem/script` gira sul negozio, servito dal dominio di Jarvis (first-party, non rimosso dagli adblock);
+2. genera un id visitatore persistente e congela la sorgente della visita (utm, `fbclid`, `fbp`, `fbc`);
+3. `/api/trackem/collect` riceve, valida e salva l'evento, deduplicando per `event_id`;
+4. lo stesso evento viene inoltrato a Meta via Conversions API con lo stesso `event_id`, così Meta unisce browser e server invece di contare due volte;
+5. `runAttribution()` lega gli ordini reali alle sessioni;
+6. le view calcolano ROAS, CPA e accuratezza.
+
+### Regole ferme
+
+- `event_id` è la chiave naturale: ogni scrittura è idempotente e un retry non gonfia i numeri.
+- I dati identificativi (email, telefono, nome, città, CAP) vengono hashati SHA-256 server-side per la Conversions API e non vengono mai salvati in chiaro.
+- `matched_by` dice come un ordine è stato agganciato: `click_id` e `order_ref` sono prove, `checkout_window` è un indizio, `none` è un ordine non attribuito. Un match debole non va mai presentato come certezza.
+- Gli ordini non attribuiti restano scritti: servono a calcolare l'accuratezza onestamente.
+- Le route `/api/trackem/script` e `/api/trackem/collect` sono pubbliche per necessità (le chiama il browser del cliente) e sono escluse dal Basic Auth nel middleware. Non restituiscono dati: una serve JavaScript, l'altra accetta solo scritture.
+- Il collector accetta soltanto i nomi evento in `TRACKEM_EVENTS`.
+
+### Tabelle e view
+
+Tabelle: `trackem_visitors`, `trackem_sessions`, `trackem_events`, `trackem_attribution`.
+
+View: `v_trackem_daily` (funnel), `v_trackem_source_daily`, `v_trackem_campaign_performance` (spesa reale contro fatturato attribuito), `v_trackem_accuracy`.
+
+Nessun valore calcolato viene scritto in tabella: ROAS, CPA e accuratezza stanno nelle view, come il resto del P&L.
+
+### Dipendenza da configurare
+
+Il join fra spesa e fatturato passa da `campaign_id`, che arriva da `utm_campaign`. Gli URL delle ads devono portare `utm_campaign={{campaign.id}}`, `utm_content={{adset.id}}`, `utm_term={{ad.id}}`. Senza, la tabella campagne resta vuota anche con la spesa presente.
+
+La Conversions API richiede `pixel_id` e un token nel connettore Meta. Senza, la raccolta funziona lo stesso e l'inoltro viene marcato come saltato con il motivo reale.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.

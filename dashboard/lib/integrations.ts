@@ -41,11 +41,14 @@ export const CONNECTORS: ConnectorDef[] = [
     name: "Meta Ads",
     icon: "📣",
     accent: "#4f7cf0",
-    blurb: "Spesa pubblicitaria giornaliera dall'Insights API.",
+    blurb: "Spesa giornaliera dall'Insights API + Conversions API per Track'em.",
     managed: true,
     fields: [
       { name: "account_id", label: "Account ID", secret: false, where: "config", placeholder: "act_…" },
       { name: "access_token", label: "System User token", secret: true, where: "secrets", placeholder: "EAAB…" },
+      { name: "pixel_id", label: "Pixel ID (Track'em)", secret: false, where: "config", placeholder: "1234567890" },
+      { name: "capi_token", label: "Conversions API token (se diverso)", secret: true, where: "secrets", placeholder: "EAAB… — vuoto = usa il System User token" },
+      { name: "capi_test_code", label: "Test event code (solo per il collaudo)", secret: false, where: "config", placeholder: "TEST12345" },
     ],
   },
   {
