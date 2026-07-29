@@ -31,6 +31,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "NUMERI",
     items: [
+      { label: "Domande", ic: "?", href: "/domande" },
       {
         label: "P&L",
         ic: "◴",

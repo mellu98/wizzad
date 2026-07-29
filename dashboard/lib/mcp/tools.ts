@@ -4,6 +4,7 @@ import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { statoProvider } from "@/lib/studio/providers";
 import { listaModelli } from "@/lib/studio/models";
+import { rispondi } from "@/lib/domande";
 import { listaVoci, sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { STILI_AD, STILE_DEFAULT, stileById } from "@/lib/studio/styles";
 import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
@@ -35,6 +36,11 @@ export const MCP_TOOLS: McpTool[] = [
     name: "stato_business",
     description: "Fotografia del brand ONYX adesso: ordini, consegne, P&L del periodo, soglie CPA, accuratezza del tracciamento e cosa non torna. Parti sempre da qui.",
     inputSchema: obj({ giorni: numero("Finestra in giorni (default 30)") }),
+  },
+  {
+    name: "domande",
+    description: "Le domande operative con la risposta accanto, in ordine di quanto stanno costando adesso: sto guadagnando, che CPA posso pagare, quanto posso ancora spendere oggi, quale inserzione staccare, quanto devo incassare, quanto e' bloccato in giacenza, i dati sono aggiornati, posso fidarmi dell'attribuzione. Usalo come PRIMA chiamata quando il CEO chiede «come va» o «cosa devo fare»: e' il quadro completo in un colpo.",
+    inputSchema: obj({ solo_problemi: { type: "boolean", description: "Solo le domande con qualcosa da fare" } }),
   },
   {
     name: "soglie_cpa",
@@ -235,6 +241,24 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         `Budget AI oggi: tetto ${eur(bud.daily_cap)} · speso ${eur(bud.speso)} · residuo ${eur(bud.residuo)}`,
         `Affidabilità dati: ${s?.confidence ?? "n/d"}%`,
       ].filter(Boolean).join("\n");
+    }
+
+    case "domande": {
+      const { risposte } = await rispondi();
+      const righe = args.solo_problemi === true
+        ? risposte.filter((r) => r.stato === "male" || r.stato === "attenzione" || r.stato === "manca")
+        : risposte;
+      if (righe.length === 0) return "Niente da segnalare: tutte le soglie sono rispettate.";
+      const seg: Record<string, string> = { male: "COSTA", attenzione: "GUARDA", manca: "MANCA", ok: "ok" };
+      return [
+        "QUADRO OPERATIVO",
+        ...righe.map((r) => [
+          `[${seg[r.stato]}] ${r.domanda}`,
+          `  ${r.risposta}`,
+          r.azione ? `  → ${r.azione}` : "",
+          r.dove ? `  dove: ${r.dove.label} (${r.dove.href})` : "",
+        ].filter(Boolean).join("\n")),
+      ].join("\n\n");
     }
 
     case "soglie_cpa": {

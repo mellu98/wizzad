@@ -7952,3 +7952,72 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
   padding: 3px 8px; border-radius: 8px; font-size: 12px; max-width: 230px;
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-weight: 600;
 }
+
+/* ── Collegare Claude: tre passi, non un JSON da rattoppare ──────────────── */
+.mcp-jarvis { max-width: none; }
+.mc { display: flex; flex-direction: column; gap: 14px; }
+.mc-step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; }
+.mc-n {
+  width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 13px; font-weight: 600;
+}
+.mc-corpo > b { font-size: 13.5px; }
+.mc-corpo > p { margin: 4px 0 9px; font-size: 12.5px; line-height: 1.6; color: var(--ink-secondary); }
+.mc-riga { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.mc-riga input {
+  flex: 1; min-width: 220px; padding: 7px 12px; border-radius: 10px; font-size: 12.5px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+}
+.mc-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-secondary); }
+.mc-check-sola { margin: 4px 0 8px; }
+.mc-token {
+  display: flex; align-items: center; gap: 9px; margin-top: 9px; padding: 9px 12px;
+  border: 1px solid var(--good); border-radius: 10px; background: var(--good-soft); flex-wrap: wrap;
+}
+.mc-token code { font-size: 11.5px; word-break: break-all; flex: 1; min-width: 200px; }
+.mc-token .tk-btn { cursor: pointer; white-space: nowrap; }
+.mc-nota { margin: 9px 0 0; font-size: 11px; line-height: 1.55; color: var(--ink-muted); }
+.mc-percorsi { margin: 0 0 9px; padding-left: 18px; font-size: 11.5px; color: var(--ink-secondary); line-height: 1.8; }
+.mc-percorsi code { font-size: 10.5px; }
+.mc-pre {
+  margin: 0 0 9px; padding: 11px 13px; border: 1px solid var(--border-strong); border-radius: 11px;
+  background: var(--bg); color: var(--ink-secondary); font-size: 11px; line-height: 1.6;
+  overflow-x: auto; white-space: pre;
+}
+.mc-warn { font-size: 11.5px; color: var(--series-3); }
+.mc-esito { margin-top: 9px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.55; }
+.mc-esito.ok { background: var(--good-soft); color: var(--good); }
+.mc-esito.ko { background: var(--bad-soft); color: var(--bad); }
+
+/* ── Domande: la risposta sotto la domanda, in ordine di gravita' ────────── */
+.dm-sommario { display: flex; gap: 8px; flex-wrap: wrap; }
+.dm-pill { font-size: 11.5px; padding: 5px 11px; border-radius: 9px; border: 1px solid var(--border); }
+.dm-pill.male { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+.dm-pill.att { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.dm-pill.manca { background: var(--surface-hover); color: var(--ink-muted); }
+.dm-pill.ok { background: var(--good-soft); color: var(--good); }
+.dm-pill.off { color: var(--ink-muted); }
+.dm-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.dm-card {
+  border: 1px solid var(--border); border-left-width: 3px; border-radius: 13px;
+  padding: 13px 15px; background: var(--surface); display: flex; flex-direction: column;
+}
+.dm-card.male { border-left-color: var(--bad); }
+.dm-card.attenzione { border-left-color: var(--accent); }
+.dm-card.manca { border-left-color: var(--ink-muted); }
+.dm-card.ok { border-left-color: var(--good); }
+.dm-card.primo { grid-column: 1 / -1; background: var(--surface-hover); }
+.dm-head { display: flex; align-items: center; gap: 9px; }
+.dm-head h3 { margin: 0; font-size: 13.5px; flex: 1; }
+.dm-ic {
+  width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+  font-size: 11px; font-weight: 700; flex: 0 0 auto;
+}
+.dm-card.male .dm-ic { background: var(--bad-soft); color: var(--bad); }
+.dm-card.attenzione .dm-ic { background: var(--accent-soft); color: var(--accent); }
+.dm-card.manca .dm-ic { background: var(--surface-hover); color: var(--ink-muted); }
+.dm-card.ok .dm-ic { background: var(--good-soft); color: var(--good); }
+.dm-tag { font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink-muted); }
+.dm-risposta { margin: 9px 0 0; font-size: 13px; line-height: 1.6; color: var(--ink); }
+.dm-azione { margin: 7px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--ink-secondary); }
+.dm-dove { margin-top: 10px; font-size: 11.5px; color: var(--accent); text-decoration: none; }

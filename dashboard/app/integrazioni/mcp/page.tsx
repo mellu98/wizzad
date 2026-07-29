@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import Sidebar from "@/components/Sidebar";
 import CopyBlock from "@/components/CopyBlock";
+import McpConnect from "@/components/McpConnect";
 import { getServerSupabase } from "@/lib/supabase";
 import { getSettings } from "@/lib/integrations";
 
@@ -23,26 +24,13 @@ export default async function McpPage() {
 
   const supabase = getServerSupabase();
   const [keyRes, settings] = await Promise.all([
-    supabase.from("mcp_keys").select("id, name, scopes, revoked").eq("brand", BRAND).eq("revoked", false),
+    supabase.from("mcp_keys").select("id, name, scopes, revoked, uses, last_used_at").eq("brand", BRAND).order("id", { ascending: false }),
     getSettings().catch(() => ({} as Record<string, { secrets?: Record<string, string> }>)),
   ]);
-  const chiaviAttive = ((keyRes.data as unknown[]) ?? []).length;
+  const chiavi = (keyRes.data as { id: number; name: string; scopes: string[]; last_used_at: string | null; uses: number; revoked: boolean }[]) ?? [];
   const haEleven = !!settings.elevenlabs?.secrets?.api_key;
   const haKie = !!settings.kie?.secrets?.api_key;
   const haHiggs = !!settings.higgsfield?.secrets?.api_key;
-
-  const configJarvis = `{
-  "mcpServers": {
-    "jarvis": {
-      "command": "npx",
-      "args": [
-        "-y", "mcp-remote",
-        "${base}/api/mcp",
-        "--header", "Authorization: Bearer IL_TUO_TOKEN"
-      ]
-    }
-  }
-}`;
 
   const configTutto = `{
   "mcpServers": {
@@ -123,29 +111,28 @@ export default async function McpPage() {
         </section>
 
         <section style={{ marginTop: 18 }}>
-          <div className="mcp-grid">
-
-            <div className="panel mcp-card">
-              <div className="panel-head">
-                <h3>✦ Jarvis</h3>
-                <span className={`mcp-stato ${chiaviAttive > 0 ? "on" : "off"}`}>
-                  {chiaviAttive > 0 ? `${chiaviAttive} chiavi attive` : "nessuna chiave"}
-                </span>
-              </div>
-              <p className="sim-note">
-                Numeri veri, Bibbia, task, Studio. Genera la chiave in{" "}
-                <Link className="day-link" href="/studio">Studio → Impostazioni</Link>. Due modi
-                equivalenti: header <code>Authorization: Bearer</code>, oppure il token nell&apos;URL
-                (<code>{base}/api/mcp/&lt;token&gt;</code>) per i client che non sanno mandare header.
-                Il token nell&apos;URL vale quanto una password.
-              </p>
-              <CopyBlock code={configJarvis} />
-              <p className="mt-nota">
-                Con la chiave in sola lettura gli strumenti di scrittura <b>spariscono</b> da
-                <code> tools/list</code>: non è una richiesta rifiutata, è un potere che non esiste.
-              </p>
+          <div className="panel mcp-card mcp-jarvis">
+            <div className="panel-head">
+              <h3>✦ Jarvis — collega in tre passi</h3>
+              <span className={`mcp-stato ${chiavi.some((k) => !k.revoked) ? "on" : "off"}`}>
+                {chiavi.filter((k) => !k.revoked).length || "nessuna"} chiavi attive
+              </span>
             </div>
+              <p className="sim-note">
+                Numeri veri, Bibbia, task, Studio. Tre passi qui sotto: la configurazione esce già
+                col token dentro, e il terzo passo verifica davvero il collegamento invece di
+                lasciartelo sperare.
+              </p>
+              <McpConnect chiavi={chiavi} base={base} />
+              <p className="mt-nota">
+                In alternativa all&apos;header, i client che non sanno mandarlo possono usare{" "}
+                <code>{base}/api/mcp/&lt;token&gt;</code>: il token nell&apos;URL vale quanto una password.
+              </p>
+          </div>
+        </section>
 
+        <section style={{ marginTop: 18 }}>
+          <div className="mcp-grid">
             <div className="panel mcp-card">
               <div className="panel-head">
                 <h3>🎭 Higgsfield</h3>

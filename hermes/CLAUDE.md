@@ -546,6 +546,20 @@ Quando la sincronizzazione per inserzione scrive un giorno, rimuove da `ad_spend
 - `recurring_costs` vuota significa `Cfix_acq = 0` e quindi una soglia ottimista. La view lo dichiara con `costi_fissi_mancanti`.
 - Il CPA reale per inserzione richiede `utm_term={{ad.id}}` sugli URL delle ads, altrimenti l'attribuzione si ferma alla campagna.
 
+## Domande — il punto d'ingresso
+
+`/domande` mette le domande operative al posto delle dashboard: sto guadagnando, fino a quanto posso pagare un ordine, quanto posso ancora spendere oggi, quale inserzione stacco, quanto devo incassare, quanto è bloccato in giacenza, i dati sono aggiornati, posso fidarmi dell'attribuzione.
+
+Il codice sta in `lib/domande.ts` e non calcola niente di nuovo: legge le view che c'erano già. Tre regole ferme:
+
+1. una domanda senza dato **non riceve una stima**: riceve «manca questo, si abilita così». Un numero inventato è peggio di un buco dichiarato.
+2. ogni risposta porta dove si **agisce**, non dove si guarda.
+3. l'ordine è per **gravità**, non per tema: in cima ciò che sta costando soldi adesso.
+
+Lo stesso quadro è esposto via MCP col tool `domande`: è la prima chiamata da fare quando il CEO chiede «come va» o «cosa devo fare».
+
+Le domande che il sistema **non** sa ancora rispondere sono dichiarate come tali nella pagina: magazzino (non esiste la quantità), P&L per prodotto (gli ordini non sono spezzati per prodotto).
+
 ## MCP — il Claude del CEO dentro Jarvis
 
 Spec Studio: `docs/studio-spec.md`.
@@ -559,9 +573,19 @@ Claude Desktop  →  MCP  →  Jarvis  →  KIE / Higgsfield
 
 Il ragionamento lo paga l'abbonamento del CEO, non il budget API di Jarvis. Da qui passano solo dati e comandi.
 
+### Come si collega (tre passi)
+
+`/integrazioni/mcp` guida il collegamento senza sostituzioni a mano:
+
+1. **genera la chiave** — il token si vede una volta sola;
+2. **copia la configurazione** — esce già col token dentro, opzionalmente con Higgsfield ed ElevenLabs;
+3. **verifica** — `/api/mcp/verifica` valida il token con lo stesso codice del server MCP e chiede `tools/list` come farebbe Claude. Se torna un numero di strumenti, il collegamento funziona.
+
+La colonna «usata» nella tabella delle chiavi è la diagnosi più rapida: una chiave a zero usi dopo aver collegato Claude significa che Claude non è stato riavviato o legge un altro file.
+
 ### Autenticazione
 
-Token in `mcp_keys`, generato da `/studio`. Due modi, equivalenti: header `Authorization: Bearer <token>`, oppure token nel path (`/api/mcp/<token>`) per i client che non sanno mandare header. Il token nell'URL vale quanto una password.
+Token in `mcp_keys`, generato da `/studio` o da `/integrazioni/mcp`. Due modi, equivalenti: header `Authorization: Bearer <token>`, oppure token nel path (`/api/mcp/<token>`) per i client che non sanno mandare header. Il token nell'URL vale quanto una password.
 
 Le chiavi hanno scope: `read` oppure `read+write`. Con la sola lettura i tool di scrittura **spariscono da `tools/list`** e vengono rifiutati anche se chiamati per nome.
 
