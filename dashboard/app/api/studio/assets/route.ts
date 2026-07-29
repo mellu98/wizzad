@@ -7,13 +7,39 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const BRAND = "onyx";
 
-// La libreria dello Studio: riordino manuale, cestino, e i due verbi che
+// La libreria dello Studio: riordino manuale, cestino, e i verbi che
 // trasformano un'immagine ferma in materiale utilizzabile —
 //
-//   rifai  → stessa composizione, altro avatar, altro stile (immagine → immagine)
-//   anima  → l'immagine diventa clip (immagine → video)
+//   pulisci → toglie i sottotitoli, il personaggio, o isola il soggetto su verde
+//   rifai   → stessa composizione, altro avatar, altro stile (immagine → immagine)
+//   anima   → l'immagine diventa clip (immagine → video)
 //
 // Un frame preso da un'ad del competitor passa di qui e diventa nostro.
+//
+// Ogni risultato conserva `parent_id` e `op`: da quale immagine nasce e con
+// quale operazione. È così che si torna indietro invece di ritrovarsi venti
+// file sciolti in libreria — e `chosen_id` dice quale versione vale.
+
+// Le tre pulizie. Sono modifiche chirurgiche: il modello riceve SOLO
+// l'immagine di partenza (nessun riferimento avatar, altrimenti cambia la
+// persona) e l'istruzione di non toccare nient'altro.
+const PULIZIE: Record<string, { op: string; label: string; prompt: string }> = {
+  sottotitoli: {
+    op: "no_subs",
+    label: "senza sottotitoli",
+    prompt: "Remove every burned-in text element from this image: subtitles, captions, watermarks, logos, on-screen graphics, arrows and stickers. Faithfully reconstruct whatever was behind them. Everything else must stay identical: same subject, same face, same pose, same composition, same colors, same lighting, same grain. Do not restyle, do not upscale, do not crop.",
+  },
+  personaggio: {
+    op: "no_person",
+    label: "senza personaggio",
+    prompt: "Remove the person completely from this image and reconstruct the environment behind them, so the scene looks natural and empty — as if nobody had ever been there. Keep the exact same camera angle, framing, perspective, lighting and colors. Also remove every burned-in text, caption and watermark. The result is a clean background plate.",
+  },
+  greenscreen: {
+    op: "greenscreen",
+    label: "su greenscreen",
+    prompt: "Keep only the person, exactly as they are: same face, same pose, same expression, same clothes, same lighting on the body. Replace the entire background with a uniform flat chroma-key green (#00B140), edge to edge. Clean, precise edges around hair, hands and body. No shadows on the green, no text anywhere, no other objects.",
+  },
+};
 
 /** Da URL pubblico di Supabase Storage al path dentro il bucket, se è nostro. */
 function pathNelBucket(url: string): string | null {
@@ -23,13 +49,13 @@ function pathNelBucket(url: string): string | null {
 
 type Asset = {
   id: number; url: string; kind: string; project_id: number | null;
-  avatar_id: number | null; prompt: string | null; style: string | null;
+  avatar_id: number | null; prompt: string | null; style: string | null; parent_id: number | null;
 };
 
 export async function POST(req: Request) {
   let body: {
-    azione?: "riordina" | "elimina" | "anima" | "rifai";
-    id?: number; ids?: number[]; url?: string;
+    azione?: "riordina" | "elimina" | "anima" | "rifai" | "pulisci" | "scegli";
+    id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string;
     progetto_id?: number; avatar_id?: number | null;
     prompt?: string; speech?: string; stile?: string; formato?: string; durata?: number;
   };
@@ -48,6 +74,26 @@ export async function POST(req: Request) {
     // Rilettura: l'ordine dichiarato dev'essere l'ordine scritto.
     const { data } = await supabase.from("studio_assets").select("id").in("id", ids).order("idx");
     return NextResponse.json({ ok: true, ordine: ((data as { id: number }[]) ?? []).map((r) => r.id) });
+  }
+
+  // ── La versione che vale ──────────────────────────────────────────────────
+  // Il frame resta com'è: cambia solo quale dei suoi figli si mostra. Passare
+  // scelto_id nullo torna all'originale — è il "torna indietro".
+  if (body.azione === "scegli") {
+    if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const scelto = body.scelto_id ? Number(body.scelto_id) : null;
+    if (scelto) {
+      const f = await supabase.from("studio_assets").select("id, parent_id").eq("id", scelto).eq("brand", BRAND).maybeSingle();
+      const figlio = f.data as { id: number; parent_id: number | null } | null;
+      if (!figlio) return NextResponse.json({ ok: false, error: "Versione inesistente" }, { status: 404 });
+      if (figlio.parent_id !== body.id) {
+        return NextResponse.json({ ok: false, error: "Quella versione non nasce da questo frame" }, { status: 400 });
+      }
+    }
+    const { error } = await supabase.from("studio_assets").update({ chosen_id: scelto }).eq("id", body.id).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const back = await supabase.from("studio_assets").select("chosen_id").eq("id", body.id).maybeSingle();
+    return NextResponse.json({ ok: true, chosen_id: (back.data as { chosen_id: number | null } | null)?.chosen_id ?? null });
   }
 
   // ── Cestino ───────────────────────────────────────────────────────────────
@@ -78,7 +124,7 @@ export async function POST(req: Request) {
   let urlSorgente = (body.url ?? "").trim();
   if (body.id) {
     const sel = await supabase.from("studio_assets")
-      .select("id, url, kind, project_id, avatar_id, prompt, style")
+      .select("id, url, kind, project_id, avatar_id, prompt, style, parent_id")
       .eq("id", body.id).eq("brand", BRAND).maybeSingle();
     sorgente = sel.data as Asset | null;
     if (!sorgente) return NextResponse.json({ ok: false, error: "Asset inesistente" }, { status: 404 });
@@ -87,6 +133,12 @@ export async function POST(req: Request) {
   if (!urlSorgente) return NextResponse.json({ ok: false, error: "Serve un'immagine di partenza (id o url)" }, { status: 400 });
 
   const progettoId = Number(body.progetto_id) || sorgente?.project_id || null;
+
+  // La parentela è volutamente piatta: se pulisci un frame e poi animi la
+  // versione pulita, la clip resta figlia del FRAME, non della versione. Serve
+  // a questo — aprire un frame e vedere tutto ciò che ne è uscito in una lista
+  // sola, invece di scavare in un albero.
+  const radice = sorgente ? (sorgente.parent_id ?? sorgente.id) : null;
 
   // Avatar: quello chiesto esplicitamente, altrimenti quello del progetto.
   let avatarId: number | null = body.avatar_id === undefined ? (sorgente?.avatar_id ?? null) : (Number(body.avatar_id) || null);
@@ -109,6 +161,21 @@ export async function POST(req: Request) {
   }
   const stile = stileById(stileId);
 
+  // ── Pulisci: sottotitoli via, personaggio via, oppure soggetto su verde ──
+  if (body.azione === "pulisci") {
+    const p = PULIZIE[String(body.modo ?? "")];
+    if (!p) return NextResponse.json({ ok: false, error: `modo non valido (${Object.keys(PULIZIE).join(" | ")})` }, { status: 400 });
+    const r = await avviaImmagine({
+      prompt: p.prompt, aspectRatio: formato,
+      riferimenti: [urlSorgente],
+      projectId: progettoId, avatarId: progettoId ? null : avatarId,
+      ancora: false, stile: null,
+      parentId: radice, op: p.op,
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, versione: p.label });
+  }
+
   // ── Rifai: stessa inquadratura, la nostra persona, il nostro stile ────────
   if (body.azione === "rifai") {
     if (avatarId && avatarRefs.length === 0) {
@@ -124,6 +191,7 @@ export async function POST(req: Request) {
       riferimenti: [urlSorgente, ...avatarRefs].slice(0, 5),
       projectId: progettoId, avatarId: progettoId ? null : avatarId,
       ancora: false, stile: stile.id,
+      parentId: radice, op: "rifai",
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
     return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
@@ -141,14 +209,14 @@ export async function POST(req: Request) {
       stile.video,
     ].filter(Boolean).join("\n\n");
 
+    const durata = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     const r = await avviaVideo({
-      prompt, immagineIniziale: urlSorgente, aspectRatio: formato,
-      durata: Math.min(Math.max(Number(body.durata) || 8, 2), 30),
+      prompt, immagineIniziale: urlSorgente, aspectRatio: formato, durata,
       projectId: progettoId, avatarId: progettoId ? null : avatarId,
-      stile: stile.id,
+      stile: stile.id, parentId: radice, op: "anima",
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
-    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, durata });
   }
 
   return NextResponse.json({ ok: false, error: "azione non valida (riordina | elimina | anima | rifai)" }, { status: 400 });

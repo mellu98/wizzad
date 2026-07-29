@@ -25,7 +25,9 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   const [pRes, sRes, aRes, bRes, avRes, cfg, eleven] = await Promise.all([
     supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
-    supabase.from("studio_assets").select("id, kind, url, prompt, created_at, scene_id, meta, idx").eq("project_id", pid).order("id", { ascending: false }).limit(80),
+    supabase.from("studio_assets")
+      .select("id, kind, url, prompt, created_at, scene_id, meta, idx, style, op, parent_id, chosen_id")
+      .eq("project_id", pid).order("id", { ascending: false }).limit(200),
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
     kieConfig(),
@@ -82,6 +84,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
 
         <StudioBoard
           progettoId={progetto.id}
+          nomeProgetto={progetto.name}
           formato={progetto.aspect_ratio}
           voceProgetto={progetto.voice_id}
           scene={(sRes.data as never[]) ?? []}

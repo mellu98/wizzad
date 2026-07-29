@@ -85,12 +85,16 @@ export async function avviaImmagine(opts: {
   /** true solo per i ritratti: il risultato diventa un riferimento bloccato dell'avatar */
   ancora?: boolean;
   stile?: string | null;
+  /** da quale asset nasce, e con che operazione: serve a tornare indietro */
+  parentId?: number | null;
+  op?: string | null;
 }): Promise<AvvioJob> {
   return avvia(
     "image",
     {
       prompt: opts.prompt, aspect_ratio: opts.aspectRatio, riferimenti: opts.riferimenti ?? [],
       slot: opts.slot ?? "start", ancora: opts.ancora === true, style: opts.stile ?? null,
+      parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
     { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId },
     () => generaImmagine({ prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti })
@@ -100,12 +104,14 @@ export async function avviaImmagine(opts: {
 export async function avviaVideo(opts: {
   prompt: string; immagineIniziale?: string; aspectRatio?: string; durata?: number;
   projectId?: number | null; sceneId?: number | null; avatarId?: number | null; stile?: string | null;
+  parentId?: number | null; op?: string | null;
 }): Promise<AvvioJob> {
   return avvia(
     "video",
     {
       prompt: opts.prompt, immagine_iniziale: opts.immagineIniziale,
       aspect_ratio: opts.aspectRatio, durata: opts.durata, style: opts.stile ?? null,
+      parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
     { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId },
     () => generaVideo({
@@ -178,6 +184,7 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
       await supabase.from("studio_assets").insert({
         brand: BRAND, project_id: job.project_id, scene_id: job.scene_id,
         avatar_id: job.avatar_id, style: (input.style as string) ?? null,
+        parent_id: (input.parent_id as number) ?? null, op: (input.op as string) ?? null,
         kind: job.kind === "video" ? "video" : "image",
         url: urls[0], source: "generated",
         prompt: String(input.prompt ?? ""),

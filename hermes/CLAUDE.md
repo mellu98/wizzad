@@ -588,7 +588,13 @@ Il video parte sempre dall'immagine della scena (image-to-video). Generare una c
 
 I frame presi da un'ad di riferimento si marcano nel selettore a schermo pieno e si **riordinano col drag**: l'ordine sta in `studio_assets.idx` ed è la scaletta, non l'ordine di cattura.
 
-Da `/api/studio/assets` ogni immagine prende due strade: `rifai` (stessa inquadratura, il nostro avatar e il nostro stile) e `anima` (image-to-video). Lo stesso endpoint gestisce `riordina` ed `elimina`.
+Da `/api/studio/assets` ogni immagine prende più strade: `pulisci` (sottotitoli via, personaggio via, oppure soggetto isolato su greenscreen), `rifai` (stessa inquadratura, il nostro avatar e il nostro stile) e `anima` (image-to-video con durata, contesto e battuta). Lo stesso endpoint gestisce `riordina`, `scegli` ed `elimina`.
+
+Le tre pulizie ricevono **solo** l'immagine di partenza: allegare i riferimenti dell'avatar cambierebbe la persona, e una pulizia è una modifica chirurgica, non un restyling.
+
+La parentela degli asset è piatta: `parent_id` punta sempre al frame di origine, mai a una versione intermedia. Aprendo un frame si vedono tutte le sue versioni in una lista sola, e `chosen_id` dice quale va in copertina. Scegliere non distrugge nulla: si torna indietro quando la nuova è peggio della vecchia.
+
+La tab **Finale** è il tavolo di consegna: materiale in ordine di montaggio, copy di ogni scena accanto al suo pezzo, download reale (fetch → blob) e scaletta `.txt`. Il montaggio si chiude fuori, in CapCut.
 
 Eliminare un asset sgancia prima le scene che lo usavano e rimuove il file dallo storage solo se è nostro: gli URL dei provider scadono da soli. Eliminare un progetto porta via scene, asset e job, ma **non** le righe di `ai_spend`: quella spesa è stata fatta davvero.
 

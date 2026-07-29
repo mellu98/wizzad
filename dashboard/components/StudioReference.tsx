@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import FramePicker from "@/components/FramePicker";
+import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 import { STILI_AD } from "@/lib/studio/styles";
 
 // Il CopyLab di Jarvis: carichi l'ad vincente del competitor, Scribe la
@@ -16,21 +17,25 @@ import { STILI_AD } from "@/lib/studio/styles";
 // I frame marcati si riordinano col drag: l'ordine è la scaletta dell'ad che
 // stiamo per rifare, e quasi mai coincide con l'ordine in cui li hai marcati.
 
-type Frame = { id: number; url: string; t: number | null };
+type Frame = AssetLite;
 type Scena = { id: number; idx: number; beat: string | null };
 type Avatar = { id: number; name: string; conFoto: boolean };
 
-const mmss = (t: number | null) => {
+const mmss = (t: number | null | undefined) => {
   if (t == null) return "—";
   const m = Math.floor(t / 60), s = Math.floor(t % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
 };
 
 export default function StudioReference({
-  progettoId, videoUrl, transcript, frames, scene, avatars, stileProgetto,
+  progettoId, videoUrl, transcript, frames, derivati, scene, avatars, stileProgetto,
+  stimaImmagine, stimaVideo, onGenerazione,
 }: {
   progettoId: number; videoUrl: string | null; transcript: string | null;
-  frames: Frame[]; scene: Scena[]; avatars: Avatar[]; stileProgetto: string | null;
+  frames: Frame[]; derivati: AssetLite[]; scene: Scena[]; avatars: Avatar[];
+  stileProgetto: string | null; stimaImmagine: number; stimaVideo: number;
+  /** avvisa la board che c'è una generazione in coda: fa partire il polling */
+  onGenerazione: () => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,6 +43,7 @@ export default function StudioReference({
   const [testo, setTesto] = useState(transcript ?? "");
   const [progress, setProgress] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
+  const [aperto, setAperto] = useState<number | null>(null);
 
   // Ordine locale: il drag deve rispondere subito, la scrittura arriva dopo.
   const [ordine, setOrdine] = useState<Frame[]>(frames);
@@ -152,9 +158,12 @@ export default function StudioReference({
   async function usaInScena(frame: Frame, scenaId: number) {
     if (!scenaId) return;
     const r = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, start_image_url: frame.url });
-    setMsg(r.ok ? `Frame ${mmss(frame.t)} impostato come start della scena.` : `Fallito: ${r.error}`);
+    setMsg(r.ok ? `Frame ${mmss(frame.meta?.t)} impostato come start della scena.` : `Fallito: ${r.error}`);
     if (r.ok) router.refresh();
   }
+
+  // Tutto ciò che è nato da questo frame: le pulizie, le ricreazioni, le clip.
+  const figli = (frame: Frame) => derivati.filter((d) => d.parent_id === frame.id);
 
   const opzioni = () => ({
     progetto_id: progettoId,
@@ -162,26 +171,36 @@ export default function StudioReference({
     ...(stileSel ? { stile: stileSel } : {}),
   });
 
+  // Le azioni rapide della card lavorano sulla versione mostrata: se hai già
+  // tolto i sottotitoli, si parte da quella e non dall'originale sporco.
+  const daUsare = (frame: Frame) => figli(frame).find((f) => f.id === frame.chosen_id)?.id ?? frame.id;
+
+  async function pulisci(frame: Frame, modo: string, nome: string) {
+    setBusy(`pul-${frame.id}`); setMsg(null);
+    const r = await post("/api/studio/assets", { azione: "pulisci", id: daUsare(frame), modo, progetto_id: progettoId });
+    if (r.ok) { setMsg(`${nome}: in generazione (${Number(r.stima).toFixed(2).replace(".", ",")} €). Compare nelle versioni del frame.`); onGenerazione(); }
+    else setMsg(`Non parte: ${r.error}`);
+    setBusy(null);
+  }
+
   async function rifai(frame: Frame) {
     setBusy(`rifai-${frame.id}`); setMsg(null);
-    const r = await post("/api/studio/assets", { azione: "rifai", id: frame.id, ...opzioni() });
-    setMsg(r.ok
-      ? `Ricreazione avviata (${Number(r.stima).toFixed(2).replace(".", ",")} €). La trovi in Immagini quando è pronta.`
-      : `Non parte: ${r.error}`);
+    const r = await post("/api/studio/assets", { azione: "rifai", id: daUsare(frame), ...opzioni() });
+    if (r.ok) { setMsg(`Ricreazione avviata (${Number(r.stima).toFixed(2).replace(".", ",")} €). La trovi fra le versioni del frame e in Immagini.`); onGenerazione(); }
+    else setMsg(`Non parte: ${r.error}`);
     setBusy(null);
   }
 
   async function anima(frame: Frame) {
     setBusy(`anima-${frame.id}`); setMsg(null);
-    const r = await post("/api/studio/assets", { azione: "anima", id: frame.id, ...opzioni() });
-    setMsg(r.ok
-      ? `Clip avviata da questo frame (${Number(r.stima).toFixed(2).replace(".", ",")} €). Arriva nel tab Video.`
-      : `Non parte: ${r.error}`);
+    const r = await post("/api/studio/assets", { azione: "anima", id: daUsare(frame), ...opzioni() });
+    if (r.ok) { setMsg(`Clip di ${r.durata}s avviata (${Number(r.stima).toFixed(2).replace(".", ",")} €). Per durata e contesto apri il frame.`); onGenerazione(); }
+    else setMsg(`Non parte: ${r.error}`);
     setBusy(null);
   }
 
   async function elimina(frame: Frame) {
-    if (!confirm(`Eliminare il frame di ${mmss(frame.t)}?`)) return;
+    if (!confirm(`Eliminare il frame di ${mmss(frame.meta?.t)}?`)) return;
     setOrdine((cur) => cur.filter((f) => f.id !== frame.id));
     const r = await post("/api/studio/assets", { azione: "elimina", id: frame.id });
     if (!r.ok) setMsg(`Non eliminato: ${r.error}`);
@@ -263,41 +282,80 @@ export default function StudioReference({
               </select>
             </div>
           </div>
-          <p className="mt-nota rf-drag-hint">Trascina le miniature per cambiare la sequenza: l&apos;ordine qui è la scaletta dell&apos;ad.</p>
+          <p className="mt-nota rf-drag-hint">
+            Trascina le miniature per cambiare la sequenza: l&apos;ordine qui è la scaletta dell&apos;ad.
+            <b> Clicca un frame</b> per aprirlo: lì stanno tutte le sue versioni e le impostazioni.
+          </p>
           <div className="rf-strip">
-            {ordine.map((f, i) => (
-              <figure
-                key={f.id} className="rf-frame" draggable
-                onDragStart={() => { trascinato.current = i; }}
-                onDragOver={(e) => { e.preventDefault(); trascina(i); }}
-                onDragEnd={fermaTrascinamento}
-                onDrop={(e) => { e.preventDefault(); fermaTrascinamento(); }}
-              >
-                <span className="rf-grip" title="Trascina per riordinare">⠿</span>
-                <button className="rf-del" type="button" title="Elimina questo frame" onClick={() => elimina(f)}>🗑</button>
-                <img src={f.url} alt={`Frame ${i + 1}`} loading="lazy" draggable={false} />
-                <figcaption>{i + 1} · {mmss(f.t)}</figcaption>
-                <div className="rf-frame-acts">
-                  <select defaultValue="" onChange={(e) => usaInScena(f, Number(e.target.value))}>
-                    <option value="" disabled>→ usa in scena…</option>
-                    {scene.map((s) => <option key={s.id} value={s.id}>Scena {s.idx}{s.beat ? ` · ${s.beat}` : ""}</option>)}
-                  </select>
-                  <button className="tk-btn" type="button" disabled={busy === `rifai-${f.id}`}
-                    title="Rigenera questa composizione col nostro avatar, nello stile scelto"
-                    onClick={() => rifai(f)}>
-                    {busy === `rifai-${f.id}` ? "…" : "✨ Rifai"}
-                  </button>
-                  <button className="tk-btn" type="button" disabled={busy === `anima-${f.id}`}
-                    title="Trasforma questa immagine in una clip"
-                    onClick={() => anima(f)}>
-                    {busy === `anima-${f.id}` ? "…" : "▶ Anima"}
-                  </button>
-                </div>
-              </figure>
-            ))}
+            {ordine.map((f, i) => {
+              const versioni = figli(f);
+              const cover = versioni.find((v) => v.id === f.chosen_id) ?? f;
+              return (
+                <figure
+                  key={f.id} className="rf-frame" draggable
+                  onDragStart={() => { trascinato.current = i; }}
+                  onDragOver={(e) => { e.preventDefault(); trascina(i); }}
+                  onDragEnd={fermaTrascinamento}
+                  onDrop={(e) => { e.preventDefault(); fermaTrascinamento(); }}
+                >
+                  <span className="rf-grip" title="Trascina per riordinare">⠿</span>
+                  <button className="rf-del" type="button" title="Elimina questo frame" onClick={() => elimina(f)}>🗑</button>
+                  {versioni.length > 0 && (
+                    <span className="rf-vers" title={`${versioni.length} versioni generate da questo frame`}>
+                      ⧉ {versioni.length}
+                    </span>
+                  )}
+                  <div className="rf-frame-img" onClick={() => setAperto(f.id)} title="Apri: versioni, pulizie, anima">
+                    {cover.kind === "video"
+                      ? <video src={cover.url} muted preload="metadata" />
+                      : <img src={cover.url} alt={`Frame ${i + 1}`} loading="lazy" draggable={false} />}
+                    {cover.id !== f.id && <span className="rf-cover-tag">definitiva</span>}
+                  </div>
+                  <figcaption>{i + 1} · {mmss(f.meta?.t)}</figcaption>
+                  <div className="rf-frame-acts">
+                    <select defaultValue="" onChange={(e) => usaInScena(f, Number(e.target.value))}>
+                      <option value="" disabled>→ usa in scena…</option>
+                      {scene.map((s) => <option key={s.id} value={s.id}>Scena {s.idx}{s.beat ? ` · ${s.beat}` : ""}</option>)}
+                    </select>
+                    <div className="rf-quick">
+                      <button type="button" disabled={busy === `pul-${f.id}`} title="Togli i sottotitoli"
+                        onClick={() => pulisci(f, "sottotitoli", "Senza sottotitoli")}>🚫</button>
+                      <button type="button" disabled={busy === `pul-${f.id}`} title="Togli il personaggio (sfondo pulito)"
+                        onClick={() => pulisci(f, "personaggio", "Senza personaggio")}>🧍</button>
+                      <button type="button" disabled={busy === `pul-${f.id}`} title="Isola il soggetto su greenscreen"
+                        onClick={() => pulisci(f, "greenscreen", "Su greenscreen")}>🟩</button>
+                    </div>
+                    <button className="tk-btn" type="button" disabled={busy === `rifai-${f.id}`}
+                      title="Rigenera questa composizione col nostro avatar, nello stile scelto"
+                      onClick={() => rifai(f)}>
+                      {busy === `rifai-${f.id}` ? "…" : "✨ Rifai"}
+                    </button>
+                    <button className="tk-btn" type="button" disabled={busy === `anima-${f.id}`}
+                      title="Clip con le impostazioni rapide — per durata e contesto apri il frame"
+                      onClick={() => anima(f)}>
+                      {busy === `anima-${f.id}` ? "…" : "▶ Anima"}
+                    </button>
+                  </div>
+                </figure>
+              );
+            })}
           </div>
         </div>
       )}
+
+      {aperto != null && (() => {
+        const f = ordine.find((x) => x.id === aperto);
+        if (!f) return null;
+        return (
+          <AssetDialog
+            asset={f} figli={figli(f)} scene={scene} avatars={avatars}
+            stileProgetto={stileSel || stileProgetto} progettoId={progettoId}
+            stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
+            onChiudi={() => setAperto(null)}
+            onCambiato={(conGenerazione) => { if (conGenerazione) onGenerazione(); router.refresh(); }}
+          />
+        );
+      })()}
     </div>
   );
 }

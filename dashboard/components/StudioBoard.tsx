@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
+import StudioFinale from "@/components/StudioFinale";
+import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
 // speech, regia e i tre bottoni di generazione — immagine, clip, voce — col
@@ -18,10 +20,7 @@ type Scena = {
   duration_s: number; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
-type Asset = {
-  id: number; kind: string; url: string; prompt: string | null; created_at: string;
-  scene_id: number | null; idx: number | null; meta?: { t?: number } | null;
-};
+type Asset = AssetLite & { created_at: string; scene_id: number | null };
 type Voce = { voice_id: string; name: string; category: string | null };
 type Budget = { daily_cap: number; residuo: number; speso: number } | null;
 type Check = { label: string; ok: boolean; href?: string; nota?: string };
@@ -30,17 +29,18 @@ type Avatar = { id: number; name: string; conFoto: boolean };
 const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
-  progettoId, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
+  progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
 }: {
-  progettoId: number; formato: string; voceProgetto: string | null;
+  progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number;
   videoRiferimento: string | null; transcript: string | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"storyboard" | "riferimento" | "immagini" | "video">(
+  const [aperto, setAperto] = useState<number | null>(null);
+  const [tab, setTab] = useState<"storyboard" | "riferimento" | "immagini" | "video" | "finale">(
     sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
   );
   const [scene, setScene] = useState<Scena[]>(sceneIniziali);
@@ -213,6 +213,7 @@ export default function StudioBoard({
             ["riferimento", `Riferimento${frames.length ? ` · ${frames.length}` : ""}`],
             ["immagini", `Immagini · ${immagini.length}`],
             ["video", `Video · ${video.length}`],
+            ["finale", `Finale · ${scene.filter((s) => s.video_url).length}/${scene.length}`],
           ] as const).map(([k, l]) => (
             <button key={k} className={`sb-tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)} type="button">{l}</button>
           ))}
@@ -332,11 +333,19 @@ export default function StudioBoard({
           progettoId={progettoId}
           videoUrl={videoRiferimento}
           transcript={transcript}
-          frames={frames.map((f) => ({ id: f.id, url: f.url, t: f.meta?.t ?? null }))}
+          frames={frames}
+          derivati={assets}
           scene={scene.map((s) => ({ id: s.id, idx: s.idx, beat: s.beat }))}
           avatars={avatars}
           stileProgetto={stileId}
+          stimaImmagine={stimaImmagine}
+          stimaVideo={stimaVideo}
+          onGenerazione={avviaPolling}
         />
+      )}
+
+      {tab === "finale" && (
+        <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets} />
       )}
 
       {(tab === "immagini" || tab === "video") && (
@@ -350,8 +359,13 @@ export default function StudioBoard({
                 onClick={() => azioneAsset(a, "elimina")}>🗑</button>
               {a.kind === "video"
                 ? <video src={a.url} controls playsInline />
-                : <img src={a.url} alt={a.prompt ?? ""} loading="lazy" />}
-              <figcaption title={a.prompt ?? ""}>{(a.prompt ?? "—").slice(0, 80)}</figcaption>
+                : <img src={a.url} alt={a.prompt ?? ""} loading="lazy"
+                    className="sb-lib-open" title="Apri: versioni, pulizie, anima"
+                    onClick={() => setAperto(a.id)} />}
+              <figcaption title={a.prompt ?? ""}>
+                {a.op && <span className="sb-lib-op">{a.op}</span>}
+                {(a.prompt ?? "—").slice(0, 80)}
+              </figcaption>
               <div className="sb-lib-acts">
                 {a.kind !== "video" && (
                   <select defaultValue="" onChange={async (e) => {
@@ -382,6 +396,25 @@ export default function StudioBoard({
           ))}
         </div>
       )}
+
+      {aperto != null && (() => {
+        const a = assets.find((x) => x.id === aperto);
+        if (!a) return null;
+        // Cliccando una versione si apre comunque la famiglia intera, con
+        // quella già in vista: è l'unico modo per confrontarla con le sorelle.
+        const radice = (a.parent_id ? assets.find((x) => x.id === a.parent_id) : null) ?? a;
+        return (
+          <AssetDialog
+            asset={radice} figli={assets.filter((x) => x.parent_id === radice.id)}
+            vistaIniziale={a.id}
+            scene={scene.map((s) => ({ id: s.id, idx: s.idx, beat: s.beat }))}
+            avatars={avatars} stileProgetto={stileId} progettoId={progettoId}
+            stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
+            onChiudi={() => setAperto(null)}
+            onCambiato={(conGenerazione) => { if (conGenerazione) avviaPolling(); router.refresh(); }}
+          />
+        );
+      })()}
     </div>
   );
 }

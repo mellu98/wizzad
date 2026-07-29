@@ -273,19 +273,64 @@ I frame salvati si **riordinano col drag**. L'ordine sta in
 `studio_assets.idx` e non è mai quello di cattura: è la scaletta dell'ad che
 stiamo per rifare.
 
-### I due verbi della libreria
+### I verbi della libreria
 
 Ogni immagine — un frame del competitor, una scena generata, un ritratto —
-può prendere due strade, entrambe da `/api/studio/assets`:
+può prendere più strade, tutte da `/api/studio/assets`:
 
 | Azione | Da → a | Cosa fa |
 |---|---|---|
-| `rifai` | immagine → immagine | stessa inquadratura, **il nostro avatar**, il nostro stile, il nostro prodotto, senza testi bruciati |
-| `anima` | immagine → clip | image-to-video sul frame scelto, con speech italiano opzionale |
+| `pulisci` `sottotitoli` | immagine → immagine | toglie sottotitoli, watermark, loghi e grafiche, ricostruendo cosa c'era dietro |
+| `pulisci` `personaggio` | immagine → immagine | toglie la persona e ricostruisce l'ambiente: resta una **scena vuota**, pronta per il nostro avatar |
+| `pulisci` `greenscreen` | immagine → immagine | tiene **solo** la persona e mette il fondo verde piatto: pronta da scontornare in montaggio |
+| `rifai` | immagine → immagine | stessa inquadratura, **il nostro avatar**, il nostro stile, il nostro prodotto |
+| `anima` | immagine → clip | image-to-video, con **durata**, **contesto** e battuta italiana |
+
+Le tre pulizie ricevono **solo l'immagine di partenza**: nessun riferimento
+avatar, altrimenti cambierebbe la persona. Sono modifiche chirurgiche, non
+restyling.
 
 L'avatar e lo stile si scelgono in una barra sola sopra la striscia dei
-frame: si applicano a tutte le azioni, invece di ripetere un pannello per
-ogni miniatura.
+frame: si applicano a tutte le azioni rapide, invece di ripetere un pannello
+per ogni miniatura.
+
+### Il frame come banco di lavoro
+
+Cliccando un frame si apre il suo banco: a sinistra la versione che stai
+guardando, a destra **tutte le versioni** nate da lui e gli strumenti.
+
+Le generazioni partono sempre dalla **versione mostrata**: se hai già tolto i
+sottotitoli, l'animazione parte da quella pulita e non dall'originale sporco.
+
+La parentela è volutamente **piatta**: pulisci un frame, animi la versione
+pulita, e la clip resta figlia del *frame*, non della versione. Serve a
+questo — aprire un frame e vedere in una lista sola tutto ciò che ne è
+uscito, invece di scavare in un albero.
+
+`chosen_id` dice quale versione vale: è quella che la card mostra in
+copertina. Si cambia in qualsiasi momento, e «torna all'originale» rimette
+tutto com'era. Nessuna versione viene distrutta scegliendone un'altra — è
+il motivo per cui teniamo la parentela invece di sovrascrivere.
+
+### La tab Finale — il tavolo di consegna
+
+Quando le clip sono pronte il lavoro non finisce dentro Jarvis: finisce in
+CapCut. La tab **Finale** raccoglie il materiale in **ordine di montaggio**,
+ogni pezzo col **suo copy accanto**:
+
+- i file si scaricano davvero (fetch → blob → salvataggio col nome giusto,
+  `nome-01-hook.mp4`), non si limitano ad aprire una scheda; se il provider
+  blocca il download cross-origin il file viene aperto e **lo si dichiara**;
+- `↓ Scaletta .txt` produce l'elenco da tenere aperto di fianco al montaggio:
+  beat, durata, copy e URL di ogni scena;
+- `⧉ Copia tutto il copy` mette lo script in clipboard, pronto per i
+  sottotitoli;
+- la sezione **Materiale extra** raccoglie ciò che non è agganciato a una
+  scena — pulizie, ricreazioni, clip nate da un frame — che altrimenti
+  resterebbe sepolto in libreria.
+
+Gli URL dei provider scadono: la tab lo dice, perché scaricare presto non è
+un vezzo.
 
 ### La directory dell'avatar
 
