@@ -579,7 +579,18 @@ Tabelle: `studio_avatars`, `studio_projects`, `studio_scenes`, `studio_assets`, 
 
 L'avatar **non è una descrizione nel prompt**: è un record con immagini di riferimento bloccate, allegate a ogni generazione. È l'unico modo per avere lo stesso volto in tutte le clip.
 
+Un avatar ha due insiemi distinti, e confonderli rovina la coerenza:
+
+- le **foto di riferimento** (`studio_avatars.reference_urls`, max 6) sono il volto ed entrano in ogni generazione. Ci finiscono **solo i ritratti**, cioè i job avviati con `ancora: true`;
+- la **libreria** (`studio_assets` con `avatar_id`) raccoglie tutte le scene e le clip fatte con lui: cresce senza limite e non tocca l'identità.
+
 Il video parte sempre dall'immagine della scena (image-to-video). Generare una clip senza il frame iniziale è rifiutato: è il passaggio che tiene la coerenza.
+
+I frame presi da un'ad di riferimento si marcano nel selettore a schermo pieno e si **riordinano col drag**: l'ordine sta in `studio_assets.idx` ed è la scaletta, non l'ordine di cattura.
+
+Da `/api/studio/assets` ogni immagine prende due strade: `rifai` (stessa inquadratura, il nostro avatar e il nostro stile) e `anima` (image-to-video). Lo stesso endpoint gestisce `riordina` ed `elimina`.
+
+Eliminare un asset sgancia prima le scene che lo usavano e rimuove il file dallo storage solo se è nostro: gli URL dei provider scadono da soli. Eliminare un progetto porta via scene, asset e job, ma **non** le righe di `ai_spend`: quella spesa è stata fatta davvero.
 
 ### Budget AI
 

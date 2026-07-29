@@ -18,22 +18,26 @@ type Scena = {
   duration_s: number; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
-type Asset = { id: number; kind: string; url: string; prompt: string | null; created_at: string; scene_id: number | null };
+type Asset = {
+  id: number; kind: string; url: string; prompt: string | null; created_at: string;
+  scene_id: number | null; idx: number | null; meta?: { t?: number } | null;
+};
 type Voce = { voice_id: string; name: string; category: string | null };
 type Budget = { daily_cap: number; residuo: number; speso: number } | null;
 type Check = { label: string; ok: boolean; href?: string; nota?: string };
+type Avatar = { id: number; name: string; conFoto: boolean };
 
 const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
-  stimaImmagine, stimaVideo, avatarPronto, videoRiferimento, transcript, stileNome, checklist,
+  stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
 }: {
   progettoId: number; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
-  stimaImmagine: number; stimaVideo: number; avatarPronto: boolean;
+  stimaImmagine: number; stimaVideo: number;
   videoRiferimento: string | null; transcript: string | null;
-  stileNome: string; checklist: Check[];
+  stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<"storyboard" | "riferimento" | "immagini" | "video">(
@@ -175,8 +179,28 @@ export default function StudioBoard({
     } finally { setBusy((b) => ({ ...b, tutto: false })); }
   }
 
+  // La libreria: l'immagine di una scena può essere animata di nuovo, rifatta
+  // con un altro avatar, o buttata. Le tre azioni passano da /api/studio/assets.
+  async function azioneAsset(a: Asset, azione: "anima" | "rifai" | "elimina") {
+    const k = `as-${a.id}`;
+    if (busy[k]) return;
+    if (azione === "elimina" && !confirm("Eliminare questo file? Sparisce anche dallo storage.")) return;
+    setBusy((b) => ({ ...b, [k]: true })); setMsg(null);
+    try {
+      const j = await post("/api/studio/assets", { azione, id: a.id, progetto_id: progettoId });
+      if (!j.ok) { setMsg(j.error); return; }
+      if (azione === "elimina") { setMsg("Eliminato."); router.refresh(); return; }
+      setMsg(azione === "anima"
+        ? `Clip avviata (${eur(j.stima)}): arriva nel tab Video.`
+        : `Ricreazione avviata (${eur(j.stima)}): arriva nel tab Immagini.`);
+      avviaPolling();
+    } finally { setBusy((b) => ({ ...b, [k]: false })); }
+  }
+
   const immagini = assets.filter((a) => a.kind === "image");
-  const frames = assets.filter((a) => a.kind === "frame");
+  // I frame seguono l'ordine deciso col drag, non quello in cui sono stati presi.
+  const frames = assets.filter((a) => a.kind === "frame")
+    .sort((x, y) => (x.idx ?? 1e9) - (y.idx ?? 1e9) || x.id - y.id);
   const video = assets.filter((a) => a.kind === "video");
   const generando = scene.some((s) => s.status === "generating");
 
@@ -308,8 +332,10 @@ export default function StudioBoard({
           progettoId={progettoId}
           videoUrl={videoRiferimento}
           transcript={transcript}
-          frames={frames.map((f) => ({ id: f.id, url: f.url, t: (f as unknown as { meta?: { t?: number } }).meta?.t ?? null }))}
+          frames={frames.map((f) => ({ id: f.id, url: f.url, t: f.meta?.t ?? null }))}
           scene={scene.map((s) => ({ id: s.id, idx: s.idx, beat: s.beat }))}
+          avatars={avatars}
+          stileProgetto={stileId}
         />
       )}
 
@@ -320,6 +346,8 @@ export default function StudioBoard({
           )}
           {(tab === "immagini" ? immagini : video).map((a) => (
             <figure key={a.id} className="sb-lib-item">
+              <button className="rf-del" type="button" title="Elimina" disabled={busy[`as-${a.id}`]}
+                onClick={() => azioneAsset(a, "elimina")}>🗑</button>
               {a.kind === "video"
                 ? <video src={a.url} controls playsInline />
                 : <img src={a.url} alt={a.prompt ?? ""} loading="lazy" />}
@@ -335,6 +363,18 @@ export default function StudioBoard({
                     <option value="" disabled>→ usa in scena…</option>
                     {scene.map((s) => <option key={s.id} value={s.id}>Scena {s.idx}</option>)}
                   </select>
+                )}
+                {a.kind !== "video" && (
+                  <>
+                    <button className="tk-btn" type="button" disabled={busy[`as-${a.id}`]}
+                      title="Trasforma questa immagine in una clip" onClick={() => azioneAsset(a, "anima")}>
+                      ▶ Anima · {eur(stimaVideo)}
+                    </button>
+                    <button className="tk-btn" type="button" disabled={busy[`as-${a.id}`]}
+                      title="Rigenera la stessa inquadratura con l'avatar del progetto" onClick={() => azioneAsset(a, "rifai")}>
+                      ✨ Rifai · {eur(stimaImmagine)}
+                    </button>
+                  </>
                 )}
                 <a className="sb-lib-dl" href={a.url} target="_blank" rel="noreferrer" download>Scarica</a>
               </div>

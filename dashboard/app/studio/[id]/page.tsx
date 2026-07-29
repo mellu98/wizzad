@@ -22,11 +22,12 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   if (!pid) notFound();
 
   const supabase = getServerSupabase();
-  const [pRes, sRes, aRes, bRes, cfg, eleven] = await Promise.all([
+  const [pRes, sRes, aRes, bRes, avRes, cfg, eleven] = await Promise.all([
     supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
-    supabase.from("studio_assets").select("id, kind, url, prompt, created_at, scene_id, meta").eq("project_id", pid).order("id", { ascending: false }).limit(60),
+    supabase.from("studio_assets").select("id, kind, url, prompt, created_at, scene_id, meta, idx").eq("project_id", pid).order("id", { ascending: false }).limit(80),
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
+    supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
     kieConfig(),
     elevenConfig(),
   ]);
@@ -88,11 +89,13 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           budget={(bRes.data as never) ?? null}
           stimaImmagine={cfg?.stimaImage ?? 0.05}
           stimaVideo={cfg?.stimaVideo ?? 0.5}
-          avatarPronto={avatarPronto}
           videoRiferimento={progetto.reference_video_url}
           transcript={progetto.reference_transcript}
           stileNome={`${stile.icon} ${stile.nome}`}
+          stileId={progetto.style}
           checklist={checklist}
+          avatars={((avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [])
+            .map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0 }))}
         />
       </main>
     </div>

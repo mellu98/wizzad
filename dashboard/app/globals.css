@@ -7471,6 +7471,130 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-size: 13px;
 }
 
+/* avatar: descrizione modificabile, compositore di scene, directory delle clip */
+.av-grid { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
+.av-conta { margin-left: auto; margin-right: 8px; font-size: 10.5px; color: var(--ink-muted); }
+.av-sez {
+  margin: 12px 0 7px; font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase;
+  color: var(--ink-muted); border-top: 1px solid var(--border); padding-top: 9px;
+}
+.av-descr-edit {
+  width: 100%; min-height: 46px; resize: vertical; margin-top: 7px; padding: 7px 10px;
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--bg); color: var(--ink-secondary); font-size: 11.5px; line-height: 1.5; font-family: inherit;
+}
+.av-compose { display: flex; flex-direction: column; gap: 7px; }
+.av-compose textarea {
+  min-height: 58px; resize: vertical; padding: 8px 11px;
+  border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--bg); color: var(--ink); font-size: 12px; line-height: 1.5; font-family: inherit;
+}
+.av-compose-go { display: flex; gap: 7px; align-items: center; }
+.av-compose-go select {
+  flex: 1; padding: 6px 10px; border-radius: 9px; font-size: 11.5px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-secondary);
+}
+.av-compose-go .sb-all { font-size: 11.5px; padding: 6px 12px; white-space: nowrap; }
+.av-dir { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 9px; }
+.av-dir-item {
+  position: relative; margin: 0; border: 1px solid var(--border); border-radius: 11px;
+  overflow: hidden; background: var(--surface); display: flex; flex-direction: column;
+}
+.av-dir-item img, .av-dir-item video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; }
+.av-dir-item figcaption { padding: 5px 8px 1px; font-size: 10px; color: var(--ink-muted); }
+.av-dir-acts { display: flex; flex-direction: column; gap: 3px; padding: 4px 8px 8px; }
+.av-dir-acts .tk-btn { font-size: 10.5px; padding: 3px 8px; cursor: pointer; }
+.av-dir-acts .sb-lib-dl { padding: 0; font-size: 10.5px; }
+
+/* il cestino: stessa forma ovunque, in alto a destra sulla cosa che elimina */
+.rf-del {
+  position: absolute; top: 6px; right: 6px; z-index: 2;
+  width: 24px; height: 24px; display: grid; place-items: center;
+  border: none; border-radius: 8px; background: rgba(0,0,0,0.6); color: #fff;
+  font-size: 11px; cursor: pointer; opacity: 0; transition: opacity 120ms, background 120ms;
+}
+.rf-del:hover { background: var(--bad); }
+.rf-del:disabled { cursor: default; }
+.rf-frame:hover .rf-del, .sb-lib-item:hover .rf-del, .av-dir-item:hover .rf-del,
+.st-card-wrap:hover .st-card-del { opacity: 1; }
+.av-head .rf-del { position: static; opacity: 0.45; background: transparent; color: var(--ink-muted); }
+.av-head .rf-del:hover { opacity: 1; background: transparent; color: var(--bad); }
+
+/* frame riordinabili col drag */
+.rf-apply { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--ink-muted); flex-wrap: wrap; }
+.rf-apply select {
+  padding: 5px 9px; border-radius: 9px; font-size: 11.5px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-secondary);
+}
+.rf-drag-hint { margin: 2px 0 10px; }
+.rf-frame { position: relative; cursor: grab; }
+.rf-frame:active { cursor: grabbing; }
+.rf-frame img { pointer-events: none; }
+.rf-grip {
+  position: absolute; top: 6px; left: 6px; z-index: 2;
+  padding: 2px 6px; border-radius: 7px; background: rgba(0,0,0,0.55);
+  color: #fff; font-size: 11px; letter-spacing: -1px; opacity: 0; transition: opacity 120ms;
+}
+.rf-frame:hover .rf-grip { opacity: 1; }
+.sb-lib-item, .av-dir-item { position: relative; }
+
+/* selettore frame a schermo pieno */
+.fp-overlay {
+  position: fixed; inset: 0; z-index: 200; background: rgba(0,0,0,0.72);
+  display: grid; place-items: center; padding: 20px; backdrop-filter: blur(3px);
+}
+.fp {
+  width: min(880px, 96vw); max-height: 94vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px;
+  overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+}
+.fp-head { display: flex; align-items: center; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--border); }
+.fp-head h3 { margin: 0; font-size: 14px; }
+.fp-hint { font-size: 10.5px; color: var(--ink-muted); }
+.fp-x {
+  margin-left: auto; width: 26px; height: 26px; border: none; border-radius: 8px;
+  background: var(--surface-hover); color: var(--ink-secondary); cursor: pointer; font-size: 12px;
+}
+.fp-stage { background: #000; display: grid; place-items: center; min-height: 0; flex: 1; }
+.fp-stage video { max-height: 46vh; max-width: 100%; cursor: pointer; }
+.fp-timeline { position: relative; padding: 12px 18px 4px; }
+.fp-timeline input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.fp-mark {
+  position: absolute; top: 8px; width: 2px; height: 9px; background: var(--accent);
+  border-radius: 1px; transform: translateX(-1px); pointer-events: none;
+}
+.fp-controls { display: flex; align-items: center; gap: 6px; padding: 2px 18px 12px; }
+.fp-controls button {
+  min-width: 30px; height: 28px; padding: 0 8px; border: 1px solid var(--border-strong);
+  border-radius: 9px; background: var(--bg); color: var(--ink-secondary); cursor: pointer; font-size: 11px;
+}
+.fp-controls button:hover { border-color: var(--accent); color: var(--ink); }
+.fp-play { font-size: 12px !important; }
+.fp-t { font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; margin: 0 4px; }
+.fp-mark-btn {
+  margin-left: auto; border: none !important; background: var(--accent) !important; color: #fff !important;
+  font-size: 12px !important; height: 30px !important; padding: 0 14px !important; border-radius: 10px !important;
+}
+.fp-err { margin: 0 18px 10px; padding: 8px 12px; border-radius: 10px; background: var(--bad-soft); color: var(--bad); font-size: 11.5px; }
+.fp-strip {
+  display: flex; gap: 9px; overflow-x: auto; padding: 12px 18px;
+  border-top: 1px solid var(--border); background: var(--surface-hover); min-height: 96px; align-items: flex-start;
+}
+.fp-vuoto { font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; margin: 0; }
+.fp-thumb { position: relative; margin: 0; flex: 0 0 auto; width: 62px; }
+.fp-thumb img {
+  width: 62px; height: 82px; object-fit: cover; border-radius: 9px;
+  background: #000; cursor: pointer; border: 1px solid var(--border);
+}
+.fp-thumb figcaption { font-size: 9.5px; color: var(--ink-muted); text-align: center; padding-top: 2px; }
+.fp-thumb button {
+  position: absolute; top: 3px; right: 3px; width: 16px; height: 16px; border: none;
+  border-radius: 5px; background: rgba(0,0,0,0.7); color: #fff; font-size: 8px; cursor: pointer;
+}
+.fp-foot { display: flex; align-items: center; gap: 9px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.fp-conta { margin-right: auto; font-size: 11.5px; color: var(--ink-muted); }
+.fp-foot .tk-btn { cursor: pointer; }
+
 /* wizard nuova ad: gli stili come card */
 .snp-wide { min-width: min(680px, 78vw); }
 .snp-stili { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
@@ -7507,6 +7631,14 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 .st-card b { font-size: 13px; }
 .st-card em { font-style: normal; font-size: 11.5px; color: var(--ink-secondary); }
 .st-card-stile { margin-top: 4px; font-size: 10.5px; color: var(--accent); }
+.st-card-wrap { position: relative; }
+.st-card-del {
+  position: absolute; bottom: 8px; right: 8px; z-index: 2;
+  width: 24px; height: 24px; display: grid; place-items: center;
+  border: none; border-radius: 8px; background: var(--surface); color: var(--ink-muted);
+  font-size: 11px; cursor: pointer; opacity: 0; transition: opacity 120ms, color 120ms;
+}
+.st-card-del:hover { color: var(--bad); }
 
 /* impostazioni ripiegate in fondo */
 .st-settings { margin-top: 18px; }

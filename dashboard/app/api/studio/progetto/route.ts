@@ -10,12 +10,23 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string };
+  let body: { azione?: "crea" | "elimina"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  const supabase = getServerSupabase();
+
+  // Il cestino del progetto: scene, asset e job se ne vanno con lui (cascade).
+  // Le righe di `ai_spend` restano: quella spesa è stata fatta davvero, e il
+  // budget di oggi non si azzera cancellando un progetto.
+  if (body.azione === "elimina") {
+    if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const { error } = await supabase.from("studio_projects").delete().eq("id", body.id).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const check = await supabase.from("studio_projects").select("id").eq("id", body.id).maybeSingle();
+    return NextResponse.json({ ok: true, verified: !check.data });
+  }
+
   const nome = (body.nome ?? "").trim();
   if (!nome) return NextResponse.json({ ok: false, error: "Nome mancante" }, { status: 400 });
-
-  const supabase = getServerSupabase();
   const { data, error } = await supabase.from("studio_projects").insert({
     brand: BRAND, name: nome.slice(0, 160),
     angle: body.angolo?.trim() || null,

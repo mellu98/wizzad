@@ -1,17 +1,24 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import FramePicker from "@/components/FramePicker";
+import { STILI_AD } from "@/lib/studio/styles";
 
 // Il CopyLab di Jarvis: carichi l'ad vincente del competitor, Scribe la
-// trascrive da sola, e i frame li marchi TU sul player — il fotogramma esatto
-// lo scegli a occhio, che è più preciso di qualsiasi rilevamento automatico.
+// trascrive da sola, e i frame li scegli TU in un selettore a schermo pieno —
+// il fotogramma esatto lo si prende a occhio, meglio di ogni rilevamento
+// automatico.
 //
 // L'estrazione avviene nel browser via canvas: il video non passa mai dal
 // server, quindi niente limiti di upload e niente ffmpeg da mantenere.
+//
+// I frame marcati si riordinano col drag: l'ordine è la scaletta dell'ad che
+// stiamo per rifare, e quasi mai coincide con l'ordine in cui li hai marcati.
 
 type Frame = { id: number; url: string; t: number | null };
 type Scena = { id: number; idx: number; beat: string | null };
+type Avatar = { id: number; name: string; conFoto: boolean };
 
 const mmss = (t: number | null) => {
   if (t == null) return "—";
@@ -20,17 +27,27 @@ const mmss = (t: number | null) => {
 };
 
 export default function StudioReference({
-  progettoId, videoUrl, transcript, frames, scene,
+  progettoId, videoUrl, transcript, frames, scene, avatars, stileProgetto,
 }: {
   progettoId: number; videoUrl: string | null; transcript: string | null;
-  frames: Frame[]; scene: Scena[];
+  frames: Frame[]; scene: Scena[]; avatars: Avatar[]; stileProgetto: string | null;
 }) {
   const router = useRouter();
-  const videoRef = useRef<HTMLVideoElement>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [testo, setTesto] = useState(transcript ?? "");
   const [progress, setProgress] = useState<string | null>(null);
+  const [picker, setPicker] = useState(false);
+
+  // Ordine locale: il drag deve rispondere subito, la scrittura arriva dopo.
+  const [ordine, setOrdine] = useState<Frame[]>(frames);
+  const trascinato = useRef<number | null>(null);
+  useEffect(() => { setOrdine(frames); }, [frames]);
+
+  // Impostazioni condivise dalle azioni sui frame: con chi lo rifacciamo e in
+  // che stile. Una barra sola invece di un pannello per card.
+  const [avatarSel, setAvatarSel] = useState<string>("");
+  const [stileSel, setStileSel] = useState<string>(stileProgetto ?? "");
 
   async function post(url: string, body: unknown) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -53,7 +70,7 @@ export default function StudioReference({
       if (!reg.ok) throw new Error(reg.error);
       if (reg.transcript) setTesto(reg.transcript);
       setMsg(reg.trascritto
-        ? "Video caricato e trascritto. Ora scorri il player e marca i frame dei cambi scena."
+        ? "Video caricato e trascritto. Ora apri «Scegli i frame» e marca i cambi scena."
         : `Video caricato. Trascrizione non riuscita (${reg.errore_trascrizione ?? "?"}): incolla il testo a mano o riprova.`);
       router.refresh();
     } catch (e) {
@@ -61,28 +78,24 @@ export default function StudioReference({
     } finally { setBusy(null); setProgress(null); }
   }
 
-  // Il "Mark frame" di MaxFusion: cattura il fotogramma corrente dal player.
-  async function marcaFrame() {
-    const v = videoRef.current;
-    if (!v || busy) return;
-    setBusy("frame"); setMsg(null);
-    try {
-      const canvas = document.createElement("canvas");
-      canvas.width = v.videoWidth; canvas.height = v.videoHeight;
-      canvas.getContext("2d")!.drawImage(v, 0, 0);
-      const blob: Blob | null = await new Promise((res) => canvas.toBlob(res, "image/jpeg", 0.88));
-      if (!blob) throw new Error("Cattura fallita: il video deve arrivare dallo storage di Jarvis (CORS)");
+  // Il selettore restituisce i blob già catturati: qui si caricano uno a uno,
+  // in ordine, così l'indice scritto è l'ordine in cui li hai scelti.
+  async function salvaFrames(
+    scelti: { t: number; blob: Blob }[],
+    avanzamento: (fatti: number, totale: number) => void
+  ) {
+    for (let i = 0; i < scelti.length; i++) {
+      const f = scelti[i];
       const firma = await post("/api/studio/upload", { azione: "firma", nome: "frame.jpg" });
       if (!firma.ok) throw new Error(firma.error);
-      const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: blob });
-      if (!put.ok) throw new Error(`Upload frame fallito (HTTP ${put.status})`);
-      const reg = await post("/api/studio/upload", { azione: "registra_frame", progetto_id: progettoId, path: firma.path, t: v.currentTime });
+      const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": "image/jpeg" }, body: f.blob });
+      if (!put.ok) throw new Error(`Upload frame ${i + 1} fallito (HTTP ${put.status})`);
+      const reg = await post("/api/studio/upload", { azione: "registra_frame", progetto_id: progettoId, path: firma.path, t: f.t });
       if (!reg.ok) throw new Error(reg.error);
-      setMsg(`Frame marcato a ${mmss(v.currentTime)}.`);
-      router.refresh();
-    } catch (e) {
-      setMsg("Fallito: " + (e instanceof Error ? e.message : String(e)));
-    } finally { setBusy(null); }
+      avanzamento(i + 1, scelti.length);
+    }
+    setMsg(`${scelti.length} frame salvati. Riordinali col drag: l'ordine è la scaletta.`);
+    router.refresh();
   }
 
   async function salvaTranscript() {
@@ -117,6 +130,25 @@ export default function StudioReference({
     setBusy(null);
   }
 
+  // ── drag & drop ────────────────────────────────────────────────────────────
+  function trascina(su: number) {
+    const da = trascinato.current;
+    if (da == null || da === su) return;
+    setOrdine((cur) => {
+      const next = [...cur];
+      const [x] = next.splice(da, 1);
+      next.splice(su, 0, x);
+      return next;
+    });
+    trascinato.current = su;
+  }
+  async function fermaTrascinamento() {
+    trascinato.current = null;
+    const ids = ordine.map((f) => f.id);
+    const r = await post("/api/studio/assets", { azione: "riordina", ids });
+    if (!r.ok) { setMsg(`Ordine non salvato: ${r.error}`); router.refresh(); }
+  }
+
   async function usaInScena(frame: Frame, scenaId: number) {
     if (!scenaId) return;
     const r = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, start_image_url: frame.url });
@@ -124,18 +156,45 @@ export default function StudioReference({
     if (r.ok) router.refresh();
   }
 
-  async function ricrea(frame: Frame) {
-    setBusy(`ricrea-${frame.id}`); setMsg(null);
-    const r = await post("/api/studio/genera", { tipo: "ricrea", progetto_id: progettoId, frame_url: frame.url });
+  const opzioni = () => ({
+    progetto_id: progettoId,
+    ...(avatarSel ? { avatar_id: Number(avatarSel) } : {}),
+    ...(stileSel ? { stile: stileSel } : {}),
+  });
+
+  async function rifai(frame: Frame) {
+    setBusy(`rifai-${frame.id}`); setMsg(null);
+    const r = await post("/api/studio/assets", { azione: "rifai", id: frame.id, ...opzioni() });
     setMsg(r.ok
-      ? `Ricreazione avviata (job ${r.job_id}, ${Number(r.stima).toFixed(2).replace(".", ",")} €). La trovi in Immagini quando è pronta.`
+      ? `Ricreazione avviata (${Number(r.stima).toFixed(2).replace(".", ",")} €). La trovi in Immagini quando è pronta.`
       : `Non parte: ${r.error}`);
     setBusy(null);
+  }
+
+  async function anima(frame: Frame) {
+    setBusy(`anima-${frame.id}`); setMsg(null);
+    const r = await post("/api/studio/assets", { azione: "anima", id: frame.id, ...opzioni() });
+    setMsg(r.ok
+      ? `Clip avviata da questo frame (${Number(r.stima).toFixed(2).replace(".", ",")} €). Arriva nel tab Video.`
+      : `Non parte: ${r.error}`);
+    setBusy(null);
+  }
+
+  async function elimina(frame: Frame) {
+    if (!confirm(`Eliminare il frame di ${mmss(frame.t)}?`)) return;
+    setOrdine((cur) => cur.filter((f) => f.id !== frame.id));
+    const r = await post("/api/studio/assets", { azione: "elimina", id: frame.id });
+    if (!r.ok) setMsg(`Non eliminato: ${r.error}`);
+    router.refresh();
   }
 
   return (
     <div className="rf">
       {msg && <div className="sb-msg">{msg}</div>}
+
+      {picker && videoUrl && (
+        <FramePicker videoUrl={videoUrl} onSalva={salvaFrames} onChiudi={() => setPicker(false)} />
+      )}
 
       {!videoUrl ? (
         <label className="rf-drop">
@@ -148,10 +207,10 @@ export default function StudioReference({
       ) : (
         <div className="rf-grid">
           <div className="rf-player">
-            <video ref={videoRef} src={videoUrl} controls playsInline crossOrigin="anonymous" />
+            <video src={videoUrl} controls playsInline crossOrigin="anonymous" />
             <div className="rf-player-actions">
-              <button className="sb-all" onClick={marcaFrame} disabled={!!busy} type="button">
-                {busy === "frame" ? "…" : "◉ Marca frame"}
+              <button className="sb-all" onClick={() => setPicker(true)} disabled={!!busy} type="button">
+                ◉ Scegli i frame
               </button>
               <label className="tk-btn rf-reupload">
                 Sostituisci video
@@ -159,7 +218,7 @@ export default function StudioReference({
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) carica(f); }} />
               </label>
             </div>
-            <p className="mt-nota">Metti in pausa sul cambio inquadratura e marca: ogni frame diventa un riferimento riusabile.</p>
+            <p className="mt-nota">Il selettore si apre a schermo pieno: scorri, marca quanti frame vuoi, salvi una volta sola.</p>
           </div>
 
           <div className="rf-txt">
@@ -184,23 +243,54 @@ export default function StudioReference({
         </div>
       )}
 
-      {frames.length > 0 && (
+      {ordine.length > 0 && (
         <div className="rf-frames">
-          <div className="panel-head"><h3>Frame marcati · {frames.length}</h3></div>
+          <div className="panel-head">
+            <h3>Frame marcati · {ordine.length}</h3>
+            <div className="rf-apply">
+              <span>Rifai / anima con:</span>
+              <select value={avatarSel} onChange={(e) => setAvatarSel(e.target.value)} title="Con quale personaggio">
+                <option value="">Avatar del progetto</option>
+                {avatars.map((a) => (
+                  <option key={a.id} value={a.id} disabled={!a.conFoto}>
+                    {a.name}{a.conFoto ? "" : " — senza foto"}
+                  </option>
+                ))}
+              </select>
+              <select value={stileSel} onChange={(e) => setStileSel(e.target.value)} title="In quale stile">
+                <option value="">Stile del progetto</option>
+                {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
+              </select>
+            </div>
+          </div>
+          <p className="mt-nota rf-drag-hint">Trascina le miniature per cambiare la sequenza: l&apos;ordine qui è la scaletta dell&apos;ad.</p>
           <div className="rf-strip">
-            {frames.map((f, i) => (
-              <figure key={f.id} className="rf-frame">
-                <img src={f.url} alt={`Frame ${i + 1}`} loading="lazy" />
+            {ordine.map((f, i) => (
+              <figure
+                key={f.id} className="rf-frame" draggable
+                onDragStart={() => { trascinato.current = i; }}
+                onDragOver={(e) => { e.preventDefault(); trascina(i); }}
+                onDragEnd={fermaTrascinamento}
+                onDrop={(e) => { e.preventDefault(); fermaTrascinamento(); }}
+              >
+                <span className="rf-grip" title="Trascina per riordinare">⠿</span>
+                <button className="rf-del" type="button" title="Elimina questo frame" onClick={() => elimina(f)}>🗑</button>
+                <img src={f.url} alt={`Frame ${i + 1}`} loading="lazy" draggable={false} />
                 <figcaption>{i + 1} · {mmss(f.t)}</figcaption>
                 <div className="rf-frame-acts">
                   <select defaultValue="" onChange={(e) => usaInScena(f, Number(e.target.value))}>
                     <option value="" disabled>→ usa in scena…</option>
                     {scene.map((s) => <option key={s.id} value={s.id}>Scena {s.idx}{s.beat ? ` · ${s.beat}` : ""}</option>)}
                   </select>
-                  <button className="tk-btn" type="button" disabled={busy === `ricrea-${f.id}`}
-                    title="Rigenera questa composizione nello stile del progetto, col nostro prodotto"
-                    onClick={() => ricrea(f)}>
-                    ✨ Ricrea con AI
+                  <button className="tk-btn" type="button" disabled={busy === `rifai-${f.id}`}
+                    title="Rigenera questa composizione col nostro avatar, nello stile scelto"
+                    onClick={() => rifai(f)}>
+                    {busy === `rifai-${f.id}` ? "…" : "✨ Rifai"}
+                  </button>
+                  <button className="tk-btn" type="button" disabled={busy === `anima-${f.id}`}
+                    title="Trasforma questa immagine in una clip"
+                    onClick={() => anima(f)}>
+                    {busy === `anima-${f.id}` ? "…" : "▶ Anima"}
                   </button>
                 </div>
               </figure>

@@ -82,10 +82,16 @@ async function avvia(
 export async function avviaImmagine(opts: {
   prompt: string; aspectRatio?: string; riferimenti?: string[];
   projectId?: number | null; sceneId?: number | null; avatarId?: number | null; slot?: "start" | "end";
+  /** true solo per i ritratti: il risultato diventa un riferimento bloccato dell'avatar */
+  ancora?: boolean;
+  stile?: string | null;
 }): Promise<AvvioJob> {
   return avvia(
     "image",
-    { prompt: opts.prompt, aspect_ratio: opts.aspectRatio, riferimenti: opts.riferimenti ?? [], slot: opts.slot ?? "start" },
+    {
+      prompt: opts.prompt, aspect_ratio: opts.aspectRatio, riferimenti: opts.riferimenti ?? [],
+      slot: opts.slot ?? "start", ancora: opts.ancora === true, style: opts.stile ?? null,
+    },
     { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId },
     () => generaImmagine({ prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti })
   );
@@ -93,12 +99,15 @@ export async function avviaImmagine(opts: {
 
 export async function avviaVideo(opts: {
   prompt: string; immagineIniziale?: string; aspectRatio?: string; durata?: number;
-  projectId?: number | null; sceneId?: number | null;
+  projectId?: number | null; sceneId?: number | null; avatarId?: number | null; stile?: string | null;
 }): Promise<AvvioJob> {
   return avvia(
     "video",
-    { prompt: opts.prompt, immagine_iniziale: opts.immagineIniziale, aspect_ratio: opts.aspectRatio, durata: opts.durata },
-    { projectId: opts.projectId, sceneId: opts.sceneId },
+    {
+      prompt: opts.prompt, immagine_iniziale: opts.immagineIniziale,
+      aspect_ratio: opts.aspectRatio, durata: opts.durata, style: opts.stile ?? null,
+    },
+    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId },
     () => generaVideo({
       prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
       aspectRatio: opts.aspectRatio, durata: opts.durata,
@@ -152,9 +161,12 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
       cost_actual: st.costo ?? null, finished_at: new Date().toISOString(),
     }).eq("id", job.id);
 
-    // Ritratto di avatar: il risultato diventa un riferimento bloccato, che è
-    // esattamente il motivo per cui l'abbiamo generato.
-    if (urls[0] && job.avatar_id) {
+    const input = (job.input as Record<string, unknown>) ?? {};
+
+    // Solo i RITRATTI diventano riferimenti bloccati: sono le foto che tengono
+    // il volto. Una scena generata con lo stesso avatar entra invece nella sua
+    // libreria — altrimenti ogni clip inquinerebbe l'identità del personaggio.
+    if (urls[0] && job.avatar_id && input.ancora === true) {
       const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", job.avatar_id).maybeSingle();
       const refs = [...(((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? []), urls[0]].slice(0, 6);
       await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() }).eq("id", job.avatar_id);
@@ -165,14 +177,15 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
     if (urls[0]) {
       await supabase.from("studio_assets").insert({
         brand: BRAND, project_id: job.project_id, scene_id: job.scene_id,
+        avatar_id: job.avatar_id, style: (input.style as string) ?? null,
         kind: job.kind === "video" ? "video" : "image",
         url: urls[0], source: "generated",
-        prompt: String((job.input as Record<string, unknown>)?.prompt ?? ""),
+        prompt: String(input.prompt ?? ""),
         model: null, meta: { job_id: job.id, urls },
       });
 
       if (job.scene_id) {
-        const slot = String((job.input as Record<string, unknown>)?.slot ?? "start");
+        const slot = String(input.slot ?? "start");
         const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
         if (job.kind === "video") { patch.video_url = urls[0]; patch.status = "done"; }
         else if (slot === "end") patch.end_image_url = urls[0];

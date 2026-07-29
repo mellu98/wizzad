@@ -2,31 +2,52 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { STILI_AD } from "@/lib/studio/styles";
 
-// La directory dei personaggi. Un avatar senza foto è solo un nome: da qui
-// si genera il ritratto con l'AI (e ogni ritratto successivo parte dai
-// precedenti, così è sempre la stessa persona) oppure si caricano foto.
+// La directory dei personaggi. Un avatar è due cose insieme:
+//
+//   le FOTO DI RIFERIMENTO — poche, bloccate: sono il volto, ed entrano in ogni
+//   generazione. È l'unico modo per avere la stessa persona in tutte le clip.
+//
+//   la LIBRERIA — tutte le scene e le clip fatte con lui. Cresce senza limite e
+//   non tocca l'identità: da qui si ripesca il materiale buono e lo si anima.
+//
+// Ogni cosa ha il suo cestino: se una generazione è venuta male, si butta.
 
 type Avatar = { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null };
+type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
 
-export default function AvatarManager({ avatars: iniziali }: { avatars: Avatar[] }) {
+const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
+
+export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = [] }: { avatars: Avatar[]; clip?: Clip[] }) {
   const router = useRouter();
   const [avatars, setAvatars] = useState<Avatar[]>(iniziali);
+  const [clip, setClip] = useState<Clip[]>(clipIniziali);
   const [inGen, setInGen] = useState<number[]>([]);
   const [nome, setNome] = useState("");
   const [descr, setDescr] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // Il compositore di scene, uno per avatar: idea + stile.
+  const [idea, setIdea] = useState<Record<number, string>>({});
+  const [stile, setStile] = useState<Record<number, string>>({});
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   async function post(body: unknown) {
     const r = await fetch("/api/studio/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     try { return JSON.parse(await r.text()); } catch { return { ok: false, error: "Risposta non valida" }; }
   }
+  async function postAsset(body: unknown) {
+    const r = await fetch("/api/studio/assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    try { return JSON.parse(await r.text()); } catch { return { ok: false, error: "Risposta non valida" }; }
+  }
   async function ricarica() {
     const r = await fetch("/api/studio/avatar");
     const j = await r.json();
-    if (j.ok) { setAvatars(j.avatars); setInGen(j.in_generazione ?? []); return (j.in_generazione ?? []).length; }
+    if (j.ok) {
+      setAvatars(j.avatars); setClip(j.clip ?? []); setInGen(j.in_generazione ?? []);
+      return (j.in_generazione ?? []).length;
+    }
     return 0;
   }
   function avviaPolling() {
@@ -47,14 +68,50 @@ export default function AvatarManager({ avatars: iniziali }: { avatars: Avatar[]
     setBusy(null);
   }
 
+  async function salvaDescrizione(a: Avatar, testo: string) {
+    if ((a.description ?? "") === testo) return;
+    await post({ azione: "salva", id: a.id, descrizione: testo });
+    setAvatars((cur) => cur.map((x) => (x.id === a.id ? { ...x, description: testo || null } : x)));
+  }
+
   async function ritratto(a: Avatar) {
     setBusy(`gen-${a.id}`); setMsg(null);
     const j = await post({ azione: "genera_ritratto", id: a.id });
     if (j.ok) {
-      setMsg(`Ritratto di ${a.name} in generazione (${Number(j.stima).toFixed(2).replace(".", ",")} €): compare qui da solo.`);
+      setMsg(`Ritratto di ${a.name} in generazione (${eur(j.stima)}): compare qui da solo.`);
       setInGen((g) => [...g, a.id]); avviaPolling();
     } else setMsg(`${a.name}: ${j.error}`);
     setBusy(null);
+  }
+
+  // Una scena nuova con la stessa persona: non diventa riferimento, va in
+  // libreria. È il modo per costruirsi un archivio riusabile del personaggio.
+  async function generaScena(a: Avatar) {
+    const prompt = (idea[a.id] ?? "").trim();
+    if (!prompt) { setMsg(`${a.name}: scrivi cosa deve succedere nella scena.`); return; }
+    setBusy(`scena-${a.id}`); setMsg(null);
+    const j = await post({ azione: "genera_scena", id: a.id, prompt, stile: stile[a.id] ?? "ugc" });
+    if (j.ok) {
+      setMsg(`${a.name}: scena «${j.stile}» in generazione (${eur(j.stima)}). Entra nella sua libreria appena pronta.`);
+      setIdea((c) => ({ ...c, [a.id]: "" }));
+      setInGen((g) => [...g, a.id]); avviaPolling();
+    } else setMsg(`${a.name}: ${j.error}`);
+    setBusy(null);
+  }
+
+  async function anima(c: Clip) {
+    setBusy(`anima-${c.id}`); setMsg(null);
+    const j = await postAsset({ azione: "anima", id: c.id });
+    setMsg(j.ok ? `Clip avviata (${eur(j.stima)}): compare nella libreria dell'avatar.` : `Non parte: ${j.error}`);
+    if (j.ok) { setInGen((g) => [...g, c.avatar_id]); avviaPolling(); }
+    setBusy(null);
+  }
+
+  async function eliminaClip(c: Clip) {
+    if (!confirm("Eliminare questo file? Sparisce anche dallo storage.")) return;
+    setClip((cur) => cur.filter((x) => x.id !== c.id));
+    const j = await postAsset({ azione: "elimina", id: c.id });
+    if (!j.ok) { setMsg(`Non eliminato: ${j.error}`); await ricarica(); }
   }
 
   async function caricaFoto(a: Avatar, file: File) {
@@ -73,11 +130,12 @@ export default function AvatarManager({ avatars: iniziali }: { avatars: Avatar[]
   }
 
   async function rimuovi(a: Avatar, url: string) {
+    if (!confirm("Togliere questa foto dai riferimenti? Le prossime generazioni non la useranno più.")) return;
     await post({ azione: "rimuovi_riferimento", id: a.id, url });
     await ricarica();
   }
   async function elimina(a: Avatar) {
-    if (!confirm(`Eliminare l'avatar "${a.name}"?`)) return;
+    if (!confirm(`Eliminare l'avatar "${a.name}"? La sua libreria resta, ma perde il personaggio.`)) return;
     await post({ azione: "elimina", id: a.id });
     await ricarica(); router.refresh();
   }
@@ -87,37 +145,96 @@ export default function AvatarManager({ avatars: iniziali }: { avatars: Avatar[]
       {msg && <div className="sb-msg">{msg}</div>}
 
       <div className="av-grid">
-        {avatars.map((a) => (
-          <div key={a.id} className="av-card">
-            <div className="av-head">
-              <b>{a.name}</b>
-              <button className="mk-rev" onClick={() => elimina(a)} type="button">Elimina</button>
-            </div>
-            {a.description && <p className="av-descr">{a.description}</p>}
-            <div className="av-refs">
-              {(a.reference_urls ?? []).map((u) => (
-                <span className="av-ref" key={u}>
-                  <img src={u} alt="" loading="lazy" />
-                  <button onClick={() => rimuovi(a, u)} title="Rimuovi" type="button">✕</button>
-                </span>
-              ))}
-              {inGen.includes(a.id) && <span className="av-ref av-ref-gen">⏳</span>}
-              {(a.reference_urls?.length ?? 0) === 0 && !inGen.includes(a.id) && (
-                <span className="av-vuoto">Nessuna foto: la coerenza del volto non è garantita.</span>
+        {avatars.map((a) => {
+          const mie = clip.filter((c) => c.avatar_id === a.id);
+          const senzaFoto = (a.reference_urls?.length ?? 0) === 0;
+          return (
+            <div key={a.id} className="av-card">
+              <div className="av-head">
+                <b>{a.name}</b>
+                <span className="av-conta">{mie.length} in libreria</span>
+                <button className="rf-del" onClick={() => elimina(a)} type="button" title="Elimina l'avatar">🗑</button>
+              </div>
+
+              <textarea
+                className="av-descr-edit" defaultValue={a.description ?? ""}
+                placeholder="Descrizione: età, aspetto, come si veste, dove vive… (serve per generare il ritratto)"
+                onBlur={(e) => salvaDescrizione(a, e.target.value.trim())}
+              />
+
+              <div className="av-sez">Foto di riferimento — il volto, bloccato</div>
+              <div className="av-refs">
+                {(a.reference_urls ?? []).map((u) => (
+                  <span className="av-ref" key={u}>
+                    <img src={u} alt="" loading="lazy" />
+                    <button onClick={() => rimuovi(a, u)} title="Togli dai riferimenti" type="button">✕</button>
+                  </span>
+                ))}
+                {inGen.includes(a.id) && <span className="av-ref av-ref-gen">⏳</span>}
+                {senzaFoto && !inGen.includes(a.id) && (
+                  <span className="av-vuoto">Nessuna foto: la coerenza del volto non è garantita.</span>
+                )}
+              </div>
+              <div className="av-actions">
+                <button className="tk-btn" disabled={busy === `gen-${a.id}`} onClick={() => ritratto(a)} type="button">
+                  ✨ {senzaFoto ? "Genera ritratto AI" : "Altro ritratto (stessa persona)"}
+                </button>
+                <label className="tk-btn">
+                  Carica foto
+                  <input type="file" accept="image/*" hidden
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) caricaFoto(a, f); }} />
+                </label>
+              </div>
+
+              <div className="av-sez">Nuova scena con {a.name}</div>
+              <div className="av-compose">
+                <textarea
+                  value={idea[a.id] ?? ""} onChange={(e) => setIdea((c) => ({ ...c, [a.id]: e.target.value }))}
+                  placeholder="Cosa succede: dove si trova, cosa fa, come è inquadrata. Il volto lo mettono le foto."
+                />
+                <div className="av-compose-go">
+                  <select value={stile[a.id] ?? "ugc"} onChange={(e) => setStile((c) => ({ ...c, [a.id]: e.target.value }))}>
+                    {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
+                  </select>
+                  <button className="sb-all" type="button"
+                    disabled={busy === `scena-${a.id}` || senzaFoto}
+                    title={senzaFoto ? "Serve almeno una foto di riferimento" : "Genera un'immagine della stessa persona in questa scena"}
+                    onClick={() => generaScena(a)}>
+                    {busy === `scena-${a.id}` ? "…" : "✨ Genera scena"}
+                  </button>
+                </div>
+              </div>
+
+              <div className="av-sez">Libreria di {a.name}</div>
+              {mie.length === 0 ? (
+                <p className="av-vuoto">Ancora niente. Le scene generate qui sopra finiscono in questa directory, pronte da animare.</p>
+              ) : (
+                <div className="av-dir">
+                  {mie.map((c) => (
+                    <figure key={c.id} className="av-dir-item">
+                      <button className="rf-del" type="button" title="Elimina" onClick={() => eliminaClip(c)}>🗑</button>
+                      {c.kind === "video"
+                        ? <video src={c.url} controls playsInline preload="metadata" />
+                        : <img src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
+                      <figcaption title={c.prompt ?? ""}>
+                        {c.kind === "video" ? "clip" : "scena"}{c.style ? ` · ${c.style}` : ""}
+                      </figcaption>
+                      <div className="av-dir-acts">
+                        {c.kind !== "video" && (
+                          <button className="tk-btn" type="button" disabled={busy === `anima-${c.id}`}
+                            title="Trasforma questa scena in una clip" onClick={() => anima(c)}>
+                            {busy === `anima-${c.id}` ? "…" : "▶ Anima"}
+                          </button>
+                        )}
+                        <a className="sb-lib-dl" href={c.url} target="_blank" rel="noreferrer" download>Scarica</a>
+                      </div>
+                    </figure>
+                  ))}
+                </div>
               )}
             </div>
-            <div className="av-actions">
-              <button className="tk-btn" disabled={busy === `gen-${a.id}`} onClick={() => ritratto(a)} type="button">
-                ✨ {a.reference_urls?.length ? "Altro ritratto (stessa persona)" : "Genera ritratto AI"}
-              </button>
-              <label className="tk-btn">
-                Carica foto
-                <input type="file" accept="image/*" hidden
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) caricaFoto(a, f); }} />
-              </label>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="av-new">

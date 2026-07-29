@@ -5,6 +5,7 @@ import CopyBlock from "@/components/CopyBlock";
 import BudgetAI from "@/components/BudgetAI";
 import McpKeys from "@/components/McpKeys";
 import StudioNewProject from "@/components/StudioNewProject";
+import StudioProjectDelete from "@/components/StudioProjectDelete";
 import AvatarManager from "@/components/AvatarManager";
 import { stileById } from "@/lib/studio/styles";
 import { getServerSupabase } from "@/lib/supabase";
@@ -18,6 +19,7 @@ const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" 
 type Budget = { daily_cap: number; autonomous: boolean; prenotato: number; speso: number; residuo: number; operazioni_oggi: number };
 type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null };
 type Avatar = { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null };
+type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
 type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
 type Key = { id: number; name: string; scopes: string[]; last_used_at: string | null; uses: number; revoked: boolean };
 
@@ -28,10 +30,12 @@ export default async function StudioPage() {
   const base = `${proto}://${host}`;
 
   const supabase = getServerSupabase();
-  const [budRes, progRes, avRes, jobRes, keyRes, prov] = await Promise.all([
+  const [budRes, progRes, avRes, clipRes, jobRes, keyRes, prov] = await Promise.all([
     supabase.from("v_ai_budget_today").select("*").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style").eq("brand", BRAND).order("id", { ascending: false }).limit(12),
     supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("brand", BRAND).order("id"),
+    supabase.from("studio_assets").select("id, avatar_id, kind, url, prompt, style, created_at")
+      .eq("brand", BRAND).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
     supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
     supabase.from("mcp_keys").select("id, name, scopes, last_used_at, uses, revoked").eq("brand", BRAND).order("id", { ascending: false }),
     statoProvider(),
@@ -40,6 +44,7 @@ export default async function StudioPage() {
   const b = (budRes.data as Budget | null) ?? { daily_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni_oggi: 0 };
   const progetti = (progRes.data as Progetto[]) ?? [];
   const avatars = (avRes.data as Avatar[]) ?? [];
+  const clip = (clipRes.data as Clip[]) ?? [];
   const jobs = (jobRes.data as Job[]) ?? [];
   const chiavi = (keyRes.data as Key[]) ?? [];
 
@@ -114,15 +119,18 @@ export default async function StudioPage() {
                 {progetti.map((p) => {
                   const st = stileById(p.style);
                   return (
-                    <Link key={p.id} className="st-card" href={`/studio/${p.id}`}>
-                      <div className="st-card-top">
-                        <span className="st-card-ic">{st.icon}</span>
-                        <span className={`st-card-status st-${p.status}`}>{p.status}</span>
-                      </div>
-                      <b>{p.name}</b>
-                      <em>{p.angle ?? st.nome}</em>
-                      <span className="st-card-stile">{st.nome}</span>
-                    </Link>
+                    <div key={p.id} className="st-card-wrap">
+                      <Link className="st-card" href={`/studio/${p.id}`}>
+                        <div className="st-card-top">
+                          <span className="st-card-ic">{st.icon}</span>
+                          <span className={`st-card-status st-${p.status}`}>{p.status}</span>
+                        </div>
+                        <b>{p.name}</b>
+                        <em>{p.angle ?? st.nome}</em>
+                        <span className="st-card-stile">{st.nome}</span>
+                      </Link>
+                      <StudioProjectDelete id={p.id} nome={p.name} />
+                    </div>
                   );
                 })}
               </div>
@@ -132,13 +140,16 @@ export default async function StudioPage() {
 
         <section style={{ marginTop: 18 }}>
           <div className="panel">
-            <div className="panel-head"><h3>Avatar — i personaggi ricorrenti</h3></div>
+            <div className="panel-head">
+              <h3>Avatar — i personaggi ricorrenti</h3>
+              <span className="tk-muted">{clip.length} scene e clip in libreria</span>
+            </div>
             <p className="sim-note">
               L&apos;avatar non è una descrizione nel prompt: è un personaggio con <b>foto di riferimento
-              bloccate</b>, allegate a ogni generazione. Genera il ritratto con l&apos;AI (ogni ritratto in
-              più parte dai precedenti: stessa persona, altra situazione) o carica foto tue.
+              bloccate</b>, allegate a ogni generazione. Le foto tengono il volto; la <b>libreria</b> qui
+              sotto raccoglie tutte le scene fatte con lui, pronte da animare o da riusare in un&apos;ad.
             </p>
-            <AvatarManager avatars={avatars} />
+            <AvatarManager avatars={avatars} clip={clip} />
           </div>
         </section>
 

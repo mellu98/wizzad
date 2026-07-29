@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, aggiornaJobInCorso } from "@/lib/studio/jobs";
+import { stileById } from "@/lib/studio/styles";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -14,21 +15,25 @@ export async function GET() {
   // Aggiorna anche i job in corso: i ritratti appena finiti compaiono subito.
   await aggiornaJobInCorso(10);
   const supabase = getServerSupabase();
-  const [avRes, jobRes] = await Promise.all([
+  const [avRes, jobRes, clipRes] = await Promise.all([
     supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, status").eq("brand", BRAND).order("id"),
     supabase.from("studio_jobs").select("id, avatar_id, status").eq("brand", BRAND).not("avatar_id", "is", null).in("status", ["queued", "running"]),
+    supabase.from("studio_assets").select("id, avatar_id, kind, url, prompt, style, created_at")
+      .eq("brand", BRAND).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
   ]);
   return NextResponse.json({
     ok: true,
     avatars: avRes.data ?? [],
+    clip: clipRes.data ?? [],
     in_generazione: ((jobRes.data as { avatar_id: number }[]) ?? []).map((j) => j.avatar_id),
   });
 }
 
 export async function POST(req: Request) {
   let body: {
-    azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto";
+    azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto" | "genera_scena";
     id?: number; nome?: string; descrizione?: string; voce?: string; url?: string; prompt?: string;
+    stile?: string; formato?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
@@ -86,10 +91,35 @@ export async function POST(req: Request) {
     const r = await avviaImmagine({
       prompt, aspectRatio: "9:16",
       riferimenti: a.reference_urls ?? [],
-      avatarId: a.id,
+      avatarId: a.id, ancora: true,
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
     return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+  }
+
+  // Una scena nuova con LA STESSA persona, nello stile scelto. A differenza del
+  // ritratto non diventa un riferimento bloccato: finisce nella libreria
+  // dell'avatar, pronta da animare.
+  if (body.azione === "genera_scena") {
+    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+    const a = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
+    if (!a) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
+    const refs = a.reference_urls ?? [];
+    if (refs.length === 0) {
+      return NextResponse.json({ ok: false, error: "Questo avatar non ha foto di riferimento: senza, non è la stessa persona. Genera prima un ritratto o carica una foto." }, { status: 400 });
+    }
+    const idea = (body.prompt ?? "").trim();
+    if (!idea) return NextResponse.json({ ok: false, error: "Scrivi cosa deve succedere nella scena" }, { status: 400 });
+
+    const stile = stileById(body.stile);
+    const formato = ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato! : "9:16";
+    const prompt = `${idea}\n\nThe person is the character in the reference images: same face, same age, same build. ${stile.immagine}\nNo text anywhere.`;
+    const r = await avviaImmagine({
+      prompt, aspectRatio: formato, riferimenti: refs.slice(0, 5),
+      avatarId: a.id, ancora: false, stile: stile.id,
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, stile: stile.nome });
   }
 
   return NextResponse.json({ ok: false, error: "azione non valida" }, { status: 400 });

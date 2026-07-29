@@ -259,6 +259,58 @@ regia in inglese, beat giusti. Usa la chiave Claude di Jarvis, logga in
 restano in libreria). Lo stesso lavoro può farlo Claude Desktop via MCP:
 `studio_stato` espone il transcript con la stessa istruzione.
 
+## 6-ter. Frame, libreria e directory dell'avatar
+
+### Scegliere i frame
+
+Il tab Riferimento apre un selettore a schermo pieno (`FramePicker`): il
+video scorre, si ferma sul fotogramma esatto (frecce = un fotogramma, shift =
+un secondo, `M` = marca) e si marcano **quanti frame si vuole prima di
+salvare**. Le catture vivono nel browser finché non si preme Salva: chiudere
+senza salvare non lascia niente né in storage né in tabella.
+
+I frame salvati si **riordinano col drag**. L'ordine sta in
+`studio_assets.idx` e non è mai quello di cattura: è la scaletta dell'ad che
+stiamo per rifare.
+
+### I due verbi della libreria
+
+Ogni immagine — un frame del competitor, una scena generata, un ritratto —
+può prendere due strade, entrambe da `/api/studio/assets`:
+
+| Azione | Da → a | Cosa fa |
+|---|---|---|
+| `rifai` | immagine → immagine | stessa inquadratura, **il nostro avatar**, il nostro stile, il nostro prodotto, senza testi bruciati |
+| `anima` | immagine → clip | image-to-video sul frame scelto, con speech italiano opzionale |
+
+L'avatar e lo stile si scelgono in una barra sola sopra la striscia dei
+frame: si applicano a tutte le azioni, invece di ripetere un pannello per
+ogni miniatura.
+
+### La directory dell'avatar
+
+Un avatar ha **due insiemi distinti**, e confonderli rovina la coerenza:
+
+- le **foto di riferimento** (`studio_avatars.reference_urls`, max 6): sono
+  il volto, entrano in ogni generazione. Ci finiscono solo i ritratti —
+  i job che partono con `ancora: true`;
+- la **libreria** (`studio_assets` con `avatar_id`): tutte le scene e le clip
+  fatte con lui. Cresce senza limite e non tocca l'identità.
+
+Dalla home dello Studio, per ogni avatar, si scrive un prompt, si sceglie
+uno stile fra i dieci preset e si genera **una scena nuova della stessa
+persona**. La scena entra in libreria, e da lì si anima.
+
+### Cestini
+
+Tutto ciò che si crea si può buttare: frame, immagini, clip, scene, avatar,
+progetti. Eliminare un asset sgancia prima le scene che lo usavano (un
+riferimento morto farebbe fallire la clip con un errore incomprensibile) e
+rimuove il file dallo storage **solo se è nostro** — gli URL dei provider
+scadono da soli e non ci appartengono. Eliminare un progetto porta via scene,
+asset e job; le righe di `ai_spend` restano, perché quella spesa è stata
+fatta davvero.
+
 ## 7. Regole ferme
 
 - Nessun job parte senza prenotazione di budget andata a buon fine.
