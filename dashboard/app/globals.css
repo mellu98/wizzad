@@ -7714,6 +7714,13 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 .fin-extra-item figcaption { padding: 6px 9px 2px; font-size: 10.5px; color: var(--ink-muted); }
 .fin-extra-item .tk-btn { margin: 4px 9px 9px; font-size: 10.5px; padding: 3px 8px; cursor: pointer; }
 
+/* il budget non deve essere una cosa da cercare */
+.kpi-link { text-decoration: none; color: inherit; cursor: pointer; }
+.kpi-link:hover { border-color: var(--accent); }
+.panel-allarme { border-color: var(--series-3); }
+.sb-check-item.bud { text-decoration: none; }
+.sb-check-item.bud.ko { color: var(--bad); border-color: var(--bad); }
+
 /* scelta del motore per la singola ad */
 .sb-motori {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;

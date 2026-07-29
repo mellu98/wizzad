@@ -73,15 +73,16 @@ export default async function StudioPage() {
 
         <section>
           <div className="kpis">
-            <div className="kpi" style={{ ["--kpi-accent" as string]: b.daily_cap > 0 ? "var(--series-1)" : "var(--series-3)" }}>
+            <a className="kpi kpi-link" href="#budget"
+              style={{ ["--kpi-accent" as string]: b.daily_cap > 0 ? "var(--series-1)" : "var(--series-3)" }}>
               <div className="head"><span className="label">Budget AI di oggi</span></div>
               <div className="value">{b.daily_cap > 0 ? eur.format(b.residuo) : "Fermo"}</div>
               <div className="detail">
                 {b.daily_cap > 0
                   ? `residuo su ${eur.format(b.daily_cap)} · speso ${eur.format(b.speso)}`
-                  : "tetto a zero: nessuna generazione può partire"}
+                  : "tetto a zero: nessuna generazione può partire — impostalo qui sotto"}
               </div>
-            </div>
+            </a>
             <div className="kpi" style={{ ["--kpi-accent" as string]: prov.kie ? "var(--series-2)" : "var(--series-3)" }}>
               <div className="head"><span className="label">Provider</span></div>
               <div className="value">{prov.kie ? "KIE attivo" : "Da collegare"}</div>
@@ -100,6 +101,29 @@ export default async function StudioPage() {
               <div className="value">{progetti.length}</div>
               <div className="detail">{avatars.length} avatar registrati</div>
             </div>
+          </div>
+        </section>
+
+        <section style={{ marginTop: 18 }} id="budget">
+          <div className={`panel ${b.daily_cap > 0 ? "" : "panel-allarme"}`}>
+            <div className="panel-head">
+              <h3>Budget AI — il rubinetto del lavoro creativo</h3>
+              <span className={b.daily_cap > 0 ? "tk-good" : "tk-bad"}>
+                {b.daily_cap > 0 ? `${eur.format(b.residuo)} disponibili oggi` : "fermo"}
+              </span>
+            </div>
+            <p className="sim-note">
+              Tetto <b>giornaliero in euro, separato dalla spesa pubblicitaria</b>. Il sistema
+              <b> prenota prima di spendere</b>: senza capienza il job non parte, e un fallimento
+              rilascia la prenotazione. {b.daily_cap === 0 && (
+                <b>Adesso è a zero: nessuna generazione può partire finché non alzi questo numero.</b>
+              )}
+            </p>
+            <BudgetAI
+              cap={b.daily_cap} autonomous={b.autonomous}
+              prenotato={b.prenotato} speso={b.speso} residuo={b.residuo}
+              operazioni={b.operazioni_oggi}
+            />
           </div>
         </section>
 
@@ -154,26 +178,15 @@ export default async function StudioPage() {
         </section>
 
         <details className="st-settings">
-          <summary>Impostazioni: budget AI, accesso MCP, configurazione Claude Desktop</summary>
-          <section style={{ marginTop: 14 }} className="tk-cols">
-            <div className="panel">
-              <div className="panel-head"><h3>Il rubinetto del lavoro AI</h3></div>
-              <p className="sim-note">
-                Tetto <b>giornaliero in euro, separato dalla spesa pubblicitaria</b>. Il sistema
-                <b> prenota prima di spendere</b>: senza capienza il job non parte, e un fallimento
-                rilascia la prenotazione.
-              </p>
-              <BudgetAI
-                cap={b.daily_cap} autonomous={b.autonomous}
-                prenotato={b.prenotato} speso={b.speso} residuo={b.residuo}
-                operazioni={b.operazioni_oggi}
-              />
-            </div>
+          <summary>Impostazioni: accesso MCP e configurazione Claude Desktop</summary>
+          <section style={{ marginTop: 14 }}>
             <div className="panel">
               <div className="panel-head"><h3>Il tuo Claude entra da qui</h3></div>
               <p className="sim-note">
                 Genera una chiave e incollala in Claude Desktop: vede numeri veri, Bibbia e Studio.
                 <b> Il ragionamento lo paga il tuo abbonamento</b>, non il budget API di Jarvis.
+                Tutti i collegamenti (Higgsfield, ElevenLabs, KIE) stanno in{" "}
+                <Link className="day-link" href="/integrazioni/mcp">Integrazioni → Collegamenti MCP</Link>.
               </p>
               <McpKeys chiavi={chiavi} base={base} />
             </div>

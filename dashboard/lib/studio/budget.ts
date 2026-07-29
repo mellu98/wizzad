@@ -49,13 +49,19 @@ export async function prenota(
   const supabase = getServerSupabase();
   const b = await leggiBudget();
 
+  // Gli errori del budget dicono anche DOVE si sistema: un messaggio che
+  // blocca senza indicare la leva è un vicolo cieco.
   if (b.daily_cap <= 0) {
-    return { ok: false, error: "Budget AI giornaliero non impostato: il tetto è a zero, nessuna generazione può partire.", residuo: 0, richiesto: stima };
+    return {
+      ok: false,
+      error: "Budget AI giornaliero a zero: nessuna generazione può partire. Impostalo in Studio → Budget AI (/studio#budget).",
+      residuo: 0, richiesto: stima,
+    };
   }
   if (stima > b.residuo) {
     return {
       ok: false,
-      error: `Budget insufficiente: servono ${stima.toFixed(2)} € e ne restano ${b.residuo.toFixed(2)} € (tetto ${b.daily_cap.toFixed(2)} €/giorno).`,
+      error: `Budget insufficiente: servono ${stima.toFixed(2)} € e ne restano ${b.residuo.toFixed(2)} € (tetto ${b.daily_cap.toFixed(2)} €/giorno). Alza il tetto in Studio → Budget AI, o riprova domani.`,
       residuo: b.residuo,
       richiesto: stima,
     };

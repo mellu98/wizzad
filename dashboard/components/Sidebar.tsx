@@ -71,7 +71,17 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Numeri & Scala", href: "/tools/numeri" },
         ],
       },
-      { label: "Studio", ic: "▶", href: "/studio", badge: "NUOVO" },
+      {
+        label: "Studio",
+        ic: "▶",
+        href: "/studio",
+        badge: "NUOVO",
+        children: [
+          { label: "Budget AI", href: "/studio#budget" },
+          { label: "Modelli e app", href: "/integrazioni/modelli" },
+          { label: "Collegamenti MCP", href: "/integrazioni/mcp" },
+        ],
+      },
       {
         label: "Bibbia",
         ic: "❖",

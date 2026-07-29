@@ -245,7 +245,14 @@ export default function StudioBoard({
             {c.ok ? "✓" : "○"} {c.label}
           </a>
         ))}
-        {budget && <span className="sb-check-item bud">Budget oggi {eur(Number(budget.residuo))} / {eur(Number(budget.daily_cap))}</span>}
+        {budget && (
+          <a className={`sb-check-item bud ${Number(budget.daily_cap) > 0 ? "" : "ko"}`} href="/studio#budget"
+            title="Apri il budget AI: è il tetto giornaliero che decide se una generazione può partire">
+            {Number(budget.daily_cap) > 0
+              ? `Budget oggi ${eur(Number(budget.residuo))} / ${eur(Number(budget.daily_cap))}`
+              : "Budget a zero — impostalo"}
+          </a>
+        )}
       </div>
 
       <StudioModelli
