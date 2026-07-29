@@ -4,7 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
 import StudioFinale from "@/components/StudioFinale";
+import StudioLavagna from "@/components/StudioLavagna";
 import StudioModelli from "@/components/StudioModelli";
+import { verificaSpeech } from "@/lib/studio/prompting";
+import { MANI_OPZIONI } from "@/lib/studio/prompting";
 import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
@@ -17,8 +20,8 @@ import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 // di una singola richiesta HTTP.
 
 type Scena = {
-  id: number; idx: number; beat: string | null; speech: string | null; prompt: string | null;
-  duration_s: number; start_image_url: string | null; end_image_url: string | null;
+  id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
+  duration_s: number; shot?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -36,7 +39,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
-  modelli, imageModelId, videoModelId,
+  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
@@ -44,11 +47,15 @@ export default function StudioBoard({
   videoRiferimento: string | null; transcript: string | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
   modelli: ModelloLite[]; imageModelId: number | null; videoModelId: number | null;
+  flow: string | null; angolo: string | null; angoliBibbia: string[];
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(null);
-  const [tab, setTab] = useState<"storyboard" | "riferimento" | "immagini" | "video" | "finale">(
-    sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
+  const [tab, setTab] = useState<"lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "finale">(
+    // Si parte da dove c'è lavoro da fare: senza copy la lavagna, col copy
+    // ma senza riferimento lo storyboard.
+    sceneIniziali.length === 0 || !sceneIniziali.some((s) => (s.speech ?? "").trim()) ? "lavagna"
+      : sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
   );
   const [scene, setScene] = useState<Scena[]>(sceneIniziali);
   const [budget, setBudget] = useState<Budget>(budgetIniziale);
@@ -216,6 +223,7 @@ export default function StudioBoard({
       <div className="sb-bar">
         <div className="sb-tabs">
           {([
+            ["lavagna", "Lavagna"],
             ["storyboard", "Storyboard"],
             ["riferimento", `Riferimento${frames.length ? ` · ${frames.length}` : ""}`],
             ["immagini", `Immagini · ${immagini.length}`],
@@ -278,6 +286,10 @@ export default function StudioBoard({
                 <span className={`sb-st sb-st-${s.status}`}>
                   {s.status === "generating" ? "in generazione…" : s.status === "done" ? "clip pronta" : s.status === "error" ? "errore" : "bozza"}
                 </span>
+                <select className="sb-mani" value={s.shot ?? "non_specificato"} title="Cosa fanno le mani nella clip"
+                  onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
+                  {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
+                </select>
                 <span className="sb-tools">
                   <button onClick={() => azioneScena(s.id, "duplica")} title="Duplica" type="button">⧉</button>
                   <button onClick={() => azioneScena(s.id, "elimina")} title="Elimina" type="button">✕</button>
@@ -308,6 +320,12 @@ export default function StudioBoard({
                       onChange={(e) => patchScena(s.id, { speech: e.target.value })}
                       onBlur={(e) => salva(s.id, "speech", e.target.value)}
                     />
+                    {(() => {
+                      // Il budget di parole della durata: oltre, il modello
+                      // accelera o taglia. Meglio vederlo mentre si scrive.
+                      const v = verificaSpeech(s.speech ?? "", s.duration_s || 8);
+                      return <span className={`lav-parole ${v.stato}`}>{v.messaggio}</span>;
+                    })()}
                   </label>
                   <label>Regia
                     <textarea
@@ -360,6 +378,13 @@ export default function StudioBoard({
           stimaImmagine={stimaImmagine}
           stimaVideo={stimaVideo}
           onGenerazione={avviaPolling}
+        />
+      )}
+
+      {tab === "lavagna" && (
+        <StudioLavagna
+          progettoId={progettoId} flow={flow} angolo={angolo}
+          scene={scene as never[]} angoliBibbia={angoliBibbia}
         />
       )}
 

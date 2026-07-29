@@ -30,7 +30,7 @@ export default async function StudioPage() {
   const base = `${proto}://${host}`;
 
   const supabase = getServerSupabase();
-  const [budRes, progRes, avRes, clipRes, jobRes, keyRes, prov] = await Promise.all([
+  const [budRes, progRes, avRes, clipRes, jobRes, keyRes, prov, angRes] = await Promise.all([
     supabase.from("v_ai_budget_today").select("*").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style").eq("brand", BRAND).order("id", { ascending: false }).limit(12),
     supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("brand", BRAND).order("id"),
@@ -39,7 +39,16 @@ export default async function StudioPage() {
     supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
     supabase.from("mcp_keys").select("id, name, scopes, last_used_at, uses, revoked").eq("brand", BRAND).order("id", { ascending: false }),
     statoProvider(),
+    supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").maybeSingle(),
   ]);
+
+  // Gli angoli della Bibbia: si sceglie da lì quando non se ne scrive uno nuovo.
+  const angoliBibbia = [...new Set(
+    (((angRes.data as { content: string | null } | null)?.content ?? "")
+      .split("\n")
+      .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+      .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
+  )].slice(0, 12);
 
   const b = (budRes.data as Budget | null) ?? { daily_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni_oggi: 0 };
   const progetti = (progRes.data as Progetto[]) ?? [];
@@ -131,7 +140,7 @@ export default async function StudioPage() {
           <div className="panel">
             <div className="panel-head">
               <h3>Le tue ads</h3>
-              <StudioNewProject avatars={avatars.map((a) => ({ id: a.id, name: a.name }))} />
+              <StudioNewProject avatars={avatars.map((a) => ({ id: a.id, name: a.name }))} angoli={angoliBibbia} />
             </div>
             {progetti.length === 0 ? (
               <p className="tk-muted">

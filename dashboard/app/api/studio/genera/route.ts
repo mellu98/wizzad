@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
+import { promptVideo, verificaSpeech } from "@/lib/studio/prompting";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", BRAND).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
@@ -92,23 +93,37 @@ export async function POST(req: Request) {
     if (!sc.start_image_url) {
       return NextResponse.json({ ok: false, error: "Manca l'immagine iniziale: è il frame che tiene la coerenza del personaggio. Genera prima quella." }, { status: 400 });
     }
-    // Veo 3 genera l'audio nativamente: la battuta va DENTRO il prompt, ed è
-    // così che le scene parlano (stesso trucco di MaxFusion con Veo 3.1).
+    // Il prompt segue la struttura che i modelli eseguono meglio: cosa si vede,
+    // come e' ripreso, cosa fanno le mani, cosa dice parola per parola, stile.
+    // Le mani vanno dichiarate: se non lo fai, il modello ci mette un oggetto
+    // che non esiste.
     const speech = String(sc.speech ?? "").trim();
-    // Istruzioni in inglese (i modelli le seguono meglio), battuta in ITALIANO:
-    // è la lingua che il pubblico sente, qualunque sia la lingua dell'ad copiata.
-    const promptVideo = (speech
-      ? `${prompt}\n\nThe person in the scene speaks ITALIAN and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.`
-      : prompt) + `\n\n${stile.video}`;
+    const durata = Number(sc.duration_s) || 8;
+    const testo = promptVideo({
+      regia: prompt,
+      speech,
+      mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
+      stileVideo: stile.video,
+      selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
+    });
+
+    // Il budget di parole e' un vincolo tecnico: oltre, il modello accelera il
+    // parlato o taglia la frase. Meglio saperlo prima di pagare la clip.
+    const parole = verificaSpeech(speech, durata);
+
     const r = await avviaVideo({
-      prompt: promptVideo, immagineIniziale: String(sc.start_image_url),
+      prompt: testo, immagineIniziale: String(sc.start_image_url),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
       durata: Number(sc.duration_s) || 8,
       projectId: Number(sc.project_id), sceneId: sid,
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
     await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
-    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+    return NextResponse.json({
+      ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo,
+      modello: r.modello, parole: parole.parole, max_parole: parole.max,
+      avviso: parole.stato === "lungo" ? parole.messaggio : null,
+    });
   }
 
   return NextResponse.json({ ok: false, error: "tipo non valido (immagine | video | voce)" }, { status: 400 });

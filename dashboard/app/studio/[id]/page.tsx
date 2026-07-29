@@ -15,7 +15,7 @@ type Progetto = {
   id: number; name: string; angle: string | null; brief: string | null;
   aspect_ratio: string; avatar_id: number | null; voice_id: string | null; status: string;
   style: string | null; reference_video_url: string | null; reference_transcript: string | null;
-  image_model_id: number | null; video_model_id: number | null;
+  image_model_id: number | null; video_model_id: number | null; flow: string | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +24,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   if (!pid) notFound();
 
   const supabase = getServerSupabase();
-  const [pRes, sRes, aRes, bRes, avRes, cfg, eleven, mRes] = await Promise.all([
+  const [pRes, sRes, aRes, bRes, avRes, cfg, eleven, mRes, angRes] = await Promise.all([
     supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
     supabase.from("studio_assets")
@@ -35,8 +35,18 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     kieConfig(),
     elevenConfig(),
     listaModelli(),
+    supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").maybeSingle(),
   ]);
   const modelli = mRes;
+
+  // Gli angoli già scritti nella Bibbia: se non ne indichi uno, l'AI parte da qui
+  // invece di inventarne uno nuovo a ogni ad.
+  const angoliBibbia = [...new Set(
+    (((angRes.data as { content: string | null } | null)?.content ?? "")
+      .split("\n")
+      .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+      .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
+  )].slice(0, 12);
   const progetto = pRes.data as Progetto | null;
   if (!progetto) notFound();
 
@@ -123,6 +133,9 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           modelli={modelli}
           imageModelId={progetto.image_model_id}
           videoModelId={progetto.video_model_id}
+          flow={progetto.flow}
+          angolo={progetto.angle}
+          angoliBibbia={angoliBibbia}
         />
       </main>
     </div>

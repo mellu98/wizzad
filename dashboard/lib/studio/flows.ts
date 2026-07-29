@@ -1,0 +1,706 @@
+// I flow che hanno già venduto.
+//
+// Fonte: "The VSL Flow Show Bible" di Peter Kell — 31 campagne scomposte
+// sezione per sezione. Non sono template estetici: sono l'ordine in cui le
+// informazioni devono arrivare perché qualcuno compri.
+//
+// La struttura ha due livelli, e la separazione è il punto:
+//
+//   SEZIONI — un catalogo di mattoni, ognuno con il suo OBIETTIVO (cosa deve
+//   ottenere) e la sua REGOLA (come si scrive). Scritti una volta sola, perché
+//   "prova sociale" fa lo stesso lavoro in tutti i flow.
+//
+//   FLOW — l'ordine dei mattoni. Un flow è solo una sequenza di id.
+//
+// Così l'AI che scrive una scena non riceve "scrivi qualcosa per la scena 4":
+// riceve il compito preciso di quella posizione nella vendita.
+//
+// Solo dati: questo file attraversa il confine client/server.
+
+export type Sezione = {
+  id: string;
+  label: string;
+  /** cosa deve ottenere questa sezione: il criterio con cui si giudica */
+  obiettivo: string;
+  /** come si scrive: la regola operativa che riceve l'AI */
+  regola: string;
+  /** il concetto chiave: cosa questa sezione fa capire, in una riga */
+  concetto: string;
+  /** che clip conviene girare qui */
+  clip: string;
+  /** secondi consigliati */
+  durata: number;
+};
+
+export const SEZIONI: Sezione[] = [
+  // ── Aperture ────────────────────────────────────────────────────────────
+  {
+    id: "hook_curiosita", label: "Hook di curiosità", durata: 5,
+    obiettivo: "Aprire un loop che si chiude solo continuando a guardare.",
+    regola: "Una domanda o un'affermazione che crea un buco nella testa. Niente marca, niente prodotto, niente saluti. Massimo una frase.",
+    concetto: "Il buco di informazione: sai qualcosa che loro vogliono sapere.",
+    clip: "Primo piano del volto che parla al telefono, niente prodotto in campo.",
+  },
+  {
+    id: "hook_domanda", label: "Hook: grande domanda", durata: 5,
+    obiettivo: "Far rispondere mentalmente «sì, e allora?» e restare.",
+    regola: "Una domanda diretta sul problema di chi guarda, formulata come se la stesse già pensando. Seconda persona.",
+    concetto: "La domanda che il pubblico si e' gia' fatto stanotte.",
+    clip: "Selfie frontale, sguardo in camera, sfondo di casa.",
+  },
+  {
+    id: "hook_beneficio", label: "Hook: grande beneficio", durata: 5,
+    obiettivo: "Promettere il risultato prima di qualunque spiegazione.",
+    regola: "Il beneficio più grande, dichiarato in una frase concreta e misurabile. Nessun claim medico.",
+    concetto: "Il risultato prima della spiegazione.",
+    clip: "Volto + testo grande a schermo col beneficio.",
+  },
+  {
+    id: "hook_promessa_tempo", label: "Hook: beneficio + tempo", durata: 5,
+    obiettivo: "Rendere la promessa credibile ancorandola a un tempo preciso.",
+    regola: "Beneficio + entro quanto. Il tempo dev'essere onesto e verificabile: «dalla prima notte» vale più di «subito».",
+    concetto: "Il risultato ancorato a un tempo verificabile.",
+    clip: "Volto che parla, con l'unita' di tempo scritta a schermo.",
+  },
+  {
+    id: "hook_problema", label: "Hook: problema riconoscibile", durata: 5,
+    obiettivo: "Farsi riconoscere: «sta parlando di me».",
+    regola: "La scena esatta del problema, non la sua etichetta. Un dettaglio quotidiano che solo chi ce l'ha riconosce.",
+    concetto: "La scena esatta che solo chi ce l'ha riconosce.",
+    clip: "La scena del problema girata dal vero: camera da letto, notte, luce bassa.",
+  },
+  {
+    id: "hook_smetti", label: "Hook: «smetti di farlo»", durata: 5,
+    obiettivo: "Interrompere un'abitudine che il pubblico ha già.",
+    regola: "«Smetti di [cosa fanno adesso] per [beneficio che cercano]». Diretto, quasi maleducato.",
+    concetto: "L'ordine di fermarsi: interrompe l'abitudine.",
+    clip: "Volto molto vicino, tono diretto, quasi maleducato.",
+  },
+  {
+    id: "hook_dimostrazione", label: "Hook: dimostrazione", durata: 5,
+    obiettivo: "Mostrare l'effetto prima di spiegarlo.",
+    regola: "Nessuna spiegazione: si vede il prodotto fare la cosa. Il parlato commenta ciò che si vede, non lo anticipa.",
+    concetto: "Vedere batte spiegare.",
+    clip: "Macro del prodotto in azione, nessun volto, zero testo.",
+  },
+  {
+    id: "hook_testimonianza", label: "Hook: testimonianza", durata: 6,
+    obiettivo: "Far dire il risultato a qualcuno che non vende.",
+    regola: "Frase di un cliente reale, con dettaglio specifico. Vietato inventare testimonianze: se non ce ne sono, usa un altro hook.",
+    concetto: "Lo dice chi non guadagna dal dirlo.",
+    clip: "Persona diversa dall'avatar principale, ambiente domestico.",
+  },
+  {
+    id: "hook_paradosso", label: "Hook: paradosso", durata: 5,
+    obiettivo: "Rompere una convinzione data per scontata.",
+    regola: "Un'affermazione che contraddice il senso comune del settore, e che poi si dimostra davvero.",
+    concetto: "Cio' che credono e' falso.",
+    clip: "Volto in camera, pausa dopo la frase.",
+  },
+  {
+    id: "hook_scoperta", label: "Hook: nuova scoperta", durata: 5,
+    obiettivo: "Presentare qualcosa come recente e non ancora noto.",
+    regola: "«Una nuova scoperta / un nuovo metodo». Va detto cosa cambia rispetto a prima, non solo che è nuovo.",
+    concetto: "E' nuovo, e cambia le carte.",
+    clip: "Dettaglio del prodotto illuminato come una novita'.",
+  },
+  {
+    id: "hook_urgenza", label: "Hook: messaggio urgente", durata: 5,
+    obiettivo: "Fermare lo scroll con un'informazione che sembra non poter aspettare.",
+    regola: "Tono di avviso, non di vendita. L'urgenza dev'essere dell'informazione, non dello sconto.",
+    concetto: "Un avviso, non una vendita.",
+    clip: "Volto serio, inquadratura stretta, luce naturale.",
+  },
+  {
+    id: "hook_incubo", label: "Hook: incubo + curiosità", durata: 6,
+    obiettivo: "Aprire con la scena peggiore, per far cercare la via d'uscita.",
+    regola: "Il momento peggiore del problema, raccontato in prima persona e senza esagerare.",
+    concetto: "Il fondo del problema, in prima persona.",
+    clip: "Notte, camera buia, camera fissa.",
+  },
+  {
+    id: "hook_vs_competizione", label: "Hook: promessa contro la concorrenza", durata: 6,
+    obiettivo: "Posizionarsi contro ciò che il pubblico ha già provato.",
+    regola: "Grande promessa messa a confronto con la soluzione più comune. Nomina la categoria, mai il concorrente.",
+    concetto: "Contro cio' che hanno gia' provato.",
+    clip: "Confronto fianco a fianco fra la categoria alternativa e il prodotto.",
+  },
+  {
+    id: "hook_immagina", label: "Hook: immagina…", durata: 6,
+    obiettivo: "Far vivere il dopo prima di parlare del prodotto.",
+    regola: "«Immagina…» seguito da una scena concreta di vita quotidiana risolta. Presente, seconda persona.",
+    concetto: "Vivere il dopo prima del prodotto.",
+    clip: "Scena di vita risolta: mattina, riposati, luce calda.",
+  },
+  {
+    id: "hook_identita", label: "Hook: curiosità + identità", durata: 5,
+    obiettivo: "Chiamare per nome chi deve ascoltare.",
+    regola: "Nomina l'identità del pubblico («se dormi con qualcuno che russa…») e aggiungi un elemento di curiosità.",
+    concetto: "Chiamare per nome chi deve ascoltare.",
+    clip: "Volto in camera, con il profilo scritto a schermo.",
+  },
+
+  // ── Problema ────────────────────────────────────────────────────────────
+  {
+    id: "problema", label: "Il problema", durata: 8,
+    obiettivo: "Nominare il problema in modo che sembri più grave di come lo si vive.",
+    regola: "Descrivi il problema con una scena, non con un aggettivo. Niente statistiche inventate.",
+    concetto: "Il problema come scena, non come etichetta.",
+    clip: "B-roll del problema vissuto, senza volto che parla.",
+  },
+  {
+    id: "peggiora", label: "Come lo stai peggiorando", durata: 8,
+    obiettivo: "Mostrare che il rimedio attuale è parte del problema.",
+    regola: "Prendi ciò che il pubblico fa già per rimediare e spiega perché aggrava. Senza colpevolizzare.",
+    concetto: "Il rimedio attuale e' parte del problema.",
+    clip: "Mostra il rimedio sbagliato in uso, poi il risultato.",
+  },
+  {
+    id: "conseguenze", label: "E causa problemi peggiori", durata: 8,
+    obiettivo: "Alzare la posta: il problema non resta dov'è.",
+    regola: "Elenca 2–3 conseguenze concrete e credibili. Vietato ogni claim medico o di malattia.",
+    concetto: "Il problema non resta dov'e'.",
+    clip: "Sequenza rapida di 2-3 conseguenze quotidiane.",
+  },
+  {
+    id: "pain_points", label: "Punti dolenti riconoscibili", durata: 8,
+    obiettivo: "Accumulare riconoscimento fino al «sono io».",
+    regola: "Tre situazioni quotidiane specifiche, in fila, sempre in seconda persona.",
+    concetto: "Accumulare riconoscimento fino al 'sono io'.",
+    clip: "Tre micro-scene in fila, taglio secco fra una e l'altra.",
+  },
+  {
+    id: "meccanismo_problema", label: "La causa vera", durata: 10,
+    obiettivo: "Spostare la colpa dalla persona a un meccanismo.",
+    regola: "Spiega la causa radice in modo semplice e visivo. Deve dare sollievo: «non è colpa tua».",
+    concetto: "Non e' colpa tua: e' un meccanismo.",
+    clip: "Animazione o scheletro/x-ray che mostra cosa succede dentro.",
+  },
+  {
+    id: "perche_altri_falliscono", label: "Perché le altre soluzioni falliscono", durata: 9,
+    obiettivo: "Bruciare le alternative prima di presentare la propria.",
+    regola: "Spiega perché ciò che hanno già provato non poteva funzionare, collegandolo alla causa vera.",
+    concetto: "Le alternative non potevano funzionare.",
+    clip: "I prodotti alternativi mostrati e scartati uno a uno.",
+  },
+
+  // ── Autorità e storia ───────────────────────────────────────────────────
+  {
+    id: "autorita", label: "L'autorità", durata: 8,
+    obiettivo: "Dare una fonte credibile a ciò che si dirà.",
+    regola: "Presenta chi parla e perché è credibile, in una frase. Solo credenziali vere.",
+    concetto: "Chi parla, e perche' gli si crede.",
+    clip: "Mezzobusto in ambiente professionale: studio, camice, microfono.",
+  },
+  {
+    id: "autorita_incubo", label: "L'incubo dell'autorità", durata: 9,
+    obiettivo: "Rendere umano l'esperto: aveva lo stesso problema.",
+    regola: "La storia personale in prima persona, dal punto più basso.",
+    concetto: "L'esperto aveva lo stesso problema.",
+    clip: "Stesso esperto, ma in casa: registro personale.",
+  },
+  {
+    id: "viaggio", label: "Il viaggio per trovare la risposta", durata: 9,
+    obiettivo: "Far percepire fatica: la soluzione è costata qualcosa.",
+    regola: "Cosa ha provato, cosa ha fallito, dove ha cercato. Tre passaggi al massimo.",
+    concetto: "La soluzione e' costata fatica.",
+    clip: "Sequenza di ricerca: libri, laboratorio, tentativi falliti.",
+  },
+  {
+    id: "un_caso", label: "Finché ha incontrato una persona", durata: 8,
+    obiettivo: "Concentrare la storia su un singolo caso in cui identificarsi.",
+    regola: "Una persona sola, con gli stessi sintomi di chi guarda. Dettagli concreti.",
+    concetto: "Una persona sola in cui identificarsi.",
+    clip: "Ritratto di quella persona, dettagli concreti in campo.",
+  },
+  {
+    id: "scoperta", label: "La scoperta", durata: 9,
+    obiettivo: "Il momento in cui si capisce cosa funziona.",
+    regola: "Il punto di svolta, raccontato come una rivelazione semplice.",
+    concetto: "Il momento in cui si capisce.",
+    clip: "Push-in lento sul dettaglio che rivela il meccanismo.",
+  },
+  {
+    id: "cospirazione", label: "Perché non te l'hanno detto", durata: 9,
+    obiettivo: "Spiegare perché una cosa così utile non è già nota.",
+    regola: "Interesse economico di chi guadagna dal problema. Resta sui fatti verificabili: mai accuse a soggetti nominati.",
+    concetto: "Chi guadagna dal tuo problema.",
+    clip: "Grafica seria: documenti, grafici, niente volto.",
+  },
+  {
+    id: "studi", label: "Studi e prove", durata: 8,
+    obiettivo: "Sostenere il meccanismo con qualcosa di controllabile.",
+    regola: "Cita solo studi reali e verificabili, con fonte. Se non ne hai, taglia la sezione: una fonte inventata uccide la campagna.",
+    concetto: "Qualcosa che si puo' controllare.",
+    clip: "Schermata dello studio reale, con fonte leggibile.",
+  },
+  {
+    id: "media", label: "Ne hanno parlato qui", durata: 6,
+    obiettivo: "Prestito di credibilità da testate note.",
+    regola: "Solo testate che hanno davvero parlato del tema o del prodotto.",
+    concetto: "Credibilita' presa in prestito.",
+    clip: "Loghi delle testate in sequenza, due secondi l'uno.",
+  },
+
+  // ── Soluzione ───────────────────────────────────────────────────────────
+  {
+    id: "buona_notizia", label: "La buona notizia", durata: 6,
+    obiettivo: "Girare il tono: esiste una via d'uscita.",
+    regola: "Frase di svolta breve. Da qui in poi il tono è di sollievo, non di allarme.",
+    concetto: "Il tono gira: si esce.",
+    clip: "Cambio di luce netto: dal buio al giorno.",
+  },
+  {
+    id: "prodotto", label: "Il prodotto", durata: 8,
+    obiettivo: "Presentare la soluzione come conseguenza naturale di quanto detto.",
+    regola: "Nomina il prodotto e collegalo esplicitamente alla causa vera già spiegata.",
+    concetto: "La soluzione come conseguenza di cio' che hai detto.",
+    clip: "Il prodotto in mano, presentato per la prima volta.",
+  },
+  {
+    id: "meccanismo_unico", label: "Il meccanismo unico", durata: 10,
+    obiettivo: "Dare un motivo per cui funziona, diverso da tutti gli altri.",
+    regola: "Spiega COME agisce, con un nome riconoscibile per il meccanismo. Semplice, visivo, una cosa sola.",
+    concetto: "Perche' funziona, e perche' solo questo.",
+    clip: "Animazione del meccanismo con il suo nome a schermo.",
+  },
+  {
+    id: "come_funziona", label: "Come si usa", durata: 8,
+    obiettivo: "Togliere l'attrito: sembra facile.",
+    regola: "I passaggi reali, contati (uno, due, tre). Se sono più di tre, sono troppi.",
+    concetto: "Sembra facile perche' lo e'.",
+    clip: "Tre passaggi mostrati in tre inquadrature numerate.",
+  },
+  {
+    id: "facile", label: "È facilissimo", durata: 6,
+    obiettivo: "Abbattere l'obiezione dello sforzo.",
+    regola: "Confronta col tempo e la fatica di ciò che fanno adesso.",
+    concetto: "Meno fatica di cio' che fai adesso.",
+    clip: "Confronto di tempo: prima lunghissimo, dopo un gesto.",
+  },
+  {
+    id: "caratteristiche", label: "Caratteristiche", durata: 8,
+    obiettivo: "Dare sostanza materiale al prodotto.",
+    regola: "Ogni caratteristica seguita dal suo beneficio. Solo caratteristiche vere del prodotto reale.",
+    concetto: "Ogni caratteristica col suo beneficio.",
+    clip: "Macro sulle parti del prodotto, una per caratteristica.",
+  },
+  {
+    id: "dimostrazione", label: "Dimostrazione", durata: 8,
+    obiettivo: "Far vedere il prodotto in funzione.",
+    regola: "Si vede, non si racconta. Il parlato accompagna l'immagine.",
+    concetto: "Si vede, non si racconta.",
+    clip: "Piano fisso sul prodotto che lavora, presa diretta.",
+  },
+  {
+    id: "benefici", label: "I benefici", durata: 8,
+    obiettivo: "Tradurre il prodotto in vita quotidiana migliore.",
+    regola: "Tre benefici, ognuno come scena vissuta. Nessuna promessa di guarigione.",
+    concetto: "Il prodotto tradotto in vita quotidiana.",
+    clip: "Tre scene di vita migliorata, luce calda.",
+  },
+  {
+    id: "future_pacing", label: "Come sarà la tua vita", durata: 8,
+    obiettivo: "Far vivere il dopo in anticipo.",
+    regola: "Futuro concreto e quotidiano, seconda persona. Un momento preciso della giornata.",
+    concetto: "Il dopo vissuto in anticipo.",
+    clip: "Mattina dopo: sveglia riposata, partner che sorride.",
+  },
+  {
+    id: "vs_competizione", label: "Contro le alternative", durata: 8,
+    obiettivo: "Spostare il confronto sul terreno dove si vince.",
+    regola: "Confronta con la categoria di alternative, mai con un marchio nominato. Un solo criterio di confronto.",
+    concetto: "Il confronto sul terreno dove vinci.",
+    clip: "Split screen: categoria alternativa contro il prodotto.",
+  },
+  {
+    id: "obiezioni", label: "Obiezioni", durata: 8,
+    obiettivo: "Togliere il motivo per rimandare.",
+    regola: "Nomina l'obiezione con le parole del cliente e rispondi con un fatto.",
+    concetto: "Togliere il motivo per rimandare.",
+    clip: "Volto in camera che risponde diretto, come in una conversazione.",
+  },
+
+  // ── Prova ───────────────────────────────────────────────────────────────
+  {
+    id: "prova_sociale", label: "Prova sociale: i numeri", durata: 7,
+    obiettivo: "Rendere la scelta già presa da altri.",
+    regola: "Numero di clienti o unità vendute. Solo cifre vere: un numero gonfiato è una bugia verificabile.",
+    concetto: "La scelta l'hanno gia' fatta altri.",
+    clip: "Numeri grandi a schermo su montaggio di clienti.",
+  },
+  {
+    id: "testimonianze", label: "Testimonianze", durata: 9,
+    obiettivo: "Far dire il risultato a chi non vende.",
+    regola: "Testimonianze reali con dettaglio specifico. Se non ce ne sono ancora, salta la sezione.",
+    concetto: "Lo dice chi non vende.",
+    clip: "Video verticali di clienti veri, qualita' volutamente ruvida.",
+  },
+  {
+    id: "testimonianze_simili", label: "Testimonianze identiche a te", durata: 9,
+    obiettivo: "Massimizzare l'identificazione: stessa età, stessa vita.",
+    regola: "Scegli testimonianze del profilo esatto del pubblico. Reali.",
+    concetto: "Stessa eta', stessa vita, stesso problema.",
+    clip: "Clienti del profilo esatto del pubblico.",
+  },
+  {
+    id: "prima_dopo", label: "Prima e dopo", durata: 8,
+    obiettivo: "Mostrare il salto, non descriverlo.",
+    regola: "Immagini reali dello stesso soggetto. Vietato ricostruirle in AI e presentarle come vere.",
+    concetto: "Il salto si mostra, non si descrive.",
+    clip: "Prima/dopo dello stesso soggetto, stessa inquadratura.",
+  },
+  {
+    id: "migliaia", label: "Ha funzionato per migliaia", durata: 7,
+    obiettivo: "Trasformare il caso singolo in regola.",
+    regola: "Dal caso raccontato prima alla platea. Numeri veri.",
+    concetto: "Dal caso singolo alla regola.",
+    clip: "Griglia di volti o di messaggi di clienti.",
+  },
+
+  // ── Chiusura ────────────────────────────────────────────────────────────
+  {
+    id: "garanzia", label: "Garanzia", durata: 6,
+    obiettivo: "Spostare il rischio da chi compra a chi vende.",
+    regola: "Termini reali della garanzia, detti in modo semplice. Per il COD: si paga alla consegna, ed è la leva più forte che abbiamo.",
+    concetto: "Il rischio passa a chi vende.",
+    clip: "Testo grande della garanzia, voce che la legge.",
+  },
+  {
+    id: "cod_fiducia", label: "Paghi alla consegna", durata: 6,
+    obiettivo: "Togliere il rischio percepito del pagamento anticipato.",
+    regola: "Il contrassegno detto come vantaggio: «non paghi niente adesso, paghi al corriere quando ce l'hai in mano».",
+    concetto: "Non paghi niente adesso.",
+    clip: "Il corriere che consegna e il cliente che paga alla porta.",
+  },
+  {
+    id: "bonus", label: "Bonus inclusi", durata: 6,
+    obiettivo: "Alzare il valore percepito senza toccare il prezzo.",
+    regola: "Bonus realmente inclusi nell'ordine, con il loro valore.",
+    concetto: "Piu' valore senza toccare il prezzo.",
+    clip: "I bonus impilati accanto al prodotto.",
+  },
+  {
+    id: "sconto", label: "Sconto", durata: 6,
+    obiettivo: "Dare il motivo economico per decidere adesso.",
+    regola: "Sconto reale e attivo. Uno sconto permanente spacciato per temporaneo si vede, e brucia la fiducia.",
+    concetto: "Il motivo economico per decidere adesso.",
+    clip: "Prezzo barrato e nuovo prezzo, grande.",
+  },
+  {
+    id: "urgenza", label: "Urgenza / scorte", durata: 6,
+    obiettivo: "Togliere il «ci penso».",
+    regola: "Solo urgenza vera: scadenza reale o scorte reali.",
+    concetto: "Togliere il 'ci penso'.",
+    clip: "Contatore o magazzino che si svuota.",
+  },
+  {
+    id: "presupporre", label: "Presupporre l'acquisto", durata: 6,
+    obiettivo: "Far immaginare il pacco già arrivato.",
+    regola: "Parla del dopo-ordine come se fosse già successo: la consegna, la prima notte, il primo uso.",
+    concetto: "Il pacco e' gia' arrivato.",
+    clip: "Unboxing sul tavolo di casa.",
+  },
+  {
+    id: "regalo", label: "Oppure regalalo", durata: 6,
+    obiettivo: "Aprire una seconda occasione d'acquisto.",
+    regola: "Suggerisci la persona a cui regalarlo, con la scena del momento in cui lo riceve.",
+    concetto: "Una seconda occasione d'acquisto.",
+    clip: "La scena del regalo ricevuto.",
+  },
+  {
+    id: "aov", label: "Copy per alzare lo scontrino", durata: 6,
+    obiettivo: "Portare dal pezzo singolo alla confezione multipla.",
+    regola: "Motivo concreto per prenderne più di uno: durata del trattamento, seconda unità, per il partner.",
+    concetto: "Dal pezzo singolo alla confezione.",
+    clip: "Confronto fra una unita' e il pacco multiplo.",
+  },
+  {
+    id: "altruismo", label: "Ogni acquisto restituisce", durata: 6,
+    obiettivo: "Aggiungere un motivo non economico.",
+    regola: "Solo se l'iniziativa esiste davvero.",
+    concetto: "Un motivo che non e' il prezzo.",
+    clip: "L'iniziativa reale, ripresa dal vero.",
+  },
+  {
+    id: "cta", label: "Chiamata all'azione", durata: 6,
+    obiettivo: "Dire esattamente cosa fare adesso.",
+    regola: "Un verbo, un posto, un risultato. Niente elenco di opzioni: una sola azione.",
+    concetto: "Un verbo, un posto, un risultato.",
+    clip: "Volto in camera + bottone a schermo.",
+  },
+  {
+    id: "cta_urgenza", label: "CTA con urgenza", durata: 6,
+    obiettivo: "Chiudere unendo azione e scadenza.",
+    regola: "Azione + motivo per farlo adesso, nella stessa frase.",
+    concetto: "Azione e scadenza nella stessa frase.",
+    clip: "Volto in camera, testo con la scadenza sotto.",
+  },
+  {
+    id: "cta_identita", label: "CTA per identità", durata: 6,
+    obiettivo: "Far sentire chiamati i profili diversi di pubblico.",
+    regola: "«Se sei [profilo], allora…» ripetuto per due o tre profili.",
+    concetto: "Chiamare i profili uno per uno.",
+    clip: "Tre inquadrature diverse, una per profilo.",
+  },
+  {
+    id: "cta_seconda", label: "Seconda CTA", durata: 5,
+    obiettivo: "Riprendere chi non ha agito la prima volta.",
+    regola: "Più breve e più diretta della prima. Stessa azione, mai una diversa.",
+    concetto: "Riprendere chi non ha agito.",
+    clip: "Ripresa piu' stretta della prima CTA.",
+  },
+  {
+    id: "scetticismo", label: "Anticipa lo scetticismo", durata: 7,
+    obiettivo: "Dire ad alta voce ciò che stanno pensando.",
+    regola: "«So cosa stai pensando…» seguito dall'obiezione vera e da una risposta di fatto.",
+    concetto: "Dire ad alta voce cio' che pensano.",
+    clip: "Volto vicinissimo, tono confidenziale.",
+  },
+  {
+    id: "big_promise", label: "Grande promessa", durata: 6,
+    obiettivo: "Riassumere tutto in una frase che resta.",
+    regola: "Una frase sola, memorabile, che il cliente potrebbe ripetere a un amico.",
+    concetto: "La frase che ripeteranno a un amico.",
+    clip: "Volto fermo, silenzio dopo la frase.",
+  },
+  {
+    id: "outro_frase", label: "Frase di chiusura", durata: 5,
+    obiettivo: "Lasciare un marchio in testa.",
+    regola: "Slogan breve e ritmato, ripetibile.",
+    concetto: "Il marchio che resta in testa.",
+    clip: "Logo + claim, due secondi.",
+  },
+  {
+    id: "identita_target", label: "Per chi è", durata: 6,
+    obiettivo: "Escludere chi non serve, includere chi conta.",
+    regola: "Descrivi il profilo esatto del pubblico: chi si riconosce si sente scelto.",
+    concetto: "Chi si riconosce si sente scelto.",
+    clip: "Montaggio di persone del profilo esatto.",
+  },
+  {
+    id: "info_shock", label: "Informazione che spiazza", durata: 8,
+    obiettivo: "Dare un fatto che cambia la percezione del problema.",
+    regola: "Un fatto vero e verificabile, il più controintuitivo che hai.",
+    concetto: "Il fatto che ribalta la percezione.",
+    clip: "Grafica del dato, tenuta a schermo abbastanza da leggerla.",
+  },
+];
+
+export const sezioneById = (id: string): Sezione | null => SEZIONI.find((s) => s.id === id) ?? null;
+
+// ── I flow ────────────────────────────────────────────────────────────────
+
+export type Flow = {
+  id: string;
+  nome: string;
+  /** la campagna da cui viene, con il suo risultato reale */
+  fonte: string;
+  /** quando conviene usarlo per ONYX */
+  quando: string;
+  sezioni: string[];
+};
+
+export const FLOWS: Flow[] = [
+  {
+    id: "root_cause_story", nome: "Causa nascosta + storia dell'esperto",
+    fonte: "Ear Wax Remover — 25M views in 6 mesi",
+    quando: "Il pubblico convive col problema da anni e ha già provato rimedi sbagliati. Il flow più forte per il russamento.",
+    sezioni: ["hook_smetti", "peggiora", "conseguenze", "buona_notizia", "un_caso", "meccanismo_problema", "autorita", "prodotto", "prova_sociale", "sconto", "cta_urgenza"],
+  },
+  {
+    id: "testimonianze_meccanismo", nome: "Testimonianze + meccanismo",
+    fonte: "Weight Loss Pets — 3.1M views in 7 mesi",
+    quando: "Quando hai già clienti soddisfatti e prima/dopo veri da mostrare.",
+    sezioni: ["hook_domanda", "testimonianze", "benefici", "meccanismo_unico", "prova_sociale", "sconto", "cta"],
+  },
+  {
+    id: "opportunita_facile", nome: "Metodo facile + autorità",
+    fonte: "Amazon FBA Workshop — 22M views in 12 mesi",
+    quando: "Quando la barriera è «sarà complicato».",
+    sezioni: ["hook_curiosita", "testimonianze", "facile", "autorita", "testimonianze_simili", "prodotto", "vs_competizione", "bonus", "cta_urgenza"],
+  },
+  {
+    id: "identita_vs_competizione", nome: "Identità + contro la concorrenza",
+    fonte: "Coolina Knives — 11M views in 5 mesi",
+    quando: "Mercato affollato: il pubblico conosce già le alternative.",
+    sezioni: ["hook_identita", "vs_competizione", "future_pacing", "meccanismo_unico", "sconto", "regalo", "cta_urgenza"],
+  },
+  {
+    id: "cospirazione_ingredienti", nome: "Cosa c'è dentro (cospirazione)",
+    fonte: "Ritual Multivitamin — 18M views in 4 anni",
+    quando: "Quando il concorrente ha un difetto reale e documentabile.",
+    sezioni: ["info_shock", "cospirazione", "vs_competizione", "cospirazione", "prodotto", "meccanismo_unico", "studi", "identita_target"],
+  },
+  {
+    id: "demo_pura", nome: "Dimostrazione pura",
+    fonte: "GloLabs Cleo — 3M views in 7 mesi",
+    quando: "Quando il prodotto fa una cosa che si VEDE. Poco parlato, molto visivo.",
+    sezioni: ["hook_dimostrazione", "testimonianze", "info_shock", "benefici", "meccanismo_unico", "cta"],
+  },
+  {
+    id: "beneficio_promessa", nome: "Beneficio → promessa",
+    fonte: "Hello Fresh — 8.3M views in 3 mesi",
+    quando: "Prodotto semplice, beneficio immediato da spiegare.",
+    sezioni: ["hook_beneficio", "come_funziona", "prodotto", "benefici", "big_promise", "sconto", "cta"],
+  },
+  {
+    id: "vsl_completa", nome: "VSL completa (storia lunga)",
+    fonte: "UMZU Redwood — 19M views in 3 anni",
+    quando: "Il flow più lungo e completo: pubblico freddo, prodotto che va spiegato.",
+    sezioni: ["hook_domanda", "benefici", "meccanismo_unico", "autorita_incubo", "pain_points", "viaggio", "scoperta", "meccanismo_problema", "migliaia", "benefici", "cta_urgenza"],
+  },
+  {
+    id: "problema_impossibile", nome: "Impossibile senza il prodotto",
+    fonte: "Barton Diabetes — 15M views in 2 anni",
+    quando: "Quando il pubblico prova ad arrangiarsi da solo.",
+    sezioni: ["hook_beneficio", "problema", "perche_altri_falliscono", "vs_competizione", "autorita", "benefici", "cta"],
+  },
+  {
+    id: "testimonianza_opportunita", nome: "Testimonianza → opportunità",
+    fonte: "Dropshipping Course — 2.6M views in 4 anni",
+    quando: "Quando la prova sociale è l'asset più forte che hai.",
+    sezioni: ["hook_testimonianza", "pain_points", "facile", "come_funziona", "cta", "vs_competizione", "testimonianze", "cta_urgenza"],
+  },
+  {
+    id: "testimonianza_scetticismo", nome: "Testimonianza + scetticismo anticipato",
+    fonte: "Dropshipping #2 — 3M views in 2 anni",
+    quando: "Offerta che sembra troppo bella: lo scetticismo va affrontato subito.",
+    sezioni: ["hook_testimonianza", "scetticismo", "facile", "cta_seconda", "urgenza", "cta_urgenza"],
+  },
+  {
+    id: "incubo_autorita", nome: "Incubo + autorità credibile",
+    fonte: "Visionary Profits — 2.4M views in 6 mesi",
+    quando: "Quando serve un esperto con la faccia e un messaggio urgente.",
+    sezioni: ["hook_incubo", "autorita", "meccanismo_unico", "benefici", "cospirazione", "cta_urgenza"],
+  },
+  {
+    id: "scoperta_valori", nome: "Scoperta + valori",
+    fonte: "Earth Breeze — 264K views in 4 mesi",
+    quando: "Quando il prodotto ha una ragione etica vera oltre al beneficio.",
+    sezioni: ["hook_scoperta", "come_funziona", "caratteristiche", "garanzia", "cta_identita", "altruismo"],
+  },
+  {
+    id: "promessa_caratteristiche", nome: "Promessa → caratteristiche → garanzia",
+    fonte: "The Ridge — 7.2M views in 2 anni",
+    quando: "Prodotto fisico ben fatto: si vende sulla qualità.",
+    sezioni: ["hook_vs_competizione", "caratteristiche", "meccanismo_unico", "garanzia", "big_promise"],
+  },
+  {
+    id: "immagina_offerta", nome: "Immagina + offerta piena",
+    fonte: "4 Patriots — 1.9M views in 3 anni",
+    quando: "Quando la chiusura è la parte forte: bonus, garanzia, scorte.",
+    sezioni: ["hook_immagina", "caratteristiche", "presupporre", "benefici", "testimonianze", "garanzia", "sconto", "bonus", "cta", "urgenza"],
+  },
+  {
+    id: "demo_obiezioni", nome: "Dimostrazione + obiezioni",
+    fonte: "Foam Cleaner — 3.5M views in 6 mesi",
+    quando: "Il flow più corto che converte: quattro sezioni.",
+    sezioni: ["hook_dimostrazione", "benefici", "obiezioni", "sconto"],
+  },
+  {
+    id: "scoperta_dolore", nome: "Scoperta + dolore quotidiano",
+    fonte: "Portable Neck Massager — 1.1M views in 3 mesi",
+    quando: "Problema fisico quotidiano, soluzione immediata.",
+    sezioni: ["hook_scoperta", "pain_points", "come_funziona", "benefici", "urgenza"],
+  },
+  {
+    id: "beneficio_garanzia", nome: "Beneficio + garanzia",
+    fonte: "Bombas Socks — 1.3M views in 5 mesi",
+    quando: "Prodotto semplice dove il rischio percepito è tutto.",
+    sezioni: ["hook_beneficio", "come_funziona", "garanzia", "sconto"],
+  },
+  {
+    id: "big_idea_ugc", nome: "Grande idea (UGC)",
+    fonte: "Whoop UGC — 2.6M views in 2 mesi",
+    quando: "Formato UGC breve, una sola idea forte.",
+    sezioni: ["hook_vs_competizione", "info_shock", "caratteristiche", "cta_identita"],
+  },
+  {
+    id: "beneficio_vs_competizione", nome: "Beneficio → perché ti serve",
+    fonte: "Whoop Celebrity — 6.5M views in 8 mesi",
+    quando: "Pubblico che conosce già la categoria.",
+    sezioni: ["hook_beneficio", "prodotto", "vs_competizione", "benefici", "cta"],
+  },
+  {
+    id: "domanda_meccanismo", nome: "Domanda → informazione shock",
+    fonte: "Sundays Dog Food — 1.7M views in 12 mesi",
+    quando: "Quando hai un fatto che ribalta la percezione del problema.",
+    sezioni: ["hook_domanda", "info_shock", "vs_competizione", "meccanismo_unico", "outro_frase"],
+  },
+  {
+    id: "sfida_prova", nome: "Sfida + prova sociale",
+    fonte: "Snow Teeth White — 5.6M views in 4 mesi",
+    quando: "Quando il risultato si vede in poco tempo ed è misurabile.",
+    sezioni: ["hook_promessa_tempo", "vs_competizione", "benefici", "come_funziona", "prova_sociale", "testimonianze", "cta"],
+  },
+  {
+    id: "problema_visivo", nome: "Problema visivo + meccanismo",
+    fonte: "Ear Wax Remover #2 — 3.7M views in 4 mesi",
+    quando: "Quando il problema si può mostrare da vicino.",
+    sezioni: ["hook_problema", "big_promise", "dimostrazione", "meccanismo_unico", "prova_sociale", "sconto", "come_funziona", "vs_competizione", "cta"],
+  },
+  {
+    id: "paradosso_trucco", nome: "Paradosso + un solo trucco",
+    fonte: "VShred Weight Loss — 17M views in 2 anni",
+    quando: "Quando il pubblico è convinto di una cosa falsa.",
+    sezioni: ["hook_paradosso", "meccanismo_problema", "meccanismo_unico", "prodotto", "studi", "facile", "cta"],
+  },
+  {
+    id: "urgenza_cospirazione", nome: "Messaggio urgente + cospirazione",
+    fonte: "T2 Diabetes Lead — 15M views in 1 anno",
+    quando: "Lead generation su pubblico molto freddo. Da maneggiare con cura: niente claim medici.",
+    sezioni: ["hook_urgenza", "meccanismo_problema", "perche_altri_falliscono", "cospirazione", "migliaia", "cta", "urgenza"],
+  },
+  {
+    id: "trucco_semplice", nome: "Un trucco semplice + scienza",
+    fonte: "Vision Lead — 25M views in 4 mesi",
+    quando: "Quando il meccanismo ha una base scientifica reale da citare.",
+    sezioni: ["hook_scoperta", "meccanismo_problema", "scoperta", "vs_competizione", "media", "cta", "testimonianze_simili", "cospirazione", "urgenza"],
+  },
+  {
+    id: "promessa_studio", nome: "Promessa + nuovo studio",
+    fonte: "Metabolism Lead — 25M views in 6 mesi",
+    quando: "Il flow più lungo per pubblico freddo con una scoperta da raccontare.",
+    sezioni: ["hook_beneficio", "autorita", "scoperta", "prova_sociale", "viaggio", "pain_points", "perche_altri_falliscono", "testimonianze_simili", "cospirazione", "cta", "urgenza"],
+  },
+  {
+    id: "recensione_dal_vivo", nome: "Recensione dal vivo",
+    fonte: "Huel — 1.5M views in 4 mesi",
+    quando: "Formato «lo provo mentre parlo»: molto adatto all'UGC.",
+    sezioni: ["hook_promessa_tempo", "pain_points", "future_pacing", "obiezioni", "prodotto", "info_shock", "dimostrazione", "benefici"],
+  },
+  {
+    id: "problema_statistica", nome: "Problema + promessa con numero",
+    fonte: "Manual Hair Loss — 1.4M views in 12 mesi",
+    quando: "Flow corto quando hai un dato reale da citare.",
+    sezioni: ["hook_problema", "big_promise", "studi", "presupporre"],
+  },
+  {
+    id: "dolore_soluzione_aov", nome: "Dolore → soluzione → scontrino",
+    fonte: "Vegamour Hair Serum — 1.1M views in 5 mesi",
+    quando: "Quando serve alzare il valore dell'ordine, non solo convertirlo.",
+    sezioni: ["hook_problema", "pain_points", "prodotto", "future_pacing", "aov", "come_funziona", "aov"],
+  },
+  {
+    id: "cod_italia", nome: "COD Italia (nostro)",
+    fonte: "Adattamento per il contrassegno italiano",
+    quando: "Il flow di casa: sfrutta il contrassegno come leva di fiducia, che negli USA non esiste.",
+    sezioni: ["hook_problema", "pain_points", "meccanismo_problema", "prodotto", "meccanismo_unico", "dimostrazione", "testimonianze", "obiezioni", "cod_fiducia", "cta_urgenza"],
+  },
+];
+
+export const flowById = (id: string | null | undefined): Flow | null =>
+  FLOWS.find((f) => f.id === id) ?? null;
+
+/** Le sezioni di un flow, già risolte. Le sezioni ignote vengono scartate. */
+export function sezioniDelFlow(flowId: string | null | undefined): Sezione[] {
+  const f = flowById(flowId);
+  if (!f) return [];
+  return f.sezioni.map(sezioneById).filter((s): s is Sezione => s !== null);
+}
+
+/** La durata prevista di un flow, per dire subito quanto verrà lunga l'ad. */
+export function durataFlow(flowId: string | null | undefined): number {
+  return sezioniDelFlow(flowId).reduce((t, s) => t + s.durata, 0);
+}

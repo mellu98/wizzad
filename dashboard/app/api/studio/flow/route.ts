@@ -1,0 +1,297 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { resolveCreds } from "@/lib/integrations";
+import { stileById } from "@/lib/studio/styles";
+import { flowById, sezioneById, sezioniDelFlow } from "@/lib/studio/flows";
+import { parolePerDurata, verificaSpeech } from "@/lib/studio/prompting";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+const BRAND = "onyx";
+
+// La lavagna dell'ad: applica un flow vincente, aggiunge o toglie sezioni, e
+// fa scrivere all'AI il pezzo che manca.
+//
+// La differenza rispetto a "scrivimi un'ad" è tutta qui: l'AI non riceve
+// "scrivi la scena 4", riceve l'OBIETTIVO di quella posizione nella vendita,
+// la REGOLA con cui si scrive, il CONCETTO che deve passare e il budget di
+// parole che la durata regge. Con quello in mano non produce riempitivo.
+
+type VarianteAI = { speech?: string; regia?: string };
+
+/** Gli angoli disponibili: quello scritto a mano vince, altrimenti la Bibbia. */
+async function angoliDallaBibbia(): Promise<string[]> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("bibbia_sections")
+    .select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").maybeSingle();
+  const testo = ((data as { content: string | null } | null)?.content ?? "").trim();
+  if (!testo) return [];
+  // Gli angoli stanno come elenco: righe che iniziano con -, *, • o un numero.
+  const righe = testo.split("\n")
+    .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#"));
+  return [...new Set(righe)].slice(0, 12);
+}
+
+export async function GET() {
+  return NextResponse.json({ ok: true, angoli: await angoliDallaBibbia() });
+}
+
+export async function POST(req: Request) {
+  let body: {
+    azione?: "applica" | "aggiungi" | "scrivi" | "variante_scegli" | "angoli";
+    progetto_id?: number; scena_id?: number;
+    flow?: string; sezione?: string; dopo?: number;
+    angolo?: string; varianti?: number; sostituisci?: boolean; indice?: number;
+  };
+  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  const supabase = getServerSupabase();
+
+  if (body.azione === "angoli") {
+    return NextResponse.json({ ok: true, angoli: await angoliDallaBibbia() });
+  }
+
+  // ── Applica un flow: le scene diventano le sue sezioni, in ordine ────────
+  if (body.azione === "applica") {
+    const pid = Number(body.progetto_id);
+    const flow = flowById(body.flow);
+    if (!pid || !flow) return NextResponse.json({ ok: false, error: "progetto_id e flow obbligatori" }, { status: 400 });
+    const sezioni = sezioniDelFlow(flow.id);
+
+    if (body.sostituisci !== false) {
+      await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
+    }
+    const base = body.sostituisci === false
+      ? ((await supabase.from("studio_scenes").select("idx").eq("project_id", pid).order("idx", { ascending: false }).limit(1).maybeSingle()).data as { idx: number } | null)?.idx ?? 0
+      : 0;
+
+    const ins = await supabase.from("studio_scenes").insert(sezioni.map((s, i) => ({
+      brand: BRAND, project_id: pid, idx: base + i + 1,
+      section: s.id, beat: s.label, duration_s: s.durata, status: "draft",
+    })));
+    if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+    await supabase.from("studio_projects").update({ flow: flow.id, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", BRAND);
+
+    const back = await supabase.from("studio_scenes").select("id").eq("project_id", pid).eq("brand", BRAND);
+    return NextResponse.json({ ok: true, n: sezioni.length, totale: ((back.data as unknown[]) ?? []).length, flow: flow.nome });
+  }
+
+  // ── Aggiungi una sezione preimpostata dove serve ─────────────────────────
+  if (body.azione === "aggiungi") {
+    const pid = Number(body.progetto_id);
+    const sez = sezioneById(String(body.sezione ?? ""));
+    if (!pid || !sez) return NextResponse.json({ ok: false, error: "progetto_id e sezione obbligatori" }, { status: 400 });
+
+    const dopo = Number(body.dopo) || 0;
+    // Fa spazio: tutto ciò che viene dopo scala di uno.
+    const { data } = await supabase.from("studio_scenes").select("id, idx")
+      .eq("project_id", pid).eq("brand", BRAND).gt("idx", dopo).order("idx", { ascending: false });
+    for (const r of ((data as { id: number; idx: number }[]) ?? [])) {
+      await supabase.from("studio_scenes").update({ idx: r.idx + 1 }).eq("id", r.id);
+    }
+    const ins = await supabase.from("studio_scenes").insert({
+      brand: BRAND, project_id: pid, idx: dopo + 1,
+      section: sez.id, beat: sez.label, duration_s: sez.durata, status: "draft",
+    }).select("id").single();
+    if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, id: (ins.data as { id: number }).id, sezione: sez.label });
+  }
+
+  // ── Scegli una variante già prodotta ─────────────────────────────────────
+  if (body.azione === "variante_scegli") {
+    const sid = Number(body.scena_id);
+    const i = Number(body.indice);
+    if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
+    const sel = await supabase.from("studio_scenes").select("variants").eq("id", sid).eq("brand", BRAND).maybeSingle();
+    const varianti = ((sel.data as { variants: VarianteAI[] } | null)?.variants) ?? [];
+    const v = varianti[i];
+    if (!v) return NextResponse.json({ ok: false, error: "Variante inesistente" }, { status: 404 });
+    const { error } = await supabase.from("studio_scenes")
+      .update({ speech: v.speech ?? null, prompt: v.regia ?? null, updated_at: new Date().toISOString() })
+      .eq("id", sid).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
+  // ── Scrivi: l'AI sviluppa una sezione, o tutte quelle vuote ──────────────
+  if (body.azione === "scrivi") {
+    const pid = Number(body.progetto_id);
+    if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
+
+    const pr = await supabase.from("studio_projects")
+      .select("id, name, angle, brief, style, flow, reference_transcript")
+      .eq("id", pid).eq("brand", BRAND).maybeSingle();
+    const prog = pr.data as {
+      id: number; name: string; angle: string | null; brief: string | null;
+      style: string | null; flow: string | null; reference_transcript: string | null;
+    } | null;
+    if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
+
+    const { secrets, config } = await resolveCreds("claude");
+    const apiKey = secrets.api_key;
+    if (!apiKey) return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
+    const model = config.model || "claude-sonnet-5";
+
+    // L'angolo: quello che scrivi tu vince; se non c'è si parte da quello del
+    // progetto; se manca anche quello, si pesca dalla Bibbia. Mai inventato.
+    let angolo = (body.angolo ?? "").trim() || (prog.angle ?? "").trim();
+    let angoloDa = angolo ? (body.angolo?.trim() ? "scelto adesso" : "del progetto") : "";
+    if (!angolo) {
+      const dallaBibbia = await angoliDallaBibbia();
+      if (dallaBibbia.length) { angolo = dallaBibbia[0]; angoloDa = "dalla Bibbia (04-strategia/angle)"; }
+    }
+    if (body.angolo?.trim() && body.angolo.trim() !== (prog.angle ?? "")) {
+      await supabase.from("studio_projects").update({ angle: body.angolo.trim() }).eq("id", pid);
+    }
+
+    // Le scene da scrivere: una sola, oppure tutte quelle senza speech.
+    const sq = supabase.from("studio_scenes").select("id, idx, section, beat, speech, prompt, duration_s")
+      .eq("project_id", pid).eq("brand", BRAND).order("idx");
+    const { data: tutte } = await sq;
+    const scene = ((tutte as { id: number; idx: number; section: string | null; beat: string | null; speech: string | null; prompt: string | null; duration_s: number }[]) ?? []);
+    const daScrivere = body.scena_id
+      ? scene.filter((s) => s.id === Number(body.scena_id))
+      : scene.filter((s) => !(s.speech ?? "").trim());
+    if (daScrivere.length === 0) {
+      return NextResponse.json({ ok: false, error: "Niente da scrivere: tutte le sezioni hanno già il copy. Per rifarne una, aprila e chiedi le varianti." }, { status: 400 });
+    }
+
+    const nVarianti = Math.min(Math.max(Number(body.varianti) || 1, 1), 3);
+    const stile = stileById(prog.style);
+    const flow = flowById(prog.flow);
+
+    const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", BRAND);
+    const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
+      .filter((s) => /^0[0125]-/.test(s.path) && (s.content ?? "").trim())
+      .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 800)}`)
+      .join("\n\n")).slice(0, 7000);
+
+    // Il briefing per sezione: obiettivo, regola, concetto e budget di parole.
+    // È questa lista che rende il risultato utilizzabile invece che generico.
+    const briefing = daScrivere.map((s) => {
+      const sez = sezioneById(s.section ?? "");
+      const b = parolePerDurata(s.duration_s || 8);
+      return [
+        `— SEZIONE ${s.idx}: ${sez?.label ?? s.beat ?? "scena"} (id ${s.id}, ${s.duration_s || 8}s)`,
+        sez ? `  obiettivo: ${sez.obiettivo}` : "",
+        sez ? `  regola: ${sez.regola}` : "",
+        sez ? `  concetto da far passare: ${sez.concetto}` : "",
+        sez ? `  clip consigliata: ${sez.clip}` : "",
+        `  budget parole: ${b.min}-${b.max} (la durata non regge di più)`,
+      ].filter(Boolean).join("\n");
+    }).join("\n\n");
+
+    const contesto_scene = scene
+      .map((s) => `${s.idx}. ${sezioneById(s.section ?? "")?.label ?? s.beat ?? "scena"}${(s.speech ?? "").trim() ? `: «${s.speech!.trim()}»` : " — DA SCRIVERE"}`)
+      .join("\n");
+
+    const tool = {
+      name: "copy",
+      description: "Il copy delle sezioni richieste.",
+      input_schema: {
+        type: "object",
+        properties: {
+          sezioni: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "number", description: "L'id della scena, come nel briefing" },
+                varianti: {
+                  type: "array",
+                  description: `Esattamente ${nVarianti} versioni diverse fra loro, non riformulazioni della stessa.`,
+                  items: {
+                    type: "object",
+                    properties: {
+                      speech: { type: "string", description: "ITALIANO parlato. Rispetta il budget di parole della sezione." },
+                      regia: { type: "string", description: "IN ENGLISH for the video model: shot, setting, action, light. Never describe the face." },
+                    },
+                    required: ["speech", "regia"],
+                  },
+                },
+              },
+              required: ["id", "varianti"],
+            },
+          },
+        },
+        required: ["sezioni"],
+      },
+    };
+
+    const system = [
+      "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno.",
+      "Scrivi il copy di SINGOLE SEZIONI di un'ad, non un'ad intera: ogni sezione ha un obiettivo preciso nella vendita e va scritta per ottenere QUELLO, non per essere carina.",
+      "Lo speech è ciò che il pubblico SENTE: italiano parlato vero, frasi corte, nessun claim medico assoluto (mai «cura», «elimina per sempre», «guarisce»).",
+      "Il budget di parole è un vincolo tecnico, non un consiglio: oltre quel numero il modello video accelera il parlato o taglia la frase.",
+      "La regia è per i modelli video e va in INGLESE. Mai descrivere il volto: ci pensano le foto dell'avatar.",
+      "Non inventare MAI numeri, studi, testimonianze o premi: se una sezione li richiede e non li trovi nel contesto, scrivi il copy in modo che funzioni senza dati inventati.",
+      `Formato dell'ad: ${stile.nome} — ${stile.quando}`,
+      flow ? `Flow di vendita: ${flow.nome} (${flow.fonte}).` : "",
+      angolo ? `ANGOLO da tenere in tutte le sezioni: ${angolo}` : "",
+    ].filter(Boolean).join(" ");
+
+    let json: {
+      content?: { type: string; name?: string; input?: { sezioni?: { id: number; varianti: VarianteAI[] }[] } }[];
+      usage?: { input_tokens?: number; output_tokens?: number };
+      error?: { message?: string };
+    };
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model, max_tokens: 4000, system,
+          tools: [tool], tool_choice: { type: "tool", name: "copy" },
+          messages: [{
+            role: "user",
+            content: [
+              contesto ? `CONTESTO BRAND (dalla Bibbia):\n${contesto}` : "",
+              `L'AD INTERA, per non ripetersi e per attaccarsi a ciò che c'è già:\n${contesto_scene}`,
+              prog.reference_transcript?.trim() ? `AD DI RIFERIMENTO (ispirazione, non da tradurre):\n${prog.reference_transcript.trim().slice(0, 3000)}` : "",
+              `SEZIONI DA SCRIVERE (${nVarianti} variant${nVarianti === 1 ? "e" : "i"} ciascuna):\n${briefing}`,
+            ].filter(Boolean).join("\n\n"),
+          }],
+        }),
+      });
+      json = await res.json();
+      if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
+    }
+
+    const blocco = (json.content ?? []).find((b) => b.type === "tool_use" && b.name === "copy");
+    const out = blocco?.input?.sezioni ?? [];
+    if (out.length === 0) return NextResponse.json({ ok: false, error: "Il modello non ha prodotto copy: riprova" }, { status: 502 });
+
+    // Scrittura + rilettura: la prima variante entra nella scena, tutte
+    // restano disponibili per il confronto.
+    const esito: { id: number; parole: number; stato: string; nota: string }[] = [];
+    for (const s of out) {
+      const scena = daScrivere.find((x) => x.id === Number(s.id));
+      if (!scena) continue;
+      const varianti = (s.varianti ?? []).filter((v) => (v.speech ?? "").trim());
+      if (varianti.length === 0) continue;
+      const prima = varianti[0];
+      await supabase.from("studio_scenes").update({
+        speech: (prima.speech ?? "").trim(),
+        prompt: (prima.regia ?? "").trim(),
+        variants: varianti,
+        updated_at: new Date().toISOString(),
+      }).eq("id", scena.id).eq("brand", BRAND);
+
+      const v = verificaSpeech(prima.speech ?? "", scena.duration_s || 8);
+      esito.push({ id: scena.id, parole: v.parole, stato: v.stato, nota: v.messaggio });
+    }
+
+    const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
+    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-flow-scrivi", model, tokens });
+
+    return NextResponse.json({
+      ok: true, scritte: esito.length, esito, tokens,
+      angolo: angolo || null, angolo_da: angoloDa || null,
+      fuori_budget: esito.filter((e) => e.stato === "lungo").length,
+    });
+  }
+
+  return NextResponse.json({ ok: false, error: "azione non valida" }, { status: 400 });
+}

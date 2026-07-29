@@ -3,11 +3,16 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
+import { FLOWS, durataFlow } from "@/lib/studio/flows";
 
 // Nuova ad in due passi: PRIMA scegli il formato (i nove che funzionano nel
 // feed, dal catalogo di esempi reali), POI nome/angolo/avatar. Il preset entra
 // in ogni generazione del progetto: è quello che tiene le scene coerenti.
-export default function StudioNewProject({ avatars }: { avatars: { id: number; name: string }[] }) {
+export default function StudioNewProject({ avatars, angoli = [] }: {
+  avatars: { id: number; name: string }[];
+  /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
+  angoli?: string[];
+}) {
   const router = useRouter();
   const [aperto, setAperto] = useState(false);
   const [stile, setStile] = useState(STILE_DEFAULT);
@@ -15,6 +20,7 @@ export default function StudioNewProject({ avatars }: { avatars: { id: number; n
   const [angolo, setAngolo] = useState("");
   const [avatarId, setAvatarId] = useState<string>("");
   const [formato, setFormato] = useState("9:16");
+  const [flow, setFlow] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -26,10 +32,18 @@ export default function StudioNewProject({ avatars }: { avatars: { id: number; n
     try {
       const r = await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato }),
+        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: !flow }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "errore");
+      // Con un flow scelto, le scene sono le sue sezioni: ognuna sa già cosa
+      // deve ottenere, e l'AI non riceve "scrivi la scena 4".
+      if (flow) {
+        await fetch("/api/studio/flow", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "applica", progetto_id: j.id, flow }),
+        });
+      }
       router.push(`/studio/${j.id}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -55,9 +69,26 @@ export default function StudioNewProject({ avatars }: { avatars: { id: number; n
       </div>
       <p className="snp-quando">{scelto.quando}</p>
 
+      <label className="snp-flow-eti">Flow di vendita — l&apos;ordine in cui le informazioni devono arrivare
+        <select value={flow} onChange={(e) => setFlow(e.target.value)}>
+          <option value="">7 beat standard (nessun flow)</option>
+          {FLOWS.map((f) => (
+            <option key={f.id} value={f.id}>{f.nome} — {f.sezioni.length} sezioni, ~{durataFlow(f.id)}s · {f.fonte}</option>
+          ))}
+        </select>
+      </label>
+      {flow && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
+
       <div className="snp-fields">
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad (es. Skeleton — la via aerea che vibra)" autoFocus />
-        <input value={angolo} onChange={(e) => setAngolo(e.target.value)} placeholder="Angolo (es. il partner non dorme più)" />
+        <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
+          placeholder={angoli.length ? "Angolo — vuoto = lo prende dalla Bibbia" : "Angolo (es. il partner non dorme più)"}
+          list="angoli-bibbia" />
+        {angoli.length > 0 && (
+          <datalist id="angoli-bibbia">
+            {angoli.map((a, i) => <option key={i} value={a} />)}
+          </datalist>
+        )}
         <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
           <option value="">{scelto.serveAvatar ? "⚠ Scegli un avatar (questo stile vive sul personaggio)" : "Senza avatar (per questo stile va bene)"}</option>
           {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -73,7 +104,7 @@ export default function StudioNewProject({ avatars }: { avatars: { id: number; n
         {err && <span className="tk-bad" style={{ fontSize: 12 }}>{err}</span>}
         <button className="tk-btn" onClick={() => setAperto(false)} type="button">Annulla</button>
         <button className="sb-all" onClick={crea} disabled={busy || !nome.trim()} type="button">
-          {busy ? "Creo…" : "Crea con i 7 beat"}
+          {busy ? "Creo…" : flow ? "Crea con questo flow" : "Crea con i 7 beat"}
         </button>
       </div>
     </div>

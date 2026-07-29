@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   let body: {
     azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript";
     scena_id?: number; progetto_id?: number;
-    speech?: string; prompt?: string; beat?: string; durata?: number;
+    speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string;
     start_image_url?: string; transcript?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -31,6 +31,7 @@ export async function POST(req: Request) {
     if (body.speech !== undefined) patch.speech = body.speech || null;
     if (body.prompt !== undefined) patch.prompt = body.prompt || null;
     if (body.beat !== undefined) patch.beat = body.beat || null;
+    if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;
     if (body.durata !== undefined) patch.duration_s = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     if (body.start_image_url !== undefined) patch.start_image_url = body.start_image_url || null;
     const { error } = await supabase.from("studio_scenes").update(patch).eq("id", body.scena_id).eq("brand", BRAND);

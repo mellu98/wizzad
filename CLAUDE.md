@@ -623,6 +623,30 @@ La tab **Finale** è il tavolo di consegna: materiale in ordine di montaggio, co
 
 Eliminare un asset sgancia prima le scene che lo usavano e rimuove il file dallo storage solo se è nostro: gli URL dei provider scadono da soli. Eliminare un progetto porta via scene, asset e job, ma **non** le righe di `ai_spend`: quella spesa è stata fatta davvero.
 
+### I flow di vendita — la lavagna
+
+Un'ad non è una sequenza di scene: è un **flow**, cioè l'ordine in cui le informazioni devono arrivare perché qualcuno compri. Il catalogo sta in `lib/studio/flows.ts` e viene da 31 campagne reali scomposte sezione per sezione (VSL Flow Show Bible).
+
+La struttura ha due livelli, e la separazione è il punto:
+
+- **sezioni** — 63 mattoni, ognuno con `obiettivo` (cosa deve ottenere), `regola` (come si scrive), `concetto` (cosa deve far capire), `clip` (che ripresa conviene) e `durata`;
+- **flow** — solo una sequenza di id di sezione.
+
+Così l'AI che scrive non riceve «scrivi la scena 4»: riceve il compito preciso di quella posizione nella vendita. È la differenza fra copy utilizzabile e riempitivo.
+
+Nella **Lavagna** (tab del progetto) si aggiungono sezioni dal catalogo, si chiede all'AI di svilupparle (`/api/studio/flow` azione `scrivi`), si confrontano le **varianti** e si sceglie, si butta ciò che non serve. Il copy costa millesimi, una clip costa cinquanta centesimi: si gioca qui.
+
+L'**angolo** lo scrivi tu, altrimenti viene preso dalla Bibbia (`04-strategia/angle`). Mai inventato.
+
+### Le regole dei prompt video
+
+Da `lib/studio/prompting.ts`, e nessuna delle due si intuisce guardando il risultato:
+
+1. **Ogni durata regge un numero preciso di parole** (5s→13, 8s→22, 10s→35, 15s→70). Sforare non allunga la clip: il modello accelera il parlato o taglia la frase. Il contatore è sotto ogni speech, nello storyboard e nella lavagna.
+2. **Le mani vanno dichiarate.** `studio_scenes.shot`: `prodotto` (lo tiene e lo mostra) o `libere` (gesticola, e *nessun oggetto compare in mano*). Se non lo dichiari, il modello ci mette qualcosa — spesso un prodotto che non è il nostro.
+
+Il prompt si monta nell'ordine che i modelli eseguono meglio: cosa si vede → come è ripreso → cosa fanno le mani → cosa dice parola per parola → stile. La battuta va ripetuta due volte (istruzione + script) perché è così che il lip-sync si aggancia alle parole esatte.
+
 ### Budget AI
 
 `ai_budget.daily_cap` è un tetto giornaliero in euro **separato dalla spesa pubblicitaria**. Il meccanismo non conta a posteriori: **prenota prima di spendere**.

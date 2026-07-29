@@ -1,0 +1,259 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { FLOWS, SEZIONI, flowById, sezioneById, durataFlow } from "@/lib/studio/flows";
+import { verificaSpeech, parolePerDurata } from "@/lib/studio/prompting";
+
+// La lavagna dell'ad.
+//
+// Ogni riga è una SEZIONE con un compito: il suo obiettivo, il concetto che
+// deve far passare, la clip che conviene girarci. Da qui si aggiunge una
+// sezione, si chiede all'AI di svilupparla, si confrontano le varianti, si
+// butta quello che non serve.
+//
+// È il posto dove si gioca con l'ad prima di spendere un euro in generazioni:
+// il copy costa millesimi, una clip costa cinquanta centesimi.
+
+type Scena = {
+  id: number; idx: number; section: string | null; beat: string | null;
+  speech: string | null; prompt: string | null; duration_s: number;
+  start_image_url: string | null; video_url: string | null; status: string;
+  variants?: { speech?: string; regia?: string }[] | null;
+};
+
+export default function StudioLavagna({
+  progettoId, flow, angolo, scene, angoliBibbia,
+}: {
+  progettoId: number; flow: string | null; angolo: string | null;
+  scene: Scena[]; angoliBibbia: string[];
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [apriFlow, setApriFlow] = useState(false);
+  const [apriSezioni, setApriSezioni] = useState<number | null>(null);
+  const [varianti, setVarianti] = useState<number | null>(null);
+  const [mioAngolo, setMioAngolo] = useState(angolo ?? "");
+
+  const f = flowById(flow);
+
+  async function post(body: Record<string, unknown>) {
+    const r = await fetch("/api/studio/flow", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    try { return JSON.parse(await r.text()); } catch { return { ok: false, error: "Risposta non valida" }; }
+  }
+
+  async function azione(k: string, body: Record<string, unknown>, ok: (j: Record<string, unknown>) => string) {
+    if (busy) return;
+    setBusy(k); setMsg(null);
+    const j = await post(body);
+    setMsg(j.ok ? ok(j) : `Fallito: ${j.error}`);
+    if (j.ok) router.refresh();
+    setBusy(null);
+  }
+
+  const applicaFlow = (id: string) => {
+    const nome = flowById(id)?.nome ?? id;
+    if (scene.length > 0 && !confirm(`Applicare «${nome}»? Le scene attuali vengono sostituite (le clip già generate restano in libreria).`)) return;
+    setApriFlow(false);
+    azione("flow", { azione: "applica", progetto_id: progettoId, flow: id },
+      (j) => `Flow «${j.flow}» applicato: ${j.n} sezioni, ognuna col suo obiettivo. Ora premi «Sviluppa».`);
+  };
+
+  const scrivi = (scenaId?: number, n = 1) =>
+    azione(scenaId ? `sc-${scenaId}` : "sc-tutte", {
+      azione: "scrivi", progetto_id: progettoId, scena_id: scenaId,
+      varianti: n, angolo: mioAngolo.trim() || undefined,
+    }, (j) => {
+      const fuori = Number(j.fuori_budget ?? 0);
+      return `${j.scritte} sezioni scritte${j.angolo ? ` · angolo: ${j.angolo} (${j.angolo_da})` : ""}` +
+        (fuori > 0 ? ` · ⚠ ${fuori} oltre il budget di parole: accorcia o allunga la scena.` : "");
+    });
+
+  const elimina = async (s: Scena) => {
+    if (!confirm(`Togliere la sezione «${sezioneById(s.section ?? "")?.label ?? s.beat}»?`)) return;
+    setBusy(`del-${s.id}`);
+    const r = await fetch("/api/studio/scene", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "elimina", scena_id: s.id }),
+    });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (j.ok) router.refresh(); else setMsg("Non eliminata.");
+    setBusy(null);
+  };
+
+  const durataTot = scene.reduce((t, s) => t + (s.duration_s || 0), 0);
+  const scritte = scene.filter((s) => (s.speech ?? "").trim()).length;
+  const conClip = scene.filter((s) => s.video_url).length;
+
+  return (
+    <div className="lav">
+      {msg && <div className="sb-msg">{msg}</div>}
+
+      <div className="lav-top">
+        <div className="lav-flow">
+          <span className="lav-eti">Flow</span>
+          <button className="tk-btn" type="button" onClick={() => setApriFlow(!apriFlow)}>
+            {f ? `${f.nome} ▾` : "Scegli un flow vincente ▾"}
+          </button>
+          {f && <span className="lav-fonte">{f.fonte}</span>}
+        </div>
+        <div className="lav-stato">
+          <b>{scritte}/{scene.length}</b> scritte · <b>{conClip}/{scene.length}</b> girate ·{" "}
+          <b>{Math.floor(durataTot / 60)}:{String(durataTot % 60).padStart(2, "0")}</b>
+        </div>
+        <button className="sb-all" type="button" disabled={busy === "sc-tutte" || scene.length === 0}
+          onClick={() => scrivi(undefined, 1)}>
+          {busy === "sc-tutte" ? "Scrivo…" : "✦ Sviluppa le sezioni vuote"}
+        </button>
+      </div>
+
+      <div className="lav-angolo">
+        <span className="lav-eti">Angolo</span>
+        <input value={mioAngolo} onChange={(e) => setMioAngolo(e.target.value)}
+          placeholder="Scrivi il tuo angolo, oppure lascia vuoto: lo prende dalla Bibbia" />
+        {angoliBibbia.length > 0 && (
+          <select value="" onChange={(e) => { if (e.target.value) setMioAngolo(e.target.value); }}>
+            <option value="">↓ dalla Bibbia ({angoliBibbia.length})</option>
+            {angoliBibbia.map((a, i) => <option key={i} value={a}>{a.slice(0, 90)}</option>)}
+          </select>
+        )}
+      </div>
+
+      {apriFlow && (
+        <div className="lav-flows">
+          {FLOWS.map((x) => (
+            <button key={x.id} className={`lav-flow-card ${flow === x.id ? "on" : ""}`} type="button"
+              onClick={() => applicaFlow(x.id)}>
+              <b>{x.nome}</b>
+              <em>{x.fonte}</em>
+              <span className="lav-flow-q">{x.quando}</span>
+              <span className="lav-flow-n">{x.sezioni.length} sezioni · ~{durataFlow(x.id)}s</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {scene.length === 0 && !apriFlow && (
+        <p className="tk-muted lav-vuoto">
+          Nessuna sezione. Scegli un <b>flow vincente</b> qui sopra: l&apos;ad parte già con la sequenza
+          giusta, e ogni sezione sa cosa deve ottenere.
+        </p>
+      )}
+
+      <div className="lav-lista">
+        {scene.map((s) => {
+          const sez = sezioneById(s.section ?? "");
+          const v = verificaSpeech(s.speech ?? "", s.duration_s || 8);
+          const b = parolePerDurata(s.duration_s || 8);
+          const vars = s.variants ?? [];
+          return (
+            <div key={s.id} className={`lav-riga ${(s.speech ?? "").trim() ? "" : "vuota"}`}>
+              <div className="lav-n">{String(s.idx).padStart(2, "0")}</div>
+
+              <div className="lav-corpo">
+                <div className="lav-head">
+                  <b>{sez?.label ?? s.beat ?? "sezione"}</b>
+                  <span className="lav-dur">{s.duration_s}s · {b.min}–{b.max} parole</span>
+                  {s.video_url && <span className="fin-tag ok">clip</span>}
+                  {!s.video_url && s.start_image_url && <span className="fin-tag mid">frame</span>}
+                  <span className="lav-acts">
+                    <button type="button" title="Sviluppa con l'AI" disabled={busy === `sc-${s.id}`}
+                      onClick={() => scrivi(s.id, 1)}>✦</button>
+                    <button type="button" title="Chiedi 3 varianti" disabled={busy === `sc-${s.id}`}
+                      onClick={() => scrivi(s.id, 3)}>⋮⋮</button>
+                    <button type="button" title="Togli la sezione" onClick={() => elimina(s)}>🗑</button>
+                  </span>
+                </div>
+
+                {sez && (
+                  <div className="lav-brief">
+                    <span title="Cosa deve ottenere questa sezione">🎯 {sez.obiettivo}</span>
+                    <span title="Il concetto chiave che deve passare">💡 {sez.concetto}</span>
+                    <span title="Che clip conviene girare qui">🎬 {sez.clip}</span>
+                  </div>
+                )}
+
+                {(s.speech ?? "").trim()
+                  ? <p className="lav-copy">{s.speech}</p>
+                  : <p className="lav-copy vuoto">Da sviluppare — premi ✦ e l&apos;AI la scrive sapendo che deve {sez ? sez.obiettivo.toLowerCase() : "riempire questa posizione"}</p>}
+
+                {(s.speech ?? "").trim() && (
+                  <div className={`lav-parole ${v.stato}`}>{v.messaggio}</div>
+                )}
+
+                {vars.length > 1 && (
+                  <div className="lav-var">
+                    <button className="tk-btn" type="button" onClick={() => setVarianti(varianti === s.id ? null : s.id)}>
+                      {varianti === s.id ? "Chiudi" : `⋮⋮ ${vars.length} varianti`}
+                    </button>
+                    {varianti === s.id && (
+                      <div className="lav-var-lista">
+                        {vars.map((x, i) => {
+                          const vv = verificaSpeech(x.speech ?? "", s.duration_s || 8);
+                          return (
+                            <div key={i} className={`lav-var-item ${x.speech === s.speech ? "on" : ""}`}>
+                              <p>{x.speech}</p>
+                              <div className="lav-var-go">
+                                <span className={`lav-parole ${vv.stato}`}>{vv.parole} parole</span>
+                                {x.speech === s.speech
+                                  ? <span className="lav-var-usata">in uso</span>
+                                  : <button className="tk-btn" type="button"
+                                      onClick={() => azione(`vs-${s.id}-${i}`, { azione: "variante_scegli", scena_id: s.id, indice: i }, () => "Variante scelta.")}>
+                                      Usa questa
+                                    </button>}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <button className="lav-piu" type="button" title="Aggiungi una sezione qui sotto"
+                onClick={() => setApriSezioni(apriSezioni === s.idx ? null : s.idx)}>＋</button>
+
+              {apriSezioni === s.idx && (
+                <div className="lav-catalogo">
+                  <div className="lav-cat-t">Aggiungi dopo la {s.idx}:</div>
+                  <div className="lav-cat-lista">
+                    {SEZIONI.map((x) => (
+                      <button key={x.id} type="button" title={`${x.obiettivo}\n\n${x.regola}`}
+                        onClick={() => { setApriSezioni(null); azione(`add-${x.id}`, { azione: "aggiungi", progetto_id: progettoId, sezione: x.id, dopo: s.idx }, (j) => `Sezione «${j.sezione}» aggiunta: adesso sviluppala.`); }}>
+                        {x.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {scene.length > 0 && (
+        <div className="lav-fondo">
+          <button className="tk-btn" type="button" onClick={() => setApriSezioni(apriSezioni === 0 ? null : 0)}>
+            ＋ Aggiungi una sezione in fondo
+          </button>
+          {apriSezioni === 0 && (
+            <div className="lav-catalogo">
+              <div className="lav-cat-lista">
+                {SEZIONI.map((x) => (
+                  <button key={x.id} type="button" title={`${x.obiettivo}\n\n${x.regola}`}
+                    onClick={() => { setApriSezioni(null); azione(`add-${x.id}`, { azione: "aggiungi", progetto_id: progettoId, sezione: x.id, dopo: scene.length }, (j) => `Sezione «${j.sezione}» aggiunta.`); }}>
+                    {x.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
