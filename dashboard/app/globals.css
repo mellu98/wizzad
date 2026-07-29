@@ -7714,11 +7714,75 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 .fin-extra-item figcaption { padding: 6px 9px 2px; font-size: 10.5px; color: var(--ink-muted); }
 .fin-extra-item .tk-btn { margin: 4px 9px 9px; font-size: 10.5px; padding: 3px 8px; cursor: pointer; }
 
+/* scelta del motore per la singola ad */
+.sb-motori {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-top: 8px; padding: 8px 13px; border: 1px solid var(--border);
+  border-radius: 11px; background: var(--surface); font-size: 11.5px; color: var(--ink-muted);
+}
+.sb-motori-t { font-size: 10px; letter-spacing: 0.07em; text-transform: uppercase; }
+.sb-motori label { display: flex; align-items: center; gap: 6px; }
+.sb-motori select {
+  padding: 4px 9px; border-radius: 8px; font-size: 11.5px; max-width: 260px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-secondary);
+}
+.sb-motori-msg { color: var(--good); }
+
+/* catalogo modelli */
+.mdl-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mdl-row {
+  border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+  margin-bottom: 9px; background: var(--surface-hover); position: relative;
+}
+.mdl-row.def { border-color: var(--accent); }
+.mdl-row.off { opacity: 0.5; }
+.mdl-main { cursor: pointer; }
+.mdl-t { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.mdl-app {
+  font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 5px; background: var(--surface); color: var(--ink-muted);
+}
+.mdl-def { font-size: 9.5px; padding: 2px 7px; border-radius: 5px; background: var(--accent); color: #fff; }
+.mdl-id { display: block; margin: 3px 0; font-size: 11px; color: var(--ink-secondary); }
+.mdl-caps { display: flex; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: var(--ink-muted); }
+.mdl-caps .ok { color: var(--good); }
+.mdl-caps .ko { color: var(--bad); }
+.mdl-note { margin: 6px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-secondary); }
+.mdl-acts { display: flex; gap: 6px; align-items: center; margin-top: 9px; flex-wrap: wrap; }
+.mdl-acts .tk-btn { font-size: 11px; padding: 4px 10px; cursor: pointer; }
+.mdl-del { position: static; opacity: 0.5; background: transparent; color: var(--ink-muted); margin-left: auto; }
+.mdl-del:hover { background: transparent; color: var(--bad); opacity: 1; }
+.mdl-form { display: flex; flex-direction: column; gap: 8px; margin-top: 11px; padding-top: 11px; border-top: 1px solid var(--border); }
+.mdl-form-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.mdl-form label { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 130px; font-size: 10.5px; color: var(--ink-muted); }
+.mdl-form input, .mdl-form select {
+  padding: 6px 10px; border-radius: 9px; font-size: 12px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+}
+.mdl-check { flex-direction: row !important; align-items: center; }
+.mdl-check input { width: auto; }
+.mdl-form .sb-all { align-self: flex-start; font-size: 12px; padding: 6px 14px; }
+.mdl-catena { margin: 0; padding-left: 20px; font-size: 12.5px; line-height: 1.8; color: var(--ink-secondary); }
+.mdl-catena b { color: var(--ink); }
+
+/* collegamenti MCP */
+.mcp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mcp-card { display: flex; flex-direction: column; }
+.mcp-stato { font-size: 10.5px; }
+.mcp-stato.on { color: var(--good); }
+.mcp-stato.off { color: var(--ink-muted); }
+.mcp-due { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 10px; }
+.mcp-due p { margin: 6px 0 0; font-size: 12px; line-height: 1.6; color: var(--ink-secondary); }
+.mcp-tag { font-size: 9.5px; letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; }
+.mcp-tag.ok { background: var(--good-soft); color: var(--good); }
+.mcp-tag.ko { background: var(--bad-soft); color: var(--bad); }
+
 @media (max-width: 900px) {
   .ad-body { grid-template-columns: 1fr; }
   .ad-side { border-left: none; border-top: 1px solid var(--border); }
   .fin-riga { grid-template-columns: 32px 90px minmax(0, 1fr); }
   .fin-vis img, .fin-vis video, .fin-vuoto { width: 90px; }
+  .mdl-cols, .mcp-grid, .mcp-due { grid-template-columns: 1fr; }
 }
 
 /* wizard nuova ad: gli stili come card */

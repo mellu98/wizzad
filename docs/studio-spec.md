@@ -356,6 +356,62 @@ scadono da soli e non ci appartengono. Eliminare un progetto porta via scene,
 asset e job; le righe di `ai_spend` restano, perché quella spesa è stata
 fatta davvero.
 
+## 6-quater. I motori e i collegamenti
+
+### Il catalogo (`ai_models`)
+
+Quale modello, di quale app. Sta in tabella e non nel codice per un motivo
+concreto: gli ID cambiano nei market dei provider, e ogni modello vuole
+l'input a modo suo.
+
+| Campo | A cosa serve |
+|---|---|
+| `model_id` | il valore esatto che il provider si aspetta |
+| `ref_field` | come si chiama il campo dei riferimenti: `image_input`, `image_urls`, o `null` se non li accetta |
+| `ref_max` | quanti riferimenti accetta (oltre, si tagliano e lo si dichiara) |
+| `duration_field` / `duration_as_text` | Kling vuole `"8"`, Veo vuole `8` |
+| `extra` | campi fissi da aggiungere a ogni richiesta (`resolution`, `mode`, `sound`…) |
+| `stima` | l'euro che viene **prenotato** sul tetto prima di partire |
+
+Seed verificato sulla documentazione dei provider: `nano-banana-2`
+(14 riferimenti, `image_input`), `nano-banana-pro` (8), `google/nano-banana`
+(**nessun riferimento**), `google/veo3-fast`, `kling-3.0/video` (durata come
+stringa), `sora-2-image-to-video`, `higgsfield-ai/soul/standard`.
+
+### La regola che evita il danno silenzioso
+
+`google/nano-banana` **non accetta immagini di riferimento**. Usarlo come
+motore immagini significa generare senza le foto dell'avatar: un volto diverso
+a ogni scena, senza nessun errore che lo dica, e te ne accorgi dopo aver
+pagato sette clip.
+
+Per questo `generaImmagine` **rifiuta** la generazione quando ci sono
+riferimenti e il modello non li supporta, invece di partire lo stesso. Stessa
+cosa per il video senza frame iniziale.
+
+### Come si sceglie
+
+1. il modello chiesto esplicitamente — dalla pagina del progetto, o da Claude
+   via MCP (`modello: "kling-3.0/video"`);
+2. il modello del progetto (`studio_projects.image_model_id` / `video_model_id`);
+3. il predefinito del catalogo (`is_default`, uno solo per tipo — è un indice
+   unico, non una convenzione);
+4. se non c'è nulla di abilitato, la generazione non parte e lo dice.
+
+### I collegamenti MCP (`/integrazioni/mcp`)
+
+| Server | Come | Budget |
+|---|---|---|
+| **Jarvis** | `mcp-remote` su `/api/mcp` + token | prenotato prima di spendere |
+| **Higgsfield** | MCP ospitato: `https://mcp.higgsfield.ai/mcp`, login con l'account, nessuna chiave | fuori dal tetto |
+| **ElevenLabs** | ufficiale: `uvx elevenlabs-mcp` + `ELEVENLABS_API_KEY` | abbonamento flat |
+| **KIE** | nessun MCP ufficiale; comunità (`@felores/kie-ai-mcp-server`) | fuori dal tetto |
+
+Higgsfield è raggiungibile anche *dentro* Jarvis via REST
+(`POST /{model_id}`, `GET /requests/{id}/status`, header
+`Authorization: Key <key>:<secret>`): in quel caso la spesa passa dal budget
+come tutto il resto.
+
 ## 7. Regole ferme
 
 - Nessun job parte senza prenotazione di budget andata a buon fine.

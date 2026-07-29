@@ -567,11 +567,36 @@ Le chiavi hanno scope: `read` oppure `read+write`. Con la sola lettura i tool di
 
 Il prefisso `/api/mcp` è escluso dal Basic Auth: ha la propria autenticazione, e Claude Desktop non sa mandare la password del browser.
 
+### Gli altri MCP — chi paga cosa
+
+Claude Desktop può collegarsi a più server insieme, e la differenza non è tecnica ma di soldi:
+
+- **Jarvis** (`/api/mcp`): la spesa viene **prenotata** sul tetto giornaliero prima di partire, il risultato entra in libreria con prompt e modello. È la strada per il lavoro che finisce in un'ad.
+- **Higgsfield** (`https://mcp.higgsfield.ai/mcp`): MCP ospitato, autenticazione con l'account Higgsfield, nessuna chiave. Consuma crediti Higgsfield **fuori** da `ai_budget` e il risultato resta nella chat.
+- **ElevenLabs** (`uvx elevenlabs-mcp`, ufficiale): voci, cloni, trascrizione. Abbonamento flat.
+- **KIE**: non ha un MCP ufficiale. Jarvis usa la sua API REST direttamente; i pacchetti di comunità (`@felores/kie-ai-mcp-server`) sono un collegamento diretto che **non passa dal tetto**.
+
+La pagina che raccoglie tutto, con le configurazioni pronte, è `/integrazioni/mcp`.
+
+### Modelli e app — il catalogo
+
+Quale motore genera cosa sta in `ai_models`, non nel codice: gli ID cambiano nei market dei provider e ogni modello vuole l'input a modo suo.
+
+La catena di scelta è: **modello chiesto** (da te o da Claude via `modello:`) → **modello del progetto** → **predefinito del catalogo** → altrimenti la generazione **non parte** e lo dice.
+
+Ogni riga del catalogo dichiara come si chiama il campo dei riferimenti (`image_input`, `image_urls`, oppure niente), quanti ne accetta, come vuole la durata e quali campi fissi aggiungere. `lib/studio/models.ts` costruisce l'input da lì.
+
+Regola ferma: **se il modello scelto non accetta immagini di riferimento e c'è un avatar, la generazione viene rifiutata**. Un modello senza riferimenti non tiene il volto, e il danno si scopre solo dopo aver pagato tutte le clip. `google/nano-banana` è in catalogo proprio per questo: marcato come "senza riferimenti".
+
+La stima prenotata sul budget è quella del modello scelto: un motore caro si dichiara caro prima di partire.
+
 ### Strumenti
 
-Lettura: `stato_business`, `soglie_cpa`, `ads_verdetti`, `trackem_dati`, `bibbia_leggi`, `budget_ai`, `studio_avatar_lista`, `studio_voci_lista`, `studio_stato`.
+Lettura: `stato_business`, `soglie_cpa`, `ads_verdetti`, `trackem_dati`, `bibbia_leggi`, `budget_ai`, `studio_avatar_lista`, `studio_voci_lista`, `studio_stato`, `studio_modelli`.
 
-Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte), `task_crea`, `studio_avatar_crea`, `studio_progetto_crea`, `studio_storyboard_scrivi`, `studio_genera_immagine`, `studio_genera_video`, `studio_genera_voce` (ElevenLabs, abbonamento flat: non tocca il budget AI).
+Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte), `task_crea`, `studio_avatar_crea`, `studio_progetto_crea`, `studio_storyboard_scrivi`, `studio_genera_immagine`, `studio_genera_video`, `studio_modello_imposta`, `studio_genera_voce` (ElevenLabs, abbonamento flat: non tocca il budget AI).
+
+I due tool di generazione accettano `modello`: il `model_id` esatto restituito da `studio_modelli`. Vuoto significa modello del progetto, poi predefinito.
 
 ### Studio — la fabbrica creativa
 

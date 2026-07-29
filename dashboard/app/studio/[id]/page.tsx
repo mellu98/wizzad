@@ -6,6 +6,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig } from "@/lib/studio/providers";
 import { elevenConfig } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
+import { listaModelli, risolviModello } from "@/lib/studio/models";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
@@ -14,6 +15,7 @@ type Progetto = {
   id: number; name: string; angle: string | null; brief: string | null;
   aspect_ratio: string; avatar_id: number | null; voice_id: string | null; status: string;
   style: string | null; reference_video_url: string | null; reference_transcript: string | null;
+  image_model_id: number | null; video_model_id: number | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -22,7 +24,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   if (!pid) notFound();
 
   const supabase = getServerSupabase();
-  const [pRes, sRes, aRes, bRes, avRes, cfg, eleven] = await Promise.all([
+  const [pRes, sRes, aRes, bRes, avRes, cfg, eleven, mRes] = await Promise.all([
     supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
     supabase.from("studio_assets")
@@ -32,7 +34,9 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
     kieConfig(),
     elevenConfig(),
+    listaModelli(),
   ]);
+  const modelli = mRes;
   const progetto = pRes.data as Progetto | null;
   if (!progetto) notFound();
 
@@ -50,9 +54,26 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   const sceneRows = (sRes.data as { prompt: string | null }[] | null) ?? [];
   const conRegia = sceneRows.filter((x) => (x.prompt ?? "").trim()).length;
 
+  // Il motore che verrà usato davvero da questa ad: la stima sui bottoni deve
+  // essere la sua, non una media.
+  const [mImg, mVid] = await Promise.all([
+    risolviModello({ kind: "image", progettoId: pid }),
+    risolviModello({ kind: "video", progettoId: pid }),
+  ]);
+  const motoreImg = mImg.ok ? mImg.modello : null;
+  const motoreVid = mVid.ok ? mVid.modello : null;
+
   // Cosa manca per partire, calcolato sui fatti: ogni voce porta dove si sistema.
   const checklist = [
     { label: "KIE collegato", ok: !!cfg, href: "/integrazioni/kie", nota: cfg ? "" : "Serve la API key per generare immagini e clip" },
+    {
+      label: motoreImg ? `Motore immagini: ${motoreImg.label}` : "Motore immagini",
+      ok: !!motoreImg?.ref_field,
+      href: "/integrazioni/modelli",
+      nota: motoreImg?.ref_field
+        ? "Accetta le foto dell'avatar: il volto resta lo stesso"
+        : "Questo modello NON accetta riferimenti: con un avatar la generazione viene rifiutata",
+    },
     { label: "Budget AI", ok: Number(budget?.daily_cap ?? 0) > 0, href: "/studio", nota: "Tetto a zero = generazioni ferme" },
     {
       label: stile.serveAvatar ? "Avatar con foto" : "Avatar (facoltativo per questo stile)",
@@ -90,8 +111,8 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           scene={(sRes.data as never[]) ?? []}
           assets={(aRes.data as never[]) ?? []}
           budget={(bRes.data as never) ?? null}
-          stimaImmagine={cfg?.stimaImage ?? 0.05}
-          stimaVideo={cfg?.stimaVideo ?? 0.5}
+          stimaImmagine={motoreImg?.stima ?? cfg?.stimaImage ?? 0.05}
+          stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
           videoRiferimento={progetto.reference_video_url}
           transcript={progetto.reference_transcript}
           stileNome={`${stile.icon} ${stile.nome}`}
@@ -99,6 +120,9 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           checklist={checklist}
           avatars={((avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [])
             .map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0 }))}
+          modelli={modelli}
+          imageModelId={progetto.image_model_id}
+          videoModelId={progetto.video_model_id}
         />
       </main>
     </div>

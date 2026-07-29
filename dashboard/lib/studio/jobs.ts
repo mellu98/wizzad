@@ -1,7 +1,8 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { consolida, prenota, rilascia } from "./budget";
-import { generaImmagine, generaVideo, kieStato, stimaCosto } from "./providers";
+import { generaImmagine, generaVideo, statoTask, stimaCosto, type Generazione } from "./providers";
+import { risolviModello } from "./models";
 
 // La coda. Ogni generazione è un job: si prenota il budget, si crea il task
 // dal provider, e l'attesa avviene fuori dalla richiesta HTTP.
@@ -30,20 +31,26 @@ export type JobRow = {
 };
 
 export type AvvioJob =
-  | { ok: true; job_id: number; external_id: string; stima: number; residuo: number }
+  | { ok: true; job_id: number; external_id: string; stima: number; residuo: number; modello: string; provider: string }
   | { ok: false; error: string };
 
 async function avvia(
   kind: "image" | "video",
   input: Record<string, unknown>,
-  ctx: { projectId?: number | null; sceneId?: number | null; avatarId?: number | null },
-  lancia: () => Promise<{ ok: true; externalId: string; model: string } | { ok: false; error: string }>
+  ctx: { projectId?: number | null; sceneId?: number | null; avatarId?: number | null; modello?: string | number | null },
+  lancia: () => Promise<Generazione>
 ): Promise<AvvioJob> {
   const supabase = getServerSupabase();
-  const stima = await stimaCosto(kind);
+
+  // Il modello si risolve PRIMA di toccare il budget: la stima da prenotare è
+  // la sua, e un modello caro deve dichiararsi caro prima di partire.
+  const scelta = await risolviModello({ kind, richiesto: ctx.modello, progettoId: ctx.projectId });
+  if (!scelta.ok) return { ok: false, error: scelta.error };
+  const m = scelta.modello;
+  const stima = await stimaCosto(kind, m.id, ctx.projectId);
 
   // 1) Prima i soldi. Se non c'è capienza il provider non viene nemmeno chiamato.
-  const p = await prenota(stima, { provider: "kie", kind, note: `studio ${kind}` });
+  const p = await prenota(stima, { provider: m.provider, kind, note: `studio ${kind} ${m.model_id}` });
   if (!p.ok) return { ok: false, error: p.error };
 
   // 2) Poi il provider.
@@ -58,7 +65,8 @@ async function avvia(
     project_id: ctx.projectId ?? null,
     scene_id: ctx.sceneId ?? null,
     avatar_id: ctx.avatarId ?? null,
-    provider: "kie",
+    provider: m.provider,
+    model_ref: m.id,
     kind,
     model: task.model,
     input,
@@ -76,7 +84,10 @@ async function avvia(
 
   await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
 
-  return { ok: true, job_id: (data as { id: number }).id, external_id: task.externalId, stima, residuo: p.residuoDopo };
+  return {
+    ok: true, job_id: (data as { id: number }).id, external_id: task.externalId,
+    stima, residuo: p.residuoDopo, modello: m.label, provider: m.provider,
+  };
 }
 
 export async function avviaImmagine(opts: {
@@ -88,6 +99,8 @@ export async function avviaImmagine(opts: {
   /** da quale asset nasce, e con che operazione: serve a tornare indietro */
   parentId?: number | null;
   op?: string | null;
+  /** id numerico del catalogo o model_id testuale; vuoto = progetto → predefinito */
+  modello?: string | number | null;
 }): Promise<AvvioJob> {
   return avvia(
     "image",
@@ -96,8 +109,11 @@ export async function avviaImmagine(opts: {
       slot: opts.slot ?? "start", ancora: opts.ancora === true, style: opts.stile ?? null,
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
-    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId },
-    () => generaImmagine({ prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti })
+    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello },
+    () => generaImmagine({
+      prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti,
+      modello: opts.modello, progettoId: opts.projectId,
+    })
   );
 }
 
@@ -105,6 +121,7 @@ export async function avviaVideo(opts: {
   prompt: string; immagineIniziale?: string; aspectRatio?: string; durata?: number;
   projectId?: number | null; sceneId?: number | null; avatarId?: number | null; stile?: string | null;
   parentId?: number | null; op?: string | null;
+  modello?: string | number | null;
 }): Promise<AvvioJob> {
   return avvia(
     "video",
@@ -113,10 +130,11 @@ export async function avviaVideo(opts: {
       aspect_ratio: opts.aspectRatio, durata: opts.durata, style: opts.stile ?? null,
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
-    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId },
+    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello },
     () => generaVideo({
       prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
       aspectRatio: opts.aspectRatio, durata: opts.durata,
+      modello: opts.modello, progettoId: opts.projectId,
     })
   );
 }
@@ -129,7 +147,7 @@ export async function avviaVideo(opts: {
 export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: number; completati: number; falliti: number }> {
   const supabase = getServerSupabase();
   const { data } = await supabase.from("studio_jobs")
-    .select("id, external_id, kind, scene_id, project_id, avatar_id, spend_id, input, status")
+    .select("id, external_id, kind, scene_id, project_id, avatar_id, spend_id, input, status, provider")
     .eq("brand", BRAND).in("status", ["queued", "running"])
     .not("external_id", "is", null)
     .order("created_at", { ascending: true }).limit(limite);
@@ -138,7 +156,8 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
   let completati = 0, falliti = 0, aggiornati = 0;
 
   for (const job of jobs) {
-    const st = await kieStato(job.external_id as string);
+    // Ogni job sa da quale app viene: si interroga quella, non "il provider".
+    const st = await statoTask(job.provider ?? "kie", job.external_id as string);
     aggiornati += 1;
 
     if (st.stato === "in_corso") {

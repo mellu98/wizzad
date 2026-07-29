@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
 import StudioFinale from "@/components/StudioFinale";
+import StudioModelli from "@/components/StudioModelli";
 import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
@@ -25,18 +26,24 @@ type Voce = { voice_id: string; name: string; category: string | null };
 type Budget = { daily_cap: number; residuo: number; speso: number } | null;
 type Check = { label: string; ok: boolean; href?: string; nota?: string };
 type Avatar = { id: number; name: string; conFoto: boolean };
+type ModelloLite = {
+  id: number; kind: string; provider: string; model_id: string; label: string;
+  ref_field: string | null; stima: number; enabled: boolean; is_default: boolean;
+};
 
 const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
+  modelli, imageModelId, videoModelId,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number;
   videoRiferimento: string | null; transcript: string | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
+  modelli: ModelloLite[]; imageModelId: number | null; videoModelId: number | null;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(null);
@@ -240,6 +247,11 @@ export default function StudioBoard({
         ))}
         {budget && <span className="sb-check-item bud">Budget oggi {eur(Number(budget.residuo))} / {eur(Number(budget.daily_cap))}</span>}
       </div>
+
+      <StudioModelli
+        progettoId={progettoId} modelli={modelli}
+        immagine={imageModelId} video={videoModelId}
+      />
       {msg && <div className="sb-msg">{msg}</div>}
       {tuttoLog && <pre className="sb-log">{tuttoLog}</pre>}
 

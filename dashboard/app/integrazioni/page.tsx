@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import IntegrationCard from "@/components/IntegrationCard";
 import ShopifyCard from "@/components/ShopifyCard";
@@ -197,6 +198,13 @@ export default async function Integrazioni({
             Ogni fonte dati con il suo stato, le metriche di monitoraggio e le
             chiavi. Le chiavi sono salvate cifrate lato database e mostrate solo
             mascherate: puoi sovrascriverle e testare la connessione dal vivo.
+          </p>
+          <p className="sim-note" style={{ maxWidth: 720, marginTop: 6 }}>
+            Per la parte creativa ci sono due pagine dedicate:{" "}
+            <Link className="day-link" href="/integrazioni/modelli">Modelli e app</Link> (con quale
+            motore genera lo Studio) e{" "}
+            <Link className="day-link" href="/integrazioni/mcp">Collegamenti MCP</Link> (come entra
+            il tuo Claude: Jarvis, Higgsfield, ElevenLabs, KIE).
           </p>
         </div>
 

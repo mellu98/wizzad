@@ -1,0 +1,129 @@
+import "server-only";
+import { getServerSupabase } from "@/lib/supabase";
+
+// Quale modello, di quale app, per questo lavoro.
+//
+// La catena è: modello chiesto esplicitamente → modello del progetto →
+// predefinito del catalogo → (se il catalogo è vuoto) la vecchia configurazione
+// del connettore KIE. Nessun anello silenzioso: se un modello chiesto non
+// esiste, si fallisce dicendolo, invece di generare con qualcos'altro.
+
+const BRAND = "onyx";
+
+export type Modello = {
+  id: number;
+  provider: "kie" | "higgsfield";
+  kind: "image" | "video";
+  model_id: string;
+  label: string;
+  note: string | null;
+  ref_field: string | null;
+  ref_max: number;
+  duration_field: string | null;
+  duration_as_text: boolean;
+  extra: Record<string, unknown>;
+  stima: number;
+  enabled: boolean;
+  is_default: boolean;
+  sort: number;
+};
+
+export async function listaModelli(kind?: "image" | "video"): Promise<Modello[]> {
+  const supabase = getServerSupabase();
+  let q = supabase.from("ai_models").select("*").eq("brand", BRAND).order("kind").order("sort");
+  if (kind) q = q.eq("kind", kind);
+  const { data } = await q;
+  return ((data as Modello[]) ?? []).map((m) => ({ ...m, stima: Number(m.stima) }));
+}
+
+export async function modelloPerId(id: number): Promise<Modello | null> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("ai_models").select("*").eq("id", id).eq("brand", BRAND).maybeSingle();
+  if (!data) return null;
+  const m = data as Modello;
+  return { ...m, stima: Number(m.stima) };
+}
+
+/**
+ * Il modello da usare, risolto per davvero.
+ * `richiesto` accetta l'id numerico del catalogo oppure il model_id testuale
+ * (è quello che passa Claude via MCP: scrive "kling-3.0/video", non un numero).
+ */
+export async function risolviModello(opts: {
+  kind: "image" | "video";
+  richiesto?: string | number | null;
+  progettoId?: number | null;
+}): Promise<{ ok: true; modello: Modello } | { ok: false; error: string }> {
+  const supabase = getServerSupabase();
+
+  if (opts.richiesto != null && String(opts.richiesto).trim() !== "") {
+    const chiave = String(opts.richiesto).trim();
+    const numerico = Number(chiave);
+    const { data } = Number.isFinite(numerico) && String(numerico) === chiave
+      ? await supabase.from("ai_models").select("*").eq("id", numerico).eq("brand", BRAND).maybeSingle()
+      : await supabase.from("ai_models").select("*").eq("model_id", chiave).eq("kind", opts.kind).eq("brand", BRAND).maybeSingle();
+    const m = data as Modello | null;
+    if (!m) {
+      const disponibili = (await listaModelli(opts.kind)).filter((x) => x.enabled).map((x) => x.model_id).join(", ");
+      return { ok: false, error: `Modello "${chiave}" non è nel catalogo. Disponibili per ${opts.kind}: ${disponibili || "nessuno"}` };
+    }
+    if (m.kind !== opts.kind) return { ok: false, error: `"${m.model_id}" è un modello ${m.kind}, non ${opts.kind}` };
+    if (!m.enabled) return { ok: false, error: `"${m.model_id}" è disattivato nel catalogo` };
+    return { ok: true, modello: { ...m, stima: Number(m.stima) } };
+  }
+
+  // Scelta del progetto.
+  if (opts.progettoId) {
+    const { data } = await supabase.from("studio_projects")
+      .select("image_model_id, video_model_id").eq("id", opts.progettoId).eq("brand", BRAND).maybeSingle();
+    const p = data as { image_model_id: number | null; video_model_id: number | null } | null;
+    const scelto = opts.kind === "image" ? p?.image_model_id : p?.video_model_id;
+    if (scelto) {
+      const m = await modelloPerId(scelto);
+      if (m?.enabled) return { ok: true, modello: m };
+    }
+  }
+
+  // Predefinito del catalogo.
+  const { data: def } = await supabase.from("ai_models").select("*")
+    .eq("brand", BRAND).eq("kind", opts.kind).eq("is_default", true).eq("enabled", true).maybeSingle();
+  if (def) return { ok: true, modello: { ...(def as Modello), stima: Number((def as Modello).stima) } };
+
+  // Primo abilitato, come rete di sicurezza.
+  const primi = (await listaModelli(opts.kind)).filter((m) => m.enabled);
+  if (primi.length) return { ok: true, modello: primi[0] };
+
+  return { ok: false, error: `Nessun modello ${opts.kind} abilitato: aprilo in Integrazioni → Modelli` };
+}
+
+/**
+ * Costruisce l'input della richiesta secondo la mappatura del modello.
+ *
+ * È il punto in cui si evita l'errore silenzioso più caro di tutti: se un
+ * modello non accetta riferimenti e noi ne passiamo, i riferimenti vengono
+ * ignorati e l'avatar cambia faccia senza che nessuno se ne accorga. Qui la
+ * cosa viene dichiarata a chi chiama.
+ */
+export function costruisciInput(m: Modello, opts: {
+  prompt: string;
+  aspectRatio?: string;
+  riferimenti?: string[];
+  durata?: number;
+}): { input: Record<string, unknown>; riferimentiUsati: number; riferimentiIgnorati: number } {
+  const input: Record<string, unknown> = { ...m.extra, prompt: opts.prompt };
+  if (opts.aspectRatio) input.aspect_ratio = opts.aspectRatio;
+
+  const rif = (opts.riferimenti ?? []).filter(Boolean);
+  let usati = 0;
+  if (m.ref_field && m.ref_max > 0 && rif.length) {
+    const tagliati = rif.slice(0, m.ref_max);
+    input[m.ref_field] = tagliati;
+    usati = tagliati.length;
+  }
+
+  if (opts.durata && m.duration_field) {
+    input[m.duration_field] = m.duration_as_text ? String(Math.round(opts.durata)) : Math.round(opts.durata);
+  }
+
+  return { input, riferimentiUsati: usati, riferimentiIgnorati: rif.length - usati };
+}

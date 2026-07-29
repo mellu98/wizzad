@@ -1,5 +1,6 @@
 import "server-only";
 import { resolveCreds } from "@/lib/integrations";
+import { costruisciInput, risolviModello, type Modello } from "./models";
 
 // Le mani dello Studio: KIE e Higgsfield.
 //
@@ -119,26 +120,126 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
   }
 }
 
+// ─────────────────────────────────────────────────────────────
+// Higgsfield — REST diretta: POST /{model_id}, GET /requests/{id}/status.
+// L'autenticazione è `Key <api_key>:<api_secret>` in Authorization.
+// ─────────────────────────────────────────────────────────────
+
+async function hfCreateTask(model: string, input: Record<string, unknown>): Promise<CreaTask> {
+  const cfg = await higgsfieldConfig();
+  if (!cfg) return { ok: false, error: "Higgsfield non configurato: mancano API key e secret in Integrazioni → Higgsfield" };
+  try {
+    const res = await fetch(`${cfg.base}/${model}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Key ${cfg.key}:${cfg.secret}` },
+      body: JSON.stringify(input),
+    });
+    const json = await res.json().catch(() => ({})) as Record<string, unknown>;
+    if (!res.ok) return { ok: false, error: String(json.error ?? json.detail ?? `Higgsfield HTTP ${res.status}`) };
+    // Il campo dell'id non è documentato in modo stabile: si accettano le
+    // forme note e, se non c'è, si dice quali chiavi sono tornate invece di
+    // fingere che il task sia partito.
+    const id = json.request_id ?? json.id ?? (json.data as Record<string, unknown> | undefined)?.id;
+    if (!id) return { ok: false, error: `Higgsfield: risposta senza id (chiavi: ${Object.keys(json).join(", ") || "nessuna"})` };
+    return { ok: true, externalId: String(id), model };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export async function hfStato(requestId: string): Promise<StatoTask> {
+  const cfg = await higgsfieldConfig();
+  if (!cfg) return { ok: false, stato: "fallito", error: "Higgsfield non configurato" };
+  try {
+    const res = await fetch(`${cfg.base}/requests/${encodeURIComponent(requestId)}/status`, {
+      headers: { authorization: `Key ${cfg.key}:${cfg.secret}` },
+    });
+    const json = await res.json().catch(() => ({})) as Record<string, unknown>;
+    if (!res.ok) return { ok: false, stato: "fallito", error: String(json.error ?? `Higgsfield HTTP ${res.status}`) };
+
+    const stato = String(json.status ?? json.state ?? "").toLowerCase();
+    if (stato === "failed" || stato === "nsfw") {
+      return { ok: false, stato: "fallito", error: String(json.error ?? json.reason ?? stato) };
+    }
+    if (stato !== "completed" && stato !== "success" && stato !== "succeeded") {
+      return { ok: true, stato: "in_corso", progresso: Number(json.progress ?? 0) };
+    }
+    const urls = estraiUrl(json);
+    if (urls.length === 0) {
+      return { ok: false, stato: "fallito", error: `Higgsfield: completato ma senza URL riconoscibili (chiavi: ${Object.keys(json).join(", ")})` };
+    }
+    return { ok: true, stato: "completato", urls, costo: null };
+  } catch (e) {
+    return { ok: false, stato: "fallito", error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Pesca gli URL del risultato dalle forme note della risposta Higgsfield. */
+function estraiUrl(json: Record<string, unknown>): string[] {
+  const out: string[] = [];
+  const spingi = (v: unknown) => {
+    if (typeof v === "string" && v.startsWith("http")) out.push(v);
+    else if (v && typeof v === "object") {
+      const u = (v as Record<string, unknown>).url;
+      if (typeof u === "string" && u.startsWith("http")) out.push(u);
+    }
+  };
+  for (const chiave of ["images", "results", "outputs", "videos", "assets"]) {
+    const v = json[chiave];
+    if (Array.isArray(v)) v.forEach(spingi);
+  }
+  for (const chiave of ["video", "image", "output", "result"]) spingi(json[chiave]);
+  const dati = json.data as Record<string, unknown> | undefined;
+  if (dati && out.length === 0) return estraiUrl(dati);
+  return [...new Set(out)];
+}
+
+// ─────────────────────────────────────────────────────────────
+// L'interfaccia unica: si sceglie il modello, e il modello decide
+// come si chiamano i suoi campi e a quale app va la richiesta.
+// ─────────────────────────────────────────────────────────────
+
+export type Generazione = CreaTask & { modelloId?: number; riferimentiIgnorati?: number };
+
+async function generaCon(m: Modello, opts: {
+  prompt: string; aspectRatio?: string; riferimenti?: string[]; durata?: number; callbackUrl?: string;
+}): Promise<Generazione> {
+  const { input, riferimentiIgnorati } = costruisciInput(m, opts);
+  const r = m.provider === "higgsfield"
+    ? await hfCreateTask(m.model_id, input)
+    : await kieCreateTask(m.model_id, input, opts.callbackUrl);
+  return r.ok
+    ? { ...r, modelloId: m.id, riferimentiIgnorati }
+    : r;
+}
+
 /**
  * Immagine. Se arrivano `riferimenti` (le immagini bloccate dell'avatar) la
  * generazione parte da quelle: è il passaggio che tiene lo stesso personaggio
  * in tutte le scene, e non si può ottenere descrivendolo nel prompt.
+ *
+ * Se il modello scelto NON accetta riferimenti, la generazione viene rifiutata
+ * invece di partire senza: un volto diverso a ogni scena è un danno silenzioso,
+ * e lo si scopre solo dopo aver pagato tutte le clip.
  */
 export async function generaImmagine(opts: {
   prompt: string;
   aspectRatio?: string;
   riferimenti?: string[];
   callbackUrl?: string;
-}): Promise<CreaTask> {
-  const cfg = await kieConfig();
-  if (!cfg) return { ok: false, error: "KIE non configurato" };
-  const input: KieInput = {
-    prompt: opts.prompt,
-    output_format: "png",
-    aspect_ratio: opts.aspectRatio ?? "9:16",
-  };
-  if (opts.riferimenti?.length) input.image_urls = opts.riferimenti.slice(0, 5);
-  return kieCreateTask(cfg.modelImage, input, opts.callbackUrl);
+  modello?: string | number | null;
+  progettoId?: number | null;
+}): Promise<Generazione> {
+  const r = await risolviModello({ kind: "image", richiesto: opts.modello, progettoId: opts.progettoId });
+  if (!r.ok) return { ok: false, error: r.error };
+  const m = r.modello;
+  if ((opts.riferimenti?.length ?? 0) > 0 && !m.ref_field) {
+    return {
+      ok: false,
+      error: `"${m.label}" non accetta immagini di riferimento: il volto dell'avatar non verrebbe rispettato. Scegli un modello con riferimenti (Integrazioni → Modelli) o genera senza avatar.`,
+    };
+  }
+  return generaCon(m, opts);
 }
 
 /** Video. Con `immagineIniziale` è image-to-video: la scena parte dal frame. */
@@ -148,19 +249,36 @@ export async function generaVideo(opts: {
   aspectRatio?: string;
   durata?: number;
   callbackUrl?: string;
-}): Promise<CreaTask> {
-  const cfg = await kieConfig();
-  if (!cfg) return { ok: false, error: "KIE non configurato" };
-  const input: KieInput = {
+  modello?: string | number | null;
+  progettoId?: number | null;
+}): Promise<Generazione> {
+  const r = await risolviModello({ kind: "video", richiesto: opts.modello, progettoId: opts.progettoId });
+  if (!r.ok) return { ok: false, error: r.error };
+  const m = r.modello;
+  if (opts.immagineIniziale && !m.ref_field) {
+    return { ok: false, error: `"${m.label}" non accetta un frame iniziale: è il passaggio che tiene la coerenza. Scegli un modello image-to-video.` };
+  }
+  return generaCon(m, {
     prompt: opts.prompt,
-    aspect_ratio: opts.aspectRatio ?? "9:16",
-  };
-  if (opts.immagineIniziale) input.image_urls = [opts.immagineIniziale];
-  if (opts.durata) input.duration = opts.durata;
-  return kieCreateTask(cfg.modelVideo, input, opts.callbackUrl);
+    aspectRatio: opts.aspectRatio,
+    riferimenti: opts.immagineIniziale ? [opts.immagineIniziale] : [],
+    durata: opts.durata,
+    callbackUrl: opts.callbackUrl,
+  });
 }
 
-export async function stimaCosto(kind: "image" | "video"): Promise<number> {
+/** Stato di un task, instradato al provider che l'ha creato. */
+export async function statoTask(provider: string, externalId: string): Promise<StatoTask> {
+  return provider === "higgsfield" ? hfStato(externalId) : kieStato(externalId);
+}
+
+/**
+ * Stima del costo: quella del modello scelto. Il budget si prenota su questa,
+ * quindi un modello caro deve dichiararsi caro PRIMA di partire.
+ */
+export async function stimaCosto(kind: "image" | "video", modello?: string | number | null, progettoId?: number | null): Promise<number> {
+  const r = await risolviModello({ kind, richiesto: modello, progettoId });
+  if (r.ok && r.modello.stima > 0) return r.modello.stima;
   const cfg = await kieConfig();
   if (!cfg) return kind === "image" ? STIMA_DEFAULT.image : STIMA_DEFAULT.video;
   return kind === "image" ? cfg.stimaImage : cfg.stimaVideo;
@@ -170,7 +288,7 @@ export async function stimaCosto(kind: "image" | "video"): Promise<number> {
 export async function statoProvider(): Promise<{ kie: boolean; higgsfield: boolean; dettaglio: string }> {
   const [k, h] = await Promise.all([kieConfig(), higgsfieldConfig()]);
   const parti: string[] = [];
-  parti.push(k ? `KIE attivo (immagini ${k.modelImage}, video ${k.modelVideo})` : "KIE non configurato");
+  parti.push(k ? "KIE attivo" : "KIE non configurato");
   parti.push(h ? "Higgsfield attivo" : "Higgsfield non configurato");
   return { kie: !!k, higgsfield: !!h, dettaglio: parti.join(" · ") };
 }

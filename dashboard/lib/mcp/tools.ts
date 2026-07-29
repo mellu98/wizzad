@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { statoProvider } from "@/lib/studio/providers";
+import { listaModelli } from "@/lib/studio/models";
 import { listaVoci, sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { STILI_AD, STILE_DEFAULT, stileById } from "@/lib/studio/styles";
 import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
@@ -129,12 +130,27 @@ export const MCP_TOOLS: McpTool[] = [
     scrittura: true,
   },
   {
+    name: "studio_modelli",
+    description: "Il catalogo dei motori generativi: quali app (KIE, Higgsfield) e quali modelli può usare lo Studio, con costo stimato, se accettano immagini di riferimento e qual è il predefinito. Chiamalo prima di generare se vuoi scegliere il motore invece di usare il predefinito.",
+    inputSchema: obj({ tipo: { type: "string", enum: ["image", "video"], description: "Filtra per tipo" } }),
+  },
+  {
+    name: "studio_modello_imposta",
+    description: "Imposta quale modello usare: come predefinito globale, oppure solo per un progetto. Usa il model_id esatto restituito da studio_modelli.",
+    inputSchema: obj({
+      modello: str("model_id del catalogo, es. nano-banana-2 o kling-3.0/video"),
+      progetto_id: numero("Se presente, la scelta vale solo per questo progetto; altrimenti diventa il predefinito globale"),
+    }, ["modello"]),
+    scrittura: true,
+  },
+  {
     name: "studio_genera_immagine",
-    description: "Genera l'immagine di una scena con KIE, allegando automaticamente i riferimenti dell'avatar del progetto. Prenota il budget prima di partire: se non c'è capienza non parte e te lo dice.",
+    description: "Genera l'immagine di una scena, allegando automaticamente i riferimenti dell'avatar del progetto. Prenota il budget prima di partire: se non c'è capienza non parte e te lo dice. Se il modello scelto non accetta riferimenti la generazione viene rifiutata, perché il volto dell'avatar non sarebbe rispettato.",
     inputSchema: obj({
       scena_id: numero("Id della scena"),
       prompt: str("Sovrascrive il prompt della scena, se serve"),
       slot: { type: "string", enum: ["start", "end"], description: "Frame iniziale (default) o finale" },
+      modello: str("model_id da usare (vedi studio_modelli); vuoto = modello del progetto o predefinito"),
     }, ["scena_id"]),
     scrittura: true,
   },
@@ -144,6 +160,7 @@ export const MCP_TOOLS: McpTool[] = [
     inputSchema: obj({
       scena_id: numero("Id della scena"),
       prompt: str("Sovrascrive la regia della scena, se serve"),
+      modello: str("model_id da usare (vedi studio_modelli); vuoto = modello del progetto o predefinito"),
     }, ["scena_id"]),
     scrittura: true,
   },
@@ -513,10 +530,11 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
         riferimenti, projectId: Number(sc.project_id), sceneId: sid,
         slot: args.slot === "end" ? "end" : "start",
+        modello: (args.modello as string) ?? null,
       });
       if (!r.ok) return `Non parte: ${r.error}`;
       return [
-        `Generazione avviata — job ${r.job_id} (task ${r.external_id}).`,
+        `Generazione avviata con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}).`,
         `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
         riferimenti.length ? `Allegati ${riferimenti.length} riferimenti dell'avatar: il volto resterà lo stesso.` : `Nessun riferimento avatar: la coerenza NON è garantita.`,
         `Controlla fra un minuto con studio_stato.`,
@@ -547,14 +565,64 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
         durata: Number(sc.duration_s) || 8,
         projectId: Number(sc.project_id), sceneId: sid,
+        modello: (args.modello as string) ?? null,
       });
       if (!r.ok) return `Non parte: ${r.error}`;
       await sb.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
       return [
-        `Clip in generazione — job ${r.job_id} (task ${r.external_id}).`,
+        `Clip in generazione con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}).`,
         `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
         `I video richiedono qualche minuto. Controlla con studio_stato.`,
       ].join("\n");
+    }
+
+    case "studio_modelli": {
+      const tipo = args.tipo === "image" || args.tipo === "video" ? args.tipo : undefined;
+      const modelli = await listaModelli(tipo);
+      if (modelli.length === 0) return "Catalogo vuoto: nessun modello configurato in Integrazioni → Modelli.";
+      return [
+        "MOTORI DISPONIBILI",
+        "(model_id — app — costo stimato — riferimenti — stato)",
+        ...modelli.map((m) => [
+          m.model_id,
+          m.provider,
+          eur(m.stima),
+          m.ref_field ? `riferimenti ok, max ${m.ref_max} (${m.ref_field})` : "NESSUN riferimento: non tiene il volto dell'avatar",
+          m.kind,
+          m.is_default ? "PREDEFINITO" : "",
+          m.enabled ? "" : "disattivato",
+        ].filter(Boolean).join(" · ")),
+        "",
+        "Passa il model_id nel campo `modello` di studio_genera_immagine / studio_genera_video,",
+        "oppure fissalo con studio_modello_imposta.",
+      ].join("\n");
+    }
+
+    case "studio_modello_imposta": {
+      const chiave = String(args.modello ?? "").trim();
+      if (!chiave) return "Errore: `modello` obbligatorio (usa il model_id di studio_modelli).";
+      const { data } = await sb.from("ai_models").select("id, kind, label, model_id, enabled").eq("model_id", chiave).eq("brand", BRAND).maybeSingle();
+      const m = data as { id: number; kind: string; label: string; model_id: string; enabled: boolean } | null;
+      if (!m) return `Modello "${chiave}" non è nel catalogo. Chiama studio_modelli per l'elenco esatto.`;
+      if (!m.enabled) return `"${m.model_id}" è disattivato nel catalogo: attivalo in Integrazioni → Modelli.`;
+
+      const pid = Number(args.progetto_id) || null;
+      if (pid) {
+        const campo = m.kind === "image" ? "image_model_id" : "video_model_id";
+        const { error } = await sb.from("studio_projects").update({ [campo]: m.id, updated_at: new Date().toISOString() })
+          .eq("id", pid).eq("brand", BRAND);
+        if (error) return `Errore: ${error.message}`;
+        const back = await sb.from("studio_projects").select(campo).eq("id", pid).maybeSingle();
+        const scritto = (back.data as Record<string, unknown> | null)?.[campo];
+        return scritto === m.id
+          ? `Progetto ${pid}: le ${m.kind === "image" ? "immagini" : "clip"} useranno ${m.label} (${m.model_id}). Verificato in lettura.`
+          : `Scrittura non confermata dalla rilettura: controlla il progetto ${pid}.`;
+      }
+
+      await sb.from("ai_models").update({ is_default: false }).eq("brand", BRAND).eq("kind", m.kind).eq("is_default", true);
+      const { error } = await sb.from("ai_models").update({ is_default: true, updated_at: new Date().toISOString() }).eq("id", m.id);
+      if (error) return `Errore: ${error.message}`;
+      return `${m.label} (${m.model_id}) è ora il modello ${m.kind === "image" ? "immagini" : "video"} predefinito per tutti i progetti.`;
     }
 
     case "studio_voci_lista": {
