@@ -39,7 +39,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
-  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia,
+  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
@@ -47,7 +47,7 @@ export default function StudioBoard({
   videoRiferimento: string | null; transcript: string | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
   modelli: ModelloLite[]; imageModelId: number | null; videoModelId: number | null;
-  flow: string | null; angolo: string | null; angoliBibbia: string[];
+  flow: string | null; angolo: string | null; angoliBibbia: string[]; avatarId: number | null;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(null);
@@ -266,6 +266,7 @@ export default function StudioBoard({
       <StudioModelli
         progettoId={progettoId} modelli={modelli}
         immagine={imageModelId} video={videoModelId}
+        avatars={avatars} avatarId={avatarId}
       />
       {msg && <div className="sb-msg">{msg}</div>}
       {tuttoLog && <pre className="sb-log">{tuttoLog}</pre>}

@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   let body: {
     azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript";
     scena_id?: number; progetto_id?: number;
-    speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string;
+    speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; transcript?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -31,6 +31,7 @@ export async function POST(req: Request) {
     if (body.speech !== undefined) patch.speech = body.speech || null;
     if (body.prompt !== undefined) patch.prompt = body.prompt || null;
     if (body.beat !== undefined) patch.beat = body.beat || null;
+    if (body.section !== undefined) patch.section = body.section || null;
     if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;
     if (body.durata !== undefined) patch.duration_s = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     if (body.start_image_url !== undefined) patch.start_image_url = body.start_image_url || null;
@@ -67,8 +68,21 @@ export async function POST(req: Request) {
 
   if (body.azione === "elimina") {
     if (!body.scena_id) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
+    const src = await supabase.from("studio_scenes").select("project_id").eq("id", body.scena_id).eq("brand", BRAND).maybeSingle();
+    const pid = (src.data as { project_id: number } | null)?.project_id ?? null;
     const { error } = await supabase.from("studio_scenes").delete().eq("id", body.scena_id).eq("brand", BRAND);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+
+    // I numeri non devono restare bucati: finiscono nei nomi dei file che
+    // scarichi per il montaggio, e una scaletta 1,2,4,5 si monta male.
+    if (pid) {
+      const { data } = await supabase.from("studio_scenes").select("id, idx")
+        .eq("project_id", pid).eq("brand", BRAND).order("idx");
+      const righe = (data as { id: number; idx: number }[]) ?? [];
+      for (let i = 0; i < righe.length; i++) {
+        if (righe[i].idx !== i + 1) await supabase.from("studio_scenes").update({ idx: i + 1 }).eq("id", righe[i].id);
+      }
+    }
     return NextResponse.json({ ok: true });
   }
 

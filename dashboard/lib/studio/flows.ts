@@ -487,7 +487,26 @@ export const SEZIONI: Sezione[] = [
   },
 ];
 
-export const sezioneById = (id: string): Sezione | null => SEZIONI.find((s) => s.id === id) ?? null;
+export const sezioneById = (id: string | null | undefined): Sezione | null =>
+  SEZIONI.find((s) => s.id === id) ?? null;
+
+// I sette beat storici, da quando i flow non c'erano. Le ad gia' create non
+// devono restare di serie B: si mappano sulla sezione equivalente, cosi' anche
+// loro portano obiettivo, regola e concetto.
+const DA_BEAT: Record<string, string> = {
+  hook: "hook_curiosita",
+  problema: "problema",
+  agitazione: "pain_points",
+  dimostrazione: "dimostrazione",
+  prova: "testimonianze",
+  offerta: "sconto",
+  cta: "cta_urgenza",
+};
+
+/** La sezione di una scena: quella scelta, altrimenti dedotta dal vecchio beat. */
+export function sezioneDiScena(section: string | null | undefined, beat: string | null | undefined): Sezione | null {
+  return sezioneById(section) ?? sezioneById(DA_BEAT[String(beat ?? "").toLowerCase()] ?? "") ?? null;
+}
 
 // ── I flow ────────────────────────────────────────────────────────────────
 

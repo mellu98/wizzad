@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     id?: number; progetto_id?: number;
     provider?: string; kind?: string; enabled?: boolean; duration_as_text?: boolean;
     extra?: Record<string, unknown>;
-    image_model_id?: number | null; video_model_id?: number | null;
+    image_model_id?: number | null; video_model_id?: number | null; avatar_id?: number | null;
     [k: string]: unknown;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -37,6 +37,10 @@ export async function POST(req: Request) {
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.image_model_id !== undefined) patch.image_model_id = body.image_model_id || null;
     if (body.video_model_id !== undefined) patch.video_model_id = body.video_model_id || null;
+    // L'avatar del progetto: e' cio' che allega le foto del volto a ogni
+    // generazione. Senza, ogni scena esce con una persona diversa e non c'e'
+    // nessun errore che lo dica.
+    if (body.avatar_id !== undefined) patch.avatar_id = body.avatar_id || null;
     const { error } = await supabase.from("studio_projects").update(patch).eq("id", body.progetto_id).eq("brand", BRAND);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });

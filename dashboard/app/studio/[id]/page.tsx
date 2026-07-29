@@ -90,7 +90,15 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
       ok: stile.serveAvatar ? avatarPronto : true,
       href: "/studio", nota: "Le foto di riferimento tengono lo stesso volto in tutte le clip",
     },
-    { label: "Voce", ok: !!(progetto.voice_id || eleven?.voiceDefault), nota: "Scegli la voce dal selettore qui sopra" },
+    {
+      // Non è una condizione per partire: i modelli video generano l'audio da
+      // soli dalla battuta nel prompt. ElevenLabs serve se vuoi una voce tua.
+      label: "Voce ElevenLabs (facoltativa)",
+      ok: true,
+      nota: (progetto.voice_id || eleven?.voiceDefault)
+        ? "Voce impostata: puoi sostituire l'audio nativo della clip"
+        : "Non serve per partire: la clip parla già da sola. Serve solo per una voce tua o un clone.",
+    },
     { label: "Riferimento caricato", ok: !!progetto.reference_video_url, nota: "Facoltativo ma consigliato: tab Riferimento" },
     { label: `Regia scritta (${conRegia}/${sceneRows.length})`, ok: sceneRows.length > 0 && conRegia === sceneRows.length, nota: "Ogni scena deve avere il suo prompt" },
   ];
@@ -136,6 +144,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           flow={progetto.flow}
           angolo={progetto.angle}
           angoliBibbia={angoliBibbia}
+          avatarId={progetto.avatar_id}
         />
       </main>
     </div>

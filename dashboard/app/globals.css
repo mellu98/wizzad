@@ -7948,3 +7948,7 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-secondary);
 }
 .sb-fields .lav-parole { margin-top: 3px; display: block; }
+.lav-sez {
+  padding: 3px 8px; border-radius: 8px; font-size: 12px; max-width: 230px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font-weight: 600;
+}

@@ -15,16 +15,19 @@ type Modello = {
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
 
 export default function StudioModelli({
-  progettoId, modelli, immagine, video,
+  progettoId, modelli, immagine, video, avatars = [], avatarId = null,
 }: {
   progettoId: number; modelli: Modello[]; immagine: number | null; video: number | null;
+  avatars?: { id: number; name: string; conFoto: boolean }[];
+  avatarId?: number | null;
 }) {
   const router = useRouter();
   const [img, setImg] = useState(immagine ? String(immagine) : "");
   const [vid, setVid] = useState(video ? String(video) : "");
+  const [av, setAv] = useState(avatarId ? String(avatarId) : "");
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function salva(campo: "image_model_id" | "video_model_id", valore: string) {
+  async function salva(campo: "image_model_id" | "video_model_id" | "avatar_id", valore: string) {
     const r = await fetch("/api/studio/modelli", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "per_progetto", progetto_id: progettoId, [campo]: valore ? Number(valore) : null }),
@@ -57,6 +60,19 @@ export default function StudioModelli({
         <select value={vid} onChange={(e) => { setVid(e.target.value); salva("video_model_id", e.target.value); }}>
           <option value="">predefinito{def("video") ? ` · ${def("video")!.label}` : ""}</option>
           {perTipo("video").map((m) => <option key={m.id} value={m.id}>{etichetta(m)}</option>)}
+        </select>
+      </label>
+
+      <label>
+        avatar
+        <select value={av} onChange={(e) => { setAv(e.target.value); salva("avatar_id", e.target.value); }}
+          title="Le sue foto vengono allegate a ogni generazione: è ciò che tiene lo stesso volto">
+          <option value="">nessuno — volto diverso a ogni scena</option>
+          {avatars.map((a) => (
+            <option key={a.id} value={a.id} disabled={!a.conFoto}>
+              {a.name}{a.conFoto ? "" : " — senza foto"}
+            </option>
+          ))}
         </select>
       </label>
 

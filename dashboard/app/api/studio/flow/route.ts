@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { stileById } from "@/lib/studio/styles";
-import { flowById, sezioneById, sezioniDelFlow } from "@/lib/studio/flows";
-import { parolePerDurata, verificaSpeech } from "@/lib/studio/prompting";
+import { flowById, sezioneById, sezioneDiScena, sezioniDelFlow } from "@/lib/studio/flows";
+import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -169,7 +169,7 @@ export async function POST(req: Request) {
     // Il briefing per sezione: obiettivo, regola, concetto e budget di parole.
     // È questa lista che rende il risultato utilizzabile invece che generico.
     const briefing = daScrivere.map((s) => {
-      const sez = sezioneById(s.section ?? "");
+      const sez = sezioneDiScena(s.section, s.beat);
       const b = parolePerDurata(s.duration_s || 8);
       return [
         `— SEZIONE ${s.idx}: ${sez?.label ?? s.beat ?? "scena"} (id ${s.id}, ${s.duration_s || 8}s)`,
@@ -182,7 +182,7 @@ export async function POST(req: Request) {
     }).join("\n\n");
 
     const contesto_scene = scene
-      .map((s) => `${s.idx}. ${sezioneById(s.section ?? "")?.label ?? s.beat ?? "scena"}${(s.speech ?? "").trim() ? `: «${s.speech!.trim()}»` : " — DA SCRIVERE"}`)
+      .map((s) => `${s.idx}. ${sezioneDiScena(s.section, s.beat)?.label ?? s.beat ?? "scena"}${(s.speech ?? "").trim() ? `: «${s.speech!.trim()}»` : " — DA SCRIVERE"}`)
       .join("\n");
 
     const tool = {
@@ -279,7 +279,13 @@ export async function POST(req: Request) {
         updated_at: new Date().toISOString(),
       }).eq("id", scena.id).eq("brand", BRAND);
 
-      const v = verificaSpeech(prima.speech ?? "", scena.duration_s || 8);
+      // La durata segue il copy: e' l'unico modo perche' il budget di parole
+      // sia rispettato invece che solo segnalato.
+      const durataGiusta = durataPerSpeech(prima.speech ?? "");
+      if (durataGiusta !== scena.duration_s) {
+        await supabase.from("studio_scenes").update({ duration_s: durataGiusta }).eq("id", scena.id);
+      }
+      const v = verificaSpeech(prima.speech ?? "", durataGiusta);
       esito.push({ id: scena.id, parole: v.parole, stato: v.stato, nota: v.messaggio });
     }
 

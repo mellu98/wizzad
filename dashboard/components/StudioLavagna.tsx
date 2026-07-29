@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FLOWS, SEZIONI, flowById, sezioneById, durataFlow } from "@/lib/studio/flows";
-import { verificaSpeech, parolePerDurata } from "@/lib/studio/prompting";
+import { FLOWS, SEZIONI, flowById, sezioneById, sezioneDiScena, durataFlow } from "@/lib/studio/flows";
+import { verificaSpeech, parolePerDurata, durataPerSpeech } from "@/lib/studio/prompting";
 
 // La lavagna dell'ad.
 //
@@ -71,6 +71,35 @@ export default function StudioLavagna({
       return `${j.scritte} sezioni scritte${j.angolo ? ` · angolo: ${j.angolo} (${j.angolo_da})` : ""}` +
         (fuori > 0 ? ` · ⚠ ${fuori} oltre il budget di parole: accorcia o allunga la scena.` : "");
     });
+
+  // Le scene nate prima dei flow non hanno una sezione: senza, l'AI non sa che
+  // compito ha quel pezzo. Si assegna qui, e la si puo' cambiare sempre.
+  const cambiaSezione = async (s: Scena, sezione: string) => {
+    const sez = sezioneById(sezione);
+    setBusy(`sez-${s.id}`);
+    const r = await fetch("/api/studio/scene", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "salva", scena_id: s.id, section: sezione, beat: sez?.label ?? null }),
+    });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (j.ok) router.refresh(); else setMsg("Sezione non salvata.");
+    setBusy(null);
+  };
+
+  // La durata giusta e' quella che il copy richiede: piu' corta e il modello
+  // accelera, piu' lunga e resta del vuoto in coda.
+  const adattaDurata = async (s: Scena) => {
+    const d = durataPerSpeech(s.speech ?? "");
+    if (d === s.duration_s) { setMsg("La durata è già giusta per questo copy."); return; }
+    setBusy(`dur-${s.id}`);
+    const r = await fetch("/api/studio/scene", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "salva", scena_id: s.id, durata: d }),
+    });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (j.ok) { setMsg(`Durata portata a ${d}s: è quella che questo copy richiede.`); router.refresh(); }
+    setBusy(null);
+  };
 
   const elimina = async (s: Scena) => {
     if (!confirm(`Togliere la sezione «${sezioneById(s.section ?? "")?.label ?? s.beat}»?`)) return;
@@ -145,7 +174,7 @@ export default function StudioLavagna({
 
       <div className="lav-lista">
         {scene.map((s) => {
-          const sez = sezioneById(s.section ?? "");
+          const sez = sezioneDiScena(s.section, s.beat);
           const v = verificaSpeech(s.speech ?? "", s.duration_s || 8);
           const b = parolePerDurata(s.duration_s || 8);
           const vars = s.variants ?? [];
@@ -155,7 +184,11 @@ export default function StudioLavagna({
 
               <div className="lav-corpo">
                 <div className="lav-head">
-                  <b>{sez?.label ?? s.beat ?? "sezione"}</b>
+                  <select className="lav-sez" value={sez?.id ?? ""} title="Che compito ha questo pezzo nella vendita"
+                    onChange={(e) => cambiaSezione(s, e.target.value)} disabled={busy === `sez-${s.id}`}>
+                    {!sez && <option value="">— senza sezione: l&apos;AI non sa che compito ha</option>}
+                    {SEZIONI.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                  </select>
                   <span className="lav-dur">{s.duration_s}s · {b.min}–{b.max} parole</span>
                   {s.video_url && <span className="fin-tag ok">clip</span>}
                   {!s.video_url && s.start_image_url && <span className="fin-tag mid">frame</span>}
@@ -164,6 +197,10 @@ export default function StudioLavagna({
                       onClick={() => scrivi(s.id, 1)}>✦</button>
                     <button type="button" title="Chiedi 3 varianti" disabled={busy === `sc-${s.id}`}
                       onClick={() => scrivi(s.id, 3)}>⋮⋮</button>
+                    {(s.speech ?? "").trim() && durataPerSpeech(s.speech ?? "") !== s.duration_s && (
+                      <button type="button" title={`Porta la durata a ${durataPerSpeech(s.speech ?? "")}s, quella che questo copy richiede`}
+                        disabled={busy === `dur-${s.id}`} onClick={() => adattaDurata(s)}>⏱</button>
+                    )}
                     <button type="button" title="Togli la sezione" onClick={() => elimina(s)}>🗑</button>
                   </span>
                 </div>
@@ -178,7 +215,9 @@ export default function StudioLavagna({
 
                 {(s.speech ?? "").trim()
                   ? <p className="lav-copy">{s.speech}</p>
-                  : <p className="lav-copy vuoto">Da sviluppare — premi ✦ e l&apos;AI la scrive sapendo che deve {sez ? sez.obiettivo.toLowerCase() : "riempire questa posizione"}</p>}
+                  : <p className="lav-copy vuoto">{sez
+                      ? <>Da sviluppare — premi ✦ e l&apos;AI la scrive sapendo che deve {sez.obiettivo.toLowerCase()}</>
+                      : <>Scegli prima la sezione qui sopra: senza, l&apos;AI non sa che compito ha questo pezzo.</>}</p>}
 
                 {(s.speech ?? "").trim() && (
                   <div className={`lav-parole ${v.stato}`}>{v.messaggio}</div>

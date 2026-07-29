@@ -31,6 +31,12 @@ const TABELLA: { sec: number; max: number }[] = [
 /** Il minimo consigliato: sotto, la clip resta con del vuoto in coda. */
 const QUOTA_MIN = 0.78;
 
+// La tabella viene da un riferimento in INGLESE, e l'italiano non ha lo stesso
+// ritmo: le parole sono piu' lunghe (piu' sillabe ciascuna), quindi nello
+// stesso tempo ce ne stanno di meno. Senza questa correzione il sistema
+// direbbe "hai spazio per altre 12 parole" e la clip uscirebbe accelerata.
+const FATTORE_ITALIANO = 0.8;
+
 export type BudgetParole = { min: number; max: number; esatto: boolean };
 
 /**
@@ -38,7 +44,7 @@ export type BudgetParole = { min: number; max: number; esatto: boolean };
  * interpola; fuori tabella si estende col ritmo del punto più vicino,
  * dichiarando che è una stima.
  */
-export function parolePerDurata(secondi: number): BudgetParole {
+export function parolePerDurata(secondi: number, lingua: "it" | "en" = "it"): BudgetParole {
   const s = Math.max(1, Math.round(secondi));
   const esatto = TABELLA.some((t) => t.sec === s);
 
@@ -56,6 +62,7 @@ export function parolePerDurata(secondi: number): BudgetParole {
     max = Math.round(a.max + q * (b.max - a.max));
   }
 
+  if (lingua === "it") max = Math.round(max * FATTORE_ITALIANO);
   return { min: Math.max(1, Math.round(max * QUOTA_MIN)), max, esatto };
 }
 
