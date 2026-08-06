@@ -22,12 +22,14 @@ type Asset = {
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 export default function StudioFinale({
-  nome, formato, scene, assets,
+  nome, formato, scene, assets, progettoId, stimaImmagine = 0, stimaVideo = 0,
 }: {
   nome: string; formato: string; scene: Scena[]; assets: Asset[];
+  progettoId?: number; stimaImmagine?: number; stimaVideo?: number;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [pacchetto, setPacchetto] = useState<Record<string, string> | null>(null);
 
   // Scaricare davvero, non aprire una scheda: si prende il blob e lo si salva
   // col nome giusto. Se il provider non lo permette (CORS), si apre — e lo si
@@ -65,6 +67,49 @@ export default function StudioFinale({
       ? `${ok} file scaricati. Trascinali in CapCut nell'ordine dei numeri.`
       : `${ok} scaricati, ${aperti} aperti in una scheda (il provider non permette il download diretto: salvali da lì).`);
     setBusy(false);
+  }
+
+  // Il progetto di montaggio: Jarvis lo prepara, il tuo computer lo
+  // renderizza. Sono file di testo, si scaricano uno a uno mantenendo i nomi
+  // (src/Ad.tsx deve finire in una cartella src/).
+  async function esporta() {
+    if (busy || !progettoId) return;
+    setBusy(true); setMsg("Preparo il progetto di montaggio…");
+    try {
+      const r = await fetch("/api/studio/export", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ progetto_id: progettoId }),
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error);
+      setPacchetto(j.files as Record<string, string>);
+      setMsg(
+        `Progetto pronto: ${j.scene} scene, ${Number(j.durata).toFixed(1)}s. ` +
+        `Scarica i file mantenendo i nomi, poi tre comandi.` +
+        (j.avvisi?.length ? ` ⚠ ${j.avvisi.join(" ")}` : "")
+      );
+    } catch (e) {
+      setMsg("Export fallito: " + (e instanceof Error ? e.message : String(e)));
+    } finally { setBusy(false); }
+  }
+
+  function scaricaTesto(nomeFile: string, contenuto: string) {
+    const blob = new Blob([contenuto], { type: "text/plain;charset=utf-8" });
+    const obj = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    // Il "/" nel nome non sopravvive al download: diventa "-" e il LEGGIMI
+    // spiega dove rimetterlo.
+    a.href = obj; a.download = nomeFile.replace(/\//g, "-"); a.click();
+    setTimeout(() => URL.revokeObjectURL(obj), 4000);
+  }
+
+  async function scaricaPacchetto() {
+    if (!pacchetto) return;
+    for (const [nomeFile, contenuto] of Object.entries(pacchetto)) {
+      scaricaTesto(nomeFile, contenuto);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    setMsg("Scaricati. Rimetti src-Ad.tsx, src-Root.tsx e src-index.ts dentro una cartella src/ (togliendo il prefisso), poi: npm install · npm run assets · npm run render");
   }
 
   // La scaletta: un file di testo da tenere aperto di fianco al montaggio.
@@ -109,19 +154,65 @@ export default function StudioFinale({
   const conClip = scene.filter((s) => s.video_url).length;
   const conCopy = scene.filter((s) => (s.speech ?? "").trim()).length;
 
+  // Quanto costa arrivare in fondo: si sa PRIMA di premere, non a fattura
+  // arrivata. Immagini mancanti + clip mancanti, ai prezzi dei motori scelti.
+  const daFare = {
+    immagini: scene.filter((s) => !s.start_image_url && !s.video_url).length,
+    clip: scene.filter((s) => !s.video_url).length,
+  };
+  const costoResiduo = daFare.immagini * stimaImmagine + daFare.clip * stimaVideo;
+
   return (
     <div className="fin">
       <div className="fin-bar">
         <div className="fin-stato">
           <b>{conClip}/{scene.length}</b> clip pronte · <b>{conCopy}/{scene.length}</b> con copy ·
           durata prevista <b>{mmss(pronte.reduce((t, s) => t + (s.duration_s || 0), 0))}</b>
+          {costoResiduo > 0 && (
+            <> · per finirla <b title={`${daFare.immagini} immagini + ${daFare.clip} clip`}>
+              {costoResiduo.toFixed(2).replace(".", ",")} €
+            </b></>
+          )}
         </div>
         <button className="tk-btn" type="button" onClick={copiaCopy}>⧉ Copia tutto il copy</button>
         <button className="tk-btn" type="button" onClick={scaricaScaletta}>↓ Scaletta .txt</button>
-        <button className="sb-all" type="button" onClick={scaricaTutto} disabled={busy || pronte.length === 0}>
-          {busy ? "Scarico…" : `↓ Scarica ${pronte.length} file`}
+        <button className="tk-btn" type="button" onClick={scaricaTutto} disabled={busy || pronte.length === 0}>
+          {busy ? "…" : `↓ Scarica ${pronte.length} file`}
         </button>
+        {progettoId && (
+          <button className="sb-all" type="button" onClick={esporta} disabled={busy || scene.length === 0}>
+            {busy ? "…" : "🎬 Monta il video"}
+          </button>
+        )}
       </div>
+
+      {pacchetto && (
+        <div className="fin-export">
+          <div className="fin-export-h">
+            <b>Progetto di montaggio pronto</b>
+            <button className="sb-all" type="button" onClick={scaricaPacchetto}>
+              ↓ Scarica i {Object.keys(pacchetto).length} file
+            </button>
+          </div>
+          <ol className="fin-export-step">
+            <li>Scarica i file in una cartella nuova. Quelli che iniziano con <code>src-</code> vanno
+              dentro una sottocartella <code>src/</code>, togliendo il prefisso.</li>
+            <li><code>npm install</code></li>
+            <li><code>npm run assets</code> — porta clip e voci in locale: <b>gli URL dei provider scadono</b>.</li>
+            <li><code>npm run render</code> — produce l&apos;mp4. Oppure <code>npm run studio</code> per
+              guardarlo e spostare le cose prima.</li>
+          </ol>
+          <p className="mt-nota">
+            Il montaggio è codice React: aprilo con Claude Code e chiedi logo, effetti sonori, una X
+            rossa sulle obiezioni. Le istruzioni per lui sono già dentro <code>CLAUDE.md</code>.
+          </p>
+          <div className="fin-export-file">
+            {Object.keys(pacchetto).map((f) => (
+              <button key={f} type="button" onClick={() => scaricaTesto(f, pacchetto[f])}>{f}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {msg && <div className="sb-msg">{msg}</div>}
 
       <p className="sim-note">

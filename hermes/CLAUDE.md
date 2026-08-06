@@ -671,6 +671,20 @@ Da `lib/studio/prompting.ts`, e nessuna delle due si intuisce guardando il risul
 
 Il prompt si monta nell'ordine che i modelli eseguono meglio: cosa si vede → come è ripreso → cosa fanno le mani → cosa dice parola per parola → stile. La battuta va ripetuta due volte (istruzione + script) perché è così che il lip-sync si aggancia alle parole esatte.
 
+### Il montaggio — Remotion
+
+Il video finale non lo renderizza Jarvis: su una funzione serverless vorrebbe dire tenere occupato un container per minuti per fare quello che il tuo computer fa gratis.
+
+`lib/studio/remotion.ts` produce il **progetto** — una cartella Remotion pronta con clip, sottotitoli già cronometrati e tempi calcolati — e il render è un comando. È lo schema Claude Code + Remotion: la parte creativa la decide il sistema, il render lo fa la macchina che ce l'ha già.
+
+Tre scelte con un perché:
+
+1. i sottotitoli sono cronometrati sulla **lunghezza delle parole**, non su riconoscimento audio. È un'approssimazione dichiarata: giusta nella proporzione, non al fotogramma. Chi vuole la precisione sostituisce i campi `sottotitoli` in `props.json` con timestamp da Whisper o Scribe.
+2. il pacchetto include `scarica-assets.mjs` perché **gli URL dei provider scadono**: renderizzare con sorgenti scadute produce schermate nere senza segnalare errori.
+3. una scena senza clip **non blocca il montaggio**: diventa una card di testo animata. Costa zero e su alcuni beat rende meglio di una clip generata.
+
+Il pacchetto porta anche il proprio `CLAUDE.md`: chi lo apre con Claude Code trova le regole per estenderlo (props è il dato, `Ad.tsx` è la forma) invece di ricostruirlo.
+
 ### Budget AI
 
 `ai_budget.daily_cap` è un tetto giornaliero in euro **separato dalla spesa pubblicitaria**. Il meccanismo non conta a posteriori: **prenota prima di spendere**.

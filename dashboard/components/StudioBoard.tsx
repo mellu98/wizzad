@@ -390,7 +390,8 @@ export default function StudioBoard({
       )}
 
       {tab === "finale" && (
-        <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets} />
+        <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets}
+          progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo} />
       )}
 
       {(tab === "immagini" || tab === "video") && (

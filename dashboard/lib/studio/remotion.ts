@@ -1,0 +1,411 @@
+import "server-only";
+
+// Il montaggio, che finora finiva a mano in CapCut.
+//
+// Jarvis non renderizza il video: renderizzarlo su una funzione serverless
+// vorrebbe dire tenere occupato un processo per minuti e pagare un container
+// per fare quello che il tuo computer fa gratis. Jarvis produce il PROGETTO —
+// una cartella Remotion pronta, con dentro le clip, il copy diviso in
+// sottotitoli e i tempi già calcolati — e tu lanci un comando.
+//
+// È lo stesso schema del flusso Claude Code + Remotion: la parte creativa la
+// decide il sistema, il render lo fa la macchina che ce l'ha già.
+//
+// Tre scelte che vale la pena spiegare:
+//
+//   1. i sottotitoli sono cronometrati per LUNGHEZZA delle parole, non per
+//      riconoscimento audio. È un'approssimazione, ed è dichiarata: una parola
+//      lunga resta a schermo più a lungo di una corta, che è quasi sempre
+//      giusto e non costa niente. Chi vuole la precisione al fotogramma passa
+//      da Whisper e sostituisce props.json.
+//
+//   2. gli URL dei provider scadono. Il pacchetto include uno script che
+//      scarica tutto in locale e riscrive i percorsi: senza, fra tre giorni
+//      renderizzi un video di schermate nere.
+//
+//   3. una scena senza clip non blocca il montaggio: diventa una card di testo
+//      animata. È la stessa idea del "motion graphic al posto della clip" —
+//      costa zero e in alcuni beat funziona meglio di un video generato.
+
+export type ScenaExport = {
+  idx: number;
+  beat: string | null;
+  speech: string | null;
+  duration_s: number;
+  start_image_url: string | null;
+  video_url: string | null;
+  audio_url: string | null;
+};
+
+const FPS = 30;
+
+/** Le parole in gruppi da 3, con quanto resta a schermo ciascuno. */
+function sottotitoli(speech: string, durataFrame: number) {
+  const parole = (speech ?? "").trim().split(/\s+/).filter(Boolean);
+  if (parole.length === 0) return [];
+
+  const gruppi: string[][] = [];
+  for (let i = 0; i < parole.length; i += 3) gruppi.push(parole.slice(i, i + 3));
+
+  // Il peso è la lunghezza in caratteri: «immediatamente» resta più a lungo
+  // di «e poi». Non è preciso al fotogramma, ma è giusto nella proporzione.
+  const pesi = gruppi.map((g) => g.join(" ").length);
+  const totale = pesi.reduce((a, b) => a + b, 0) || 1;
+
+  let da = 0;
+  return gruppi.map((g, i) => {
+    const quanti = i === gruppi.length - 1
+      ? durataFrame - da
+      : Math.max(6, Math.round((pesi[i] / totale) * durataFrame));
+    const riga = { testo: g.join(" "), da, durata: quanti };
+    da += quanti;
+    return riga;
+  });
+}
+
+export type Pacchetto = {
+  files: Record<string, string>;
+  durataSecondi: number;
+  scene: number;
+  avvisi: string[];
+};
+
+export function costruisciPacchetto(opts: {
+  nome: string;
+  formato: string;
+  scene: ScenaExport[];
+}): Pacchetto {
+  const [larghezzaRatio, altezzaRatio] = (opts.formato || "9:16").split(":").map(Number);
+  const verticale = (larghezzaRatio || 9) < (altezzaRatio || 16);
+  const width = verticale ? 1080 : altezzaRatio === larghezzaRatio ? 1080 : 1920;
+  const height = verticale ? 1920 : altezzaRatio === larghezzaRatio ? 1080 : 1080;
+
+  const avvisi: string[] = [];
+  const scene = opts.scene
+    .filter((s) => (s.speech ?? "").trim() || s.video_url || s.start_image_url)
+    .sort((a, b) => a.idx - b.idx);
+
+  if (scene.length === 0) avvisi.push("Nessuna scena con contenuto: il montaggio sarebbe vuoto.");
+
+  const props = {
+    titolo: opts.nome,
+    fps: FPS,
+    width, height,
+    scene: scene.map((s) => {
+      const durataFrame = Math.max(FPS, Math.round((s.duration_s || 8) * FPS));
+      const tipo = s.video_url ? "video" : s.start_image_url ? "immagine" : "testo";
+      if (tipo === "testo") {
+        avvisi.push(`Scena ${s.idx} (${s.beat ?? "senza beat"}) non ha né clip né frame: diventa una card di testo.`);
+      }
+      return {
+        idx: s.idx,
+        beat: s.beat ?? "",
+        tipo,
+        src: s.video_url ?? s.start_image_url ?? null,
+        audio: s.audio_url ?? null,
+        durata: durataFrame,
+        speech: (s.speech ?? "").trim(),
+        sottotitoli: sottotitoli(s.speech ?? "", durataFrame),
+      };
+    }),
+  };
+
+  const durataTotale = props.scene.reduce((t, s) => t + s.durata, 0);
+  const slug = opts.nome.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "ad";
+
+  const files: Record<string, string> = {
+    "props.json": JSON.stringify(props, null, 2),
+
+    "package.json": JSON.stringify({
+      name: `onyx-${slug}`,
+      version: "1.0.0",
+      private: true,
+      scripts: {
+        assets: "node scarica-assets.mjs",
+        studio: "remotion studio src/index.ts",
+        render: `remotion render src/index.ts Ad out/${slug}.mp4 --props=props.json`,
+      },
+      dependencies: {
+        "@remotion/cli": "^4.0.0",
+        remotion: "^4.0.0",
+        react: "^18.3.1",
+        "react-dom": "^18.3.1",
+      },
+      devDependencies: { "@types/react": "^18.3.1", typescript: "^5.5.0" },
+    }, null, 2),
+
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: {
+        target: "ES2020", module: "ESNext", moduleResolution: "bundler",
+        jsx: "react-jsx", strict: true, esModuleInterop: true, skipLibCheck: true,
+        resolveJsonModule: true, noEmit: true,
+      },
+      include: ["src"],
+    }, null, 2),
+
+    "src/index.ts": `import { registerRoot } from "remotion";
+import { Root } from "./Root";
+
+registerRoot(Root);
+`,
+
+    "src/Root.tsx": `import { Composition } from "remotion";
+import { Ad, type Props } from "./Ad";
+import props from "../props.json";
+
+// La durata totale non si scrive a mano: è la somma delle scene. Cambi una
+// durata in props.json e il video si allunga da solo.
+const durata = (props.scene as Props["scene"]).reduce((t, s) => t + s.durata, 0);
+
+export const Root: React.FC = () => (
+  <Composition
+    id="Ad"
+    component={Ad}
+    durationInFrames={Math.max(durata, 30)}
+    fps={props.fps}
+    width={props.width}
+    height={props.height}
+    defaultProps={props as Props}
+  />
+);
+`,
+
+    "src/Ad.tsx": `import React from "react";
+import {
+  AbsoluteFill, Audio, Img, OffthreadVideo, Sequence,
+  interpolate, useCurrentFrame, useVideoConfig,
+} from "remotion";
+
+export type Sottotitolo = { testo: string; da: number; durata: number };
+export type Scena = {
+  idx: number;
+  beat: string;
+  tipo: "video" | "immagine" | "testo";
+  src: string | null;
+  audio: string | null;
+  durata: number;
+  speech: string;
+  sottotitoli: Sottotitolo[];
+};
+export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[] };
+
+// I sottotitoli sono la parte che fa la differenza sul feed: chi guarda senza
+// audio deve poter seguire lo stesso. Grandi, in basso ma non sul bordo, con
+// il contorno scuro perché il testo bianco su un frame chiaro sparisce.
+const Sottotitoli: React.FC<{ righe: Sottotitolo[] }> = ({ righe }) => {
+  const frame = useCurrentFrame();
+  const riga = righe.find((r) => frame >= r.da && frame < r.da + r.durata);
+  if (!riga) return null;
+
+  const entrata = interpolate(frame - riga.da, [0, 4], [0.9, 1], {
+    extrapolateLeft: "clamp", extrapolateRight: "clamp",
+  });
+
+  return (
+    <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: "14%" }}>
+      <div
+        style={{
+          transform: \`scale(\${entrata})\`,
+          maxWidth: "86%", textAlign: "center",
+          fontFamily: "Inter, Helvetica, Arial, sans-serif",
+          fontWeight: 800, fontSize: 74, lineHeight: 1.15, color: "#fff",
+          textShadow: "0 4px 18px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)",
+          letterSpacing: "-0.02em",
+        }}
+      >
+        {riga.testo}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// Una scena senza clip non blocca il montaggio: diventa una card di testo.
+// Costa zero, e su alcuni beat (elenchi, smentite, numeri) rende meglio di
+// una clip generata.
+const CardTesto: React.FC<{ scena: Scena }> = ({ scena }) => {
+  const frame = useCurrentFrame();
+  const su = interpolate(frame, [0, 12], [40, 0], { extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill style={{ background: "#0b0b12", justifyContent: "center", alignItems: "center", padding: "8%" }}>
+      <div
+        style={{
+          transform: \`translateY(\${su}px)\`,
+          fontFamily: "Inter, Helvetica, Arial, sans-serif",
+          fontWeight: 800, fontSize: 82, lineHeight: 1.2, color: "#fff", textAlign: "center",
+        }}
+      >
+        {scena.speech || scena.beat}
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+// Un'immagine ferma per otto secondi è morta: un lento avvicinamento basta a
+// tenerla viva senza sembrare un effetto.
+const Immagine: React.FC<{ src: string; durata: number }> = ({ src, durata }) => {
+  const frame = useCurrentFrame();
+  const zoom = interpolate(frame, [0, durata], [1, 1.08], { extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill style={{ overflow: "hidden", background: "#000" }}>
+      <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: \`scale(\${zoom})\` }} />
+    </AbsoluteFill>
+  );
+};
+
+export const Ad: React.FC<Props> = ({ scene }) => {
+  const { fps } = useVideoConfig();
+  let da = 0;
+
+  return (
+    <AbsoluteFill style={{ background: "#000" }}>
+      {scene.map((s) => {
+        const inizio = da;
+        da += s.durata;
+        return (
+          <Sequence key={s.idx} from={inizio} durationInFrames={s.durata}>
+            {s.tipo === "video" && s.src ? (
+              <OffthreadVideo src={s.src} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            ) : s.tipo === "immagine" && s.src ? (
+              <Immagine src={s.src} durata={s.durata} />
+            ) : (
+              <CardTesto scena={s} />
+            )}
+
+            {/* La voce separata copre la clip: serve quando il modello video
+                ha generato un audio che non ti convince. */}
+            {s.audio ? <Audio src={s.audio} /> : null}
+
+            <Sottotitoli righe={s.sottotitoli} />
+          </Sequence>
+        );
+      })}
+      {/* fps è dichiarato per chiarezza: le durate in props sono già in frame */}
+      <AbsoluteFill style={{ display: "none" }}>{fps}</AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+`,
+
+    "scarica-assets.mjs": `// Gli URL dei provider scadono. Questo porta tutto in locale e riscrive
+// props.json sui percorsi scaricati: dopo, il progetto renderizza anche fra
+// un mese, e senza rete.
+import { mkdir, writeFile, readFile } from "node:fs/promises";
+import { basename } from "node:path";
+
+const props = JSON.parse(await readFile("props.json", "utf8"));
+await mkdir("public", { recursive: true });
+
+let scaricati = 0, falliti = 0;
+
+async function porta(url, nome) {
+  if (!url || url.startsWith("/")) return url;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    const est = (basename(new URL(url).pathname).split(".").pop() || "bin").slice(0, 4);
+    const file = \`\${nome}.\${est}\`;
+    await writeFile(\`public/\${file}\`, buf);
+    scaricati++;
+    return file;                    // staticFile() lo risolve da public/
+  } catch (e) {
+    console.error(\`  ✗ \${nome}: \${e.message}\`);
+    falliti++;
+    return url;                     // resta remoto: meglio che rompere
+  }
+}
+
+for (const s of props.scene) {
+  const n = String(s.idx).padStart(2, "0");
+  if (s.src) s.src = await porta(s.src, \`scena-\${n}\`);
+  if (s.audio) s.audio = await porta(s.audio, \`voce-\${n}\`);
+}
+
+await writeFile("props.json", JSON.stringify(props, null, 2));
+console.log(\`\\n\${scaricati} file in public/\${falliti ? \`, \${falliti} non scaricati (restano remoti)\` : ""}\`);
+if (falliti) console.log("I file non scaricati potrebbero essere scaduti: rigenerali in Jarvis.");
+`,
+
+    "LEGGIMI.md": `# ${opts.nome} — montaggio
+
+Progetto Remotion generato da Jarvis. Il video **non è ancora renderizzato**:
+qui c'è tutto il necessario perché lo faccia il tuo computer in un comando.
+
+Durata: **${(durataTotale / FPS).toFixed(1)}s** · ${props.scene.length} scene · ${width}×${height}
+
+## Tre comandi
+
+\`\`\`bash
+npm install
+npm run assets     # scarica clip e voci in locale (gli URL dei provider scadono)
+npm run render     # produce out/${slug}.mp4
+\`\`\`
+
+Per vedere il montaggio prima di renderizzare, e spostare le cose a mano:
+
+\`\`\`bash
+npm run studio
+\`\`\`
+
+## Cosa c'è dentro
+
+- \`props.json\` — le scene: sorgente, durata in frame, speech, sottotitoli già cronometrati. **Modifica questo file per cambiare tempi e testi**: non serve toccare il codice.
+- \`src/Ad.tsx\` — il montaggio: clip a pieno schermo, immagini con avvicinamento lento, card di testo per le scene senza materiale, sottotitoli in basso.
+- \`scarica-assets.mjs\` — porta tutto in locale.
+
+## I sottotitoli
+
+Sono cronometrati sulla **lunghezza delle parole**, non sull'audio reale: una
+parola lunga resta a schermo più a lungo. È un'approssimazione onesta e
+gratuita, giusta nella proporzione ma non al fotogramma.
+
+Se ti serve la precisione esatta, trascrivi l'audio con timestamp per parola
+(Whisper o ElevenLabs Scribe) e sostituisci i campi \`sottotitoli\` in
+\`props.json\`: il formato è \`{ testo, da, durata }\` in frame a ${FPS}fps.
+
+## Da qui in avanti
+
+Il montaggio è codice React: aprilo con Claude Code e chiedi quello che vuoi —
+un logo in sovrimpressione, una barra di avanzamento, una X rossa animata sul
+punto in cui smentisci un'obiezione, un effetto sonoro sul taglio. Sono tutte
+modifiche a \`src/Ad.tsx\`.
+${avvisi.length ? `\n## Avvisi\n\n${avvisi.map((a) => `- ${a}`).join("\n")}\n` : ""}`,
+
+    "CLAUDE.md": `# Montaggio di «${opts.nome}»
+
+Progetto Remotion generato da Jarvis. Chi legge questo file sta per modificare
+un montaggio già funzionante: non ricostruirlo, estendilo.
+
+## Regole
+
+- \`props.json\` è il dato, \`src/Ad.tsx\` è la forma. Per cambiare tempi, testi o
+  ordine si tocca **props.json**; per cambiare come appare, **Ad.tsx**.
+- Le durate sono in **frame a ${FPS}fps**. La durata totale della composizione è
+  calcolata dalla somma delle scene: non va scritta a mano.
+- I sottotitoli sono già cronometrati. Se li rigeneri, mantieni il formato
+  \`{ testo, da, durata }\`, con \`da\` cumulativo dall'inizio della scena.
+- Prima di renderizzare, esegui \`npm run assets\`: gli URL dei provider scadono
+  e un render con le sorgenti remote scadute produce schermate nere senza
+  segnalare errori.
+- Verifica con \`npm run studio\` prima di \`npm run render\`: il render è lento,
+  lo studio è immediato.
+
+## Cose che ha senso aggiungere
+
+- effetti sonori sui tagli (ElevenLabs sound effects, pochi centesimi);
+- una X rossa animata sulle obiezioni smentite, una spunta verde sui benefici;
+- logo e claim negli ultimi due secondi;
+- barra di avanzamento sottile in alto: alza il tempo di visione;
+- b-roll al posto di una clip parlata dove il copy descrive una scena.
+
+## Cosa NON fare
+
+- non allungare una scena senza allungare anche i suoi sottotitoli;
+- non mettere sottotitoli sopra il 12% inferiore: su Instagram li copre la UI;
+- non sostituire \`OffthreadVideo\` con \`Video\`: in render è più lento e perde frame.
+`,
+  };
+
+  return { files, durataSecondi: durataTotale / FPS, scene: props.scene.length, avvisi: [...new Set(avvisi)] };
+}
