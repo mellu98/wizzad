@@ -22,14 +22,39 @@ type Asset = {
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
 export default function StudioFinale({
-  nome, formato, scene, assets, progettoId, stimaImmagine = 0, stimaVideo = 0,
+  nome, formato, scene, assets, progettoId, stimaImmagine = 0, stimaVideo = 0, voceUnica = null,
 }: {
   nome: string; formato: string; scene: Scena[]; assets: Asset[];
   progettoId?: number; stimaImmagine?: number; stimaVideo?: number;
+  voceUnica?: { url: string; durata: number } | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pacchetto, setPacchetto] = useState<Record<string, string> | null>(null);
+  const [voce, setVoce] = useState(voceUnica);
+
+  // La presa unica. Va fatta PRIMA di generare le clip: fissa le durate vere di
+  // ogni scena, e da lì in poi i sottotitoli sono precisi al fotogramma invece
+  // di essere stimati sulla lunghezza delle parole.
+  //
+  // Generare la voce scena per scena sembra equivalente e non lo è: il timbro
+  // cambia a ogni chiamata e in montaggio si sentono i tagli.
+  async function generaVoce() {
+    if (busy || !progettoId) return;
+    setBusy(true); setMsg("Genero la voce e la trascrivo parola per parola… (può volerci un minuto)");
+    try {
+      const r = await fetch("/api/studio/voce-unica", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ progetto_id: progettoId }),
+      });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error);
+      setVoce({ url: j.url as string, durata: Number(j.durata) });
+      setMsg(j.messaggio as string);
+    } catch (e) {
+      setMsg("Voce unica non riuscita: " + (e instanceof Error ? e.message : String(e)));
+    } finally { setBusy(false); }
+  }
 
   // Scaricare davvero, non aprire una scheda: si prende il blob e lo si salva
   // col nome giusto. Se il provider non lo permette (CORS), si apre — e lo si
@@ -180,11 +205,34 @@ export default function StudioFinale({
           {busy ? "…" : `↓ Scarica ${pronte.length} file`}
         </button>
         {progettoId && (
+          <button className="tk-btn" type="button" onClick={generaVoce} disabled={busy || conCopy === 0}
+            title="Una presa sola per tutta l'ad: fissa le durate vere delle scene e rende i sottotitoli precisi al fotogramma">
+            {busy ? "…" : voce ? "↻ Rifai la voce unica" : "🎙 Voce unica"}
+          </button>
+        )}
+        {progettoId && (
           <button className="sb-all" type="button" onClick={esporta} disabled={busy || scene.length === 0}>
             {busy ? "…" : "🎬 Monta il video"}
           </button>
         )}
       </div>
+
+      {voce ? (
+        <div className="fin-voce">
+          <b>Voce unica · {voce.durata.toFixed(1)}s</b>
+          <audio src={voce.url} controls preload="metadata" />
+          <span className="fin-voce-nota">
+            Le durate delle scene e i sottotitoli del montaggio vengono da qui: sono tempi veri, non stime.
+          </span>
+        </div>
+      ) : (
+        <p className="fin-voce-vuota">
+          Nessuna voce unica. Senza, ogni clip parla con la propria voce nativa e i sottotitoli del
+          montaggio restano <b>approssimati sulla lunghezza delle parole</b>. Con la presa unica il ritmo
+          è lo stesso dall&apos;inizio alla fine e i tempi sono al fotogramma — conviene farla{" "}
+          <b>prima</b> di generare le clip, così le durate delle scene sono già quelle giuste.
+        </p>
+      )}
 
       {pacchetto && (
         <div className="fin-export">

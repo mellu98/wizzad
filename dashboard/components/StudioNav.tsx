@@ -1,0 +1,52 @@
+"use client";
+
+// La barra dello Studio.
+//
+// Lo Studio non è una pagina della dashboard: è un posto in cui si entra e si
+// lavora. Con la sidebar di Jarvis accanto lo era solo di nome — mentre scrivi
+// un'ad hai davanti agli occhi ordini, giacenze e P&L, che qui non servono e
+// distraggono. Qui c'è la sua navigazione e basta, e una porta per uscire.
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const VOCI = [
+  { label: "Le tue ads", href: "/studio", esatta: true },
+  { label: "Avatar", href: "/studio/avatar" },
+  { label: "Motori e budget", href: "/studio/motori" },
+  { label: "Claude via MCP", href: "/studio/collegamenti" },
+];
+
+export default function StudioNav() {
+  const pathname = usePathname();
+
+  const attiva = (href: string, esatta?: boolean) =>
+    esatta ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+
+  // Dentro un progetto nessuna voce è attiva: si è un livello più in giù, e
+  // accenderne una racconterebbe il falso.
+  const dentroProgetto = /^\/studio\/\d+/.test(pathname);
+
+  return (
+    <header className="sn">
+      <Link className="sn-brand" href="/studio">
+        <span className="sn-logo">▶</span>
+        <span className="sn-brand-copy">
+          <b>Studio</b>
+          <em>fabbrica creativa</em>
+        </span>
+      </Link>
+
+      <nav className="sn-nav" aria-label="Navigazione Studio">
+        {VOCI.map((v) => (
+          <Link key={v.href} href={v.href}
+            className={`sn-voce ${!dentroProgetto && attiva(v.href, v.esatta) ? "on" : ""}`}>
+            {v.label}
+          </Link>
+        ))}
+      </nav>
+
+      <Link className="sn-esci" href="/">← Torna a Jarvis</Link>
+    </header>
+  );
+}

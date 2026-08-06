@@ -39,7 +39,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
-  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId,
+  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
@@ -48,6 +48,7 @@ export default function StudioBoard({
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
   modelli: ModelloLite[]; imageModelId: number | null; videoModelId: number | null;
   flow: string | null; angolo: string | null; angoliBibbia: string[]; avatarId: number | null;
+  voceUnica: { url: string; durata: number } | null;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(null);
@@ -391,7 +392,8 @@ export default function StudioBoard({
 
       {tab === "finale" && (
         <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets}
-          progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo} />
+          progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
+          voceUnica={voceUnica} />
       )}
 
       {(tab === "immagini" || tab === "video") && (

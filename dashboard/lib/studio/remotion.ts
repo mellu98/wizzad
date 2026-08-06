@@ -35,6 +35,10 @@ export type ScenaExport = {
   start_image_url: string | null;
   video_url: string | null;
   audio_url: string | null;
+  /** con la voce unica: dove sta questa scena dentro la presa, e le sue parole */
+  vo_start?: number | null;
+  vo_end?: number | null;
+  vo_words?: { testo: string; da: number; a: number }[] | null;
 };
 
 const FPS = 30;
@@ -63,6 +67,21 @@ function sottotitoli(speech: string, durataFrame: number) {
   });
 }
 
+/**
+ * I sottotitoli dalla voce vera: gruppi da tre parole, con l'istante esatto in
+ * cui vengono pronunciate. Niente stima — questi tempi sono misurati.
+ */
+function sottotitoliDaVoce(parole: { testo: string; da: number; a: number }[], offset: number) {
+  const righe: { testo: string; da: number; durata: number }[] = [];
+  for (let i = 0; i < parole.length; i += 3) {
+    const g = parole.slice(i, i + 3);
+    const da = Math.round((g[0].da - offset) * FPS);
+    const a = Math.round((g[g.length - 1].a - offset) * FPS);
+    righe.push({ testo: g.map((p) => p.testo).join(" "), da: Math.max(0, da), durata: Math.max(4, a - da) });
+  }
+  return righe;
+}
+
 export type Pacchetto = {
   files: Record<string, string>;
   durataSecondi: number;
@@ -74,6 +93,8 @@ export function costruisciPacchetto(opts: {
   nome: string;
   formato: string;
   scene: ScenaExport[];
+  /** la presa unica: se c'è, i tempi sono quelli veri e i sottotitoli esatti */
+  voceUnica?: { url: string; durata: number } | null;
 }): Pacchetto {
   const [larghezzaRatio, altezzaRatio] = (opts.formato || "9:16").split(":").map(Number);
   const verticale = (larghezzaRatio || 9) < (altezzaRatio || 16);
@@ -91,21 +112,34 @@ export function costruisciPacchetto(opts: {
     titolo: opts.nome,
     fps: FPS,
     width, height,
+    voce: opts.voceUnica ? { src: opts.voceUnica.url, durata: Math.round(opts.voceUnica.durata * FPS) } : null,
     scene: scene.map((s) => {
       const durataFrame = Math.max(FPS, Math.round((s.duration_s || 8) * FPS));
       const tipo = s.video_url ? "video" : s.start_image_url ? "immagine" : "testo";
       if (tipo === "testo") {
         avvisi.push(`Scena ${s.idx} (${s.beat ?? "senza beat"}) non ha né clip né frame: diventa una card di testo.`);
       }
+      // Con la voce unica i sottotitoli non si stimano: si leggono. Ogni
+      // parola ha il suo istante vero, misurato sull'audio generato.
+      const conVoce = !!opts.voceUnica && (s.vo_words?.length ?? 0) > 0 && s.vo_start != null;
+      const righe = conVoce
+        ? sottotitoliDaVoce(s.vo_words!, s.vo_start!)
+        : sottotitoli(s.speech ?? "", durataFrame);
+
       return {
         idx: s.idx,
         beat: s.beat ?? "",
         tipo,
         src: s.video_url ?? s.start_image_url ?? null,
-        audio: s.audio_url ?? null,
-        durata: durataFrame,
+        // Con la presa unica l'audio è uno solo, sopra tutto: le voci per
+        // scena non servono più e sovrapporle darebbe due parlati.
+        audio: opts.voceUnica ? null : (s.audio_url ?? null),
+        durata: conVoce
+          ? Math.max(FPS, Math.round(((s.vo_end ?? 0) - (s.vo_start ?? 0)) * FPS))
+          : durataFrame,
         speech: (s.speech ?? "").trim(),
-        sottotitoli: sottotitoli(s.speech ?? "", durataFrame),
+        sottotitoli: righe,
+        esatti: conVoce,
       };
     }),
   };
@@ -187,8 +221,11 @@ export type Scena = {
   durata: number;
   speech: string;
   sottotitoli: Sottotitolo[];
+  /** true se i tempi vengono dalla voce vera, non da una stima */
+  esatti?: boolean;
 };
-export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[] };
+export type Voce = { src: string; durata: number } | null;
+export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[]; voce: Voce };
 
 // I sottotitoli sono la parte che fa la differenza sul feed: chi guarda senza
 // audio deve poter seguire lo stesso. Grandi, in basso ma non sul bordo, con
@@ -253,12 +290,16 @@ const Immagine: React.FC<{ src: string; durata: number }> = ({ src, durata }) =>
   );
 };
 
-export const Ad: React.FC<Props> = ({ scene }) => {
+export const Ad: React.FC<Props> = ({ scene, voce }) => {
   const { fps } = useVideoConfig();
   let da = 0;
 
   return (
     <AbsoluteFill style={{ background: "#000" }}>
+      {/* La presa unica sta sopra tutto e non si taglia: è lei l'orologio.
+          Le clip sotto sono mute e cambiano ai suoi tempi. */}
+      {voce ? <Audio src={voce.src} /> : null}
+
       {scene.map((s) => {
         const inizio = da;
         da += s.durata;

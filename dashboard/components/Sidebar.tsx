@@ -24,8 +24,11 @@ const NAV: { group: string; items: NavItem[] }[] = [
   {
     group: "",
     items: [
+      // La panoramica è la porta: il P&L è la pagina più densa del sistema e
+      // aprirla per prima costringeva a sapere già cosa si cercava.
+      { label: "Panoramica", ic: "⌂", href: "/" },
       { label: "Hermes", ic: "◈", href: "/hermes" },
-      { label: "Dashboard", ic: "◩", href: "/" },
+      { label: "Dashboard P&L", ic: "◩", href: "/dashboard" },
     ],
   },
   {
@@ -70,17 +73,18 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Mercato & Angle", href: "/tools/mercato" },
           { label: "COD & Consegna", href: "/tools/cod" },
           { label: "Numeri & Scala", href: "/tools/numeri" },
+          { label: "Simulatore cassa & stock", href: "/piano/simulatore" },
         ],
       },
       {
         label: "Studio",
         ic: "▶",
         href: "/studio",
-        badge: "NUOVO",
+        badge: "A PARTE",
         children: [
-          { label: "Budget AI", href: "/studio#budget" },
-          { label: "Modelli e app", href: "/integrazioni/modelli" },
-          { label: "Collegamenti MCP", href: "/integrazioni/mcp" },
+          { label: "Avatar", href: "/studio/avatar" },
+          { label: "Motori e budget", href: "/studio/motori" },
+          { label: "Claude via MCP", href: "/studio/collegamenti" },
         ],
       },
       {

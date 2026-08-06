@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Sidebar from "@/components/Sidebar";
 import StudioBoard from "@/components/StudioBoard";
 import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig } from "@/lib/studio/providers";
@@ -16,6 +15,7 @@ type Progetto = {
   aspect_ratio: string; avatar_id: number | null; voice_id: string | null; status: string;
   style: string | null; reference_video_url: string | null; reference_transcript: string | null;
   image_model_id: number | null; video_model_id: number | null; flow: string | null;
+  vo_url: string | null; vo_duration: number | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -79,16 +79,16 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     {
       label: motoreImg ? `Motore immagini: ${motoreImg.label}` : "Motore immagini",
       ok: !!motoreImg?.ref_field,
-      href: "/integrazioni/modelli",
+      href: "/studio/motori",
       nota: motoreImg?.ref_field
         ? "Accetta le foto dell'avatar: il volto resta lo stesso"
         : "Questo modello NON accetta riferimenti: con un avatar la generazione viene rifiutata",
     },
-    { label: "Budget AI", ok: Number(budget?.daily_cap ?? 0) > 0, href: "/studio", nota: "Tetto a zero = generazioni ferme" },
+    { label: "Budget AI", ok: Number(budget?.daily_cap ?? 0) > 0, href: "/studio/motori", nota: "Tetto a zero = generazioni ferme" },
     {
       label: stile.serveAvatar ? "Avatar con foto" : "Avatar (facoltativo per questo stile)",
       ok: stile.serveAvatar ? avatarPronto : true,
-      href: "/studio", nota: "Le foto di riferimento tengono lo stesso volto in tutte le clip",
+      href: "/studio/avatar", nota: "Le foto di riferimento tengono lo stesso volto in tutte le clip",
     },
     {
       // Non è una condizione per partire: i modelli video generano l'audio da
@@ -104,49 +104,46 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   ];
 
   return (
-    <div className="shell">
-      <Sidebar active="Studio" />
-      <main className="main">
-        <div className="topbar">
-          <div className="breadcrumb">
-            <span>⌂</span>
-            <Link className="day-link" href="/studio">Studio</Link>
-            <span>/</span><span className="cur">{progetto.name}</span>
-          </div>
-          <div className="sb-meta">
-            {progetto.angle && <span className="sb-meta-angle">{progetto.angle}</span>}
-            <span className="sb-meta-chip">{stile.icon} {stile.nome}</span>
-            <span className="sb-meta-chip">{progetto.aspect_ratio}</span>
-            {avatarNome && <span className="sb-meta-chip">👤 {avatarNome}{!avatarPronto && " ⚠"}</span>}
-          </div>
+    <>
+      <div className="topbar">
+        <div className="breadcrumb">
+          <Link className="day-link" href="/studio">Le tue ads</Link>
+          <span>/</span><span className="cur">{progetto.name}</span>
         </div>
+        <div className="sb-meta">
+          {progetto.angle && <span className="sb-meta-angle">{progetto.angle}</span>}
+          <span className="sb-meta-chip">{stile.icon} {stile.nome}</span>
+          <span className="sb-meta-chip">{progetto.aspect_ratio}</span>
+          {avatarNome && <span className="sb-meta-chip">👤 {avatarNome}{!avatarPronto && " ⚠"}</span>}
+        </div>
+      </div>
 
-        <StudioBoard
-          progettoId={progetto.id}
-          nomeProgetto={progetto.name}
-          formato={progetto.aspect_ratio}
-          voceProgetto={progetto.voice_id}
-          scene={(sRes.data as never[]) ?? []}
-          assets={(aRes.data as never[]) ?? []}
-          budget={(bRes.data as never) ?? null}
-          stimaImmagine={motoreImg?.stima ?? cfg?.stimaImage ?? 0.05}
-          stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
-          videoRiferimento={progetto.reference_video_url}
-          transcript={progetto.reference_transcript}
-          stileNome={`${stile.icon} ${stile.nome}`}
-          stileId={progetto.style}
-          checklist={checklist}
-          avatars={((avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [])
-            .map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0 }))}
-          modelli={modelli}
-          imageModelId={progetto.image_model_id}
-          videoModelId={progetto.video_model_id}
-          flow={progetto.flow}
-          angolo={progetto.angle}
-          angoliBibbia={angoliBibbia}
-          avatarId={progetto.avatar_id}
-        />
-      </main>
-    </div>
+      <StudioBoard
+        progettoId={progetto.id}
+        nomeProgetto={progetto.name}
+        formato={progetto.aspect_ratio}
+        voceProgetto={progetto.voice_id}
+        scene={(sRes.data as never[]) ?? []}
+        assets={(aRes.data as never[]) ?? []}
+        budget={(bRes.data as never) ?? null}
+        stimaImmagine={motoreImg?.stima ?? cfg?.stimaImage ?? 0.05}
+        stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
+        videoRiferimento={progetto.reference_video_url}
+        transcript={progetto.reference_transcript}
+        stileNome={`${stile.icon} ${stile.nome}`}
+        stileId={progetto.style}
+        checklist={checklist}
+        avatars={((avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [])
+          .map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0 }))}
+        modelli={modelli}
+        imageModelId={progetto.image_model_id}
+        videoModelId={progetto.video_model_id}
+        flow={progetto.flow}
+        angolo={progetto.angle}
+        angoliBibbia={angoliBibbia}
+        avatarId={progetto.avatar_id}
+        voceUnica={progetto.vo_url ? { url: progetto.vo_url, durata: Number(progetto.vo_duration ?? 0) } : null}
+      />
+    </>
   );
 }

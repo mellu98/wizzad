@@ -113,8 +113,59 @@ export async function sintetizzaVoce(opts: {
   }
 }
 
-/** Trascrizione (Scribe): legge le ads di riferimento caricate su Studio. */
-export async function trascrivi(fileUrl: string): Promise<{ ok: boolean; testo?: string; error?: string }> {
+/**
+ * La presa unica: tutto il copione in un file solo.
+ *
+ * Non è sintetizzaVoce con un testo più lungo: è il presupposto del montaggio.
+ * Generando a pezzi il timbro cambia (il modello non è deterministico) e il
+ * ritmo salta, e in montaggio si sentono i tagli.
+ */
+export async function vocePiena(opts: {
+  copione: string; voiceId?: string | null; progettoId: number;
+}): Promise<EsitoVoce> {
+  const cfg = await elevenConfig();
+  if (!cfg) return { ok: false, error: "ElevenLabs non configurato: manca la API key in Integrazioni" };
+  const voiceId = (opts.voiceId ?? "").trim() || cfg.voiceDefault;
+  if (!voiceId) return { ok: false, error: "Nessuna voce scelta: impostala sul progetto o come predefinita in Integrazioni → ElevenLabs" };
+  const testo = opts.copione.trim();
+  if (!testo) return { ok: false, error: "Nessuna battuta scritta: la voce non ha cosa dire" };
+
+  try {
+    const res = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
+      method: "POST",
+      headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
+      body: JSON.stringify({
+        text: testo, model_id: cfg.modelTts,
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+      }),
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      return { ok: false, error: `ElevenLabs HTTP ${res.status}: ${txt.slice(0, 160)}` };
+    }
+    const audio = Buffer.from(await res.arrayBuffer());
+    const supabase = getServerSupabase();
+    const path = `voce/ad-${opts.progettoId}-${Date.now()}.mp3`;
+    const up = await supabase.storage.from("studio").upload(path, audio, { contentType: "audio/mpeg", upsert: true });
+    if (up.error) return { ok: false, error: `Storage: ${up.error.message}` };
+    const { data } = supabase.storage.from("studio").getPublicUrl(path);
+    if (!data?.publicUrl) return { ok: false, error: "Storage: URL pubblico non disponibile" };
+    return { ok: true, url: data.publicUrl, voiceId, caratteri: testo.length };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+export type ParolaScribe = { testo: string; da: number; a: number };
+
+/**
+ * Trascrizione (Scribe): legge le ads di riferimento, e restituisce anche i
+ * tempi PAROLA PER PAROLA — è quello che rende possibile allineare le scene
+ * alla voce invece di stimarle.
+ */
+export async function trascrivi(fileUrl: string): Promise<{
+  ok: boolean; testo?: string; parole?: ParolaScribe[]; error?: string;
+}> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato" };
   try {
@@ -131,8 +182,16 @@ export async function trascrivi(fileUrl: string): Promise<{ ok: boolean; testo?:
       const txt = await res.text();
       return { ok: false, error: `Scribe HTTP ${res.status}: ${txt.slice(0, 160)}` };
     }
-    const j = await res.json() as { text?: string };
-    return { ok: true, testo: j.text ?? "" };
+    const j = await res.json() as {
+      text?: string;
+      words?: { text?: string; word?: string; start?: number; end?: number; type?: string }[];
+    };
+    // Scribe marca anche gli spazi: si tengono solo le parole vere.
+    const parole = (j.words ?? [])
+      .filter((w) => (w.type ?? "word") === "word")
+      .map((w) => ({ testo: String(w.text ?? w.word ?? "").trim(), da: Number(w.start ?? 0), a: Number(w.end ?? 0) }))
+      .filter((w) => w.testo);
+    return { ok: true, testo: j.text ?? "", parole };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

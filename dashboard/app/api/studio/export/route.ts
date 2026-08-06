@@ -17,19 +17,22 @@ export async function POST(req: Request) {
 
   const supabase = getServerSupabase();
   const [pRes, sRes] = await Promise.all([
-    supabase.from("studio_projects").select("name, aspect_ratio").eq("id", pid).eq("brand", BRAND).maybeSingle(),
+    supabase.from("studio_projects").select("name, aspect_ratio, vo_url, vo_duration").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes")
-      .select("idx, beat, speech, duration_s, start_image_url, video_url, audio_url")
+      .select("idx, beat, speech, duration_s, start_image_url, video_url, audio_url, vo_start, vo_end, vo_words")
       .eq("project_id", pid).eq("brand", BRAND).order("idx"),
   ]);
 
-  const prog = pRes.data as { name: string; aspect_ratio: string } | null;
+  const prog = pRes.data as { name: string; aspect_ratio: string; vo_url: string | null; vo_duration: number | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
 
   const scene = (sRes.data as ScenaExport[]) ?? [];
   if (scene.length === 0) return NextResponse.json({ ok: false, error: "Nessuna scena da montare" }, { status: 400 });
 
-  const p = costruisciPacchetto({ nome: prog.name, formato: prog.aspect_ratio || "9:16", scene });
+  const p = costruisciPacchetto({
+    nome: prog.name, formato: prog.aspect_ratio || "9:16", scene,
+    voceUnica: prog.vo_url ? { url: prog.vo_url, durata: Number(prog.vo_duration ?? 0) } : null,
+  });
 
   return NextResponse.json({
     ok: true,
@@ -38,5 +41,6 @@ export async function POST(req: Request) {
     scene: p.scene,
     avvisi: p.avvisi,
     conClip: scene.filter((s) => s.video_url).length,
+    voceUnica: !!prog.vo_url,
   });
 }
