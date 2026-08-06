@@ -220,20 +220,69 @@ export default function StudioBoard({
   const video = assets.filter((a) => a.kind === "video");
   const generando = scene.some((s) => s.status === "generating");
 
+  // ── Il percorso, come lo racconta Starpop: un passo alla volta ───────────
+  //
+  // Sei tab con lo stesso peso non dicono da dove si comincia. La pipeline è
+  // una sola — copione → storyboard → immagini → voce → clip → consegna — e
+  // ognuno di questi stati è calcolato dai dati veri, non dichiarato.
+  //
+  // La voce unica sta PRIMA delle clip di proposito: fissa le durate vere
+  // delle scene, e una clip generata sulla durata sbagliata è pagata due volte.
+  const conCopy = scene.filter((s) => (s.speech ?? "").trim()).length;
+  const conRegia = scene.filter((s) => (s.prompt ?? "").trim()).length;
+  const conFrame = scene.filter((s) => s.start_image_url || s.video_url).length;
+  const conClip = scene.filter((s) => s.video_url).length;
+  const nScene = scene.length;
+  const inCoda = scene.some((s) => s.status === "generating");
+
+  type Passo = { n: number; tab: typeof tab; label: string; stato: "fatto" | "corso" | "dafare"; conta?: string };
+  const stato = (fatti: number, tot: number): Passo["stato"] =>
+    tot > 0 && fatti >= tot ? "fatto" : fatti > 0 ? "corso" : "dafare";
+  const passi: Passo[] = [
+    { n: 1, tab: "lavagna", label: "Copione", stato: stato(conCopy, nScene), conta: nScene ? `${conCopy}/${nScene}` : undefined },
+    { n: 2, tab: "storyboard", label: "Storyboard", stato: stato(conRegia, nScene), conta: nScene ? `${conRegia}/${nScene}` : undefined },
+    { n: 3, tab: "immagini", label: "Immagini", stato: stato(conFrame, nScene), conta: nScene ? `${conFrame}/${nScene}` : undefined },
+    { n: 4, tab: "finale", label: "Voce unica", stato: voceUnica ? "fatto" : "dafare" },
+    { n: 5, tab: "video", label: "Clip", stato: stato(conClip, nScene), conta: nScene ? `${conClip}/${nScene}` : undefined },
+    { n: 6, tab: "finale", label: "Consegna", stato: conClip === nScene && nScene > 0 ? "corso" : "dafare" },
+  ];
+
+  // La prossima azione: una sola, calcolata, col bottone che porta lì.
+  const prossimo = inCoda
+    ? { testo: "Generazioni in corso: i risultati arrivano da soli, non serve ripremere.", bottone: null as null | { label: string; vai: typeof tab } }
+    : nScene === 0 || conCopy === 0
+      ? { testo: "Si parte dal copione: scegli le sezioni del flow e falle sviluppare all'AI. Il copy costa millesimi, una clip cinquanta centesimi — si gioca qui.", bottone: { label: "✎ Scrivi il copione", vai: "lavagna" as const } }
+      : conCopy < nScene
+        ? { testo: `${nScene - conCopy} scene sono ancora senza battuta: si scrivono nella Lavagna prima di generare qualsiasi cosa.`, bottone: { label: "✎ Completa il copione", vai: "lavagna" as const } }
+        : conRegia < nScene
+          ? { testo: `Il copione c'è. Ora la regia: ${nScene - conRegia} scene non dicono ancora cosa si vede. Ogni scena vuole il suo prompt.`, bottone: { label: "🎬 Scrivi la regia", vai: "storyboard" as const } }
+          : conFrame < nScene
+            ? { testo: `Mancano ${nScene - conFrame} immagini di partenza: sono il frame che tiene fermo il personaggio. «Genera tutto» le fa in parallelo.`, bottone: { label: "🖼 Genera le immagini", vai: "storyboard" as const } }
+            : !voceUnica && conClip < nScene
+              ? { testo: "Prima delle clip, la voce unica: una presa sola fissa le durate vere delle scene e i sottotitoli al fotogramma. Farla dopo significa clip da rigenerare.", bottone: { label: "🎙 Fai la voce unica", vai: "finale" as const } }
+              : conClip < nScene
+                ? { testo: `Le durate sono quelle vere. Mancano ${nScene - conClip} clip: «Genera tutto» fa partire quelle delle scene pronte.`, bottone: { label: "▶ Genera le clip", vai: "storyboard" as const } }
+                : { testo: "Tutte le clip ci sono: scarica il pacchetto di montaggio e chiudi in CapCut o con Remotion.", bottone: { label: "📦 Vai alla consegna", vai: "finale" as const } };
+
   return (
     <div className="sb">
       <div className="sb-bar">
-        <div className="sb-tabs">
-          {([
-            ["lavagna", "Lavagna"],
-            ["storyboard", "Storyboard"],
-            ["riferimento", `Riferimento${frames.length ? ` · ${frames.length}` : ""}`],
-            ["immagini", `Immagini · ${immagini.length}`],
-            ["video", `Video · ${video.length}`],
-            ["finale", `Finale · ${scene.filter((s) => s.video_url).length}/${scene.length}`],
-          ] as const).map(([k, l]) => (
-            <button key={k} className={`sb-tab ${tab === k ? "on" : ""}`} onClick={() => setTab(k)} type="button">{l}</button>
+        <div className="sb-passi" role="tablist" aria-label="Percorso dell'ad">
+          {passi.map((p) => (
+            <button key={p.n} type="button" role="tab" aria-selected={tab === p.tab}
+              className={`sb-passo ${p.stato} ${tab === p.tab ? "on" : ""}`}
+              onClick={() => setTab(p.tab)}>
+              <span className="sb-passo-n">{p.stato === "fatto" ? "✓" : p.n}</span>
+              <span className="sb-passo-l">{p.label}</span>
+              {p.conta && <span className="sb-passo-c">{p.conta}</span>}
+            </button>
           ))}
+          <button type="button"
+            className={`sb-passo extra ${tab === "riferimento" ? "on" : ""}`}
+            onClick={() => setTab("riferimento")}
+            title="Facoltativo: carica un'ad di riferimento e marca i frame da rifare">
+            <span className="sb-passo-l">Riferimento{frames.length ? ` · ${frames.length}` : ""}</span>
+          </button>
         </div>
         <div className="sb-right">
           <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs)">
@@ -246,6 +295,18 @@ export default function StudioBoard({
         </div>
       </div>
 
+      {/* La prossima azione, una sola. È la differenza fra un tool che si
+          impara e un tool che si usa. */}
+      <div className={`sb-next ${inCoda ? "coda" : ""}`}>
+        <span className="sb-next-eti">{inCoda ? "In corso" : "Prossimo passo"}</span>
+        <span className="sb-next-txt">{prossimo.testo}</span>
+        {prossimo.bottone && tab !== prossimo.bottone.vai && (
+          <button className="sb-next-btn" type="button" onClick={() => setTab(prossimo.bottone!.vai)}>
+            {prossimo.bottone.label}
+          </button>
+        )}
+      </div>
+
       <div className="sb-check">
         <span className="sb-check-stile">{stileNome}</span>
         {checklist.map((c) => (
@@ -256,7 +317,7 @@ export default function StudioBoard({
           </a>
         ))}
         {budget && (
-          <a className={`sb-check-item bud ${Number(budget.daily_cap) > 0 ? "" : "ko"}`} href="/studio#budget"
+          <a className={`sb-check-item bud ${Number(budget.daily_cap) > 0 ? "" : "ko"}`} href="/studio/motori"
             title="Apri il budget AI: è il tetto giornaliero che decide se una generazione può partire">
             {Number(budget.daily_cap) > 0
               ? `Budget oggi ${eur(Number(budget.residuo))} / ${eur(Number(budget.daily_cap))}`

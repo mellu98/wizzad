@@ -54,20 +54,45 @@ export default function StudioNewProject({ avatars, angoli = [] }: {
     return <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ Nuova ad</button>;
   }
 
+  // Sedici stili in una griglia sola non si scelgono: si raggruppano per
+  // famiglia, come il menu numerato di Starpop, e ogni gruppo dice a cosa
+  // serve. La scelta è per contenuto, non per estetica.
+  const gruppo = (s: (typeof STILI_AD)[number]) =>
+    s.famiglia === "paper" ? "Carta"
+      : s.famiglia === "artigianale" ? "Artigianale"
+        : s.famiglia === "spiegazione" ? "Spiegazione"
+          : s.serveAvatar ? "Con il tuo avatar" : "Senza attori";
+  const GRUPPI: { nome: string; sub: string }[] = [
+    { nome: "Con il tuo avatar", sub: "Una persona ricorrente che parla: prova sociale. Vive sulle foto di riferimento." },
+    { nome: "Spiegazione", sub: "Si vede il perché: il corpo, la storia animata, le frecce." },
+    { nome: "Senza attori", sub: "Niente volti da tenere coerenti: i più economici e veloci da iterare." },
+    { nome: "Carta", sub: "Il materiale è il personaggio. Le transizioni le porta la carta stessa." },
+    { nome: "Artigianale", sub: "Stop-motion: plastilina, lana, miniature. Si ferma il pollice." },
+  ];
+
   return (
     <div className="snp snp-wide">
-      <div className="snp-stili">
-        {STILI_AD.map((s) => (
-          <button key={s.id} type="button"
-            className={`snp-stile ${stile === s.id ? "on" : ""}`}
-            onClick={() => setStile(s.id)} title={s.quando}>
-            <span className="snp-stile-ic">{s.icon}</span>
-            <b>{s.nome}</b>
-            <em>{s.tagline}</em>
-          </button>
-        ))}
-      </div>
-      <p className="snp-quando">{scelto.quando}</p>
+      {GRUPPI.map((g) => {
+        const stili = STILI_AD.filter((s) => gruppo(s) === g.nome);
+        if (stili.length === 0) return null;
+        return (
+          <div key={g.nome} className="snp-gruppo">
+            <div className="snp-gruppo-h"><b>{g.nome}</b><span>{g.sub}</span></div>
+            <div className="snp-stili">
+              {stili.map((s) => (
+                <button key={s.id} type="button"
+                  className={`snp-stile ${stile === s.id ? "on" : ""}`}
+                  onClick={() => setStile(s.id)} title={s.quando}>
+                  <span className="snp-stile-ic">{s.icon}</span>
+                  <b>{s.nome}</b>
+                  <em>{s.tagline}</em>
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+      <p className="snp-quando"><b>{scelto.icon} {scelto.nome}</b> — {scelto.quando}</p>
 
       <label className="snp-flow-eti">Flow di vendita — l&apos;ordine in cui le informazioni devono arrivare
         <select value={flow} onChange={(e) => setFlow(e.target.value)}>
