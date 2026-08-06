@@ -110,7 +110,7 @@ export function costruisciInput(m: Modello, opts: {
   riferimenti?: string[];
   durata?: number;
 }): { input: Record<string, unknown>; riferimentiUsati: number; riferimentiIgnorati: number } {
-  const input: Record<string, unknown> = { ...m.extra, prompt: opts.prompt };
+  const input: Record<string, unknown> = { prompt: opts.prompt };
   if (opts.aspectRatio) input.aspect_ratio = opts.aspectRatio;
 
   const rif = (opts.riferimenti ?? []).filter(Boolean);
@@ -124,6 +124,15 @@ export function costruisciInput(m: Modello, opts: {
   if (opts.durata && m.duration_field) {
     input[m.duration_field] = m.duration_as_text ? String(Math.round(opts.durata)) : Math.round(opts.durata);
   }
+
+  // `extra` va applicato PER ULTIMO, non per primo.
+  //
+  // Prima veniva sparso all'inizio e ogni campo calcolato qui lo sovrascriveva:
+  // un modello che chiama il formato `image_size` invece di `aspect_ratio` non
+  // aveva modo di dirlo, e si ritrovava un `aspect_ratio` che ignora e nessun
+  // `image_size`. È lo stesso errore silenzioso di `ref_field`, che era già
+  // costato un avatar con la faccia diversa a ogni scena.
+  Object.assign(input, m.extra);
 
   return { input, riferimentiUsati: usati, riferimentiIgnorati: rif.length - usati };
 }
