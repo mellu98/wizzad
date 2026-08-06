@@ -120,6 +120,17 @@ export default function IntegrationCard(props: IntegrationCardProps) {
         setSaveMsg(null);
         setVerifyRes({ ok: !!json.ok, detail: json.detail ?? json.error ?? "—" });
         setLastAt(new Date().toISOString());
+        // La verifica ora salva anche i campi compilati: se è andata, i secret
+        // digitati sono nel DB e il campo torna vuoto (mascherato), come dopo
+        // un salvataggio esplicito.
+        if (json.ok) {
+          setVals((prev) => {
+            const next = { ...prev };
+            for (const f of props.fields) if (f.secret && next[f.name]) next[f.name] = "";
+            return next;
+          });
+          setConfigured(true);
+        }
       }
     } catch (e) {
       setVerifyRes({ ok: false, detail: e instanceof Error ? e.message : String(e) });

@@ -42,28 +42,20 @@ export async function POST(req: Request) {
       }
     }
 
-    // merge non distruttivo: i campi secret vuoti NON sovrascrivono l'esistente
-    const { data: existing } = await supabase
-      .from("integration_settings")
-      .select("secrets, config")
-      .eq("connector", connector)
-      .single();
-
-    const secrets = { ...(existing?.secrets ?? {}) };
-    for (const [k, v] of Object.entries(body.secrets ?? {})) {
-      if (v && v.trim()) secrets[k] = v.trim();
-    }
-    const config = { ...(existing?.config ?? {}), ...(body.config ?? {}) };
-
-    const { error } = await supabase
-      .from("integration_settings")
-      .update({ secrets, config, updated_at: new Date().toISOString() })
-      .eq("connector", connector);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true });
+    const esito = await salvaConnettore(connector, body.secrets, body.config);
+    if (!esito.ok) return NextResponse.json({ error: esito.error }, { status: 500 });
+    return NextResponse.json({ ok: true, verified: true });
   }
 
   if (action === "verify") {
+    // Se arrivano campi compilati, si salvano PRIMA di verificare: chi incolla
+    // la chiave e preme «Verifica» si aspetta che venga usata quella — non un
+    // «API key mancante» perché il salvataggio era un passaggio a parte.
+    const haSecrets = Object.values(body.secrets ?? {}).some((v) => v && v.trim());
+    if (haSecrets || Object.keys(body.config ?? {}).length > 0) {
+      const esito = await salvaConnettore(connector, body.secrets, body.config);
+      if (!esito.ok) return NextResponse.json({ ok: false, error: `Salvataggio fallito: ${esito.error}` }, { status: 500 });
+    }
     const result = await verify(connector);
     await supabase
       .from("integration_settings")
@@ -77,6 +69,46 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ error: "Azione sconosciuta" }, { status: 400 });
+}
+
+/**
+ * Salvataggio con UPSERT e rilettura di conferma.
+ *
+ * Il vecchio codice faceva UPDATE ... WHERE connector = X: se la riga non era
+ * mai esistita (ElevenLabs non era nemmeno ammesso dal CHECK, fino alla
+ * migration 0045), Postgres aggiornava zero righe senza errore, la UI diceva
+ * «Salvato» e il database restava vuoto. Un salvataggio è avvenuto solo
+ * quando la rilettura lo conferma.
+ */
+async function salvaConnettore(
+  connector: string,
+  nuoviSecrets?: Record<string, string>,
+  nuovaConfig?: Record<string, string>
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const supabase = getServerSupabase();
+  // merge non distruttivo: i campi secret vuoti NON sovrascrivono l'esistente
+  const { data: existing } = await supabase
+    .from("integration_settings")
+    .select("secrets, config")
+    .eq("connector", connector)
+    .maybeSingle();
+
+  const secrets = { ...((existing?.secrets as Record<string, string>) ?? {}) };
+  for (const [k, v] of Object.entries(nuoviSecrets ?? {})) {
+    if (v && v.trim()) secrets[k] = v.trim();
+  }
+  const config = { ...((existing?.config as Record<string, string>) ?? {}), ...(nuovaConfig ?? {}) };
+
+  const { error } = await supabase
+    .from("integration_settings")
+    .upsert({ connector, secrets, config, updated_at: new Date().toISOString() }, { onConflict: "connector" });
+  if (error) return { ok: false, error: error.message };
+
+  const check = await supabase
+    .from("integration_settings")
+    .select("connector").eq("connector", connector).maybeSingle();
+  if (!check.data) return { ok: false, error: "scrittura non confermata dalla rilettura" };
+  return { ok: true };
 }
 
 type VerifyResult = { ok: boolean; detail: string };
