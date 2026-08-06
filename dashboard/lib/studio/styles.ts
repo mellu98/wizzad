@@ -38,6 +38,13 @@ export type StileAd = {
   moto?: { mossa: string; come: string; resa: "buona" | "media" | "scarsa" }[];
   /** cosa va storto, e come si rimedia: la tabella che fa risparmiare le clip */
   errori?: { sintomo: string; rimedio: string }[];
+  /**
+   * Il motore che rende meglio QUESTO stile (model_id del catalogo).
+   * Entra nella catena di scelta dopo la preferenza esplicita e quella del
+   * progetto: uno stile dichiara il suo motore solo dove c'è evidenza reale,
+   * non per completezza.
+   */
+  motori?: { image?: string; video?: string };
 };
 
 /**
@@ -64,6 +71,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Authentic UGC style: shot on a smartphone, natural home lighting, slight grain, slightly imperfect half-body framing, lived-in Italian home interior. No studio aesthetics, no set styling.",
     video: "Natural homemade-video motion, nearly static camera with subtle selfie-style micro shake, spontaneous expressions.",
     serveAvatar: true,
+    motori: { video: "google/veo3-fast" },
     fisicita: "Shot on a phone by the person themselves — slightly off-centre framing, natural window light with visible falloff, real lived-in clutter in the background, sensor grain in the shadows. No colour grading, no rim light, no styled set.",
     camera: "Braccio teso, appena sopra l'altezza degli occhi, mezzo busto. È l'angolo del selfie a dire «vero»: da altezza treppiede diventa uno spot.",
     moto: [
@@ -106,6 +114,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Podcast studio frame: dynamic microphone in the foreground, headphones, warm soft lighting, dark background with acoustic panels and a soft neon sign, frontal half-body framing.",
     video: "Static podcast shot with occasional cuts, the subject talks into the microphone with minimal gesturing.",
     serveAvatar: true,
+    motori: { video: "google/veo3-fast" },
     fisicita: "A real room with acoustic treatment and practical lights — the microphone is a real dynamic mic with its own weight and shadow, the background falls into darkness. Cinematic but not glossy.",
     camera: "Fissa, frontale, mezzo busto, microfono in primo piano leggermente fuori fuoco. Una sola inquadratura per scena.",
     moto: [
@@ -192,6 +201,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "The product anthropomorphized with a realistic expressive mouth, in a real scene (nightstand, bathroom), natural light, photorealistic rendering faithful to the real product.",
     video: "The object speaks with lip-synced mouth, small 'body' movements, fixed camera.",
     serveAvatar: false,
+    motori: { video: "google/veo3-fast" },
     fisicita: "The product stays exactly the real product — same shape, same colour, same proportions. Only a mouth is added, cut into its surface, made of the same material. No eyes, no arms, no face: a mouth and nothing else.",
     camera: "Camera fissa, ravvicinata sull'oggetto, all'altezza della sua «bocca». Se la camera si muove, il lip-sync si stacca.",
     moto: [
@@ -367,6 +377,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Layered papercraft world — everything built from stacked cardstock with visible paper thickness, deep layered depth between foreground, midground and background paper planes, layered cast shadows, paper quilling details, the camera inside the scene and the paper world extending past every edge of the frame.",
     video: "Subtle stepped motion, planar movement only: elements slide and pivot as flat planes, slow parallax push through the layered paper planes. No motion blur.",
     serveAvatar: false,
+    motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, cut edges showing paper thickness, real cast shadows, soft studio lighting, the paper scene filling the entire frame.",
     camera: "State where the camera sits INSIDE the world: eye level with the paper character, worm's-eye up at the cardstock shapes, or overhead onto the paper street.",
     moto: [
@@ -390,6 +401,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Flat construction-paper cutout scene — simple layered flat card shapes, snipped edges, visible paper grain, jointed paper puppet characters, soft drop shadows between the layers, bold flat colors, the scene filling the entire frame with the camera inside the paper world.",
     video: "Stop-motion cadence, 12 fps judder, slight frame-to-frame jitter, no motion blur. Jointed paper puppets pivot at the joints; one simple gesture per shot.",
     serveAvatar: false,
+    motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, cut edges showing paper thickness, real cast shadows, soft studio lighting, the paper scene filling the entire frame.",
     camera: "Dichiara l'angolo dall'interno della scena: all'altezza del pupazzo, dal basso, dall'alto.",
     moto: [
@@ -411,6 +423,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Handmade paper stop-motion scene — torn paper edges, visible glue seams, construction-paper grain, hand-placed imperfection, soft practical lighting with visible falloff, the scene filling the entire frame.",
     video: "Stop-motion cadence, 12 fps judder, slight frame-to-frame jitter, no motion blur. Planar motion only.",
     serveAvatar: false,
+    motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, torn edges showing paper thickness, real cast shadows, soft practical lighting, the paper scene filling the entire frame.",
     camera: "Camera dentro la scena, angolo dichiarato in ogni prompt.",
     moto: [
@@ -430,6 +443,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Mixed-media paper collage world — the entire scene built from cutouts composed into one deep coherent scene: black-and-white photographic cutout faces on hand-drawn paper bodies, clothing collaged from colorful patterned paper, structures built from cardboard and newspaper fragments, vintage magazine clippings, washi tape strips and vintage stamps tucked through the scene, hand-drawn ink details over the paper, rich saturated collage colors against newsprint neutrals, the camera inside the scene.",
     video: "Stop-motion cadence, 12 fps judder, no motion blur. Cutouts slide and pivot as flat planes.",
     serveAvatar: false,
+    motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical paper, photographed — visible paper grain, scissor-cut edges showing thickness, real cast shadows, the collage scene filling the entire frame.",
     camera: "Camera dentro il mondo. Lo sfondo è scenario (cielo, strada, stanza), mai una tavola con sopra i pezzi incollati.",
     moto: [
@@ -450,6 +464,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Origami world scene — everything folded from paper with clean geometric creases: delicate origami figures, crisp angular folds on every object, pleated paper details, soft pastel-colored papers, soft diffused lighting casting gentle shadows that reveal the dimensional paper folds, the handcrafted feel of a stop-motion paper world, the scene filling the entire frame with the camera inside the paper world.",
     video: "Subtle stepped motion, no motion blur. Folds open and close; forms unfold into the next shape.",
     serveAvatar: false,
+    motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical folded paper, photographed — crisp crease lines, folded edges showing paper thickness, real cast shadows, soft diffused lighting, the scene filling the entire frame.",
     camera: "Camera dentro la scena, angolo dichiarato.",
     moto: [

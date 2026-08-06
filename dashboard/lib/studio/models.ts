@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { stileById } from "./styles";
 
 // Quale modello, di quale app, per questo lavoro.
 //
@@ -72,15 +73,27 @@ export async function risolviModello(opts: {
     return { ok: true, modello: { ...m, stima: Number(m.stima) } };
   }
 
-  // Scelta del progetto.
+  // Scelta del progetto — e, in mancanza, quella dello STILE del progetto.
   if (opts.progettoId) {
     const { data } = await supabase.from("studio_projects")
-      .select("image_model_id, video_model_id").eq("id", opts.progettoId).eq("brand", BRAND).maybeSingle();
-    const p = data as { image_model_id: number | null; video_model_id: number | null } | null;
+      .select("image_model_id, video_model_id, style").eq("id", opts.progettoId).eq("brand", BRAND).maybeSingle();
+    const p = data as { image_model_id: number | null; video_model_id: number | null; style: string | null } | null;
     const scelto = opts.kind === "image" ? p?.image_model_id : p?.video_model_id;
     if (scelto) {
       const m = await modelloPerId(scelto);
       if (m?.enabled) return { ok: true, modello: m };
+    }
+
+    // Lo stile dichiara il suo motore solo dove c'è evidenza (styles.ts): la
+    // carta rende su Nano Banana, i formati parlanti vivono sul dialogo
+    // nativo di Veo. Se il model_id indicato non esiste più nel catalogo o è
+    // spento, si scende al predefinito senza fare rumore: è una preferenza,
+    // non un requisito.
+    const hint = stileById(p?.style)?.motori?.[opts.kind];
+    if (hint) {
+      const { data: mh } = await supabase.from("ai_models").select("*")
+        .eq("brand", BRAND).eq("kind", opts.kind).eq("model_id", hint).eq("enabled", true).maybeSingle();
+      if (mh) return { ok: true, modello: { ...(mh as Modello), stima: Number((mh as Modello).stima) } };
     }
   }
 

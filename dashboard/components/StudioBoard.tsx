@@ -9,6 +9,7 @@ import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
+import { STILI_AD } from "@/lib/studio/styles";
 import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
@@ -148,6 +149,29 @@ export default function StudioBoard({
   async function salvaVoce(v: string) {
     setVoce(v);
     await post("/api/studio/voci", { progetto_id: progettoId, voice_id: v });
+  }
+
+  // Lo stile scelto per il «rifai tutti»: parte dallo stile del progetto.
+  const [stileBatch, setStileBatch] = useState<string>(stileId ?? "ugc");
+
+  // Tutta la creative in uno stile: un rifai per ogni frame marcato, scalati
+  // di mezzo secondo per non fare la fila sulla stessa richiesta. Ogni avvio
+  // prenota il suo budget; se uno fallisce, gli altri continuano e il log
+  // dice quale e perché.
+  async function rifaiTutti() {
+    if (busy.batch || frames.length === 0) return;
+    setBusy((b) => ({ ...b, batch: true })); setMsg(null);
+    let ok = 0; const errori: string[] = [];
+    try {
+      for (const f of frames) {
+        const j = await post("/api/studio/assets", { azione: "rifai", id: f.id, progetto_id: progettoId, stile: stileBatch });
+        if (j.ok) ok++; else errori.push(`frame ${f.id}: ${j.error}`);
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      setMsg(`${ok}/${frames.length} ricreazioni avviate in stile «${STILI_AD.find((x) => x.id === stileBatch)?.nome}»: arrivano nel tab Immagini.`
+        + (errori.length ? ` Non partite — ${errori[0]}${errori.length > 1 ? ` (e altre ${errori.length - 1})` : ""}` : ""));
+      if (ok > 0) avviaPolling();
+    } finally { setBusy((b) => ({ ...b, batch: false })); }
   }
 
   async function azioneScena(id: number, azione: "duplica" | "elimina") {
@@ -438,6 +462,26 @@ export default function StudioBoard({
         </div>
       )}
 
+      {tab === "riferimento" && frames.length > 0 && (
+        // La creative intera, rifatta in uno stile di animazione: scegli lo
+        // stile e ogni frame marcato viene ricreato lì — stesso beat, stessa
+        // composizione, il nostro avatar e il nostro prodotto. I risultati
+        // arrivano nel tab Immagini, da lì si animano.
+        <div className="sb-next" style={{ marginBottom: 10 }}>
+          <span className="sb-next-eti">Rifai la creative</span>
+          <span className="sb-next-txt">
+            Ricrea i <b>{frames.length} frame marcati</b> in uno stile di animazione, uno per uno,
+            tenendo l&apos;inquadratura di ognuno.
+          </span>
+          <select className="sb-voice" value={stileBatch} onChange={(e) => setStileBatch(e.target.value)}>
+            {STILI_AD.map((st) => <option key={st.id} value={st.id}>{st.icon} {st.nome}</option>)}
+          </select>
+          <button className="sb-next-btn" type="button" disabled={busy.batch}
+            onClick={rifaiTutti}>
+            {busy.batch ? "Avvio…" : `✨ Rifai tutti · ${eur(frames.length * stimaImmagine)}`}
+          </button>
+        </div>
+      )}
       {tab === "riferimento" && (
         <StudioReference
           progettoId={progettoId}
