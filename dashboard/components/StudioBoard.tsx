@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
 import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
+import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
@@ -269,6 +270,7 @@ export default function StudioBoard({
         immagine={imageModelId} video={videoModelId}
         avatars={avatars} avatarId={avatarId}
       />
+      <StileRegole stileId={stileId} />
       {msg && <div className="sb-msg">{msg}</div>}
       {tuttoLog && <pre className="sb-log">{tuttoLog}</pre>}
 

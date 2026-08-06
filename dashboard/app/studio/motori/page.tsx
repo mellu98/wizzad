@@ -3,6 +3,7 @@ import BudgetAI from "@/components/BudgetAI";
 import ModelliCatalogo, { type Modello } from "@/components/ModelliCatalogo";
 import { listaModelli } from "@/lib/studio/models";
 import { statoProvider } from "@/lib/studio/providers";
+import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { getServerSupabase } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +18,11 @@ type Budget = { daily_cap: number; autonomous: boolean; prenotato: number; speso
 // «perché questa generazione non parte» ha la risposta sempre in uno dei due.
 export default async function StudioMotoriPage() {
   const supabase = getServerSupabase();
-  const [budRes, modelli, prov] = await Promise.all([
+  const [budRes, modelli, prov, diag] = await Promise.all([
     supabase.from("v_ai_budget_today").select("*").eq("brand", BRAND).maybeSingle(),
     listaModelli(),
     statoProvider(),
+    diagnosiStudio(),
   ]);
 
   const b = (budRes.data as Budget | null) ?? { daily_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni_oggi: 0 };
@@ -37,6 +39,24 @@ export default async function StudioMotoriPage() {
           sta in una di queste due sezioni. {prov.dettaglio}.
         </p>
       </div>
+
+      {diag.blocchi.length > 0 && (
+        <section style={{ marginBottom: 18 }}>
+          <div className="dg-lista">
+            {diag.blocchi.map((x) => (
+              <div className={`dg ${x.gravita}`} key={x.titolo}>
+                <span className="dg-ic">{x.gravita === "ferma" ? "✕" : "!"}</span>
+                <div className="dg-txt">
+                  <b>{x.titolo}</b>
+                  <p>{x.motivo}</p>
+                  <p className="dg-az">{x.azione}</p>
+                </div>
+                {x.href && <Link className="dg-vai" href={x.href}>Sistema →</Link>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <div className={`panel ${b.daily_cap > 0 ? "" : "panel-allarme"}`}>

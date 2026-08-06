@@ -4,6 +4,7 @@ import StudioProjectDelete from "@/components/StudioProjectDelete";
 import { stileById } from "@/lib/studio/styles";
 import { getServerSupabase } from "@/lib/supabase";
 import { statoProvider } from "@/lib/studio/providers";
+import { diagnosiStudio } from "@/lib/studio/diagnosi";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
@@ -20,7 +21,7 @@ type Job = { id: number; kind: string; status: string; error: string | null; cos
 // arrivare ai progetti si scorreva mezzo schermo di impostazioni.
 export default async function StudioPage() {
   const supabase = getServerSupabase();
-  const [budRes, progRes, avRes, jobRes, keyRes, prov, angRes] = await Promise.all([
+  const [budRes, progRes, avRes, jobRes, keyRes, prov, angRes, diag] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style").eq("brand", BRAND).order("id", { ascending: false }).limit(24),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
@@ -28,6 +29,7 @@ export default async function StudioPage() {
     supabase.from("mcp_keys").select("id, revoked").eq("brand", BRAND),
     statoProvider(),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").maybeSingle(),
+    diagnosiStudio(),
   ]);
 
   // Gli angoli della Bibbia: si sceglie da lì quando non se ne scrive uno nuovo.
@@ -57,6 +59,26 @@ export default async function StudioPage() {
           con un progetto di montaggio pronto.
         </p>
       </div>
+
+      {/* Perché non esce niente. Prima si scopriva solo dopo aver pagato
+          l'attesa, leggendo la colonna errore dell'ultimo job. */}
+      {diag.blocchi.length > 0 && (
+        <section style={{ marginBottom: 18 }}>
+          <div className="dg-lista">
+            {diag.blocchi.map((x) => (
+              <div className={`dg ${x.gravita}`} key={x.titolo}>
+                <span className="dg-ic">{x.gravita === "ferma" ? "✕" : "!"}</span>
+                <div className="dg-txt">
+                  <b>{x.titolo}</b>
+                  <p>{x.motivo}</p>
+                  <p className="dg-az">{x.azione}</p>
+                </div>
+                {x.href && <Link className="dg-vai" href={x.href}>Sistema →</Link>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section>
         <div className="kpis">

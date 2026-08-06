@@ -1,0 +1,116 @@
+import "server-only";
+import { getServerSupabase } from "@/lib/supabase";
+import { kieConfig, higgsfieldConfig } from "./providers";
+import { elevenConfig } from "./elevenlabs";
+import { listaModelli } from "./models";
+
+// Perché lo Studio non genera.
+//
+// Le generazioni falliscono per pochi motivi ricorrenti, e nessuno di questi si
+// legge dall'interfaccia: si legge dalla colonna `error` dei job, dopo aver
+// pagato l'attesa. Questa funzione guarda lo stato reale — connettori, catalogo
+// modelli, ultimi errori del provider — e dice cosa manca prima di premere.
+//
+// Regola: niente diagnosi inventate. Ogni voce nasce da un fatto verificabile,
+// e l'errore riportato è quello vero del provider.
+
+const BRAND = "onyx";
+
+export type Blocco = {
+  /** `ferma` = non si genera finché non lo sistemi; `limita` = si genera ma peggio */
+  gravita: "ferma" | "limita";
+  titolo: string;
+  /** cosa è successo davvero, con il testo del provider quando c'è */
+  motivo: string;
+  azione: string;
+  href?: string;
+};
+
+/** Gli errori che il provider restituisce quando il conto è a secco. */
+const SENZA_CREDITI = /credits? insufficient|insufficient credits|balance|top up/i;
+const MODELLO_IGNOTO = /model name .* not supported|not supported.*model/i;
+
+export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare: boolean }> {
+  const supabase = getServerSupabase();
+  const [kie, higgs, eleven, modelli, erroriRes] = await Promise.all([
+    kieConfig(),
+    higgsfieldConfig(),
+    elevenConfig(),
+    listaModelli(),
+    supabase.from("studio_jobs")
+      .select("id, provider, error, created_at")
+      .eq("brand", BRAND).eq("status", "error")
+      .order("id", { ascending: false }).limit(20),
+  ]);
+
+  // I rilasci di budget registrano il motivo reale anche quando il job non è
+  // mai stato creato: è lì che finiscono i «crediti insufficienti».
+  const rilasci = await supabase.from("ai_spend")
+    .select("note, created_at").eq("status", "released")
+    .order("id", { ascending: false }).limit(20);
+
+  const motivi = [
+    ...(((erroriRes.data as { error: string | null }[]) ?? []).map((r) => r.error ?? "")),
+    ...(((rilasci.data as { note: string | null }[]) ?? []).map((r) => r.note ?? "")),
+  ].filter(Boolean);
+
+  const blocchi: Blocco[] = [];
+
+  if (!kie) {
+    blocchi.push({
+      gravita: "ferma", titolo: "KIE non collegato",
+      motivo: "Senza API key non parte nessuna immagine e nessuna clip.",
+      azione: "Incolla la API key di KIE.", href: "/integrazioni/kie",
+    });
+  } else {
+    const senzaCrediti = motivi.find((m) => SENZA_CREDITI.test(m));
+    if (senzaCrediti) {
+      blocchi.push({
+        gravita: "ferma", titolo: "KIE è senza crediti",
+        motivo: `Il provider ha risposto: «${senzaCrediti.trim().slice(0, 160)}». La chiave è valida, il conto è a zero.`,
+        azione: "Ricarica i crediti su kie.ai. Finché è a secco ogni generazione fallisce subito — il budget viene rilasciato, quindi non stai perdendo soldi, ma non esce nulla.",
+        href: "/integrazioni/kie",
+      });
+    }
+    const modelloIgnoto = motivi.find((m) => MODELLO_IGNOTO.test(m));
+    if (modelloIgnoto) {
+      blocchi.push({
+        gravita: "ferma", titolo: "Un modello del catalogo non esiste su KIE",
+        motivo: `Il provider ha risposto: «${modelloIgnoto.trim().slice(0, 160)}». Gli id cambiano nel market di KIE: quello salvato non è più valido.`,
+        azione: "Apri il catalogo e correggi il model_id del motore che stai usando con quello esatto della pagina KIE.",
+        href: "/studio/motori",
+      });
+    }
+    if (!kie.eurPerCredito) {
+      blocchi.push({
+        gravita: "limita", titolo: "Il costo reale non è in euro",
+        motivo: "KIE risponde in crediti, non in euro. Senza il tasso, il costo consolidato resta la stima e il tetto giornaliero non misura la spesa vera.",
+        azione: "Aggiungi `eur_per_credito` alla configurazione KIE (lo trovi sulla tua fattura: euro spesi ÷ crediti consumati).",
+        href: "/integrazioni/kie",
+      });
+    }
+  }
+
+  // Un motore abilitato il cui provider non è collegato è una trappola: sta nel
+  // menu, si sceglie, e fallisce solo al momento di pagare l'attesa.
+  const orfani = modelli.filter((m) => m.enabled && m.provider === "higgsfield" && !higgs);
+  if (orfani.length > 0) {
+    blocchi.push({
+      gravita: "limita", titolo: `${orfani.length} motore/i abilitati senza provider collegato`,
+      motivo: `${orfani.map((m) => m.label).join(", ")}: Higgsfield non è configurato, quindi scegliendoli la generazione fallisce.`,
+      azione: "Collega Higgsfield oppure disabilita questi motori nel catalogo.",
+      href: "/studio/motori",
+    });
+  }
+
+  if (!eleven) {
+    blocchi.push({
+      gravita: "limita", titolo: "ElevenLabs non collegato",
+      motivo: "La voce unica e le voci di scena non possono partire. Le clip parlano comunque con l'audio nativo del modello video, ma i sottotitoli del montaggio restano approssimati sulla lunghezza delle parole invece di essere cronometrati sulle parole vere.",
+      azione: "Incolla la API key di ElevenLabs per abilitare la presa unica.",
+      href: "/integrazioni",
+    });
+  }
+
+  return { blocchi, puoGenerare: !blocchi.some((b) => b.gravita === "ferma") };
+}

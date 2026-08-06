@@ -81,14 +81,23 @@ export async function prenota(
   return { ok: true, spendId: (data as { id: number }).id, residuoDopo: b.residuo - stima };
 }
 
-/** Il job è andato a buon fine: la prenotazione diventa spesa reale. */
-export async function consolida(spendId: number, costoReale: number | null): Promise<void> {
+/**
+ * Il job è andato a buon fine: la prenotazione diventa spesa reale.
+ *
+ * `costoReale` deve essere in EURO. Quando il provider risponde in una sua
+ * unità (i crediti di KIE) chi chiama consolida la stima e passa la `nota` che
+ * lo dichiara: meglio una stima dichiarata che un numero in crediti che finge
+ * di essere euro.
+ */
+export async function consolida(spendId: number, costoReale: number | null, nota?: string | null): Promise<void> {
   const supabase = getServerSupabase();
-  await supabase.from("ai_spend").update({
+  const patch: Record<string, unknown> = {
     actual: costoReale,
     status: "settled",
     settled_at: new Date().toISOString(),
-  }).eq("id", spendId);
+  };
+  if (nota) patch.note = nota;
+  await supabase.from("ai_spend").update(patch).eq("id", spendId);
 }
 
 /** Il job è fallito: un errore non deve consumare il tetto. */

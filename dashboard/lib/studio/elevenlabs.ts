@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { paroleDaCaratteri, type Allineamento, type ParolaTempo } from "./voce-unica";
 
 // La voce dello Studio: ElevenLabs.
 //
@@ -24,7 +25,25 @@ export async function elevenConfig() {
     key,
     voiceDefault: String(config.voice_id ?? "").trim() || null,
     modelTts: String(config.model_tts ?? "").trim() || "eleven_multilingual_v2",
+    // Il formato del file. 128 kbps è il default del piano base; 192 richiede
+    // Creator in su. Configurabile perché chiedere un formato che il piano non
+    // copre fa fallire la chiamata con un 401 che non dice il vero motivo.
+    formato: String(config.output_format ?? "").trim() || "mp3_44100_128",
+    // Le impostazioni della voce. Per una pubblicità conviene una stabilità
+    // più bassa del default: più espressione, meno lettura da telegiornale.
+    // Restano configurabili — la voce giusta la sente il CEO, non il codice.
+    stabilita: numeroFra(config.stability, 0, 1) ?? 0.4,
+    somiglianza: numeroFra(config.similarity_boost, 0, 1) ?? 0.8,
+    stile: numeroFra(config.style, 0, 1) ?? 0,
+    velocita: numeroFra(config.speed, 0.5, 1.2) ?? 1,
   };
+}
+
+/** Un numero valido nell'intervallo, oppure null: un valore fuori scala fa fallire la chiamata. */
+function numeroFra(v: unknown, min: number, max: number): number | null {
+  if (v === undefined || v === null || String(v).trim() === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
 export type Voce = { voice_id: string; name: string; category: string | null; labels: Record<string, string> };
@@ -45,8 +64,15 @@ export async function listaVoci(): Promise<{ ok: boolean; voci: Voce[]; error?: 
   }
 }
 
+/** Alias storico: i tempi arrivano dalla sintesi o dalla trascrizione, la forma è la stessa. */
+export type ParolaScribe = ParolaTempo;
+
 export type EsitoVoce =
-  | { ok: true; url: string; voiceId: string; caratteri: number }
+  | {
+      ok: true; url: string; voiceId: string; caratteri: number;
+      /** i tempi parola per parola, quando la sintesi li ha restituiti */
+      parole?: ParolaScribe[];
+    }
   | { ok: false; error: string };
 
 /**
@@ -131,32 +157,59 @@ export async function vocePiena(opts: {
   if (!testo) return { ok: false, error: "Nessuna battuta scritta: la voce non ha cosa dire" };
 
   try {
-    const res = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
-      method: "POST",
-      headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
-      body: JSON.stringify({
-        text: testo, model_id: cfg.modelTts,
-        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
-      }),
-    });
+    // `with-timestamps` invece della sintesi semplice: ElevenLabs restituisce
+    // l'audio E i tempi carattere per carattere della SUA sintesi.
+    //
+    // Prima si generava la voce e poi la si ri-trascriveva con Scribe per
+    // sapere quando cade ogni parola. Due chiamate, e un riconoscitore che
+    // rileggeva a orecchio quello che il sintetizzatore già sapeva: dove
+    // sbagliava una parola l'allineamento si sfasava e la scena veniva marcata
+    // «incerta». Qui i tempi arrivano dalla fonte, sono esatti per costruzione,
+    // e la trascrizione resta solo come ripiego.
+    const res = await fetch(
+      `${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=${encodeURIComponent(cfg.formato)}`,
+      {
+        method: "POST",
+        headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
+        body: JSON.stringify({
+          text: testo, model_id: cfg.modelTts,
+          voice_settings: {
+            stability: cfg.stabilita, similarity_boost: cfg.somiglianza,
+            style: cfg.stile, use_speaker_boost: true, speed: cfg.velocita,
+          },
+        }),
+      }
+    );
     if (!res.ok) {
       const txt = await res.text();
       return { ok: false, error: `ElevenLabs HTTP ${res.status}: ${txt.slice(0, 160)}` };
     }
-    const audio = Buffer.from(await res.arrayBuffer());
+
+    const j = await res.json() as {
+      audio_base64?: string;
+      alignment?: Allineamento;
+      normalized_alignment?: Allineamento;
+    };
+    if (!j.audio_base64) return { ok: false, error: "ElevenLabs non ha restituito l'audio" };
+
+    const audio = Buffer.from(j.audio_base64, "base64");
     const supabase = getServerSupabase();
     const path = `voce/ad-${opts.progettoId}-${Date.now()}.mp3`;
     const up = await supabase.storage.from("studio").upload(path, audio, { contentType: "audio/mpeg", upsert: true });
     if (up.error) return { ok: false, error: `Storage: ${up.error.message}` };
     const { data } = supabase.storage.from("studio").getPublicUrl(path);
     if (!data?.publicUrl) return { ok: false, error: "Storage: URL pubblico non disponibile" };
-    return { ok: true, url: data.publicUrl, voiceId, caratteri: testo.length };
+
+    // L'allineamento non normalizzato conserva il testo com'è stato scritto:
+    // è quello che combacia con le battute delle scene.
+    const parole = paroleDaCaratteri(j.alignment ?? j.normalized_alignment);
+
+    return { ok: true, url: data.publicUrl, voiceId, caratteri: testo.length, parole };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
 
-export type ParolaScribe = { testo: string; da: number; a: number };
 
 /**
  * Trascrizione (Scribe): legge le ads di riferimento, e restituisce anche i

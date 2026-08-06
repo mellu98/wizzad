@@ -173,7 +173,9 @@ export async function POST(req: Request) {
     const r = await avviaImmagine({
       prompt: p.prompt, aspectRatio: formato,
       riferimenti: [urlSorgente],
-      projectId: progettoId, avatarId: progettoId ? null : avatarId,
+      // Una pulizia non entra nella libreria dell'avatar: togliere il
+      // personaggio o i sottotitoli non è una scena «fatta con lui».
+      projectId: progettoId, avatarId: null,
       ancora: false, stile: null,
       parentId: radice, op: p.op,
     });
@@ -204,7 +206,10 @@ export async function POST(req: Request) {
       }),
       aspectRatio: formato,
       riferimenti: [urlSorgente, ...avatarRefs].slice(0, 5),
-      projectId: progettoId, avatarId: progettoId ? null : avatarId,
+      // La libreria dell'avatar raccoglie tutto ciò che è stato fatto CON lui,
+      // dentro o fuori da un progetto. Prima veniva azzerata appena c'era un
+      // progetto — cioè sempre — e la directory dell'avatar restava vuota.
+      projectId: progettoId, avatarId: avatarRefs.length ? avatarId : null,
       ancora: false, stile: stile.id,
       parentId: radice, op: "rifai",
     });
@@ -230,7 +235,7 @@ export async function POST(req: Request) {
     const durata = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     const r = await avviaVideo({
       prompt, immagineIniziale: urlSorgente, aspectRatio: formato, durata,
-      projectId: progettoId, avatarId: progettoId ? null : avatarId,
+      projectId: progettoId, avatarId,
       stile: stile.id, parentId: radice, op: "anima",
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });

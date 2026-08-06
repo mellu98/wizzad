@@ -139,3 +139,40 @@ export function copioneUnico(scene: ScenaDaAllineare[]): string {
     .map((s) => (s.speech ?? "").trim())
     .join("\n\n");
 }
+
+export type Allineamento = {
+  characters?: string[];
+  character_start_times_seconds?: number[];
+  character_end_times_seconds?: number[];
+};
+
+/**
+ * Da caratteri a parole: si accumula finché non arriva uno spazio.
+ *
+ * L'inizio della parola è l'inizio del suo primo carattere, la fine è la fine
+ * dell'ultimo. Nient'altro: non c'è niente da indovinare, i tempi sono quelli
+ * con cui la voce è stata sintetizzata.
+ */
+export function paroleDaCaratteri(a: Allineamento | undefined): ParolaTempo[] {
+  const ch = a?.characters ?? [];
+  const da = a?.character_start_times_seconds ?? [];
+  const al = a?.character_end_times_seconds ?? [];
+  if (ch.length === 0 || ch.length !== da.length || ch.length !== al.length) return [];
+
+  const out: ParolaTempo[] = [];
+  let testo = "", inizio = 0, fine = 0;
+
+  const chiudi = () => {
+    if (testo.trim()) out.push({ testo: testo.trim(), da: inizio, a: fine });
+    testo = "";
+  };
+
+  for (let i = 0; i < ch.length; i++) {
+    if (/\s/.test(ch[i])) { chiudi(); continue; }
+    if (!testo) inizio = da[i];
+    testo += ch[i];
+    fine = al[i];
+  }
+  chiudi();
+  return out;
+}

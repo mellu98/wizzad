@@ -98,6 +98,11 @@ export async function POST(req: Request) {
       }),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
       riferimenti, projectId: Number(sc.project_id), sceneId: sid,
+      // L'avatar va segnato anche sull'asset: la sua libreria è «tutto quello
+      // che ho fatto con lui», e senza questo restava vuota per sempre perché
+      // dentro un progetto si lavora sempre. Non tocca l'identità: solo i
+      // ritratti (`ancora: true`) diventano foto di riferimento.
+      avatarId: riferimenti.length ? avatarId : null,
       slot: body.slot === "end" ? "end" : "start",
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
@@ -143,7 +148,7 @@ export async function POST(req: Request) {
       prompt: testo, immagineIniziale: String(sc.start_image_url),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
       durata: Number(sc.duration_s) || 8,
-      projectId: Number(sc.project_id), sceneId: sid,
+      projectId: Number(sc.project_id), sceneId: sid, avatarId: avId,
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
     await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);

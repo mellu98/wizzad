@@ -19,7 +19,21 @@ export type StatoTask = {
   stato: "in_corso" | "completato" | "fallito";
   progresso?: number;
   urls?: string[];
+  /** costo reale in EURO. Null quando il provider non lo dice in euro. */
   costo?: number | null;
+  /**
+   * Quello che il provider ha davvero risposto, nella sua unità.
+   *
+   * KIE risponde `creditsConsumed`: sono CREDITI, non euro. Finora finivano
+   * dritti in `ai_spend.actual` e in `studio_jobs.cost_actual` come se fossero
+   * euro — un'immagine da 8 crediti veniva contabilizzata come 8 €, contro una
+   * stima di 0,05 €. Il tetto giornaliero si sarebbe svuotato in dieci
+   * generazioni, e infatti è stato alzato a 10.000 per aggirare il sintomo.
+   *
+   * Adesso i crediti restano crediti: si convertono solo se il tasso è
+   * configurato, e senza tasso il costo reale in euro NON viene inventato.
+   */
+  crediti?: number | null;
   error?: string;
 };
 
@@ -48,6 +62,10 @@ export async function kieConfig() {
     modelVideo: String(config.model_video ?? "").trim() || KIE_DEFAULT_VIDEO,
     stimaImage: Number(config.stima_immagine ?? "") || STIMA_DEFAULT.image,
     stimaVideo: Number(config.stima_video ?? "") || STIMA_DEFAULT.video,
+    // Quanto vale un credito KIE in euro. Vuoto = non impostato: i crediti si
+    // registrano come crediti e il costo in euro resta la stima, dichiarata
+    // come tale. Il tasso sta sulla fattura KIE, non lo indovina il codice.
+    eurPerCredito: Number(config.eur_per_credito ?? "") || null,
   };
 }
 
@@ -66,15 +84,44 @@ export async function higgsfieldConfig() {
 
 type KieInput = Record<string, unknown>;
 
+/**
+ * Una chiamata HTTP che sopravvive a un singolo inciampo.
+ *
+ * Ritenta SOLO su errore di rete e su 5xx/429: sono transitori e ripeterli è
+ * sicuro. Un 4xx no — «crediti insufficienti» o «modello inesistente» non
+ * cambiano riprovando, e insistere allunga solo l'attesa prima di dirti la
+ * verità. Il ritentativo vale per la creazione del task, che è idempotente
+ * finché non ha risposto: se la risposta si perde nessun task è stato creato.
+ */
+async function conRitentativi(
+  chiamata: () => Promise<Response>,
+  tentativi = 3
+): Promise<{ ok: true; res: Response } | { ok: false; error: string }> {
+  let ultimo = "";
+  for (let i = 0; i < tentativi; i++) {
+    try {
+      const res = await chiamata();
+      if (res.status < 500 && res.status !== 429) return { ok: true, res };
+      ultimo = `HTTP ${res.status}`;
+    } catch (e) {
+      ultimo = e instanceof Error ? e.message : String(e);
+    }
+    if (i < tentativi - 1) await new Promise((r) => setTimeout(r, 400 * 2 ** i));
+  }
+  return { ok: false, error: `${ultimo} dopo ${tentativi} tentativi` };
+}
+
 async function kieCreateTask(model: string, input: KieInput, callbackUrl?: string): Promise<CreaTask> {
   const cfg = await kieConfig();
   if (!cfg) return { ok: false, error: "KIE non configurato: manca la API key in Integrazioni → KIE AI" };
   try {
-    const res = await fetch(`${cfg.base}/api/v1/jobs/createTask`, {
+    const esito = await conRitentativi(() => fetch(`${cfg.base}/api/v1/jobs/createTask`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${cfg.key}` },
       body: JSON.stringify({ model, input, ...(callbackUrl ? { callBackUrl: callbackUrl } : {}) }),
-    });
+    }));
+    if (!esito.ok) return { ok: false, error: `KIE irraggiungibile: ${esito.error}` };
+    const res = esito.res;
     const json = await res.json() as { code?: number; msg?: string; data?: { taskId?: string } };
     if (json.code !== 200 || !json.data?.taskId) {
       return { ok: false, error: json.msg ?? `KIE HTTP ${res.status}` };
@@ -89,9 +136,14 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
   const cfg = await kieConfig();
   if (!cfg) return { ok: false, stato: "fallito", error: "KIE non configurato" };
   try {
-    const res = await fetch(`${cfg.base}/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`, {
+    const esito = await conRitentativi(() => fetch(`${cfg.base}/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`, {
       headers: { authorization: `Bearer ${cfg.key}` },
-    });
+    }));
+    // Una lettura di stato caduta non è un fallimento della generazione: il
+    // task sta girando comunque. Si dice «in corso» e si riprova al giro dopo,
+    // invece di dichiarare morto un job vivo e rilasciarne il budget.
+    if (!esito.ok) return { ok: true, stato: "in_corso", progresso: 0 };
+    const res = esito.res;
     const json = await res.json() as {
       code?: number; msg?: string;
       data?: { state?: string; resultJson?: string; failMsg?: string; progress?: number; creditsConsumed?: number };
@@ -99,8 +151,12 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
     if (json.code !== 200 || !json.data) return { ok: false, stato: "fallito", error: json.msg ?? `KIE HTTP ${res.status}` };
 
     const d = json.data;
+    // I crediti diventano euro solo se il tasso è configurato.
+    const crediti = d.creditsConsumed ?? null;
+    const inEuro = crediti != null && cfg.eurPerCredito ? crediti * cfg.eurPerCredito : null;
+
     if (d.state === "fail") {
-      return { ok: false, stato: "fallito", error: d.failMsg || "generazione fallita", costo: d.creditsConsumed ?? null };
+      return { ok: false, stato: "fallito", error: d.failMsg || "generazione fallita", costo: inEuro, crediti };
     }
     if (d.state !== "success") {
       return { ok: true, stato: "in_corso", progresso: Number(d.progress ?? 0) };
@@ -114,7 +170,7 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
     if (urls.length === 0) {
       return { ok: false, stato: "fallito", error: "task completato ma senza risultati" };
     }
-    return { ok: true, stato: "completato", urls, costo: d.creditsConsumed ?? null };
+    return { ok: true, stato: "completato", urls, costo: inEuro, crediti };
   } catch (e) {
     return { ok: false, stato: "fallito", error: e instanceof Error ? e.message : String(e) };
   }

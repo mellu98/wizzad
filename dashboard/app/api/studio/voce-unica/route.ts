@@ -34,20 +34,30 @@ export async function POST(req: Request) {
   const voce = await vocePiena({ copione, voiceId: body.voce ?? prog.voice_id, progettoId: pid });
   if (!voce.ok) return NextResponse.json({ ok: false, error: voce.error }, { status: 400 });
 
-  // 2) i tempi, parola per parola
-  const tr = await trascrivi(voce.url);
-  if (!tr.ok || !tr.parole?.length) {
-    // La voce c'è comunque: si salva, e si dice che i tempi mancano invece di
-    // inventarli. Meglio una voce senza allineamento che durate finte.
-    await supabase.from("studio_projects").update({ vo_url: voce.url, voice_id: voce.voiceId }).eq("id", pid);
-    return NextResponse.json({
-      ok: false,
-      error: `Voce generata, ma la trascrizione non ha restituito i tempi (${tr.error ?? "nessuna parola"}). Le durate restano quelle stimate.`,
-      vo_url: voce.url,
-    }, { status: 502 });
+  // 2) i tempi, parola per parola.
+  //
+  // Arrivano dalla sintesi stessa (`with-timestamps`): sono i tempi con cui la
+  // voce è stata prodotta, non una rilettura a orecchio. Scribe resta il
+  // ripiego per le voci vecchie o se l'endpoint non li restituisce.
+  let grezze = voce.parole ?? [];
+  let fonte = "sintesi";
+  if (grezze.length === 0) {
+    const tr = await trascrivi(voce.url);
+    grezze = tr.parole ?? [];
+    fonte = "trascrizione";
+    if (!tr.ok || grezze.length === 0) {
+      // La voce c'è comunque: si salva, e si dice che i tempi mancano invece di
+      // inventarli. Meglio una voce senza allineamento che durate finte.
+      await supabase.from("studio_projects").update({ vo_url: voce.url, voice_id: voce.voiceId }).eq("id", pid);
+      return NextResponse.json({
+        ok: false,
+        error: `Voce generata, ma nessun tempo parola per parola (${tr.error ?? "nessuna parola"}). Le durate restano quelle stimate.`,
+        vo_url: voce.url,
+      }, { status: 502 });
+    }
   }
 
-  const parole: ParolaTempo[] = tr.parole.map((p) => ({ testo: p.testo, da: p.da, a: p.a }));
+  const parole: ParolaTempo[] = grezze.map((p) => ({ testo: p.testo, da: p.da, a: p.a }));
   const durata = parole[parole.length - 1].a;
 
   // 3) ogni scena riceve il suo pezzo di voce
@@ -77,8 +87,9 @@ export async function POST(req: Request) {
     copertura: all.copertura,
     incerte,
     pause: pause.map((p) => ({ da: Number(p.da.toFixed(2)), durata: Number(p.durata.toFixed(2)) })),
+    fonte,
     messaggio: [
-      `Voce unica di ${durata.toFixed(1)}s: ${all.scene.filter((s) => s.parole.length > 0).length} scene allineate sui tempi veri.`,
+      `Voce unica di ${durata.toFixed(1)}s: ${all.scene.filter((s) => s.parole.length > 0).length} scene allineate sui tempi ${fonte === "sintesi" ? "esatti della sintesi" : "della trascrizione"}.`,
       incerte.length ? `⚠ Da controllare le scene ${incerte.join(", ")}: la voce non combaciava parola per parola.` : "",
       pause.length ? `${pause.length} pause lunghe: in montaggio si tagliano.` : "",
     ].filter(Boolean).join(" "),

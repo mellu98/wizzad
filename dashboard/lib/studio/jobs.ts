@@ -140,12 +140,48 @@ export async function avviaVideo(opts: {
 }
 
 /**
+ * Oltre questo, un job in coda è considerato perso.
+ *
+ * L'avanzamento dipende da qualcuno che guarda: il polling parte dalla pagina
+ * del progetto. Chiudi la scheda mentre una clip è in coda e quel job resta
+ * `running` per sempre, con la sua prenotazione che mangia il tetto di quel
+ * giorno senza che nessuna generazione sia mai arrivata.
+ *
+ * Venti minuti sono larghi per una clip: i modelli video stanno sotto i cinque.
+ */
+const SCADENZA_MIN = 20;
+
+/** Chiude i job dimenticati e restituisce il loro budget. */
+async function chiudiJobScaduti(): Promise<number> {
+  const supabase = getServerSupabase();
+  const limite = new Date(Date.now() - SCADENZA_MIN * 60_000).toISOString();
+  const { data } = await supabase.from("studio_jobs")
+    .select("id, scene_id, spend_id")
+    .eq("brand", BRAND).in("status", ["queued", "running"])
+    .lt("created_at", limite).limit(50);
+
+  const scaduti = (data as { id: number; scene_id: number | null; spend_id: number | null }[] | null) ?? [];
+  for (const j of scaduti) {
+    const motivo = `nessuna risposta dal provider dopo ${SCADENZA_MIN} minuti`;
+    if (j.spend_id) await rilascia(j.spend_id, motivo);
+    await supabase.from("studio_jobs").update({
+      status: "error", error: motivo, cost_actual: 0, finished_at: new Date().toISOString(),
+    }).eq("id", j.id);
+    if (j.scene_id) {
+      await supabase.from("studio_scenes").update({ status: "error", error: motivo }).eq("id", j.scene_id);
+    }
+  }
+  return scaduti.length;
+}
+
+/**
  * Aggiorna i job in corso interrogando il provider. Idempotente: chiamarla due
  * volte non riconsolida due volte il budget, perché lo stato cambia solo la
  * prima. La chiama sia l'interfaccia sia l'MCP quando si chiede lo stato.
  */
 export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: number; completati: number; falliti: number }> {
   const supabase = getServerSupabase();
+  const scaduti = await chiudiJobScaduti();
   const { data } = await supabase.from("studio_jobs")
     .select("id, external_id, kind, scene_id, project_id, avatar_id, spend_id, input, status, provider")
     .eq("brand", BRAND).in("status", ["queued", "running"])
@@ -153,7 +189,9 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
     .order("created_at", { ascending: true }).limit(limite);
 
   const jobs = (data as (JobRow & { input: Record<string, unknown>; avatar_id: number | null })[] | null) ?? [];
-  let completati = 0, falliti = 0, aggiornati = 0;
+  let completati = 0, aggiornati = 0;
+  // I job scaduti contano come falliti: lo sono, e il budget è già stato reso.
+  let falliti = scaduti;
 
   for (const job of jobs) {
     // Ogni job sa da quale app viene: si interroga quella, non "il provider".
@@ -180,10 +218,22 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
     // completato
     completati += 1;
     const urls = st.urls ?? [];
-    if (job.spend_id) await consolida(job.spend_id, st.costo ?? null);
+
+    // Il costo reale in euro esiste solo se il provider lo dice in euro, o se
+    // il tasso crediti→euro è configurato. Altrimenti si consolida la STIMA e
+    // si scrive perché: un numero in crediti spacciato per euro svuota il tetto
+    // giornaliero in dieci generazioni e non se ne capisce il motivo.
+    const costoEuro = st.costo ?? job.cost_estimate;
+    const stimato = st.costo == null;
+    if (job.spend_id) {
+      await consolida(job.spend_id, costoEuro, stimato
+        ? `costo reale non in euro${st.crediti != null ? `: ${st.crediti} crediti` : ""} — consolidata la stima. Imposta eur_per_credito su KIE per il costo vero.`
+        : null);
+    }
     await supabase.from("studio_jobs").update({
-      status: "done", progress: 100, output: { urls },
-      cost_actual: st.costo ?? null, finished_at: new Date().toISOString(),
+      status: "done", progress: 100,
+      output: { urls, crediti: st.crediti ?? null, costo_stimato: stimato },
+      cost_actual: costoEuro, finished_at: new Date().toISOString(),
     }).eq("id", job.id);
 
     const input = (job.input as Record<string, unknown>) ?? {};
