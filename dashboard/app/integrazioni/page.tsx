@@ -201,7 +201,7 @@ export default async function Integrazioni({
           </p>
           <p className="sim-note" style={{ maxWidth: 720, marginTop: 6 }}>
             Per la parte creativa ci sono due pagine dedicate:{" "}
-            <Link className="day-link" href="/integrazioni/modelli">Modelli e app</Link> (con quale
+            <Link className="day-link" href="/studio/motori">Modelli e app</Link> (con quale
             motore genera lo Studio) e{" "}
             <Link className="day-link" href="/integrazioni/mcp">Collegamenti MCP</Link> (come entra
             il tuo Claude: Jarvis, Higgsfield, ElevenLabs, KIE).

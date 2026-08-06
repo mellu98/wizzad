@@ -286,7 +286,7 @@ export async function rispondi(): Promise<{ risposte: Risposta[]; aggiornato: st
       : `${eur2(n(b.speso))} spesi oggi su un tetto di ${eur2(cap)}, ${eur2(n(b.residuo))} residui.`,
     stato: cap <= 0 ? "attenzione" : "ok",
     azione: cap <= 0 ? "Alza il tetto in Studio, altrimenti la fabbrica creativa è ferma." : undefined,
-    dove: { label: "Budget AI", href: "/studio#budget" },
+    dove: { label: "Motori e budget", href: "/studio/motori" },
   });
 
   // ── 13. Ho abbastanza magazzino? ───────────────────────────────────────

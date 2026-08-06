@@ -54,14 +54,14 @@ export async function prenota(
   if (b.daily_cap <= 0) {
     return {
       ok: false,
-      error: "Budget AI giornaliero a zero: nessuna generazione può partire. Impostalo in Studio → Budget AI (/studio#budget).",
+      error: "Budget AI giornaliero a zero: nessuna generazione può partire. Impostalo in Studio → Motori e budget (/studio/motori).",
       residuo: 0, richiesto: stima,
     };
   }
   if (stima > b.residuo) {
     return {
       ok: false,
-      error: `Budget insufficiente: servono ${stima.toFixed(2)} € e ne restano ${b.residuo.toFixed(2)} € (tetto ${b.daily_cap.toFixed(2)} €/giorno). Alza il tetto in Studio → Budget AI, o riprova domani.`,
+      error: `Budget insufficiente: servono ${stima.toFixed(2)} € e ne restano ${b.residuo.toFixed(2)} € (tetto ${b.daily_cap.toFixed(2)} €/giorno). Alza il tetto in Studio → Motori e budget, o riprova domani.`,
       residuo: b.residuo,
       richiesto: stima,
     };

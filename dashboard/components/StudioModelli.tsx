@@ -76,7 +76,7 @@ export default function StudioModelli({
         </select>
       </label>
 
-      <Link className="day-link" href="/integrazioni/modelli">catalogo →</Link>
+      <Link className="day-link" href="/studio/motori">catalogo →</Link>
       {msg && <span className="sb-motori-msg">{msg}</span>}
     </div>
   );

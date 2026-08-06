@@ -77,7 +77,7 @@ const GRUPPI: Gruppo[] = [
     bottoni: [
       { label: "Integrazioni", href: "/integrazioni", nota: "Shopify, Meta, WiDrop, KIE, Claude" },
       { label: "Collegamenti MCP", href: "/integrazioni/mcp", nota: "Il tuo Claude entra dentro Jarvis" },
-      { label: "Modelli e app", href: "/integrazioni/modelli", nota: "Con quale motore genera lo Studio" },
+      { label: "Modelli e app", href: "/studio/motori", nota: "Con quale motore genera lo Studio" },
       { label: "Installazione Track'em", href: "/trackem/setup", nota: "Lo script sul negozio e gli UTM" },
       { label: "Graphify", href: "/graph", nota: "La mappa del sistema" },
     ],

@@ -234,7 +234,7 @@ export default async function McpPage() {
             </ol>
             <p className="sim-note" style={{ marginBottom: 0 }}>
               Il catalogo dei motori si gestisce in{" "}
-              <Link className="day-link" href="/integrazioni/modelli">Integrazioni → Modelli</Link>.
+              <Link className="day-link" href="/studio/motori">Studio → Motori e budget</Link>.
             </p>
           </div>
         </section>
