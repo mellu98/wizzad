@@ -6,6 +6,7 @@ import { kieConfig } from "@/lib/studio/providers";
 import { elevenConfig } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
 import { listaModelli, risolviModello } from "@/lib/studio/models";
+import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 
 export const dynamic = "force-dynamic";
 const BRAND = "onyx";
@@ -66,9 +67,10 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
 
   // Il motore che verrà usato davvero da questa ad: la stima sui bottoni deve
   // essere la sua, non una media.
-  const [mImg, mVid] = await Promise.all([
+  const [mImg, mVid, refProdotto] = await Promise.all([
     risolviModello({ kind: "image", progettoId: pid }),
     risolviModello({ kind: "video", progettoId: pid }),
+    fotoProdotto(3),
   ]);
   const motoreImg = mImg.ok ? mImg.modello : null;
   const motoreVid = mVid.ok ? mVid.modello : null;
@@ -98,6 +100,14 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
       nota: (progetto.voice_id || eleven?.voiceDefault)
         ? "Voce impostata: puoi sostituire l'audio nativo della clip"
         : "Non serve per partire: la clip parla già da sola. Serve solo per una voce tua o un clone.",
+    },
+    {
+      label: "Foto del prodotto",
+      ok: refProdotto.length > 0,
+      href: "/bibbia/01-product",
+      nota: refProdotto.length > 0
+        ? "Le referenze reali entrano nelle scene col prodotto in mano"
+        : "Senza le foto vere, il modello inventa un prodotto che non è il tuo — si caricano nella Bibbia",
     },
     { label: "Riferimento caricato", ok: !!progetto.reference_video_url, nota: "Facoltativo ma consigliato: tab Riferimento" },
     { label: `Regia scritta (${conRegia}/${sceneRows.length})`, ok: sceneRows.length > 0 && conRegia === sceneRows.length, nota: "Ogni scena deve avere il suo prompt" },

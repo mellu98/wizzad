@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
@@ -85,19 +86,30 @@ export async function POST(req: Request) {
       // Allegare le foto non basta: il modello non sa quale parte deve tenere.
       // La descrizione va RIPETUTA a ogni generazione (formati.ts, fondamentale 1).
       if (riferimenti.length) {
-        chiE = [
-          etichettaRiferimenti(riferimenti.map(() => ({ url: "", cosa: "a reference photo of the character" }))),
-          descriviPersonaggio(a?.name ?? "the character", a?.description ?? null),
-        ].filter(Boolean).join(" ");
+        chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null);
       }
     }
+    // Il prodotto vero, dalla Bibbia: quando la scena lo tiene in mano, le
+    // foto reali entrano come riferimenti etichettati. Senza, il modello
+    // inventa un bite che non è il tuo — e la creative è da buttare.
+    let refProdotto: string[] = [];
+    if ((sc.shot ?? "") === "prodotto") {
+      refProdotto = await fotoProdotto(2);
+    }
+    // Un'unica mappa dei riferimenti: prima il volto, poi il prodotto. Due
+    // etichettature separate si contraddicono e il modello fonde le immagini.
+    const etichette = etichettaRiferimenti([
+      ...riferimenti.map(() => ({ url: "", cosa: "a reference photo of the character" })),
+      ...refProdotto.map(() => ({ url: "", cosa: "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions" })),
+    ]);
     const r = await avviaImmagine({
       prompt: promptImmagine({
         stile: stile.immagine, scena: prompt,
-        camera: stile.camera, personaggio: chiE || null, fisicita: stile.fisicita,
+        camera: stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,
+        fisicita: stile.fisicita,
       }),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
-      riferimenti, projectId: Number(sc.project_id), sceneId: sid,
+      riferimenti: [...riferimenti, ...refProdotto].slice(0, 6), projectId: Number(sc.project_id), sceneId: sid,
       // L'avatar va segnato anche sull'asset: la sua libreria è «tutto quello
       // che ho fatto con lui», e senza questo restava vuota per sempre perché
       // dentro un progetto si lavora sempre. Non tocca l'identità: solo i

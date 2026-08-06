@@ -66,6 +66,10 @@ export default function StudioBoard({
   const [tuttoLog, setTuttoLog] = useState<string | null>(null);
   const [voci, setVoci] = useState<Voce[]>([]);
   const [voce, setVoce] = useState<string>(voceProgetto ?? "");
+  // I job in coda dal provider: servono a mostrare il posto dove il risultato
+  // arriverà — una card in caricamento — invece di una libreria che sembra
+  // ignorare che qualcosa sta succedendo.
+  const [jobAttivi, setJobAttivi] = useState<{ id: number; kind: string; scene_id: number | null; progress: number }[]>([]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   async function post(url: string, body: unknown) {
@@ -78,6 +82,7 @@ export default function StudioBoard({
     const j = await post("/api/studio/refresh", { progetto_id: progettoId });
     if (j.ok) {
       setScene(j.scene as Scena[]);
+      setJobAttivi((j.job_attivi as typeof jobAttivi) ?? []);
       if (j.budget) setBudget(j.budget as Budget);
       return (j.job_attivi as unknown[]).length;
     }
@@ -88,6 +93,9 @@ export default function StudioBoard({
   // c'è più nulla in coda.
   const avviaPolling = useCallback(() => {
     if (pollRef.current) return;
+    // Primo giro subito: lo shade di caricamento deve comparire quando premi,
+    // non sei secondi dopo.
+    void refresh();
     pollRef.current = setInterval(async () => {
       const attivi = await refresh();
       if (attivi === 0 && pollRef.current) {
@@ -461,7 +469,27 @@ export default function StudioBoard({
 
       {(tab === "immagini" || tab === "video") && (
         <div className="sb-lib">
-          {(tab === "immagini" ? immagini : video).length === 0 && (
+          {/* Il posto dove il risultato arriverà: una card in caricamento per
+              ogni job in coda, con la scena e l'avanzamento del provider. */}
+          {jobAttivi
+            .filter((jb) => (tab === "video" ? jb.kind === "video" : jb.kind !== "video"))
+            .map((jb) => {
+              const sc = scene.find((s) => s.id === jb.scene_id);
+              return (
+                <figure key={`job-${jb.id}`} className={`sb-lib-item sb-lib-load ${formato === "9:16" ? "tall" : ""}`} aria-busy="true">
+                  <div className="sb-lib-shimmer">
+                    <span className="sb-lib-load-ic">{jb.kind === "video" ? "▶" : "🖼"}</span>
+                  </div>
+                  <figcaption>
+                    <span className="sb-lib-op">in generazione</span>
+                    {sc ? `Scena ${sc.idx}` : jb.kind === "video" ? "Clip" : "Immagine"}
+                    {jb.progress > 0 && ` · ${Math.round(jb.progress)}%`}
+                  </figcaption>
+                </figure>
+              );
+            })}
+          {(tab === "immagini" ? immagini : video).length === 0
+            && jobAttivi.filter((jb) => (tab === "video" ? jb.kind === "video" : jb.kind !== "video")).length === 0 && (
             <p className="tk-muted">Ancora niente qui: ogni generazione finita entra in libreria con il prompt che l&apos;ha prodotta.</p>
           )}
           {(tab === "immagini" ? immagini : video).map((a) => (

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { stileById } from "@/lib/studio/styles";
 import { descriviPersonaggio, etichettaRiferimenti, TRE_LIVELLI } from "@/lib/studio/formati";
@@ -193,11 +194,16 @@ export async function POST(req: Request) {
       ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${stile.immagine}\nRemove every burned-in text, caption and subtitle.`
       : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} Replace the product with the ONYX anti-snoring mouthpiece. Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
 
-    // Le etichette: image 1 è la composizione da tenere, le altre sono il
-    // volto. Senza dirlo, il modello le fonde e il risultato è un ibrido.
+    // Il prodotto vero dalla Bibbia: «rifai» sostituisce il prodotto della
+    // reference col nostro, e senza la foto reale il nostro è inventato.
+    const refProdotto = await fotoProdotto(1);
+
+    // Le etichette: image 1 è la composizione da tenere, poi il volto, poi il
+    // prodotto. Senza dirlo, il modello le fonde e il risultato è un ibrido.
     const etichette = etichettaRiferimenti([
       { url: urlSorgente, cosa: "the shot to recreate (keep its composition, framing and lighting)" },
       ...avatarRefs.map(() => ({ url: "", cosa: "a reference photo of the character" })),
+      ...refProdotto.map(() => ({ url: "", cosa: "a reference photo of the REAL product — the product in the recreated shot must match it exactly" })),
     ]);
     const r = await avviaImmagine({
       prompt: promptImmagine({
@@ -205,7 +211,7 @@ export async function POST(req: Request) {
         riferimenti: etichette, personaggio: chiE || null, fisicita: stile.fisicita,
       }),
       aspectRatio: formato,
-      riferimenti: [urlSorgente, ...avatarRefs].slice(0, 5),
+      riferimenti: [urlSorgente, ...avatarRefs, ...refProdotto].slice(0, 6),
       // La libreria dell'avatar raccoglie tutto ciò che è stato fatto CON lui,
       // dentro o fuori da un progetto. Prima veniva azzerata appena c'era un
       // progetto — cioè sempre — e la directory dell'avatar restava vuota.
