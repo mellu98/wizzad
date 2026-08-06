@@ -106,6 +106,40 @@ export function durataPerSpeech(testo: string): number {
   return 30;
 }
 
+// ── 1-bis. Il prompt immagine ─────────────────────────────────────────────
+
+/**
+ * Il blocco di stile va in TESTA, verbatim, non in coda.
+ *
+ * È la riga che pesa di più: messa in fondo il modello la tratta come una nota
+ * a margine e produce la sua estetica di default. Poi la scena, poi cosa sono
+ * le immagini allegate, poi l'assicurazione contro la deriva.
+ */
+export function promptImmagine(opts: {
+  /** il blocco bloccato dello stile, parola per parola */
+  stile: string;
+  /** cosa succede in questa scena */
+  scena: string;
+  /** dove sta la camera: alcuni stili muoiono se lo decide il modello */
+  camera?: string | null;
+  /** cosa sono le immagini allegate */
+  riferimenti?: string | null;
+  /** chi è il personaggio, ridetto ogni volta */
+  personaggio?: string | null;
+  /** la frase anti-deriva dello stile */
+  fisicita?: string | null;
+}): string {
+  return [
+    opts.stile.trim(),
+    opts.scena.trim(),
+    opts.camera,
+    opts.riferimenti,
+    opts.personaggio,
+    opts.fisicita,
+    "No text, captions or watermarks anywhere in the image.",
+  ].filter((x) => x && String(x).trim()).join("\n\n");
+}
+
 // ── 2. Le mani, e il resto della regia ────────────────────────────────────
 
 export type Mani = "prodotto" | "libere" | "non_specificato";
@@ -129,6 +163,12 @@ const MANI_TESTO: Record<Mani, string> = {
   non_specificato: "",
 };
 
+// I tre livelli di movimento. Un soggetto fermo in un'inquadratura ferma è
+// tempo morto, per quanto buono sia lo script: è il movimento che porta la
+// battuta.
+const TRE_LIVELLI =
+  "Motion: at least two of these three at once — the camera moves (push-in, orbit, tilt or handheld drift), the subject acts (enters, leans, gestures, performs the action of the line), the environment reacts (light shifts, particles, objects respond). A static subject in a static frame is dead air.";
+
 const CHIUSURA_UGC =
   "Style: 4k resolution, shot on smartphone, natural lighting, cinematic realism, raw social media content.";
 
@@ -148,8 +188,22 @@ export function promptVideo(opts: {
   stileVideo?: string | null;
   /** true per i formati girati col telefono: UGC, unboxing, jingle */
   selfie?: boolean;
+  /** chi è il personaggio: va RIDETTO, non solo allegato (vedi formati.ts) */
+  personaggio?: string | null;
+  /** cosa sono le immagini allegate: senza, il modello le fonde */
+  riferimenti?: string | null;
+  /** i tre livelli di movimento: senza, il soggetto resta immobile a parlare */
+  movimento?: boolean;
 }): string {
-  const parti: string[] = [opts.regia.trim()];
+  // Lo stile apre anche qui: è la riga che decide come si muove tutto.
+  const parti: string[] = [];
+  if (opts.stileVideo) parti.push(opts.stileVideo);
+  parti.push(opts.regia.trim());
+
+  // Le etichette vengono subito dopo la regia: il modello deve sapere cosa ha
+  // in mano prima di sapere cosa farne.
+  if (opts.riferimenti) parti.push(opts.riferimenti);
+  if (opts.personaggio) parti.push(opts.personaggio);
 
   if (opts.selfie) parti.push(SELFIE);
 
@@ -165,7 +219,7 @@ export function promptVideo(opts: {
     );
   }
 
-  if (opts.stileVideo) parti.push(opts.stileVideo);
+  if (opts.movimento !== false) parti.push(TRE_LIVELLI);
   if (opts.selfie) parti.push(CHIUSURA_UGC);
 
   return parti.filter(Boolean).join("\n\n");

@@ -662,6 +662,23 @@ Nella **Lavagna** (tab del progetto) si aggiungono sezioni dal catalogo, si chie
 
 L'**angolo** lo scrivi tu, altrimenti viene preso dalla Bibbia (`04-strategia/angle`). Mai inventato.
 
+### I tre livelli: fondamentali, formato, stile
+
+Studiando come lavorano gli strumenti dedicati (Starpop e le sue skill) è emerso il livello che mancava. Non sono due strati ma tre, e confonderli è ciò che produce clip incoerenti:
+
+1. **Fondamentali** (`lib/studio/formati.ts` → `FONDAMENTALI`) — valgono ovunque:
+   - *ogni generazione è a sé*: il modello non ricorda niente, quindi ciò che deve restare uguale va **ri-descritto e ri-allegato** ogni volta. «Lo stesso personaggio di prima» non significa nulla;
+   - *i riferimenti vanno etichettati*: con più immagini allegate, senza dire quale è cosa il modello le **fonde**;
+   - *le battute si scrivono*, fra virgolette, con l'emozione dichiarata;
+   - *formato e durata sono impostazioni*, mai testo del prompt;
+   - *il girato resta pulito da testo*: le scritte sono un livello del montaggio.
+
+2. **Formato** = protocollo di produzione, non estetica. `personaggio_parlante` (dialogo nativo, personaggio bloccato) e `progressione` (voce narrante unica, clip mute). Sbagliare protocollo non dà un video brutto: dà un video che non si monta.
+
+3. **Stile** = un **blocco bloccato** che va **in testa** al prompt, verbatim, più la frase anti-deriva, la posizione della camera, il vocabolario di movimento e la tabella sintomo→rimedio. La famiglia `paper` ha cinque sotto-stili con questa struttura completa.
+
+Regola ferma: **il blocco di stile apre il prompt**. Messo in coda il modello lo tratta come una nota a margine e produce la sua estetica di default — era così fino a questa versione.
+
 ### Le regole dei prompt video
 
 Da `lib/studio/prompting.ts`, e nessuna delle due si intuisce guardando il risultato:

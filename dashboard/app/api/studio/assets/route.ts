@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { stileById } from "@/lib/studio/styles";
+import { descriviPersonaggio, etichettaRiferimenti, TRE_LIVELLI } from "@/lib/studio/formati";
+import { promptImmagine } from "@/lib/studio/prompting";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -155,9 +157,12 @@ export async function POST(req: Request) {
       if (!stileId) stileId = p.style;
     }
   }
+  let chiE = "";
   if (avatarId) {
-    const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
-    avatarRefs = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
+    const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
+    const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
+    avatarRefs = a?.reference_urls ?? [];
+    if (avatarRefs.length) chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null);
   }
   const stile = stileById(stileId);
 
@@ -186,8 +191,18 @@ export async function POST(req: Request) {
       ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${stile.immagine}\nRemove every burned-in text, caption and subtitle.`
       : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} Replace the product with the ONYX anti-snoring mouthpiece. Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
 
+    // Le etichette: image 1 è la composizione da tenere, le altre sono il
+    // volto. Senza dirlo, il modello le fonde e il risultato è un ibrido.
+    const etichette = etichettaRiferimenti([
+      { url: urlSorgente, cosa: "the shot to recreate (keep its composition, framing and lighting)" },
+      ...avatarRefs.map(() => ({ url: "", cosa: "a reference photo of the character" })),
+    ]);
     const r = await avviaImmagine({
-      prompt, aspectRatio: formato,
+      prompt: promptImmagine({
+        stile: stile.immagine, scena: prompt, camera: stile.camera,
+        riferimenti: etichette, personaggio: chiE || null, fisicita: stile.fisicita,
+      }),
+      aspectRatio: formato,
       riferimenti: [urlSorgente, ...avatarRefs].slice(0, 5),
       projectId: progettoId, avatarId: progettoId ? null : avatarId,
       ancora: false, stile: stile.id,
@@ -205,6 +220,9 @@ export async function POST(req: Request) {
     // è la lingua che il pubblico sente.
     const prompt = [
       idea || "Bring this still image to life with natural, subtle motion. Keep the subject's identity, framing, lighting and background exactly as in the image.",
+      etichettaRiferimenti([{ url: urlSorgente, cosa: "the start frame of this clip" }]),
+      chiE || "",
+      TRE_LIVELLI,
       speech ? `The person in the scene speaks ITALIAN and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
       stile.video,
     ].filter(Boolean).join("\n\n");

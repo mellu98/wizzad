@@ -3,7 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
-import { promptVideo, verificaSpeech } from "@/lib/studio/prompting";
+import { promptImmagine, promptVideo, verificaSpeech } from "@/lib/studio/prompting";
+import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -35,10 +36,11 @@ export async function POST(req: Request) {
       const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", prog.avatar_id).maybeSingle();
       avatarRefs = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
     }
-    const prompt = (body.prompt?.trim()) ||
-      `Faithfully recreate this exact shot: same composition, same layout, same lighting. Replace the product with the ONYX anti-snoring mouthpiece and the person with the character from the reference images. Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
+    const scena = (body.prompt?.trim()) ||
+      "Faithfully recreate this exact shot: same composition, same layout, same lighting. Replace the product with the ONYX anti-snoring mouthpiece and the person with the character from the reference images. Remove every burned-in text, caption and subtitle.";
     const r = await avviaImmagine({
-      prompt, aspectRatio: prog.aspect_ratio ?? "9:16",
+      prompt: promptImmagine({ stile: stile.immagine, scena, camera: stile.camera, fisicita: stile.fisicita }),
+      aspectRatio: prog.aspect_ratio ?? "9:16",
       riferimenti: [frame, ...avatarRefs].slice(0, 5),
       projectId: pid,
     });
@@ -74,13 +76,26 @@ export async function POST(req: Request) {
 
   if (body.tipo === "immagine") {
     let riferimenti: string[] = [];
+    let chiE = "";
     const avatarId = sc.studio_projects?.avatar_id ?? null;
     if (avatarId) {
-      const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", avatarId).maybeSingle();
-      riferimenti = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
+      const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).maybeSingle();
+      const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
+      riferimenti = a?.reference_urls ?? [];
+      // Allegare le foto non basta: il modello non sa quale parte deve tenere.
+      // La descrizione va RIPETUTA a ogni generazione (formati.ts, fondamentale 1).
+      if (riferimenti.length) {
+        chiE = [
+          etichettaRiferimenti(riferimenti.map(() => ({ url: "", cosa: "a reference photo of the character" }))),
+          descriviPersonaggio(a?.name ?? "the character", a?.description ?? null),
+        ].filter(Boolean).join(" ");
+      }
     }
     const r = await avviaImmagine({
-      prompt: `${prompt}\n\n${stile.immagine}`,
+      prompt: promptImmagine({
+        stile: stile.immagine, scena: prompt,
+        camera: stile.camera, personaggio: chiE || null, fisicita: stile.fisicita,
+      }),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
       riferimenti, projectId: Number(sc.project_id), sceneId: sid,
       slot: body.slot === "end" ? "end" : "start",
@@ -99,12 +114,25 @@ export async function POST(req: Request) {
     // che non esiste.
     const speech = String(sc.speech ?? "").trim();
     const durata = Number(sc.duration_s) || 8;
+    // Chi è il personaggio va ridetto anche qui: la clip parte dal frame, ma
+    // il modello video puo' comunque farlo derivare se non glielo ripeti.
+    let chiE: string | null = null;
+    const avId = (sc.studio_projects as { avatar_id?: number | null } | undefined)?.avatar_id ?? null;
+    if (avId) {
+      const av = await supabase.from("studio_avatars").select("name, description").eq("id", avId).maybeSingle();
+      const a = av.data as { name: string; description: string | null } | null;
+      if (a) chiE = descriviPersonaggio(a.name, a.description);
+    }
+
     const testo = promptVideo({
       regia: prompt,
       speech,
       mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
       stileVideo: stile.video,
       selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
+      personaggio: chiE,
+      riferimenti: etichettaRiferimenti([{ url: "", cosa: "the start frame of this shot" }]),
+      movimento: true,
     });
 
     // Il budget di parole e' un vincolo tecnico: oltre, il modello accelera il

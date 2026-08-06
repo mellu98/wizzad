@@ -14,13 +14,45 @@ export type StileAd = {
   tagline: string;
   /** quando conviene usarlo, mostrato nella scelta */
   quando: string;
-  /** suffisso per i MODELLI (in inglese: lo seguono meglio) — frame */
+  /**
+   * Il blocco di stile, VERBATIM, che apre ogni prompt di immagine.
+   * Va in TESTA, non in coda: è la parte del prompt che pesa di più, e messa
+   * in fondo il modello la tratta come una nota a margine.
+   */
   immagine: string;
-  /** suffisso per i MODELLI (in inglese) — clip */
+  /** il blocco che apre ogni prompt video: come si muove questo stile */
   video: string;
   /** true se il formato vive su un personaggio ricorrente */
   serveAvatar: boolean;
+  /** famiglia: gli stili della stessa famiglia condividono le regole */
+  famiglia?: string;
+  /**
+   * L'assicurazione contro la deriva: la frase che va ripetuta in ogni prompt
+   * perché il modello non scivoli nel default (il vettoriale piatto, il 3D
+   * generico). Senza, il primo risultato è giusto e il quinto no.
+   */
+  fisicita?: string;
+  /** dove sta la camera: alcuni stili muoiono se la si lascia decidere al modello */
+  camera?: string;
+  /** i movimenti che questo stile regge, con quanto sono affidabili */
+  moto?: { mossa: string; come: string; resa: "buona" | "media" | "scarsa" }[];
+  /** cosa va storto, e come si rimedia: la tabella che fa risparmiare le clip */
+  errori?: { sintomo: string; rimedio: string }[];
 };
+
+/**
+ * Le transizioni della famiglia paper: il materiale stesso porta il cambio di
+ * scena, invece di un taglio secco. È il vantaggio di questa famiglia sulle
+ * altre, e va usato dove la storia cambia ambiente.
+ */
+export const TRANSIZIONI_PAPER = [
+  { nome: "Pagina che gira", prompt: "the entire paper scene lifts at one edge and turns like a storybook page, revealing the next scene beneath" },
+  { nome: "Spinta nel ritaglio", prompt: "slow push-in into the cutout opening; the opening fills the frame and the next scene lies inside it" },
+  { nome: "Strato che si stacca", prompt: "the top paper layer peels back from one corner and lifts away, revealing the next scene beneath it" },
+  { nome: "Pezzi che si ricompongono", prompt: "the paper pieces of the scene slide apart and exit the frame; the pieces of the next scene slide in and settle into place" },
+  { nome: "Pop-up che si apre", prompt: "the scene folds flat and closes; the next scene rises and unfolds like a pop-up book spread" },
+  { nome: "Strappo", prompt: "a torn paper edge sweeps across the frame, tearing the scene away to reveal the next scene behind it" },
+];
 
 export const STILI_AD: StileAd[] = [
   {
@@ -123,7 +155,117 @@ export const STILI_AD: StileAd[] = [
     video: "The character sings on beat, camera moving with the rhythm, music-video energy.",
     serveAvatar: true,
   },
+  // ── Famiglia paper ───────────────────────────────────────────────────────
+  // Cinque esecuzioni della stessa materia. Il blocco di stile va VERBATIM in
+  // testa a ogni prompt: la coerenza fra le scene viene dalla ripetizione del
+  // blocco, non da "stesso stile di prima" — che per il modello non significa
+  // niente.
+  {
+    id: "paper_layered",
+    nome: "Carta a strati",
+    icon: "📄",
+    famiglia: "paper",
+    tagline: "Cartoncino impilato con spessore visibile.",
+    quando: "La resa più sofisticata della famiglia: product shot, regalo, premium, spinte in profondità fra i piani.",
+    immagine: "Layered papercraft world — everything built from stacked cardstock with visible paper thickness, deep layered depth between foreground, midground and background paper planes, layered cast shadows, paper quilling details, the camera inside the scene and the paper world extending past every edge of the frame.",
+    video: "Subtle stepped motion, planar movement only: elements slide and pivot as flat planes, slow parallax push through the layered paper planes. No motion blur.",
+    serveAvatar: false,
+    fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, cut edges showing paper thickness, real cast shadows, soft studio lighting, the paper scene filling the entire frame.",
+    camera: "State where the camera sits INSIDE the world: eye level with the paper character, worm's-eye up at the cardstock shapes, or overhead onto the paper street.",
+    moto: [
+      { mossa: "Spinta in parallasse fra i piani", come: "slow push-in through the layered paper planes, parallax between foreground and background", resa: "buona" },
+      { mossa: "Elemento che scorre o ruota", come: "the paper element slides across the frame, pivots at one corner", resa: "buona" },
+      { mossa: "Elemento che entra con la sua ombra", come: "a paper element pops into frame with its shadow", resa: "media" },
+    ],
+    errori: [
+      { sintomo: "Esce un vettoriale piatto e digitale", rimedio: "Rimetti il blocco di fisicità parola per parola e aggiungi «everything in frame is real photographed paper»." },
+      { sintomo: "Si vede l'oggetto artigianale da fuori: una scatola, un tavolo, una tavoletta", rimedio: "Togli «diorama», «shadow box», «tabletop», «model». Aggiungi «the paper scene fills the entire frame, the camera is inside the scene» e dichiara un angolo interno." },
+      { sintomo: "Volti o etichette sfocati", rimedio: "Scrivi «papercraft», mai «paper cut», e allega il riferimento del prodotto o del personaggio." },
+    ],
+  },
+  {
+    id: "paper_cutout",
+    nome: "Ritaglio piatto",
+    icon: "✂️",
+    famiglia: "paper",
+    tagline: "Cartoncino piatto, pupazzi snodati.",
+    quando: "Comicità, sketch, tono ironico, fascino low-fi.",
+    immagine: "Flat construction-paper cutout scene — simple layered flat card shapes, snipped edges, visible paper grain, jointed paper puppet characters, soft drop shadows between the layers, bold flat colors, the scene filling the entire frame with the camera inside the paper world.",
+    video: "Stop-motion cadence, 12 fps judder, slight frame-to-frame jitter, no motion blur. Jointed paper puppets pivot at the joints; one simple gesture per shot.",
+    serveAvatar: false,
+    fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, cut edges showing paper thickness, real cast shadows, soft studio lighting, the paper scene filling the entire frame.",
+    camera: "Dichiara l'angolo dall'interno della scena: all'altezza del pupazzo, dal basso, dall'alto.",
+    moto: [
+      { mossa: "Braccio snodato che si alza", come: "jointed paper puppet raises one arm, pivoting at the shoulder", resa: "media" },
+      { mossa: "Elemento che scorre", come: "the paper element slides across the frame", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "Il movimento diventa fluido e la carta muore", rimedio: "Dichiara la cadenza: «12 fps judder, no motion blur», e tieni ogni movimento planare." },
+      { sintomo: "«Stop motion» da solo scivola nella plastilina", rimedio: "Accoppialo sempre a «paper»: «handmade paper stop-motion»." },
+    ],
+  },
+  {
+    id: "paper_stopmotion",
+    nome: "Carta fatta a mano",
+    icon: "🧻",
+    famiglia: "paper",
+    tagline: "Bordi strappati, colla a vista, imperfezione voluta.",
+    quando: "Calore artigianale e autenticità: la resa più efficace sui prodotti nel corto formato.",
+    immagine: "Handmade paper stop-motion scene — torn paper edges, visible glue seams, construction-paper grain, hand-placed imperfection, soft practical lighting with visible falloff, the scene filling the entire frame.",
+    video: "Stop-motion cadence, 12 fps judder, slight frame-to-frame jitter, no motion blur. Planar motion only.",
+    serveAvatar: false,
+    fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, torn edges showing paper thickness, real cast shadows, soft practical lighting, the paper scene filling the entire frame.",
+    camera: "Camera dentro la scena, angolo dichiarato in ogni prompt.",
+    moto: [
+      { mossa: "Pezzi che entrano ed escono", come: "the paper pieces slide in and settle into place with their shadows", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "Deriva nel digitale", rimedio: "Blocco di fisicità verbatim in testa al prompt." },
+    ],
+  },
+  {
+    id: "paper_collage",
+    nome: "Collage editoriale",
+    icon: "🗞",
+    famiglia: "paper",
+    tagline: "Ritagli fotografici, giornale, nastro adesivo.",
+    quando: "Argomentazioni, spiegazioni, storie con un protagonista umano. Il prodotto resta una foto ritagliata dentro il collage.",
+    immagine: "Mixed-media paper collage world — the entire scene built from cutouts composed into one deep coherent scene: black-and-white photographic cutout faces on hand-drawn paper bodies, clothing collaged from colorful patterned paper, structures built from cardboard and newspaper fragments, vintage magazine clippings, washi tape strips and vintage stamps tucked through the scene, hand-drawn ink details over the paper, rich saturated collage colors against newsprint neutrals, the camera inside the scene.",
+    video: "Stop-motion cadence, 12 fps judder, no motion blur. Cutouts slide and pivot as flat planes.",
+    serveAvatar: false,
+    fisicita: "Everything in frame is real physical paper, photographed — visible paper grain, scissor-cut edges showing thickness, real cast shadows, the collage scene filling the entire frame.",
+    camera: "Camera dentro il mondo. Lo sfondo è scenario (cielo, strada, stanza), mai una tavola con sopra i pezzi incollati.",
+    moto: [
+      { mossa: "Ritaglio che scorre sul fondo", come: "the cutout slides across the collaged background", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "Sembra una tavola con pezzi incollati sopra, non una scena", rimedio: "Componi ogni elemento in un mondo unico e profondo: lo sfondo dev'essere scenario, non un pannello dietro." },
+      { sintomo: "L'etichetta del prodotto è sbagliata", rimedio: "Allega la foto del prodotto e descrivila come ritaglio fotografico: nel collage il prodotto resta fotografico." },
+    ],
+  },
+  {
+    id: "paper_origami",
+    nome: "Origami",
+    icon: "🕊",
+    famiglia: "paper",
+    tagline: "Tutto piegato, pieghe nette, pastelli.",
+    quando: "Toni calmi e premium, eleganza, trasformazione: l'apertura a pop-up è di casa qui.",
+    immagine: "Origami world scene — everything folded from paper with clean geometric creases: delicate origami figures, crisp angular folds on every object, pleated paper details, soft pastel-colored papers, soft diffused lighting casting gentle shadows that reveal the dimensional paper folds, the handcrafted feel of a stop-motion paper world, the scene filling the entire frame with the camera inside the paper world.",
+    video: "Subtle stepped motion, no motion blur. Folds open and close; forms unfold into the next shape.",
+    serveAvatar: false,
+    fisicita: "Everything in frame is real physical folded paper, photographed — crisp crease lines, folded edges showing paper thickness, real cast shadows, soft diffused lighting, the scene filling the entire frame.",
+    camera: "Camera dentro la scena, angolo dichiarato.",
+    moto: [
+      { mossa: "Forma che si apre piegandosi", come: "the folded form unfolds and rises like a pop-up spread", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "Colori troppo saturi: l'origami perde le pieghe", rimedio: "Questa è l'unica corsia a pastello: superfici quiete, sono le ombre delle pieghe a reggere il fotogramma." },
+    ],
+  },
 ];
+
+/** Gli stili di una famiglia: si presentano come menu numerato. */
+export const famiglia = (nome: string) => STILI_AD.filter((s) => s.famiglia === nome);
 
 export const STILE_DEFAULT = "ugc";
 
