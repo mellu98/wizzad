@@ -20,6 +20,15 @@ function sha256(value: string): string {
 
 // Meta vuole il dato normalizzato PRIMA dell'hash, altrimenti il match fallisce
 // in silenzio e sembra solo che le conversioni siano poche.
+/**
+ * L'impronta del telefono, riusata dall'ingest e dall'attribuzione: STESSA
+ * normalizzazione della Conversions API, così l'hash scritto sull'evento e
+ * quello calcolato dall'ordine combaciano per costruzione.
+ */
+export function phoneHash(value: string | undefined | null): string | null {
+  return hashed(value, "phone");
+}
+
 function hashed(value: string | undefined | null, kind: "email" | "phone" | "text" | "zip"): string | null {
   if (!value) return null;
   let v = String(value).trim().toLowerCase();

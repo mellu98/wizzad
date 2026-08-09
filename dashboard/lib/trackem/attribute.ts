@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { phoneHash } from "./capi";
 
 // Attribuzione last-click: ogni ordine reale viene legato alla sessione da cui
 // è nato, e quindi alla campagna che l'ha pagato.
@@ -17,6 +18,7 @@ type OrderRow = {
   shopify_id: string | null;
   created_at: string;
   gross_total: number | null;
+  customer_phone: string | null;
 };
 
 type SessionRow = {
@@ -85,7 +87,7 @@ export async function runAttribution(opts?: { from?: string; to?: string; limit?
 
   const ordersRes = await supabase
     .from("orders")
-    .select("id, order_number, shopify_id, created_at, gross_total")
+    .select("id, order_number, shopify_id, created_at, gross_total, customer_phone")
     .eq("brand", BRAND)
     .gte("created_at", from)
     .lte("created_at", to)
@@ -137,6 +139,23 @@ export async function runAttribution(opts?: { from?: string; to?: string; limit?
   const checkouts = ((checkoutRes.data as { session_id: string; occurred_at: string }[]) ?? [])
     .map((c) => ({ ...c, t: new Date(c.occurred_at).getTime() }));
 
+  // Eventi con l'impronta del telefono: l'appiglio degli ordini COD. Il
+  // telefono c'è sempre sull'ordine COD; la thank-you page no.
+  const phoneRes = await supabase
+    .from("trackem_events")
+    .select("phone_hash, session_id, occurred_at")
+    .eq("brand", BRAND)
+    .not("phone_hash", "is", null)
+    .gte("occurred_at", windowStart)
+    .order("occurred_at", { ascending: false })
+    .limit(20000);
+  const perTelefono = new Map<string, { session_id: string; t: number }[]>();
+  for (const e of ((phoneRes.data as { phone_hash: string; session_id: string; occurred_at: string }[]) ?? [])) {
+    const lista = perTelefono.get(e.phone_hash) ?? [];
+    lista.push({ session_id: e.session_id, t: new Date(e.occurred_at).getTime() });
+    perTelefono.set(e.phone_hash, lista);
+  }
+
   const rows: ReturnType<typeof rowFor>[] = [];
   // Una sessione non può pagare due ordini diversi: senza questo, un solo
   // checkout finirebbe per attribuire mezza giornata di vendite.
@@ -155,6 +174,25 @@ export async function runAttribution(opts?: { from?: string; to?: string; limit?
       rows.push(rowFor(order, ref, directSession, clickId(directSession) ? "click_id" : "order_ref"));
       bump(clickId(directSession) ? "click_id" : "order_ref");
       continue;
+    }
+
+    // 1.5) lo stesso telefono dell'ordine ha lasciato un evento: è una
+    //      prova quasi quanto l'order_ref — il numero è UNICO del cliente,
+    //      non un "checkout lì vicino". È l'aggancio naturale del COD.
+    const impronta = phoneHash(order.customer_phone);
+    if (impronta) {
+      const candidati = perTelefono.get(impronta) ?? [];
+      const suo = candidati.find((c) =>
+        !usate.has(c.session_id) &&
+        c.t <= orderTime + 15 * 60_000 &&
+        orderTime - c.t <= FINESTRA_ORE * 3600 * 1000);
+      const suaSessione = suo ? byId.get(suo.session_id) ?? null : null;
+      if (suaSessione) {
+        usate.add(suaSessione.session_id);
+        rows.push(rowFor(order, ref, suaSessione, "phone"));
+        bump("phone");
+        continue;
+      }
     }
 
     // 2) un checkout nella finestra prima dell'ordine, il più recente

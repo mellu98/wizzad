@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { phoneHash } from "./capi";
 import { isTrackemEvent, normalizeSource, type TrackemPayload } from "./types";
 
 // Scrittura degli eventi Track'em. Tutto è idempotente: l'unica chiave che
@@ -149,6 +150,10 @@ export async function ingestEvent(
     value,
     currency: clean(payload.currency, 8) ?? "EUR",
     order_ref: clean(payload.order_ref, 120),
+    // L'impronta del telefono, MAI il numero: è l'appiglio che aggancia gli
+    // ordini COD quando la thank-you page non parte. In chiaro non entra.
+    phone_hash: phoneHash((payload as { phone?: string }).phone
+      ?? ((payload.props as Record<string, unknown> | undefined)?.phone as string | undefined)),
     props: safeProps(payload.props),
   });
   if (evIns.error) {

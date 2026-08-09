@@ -11,7 +11,9 @@ const PUBBLICI = ["/api/trackem/script", "/api/trackem/collect"];
 // L'MCP ha la sua autenticazione a token: il Basic Auth del browser lo
 // bloccherebbe, e Claude Desktop non sa mandarlo. Il prefisso resta comunque
 // protetto — semplicemente da una chiave in `mcp_keys` invece che dalla password.
-const PREFISSI_PUBBLICI = ["/api/mcp"];
+// La vetrina è una pagina di marketing: statica, senza dati, fatta per essere
+// vista da chi NON ha la password.
+const PREFISSI_PUBBLICI = ["/api/mcp", "/sito"];
 
 export function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
