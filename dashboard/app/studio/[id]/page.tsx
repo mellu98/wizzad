@@ -67,11 +67,14 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
 
   // Il motore che verrà usato davvero da questa ad: la stima sui bottoni deve
   // essere la sua, non una media.
-  const [mImg, mVid, refProdotto] = await Promise.all([
+  const [mImg, mVid, refProdotto, spesaRes] = await Promise.all([
     risolviModello({ kind: "image", progettoId: pid }),
     risolviModello({ kind: "video", progettoId: pid }),
     fotoProdotto(3),
+    supabase.from("v_studio_project_spend").select("*").eq("project_id", pid).eq("brand", BRAND).maybeSingle(),
   ]);
+  type Spesa = { immagini: number; clip: number; falliti: number; speso: number; prenotato: number; speso_immagini: number; speso_clip: number; prima_generazione: string | null; ultima_generazione: string | null };
+  const spesa = (spesaRes.data as Spesa | null) ?? null;
   const motoreImg = mImg.ok ? mImg.modello : null;
   const motoreVid = mVid.ok ? mVid.modello : null;
 
@@ -153,6 +156,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         angoliBibbia={angoliBibbia}
         avatarId={progetto.avatar_id}
         voceUnica={progetto.vo_url ? { url: progetto.vo_url, durata: Number(progetto.vo_duration ?? 0) } : null}
+        spesa={spesa}
       />
     </>
   );

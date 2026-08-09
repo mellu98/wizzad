@@ -50,7 +50,10 @@ async function avvia(
   const stima = await stimaCosto(kind, m.id, ctx.projectId);
 
   // 1) Prima i soldi. Se non c'è capienza il provider non viene nemmeno chiamato.
-  const p = await prenota(stima, { provider: m.provider, kind, note: `studio ${kind} ${m.model_id}` });
+  const p = await prenota(stima, {
+    provider: m.provider, kind, note: `studio ${kind} ${m.model_id}`,
+    modelRef: m.id, projectId: ctx.projectId ?? null,
+  });
   if (!p.ok) return { ok: false, error: p.error };
 
   // 2) Poi il provider.

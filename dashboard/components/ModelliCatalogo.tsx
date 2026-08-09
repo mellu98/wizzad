@@ -14,6 +14,7 @@ export type Modello = {
   id: number; provider: string; kind: string; model_id: string; label: string; note: string | null;
   ref_field: string | null; ref_max: number; duration_field: string | null; duration_as_text: boolean;
   extra: Record<string, unknown>; stima: number; enabled: boolean; is_default: boolean; sort: number;
+  daily_cap?: number | null;
 };
 
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
@@ -76,6 +77,7 @@ export default function ModelliCatalogo({ modelli: iniziali }: { modelli: Modell
                       {m.ref_field ? `↩ riferimenti ×${m.ref_max} (${m.ref_field})` : "✗ nessun riferimento: il volto non è garantito"}
                     </span>
                     <span>{eur(m.stima)} a generazione</span>
+                    {m.daily_cap != null && <span> · tetto {eur(Number(m.daily_cap))}/giorno</span>}
                     {m.duration_field && <span>durata → {m.duration_field}{m.duration_as_text ? " (testo)" : ""}</span>}
                   </div>
                   {m.note && <p className="mdl-note">{m.note}</p>}
@@ -146,6 +148,7 @@ function FormModello({ m, nuovo, onSalva }: {
     duration_field: m?.duration_field ?? "",
     duration_as_text: m?.duration_as_text ?? false,
     stima: m?.stima ?? 0,
+    daily_cap: m?.daily_cap ?? 0,
     sort: m?.sort ?? 100,
     extra: JSON.stringify(m?.extra ?? {}, null, 0),
   });
@@ -161,7 +164,8 @@ function FormModello({ m, nuovo, onSalva }: {
       label: v.label || v.model_id, note: v.note,
       ref_field: v.ref_field, ref_max: Number(v.ref_max) || 0,
       duration_field: v.duration_field, duration_as_text: v.duration_as_text,
-      stima: Number(v.stima) || 0, sort: Number(v.sort) || 100, extra,
+      stima: Number(v.stima) || 0, daily_cap: Number(v.daily_cap) || 0,
+      sort: Number(v.sort) || 100, extra,
     };
     if (nuovo) Object.assign(patch, { provider: v.provider, kind: v.kind, model_id: v.model_id });
     await onSalva(patch);
@@ -193,6 +197,10 @@ function FormModello({ m, nuovo, onSalva }: {
         <label>Nome<input value={v.label} onChange={(e) => set("label", e.target.value)} placeholder="Nano Banana 2" /></label>
         <label>Stima € a generazione
           <input type="number" step="0.01" min="0" value={v.stima} onChange={(e) => set("stima", e.target.value)} />
+        </label>
+        <label title="Tetto giornaliero di QUESTO motore, dentro quello globale. 0 = nessun tetto dedicato.">
+          Tetto €/giorno (0 = nessuno)
+          <input type="number" step="1" min="0" value={v.daily_cap} onChange={(e) => set("daily_cap", e.target.value)} />
         </label>
         <label>Ordine<input type="number" value={v.sort} onChange={(e) => set("sort", e.target.value)} /></label>
       </div>

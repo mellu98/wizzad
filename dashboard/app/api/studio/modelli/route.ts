@@ -18,6 +18,7 @@ export async function GET() {
 
 const CAMPI_TESTO = ["model_id", "label", "note", "ref_field", "duration_field"] as const;
 const CAMPI_NUM = ["ref_max", "stima", "sort"] as const;
+// daily_cap è a parte: 0/vuoto significa NESSUN tetto (null), non tetto a zero.
 
 export async function POST(req: Request) {
   let body: {
@@ -101,6 +102,7 @@ export async function POST(req: Request) {
 
   if (body.azione === "salva") {
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if ("daily_cap" in body) patch.daily_cap = Number(body.daily_cap) > 0 ? Number(body.daily_cap) : null;
     for (const c of CAMPI_TESTO) if (body[c] !== undefined) patch[c] = String(body[c] ?? "").trim() || null;
     for (const c of CAMPI_NUM) if (body[c] !== undefined) patch[c] = Number(body[c]) || 0;
     if (body.duration_as_text !== undefined) patch.duration_as_text = body.duration_as_text === true;

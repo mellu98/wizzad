@@ -31,6 +31,11 @@ type Voce = { voice_id: string; name: string; category: string | null };
 type Budget = { daily_cap: number; residuo: number; speso: number } | null;
 type Check = { label: string; ok: boolean; href?: string; nota?: string };
 type Avatar = { id: number; name: string; conFoto: boolean };
+export type SpesaProgetto = {
+  immagini: number; clip: number; falliti: number; speso: number; prenotato: number;
+  speso_immagini: number; speso_clip: number;
+  prima_generazione: string | null; ultima_generazione: string | null;
+};
 type ModelloLite = {
   id: number; kind: string; provider: string; model_id: string; label: string;
   ref_field: string | null; stima: number; enabled: boolean; is_default: boolean;
@@ -41,7 +46,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
-  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica,
+  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
@@ -51,6 +56,7 @@ export default function StudioBoard({
   modelli: ModelloLite[]; imageModelId: number | null; videoModelId: number | null;
   flow: string | null; angolo: string | null; angoliBibbia: string[]; avatarId: number | null;
   voceUnica: { url: string; durata: number } | null;
+  spesa: SpesaProgetto | null;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(null);
@@ -508,7 +514,7 @@ export default function StudioBoard({
       {tab === "finale" && (
         <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets}
           progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
-          voceUnica={voceUnica} />
+          voceUnica={voceUnica} spesa={spesa} />
       )}
 
       {(tab === "immagini" || tab === "video") && (

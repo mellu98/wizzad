@@ -22,6 +22,8 @@ export type Modello = {
   ref_max: number;
   duration_field: string | null;
   duration_as_text: boolean;
+  duration_min: number | null;
+  duration_max: number | null;
   extra: Record<string, unknown>;
   stima: number;
   enabled: boolean;
@@ -135,7 +137,13 @@ export function costruisciInput(m: Modello, opts: {
   }
 
   if (opts.durata && m.duration_field) {
-    input[m.duration_field] = m.duration_as_text ? String(Math.round(opts.durata)) : Math.round(opts.durata);
+    // La durata si stringe nell'intervallo del motore: Kling accetta 3-15s,
+    // le scene fino a 30. Fuori intervallo il provider fallirebbe comunque —
+    // ma dopo aver prenotato il budget e pagato l'attesa.
+    let d = Math.round(opts.durata);
+    if (m.duration_min != null) d = Math.max(d, m.duration_min);
+    if (m.duration_max != null) d = Math.min(d, m.duration_max);
+    input[m.duration_field] = m.duration_as_text ? String(d) : d;
   }
 
   // `extra` va applicato PER ULTIMO, non per primo.

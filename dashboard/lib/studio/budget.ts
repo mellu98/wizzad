@@ -44,7 +44,7 @@ export type Prenotazione =
  */
 export async function prenota(
   stima: number,
-  meta: { provider: string; kind: string; ref?: string; note?: string }
+  meta: { provider: string; kind: string; ref?: string; note?: string; modelRef?: number | null; projectId?: number | null }
 ): Promise<Prenotazione> {
   const supabase = getServerSupabase();
   const b = await leggiBudget();
@@ -67,11 +67,33 @@ export async function prenota(
     };
   }
 
+  // Il tetto del singolo motore, se dichiarato nel catalogo: un modello caro
+  // può avere il suo rubinetto senza toccare quello globale. La spesa di oggi
+  // viene dalla view, mai ricalcolata a mano qui.
+  if (meta.modelRef) {
+    const { data: mv } = await supabase.from("v_ai_model_spend_today")
+      .select("daily_cap, prenotato, speso, label")
+      .eq("model_ref", meta.modelRef).eq("brand", BRAND).maybeSingle();
+    const m = mv as { daily_cap: number | null; prenotato: number; speso: number; label: string } | null;
+    if (m?.daily_cap != null) {
+      const residuoModello = Number(m.daily_cap) - Number(m.prenotato) - Number(m.speso);
+      if (stima > residuoModello) {
+        return {
+          ok: false,
+          error: `Tetto del motore «${m.label}» esaurito per oggi: servono ${stima.toFixed(2)} € e ne restano ${Math.max(residuoModello, 0).toFixed(2)} € su ${Number(m.daily_cap).toFixed(2)} €/giorno. Alza il suo tetto in Studio → Motori, scegli un altro motore, o riprova domani.`,
+          residuo: Math.max(residuoModello, 0), richiesto: stima,
+        };
+      }
+    }
+  }
+
   const { data, error } = await supabase.from("ai_spend").insert({
     brand: BRAND,
     provider: meta.provider,
     kind: meta.kind,
     ref: meta.ref ?? null,
+    model_ref: meta.modelRef ?? null,
+    project_id: meta.projectId ?? null,
     reserved: stima,
     status: "reserved",
     note: meta.note ?? null,

@@ -21,12 +21,19 @@ type Asset = {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
 
+type Spesa = {
+  immagini: number; clip: number; falliti: number; speso: number; prenotato: number;
+  speso_immagini: number; speso_clip: number;
+  prima_generazione: string | null; ultima_generazione: string | null;
+};
+
 export default function StudioFinale({
-  nome, formato, scene, assets, progettoId, stimaImmagine = 0, stimaVideo = 0, voceUnica = null,
+  nome, formato, scene, assets, progettoId, stimaImmagine = 0, stimaVideo = 0, voceUnica = null, spesa = null,
 }: {
   nome: string; formato: string; scene: Scena[]; assets: Asset[];
   progettoId?: number; stimaImmagine?: number; stimaVideo?: number;
   voceUnica?: { url: string; durata: number } | null;
+  spesa?: Spesa | null;
 }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -262,6 +269,31 @@ export default function StudioFinale({
         </div>
       )}
       {msg && <div className="sb-msg">{msg}</div>}
+
+      {/* Il resoconto: quanto è costato sviluppare QUESTA ad, dalla view.
+          È il numero che si confronta col rendimento della campagna — un'ad
+          da 3 € di sviluppo che ne fattura 300 è il gioco riuscito. */}
+      {spesa && (spesa.immagini > 0 || spesa.clip > 0) && (
+        <div className="fin-spesa">
+          <div className="fin-spesa-tot">
+            <span>Costo di sviluppo</span>
+            <b>{Number(spesa.speso).toFixed(2).replace(".", ",")} €</b>
+            {Number(spesa.prenotato) > 0 && <em>+ {Number(spesa.prenotato).toFixed(2).replace(".", ",")} € in corso</em>}
+          </div>
+          <div className="fin-spesa-det">
+            <span>{spesa.immagini} immagini · {Number(spesa.speso_immagini).toFixed(2).replace(".", ",")} €</span>
+            <span>{spesa.clip} clip · {Number(spesa.speso_clip).toFixed(2).replace(".", ",")} €</span>
+            {spesa.falliti > 0 && <span className="tk-muted">{spesa.falliti} generazioni fallite — budget restituito, non contano</span>}
+            {spesa.prima_generazione && spesa.ultima_generazione && (
+              <span className="tk-muted">
+                lavorata dal {new Date(spesa.prima_generazione).toLocaleDateString("it-IT", { day: "numeric", month: "short" })} al{" "}
+                {new Date(spesa.ultima_generazione).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}
+              </span>
+            )}
+            <span className="tk-muted">le voci ElevenLabs sono abbonamento flat: non entrano in questo conto</span>
+          </div>
+        </div>
+      )}
 
       <p className="sim-note">
         I file sono numerati nell&apos;ordine delle scene: trascinati in CapCut si montano da soli.
