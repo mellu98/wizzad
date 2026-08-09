@@ -121,10 +121,31 @@ async function verify(connector: string): Promise<VerifyResult> {
     if (connector === "claude") return await verifyClaude();
     if (connector === "kie") return await verifyKie();
     if (connector === "elevenlabs") return await verifyElevenLabs();
+    if (connector === "higgsfield") return await verifyHiggsfield();
   } catch (e) {
     return { ok: false, detail: e instanceof Error ? e.message : String(e) };
   }
   return { ok: false, detail: "Connettore non supportato" };
+}
+
+async function verifyHiggsfield(): Promise<VerifyResult> {
+  const { secrets, config } = await resolveCreds("higgsfield");
+  const key = String(secrets.api_key ?? "").trim();
+  const secret = String(secrets.api_secret ?? "").trim();
+  if (!key) return { ok: false, detail: "API key mancante" };
+  // Higgsfield non documenta un endpoint di stato account: si verifica che la
+  // piattaforma risponda e che le credenziali siano salvate. La prova vera è
+  // la prima generazione — e la diagnosi dello Studio la racconta.
+  try {
+    const base = String(config.base_url ?? "").trim() || "https://platform.higgsfield.ai";
+    const res = await fetch(base, { method: "HEAD", headers: { Authorization: `Key ${key}:${secret}` } });
+    return {
+      ok: res.status < 500,
+      detail: `Chiave salvata · piattaforma raggiungibile (HTTP ${res.status}). La conferma definitiva è la prima generazione.`,
+    };
+  } catch (e) {
+    return { ok: false, detail: `Piattaforma non raggiungibile: ${e instanceof Error ? e.message : String(e)}` };
+  }
 }
 
 function normalizeDomain(d?: string): string {

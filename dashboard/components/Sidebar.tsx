@@ -135,6 +135,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "WiDrop", href: "/integrazioni/widrop" },
           { label: "Claude AI", href: "/integrazioni/claude" },
           { label: "KIE AI", href: "/integrazioni/kie" },
+          { label: "ElevenLabs", href: "/integrazioni/elevenlabs" },
+          { label: "Higgsfield", href: "/integrazioni/higgsfield" },
           { label: "Modelli e app", href: "/studio/motori" },
           { label: "Collegamenti MCP", href: "/integrazioni/mcp" },
         ],

@@ -89,6 +89,7 @@ export const CONNECTORS: ConnectorDef[] = [
       { name: "stima_immagine", label: "Stima costo per immagine (€)", secret: false, where: "config", placeholder: "0.05" },
       { name: "stima_video", label: "Stima costo per video (€)", secret: false, where: "config", placeholder: "0.50" },
       { name: "base_url", label: "Base URL", secret: false, where: "config", placeholder: "https://api.kie.ai" },
+          { name: "eur_per_credito", label: "€ per credito (dalla fattura: euro ÷ crediti)", secret: false, where: "config", placeholder: "vuoto = costo reale non convertito" },
     ],
   },
   {
@@ -111,6 +112,8 @@ export const CONNECTORS: ConnectorDef[] = [
       { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "sk_…" },
       { name: "voice_id", label: "Voce predefinita (voice id)", secret: false, where: "config", placeholder: "vuoto = scegli per progetto" },
       { name: "model_tts", label: "Modello TTS", secret: false, where: "config", placeholder: "eleven_multilingual_v2" },
+      { name: "stability", label: "Stabilità 0-1 (vuoto = 0.4, tarata per l'adv)", secret: false, where: "config", placeholder: "0.4" },
+      { name: "speed", label: "Velocità 0.5-1.2 (vuoto = 1)", secret: false, where: "config", placeholder: "1" },
     ],
   },
   {
