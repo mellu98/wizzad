@@ -340,7 +340,8 @@ async function verifyElevenLabs(): Promise<VerifyResult> {
         motivo = typeof err.detail === "string" ? err.detail : (err.detail?.status ?? err.detail?.message ?? "");
       } catch { /* corpo non JSON */ }
       const spiega =
-        motivo.includes("invalid_api_key") ? " — questa chiave non esiste su ElevenLabs: se l'hai rigenerata, la vecchia è morta. Creane una nuova e incollala qui (con o senza prefisso sk_, va bene com'è)."
+        motivo.includes("api_key_id_used_as_api_key") ? " — quello è l'ID della chiave (l'esadecimale che il pannello mostra sempre), non la chiave. La chiave vera inizia con sk_ e si vede UNA volta sola, alla creazione: creane una nuova e copia l'intera stringa sk_… dal popup."
+        : motivo.includes("invalid_api_key") ? " — questa chiave non esiste su ElevenLabs: se l'hai rigenerata, la vecchia è morta. Creane una nuova e incollala qui (con o senza prefisso sk_, va bene com'è)."
         : motivo.includes("missing_permissions") ? " — la chiave esiste ma le mancano i permessi: ricreala abilitando Text to Speech, Voices e Speech to Text."
         : "";
       return { ok: false, detail: `ElevenLabs HTTP ${res.status}${motivo ? ` (${motivo})` : ""}${spiega}` };
