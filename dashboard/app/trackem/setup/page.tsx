@@ -5,6 +5,7 @@ import TrackemSelfTest from "@/components/TrackemSelfTest";
 import TrackemTabs from "@/components/TrackemTabs";
 import CopyBlock from "@/components/CopyBlock";
 import { getServerSupabase } from "@/lib/supabase";
+import TrackemDomini from "@/components/TrackemDomini";
 import { getCapiConfig } from "@/lib/trackem/capi";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +18,13 @@ export default async function TrackemSetupPage() {
   const base = `${proto}://${host}`;
 
   const supabase = getServerSupabase();
-  const [evCount, lastEv, capi] = await Promise.all([
+  const [evCount, lastEv, capi, accRes] = await Promise.all([
     supabase.from("trackem_events").select("id", { count: "exact", head: true }).eq("brand", BRAND),
     supabase.from("trackem_events").select("occurred_at, event_name").eq("brand", BRAND).order("occurred_at", { ascending: false }).limit(1).maybeSingle(),
     getCapiConfig(),
+    supabase.from("accounts").select("allowed_domains").eq("brand", BRAND).maybeSingle(),
   ]);
+  const dominiRegistrati = ((accRes.data as { allowed_domains: string[] } | null)?.allowed_domains) ?? [];
 
   const eventi = evCount.count ?? 0;
   const ultimo = lastEv.data as { occurred_at: string; event_name: string } | null;
@@ -109,6 +112,19 @@ trackem.initiateCheckout({ value: 39.90 });`;
               Da solo traccia già le pagine viste.
             </p>
             <CopyBlock code={snippet} />
+
+            {/* L'ancora multi-tenant: lo script porta il brand, ma il COLLECTOR
+                si fida del dominio, non della stringa. Con più account Jarvis è
+                ciò che impedisce a un tenant di scrivere nei numeri di un altro. */}
+            <div className="panel-head" style={{ marginTop: 18 }}><h3>Dominio del negozio — l&apos;ancora del tracking</h3></div>
+            <p className="sim-note">
+              Il <code>data-brand</code> nello snippet dice a quale account appartengono gli eventi,
+              ma <b>non è lui a fare fede</b>: registrando qui il dominio del negozio, il collector
+              accetta gli eventi di questo brand <b>solo</b> se arrivano da lì — e un evento in
+              arrivo da un dominio registrato appartiene a quel brand qualsiasi cosa dichiari il
+              client. È l&apos;ancoraggio che rende il tracking sicuro con più account.
+            </p>
+            <TrackemDomini iniziali={dominiRegistrati} />
           </div>
         </section>
 

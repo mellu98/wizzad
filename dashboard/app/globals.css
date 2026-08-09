@@ -8493,3 +8493,13 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
   text-decoration: none; font-weight: 700; }
 .lpc-panel .lp-cta.ghost { background: var(--bg); color: var(--ink); border: 1px solid var(--border-strong); }
 
+
+/* Domini autorizzati del tracking */
+.td-lista { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.td-chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+  background: var(--surface-hover); border: 1px solid var(--border-strong); font-size: 12.5px; color: var(--ink); }
+.td-chip button { border: none; background: none; color: var(--ink-muted); cursor: pointer; font-size: 14px; }
+.td-chip button:hover { color: var(--bad); }
+.td-riga { display: flex; gap: 8px; }
+.td-riga input { flex: 0 1 280px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--ink); font-family: inherit; font-size: 13px; }

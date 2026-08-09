@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
 import { ingestEvent, validate } from "@/lib/trackem/ingest";
 import { forwardToMeta, markForwarded } from "@/lib/trackem/capi";
 
@@ -41,6 +42,37 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: parsed.error }, { status: 400, headers: CORS });
   }
   const payload = parsed.value;
+
+  // ── L'ancoraggio allo store (multi-tenant) ─────────────────────────────
+  // Il brand NON è una stringa di cui fidarsi: è il dominio che invia a
+  // deciderlo. Se il dominio di origine è registrato su un account, l'evento
+  // appartiene a QUEL brand, qualsiasi cosa dichiari il client. Se il brand
+  // dichiarato ha domini registrati e l'origine non è fra quelli, l'evento
+  // viene rifiutato. Lista vuota = nessun vincolo (single-tenant di oggi).
+  const origine = (() => {
+    const o = req.headers.get("origin") ?? req.headers.get("referer") ?? "";
+    try { return o ? new URL(o).hostname.replace(/^www\./, "") : null; } catch { return null; }
+  })();
+  try {
+    const supabase = getServerSupabase();
+    if (origine) {
+      const { data: perDominio } = await supabase.from("accounts")
+        .select("brand").contains("allowed_domains", [origine]).maybeSingle();
+      if (perDominio) {
+        payload.brand = (perDominio as { brand: string }).brand;
+      } else {
+        const { data: acc } = await supabase.from("accounts")
+          .select("allowed_domains").eq("brand", payload.brand ?? "onyx").maybeSingle();
+        const domini = ((acc as { allowed_domains: string[] } | null)?.allowed_domains) ?? [];
+        if (domini.length > 0) {
+          return NextResponse.json(
+            { ok: false, error: `dominio ${origine} non registrato per questo brand` },
+            { status: 403, headers: CORS });
+        }
+      }
+    }
+  } catch { /* il vincolo non deve mai buttare giù la raccolta */ }
+
   const userAgent = req.headers.get("user-agent");
   const country = req.headers.get("x-vercel-ip-country");
 
