@@ -113,7 +113,7 @@ export const CONNECTORS: ConnectorDef[] = [
     blurb: "Voci per le clip dello Studio: catalogo, cloni e trascrizione. Abbonamento flat: non consuma il budget AI a consumo.",
     managed: true,
     fields: [
-      { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "sk_…" },
+      { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "sk_… oppure esadecimale senza prefisso: incollala com'è" },
       { name: "voice_id", label: "Voce predefinita (voice id)", secret: false, where: "config", placeholder: "vuoto = scegli per progetto" },
       { name: "model_tts", label: "Modello TTS", secret: false, where: "config", placeholder: "eleven_multilingual_v2" },
       { name: "stability", label: "Stabilità 0-1 (vuoto = 0.4, tarata per l'adv)", secret: false, where: "config", placeholder: "0.4" },

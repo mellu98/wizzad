@@ -329,7 +329,22 @@ async function verifyElevenLabs(): Promise<VerifyResult> {
   if (!key) return { ok: false, detail: "API key mancante" };
   try {
     const res = await fetch("https://api.elevenlabs.io/v1/user", { headers: { "xi-api-key": key } });
-    if (!res.ok) return { ok: false, detail: `ElevenLabs: HTTP ${res.status} — chiave non valida?` };
+    if (!res.ok) {
+      // Il motivo VERO di ElevenLabs, non un «chiave non valida?» tirato a
+      // indovinare: 401 invalid_api_key è una chiave che non esiste (spesso
+      // perché rigenerata), missing_permissions è una chiave viva ma con gli
+      // scope spenti in fase di creazione. Sono rimedi diversi.
+      let motivo = "";
+      try {
+        const err = await res.json() as { detail?: { status?: string; message?: string } | string };
+        motivo = typeof err.detail === "string" ? err.detail : (err.detail?.status ?? err.detail?.message ?? "");
+      } catch { /* corpo non JSON */ }
+      const spiega =
+        motivo.includes("invalid_api_key") ? " — questa chiave non esiste su ElevenLabs: se l'hai rigenerata, la vecchia è morta. Creane una nuova e incollala qui (con o senza prefisso sk_, va bene com'è)."
+        : motivo.includes("missing_permissions") ? " — la chiave esiste ma le mancano i permessi: ricreala abilitando Text to Speech, Voices e Speech to Text."
+        : "";
+      return { ok: false, detail: `ElevenLabs HTTP ${res.status}${motivo ? ` (${motivo})` : ""}${spiega}` };
+    }
     const j = await res.json() as { subscription?: { tier?: string; character_count?: number; character_limit?: number } };
     const sub = j.subscription;
     return { ok: true, detail: sub ? `Piano ${sub.tier} · ${sub.character_count?.toLocaleString("it-IT")}/${sub.character_limit?.toLocaleString("it-IT")} caratteri` : "Chiave valida" };
