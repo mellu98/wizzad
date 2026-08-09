@@ -164,11 +164,15 @@ export default async function AdsPage() {
             <div className="tk-empty-ic">▤</div>
             <h3>Nessun dato per inserzione</h3>
             <p>
-              Finora Meta è stato letto solo a livello account: una riga sola, nessuna decisione
-              possibile. Premi <b>Aggiorna da Meta</b> qui sopra per scaricare campagne, gruppi,
-              inserzioni e i loro numeri giornalieri.
+              La spesa che vedi nella pagina Meta Ads è <b>aggregata per giorno</b>: una riga sola,
+              nessuna decisione possibile. Per i verdetti servono campagne, gruppi e inserzioni con
+              i loro numeri giornalieri — si scaricano da qui, col bottone qui sotto (è lo stesso
+              «Aggiorna da Meta» in alto). La connessione è già a posto: è solo un download mai fatto.
             </p>
-            <Link className="tk-cta" href="/integrazioni/meta">Controlla la connessione Meta →</Link>
+            {/* L'azione DENTRO la pagina vuota: il vecchio bottone portava alla
+                pagina della connessione — che è sana — e da lì si tornava qui
+                confusi, con il download per inserzione mai partito. */}
+            <AdsSyncButton />
           </div>
         ) : (
           <>
