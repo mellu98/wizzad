@@ -25,7 +25,7 @@ export default function SitoChat() {
           <a className="lp-cta lpc-btn" href="mailto:ciao@jarvis-os.it?subject=Voglio%20Jarvis%20per%20il%20mio%20brand">
             ✉ Scrivici del tuo brand
           </a>
-          <Link className="lp-cta ghost lpc-btn" href="/">Ho già un account →</Link>
+          <Link className="lp-cta ghost lpc-btn" href="/scegli">Ho già un account →</Link>
         </div>
       )}
       <button type="button" className="lpc-bubble" onClick={() => setAperto((a) => !a)}

@@ -59,3 +59,19 @@ superadmin li vede tutti.
 3. Il P&L resta calcolato dalle view: la plancia superadmin legge le stesse
    view dei tenant, mai copie.
 4. Un tenant `paused` non perde dati: perde la scrittura.
+
+## Audit di isolamento (8/8/2026)
+
+Fatto per-brand in questa tornata: `integration_settings` (PK brand+connector
+— era il punto in cui i tenant si sarebbero mescolati le chiavi),
+`claude_keys`, il collector Track'em ancorato ai domini dell'account, e il
+flusso d'ingresso (/ → vetrina se non autenticato; /scegli dopo l'accesso:
+Superadmin oppure account).
+
+Tabelle ancora senza colonna brand, da migrare in Fase 1-2 (oggi innocue
+perché il tenant è uno solo): agent_registry e figli (runs, steps, versions,
+insights, proposals, questions), ai_usage, chat_messages,
+hermes_executor_settings, hermes_skills (+versions — decidere se piattaforma
+o tenant), product_costs, source_freshness_config, widrop_events.
+Globali per natura: accounts, account_members, brands.
+

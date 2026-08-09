@@ -28,7 +28,7 @@ export default function SitoPage() {
             <a href="#addon">Add-on</a>
             <a href="#prezzi">Prezzi</a>
           </div>
-          <Link className="lp2-cta-nav" href="/">Entra →</Link>
+          <Link className="lp2-cta-nav" href="/scegli">Entra →</Link>
         </nav>
       </div>
 

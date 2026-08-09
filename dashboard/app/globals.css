@@ -8503,3 +8503,24 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 .td-riga { display: flex; gap: 8px; }
 .td-riga input { flex: 0 1 280px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border-strong);
   background: var(--bg); color: var(--ink); font-family: inherit; font-size: 13px; }
+
+/* La scelta dell'account dopo l'accesso */
+.sc { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; position: relative; z-index: 1; }
+.sc-box { width: min(520px, 100%); }
+.sc-logo { font-weight: 800; font-size: 20px; margin-bottom: 26px; }
+.sc-tit { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 8px; }
+.sc-sub { font-size: 14px; color: var(--ink-secondary); margin: 0 0 22px; }
+.sc-lista { display: flex; flex-direction: column; gap: 10px; }
+.sc-card { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px;
+  background: var(--surface); border: 1px solid var(--border-strong); text-decoration: none;
+  transition: border-color .15s ease, transform .15s ease; }
+.sc-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.sc-card.super { border-color: var(--series-2); }
+.sc-ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  background: var(--surface-hover); font-size: 17px; }
+.sc-card.super .sc-ic { background: rgba(219,39,119,.14); }
+.sc-txt { flex: 1; }
+.sc-txt b { display: block; font-size: 15.5px; color: var(--ink); }
+.sc-txt em { display: block; font-style: normal; font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+.sc-vai { color: var(--ink-muted); font-size: 17px; }
+.sc-nota { margin-top: 18px; font-size: 12px; line-height: 1.6; color: var(--ink-muted); }

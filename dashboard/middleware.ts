@@ -24,6 +24,14 @@ export function middleware(req: NextRequest) {
   if (!password) return NextResponse.next();
 
   const header = req.headers.get("authorization") ?? "";
+
+  // La porta principale: chi arriva su / senza credenziali vede la VETRINA,
+  // non un prompt di password. L'app si apre da «Entra», che porta alla
+  // scelta dell'account. Solo la radice ha questo comportamento: le altre
+  // rotte protette chiedono le credenziali come sempre.
+  if (path === "/" && !header.startsWith("Basic ")) {
+    return NextResponse.redirect(new URL("/sito", req.url));
+  }
   if (header.startsWith("Basic ")) {
     const decoded = atob(header.slice(6));
     const pwd = decoded.slice(decoded.indexOf(":") + 1);
