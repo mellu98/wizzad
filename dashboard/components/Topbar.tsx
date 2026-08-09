@@ -4,6 +4,7 @@
 // del mese, campanella notifiche (cosa richiede la tua approvazione) e account.
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 type Proposal = { id: number; section_path: string; title: string; source_agent: string | null; created_at: string };
@@ -27,6 +28,7 @@ type Toast = {
 };
 
 export default function Topbar({ title }: { title?: string }) {
+  const pathname = usePathname();
   const [n, setN] = useState<Notif>(EMPTY);
   const [openPanel, setOpenPanel] = useState<null | "notif" | "brand" | "account">(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -135,6 +137,10 @@ export default function Topbar({ title }: { title?: string }) {
 
   const brand = BRANDS[0];
   const toggle = (p: "notif" | "brand" | "account") => setOpenPanel((cur) => (cur === p ? null : p));
+
+  // La vetrina ha la sua nav: la topbar dell'app sopra il sito pubblico è
+  // un'interfaccia che parla a due persone diverse nello stesso pixel.
+  if (pathname?.startsWith("/sito")) return null;
 
   return (
     <>
