@@ -7138,7 +7138,8 @@ body:has(.tb-pop.wide) .tst-wrap { opacity: 0; pointer-events: none; }
 .am-table th.am-sticky { z-index: 3; background: var(--surface-hover); }
 .am-table tbody tr:hover td.am-sticky { background: var(--surface-hover); }
 .am-th-name { min-width: 280px; }
-.am-name { display: flex; align-items: center; gap: 9px; max-width: 340px; }
+.am-name { max-width: 340px; }
+.am-name-in { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .am-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-muted); flex: none; }
 .am-dot.on { background: var(--good); box-shadow: 0 0 0 3px var(--good-soft); }
 .am-open {

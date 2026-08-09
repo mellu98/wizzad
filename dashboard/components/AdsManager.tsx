@@ -211,13 +211,19 @@ export default function AdsManager({
               const apribile = r.level !== "ad";
               return (
                 <tr key={r.id} className={r.esito.verdetto === "stacca" ? "am-row-ko" : ""}>
+                  {/* Il flex sta sul contenitore INTERNO: display:flex su un
+                      <td> lo toglie dal layout tabellare e le celle successive
+                      scivolano sotto la colonna sticky, stampandosi sopra il
+                      nome — era il bug delle righe sovrapposte. */}
                   <td className="am-sticky am-name">
-                    <span className={`am-dot ${st.attiva ? "on" : ""}`} />
-                    {apribile ? (
-                      <button className="am-open" type="button" onClick={() => apri(r)}>{r.name}</button>
-                    ) : (
-                      <span className="am-plain">{r.name}</span>
-                    )}
+                    <span className="am-name-in">
+                      <span className={`am-dot ${st.attiva ? "on" : ""}`} />
+                      {apribile ? (
+                        <button className="am-open" type="button" onClick={() => apri(r)}>{r.name}</button>
+                      ) : (
+                        <span className="am-plain">{r.name}</span>
+                      )}
+                    </span>
                   </td>
                   <td><span className={`am-status ${st.attiva ? "on" : ""}`}>{st.testo}</span></td>
                   <td className="am-r">{r.budget != null ? money(r.budget) + "/g" : "—"}</td>
