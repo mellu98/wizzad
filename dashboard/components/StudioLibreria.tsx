@@ -25,9 +25,23 @@ type Asset = {
   style: string | null;
   model: string | null;
   source: string;
+  op: string | null;
+  meta: { job_id?: number; voice_id?: string; t?: number } | null;
   created_at: string;
 };
 type JobAttivo = { id: number; kind: string; project_id: number | null; cost_estimate: number; created_at: string };
+type JobDettaglio = {
+  id: number;
+  provider: string;
+  model: string | null;
+  status: string;
+  input: Record<string, unknown> | null;
+  output: { crediti?: number | null; costo_stimato?: boolean } | null;
+  cost_estimate: number;
+  cost_actual: number | null;
+  created_at: string;
+  finished_at: string | null;
+};
 
 const TIPI: { id: string; label: string }[] = [
   { id: "tutti", label: "Tutto" },
@@ -42,21 +56,44 @@ const KIND_LABEL: Record<string, string> = { image: "Immagine", video: "Clip", f
 const quando = (iso: string) =>
   new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
+const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
+
+// Il tempo di sviluppo di una generazione: da quando è partita a quando il
+// provider ha consegnato. Sotto il minuto si dice in secondi.
+const durataSviluppo = (da: string, a: string | null) => {
+  if (!a) return null;
+  const sec = Math.round((new Date(a).getTime() - new Date(da).getTime()) / 1000);
+  if (sec < 0) return null;
+  if (sec < 60) return `${sec} s`;
+  return `${Math.floor(sec / 60)} min ${sec % 60} s`;
+};
+
+const OP_LABEL: Record<string, string> = {
+  no_subs: "pulizia · senza sottotitoli",
+  no_person: "pulizia · senza personaggio",
+  greenscreen: "pulizia · su greenscreen",
+  rifai: "rifatta con il nostro avatar",
+  anima: "animata da un frame",
+};
+
 export default function StudioLibreria({
   assets,
   progetti,
   avatars,
   jobAttivi,
+  jobDettagli,
 }: {
   assets: Asset[];
   progetti: Record<number, string>;
   avatars: Record<number, string>;
   jobAttivi: JobAttivo[];
+  jobDettagli: Record<number, JobDettaglio>;
 }) {
   const router = useRouter();
   const [tipo, setTipo] = useState("tutti");
   const [progetto, setProgetto] = useState<string>("tutti");
   const [msg, setMsg] = useState<string | null>(null);
+  const [dettaglio, setDettaglio] = useState<Asset | null>(null);
 
   // Finché ci sono generazioni in corso la pagina si aggiorna da sola: il
   // risultato compare al posto della card in caricamento, senza F5.
@@ -205,7 +242,8 @@ export default function StudioLibreria({
                   </div>
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={a.url} alt={a.prompt ?? KIND_LABEL[a.kind] ?? a.kind} loading="lazy" />
+                  <img src={a.url} alt={a.prompt ?? KIND_LABEL[a.kind] ?? a.kind} loading="lazy"
+                    className="sb-lib-open" onClick={() => setDettaglio(a)} />
                 )}
                 <figcaption>
                   <b>{KIND_LABEL[a.kind] ?? a.kind}</b>
@@ -214,12 +252,149 @@ export default function StudioLibreria({
                   {da && <> · <Link href={da.href} className="lib-da">{da.label}</Link></>}
                   {a.prompt && <span className="lib-prompt">{a.prompt}</span>}
                 </figcaption>
-                <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => scarica(a)}>↓ Scarica</button>
+                <div className="lib-card-acts">
+                  <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => setDettaglio(a)}>ⓘ Dettagli</button>
+                  <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => scarica(a)}>↓ Scarica</button>
+                </div>
               </figure>
             );
           })}
         </div>
       )}
+
+      {dettaglio && (
+        <DettaglioAsset
+          asset={dettaglio}
+          job={dettaglio.meta?.job_id != null ? jobDettagli[dettaglio.meta.job_id] ?? null : null}
+          da={provenienza(dettaglio)}
+          onScarica={() => scarica(dettaglio)}
+          onChiudi={() => setDettaglio(null)}
+        />
+      )}
     </>
+  );
+}
+
+// La scheda di una generazione: come è nata, con quale motore, quanto ci ha
+// messo, quanto è costata, e il prompt esatto — pronto da copiare per rifarla.
+function DettaglioAsset({
+  asset, job, da, onScarica, onChiudi,
+}: {
+  asset: Asset;
+  job: JobDettaglio | null;
+  da: { label: string; href: string } | null;
+  onScarica: () => void;
+  onChiudi: () => void;
+}) {
+  const [copiato, setCopiato] = useState(false);
+
+  const input = (job?.input ?? {}) as Record<string, unknown>;
+  const prompt = asset.prompt || (typeof input.prompt === "string" ? input.prompt : null);
+  const modello = job?.model ?? asset.model;
+  const sviluppo = job ? durataSviluppo(job.created_at, job.finished_at) : null;
+
+  // Quanti riferimenti sono entrati nella generazione: i campi immagine noti
+  // del catalogo modelli. È la differenza fra "stesso volto" e deriva.
+  const riferimenti = ["image_input", "image_urls", "reference_urls"]
+    .reduce((n, k) => n + (Array.isArray(input[k]) ? (input[k] as unknown[]).length : 0), 0);
+  const durataClip = input.duration != null ? String(input.duration) : null;
+  const speech = typeof input.speech === "string" && input.speech.trim() ? input.speech : null;
+
+  // La spesa: il costo reale se il provider l'ha detto in euro, altrimenti la
+  // stima consolidata — dichiarata come tale, mai spacciata per vera.
+  const eAudio = asset.kind === "audio";
+  const costo = job ? Number(job.cost_actual ?? job.cost_estimate) : null;
+  const costoStimato = job ? job.cost_actual == null || job.output?.costo_stimato === true : false;
+  const crediti = job?.output?.crediti ?? null;
+
+  async function copia() {
+    if (!prompt) return;
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopiato(true);
+      setTimeout(() => setCopiato(false), 2500);
+    } catch { /* clipboard negata: il testo resta selezionabile */ }
+  }
+
+  return (
+    <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) onChiudi(); }}>
+      <div className="ad-dlg">
+        <div className="fp-head">
+          <h3>{KIND_LABEL[asset.kind] ?? asset.kind} #{asset.id}{asset.style ? ` · ${asset.style}` : ""}</h3>
+          <span className="fp-hint">tutto quello che serve per rifarla uguale</span>
+          <button className="fp-x" onClick={onChiudi} type="button" aria-label="Chiudi">✕</button>
+        </div>
+
+        <div className="ad-body">
+          <div className="ad-view">
+            {asset.kind === "video" ? (
+              <video src={asset.url} controls playsInline />
+            ) : eAudio ? (
+              <div className="lib-audio"><span className="lib-audio-ic">🎙</span><audio src={asset.url} controls /></div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={asset.url} alt="" />
+            )}
+            <div className="ad-view-bar">
+              <span className="ad-view-tag">{asset.source === "generated" ? "generata" : "caricata a mano"}</span>
+              <button className="sb-lib-dl lib-dl-btn" type="button" onClick={onScarica}>↓ Scarica</button>
+            </div>
+          </div>
+
+          <div className="ad-side">
+            <div className="av-sez">Com&apos;è nata</div>
+            <dl className="lib-det">
+              {asset.op && <><dt>Operazione</dt><dd>{OP_LABEL[asset.op] ?? asset.op}</dd></>}
+              {asset.style && <><dt>Stile</dt><dd>{asset.style}</dd></>}
+              <dt>Motore</dt>
+              <dd>{modello ?? "non registrato"}{job && ` · ${job.provider === "kie" ? "KIE" : job.provider}`}</dd>
+              {da && <><dt>Dove vive</dt><dd><Link href={da.href} className="lib-da">{da.label}</Link></dd></>}
+              {riferimenti > 0 && <><dt>Riferimenti allegati</dt><dd>{riferimenti} immagin{riferimenti === 1 ? "e" : "i"}</dd></>}
+              {durataClip && <><dt>Durata chiesta</dt><dd>{durataClip}s</dd></>}
+              {asset.meta?.voice_id && <><dt>Voce</dt><dd>{asset.meta.voice_id}</dd></>}
+            </dl>
+
+            <div className="av-sez">Tempi e spesa</div>
+            <dl className="lib-det">
+              <dt>Creata</dt>
+              <dd>{new Date(asset.created_at).toLocaleString("it-IT", { day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" })}</dd>
+              {sviluppo && <><dt>Tempo di sviluppo</dt><dd>{sviluppo}</dd></>}
+              {eAudio ? (
+                <><dt>Spesa</dt><dd>abbonamento ElevenLabs flat — non tocca il budget AI</dd></>
+              ) : costo != null ? (
+                <>
+                  <dt>Spesa</dt>
+                  <dd>
+                    {eur(costo)}{costoStimato && <span className="tk-muted"> (stima consolidata)</span>}
+                    {crediti != null && <span className="tk-muted"> · {crediti} crediti KIE</span>}
+                  </dd>
+                </>
+              ) : (
+                <><dt>Spesa</dt><dd>nessun job registrato{asset.source !== "generated" ? " — caricata a mano, costo zero" : ""}</dd></>
+              )}
+            </dl>
+
+            {speech && (
+              <>
+                <div className="av-sez">Battuta</div>
+                <p className="lib-det-prompt">{speech}</p>
+              </>
+            )}
+
+            <div className="av-sez">
+              Prompt utilizzato
+              {prompt && (
+                <button className="sb-lib-dl lib-dl-btn" type="button" onClick={copia} style={{ marginLeft: 8 }}>
+                  {copiato ? "✓ Copiato" : "⧉ Copia"}
+                </button>
+              )}
+            </div>
+            {prompt
+              ? <p className="lib-det-prompt">{prompt}</p>
+              : <p className="tk-muted">Nessun prompt registrato: probabilmente è un frame estratto o un caricamento manuale.</p>}
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

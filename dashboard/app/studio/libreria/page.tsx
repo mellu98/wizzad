@@ -11,7 +11,7 @@ export default async function StudioLibreriaPage() {
   const supabase = getServerSupabase();
   const [assetRes, progRes, avRes, jobRes] = await Promise.all([
     supabase.from("studio_assets")
-      .select("id, project_id, avatar_id, kind, url, prompt, style, model, source, created_at")
+      .select("id, project_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at")
       .eq("brand", BRAND).order("id", { ascending: false }).limit(400),
     supabase.from("studio_projects").select("id, name").eq("brand", BRAND),
     supabase.from("studio_avatars").select("id, name").eq("brand", BRAND),
@@ -23,6 +23,17 @@ export default async function StudioLibreriaPage() {
   type Riga = { id: number; name: string };
   const progetti = Object.fromEntries((((progRes.data as Riga[]) ?? [])).map((p) => [p.id, p.name]));
   const avatars = Object.fromEntries((((avRes.data as Riga[]) ?? [])).map((a) => [a.id, a.name]));
+
+  // Il job dietro ogni asset generato: lì stanno motore, tempi di sviluppo,
+  // crediti e costo. L'asset porta il collegamento in meta.job_id.
+  const assets = (assetRes.data as { meta: { job_id?: number } | null }[] | null) ?? [];
+  const jobIds = [...new Set(assets.map((a) => a.meta?.job_id).filter((x): x is number => typeof x === "number"))];
+  const dettRes = jobIds.length > 0
+    ? await supabase.from("studio_jobs")
+        .select("id, provider, model, status, input, output, cost_estimate, cost_actual, created_at, finished_at")
+        .in("id", jobIds)
+    : { data: [] };
+  const jobDettagli = Object.fromEntries((((dettRes.data as { id: number }[]) ?? [])).map((j) => [j.id, j]));
 
   return (
     <>
@@ -42,6 +53,7 @@ export default async function StudioLibreriaPage() {
           progetti={progetti}
           avatars={avatars}
           jobAttivi={(jobRes.data as Parameters<typeof StudioLibreria>[0]["jobAttivi"]) ?? []}
+          jobDettagli={jobDettagli as Parameters<typeof StudioLibreria>[0]["jobDettagli"]}
         />
       </section>
     </>
