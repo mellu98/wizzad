@@ -180,6 +180,7 @@ export default function StudioBoard({
   // («togli il personaggino in basso a sinistra e i sottotitoli»), mentre lo
   // stile resta la linea guida estetica.
   const [notaBatch, setNotaBatch] = useState("");
+  const [prodottoBatch, setProdottoBatch] = useState(true);
 
   // Tutta la creative in uno stile: un rifai per ogni frame marcato, scalati
   // di mezzo secondo per non fare la fila sulla stessa richiesta. Ogni avvio
@@ -193,6 +194,7 @@ export default function StudioBoard({
       for (const f of frames) {
         const j = await post("/api/studio/assets", {
           azione: "rifai", id: f.id, progetto_id: progettoId, stile: stileBatch,
+          prodotto: prodottoBatch,
           ...(notaBatch.trim() ? { prompt: notaBatch.trim() } : {}),
         });
         if (j.ok) ok++; else errori.push(`frame ${f.id}: ${j.error}`);
@@ -515,6 +517,11 @@ export default function StudioBoard({
             title="Comando applicato a OGNI ricreazione, oltre allo stile" />
           <select className="sb-voice" value={stileBatch} onChange={(e) => setStileBatch(e.target.value)}>
             {STILI_AD.map((st) => <option key={st.id} value={st.id}>{st.icon} {st.nome}</option>)}
+          </select>
+          <select className="sb-voice" value={prodottoBatch ? "si" : "no"} onChange={(e) => setProdottoBatch(e.target.value === "si")}
+            title="Acceso: il prodotto ONYX entra in ogni ricreazione. Spento: nessun prodotto in nessun frame.">
+            <option value="si">🧴 col prodotto</option>
+            <option value="no">senza prodotto</option>
           </select>
           <button className="sb-next-btn" type="button" disabled={busy.batch}
             onClick={rifaiTutti}>

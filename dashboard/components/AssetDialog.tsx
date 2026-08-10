@@ -50,6 +50,8 @@ export default function AssetDialog({
   const [avatarSel, setAvatarSel] = useState("");
   const [stileSel, setStileSel] = useState(stileProgetto ?? "ugc");
   const [ideaRifai, setIdeaRifai] = useState("");
+  // Il prodotto è una scelta di scena: l'hook lo mostra, la scena di sonno no.
+  const [conProdotto, setConProdotto] = useState(true);
   // Anima
   const [contesto, setContesto] = useState("");
   const [speech, setSpeech] = useState("");
@@ -89,6 +91,7 @@ export default function AssetDialog({
     lancia("rifai", {
       azione: "rifai", prompt: ideaRifai.trim() || undefined,
       ...(avatarSel ? { avatar_id: Number(avatarSel) } : {}), stile: stileSel,
+      prodotto: conProdotto,
     }, (j) => `Ricreazione avviata (${eur(Number(j.stima))}).`);
 
   const anima = () =>
@@ -224,7 +227,12 @@ export default function AssetDialog({
                 </select>
               </div>
               <textarea value={ideaRifai} onChange={(e) => setIdeaRifai(e.target.value)}
-                placeholder="Modifiche alla scena (facoltativo). Vuoto = stessa inquadratura, nostro avatar, nostro prodotto." />
+                placeholder="Modifiche alla scena (facoltativo). Vuoto = stessa inquadratura, nostro avatar." />
+              <label className="ad-prodotto" title="Acceso: il prodotto ONYX entra nella scena (con le sue foto vere). Spento: la scena si rifà senza nessun prodotto.">
+                <input type="checkbox" checked={conProdotto} onChange={(e) => setConProdotto(e.target.checked)} />
+                🧴 Prodotto nella scena
+                <em>{conProdotto ? "il bite ONYX ci sarà" : "nessun prodotto, nemmeno in bocca o in mano"}</em>
+              </label>
               <button className="sb-all" type="button" disabled={!eImmagine || !!busy} onClick={rifai}>
                 {busy === "rifai" ? "…" : "✨ Rifai"}
               </button>

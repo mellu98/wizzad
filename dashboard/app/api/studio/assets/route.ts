@@ -69,6 +69,8 @@ export async function POST(req: Request) {
     id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string;
     progetto_id?: number; avatar_id?: number | null;
     prompt?: string; speech?: string; stile?: string; formato?: string; durata?: number;
+    /** false = la scena si rifà SENZA il prodotto: non tutte le scene lo mostrano */
+    prodotto?: boolean;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
@@ -198,13 +200,22 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "L'avatar scelto non ha foto di riferimento: senza, il volto cambia a ogni generazione." }, { status: 400 });
     }
     const idea = (body.prompt ?? "").trim();
+    // Il prodotto è una scelta di scena, non un automatismo: l'hook lo mostra,
+    // la scena di sonno no. Spento, va detto in negativo — il modello un
+    // prodotto ce lo mette comunque, spesso uno che non è il nostro.
+    const conProdotto = body.prodotto !== false;
+    const fraseProdotto = conProdotto
+      ? (idea ? "If a product appears, replace it with the ONYX anti-snoring mouthpiece." : "Replace the product with the ONYX anti-snoring mouthpiece.")
+      : "Do NOT include any product in this scene: no mouthpiece, no box, no packaging — nothing in the mouth or in the hands. If the reference shot contains a product, omit it and reconstruct the scene naturally without it.";
     const prompt = idea
-      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} If a product appears, replace it with the ONYX anti-snoring mouthpiece. ${stile.immagine}\nRemove every burned-in text, caption and subtitle.`
-      : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} Replace the product with the ONYX anti-snoring mouthpiece. Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
+      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto} ${stile.immagine}\nRemove every burned-in text, caption and subtitle.`
+      : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto} Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
 
     // Il prodotto vero dalla Bibbia: «rifai» sostituisce il prodotto della
     // reference col nostro, e senza la foto reale il nostro è inventato.
-    const refProdotto = await fotoProdotto(1);
+    // A prodotto spento le foto NON si allegano: un riferimento allegato
+    // finisce nell'immagine anche se il testo dice di no.
+    const refProdotto = conProdotto ? await fotoProdotto(1) : [];
 
     // Le etichette: image 1 è la composizione da tenere, poi il volto, poi il
     // prodotto. Senza dirlo, il modello le fonde e il risultato è un ibrido.

@@ -64,6 +64,9 @@ export default function StudioReference({
   // che stile. Una barra sola invece di un pannello per card.
   const [avatarSel, setAvatarSel] = useState<string>("");
   const [stileSel, setStileSel] = useState<string>(stileProgetto ?? "");
+  // Il prodotto nelle azioni rapide: acceso di default, ma non tutte le scene
+  // lo mostrano — e il modello, se non glielo vieti, ce lo mette comunque.
+  const [conProdotto, setConProdotto] = useState(true);
 
   async function post(url: string, body: unknown) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -237,6 +240,7 @@ export default function StudioReference({
     progetto_id: progettoId,
     ...(avatarSel ? { avatar_id: Number(avatarSel) } : {}),
     ...(stileSel ? { stile: stileSel } : {}),
+    prodotto: conProdotto,
   });
 
   // Le azioni rapide della card lavorano sulla versione mostrata: se hai già
@@ -362,6 +366,11 @@ export default function StudioReference({
               <select value={stileSel} onChange={(e) => setStileSel(e.target.value)} title="In quale stile">
                 <option value="">Stile del progetto</option>
                 {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
+              </select>
+              <select value={conProdotto ? "si" : "no"} onChange={(e) => setConProdotto(e.target.value === "si")}
+                title="Acceso: il prodotto ONYX entra nella scena. Spento: nessun prodotto, nemmeno in bocca o in mano.">
+                <option value="si">🧴 col prodotto</option>
+                <option value="no">senza prodotto</option>
               </select>
             </div>
           </div>
