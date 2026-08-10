@@ -1,0 +1,160 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
+import { stileById } from "@/lib/studio/styles";
+import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
+import { promptImmagine, promptVideo, parolePerDurata } from "@/lib/studio/prompting";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+const BRAND = "onyx";
+
+// Il presentatore — la figura autorità che ripete il copy per tutta l'ad.
+//
+// È il «personaggino» delle ads di riferimento, ma nostro: l'avatar scelto,
+// nello stile scelto, su FONDO BIANCO uniforme, che dice il copione con
+// lip-sync nativo. Le clip non toccano le scene: sono un livello da
+// sovrapporre in montaggio, e per questo il fondo deve restare bianco puro.
+//
+// Tre passi, perché ogni clip costa: prima la BASE (un'immagine, centesimi),
+// poi la PREVIEW di 5 secondi (una clip: si giudica volto, stile e resa),
+// e solo dopo TUTTA l'ad — una clip per scena, ognuna col suo pezzo di copy.
+// Il video parte sempre dall'immagine base: è ciò che tiene identici volto e
+// inquadratura dalla prima all'ultima clip.
+
+const SFONDO =
+  "The background is a pure, seamless, uniform white studio backdrop (#FFFFFF), evenly lit, " +
+  "with no shadows cast on the background, no props, no set, no horizon line. " +
+  "The background must stay pure uniform white for the entire clip: it will be keyed out in editing.";
+
+const REGIA_PRESENTATORE =
+  "The presenter stands waist-up, centered, facing the camera, speaking directly to the viewer " +
+  "as a confident authority figure. Natural presenter gestures, calm and credible. Static camera, no camera movement. " +
+  SFONDO;
+
+export async function POST(req: Request) {
+  let body: { progetto_id?: number; azione?: string; avatar_id?: number; stile?: string };
+  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  const pid = Number(body.progetto_id);
+  const azione = String(body.azione ?? "");
+  if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
+
+  const supabase = getServerSupabase();
+  const pr = await supabase.from("studio_projects")
+    .select("id, aspect_ratio, style, avatar_id")
+    .eq("id", pid).eq("brand", BRAND).maybeSingle();
+  const prog = pr.data as { id: number; aspect_ratio: string; style: string | null; avatar_id: number | null } | null;
+  if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
+
+  const avatarId = Number(body.avatar_id ?? prog.avatar_id ?? 0) || null;
+  if (!avatarId) return NextResponse.json({ ok: false, error: "Scegli un avatar: il presentatore è un personaggio, non una descrizione" }, { status: 400 });
+  const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
+  const avatar = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
+  if (!avatar) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
+  const refs = avatar.reference_urls ?? [];
+  if (refs.length === 0) return NextResponse.json({ ok: false, error: `${avatar.name} non ha foto di riferimento: senza, il volto cambia a ogni clip` }, { status: 400 });
+
+  const stile = stileById(body.stile ?? prog.style);
+  const personaggio = descriviPersonaggio(avatar.name, avatar.description ?? null);
+
+  // La base più recente per questo progetto: l'immagine da cui partono tutte
+  // le clip. Il rifiuto senza base non è pignoleria: è la regola image-to-video
+  // che tiene la coerenza.
+  const baseRes = await supabase.from("studio_assets")
+    .select("id, url")
+    .eq("brand", BRAND).eq("project_id", pid).eq("op", "presentatore_base").eq("kind", "image")
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  const base = baseRes.data as { id: number; url: string } | null;
+
+  // ── 1. La base: il presentatore fermo, su bianco ──────────────────────────
+  if (azione === "base") {
+    const r = await avviaImmagine({
+      prompt: promptImmagine({
+        stile: stile.immagine,
+        scena: `Authority presenter portrait: the character stands waist-up, centered, facing the camera with a confident, trustworthy expression, hands free and relaxed. ${SFONDO}`,
+        camera: null,
+        riferimenti: etichettaRiferimenti(refs.map(() => ({ url: "", cosa: "a reference photo of the character" }))),
+        personaggio,
+        fisicita: stile.fisicita,
+      }),
+      aspectRatio: prog.aspect_ratio,
+      riferimenti: refs.slice(0, 6),
+      projectId: pid, avatarId,
+      ancora: false, stile: stile.id,
+      op: "presentatore_base",
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+  }
+
+  if (!base) return NextResponse.json({ ok: false, error: "Prima genera la base: è l'immagine da cui partono tutte le clip" }, { status: 400 });
+
+  const promptClip = (speech: string) => promptVideo({
+    regia: REGIA_PRESENTATORE,
+    speech,
+    mani: "libere",
+    stileVideo: stile.video,
+    personaggio,
+    riferimenti: etichettaRiferimenti([{ url: base.url, cosa: "the start frame of this clip: the presenter on the pure white backdrop" }]),
+    // Niente tre-livelli: qui la camera è ferma e lo sfondo NON deve reagire.
+    movimento: false,
+  });
+
+  // ── 2. La preview: 5 secondi, si giudica prima di pagare tutta la corsa ──
+  if (azione === "preview") {
+    const scRes = await supabase.from("studio_scenes").select("speech").eq("project_id", pid).eq("brand", BRAND).order("idx");
+    const copione = (((scRes.data as { speech: string | null }[]) ?? [])
+      .map((s) => (s.speech ?? "").trim()).filter(Boolean).join(" ")).trim();
+    if (!copione) return NextResponse.json({ ok: false, error: "Nessun copy nelle scene: scrivilo (o adattalo) prima della preview" }, { status: 400 });
+    const speech = copione.split(/\s+/).slice(0, parolePerDurata(5).max).join(" ");
+
+    const r = await avviaVideo({
+      prompt: promptClip(speech),
+      immagineIniziale: base.url,
+      aspectRatio: prog.aspect_ratio,
+      durata: 5,
+      projectId: pid, avatarId, stile: stile.id,
+      parentId: base.id, op: "presentatore_prova",
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+  }
+
+  // ── 3. Tutta l'ad: una clip per scena, ognuna col suo pezzo di copione ───
+  if (azione === "tutte") {
+    const scRes = await supabase.from("studio_scenes")
+      .select("id, idx, speech, duration_s")
+      .eq("project_id", pid).eq("brand", BRAND).order("idx");
+    const scene = (((scRes.data as { id: number; idx: number; speech: string | null; duration_s: number }[]) ?? []))
+      .filter((s) => (s.speech ?? "").trim());
+    if (scene.length === 0) return NextResponse.json({ ok: false, error: "Nessuna scena con copy" }, { status: 400 });
+
+    let avviate = 0;
+    const errori: string[] = [];
+    for (const s of scene) {
+      const durata = Math.min(Math.max(Number(s.duration_s) || 8, 3), 15);
+      const r = await avviaVideo({
+        prompt: promptClip((s.speech as string).trim()),
+        immagineIniziale: base.url,
+        aspectRatio: prog.aspect_ratio,
+        durata,
+        projectId: pid, avatarId, stile: stile.id,
+        // scene_id resta vuoto DI PROPOSITO: queste clip sono un livello di
+        // montaggio, non il girato della scena — agganciarle sovrascriverebbe
+        // la clip principale.
+        parentId: base.id, op: "presentatore",
+      });
+      if (r.ok) avviate += 1;
+      else errori.push(`scena ${s.idx}: ${r.error}`);
+      await new Promise((res) => setTimeout(res, 400));
+    }
+    return NextResponse.json({
+      ok: avviate > 0,
+      avviate, totali: scene.length,
+      error: avviate === 0 ? errori[0] : undefined,
+      errori: errori.length ? errori : undefined,
+    }, { status: avviate > 0 ? 200 : 400 });
+  }
+
+  return NextResponse.json({ ok: false, error: "azione non valida (base | preview | tutte)" }, { status: 400 });
+}

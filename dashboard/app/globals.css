@@ -8393,6 +8393,17 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .rf-ab-mini:hover { border-color: var(--border-strong); }
 .rf-ab-mini.on { border-color: var(--accent); }
 
+/* Il presentatore: figura autorità su fondo bianco */
+.pres {
+  margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface);
+}
+.pres-riga { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pres-galleria {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px; margin-top: 12px;
+}
+
 /* Indicazioni libere del «rifai tutti» */
 .sb-batch-nota {
   flex: 1; min-width: 220px; padding: 7px 12px; border-radius: 10px;

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
+import StudioPresentatore from "@/components/StudioPresentatore";
 import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
 import StileRegole from "@/components/StileRegole";
@@ -547,9 +548,22 @@ export default function StudioBoard({
       )}
 
       {tab === "finale" && (
-        <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets}
-          progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
-          voceUnica={voceUnica} spesa={spesa} />
+        <>
+          <StudioPresentatore
+            progettoId={progettoId}
+            avatars={avatars}
+            avatarId={avatarId}
+            stileId={stileId}
+            scene={scene.map((s) => ({ id: s.id, idx: s.idx, speech: s.speech, duration_s: s.duration_s }))}
+            assets={assets}
+            stimaImmagine={stimaImmagine}
+            stimaVideo={stimaVideo}
+            onGenerazione={avviaPolling}
+          />
+          <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets}
+            progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
+            voceUnica={voceUnica} spesa={spesa} />
+        </>
       )}
 
       {(tab === "immagini" || tab === "video") && (
