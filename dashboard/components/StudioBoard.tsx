@@ -27,7 +27,7 @@ type Scena = {
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
-type Voce = { voice_id: string; name: string; category: string | null };
+type Voce = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 type Budget = { daily_cap: number; residuo: number; speso: number } | null;
 type Check = { label: string; ok: boolean; href?: string; nota?: string };
 type Avatar = { id: number; name: string; conFoto: boolean };
@@ -152,8 +152,22 @@ export default function StudioBoard({
     } finally { setBusy((b) => ({ ...b, [k]: false })); }
   }
 
+  // Il provino della voce: appena la scegli la senti, e la puoi risentire col
+  // tasto accanto. Un solo player condiviso — scegliere una voce nuova zittisce
+  // il provino di quella prima.
+  const provinoRef = useRef<HTMLAudioElement | null>(null);
+  function provaVoce(voiceId: string) {
+    const url = voci.find((x) => x.voice_id === voiceId)?.preview_url;
+    if (!url) return;
+    if (provinoRef.current) provinoRef.current.pause();
+    provinoRef.current = new Audio(url);
+    provinoRef.current.play().catch(() => { /* autoplay negato: resta il tasto ▶ */ });
+  }
+  useEffect(() => () => { provinoRef.current?.pause(); }, []);
+
   async function salvaVoce(v: string) {
     setVoce(v);
+    provaVoce(v);
     await post("/api/studio/voci", { progetto_id: progettoId, voice_id: v });
   }
 
@@ -323,10 +337,14 @@ export default function StudioBoard({
           </button>
         </div>
         <div className="sb-right">
-          <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs)">
+          <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs) — scegliendola la senti">
             <option value="">{voci.length ? "Voce del progetto…" : "Voci: configura ElevenLabs"}</option>
             {voci.map((v) => <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>)}
           </select>
+          {voce && voci.find((x) => x.voice_id === voce)?.preview_url && (
+            <button className="sb-voice-play" type="button" title="Risenti il provino di questa voce"
+              onClick={() => provaVoce(voce)}>▶</button>
+          )}
           <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
             {busy.tutto ? "In lavorazione…" : "▶ Genera tutto"}
           </button>

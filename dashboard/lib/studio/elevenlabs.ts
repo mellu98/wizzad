@@ -46,7 +46,7 @@ function numeroFra(v: unknown, min: number, max: number): number | null {
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 }
 
-export type Voce = { voice_id: string; name: string; category: string | null; labels: Record<string, string> };
+export type Voce = { voice_id: string; name: string; category: string | null; labels: Record<string, string>; preview_url: string | null };
 
 export async function listaVoci(): Promise<{ ok: boolean; voci: Voce[]; error?: string }> {
   const cfg = await elevenConfig();
@@ -54,9 +54,12 @@ export async function listaVoci(): Promise<{ ok: boolean; voci: Voce[]; error?: 
   try {
     const res = await fetch(`${BASE}/v1/voices`, { headers: { "xi-api-key": cfg.key } });
     if (!res.ok) return { ok: false, voci: [], error: `ElevenLabs HTTP ${res.status}` };
-    const j = await res.json() as { voices?: { voice_id: string; name: string; category?: string; labels?: Record<string, string> }[] };
+    const j = await res.json() as { voices?: { voice_id: string; name: string; category?: string; labels?: Record<string, string>; preview_url?: string }[] };
+    // Il preview_url è il provino ufficiale della voce: una voce si sceglie
+    // con le orecchie, non dalla descrizione.
     const voci = (j.voices ?? []).map((v) => ({
       voice_id: v.voice_id, name: v.name, category: v.category ?? null, labels: v.labels ?? {},
+      preview_url: v.preview_url ?? null,
     }));
     return { ok: true, voci };
   } catch (e) {

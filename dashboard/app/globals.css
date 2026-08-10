@@ -7268,6 +7268,12 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   max-width: 220px; padding: 7px 12px; border-radius: 10px;
   border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font-size: 12.5px;
 }
+.sb-voice-play {
+  width: 30px; height: 30px; flex: none; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--accent);
+  font-size: 11px; cursor: pointer;
+}
+.sb-voice-play:hover { border-color: var(--accent); }
 .sb-all {
   padding: 8px 18px; border: none; border-radius: 999px; cursor: pointer;
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 13px; font-weight: 600;
