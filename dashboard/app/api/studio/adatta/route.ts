@@ -91,7 +91,7 @@ export async function POST(req: Request) {
       properties: {
         scene: {
           type: "array",
-          description: "Da 4 a 8 scene, in ordine.",
+          description: "Le scene, in ordine. QUANTE NE SERVONO per coprire TUTTO lo script: un'ad lunga produce più scene, mai comprimere o tagliare contenuto per stare in un numero. Tipicamente una scena ogni ~8 secondi di parlato.",
           items: {
             type: "object",
             properties: {
@@ -122,7 +122,9 @@ export async function POST(req: Request) {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
       body: JSON.stringify({
-        model, max_tokens: 3000, system,
+        // 8000: un'ad lunga produce tante scene, e 3000 token troncavano
+        // l'output proprio sugli script che ne avevano più bisogno.
+        model, max_tokens: 8000, system,
         tools: [tool], tool_choice: { type: "tool", name: "storyboard" },
         messages: [{
           role: "user",
@@ -140,7 +142,9 @@ export async function POST(req: Request) {
   }
 
   const blocco = (json.content ?? []).find((b) => b.type === "tool_use" && b.name === "storyboard");
-  const scene = (blocco?.input?.scene ?? []).filter((s) => (s.speech ?? "").trim() && (s.regia ?? "").trim()).slice(0, 8);
+  // Nessun tetto a 8: se il copy è più lungo dell'ad di riferimento, le scene
+  // sono di più. Il limite a 30 è solo una rete contro output degenerati.
+  const scene = (blocco?.input?.scene ?? []).filter((s) => (s.speech ?? "").trim() && (s.regia ?? "").trim()).slice(0, 30);
   if (scene.length === 0) return NextResponse.json({ ok: false, error: "Il modello non ha prodotto scene: riprova" }, { status: 502 });
 
   // Sostituisce lo storyboard (la UI chiede conferma prima). Le clip già

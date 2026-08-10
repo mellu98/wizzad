@@ -63,10 +63,11 @@ export default function StudioBoard({
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(null);
   const [tab, setTab] = useState<"lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "finale">(
-    // Si parte da dove c'è lavoro da fare: senza copy la lavagna, col copy
-    // ma senza riferimento lo storyboard.
-    sceneIniziali.length === 0 || !sceneIniziali.some((s) => (s.speech ?? "").trim()) ? "lavagna"
-      : sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
+    // Si parte da dove c'è lavoro da fare: progetto vergine → riferimento
+    // (è il primo gesto del flusso), scene senza copy → lavagna, poi storyboard.
+    sceneIniziali.length === 0 && !videoRiferimento ? "riferimento"
+      : sceneIniziali.length === 0 || !sceneIniziali.some((s) => (s.speech ?? "").trim()) ? "lavagna"
+        : sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
   );
   const [scene, setScene] = useState<Scena[]>(sceneIniziali);
   const [budget, setBudget] = useState<Budget>(budgetIniziale);
@@ -299,13 +300,22 @@ export default function StudioBoard({
   type Passo = { n: number; tab: typeof tab; label: string; stato: "fatto" | "corso" | "dafare"; conta?: string };
   const stato = (fatti: number, tot: number): Passo["stato"] =>
     tot > 0 && fatti >= tot ? "fatto" : fatti > 0 ? "corso" : "dafare";
+  // L'ordine dei passi è l'ordine d'uso reale: si parte dall'ad di
+  // riferimento (transcript, frame, adattamento), poi il copione, e giù fino
+  // alla consegna. Il riferimento era un'appendice in fondo — ma è il primo
+  // gesto del flusso, non una nota.
   const passi: Passo[] = [
-    { n: 1, tab: "lavagna", label: "Copione", stato: stato(conCopy, nScene), conta: nScene ? `${conCopy}/${nScene}` : undefined },
-    { n: 2, tab: "storyboard", label: "Storyboard", stato: stato(conRegia, nScene), conta: nScene ? `${conRegia}/${nScene}` : undefined },
-    { n: 3, tab: "immagini", label: "Immagini", stato: stato(conFrame, nScene), conta: nScene ? `${conFrame}/${nScene}` : undefined },
-    { n: 4, tab: "finale", label: "Voce unica", stato: voceUnica ? "fatto" : "dafare" },
-    { n: 5, tab: "video", label: "Clip", stato: stato(conClip, nScene), conta: nScene ? `${conClip}/${nScene}` : undefined },
-    { n: 6, tab: "finale", label: "Consegna", stato: conClip === nScene && nScene > 0 ? "corso" : "dafare" },
+    {
+      n: 1, tab: "riferimento", label: "Riferimento",
+      stato: frames.length > 0 ? "fatto" : (videoRiferimento || (transcript ?? "").trim()) ? "corso" : "dafare",
+      conta: frames.length ? String(frames.length) : undefined,
+    },
+    { n: 2, tab: "lavagna", label: "Copione", stato: stato(conCopy, nScene), conta: nScene ? `${conCopy}/${nScene}` : undefined },
+    { n: 3, tab: "storyboard", label: "Storyboard", stato: stato(conRegia, nScene), conta: nScene ? `${conRegia}/${nScene}` : undefined },
+    { n: 4, tab: "immagini", label: "Immagini", stato: stato(conFrame, nScene), conta: nScene ? `${conFrame}/${nScene}` : undefined },
+    { n: 5, tab: "finale", label: "Voce unica", stato: voceUnica ? "fatto" : "dafare" },
+    { n: 6, tab: "video", label: "Clip", stato: stato(conClip, nScene), conta: nScene ? `${conClip}/${nScene}` : undefined },
+    { n: 7, tab: "finale", label: "Consegna", stato: conClip === nScene && nScene > 0 ? "corso" : "dafare" },
   ];
 
   // La prossima azione: una sola, calcolata, col bottone che porta lì.
@@ -338,12 +348,6 @@ export default function StudioBoard({
               {p.conta && <span className="sb-passo-c">{p.conta}</span>}
             </button>
           ))}
-          <button type="button"
-            className={`sb-passo extra ${tab === "riferimento" ? "on" : ""}`}
-            onClick={() => setTab("riferimento")}
-            title="Facoltativo: carica un'ad di riferimento e marca i frame da rifare">
-            <span className="sb-passo-l">Riferimento{frames.length ? ` · ${frames.length}` : ""}</span>
-          </button>
         </div>
         <div className="sb-right">
           <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs) — scegliendola la senti">
