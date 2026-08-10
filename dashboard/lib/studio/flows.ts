@@ -485,6 +485,71 @@ export const SEZIONI: Sezione[] = [
     concetto: "Il fatto che ribalta la percezione.",
     clip: "Grafica del dato, tenuta a schermo abbastanza da leggerla.",
   },
+  // ── Scala skeleton (skill Starpop: «What happens if you ___?») ──────────
+  {
+    id: "hook_cosa_succede", label: "Hook: che succede se…", durata: 5,
+    obiettivo: "Aprire il buco di curiosità che si chiude solo a fine video.",
+    regola: "Una domanda-scala: «Cosa succede se […] ogni notte?» / «E se non lo sistemassi MAI?». Seconda persona, presente. Niente marca.",
+    concetto: "La domanda a cui si può rispondere solo guardando la scala fino in fondo.",
+    clip: "Lo scheletro hero nel mondo scelto, primo gradino della scala, campo largo che stabilisce.",
+  },
+  {
+    id: "scala_inizio", label: "Scala: primo gradino", durata: 6,
+    obiettivo: "Il punto di partenza concreto: Giorno 1 (o quantità 1).",
+    regola: "Una frase, un'immagine fisica precisa di com'è l'inizio — spesso deludente o scomodo («Giorno 1: acqua gessosa, ti senti truffato»). Voce da swipe-file: frasi corte, niente corporate.",
+    concetto: "La scala parte dal realismo, non dalla promessa.",
+    clip: "Lo scheletro vive il gradino: stessa reference hero, situazione del Giorno 1.",
+  },
+  {
+    id: "scala_mezzo", label: "Scala: l'escalation", durata: 7,
+    obiettivo: "Far salire la posta: Giorno 30 (o il gradino di mezzo). Qui si sente il cambiamento.",
+    regola: "Una frase, intensità maggiore della precedente. Un'immagine fisica per gradino, mai due idee nello stesso beat.",
+    concetto: "Ogni gradino DEVE essere più forte del precedente, o la scala crolla.",
+    clip: "Taglio diverso dal gradino prima (medio, o due-shot con comparsa che reagisce).",
+  },
+  {
+    id: "svolta_prodotto", label: "La svolta: entra il prodotto", durata: 6,
+    obiettivo: "Il prodotto entra sulla scala con UNA svolta pulita, come causa del cambio di pendenza.",
+    regola: "Una frase sola che lega il gradino al prodotto. Non una presentazione: una causa. «Poi metti il bite, e…».",
+    concetto: "Il prodotto non si presenta: cambia la direzione della scala.",
+    clip: "Primo piano del prodotto maneggiato dallo scheletro — reference del prodotto vero allegata.",
+  },
+  {
+    id: "scala_payoff", label: "Scala: il payoff", durata: 7,
+    obiettivo: "Chiudere il loop del hook: trionfo (trasformato) o catastrofe (se non agisci).",
+    regola: "Il gradino finale (Giorno 365) risponde alla domanda d'apertura. Trionfo visivo o rovina visiva, mai tiepido.",
+    concetto: "Il buco aperto dal hook si chiude QUI, non prima.",
+    clip: "Il trionfo: lo scheletro trasformato/incoronato con chi lo ammira — o la catastrofe, a tutto quadro.",
+  },
+  // ── Io sono X (skill talking-object: «I am X. I do Y. So Z.») ───────────
+  {
+    id: "hook_villain", label: "Hook: parla il cattivo", durata: 6,
+    obiettivo: "Il problema personificato si presenta e rivendica il danno: massimo dramma in apertura.",
+    regola: "La struttura al negativo: «Io sono X. Io sono il motivo per cui […]». Voce del cattivo, tono compiaciuto. Il visivo mostra il danno mentre lo dice.",
+    concetto: "Il problema con una faccia fa più paura del problema descritto.",
+    clip: "Il personaggio-cattivo parla in camera nel suo ambiente; l'ambiente REAGISCE al danno che rivendica.",
+  },
+  {
+    id: "io_sono", label: "Io sono X", durata: 5,
+    obiettivo: "Il personaggio-eroe si presenta: il momento di rivelazione del character.",
+    regola: "«Io sono X» + una qualità. L'arrivo è una rivelazione: entra in scena da una direzione dichiarata, mai già lì fermo.",
+    concetto: "Ogni «io sono» è un ingresso in scena, non una didascalia.",
+    clip: "Il personaggio entra (direzione dichiarata) e guarda in camera. Tavola del personaggio riallegata.",
+  },
+  {
+    id: "io_faccio", label: "Io faccio Y", durata: 7,
+    obiettivo: "Il meccanismo, mostrato: cosa fa fisicamente il personaggio.",
+    regola: "Una azione fisica visibile e concreta («sigillo i buchi», «apro la via aerea») — mai benefici astratti: la riga deve diventare un visivo. Il visivo è la PROVA della riga.",
+    concetto: "Il meccanismo si mostra, non si dichiara. A volume zero si deve capire lo stesso.",
+    clip: "Il personaggio COMPIE l'azione e l'ambiente reagisce (crepe che si chiudono, luce che cambia). Tre livelli di moto.",
+  },
+  {
+    id: "quindi_tu", label: "Quindi a te succede Z", durata: 6,
+    obiettivo: "La conseguenza per chi guarda: fisica, viscerale, vedibile.",
+    regola: "Seconda persona: «quindi tu dormi / lei dorme accanto a te». Conseguenza fisica, non emozione astratta.",
+    concetto: "Il ponte meccanismo → vita di chi guarda.",
+    clip: "Lo stacco sul mondo di chi guarda: la scena di vita che il meccanismo rende possibile.",
+  },
 ];
 
 export const sezioneById = (id: string | null | undefined): Sezione | null =>
@@ -706,6 +771,18 @@ export const FLOWS: Flow[] = [
     fonte: "Adattamento per il contrassegno italiano",
     quando: "Il flow di casa: sfrutta il contrassegno come leva di fiducia, che negli USA non esiste.",
     sezioni: ["hook_problema", "pain_points", "meccanismo_problema", "prodotto", "meccanismo_unico", "dimostrazione", "testimonianze", "obiezioni", "cod_fiducia", "cta_urgenza"],
+  },
+  {
+    id: "skeleton_scala", nome: "Che succede se… (scala skeleton)",
+    fonte: "Viral «What happens if you ___?» Shorts — formato Starpop skeleton-ads",
+    quando: "Prodotto che si accumula con l'uso quotidiano (trasformazione) o status quo che peggiora (costo dell'inazione). Voce-prima: narrazione intera, clip mute. Stili: famiglia skeleton.",
+    sezioni: ["hook_cosa_succede", "scala_inizio", "scala_mezzo", "svolta_prodotto", "scala_payoff", "cta_urgenza"],
+  },
+  {
+    id: "io_sono_x", nome: "Io sono X (personaggi parlanti)",
+    fonte: "Formato Starpop talking-object — struttura «I am X. I do Y. So Z.»",
+    quando: "Quando il prodotto/ingrediente può diventare un personaggio. Modulare: uno o più personaggi, ognuno col suo giro io sono → faccio → quindi. Variante «cattivo→eroe»: si apre con hook_villain. Stili: oggetto parlante, 3D educativo, famiglia clay.",
+    sezioni: ["hook_villain", "io_sono", "io_faccio", "quindi_tu", "prodotto", "cta_urgenza"],
   },
 ];
 

@@ -61,6 +61,22 @@ export const TRANSIZIONI_PAPER = [
   { nome: "Strappo", prompt: "a torn paper edge sweeps across the frame, tearing the scene away to reveal the next scene behind it" },
 ];
 
+/**
+ * Le transizioni della famiglia clay: la plastilina è l'unico materiale in cui
+ * la metamorfosi continua sembra nativa. Regola della coppia di frame: UN
+ * oggetto àncora presente in entrambi (di solito il prodotto), stessa scala,
+ * stesse reference allegate a tutti e due — e il ponte è UNA azione fisica.
+ */
+export const TRANSIZIONI_CLAY = [
+  { nome: "La scena si scioglie", prompt: "the scene melts into a swirled plasticine pool while the product stays standing; the next scene rises from the pool" },
+  { nome: "Impastata e riformata", prompt: "the clay scene kneads and reshapes itself into the next scene" },
+  { nome: "Palla di plastilina", prompt: "the scene rolls up into a single clay ball and unfolds as the next scene" },
+  { nome: "Il prodotto si assembla", prompt: "clay coils and pellets roll in and assemble the product piece by piece (build-up reveal)" },
+  { nome: "Sbavatura che pulisce", prompt: "a clay smear wipes across the frame, revealing the next scene behind it" },
+  { nome: "Mano che riscolpisce", prompt: "a real hand enters the miniature set and re-sculpts one object into another (hand-of-god)" },
+  { nome: "Spinta in macro", prompt: "slow push-in from mid shot to a macro on the product, fingerprints filling the frame" },
+];
+
 export const STILI_AD: StileAd[] = [
   {
     id: "ugc",
@@ -126,27 +142,92 @@ export const STILI_AD: StileAd[] = [
       { sintomo: "Sembra uno studio TV", rimedio: "«the background falls into darkness», niente luci colorate a parte una insegna al neon soffusa." },
     ],
   },
+  // ── Famiglia skeleton ────────────────────────────────────────────────────
+  // Dalla skill Starpop: lo scheletro è un HERO CHARACTER — lo stesso in ogni
+  // beat, il character sheet è bloccato e non si tocca fra le scene. Formato
+  // voce-prima: la narrazione si genera intera, le clip nascono MUTE e si
+  // stendono sopra. Il flow naturale è «Che succede se…» con la scala
+  // (Giorno 1 → 30 → 365), in catalogo come flow `skeleton_scala`.
   {
     id: "skeleton",
-    nome: "Scheletro / X-ray",
+    nome: "X-Ray con organi",
     icon: "🦴",
-    famiglia: "spiegazione",
-    tagline: "Il corpo traslucido che mostra cosa succede dentro.",
-    quando: "Perfetto per il russamento: si VEDE la via aerea che vibra e poi si apre col bite.",
-    immagine: "Translucent human body in 3D X-ray style: visible skeleton, organs and airways glowing incandescent orange/blue, real environment (bedroom), photorealistic cinematic rendering.",
-    video: "3D medical animation: the affected area pulses and glows while the voiceover explains, slow push-in camera.",
+    famiglia: "skeleton",
+    tagline: "Corpo traslucido: scheletro + organi che brillano.",
+    quando: "Salute, corpo, integratori, «cosa succede dentro di te». Perfetto per il russamento: si VEDE la via aerea.",
+    immagine: "A translucent glowing anatomical human body revealing the full white skeleton PLUS visible internal organs (heart, lungs, intestines) glowing red and orange through a blue-tinted translucent skin outline, with large expressive cartoon eyes. Same character in every beat. Clean sci-fi medical 3D render, cool blue translucent body with warm organ glow, soft rim light.",
+    video: "Clean sci-fi medical 3D animation: the affected area pulses and glows while the voiceover explains, slow push-in camera. Silent clip: the narration is laid over in the edit.",
     serveAvatar: false,
-    fisicita: "The body is translucent and volumetric — light passes through it, the internal structures glow from within, the surrounding room stays photoreal and unlit by the glow. Not a flat medical diagram, not an overlay on a photo.",
-    camera: "Una sola inquadratura per scena, sempre sulla zona che stai spiegando: mezzo busto sul collo e la gola. Il push-in va dichiarato, altrimenti il modello stacca e perdi l'anatomia.",
+    fisicita: "The body is translucent and volumetric - light passes through it, the organs glow from within. Not a flat medical diagram, not an overlay on a photo. Large expressive cartoon eyes: emotive, lovable, never scary.",
+    camera: "Una inquadratura per beat, sulla zona che la riga di voce sta raccontando. Ambiente reale con bagliore x-ray, oppure fondale blu pulito.",
     moto: [
-      { mossa: "La via aerea vibra e si restringe", come: "the glowing airway vibrates and collapses inward, the glow flickering with each vibration", resa: "buona" },
-      { mossa: "Spinta lenta sulla zona", come: "slow push-in toward the glowing area, everything else holding still", resa: "buona" },
-      { mossa: "La via si apre col dispositivo", come: "the airway opens and the glow steadies into a smooth continuous channel", resa: "media" },
+      { mossa: "La zona pulsa mentre la voce spiega", come: "the glowing area pulses in rhythm while everything else holds", resa: "buona" },
+      { mossa: "Spinta lenta sulla zona", come: "slow push-in toward the glowing area", resa: "buona" },
     ],
     errori: [
-      { sintomo: "Esce un'illustrazione medica piatta", rimedio: "Rimetti il blocco di fisicità: «translucent and volumetric, light passes through». Il modello per difetto disegna un diagramma." },
-      { sintomo: "L'anatomia è sbagliata o inventata", rimedio: "Non descrivere l'anatomia in dettaglio: dì SOLO la zona e cosa fa. Più dettagli anatomici chiedi, più il modello inventa strutture che non esistono." },
-      { sintomo: "Il bagliore illumina tutta la stanza", rimedio: "Aggiungi «the surrounding room stays unlit by the glow»." },
+      { sintomo: "Esce un diagramma medico piatto", rimedio: "«translucent and volumetric, light passes through» — e gli occhi cartoon grandi: senza, diventa spaventoso invece che adorabile." },
+      { sintomo: "Il personaggio cambia fra i beat", rimedio: "Character sheet VERBATIM in ogni prompt + la reference hero riallegata. Mai derivare un beat dall'output del precedente: la deriva si accumula." },
+      { sintomo: "Due idee nello stesso beat", rimedio: "Una riga di voce = un beat = un gradino della scala. Due idee ammazzano il ritmo." },
+    ],
+  },
+  {
+    id: "skeleton_cinema",
+    nome: "Scheletro cinematografico",
+    icon: "💀",
+    famiglia: "skeleton",
+    tagline: "Ossa avorio, occhioni cartoon, mondi fotorealistici.",
+    quando: "Il default della famiglia: scenari d'epoca o trasformazioni («e se lo usassi per 30 giorni?»). Il look provato dagli Shorts virali.",
+    immagine: "A full anatomical skeleton with natural adult human proportions, tall and lanky, smooth ivory-cream bones with realistic bone detail (NOT toy-smooth, NOT chibi, NOT scary), and large expressive cartoon eyes with white sclera and dark pupils set in the eye sockets, giving an emotive, lovable face. No clothing. Same character in every beat. Cinematic 3D animated render, photoreal environment, warm color grade, soft volumetric light with drifting steam and atmosphere, shallow depth of field.",
+    video: "Cinematic 3D animation, the skeleton acts out the beat with expressive body language, one camera move per beat. Silent clip: the narration is laid over in the edit.",
+    serveAvatar: false,
+    fisicita: "Ivory-cream bones with realistic detail — never toy-smooth, never chibi, never scary. The cartoon eyes with white sclera and dark pupils are what make it lovable: they ride in every prompt.",
+    camera: "Varia il taglio lungo la scala: campo largo che stabilisce → medio → due-shot con un umano che reagisce → primo piano sul prodotto → trionfo finale. Le comparse che reagiscono amplificano l'arco.",
+    moto: [
+      { mossa: "Vive la scena del gradino", come: "the skeleton performs the beat's action, one clear gesture, reacting extras behind", resa: "buona" },
+      { mossa: "Comparse che reagiscono", come: "bystanders turn their heads and react to the skeleton", resa: "buona" },
+      { mossa: "Trionfo finale", come: "the skeleton sits crowned, admirers around, slow push-in", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "Diventa carino/chibi senza chiederlo", rimedio: "«NOT toy-smooth, NOT chibi» sta nel blocco per questo. Il mascotte tenero è un'altra corsia, si sceglie apposta." },
+      { sintomo: "Fa paura", rimedio: "Gli occhioni cartoon con sclera bianca sono la riga portante: senza, è un memento mori." },
+    ],
+  },
+  {
+    id: "skeleton_vestito",
+    nome: "Scheletro vestito",
+    icon: "🎩",
+    famiglia: "skeleton",
+    tagline: "Lo stesso scheletro, guardaroba a tema completo.",
+    quando: "Prodotti indossabili, moda, lifestyle, identità: il vestito È il messaggio.",
+    immagine: "The same friendly skeleton (ivory bones, large expressive cartoon eyes with white sclera and dark pupils) wearing a complete themed wardrobe; skull, hands and any exposed bones still visible. Same character in every beat. Cinematic 3D animated render, photoreal environment, warm color grade, soft volumetric light, shallow depth of field.",
+    video: "Cinematic 3D animation, the dressed skeleton acts out the beat, one camera move per beat. Silent clip: the narration is laid over in the edit.",
+    serveAvatar: false,
+    fisicita: "Il guardaroba si dichiara per esteso nel blocco (es. «tailored suit / cowboy attire / varsity jacket and cap») e NON cambia fra i beat: è parte del character sheet.",
+    camera: "Come la corsia cinematografica: varia il taglio lungo la scala, comparse che reagiscono.",
+    moto: [
+      { mossa: "Vive la scena vestito a tema", come: "the dressed skeleton performs the beat's action", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "Il vestito cambia fra i beat", rimedio: "Il guardaroba sta nel character sheet, per esteso, identico in ogni prompt." },
+    ],
+  },
+  {
+    id: "skeleton_mascotte",
+    nome: "Mascotte tenera",
+    icon: "🍬",
+    famiglia: "skeleton",
+    tagline: "Chibi, testona tonda, finitura da giocattolo.",
+    quando: "SOLO brand volutamente giocosi e leggeri. Mai come ripiego: si sceglie apposta.",
+    immagine: "A cute chibi cartoon skeleton with an oversized round skull, big adorable eyes, a small rounded body, and smooth toy-like bones; bright, friendly, non-scary. Same character in every beat. Playful Pixar-style 3D animated render, simple clean pastel background, soft even studio lighting, glossy finish.",
+    video: "Playful 3D animation, bouncy simple movement, one gesture per beat. Silent clip: the narration is laid over in the edit.",
+    serveAvatar: false,
+    fisicita: "Toy-like e lucido È il punto qui — l'unica corsia della famiglia dove «smooth» e «glossy» sono giusti.",
+    camera: "Fondali semplici pastello, luce piatta da studio: la mascotte è il 100% del quadro.",
+    moto: [
+      { mossa: "Saltella e gesticola", come: "the chibi skeleton bounces and gestures playfully", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "È stata scelta come default", rimedio: "Questa corsia è per brand giocosi DI PROPOSITO. Per tutto il resto: Scheletro cinematografico." },
     ],
   },
   {
@@ -197,7 +278,7 @@ export const STILI_AD: StileAd[] = [
     nome: "Oggetto parlante",
     icon: "🗣",
     tagline: "Il prodotto ha una bocca e ti parla.",
-    quando: "Rottura del pattern: il bite stesso che si presenta e risponde alle obiezioni.",
+    quando: "Rottura del pattern: il bite stesso che si presenta. Struttura di script provata: «Io sono X. Faccio Y. Quindi a te succede Z» — in catalogo come flow `io_sono_x`.",
     immagine: "The product anthropomorphized with a realistic expressive mouth, in a real scene (nightstand, bathroom), natural light, photorealistic rendering faithful to the real product.",
     video: "The object speaks with lip-synced mouth, small 'body' movements, fixed camera.",
     serveAvatar: false,
@@ -213,32 +294,108 @@ export const STILI_AD: StileAd[] = [
       { sintomo: "Spuntano occhi, braccia, una faccia intera", rimedio: "«a mouth and nothing else, no eyes, no arms» va ripetuto in ogni prompt: il modello per difetto antropomorfizza tutto." },
       { sintomo: "Il prodotto non è più il tuo", rimedio: "Allega sempre la foto reale come riferimento e scrivi «faithful to the reference product»." },
       { sintomo: "La bocca è appiccicata sopra", rimedio: "«the mouth is cut into its surface, made of the same material»." },
+      { sintomo: "Il beat è statico: personaggio fermo che parla", rimedio: "Regola dei tre livelli (Starpop): in ogni beat almeno DUE fra camera che si muove, personaggio che agisce, ambiente che reagisce. Un personaggio fermo in un ambiente fermo è aria morta." },
+      { sintomo: "Il personaggio deriva fra i beat", rimedio: "Prima si genera la TAVOLA del personaggio (da solo, posa neutra, fondo neutro), poi ogni beat parte da quella tavola riallegata e ridescritta. Mai generare i beat da zero: la deriva si accumula." },
+      { sintomo: "La scena non c'entra con la battuta", rimedio: "Il visivo è la PROVA della riga: «sigillo i buchi» → le mani premute sulla parete e le crepe che si chiudono. Test: il messaggio si capisce a volume zero." },
     ],
   },
   // ── Famiglia artigianale ─────────────────────────────────────────────────
   // Stessa logica della carta: il materiale è il personaggio. La cadenza a
   // scatti va dichiarata sempre, perché il default dei modelli video è fluido
   // e la fluidità uccide lo stop-motion.
+  // ── Famiglia clay ────────────────────────────────────────────────────────
+  // Quattro corsie dalla skill Starpop, blocchi VERBATIM. La regola madre:
+  // mai scrivere «smooth/polished/glossy» — sono le parole che fanno scivolare
+  // la plastilina nel render CGI. Vetro, liquidi e metallo si dichiarano come
+  // «professional clay imitation of …», o escono realistici.
   {
     id: "claymation",
-    nome: "Claymation",
+    nome: "Claymation goffa",
     icon: "🏺",
-    famiglia: "artigianale",
-    tagline: "Plastilina in stop-motion.",
-    quando: "Si ferma il pollice: estetica artigianale che nel feed non assomiglia a niente.",
-    immagine: "Claymation stop-motion: hand-modeled clay characters and objects with visible fingerprints, miniature set, warm studio light, shallow depth of field.",
-    video: "Jerky stop-motion movement, perceived 12 fps, small position imperfections between frames.",
+    famiglia: "clay",
+    tagline: "Occhioni finti, geometrie storte, impronte ovunque.",
+    quando: "Brand giocosi, beat comici, hook ad alta energia. Si ferma il pollice.",
+    immagine: "Goofy claymation scene - everything sculpted from plasticine with visible fingerprints and thumb smudges, wonky handmade geometry where nothing is perfectly straight, saturated teal and terracotta palette, the scene filling the entire frame with the camera inside the clay world.",
+    video: "Handmade stop-motion claymation throughout — matte plasticine, visible fingerprints and tool marks, slightly stuttery 12fps stop-motion cadence, no motion blur. Non CGI. Non cartoon. Animation must start at the first frame.",
     serveAvatar: false,
-    fisicita: "Everything in frame is real modelling clay, photographed — visible thumbprints and tool marks in the surface, slightly uneven shapes, real cast shadows on a miniature set.",
-    camera: "Camera dentro il set in miniatura, all'altezza del personaggio di plastilina. Mai un'inquadratura che mostri il tavolo attorno al set.",
+    motori: { image: "nano-banana-2" },
+    fisicita: "Everything in frame is real modeling clay, photographed - visible fingerprints and tool marks, real cast shadows, soft studio lighting, the clay scene filling the entire frame.",
+    camera: "Dentro il set in miniatura, angolo dichiarato. Qui macro e profondità di campo corta sono benvenute: leggono come set di stop-motion, non come vista esterna. Mai mostrare i bordi del set o il tavolo.",
     moto: [
-      { mossa: "Camminata a scatti", come: "jerky stop-motion walk, 12 fps judder, the shape wobbling slightly between frames", resa: "buona" },
-      { mossa: "Forma che si trasforma", come: "the clay shape squashes and reforms into the next shape, frame by frame", resa: "buona" },
-      { mossa: "Parlato in lip-sync", come: "the clay mouth moves in stepped lip-sync", resa: "media" },
+      { mossa: "Un gesto per clip", come: "one motion action per clip: the character raises one arm / turns to camera, 12fps judder", resa: "buona" },
+      { mossa: "Macro sulle impronte", come: "macro texture close-up, fingerprints and tool marks filling the frame", resa: "buona" },
+      { mossa: "Mano vera che entra nel set", come: "a real hand enters the miniature set mid-shot (hand-of-god)", resa: "media" },
+      { mossa: "Occhioni in primissimo piano", come: "googly-eye extreme close-up", resa: "buona" },
     ],
     errori: [
-      { sintomo: "Il movimento è fluido e sembra 3D", rimedio: "«12 fps judder, no motion blur, small position imperfections between frames» in ogni prompt video." },
-      { sintomo: "La plastilina diventa liscia e perfetta", rimedio: "«visible thumbprints and tool marks, slightly uneven shapes»: è l'imperfezione a dire che è vera." },
+      { sintomo: "Scivola nel render CGI liscio", rimedio: "MAI scrivere «smooth/polished/glossy». Blocco di fisicità verbatim, e rigenera su Nano Banana 2 prima di riscrivere il prompt: di solito è varianza, non prompt." },
+      { sintomo: "Il personaggio cambia design fra le generazioni", rimedio: "Il linguaggio di design viaggia in OGNI prompt: «oversized head, huge round googly cartoon eyes - white sclera, small dark pupils, thick sculpted lids - bold sculpted eyebrows, round blush-pink clay cheeks, hand-sculpted clay hair, neatly shaped with a few playful strands out of place»." },
+      { sintomo: "I capelli impazziscono", rimedio: "«neatly shaped with a few playful strands out of place» — mai «sticking out in every direction»." },
+      { sintomo: "Vetro o liquidi escono realistici", rimedio: "«sculpted as a professional clay imitation of [an amber glass dropper bottle / pouring water]»." },
+    ],
+  },
+  {
+    id: "clay_pulita",
+    nome: "Clay pulita",
+    icon: "🫧",
+    famiglia: "clay",
+    tagline: "Forme tonde opache, occhi a puntino, composizioni ordinate.",
+    quando: "Brand minimali, spiegazioni calme, beat dove il prodotto deve essere più dettagliato del mondo.",
+    immagine: "Polished claymation scene - everything sculpted from smooth matte modeling clay, clean rounded forms with soft even surfaces and subtle tool marks, gently exaggerated cartoon proportions, refined handcrafted stop-motion feel, the scene filling the entire frame with the camera inside the clay world.",
+    video: "Handmade stop-motion claymation throughout — matte modeling clay, subtle tool marks, slightly stuttery 12fps stop-motion cadence, no motion blur. Non CGI. Non cartoon. Animation must start at the first frame.",
+    serveAvatar: false,
+    motori: { image: "nano-banana-2" },
+    fisicita: "Everything in frame is real matte modeling clay, photographed - subtle tool marks, real cast shadows, soft studio lighting, the clay scene filling the entire frame.",
+    camera: "Dentro il set, composizioni ordinate. Il prodotto può essere l'oggetto più dettagliato del quadro: è la corsia che glielo permette.",
+    moto: [
+      { mossa: "Un gesto per clip", come: "one simple motion, 12fps stepped cadence", resa: "buona" },
+      { mossa: "Trasformazione morbida", come: "the clay shape reshapes gently into the next form", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "Scivola nel CGI", rimedio: "Niente «smooth/polished» nel senso lucido: il liscio qui è OPACO («smooth matte»). Fisicità verbatim." },
+    ],
+  },
+  {
+    id: "clay_puppet",
+    nome: "Puppet di stop-motion",
+    icon: "🧵",
+    famiglia: "clay",
+    tagline: "Clay + materiali veri: capelli di filo, stoffa, occhiali di fil di ferro.",
+    quando: "Ads narrative, toni cinematografici o più scuri, sensazione premium da film.",
+    immagine: "Stop-motion clay puppet scene - clay characters detailed with tiny craft materials: thread-wrapped hair, fabric details, wire accents, on a fully sculpted clay set, cinematic stop-motion film lighting with gentle shadows, the scene filling the entire frame with the camera inside the puppet world.",
+    video: "Handmade stop-motion claymation throughout — matte plasticine with tiny craft materials, slightly stuttery 12fps stop-motion cadence, no motion blur. Non CGI. Non cartoon. Animation must start at the first frame.",
+    serveAvatar: false,
+    motori: { image: "nano-banana-2" },
+    fisicita: "Everything in frame is real modeling clay and real craft materials, photographed - visible thread, fabric weave and wire, real cast shadows, cinematic film lighting, the scene filling the entire frame.",
+    camera: "Luce da film: ombre teal profonde, praticali ambra caldi. Palette cinematografica, non brillante.",
+    moto: [
+      { mossa: "Gesto del puppet", come: "the puppet performs one deliberate gesture, stepped cadence", resa: "buona" },
+      { mossa: "Camera che scivola sul set", come: "slow cinematic dolly across the sculpted set", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "I materiali veri spariscono", rimedio: "Nomina filo, stoffa e fil di ferro anche nelle righe d'azione del prompt video, non solo nel blocco." },
+    ],
+  },
+  {
+    id: "clay_premium",
+    nome: "Plasticine da studio",
+    icon: "💎",
+    famiglia: "clay",
+    tagline: "Artigianato raffinato, macro, iridi colorate. La corsia sofisticata.",
+    quando: "Brand premium, beat hero del prodotto. Il default elegante della famiglia.",
+    immagine: "Premium studio claymation scene - everything sculpted from matte plasticine with refined intentional craftsmanship: subtle tool marks, controlled texture, soft rounded geometry, slight subsurface warmth, macro lens feel with shallow depth of field, soft diffused studio lighting with a gentle rim glow, the scene filling the entire frame with the camera inside the miniature clay world.",
+    video: "Handmade stop-motion claymation throughout — professionally sculpted matte plasticine, refined sculpting marks, slightly stuttery 12fps stop-motion cadence, no motion blur. Non CGI. Non cartoon. Animation must start at the first frame.",
+    serveAvatar: false,
+    motori: { image: "nano-banana-2" },
+    fisicita: "Everything in frame is professionally sculpted matte plasticine, photographed - refined sculpting marks, real cast shadows, soft diffused studio lighting, the clay scene filling the entire frame.",
+    camera: "Macro con profondità di campo corta è il suo sguardo nativo (tilt-shift da tavolo). Palette ricche e armoniose: salvia, crema, terracotta.",
+    moto: [
+      { mossa: "Tilt-shift sul prodotto", come: "tilt-shift tabletop look, shallow depth of field on the product", resa: "buona" },
+      { mossa: "Push-in da medio a macro", come: "slow push-in from mid shot to a macro on the product", resa: "buona" },
+    ],
+    errori: [
+      { sintomo: "I volti collassano a occhi-puntino", rimedio: "«bright friendly eyes with white sclera and colored clay irises» — la riga delle iridi è portante, senza si perde la corsia." },
+      { sintomo: "Compaiono impronte disordinate", rimedio: "Questa corsia vuole «refined sculpting marks», mai fingerprints: è artigianato intenzionale, non pasticciato." },
     ],
   },
   {
@@ -348,7 +505,7 @@ export const STILI_AD: StileAd[] = [
     nome: "Jingle cantato",
     icon: "🎵",
     tagline: "Il messaggio diventa una canzone.",
-    quando: "Ricordabilità pura: il jingle che resta in testa. L'audio musicale va prodotto a parte.",
+    quando: "Micro-videoclip: la canzone È la spina — detta ritmo, mood e arco, e i visivi ci salgono sopra. Mix provato: 1-2 beat in lip-sync sul palco + il resto B-roll muto tagliato sulla musica. La traccia va prodotta a parte (es. Suno, modalità custom con il testo esatto) e si genera INTERA, una volta.",
     immagine: "Music-video scene: the character sings to camera, soft colored lights, a home environment transfigured into a concert.",
     video: "The character sings on beat, camera moving with the rhythm, music-video energy.",
     serveAvatar: true,
@@ -360,6 +517,9 @@ export const STILI_AD: StileAd[] = [
     errori: [
       { sintomo: "Il lip-sync non tiene il canto", rimedio: "Il canto è più difficile del parlato: tieni le clip corte (5-8s) e ripeti la frase due volte nel prompt, istruzione e script." },
       { sintomo: "La musica non combacia col video", rimedio: "Produci PRIMA la traccia, poi genera le clip sulla sua durata. Al contrario si rigenera tutto." },
+      { sintomo: "Sembra un jingle, non una canzone", rimedio: "Versi veri, ritornello vero, rime vere — mai «compra compra». Il testo canta l'ANGOLO (il risultato del cliente), non il nome del brand. Hook nei primi 5 secondi. Righe corte e cantabili: 4-8 sillabe." },
+      { sintomo: "Genere sbagliato per il pubblico", rimedio: "Mappa Starpop: mamme→pop/acustico leggero · GenZ donna→pop/hyperpop/R&B · GenZ uomo→hip-hop/trap/EDM · fitness→hip-hop/EDM · beauty→pop/R&B · luxury→ambient/jazz moderno · pet→folk/indie pop · wellness→ambient/acustico soft." },
+      { sintomo: "La descrizione stile confonde il modello musicale", rimedio: "Sotto le 25 parole: genere, voce, tempo/BPM, mood, produzione. MAI nomi di artisti: i modelli li rifiutano — descrivi il suono." },
     ],
   },
   // ── Famiglia paper ───────────────────────────────────────────────────────

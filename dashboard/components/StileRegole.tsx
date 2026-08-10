@@ -8,7 +8,7 @@
 // in cui scrivi la regia, non in una pagina di documentazione.
 
 import { useState } from "react";
-import { stileById, TRANSIZIONI_PAPER } from "@/lib/studio/styles";
+import { stileById, TRANSIZIONI_PAPER, TRANSIZIONI_CLAY } from "@/lib/studio/styles";
 
 const RESA: Record<string, { label: string; cls: string }> = {
   buona: { label: "regge", cls: "ok" },
@@ -81,23 +81,27 @@ export default function StileRegole({ stileId }: { stileId: string | null }) {
             </div>
           )}
 
-          {s.famiglia === "paper" && (
-            <div className="sr-blocco">
-              <b>Le transizioni della carta</b>
-              <p className="sr-nota">
-                Il vantaggio di questa famiglia: il cambio di scena lo porta il materiale, non un taglio
-                secco. Da usare dove la storia cambia ambiente — incollala nella regia della scena.
-              </p>
-              <ul className="sr-moto">
-                {TRANSIZIONI_PAPER.map((t) => (
-                  <li key={t.nome}>
-                    <span className="sr-mossa">{t.nome}</span>
-                    <code className="sr-code">{t.prompt}</code>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {(s.famiglia === "paper" || s.famiglia === "clay") && (() => {
+            const transizioni = s.famiglia === "paper" ? TRANSIZIONI_PAPER : TRANSIZIONI_CLAY;
+            const nota = s.famiglia === "paper"
+              ? "Il cambio di scena lo porta il materiale, non un taglio secco. Da usare dove la storia cambia ambiente — incollala nella regia della scena."
+              : "La plastilina è l'unico materiale dove la metamorfosi continua sembra nativa. Regola della coppia: UN oggetto àncora in entrambi i frame (di solito il prodotto), stesse reference, e il ponte è UNA azione fisica.";
+            return (
+              <div className="sr-blocco">
+                <b>Le transizioni della famiglia</b>
+                <p className="sr-nota">{nota}</p>
+                <ul className="sr-moto">
+                  {transizioni.map((t) => (
+                    <li key={t.nome}>
+                      <span className="sr-mossa">{t.nome}</span>
+                      <code className="sr-code">{t.prompt}</code>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
+
         </div>
       )}
     </div>
