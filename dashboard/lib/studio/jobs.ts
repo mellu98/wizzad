@@ -1,7 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { consolida, prenota, rilascia } from "./budget";
-import { generaImmagine, generaVideo, statoTask, stimaCosto, type Generazione } from "./providers";
+import { generaImmagine, generaVideo, generaParlante, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
 import { brandAttivo } from "@/lib/brand";
 
@@ -143,6 +143,69 @@ export async function avviaVideo(opts: {
 }
 
 /**
+ * Il presentatore in una presa sola: audio-driven, la durata la decide la
+ * voce. La stima del catalogo è per ~10s di parlato e qui viene scalata sulla
+ * durata reale PRIMA di prenotare: un video da 100 secondi deve dichiararsi
+ * dieci volte più caro di una clip, non scoprirlo a consuntivo.
+ */
+export async function avviaVideoParlante(opts: {
+  imageUrl: string; audioUrl: string; prompt: string; durataSecondi: number;
+  projectId?: number | null; avatarId?: number | null; stile?: string | null;
+  parentId?: number | null; op?: string | null;
+}): Promise<AvvioJob> {
+  const supabase = getServerSupabase();
+  const scelta = await risolviModello({ kind: "video", richiesto: "infinitalk/from-audio" });
+  if (!scelta.ok) return { ok: false, error: scelta.error };
+  const m = scelta.modello;
+
+  const blocchi = Math.max(1, Math.ceil(opts.durataSecondi / 10));
+  const stima = Number((m.stima * blocchi).toFixed(2));
+  const p = await prenota(stima, {
+    provider: m.provider, kind: "video",
+    note: `presa lunga ~${Math.round(opts.durataSecondi)}s (${blocchi} × ${m.stima}€ stimati; il reale arriva dai crediti)`,
+    modelRef: m.id, projectId: opts.projectId ?? null,
+  });
+  if (!p.ok) return { ok: false, error: p.error };
+
+  const task = await generaParlante({ imageUrl: opts.imageUrl, audioUrl: opts.audioUrl, prompt: opts.prompt });
+  if (!task.ok) {
+    await rilascia(p.spendId, task.error);
+    return { ok: false, error: task.error };
+  }
+
+  const { data, error } = await supabase.from("studio_jobs").insert({
+    brand: (await brandAttivo()),
+    project_id: opts.projectId ?? null,
+    scene_id: null,
+    avatar_id: opts.avatarId ?? null,
+    provider: m.provider,
+    model_ref: m.id,
+    kind: "video",
+    model: task.model,
+    input: {
+      image_url: opts.imageUrl, audio_url: opts.audioUrl, prompt: opts.prompt,
+      durata: Math.round(opts.durataSecondi), style: opts.stile ?? null,
+      parent_id: opts.parentId ?? null, op: opts.op ?? "presentatore_lungo",
+    },
+    external_id: task.externalId,
+    status: "running",
+    cost_estimate: stima,
+    spend_id: p.spendId,
+    started_at: new Date().toISOString(),
+  }).select("id").single();
+
+  if (error) {
+    await rilascia(p.spendId, error.message);
+    return { ok: false, error: error.message };
+  }
+  await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
+  return {
+    ok: true, job_id: (data as { id: number }).id, external_id: task.externalId,
+    stima, residuo: p.residuoDopo, modello: m.label, provider: m.provider,
+  };
+}
+
+/**
  * Oltre questo, un job in coda è considerato perso.
  *
  * L'avanzamento dipende da qualcuno che guarda: il polling parte dalla pagina
@@ -154,18 +217,29 @@ export async function avviaVideo(opts: {
  */
 const SCADENZA_MIN = 20;
 
+/**
+ * La presa lunga rende di più ma rende tardi: un video audio-driven da due
+ * minuti può impiegare molto più delle clip. Chiuderlo a 20 minuti sarebbe
+ * ammazzare un job vivo e rimborsare una spesa che il provider farà comunque.
+ */
+const SCADENZA_LUNGA_MIN = 90;
+
 /** Chiude i job dimenticati e restituisce il loro budget. */
 async function chiudiJobScaduti(): Promise<number> {
   const supabase = getServerSupabase();
   const limite = new Date(Date.now() - SCADENZA_MIN * 60_000).toISOString();
+  const limiteLungo = new Date(Date.now() - SCADENZA_LUNGA_MIN * 60_000).toISOString();
   const { data } = await supabase.from("studio_jobs")
-    .select("id, scene_id, spend_id")
+    .select("id, scene_id, spend_id, created_at, input")
     .eq("brand", (await brandAttivo())).in("status", ["queued", "running"])
     .lt("created_at", limite).limit(50);
 
-  const scaduti = (data as { id: number; scene_id: number | null; spend_id: number | null }[] | null) ?? [];
+  const candidati = (data as { id: number; scene_id: number | null; spend_id: number | null; created_at: string; input: { op?: string } | null }[] | null) ?? [];
+  const scaduti = candidati.filter((j) =>
+    j.input?.op === "presentatore_lungo" ? j.created_at < limiteLungo : true);
   for (const j of scaduti) {
-    const motivo = `nessuna risposta dal provider dopo ${SCADENZA_MIN} minuti`;
+    const minuti = j.input?.op === "presentatore_lungo" ? SCADENZA_LUNGA_MIN : SCADENZA_MIN;
+    const motivo = `nessuna risposta dal provider dopo ${minuti} minuti`;
     if (j.spend_id) await rilascia(j.spend_id, motivo);
     await supabase.from("studio_jobs").update({
       status: "error", error: motivo, cost_actual: 0, finished_at: new Date().toISOString(),

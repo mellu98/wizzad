@@ -298,6 +298,34 @@ export async function generaImmagine(opts: {
   return generaCon(m, opts);
 }
 
+/**
+ * Video parlante lungo, audio-driven: una immagine + un audio, e il
+ * personaggio parla per TUTTA la durata dell'audio. È il contrario del
+ * text-to-video a clip: qui la lunghezza la decide la voce, non il modello.
+ * InfiniteTalk vuole image_url e audio_url come stringhe singole — per questo
+ * l'input si monta qui e non nel costruttore del catalogo.
+ */
+export async function generaParlante(opts: {
+  imageUrl: string;
+  audioUrl: string;
+  prompt: string;
+  risoluzione?: "480p" | "720p";
+  modello?: string | number | null;
+}): Promise<Generazione> {
+  const r = await risolviModello({ kind: "video", richiesto: opts.modello ?? "infinitalk/from-audio" });
+  if (!r.ok) return { ok: false, error: r.error };
+  const m = r.modello;
+  const extra = (m.extra ?? {}) as Record<string, unknown>;
+  const input = {
+    image_url: opts.imageUrl,
+    audio_url: opts.audioUrl,
+    prompt: opts.prompt.slice(0, 5000),
+    resolution: opts.risoluzione ?? (typeof extra.resolution === "string" ? extra.resolution : "720p"),
+  };
+  const t = await kieCreateTask(m.model_id, input);
+  return t.ok ? { ...t, modelloId: m.id } : t;
+}
+
 /** Video. Con `immagineIniziale` è image-to-video: la scena parte dal frame. */
 export async function generaVideo(opts: {
   prompt: string;

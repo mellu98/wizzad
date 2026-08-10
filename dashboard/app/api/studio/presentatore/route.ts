@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
-import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
+import { avviaImmagine, avviaVideo, avviaVideoParlante } from "@/lib/studio/jobs";
+import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { promptImmagine, promptVideo, parolePerDurata } from "@/lib/studio/prompting";
@@ -41,9 +42,9 @@ export async function POST(req: Request) {
 
   const supabase = getServerSupabase();
   const pr = await supabase.from("studio_projects")
-    .select("id, aspect_ratio, style, avatar_id")
+    .select("id, aspect_ratio, style, avatar_id, voice_id")
     .eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
-  const prog = pr.data as { id: number; aspect_ratio: string; style: string | null; avatar_id: number | null } | null;
+  const prog = pr.data as { id: number; aspect_ratio: string; style: string | null; avatar_id: number | null; voice_id: string | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
 
   const avatarId = Number(body.avatar_id ?? prog.avatar_id ?? 0) || null;
@@ -120,6 +121,44 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
   }
 
+  // ── La presa lunga: TUTTO il copione in un video solo, audio-driven ──────
+  //
+  // Il modo giusto per un talking-head lungo non è incollare clip da 15s:
+  // si sintetizza PRIMA la voce intera (ElevenLabs, abbonamento flat), e
+  // InfiniteTalk anima l'immagine base per tutta la durata dell'audio.
+  // Solo bocca e braccia si muovono; la voce è quella vera, non lip-sync
+  // approssimato del modello video — è lei che comanda la durata.
+  if (azione === "lungo") {
+    const scRes = await supabase.from("studio_scenes").select("speech").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
+    const copione = (((scRes.data as { speech: string | null }[]) ?? [])
+      .map((s) => (s.speech ?? "").trim()).filter(Boolean).join(" ")).trim();
+    if (!copione) return NextResponse.json({ ok: false, error: "Nessun copy nelle scene: il video lungo dice il copione, e il copione non c'è" }, { status: 400 });
+
+    const voce = await sintetizzaVoce({ testo: copione, voiceId: prog.voice_id });
+    if (!voce.ok) return NextResponse.json({ ok: false, error: `Voce non generata: ${voce.error}` }, { status: 400 });
+
+    // La durata vera viene dai tempi parola della sintesi; senza, si stima
+    // sulla misura standard (~2,6 parole/secondo) e lo si dichiara nel job.
+    const parole = voce.parole ?? [];
+    const durata = parole.length > 0
+      ? parole[parole.length - 1].a + 0.6
+      : Math.max(10, Math.round(copione.split(/\s+/).length / 2.6));
+
+    const r = await avviaVideoParlante({
+      imageUrl: base.url,
+      audioUrl: voce.url,
+      prompt:
+        `${personaggio} The presenter stands waist-up, centered, facing the camera on a pure seamless white background. ` +
+        "ONLY the mouth and the arms move: the lips sync naturally to the audio, the hands make calm presenter gestures in rhythm with the speech. " +
+        "The body stays centered, the camera is locked and static, the framing never changes, and the background stays pure uniform white for the entire video (it will be keyed out in editing). No text on screen.",
+      durataSecondi: durata,
+      projectId: pid, avatarId, stile: stile.id,
+      parentId: base.id, op: "presentatore_lungo",
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, durata: Math.round(durata) });
+  }
+
   // ── 3. Tutta l'ad: una clip per scena, ognuna col suo pezzo di copione ───
   if (azione === "tutte") {
     const scRes = await supabase.from("studio_scenes")
@@ -156,5 +195,5 @@ export async function POST(req: Request) {
     }, { status: avviate > 0 ? 200 : 400 });
   }
 
-  return NextResponse.json({ ok: false, error: "azione non valida (base | preview | tutte)" }, { status: 400 });
+  return NextResponse.json({ ok: false, error: "azione non valida (base | preview | lungo | tutte)" }, { status: 400 });
 }
