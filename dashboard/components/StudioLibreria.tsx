@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { verificaSpeech } from "@/lib/studio/prompting";
 
 // La libreria di tutto lo Studio.
 //
@@ -18,6 +19,7 @@ import { useRouter } from "next/navigation";
 type Asset = {
   id: number;
   project_id: number | null;
+  scene_id: number | null;
   avatar_id: number | null;
   kind: string;
   url: string;
@@ -42,6 +44,7 @@ type JobDettaglio = {
   created_at: string;
   finished_at: string | null;
 };
+type ScenaLite = { id: number; idx: number; beat: string | null; speech: string | null; duration_s: number };
 
 const TIPI: { id: string; label: string }[] = [
   { id: "tutti", label: "Tutto" },
@@ -82,12 +85,14 @@ export default function StudioLibreria({
   avatars,
   jobAttivi,
   jobDettagli,
+  scene,
 }: {
   assets: Asset[];
   progetti: Record<number, string>;
   avatars: Record<number, string>;
   jobAttivi: JobAttivo[];
   jobDettagli: Record<number, JobDettaglio>;
+  scene: Record<number, ScenaLite>;
 }) {
   const router = useRouter();
   const [tipo, setTipo] = useState("tutti");
@@ -266,6 +271,7 @@ export default function StudioLibreria({
         <DettaglioAsset
           asset={dettaglio}
           job={dettaglio.meta?.job_id != null ? jobDettagli[dettaglio.meta.job_id] ?? null : null}
+          scena={dettaglio.scene_id != null ? scene[dettaglio.scene_id] ?? null : null}
           da={provenienza(dettaglio)}
           onScarica={() => scarica(dettaglio)}
           onChiudi={() => setDettaglio(null)}
@@ -278,10 +284,11 @@ export default function StudioLibreria({
 // La scheda di una generazione: come è nata, con quale motore, quanto ci ha
 // messo, quanto è costata, e il prompt esatto — pronto da copiare per rifarla.
 function DettaglioAsset({
-  asset, job, da, onScarica, onChiudi,
+  asset, job, scena, da, onScarica, onChiudi,
 }: {
   asset: Asset;
   job: JobDettaglio | null;
+  scena: ScenaLite | null;
   da: { label: string; href: string } | null;
   onScarica: () => void;
   onChiudi: () => void;
@@ -298,7 +305,17 @@ function DettaglioAsset({
   const riferimenti = ["image_input", "image_urls", "reference_urls"]
     .reduce((n, k) => n + (Array.isArray(input[k]) ? (input[k] as unknown[]).length : 0), 0);
   const durataClip = input.duration != null ? String(input.duration) : null;
-  const speech = typeof input.speech === "string" && input.speech.trim() ? input.speech : null;
+
+  // Le parole della clip chiudono il cerchio: o sono parlate dentro la clip
+  // (lip-sync, formato personaggio_parlante), o stanno nella scena e vanno
+  // sopra in montaggio (voce narrante, clip muta per protocollo). La scheda
+  // le mostra in entrambi i casi — senza, la clip è solo movimento.
+  const parlata = typeof input.speech === "string" && input.speech.trim() ? input.speech.trim() : null;
+  const narrata = !parlata && scena?.speech?.trim() ? scena.speech.trim() : null;
+  const testoDetto = parlata ?? narrata;
+  const secondiClip = Number(durataClip ?? scena?.duration_s ?? 0);
+  const esitoParole = testoDetto && secondiClip > 0 && asset.kind === "video"
+    ? verificaSpeech(testoDetto, secondiClip) : null;
 
   // La spesa: il costo reale se il provider l'ha detto in euro, altrimenti la
   // stima consolidata — dichiarata come tale, mai spacciata per vera.
@@ -374,10 +391,36 @@ function DettaglioAsset({
               )}
             </dl>
 
-            {speech && (
+            {testoDetto && (
               <>
-                <div className="av-sez">Battuta</div>
-                <p className="lib-det-prompt">{speech}</p>
+                <div className="av-sez">
+                  Cosa deve dire
+                  <button className="sb-lib-dl lib-dl-btn" type="button" style={{ marginLeft: 8 }}
+                    onClick={() => navigator.clipboard.writeText(testoDetto).catch(() => {})}>
+                    ⧉ Copia
+                  </button>
+                </div>
+                <p className="lib-det-nota">
+                  {parlata
+                    ? "Parlata dentro la clip, con lip-sync: il modello pronuncia queste parole."
+                    : `Voce narrante${scena?.beat ? ` del beat «${scena.beat}»` : ""}: la clip nasce muta per protocollo, questo testo va sopra in montaggio (o con la Voce unica del progetto).`}
+                </p>
+                <p className="lib-det-prompt">{testoDetto}</p>
+                {esitoParole && (
+                  <p className={`lib-det-nota ${esitoParole.stato === "lungo" ? "tk-bad" : esitoParole.stato === "ok" ? "tk-good" : ""}`}>
+                    {esitoParole.parole} parole per {secondiClip}s ({esitoParole.min}–{esitoParole.max} è la misura giusta)
+                    {esitoParole.stato === "lungo" && " — in montaggio andrà letto veloce o tagliato"}
+                  </p>
+                )}
+              </>
+            )}
+            {!testoDetto && asset.kind === "video" && (
+              <>
+                <div className="av-sez">Cosa deve dire</div>
+                <p className="tk-muted" style={{ fontSize: 12 }}>
+                  Nessun testo: né battuta nella generazione né speech nella scena.
+                  Una clip senza parole è b-roll — se doveva dire qualcosa, scrivilo nello storyboard della scena.
+                </p>
               </>
             )}
 

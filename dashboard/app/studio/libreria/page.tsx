@@ -11,7 +11,7 @@ export default async function StudioLibreriaPage() {
   const supabase = getServerSupabase();
   const [assetRes, progRes, avRes, jobRes] = await Promise.all([
     supabase.from("studio_assets")
-      .select("id, project_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at")
+      .select("id, project_id, scene_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at")
       .eq("brand", BRAND).order("id", { ascending: false }).limit(400),
     supabase.from("studio_projects").select("id, name").eq("brand", BRAND),
     supabase.from("studio_avatars").select("id, name").eq("brand", BRAND),
@@ -35,6 +35,18 @@ export default async function StudioLibreriaPage() {
     : { data: [] };
   const jobDettagli = Object.fromEntries((((dettRes.data as { id: number }[]) ?? [])).map((j) => [j.id, j]));
 
+  // Le parole di ogni clip stanno nella scena, non nel prompt: nei formati a
+  // voce narrante la clip nasce muta e il testo va sopra in montaggio. La
+  // scheda deve mostrarle comunque — sono il motivo per cui la clip esiste.
+  const sceneIds = [...new Set(
+    ((assetRes.data as { scene_id: number | null }[] | null) ?? [])
+      .map((a) => a.scene_id).filter((x): x is number => typeof x === "number")
+  )];
+  const scRes = sceneIds.length > 0
+    ? await supabase.from("studio_scenes").select("id, idx, beat, speech, duration_s").in("id", sceneIds)
+    : { data: [] };
+  const scene = Object.fromEntries((((scRes.data as { id: number }[]) ?? [])).map((s) => [s.id, s]));
+
   return (
     <>
       <div className="hm-hero">
@@ -54,6 +66,7 @@ export default async function StudioLibreriaPage() {
           avatars={avatars}
           jobAttivi={(jobRes.data as Parameters<typeof StudioLibreria>[0]["jobAttivi"]) ?? []}
           jobDettagli={jobDettagli as Parameters<typeof StudioLibreria>[0]["jobDettagli"]}
+          scene={scene as Parameters<typeof StudioLibreria>[0]["scene"]}
         />
       </section>
     </>
