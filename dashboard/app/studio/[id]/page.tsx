@@ -15,6 +15,7 @@ type Progetto = {
   id: number; name: string; angle: string | null; brief: string | null;
   aspect_ratio: string; avatar_id: number | null; voice_id: string | null; status: string;
   style: string | null; reference_video_url: string | null; reference_transcript: string | null;
+  reference_translation: string | null; reference_words: { testo: string; da: number; a: number }[] | null;
   image_model_id: number | null; video_model_id: number | null; flow: string | null;
   vo_url: string | null; vo_duration: number | null;
 };
@@ -143,6 +144,8 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
         videoRiferimento={progetto.reference_video_url}
         transcript={progetto.reference_transcript}
+        traduzione={progetto.reference_translation}
+        parole={progetto.reference_words}
         stileNome={`${stile.icon} ${stile.nome}`}
         stileId={progetto.style}
         checklist={checklist}

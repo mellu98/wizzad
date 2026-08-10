@@ -20,7 +20,7 @@ const BRAND = "onyx";
 type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number };
 
 export async function POST(req: Request) {
-  let body: { progetto_id?: number };
+  let body: { progetto_id?: number; azione?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
   if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
@@ -38,6 +38,40 @@ export async function POST(req: Request) {
   const apiKey = secrets.api_key;
   if (!apiKey) return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
   const model = config.model || "claude-sonnet-5";
+
+  // La traduzione fedele: per CAPIRE cosa dice l'ad prima di decidere cosa
+  // tenerne. È un'altra cosa dall'adattamento, che riscrive — qui si traduce
+  // e basta, e il risultato resta salvato sul progetto.
+  if (body.azione === "traduci") {
+    let jsonT: { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model, max_tokens: 3000,
+          system:
+            "Traduci fedelmente in italiano il transcript di questa pubblicità. Fedele significa: stesso contenuto, stesso tono, stesse promesse — niente adattamenti, niente tagli, niente aggiunte. Serve a capire esattamente cosa dice l'originale. Rispondi SOLO con la traduzione, senza premesse né commenti.",
+          messages: [{ role: "user", content: transcript.slice(0, 8000) }],
+        }),
+      });
+      jsonT = await res.json();
+      if (!res.ok || jsonT.error) throw new Error(jsonT.error?.message ?? `Claude HTTP ${res.status}`);
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
+    }
+    const traduzione = ((jsonT.content ?? []).find((b) => b.type === "text")?.text ?? "").trim();
+    if (!traduzione) return NextResponse.json({ ok: false, error: "Traduzione vuota: riprova" }, { status: 502 });
+
+    const up = await supabase.from("studio_projects")
+      .update({ reference_translation: traduzione, updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", BRAND);
+    if (up.error) return NextResponse.json({ ok: false, error: up.error.message }, { status: 500 });
+
+    const tokensT = (jsonT.usage?.input_tokens ?? 0) + (jsonT.usage?.output_tokens ?? 0);
+    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-traduci", model, tokens: tokensT });
+    return NextResponse.json({ ok: true, traduzione, tokens: tokensT });
+  }
 
   const stile = stileById(prog.style);
 

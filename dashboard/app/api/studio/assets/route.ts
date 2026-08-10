@@ -23,10 +23,18 @@ const BRAND = "onyx";
 // quale operazione. È così che si torna indietro invece di ritrovarsi venti
 // file sciolti in libreria — e `chosen_id` dice quale versione vale.
 
-// Le tre pulizie. Sono modifiche chirurgiche: il modello riceve SOLO
+// Le pulizie. Sono modifiche chirurgiche: il modello riceve SOLO
 // l'immagine di partenza (nessun riferimento avatar, altrimenti cambia la
 // persona) e l'istruzione di non toccare nient'altro.
 const PULIZIE: Record<string, { op: string; label: string; prompt: string }> = {
+  // Il caso classico delle ads UGC-anatomiche: il presentatore in greenscreen
+  // incollato in un angolo SOPRA la scena. Va via lui e vanno via le scritte,
+  // ma il soggetto principale resta esattamente com'è.
+  angolo: {
+    op: "no_overlay",
+    label: "senza figura nell'angolo",
+    prompt: "This image contains a small overlaid presenter figure — a picture-in-picture person, typically chroma-keyed, pasted over a corner of the frame ON TOP of the main scene. Remove ONLY that overlaid corner figure and faithfully reconstruct the scene that was behind it. Also remove every burned-in text element: subtitles, captions, emojis, watermarks, stickers and on-screen graphics. The MAIN subject of the scene is NOT the overlay and must stay exactly as it is: same face, same pose, same composition, same colors, same lighting, same grain. Do not restyle, do not upscale, do not crop.",
+  },
   sottotitoli: {
     op: "no_subs",
     label: "senza sottotitoli",

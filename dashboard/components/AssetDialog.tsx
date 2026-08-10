@@ -22,6 +22,7 @@ const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
 const ETICHETTA: Record<string, string> = {
   no_subs: "senza sottotitoli",
   no_person: "senza personaggio",
+  no_overlay: "senza figura nell'angolo",
   greenscreen: "su greenscreen",
   rifai: "rifatta con avatar",
   anima: "clip",
@@ -194,6 +195,11 @@ export default function AssetDialog({
                 title="Toglie la persona e ricostruisce lo sfondo: resta la scena vuota, pronta per il nostro avatar"
                 onClick={() => pulisci("personaggio", "Senza personaggio")}>
                 {busy === "pul-personaggio" ? "…" : "🧍 Togli il personaggio"}
+              </button>
+              <button className="tk-btn" type="button" disabled={!eImmagine || !!busy}
+                title="Toglie SOLO la figura in greenscreen incollata nell'angolo, più i sottotitoli: il soggetto principale resta"
+                onClick={() => pulisci("angolo", "Senza figura nell'angolo")}>
+                {busy === "pul-angolo" ? "…" : "🧹 Togli figura nell'angolo"}
               </button>
               <button className="tk-btn" type="button" disabled={!eImmagine || !!busy}
                 title="Tiene solo la persona e mette il fondo verde: pronta da scontornare in montaggio"

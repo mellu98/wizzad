@@ -8348,6 +8348,36 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .lib-det dt { color: var(--ink-muted); }
 .lib-det dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .lib-det-nota { margin: 0 0 6px; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; }
+
+/* Riferimento: traduzione e copy per-frame */
+.rf-trad {
+  margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg);
+}
+.rf-trad-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.rf-trad-h b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.rf-trad p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-secondary); white-space: pre-wrap; user-select: text; }
+.rf-copy {
+  margin: 4px 8px 6px; font-size: 10.5px; line-height: 1.45; color: var(--ink-secondary);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.rf-copy-circa { color: var(--ink-muted); }
+.rf-copy-it { color: var(--ink); }
+.rf-copy-tag {
+  display: inline-block; padding: 0 4px; border-radius: 4px; margin-right: 2px;
+  background: var(--surface-hover); color: var(--accent); font-size: 8.5px; letter-spacing: .08em;
+}
+
+/* Finale: il copione completo */
+.fin-copione {
+  margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+}
+.fin-copione-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.fin-copione-h b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.fin-copione-h .tk-muted { font-size: 11.5px; }
+.fin-copione-riga { margin: 0 0 7px; font-size: 13px; line-height: 1.55; color: var(--ink); user-select: text; }
+.fin-copione-n { display: block; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
 .lib-det-prompt {
   margin: 0 0 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
   background: var(--bg); font-size: 12px; line-height: 1.55; color: var(--ink-secondary);

@@ -74,6 +74,7 @@ const durataSviluppo = (da: string, a: string | null) => {
 const OP_LABEL: Record<string, string> = {
   no_subs: "pulizia · senza sottotitoli",
   no_person: "pulizia · senza personaggio",
+  no_overlay: "pulizia · senza figura nell'angolo",
   greenscreen: "pulizia · su greenscreen",
   rifai: "rifatta con il nostro avatar",
   anima: "animata da un frame",

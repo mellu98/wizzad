@@ -28,10 +28,11 @@ const mmss = (t: number | null | undefined) => {
 };
 
 export default function StudioReference({
-  progettoId, videoUrl, transcript, frames, derivati, scene, avatars, stileProgetto,
+  progettoId, videoUrl, transcript, traduzione, parole, frames, derivati, scene, avatars, stileProgetto,
   stimaImmagine, stimaVideo, onGenerazione,
 }: {
   progettoId: number; videoUrl: string | null; transcript: string | null;
+  traduzione: string | null; parole: { testo: string; da: number; a: number }[] | null;
   frames: Frame[]; derivati: AssetLite[]; scene: Scena[]; avatars: Avatar[];
   stileProgetto: string | null; stimaImmagine: number; stimaVideo: number;
   /** avvisa la board che c'è una generazione in coda: fa partire il polling */
@@ -41,6 +42,10 @@ export default function StudioReference({
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [testo, setTesto] = useState(transcript ?? "");
+  const [trad, setTrad] = useState(traduzione ?? "");
+  // La durata del video, letta dal player: serve al taglio proporzionale del
+  // copy quando Scribe non ha lasciato i tempi parola per parola.
+  const [durataVideo, setDurataVideo] = useState<number | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [picker, setPicker] = useState(false);
   const [aperto, setAperto] = useState<number | null>(null);
@@ -115,8 +120,12 @@ export default function StudioReference({
   async function ritrascrivi() {
     setBusy("scribe"); setMsg("Scribe al lavoro…");
     const r = await post("/api/studio/upload", { azione: "trascrivi", progetto_id: progettoId });
-    if (r.ok) { setTesto(r.transcript ?? ""); setMsg("Trascritto."); }
-    else setMsg(`Trascrizione fallita: ${r.error}`);
+    if (r.ok) {
+      setTesto(r.transcript ?? ""); setMsg("Trascritto.");
+      // I tempi parola arrivano dal server col prossimo render: senza refresh
+      // il copy per-frame resterebbe alla versione proporzionale.
+      router.refresh();
+    } else setMsg(`Trascrizione fallita: ${r.error}`);
     setBusy(null);
   }
 
@@ -134,6 +143,57 @@ export default function StudioReference({
       setMsg(`Adattamento fallito: ${r.error}`);
     }
     setBusy(null);
+  }
+
+  // Traduzione fedele nella lingua di destinazione: per capire cosa dice l'ad,
+  // prima di decidere cosa tenerne. È un'altra cosa dall'Adatta, che riscrive.
+  async function traduci() {
+    if (busy) return;
+    setBusy("traduci"); setMsg("Traduco il transcript…");
+    const r = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "traduci" });
+    if (r.ok) { setTrad(r.traduzione ?? ""); setMsg("Tradotto. La traduzione resta salvata sul progetto."); }
+    else setMsg(`Traduzione fallita: ${r.error}`);
+    setBusy(null);
+  }
+
+  // Il copy di ogni frame: il pezzo di transcript che copre il lasso dal frame
+  // precedente a questo. Coi tempi di Scribe è un taglio esatto; senza, è una
+  // proporzione sulla durata del video — e la card lo dichiara col ≈.
+  function copyDelFrame(i: number): { testo: string; esatto: boolean; ita: string | null } | null {
+    const t1 = ordine[i]?.meta?.t;
+    if (t1 == null) return null;
+    // Il lasso è temporale nel video: dal frame marcato immediatamente prima
+    // (nel tempo, non nella scaletta trascinabile) fino a questo.
+    const prec = ordine.map((f) => f.meta?.t).filter((t): t is number => t != null && t < t1);
+    const t0 = prec.length ? Math.max(...prec) : 0;
+
+    // La versione italiana dello stesso lasso: la traduzione non ha tempi
+    // suoi, quindi si taglia per proporzione di parole. Approssimazione
+    // dichiarata — l'ordine delle frasi in una traduzione fedele regge.
+    const fettaIta = (f0: number, f1: number): string | null => {
+      const t = trad.trim();
+      if (!t) return null;
+      const w = t.split(/\s+/);
+      const s = w.slice(Math.floor(f0 * w.length), Math.max(Math.ceil(f1 * w.length), Math.floor(f0 * w.length) + 1)).join(" ");
+      return s || null;
+    };
+
+    if (parole && parole.length > 0) {
+      const idx = parole.map((w, j) => ({ w, j })).filter(({ w }) => w.a > t0 && w.da <= t1);
+      if (idx.length === 0) return null;
+      return {
+        testo: idx.map(({ w }) => w.testo).join(" "),
+        esatto: true,
+        ita: fettaIta(idx[0].j / parole.length, (idx[idx.length - 1].j + 1) / parole.length),
+      };
+    }
+    const src = (testo ?? "").trim();
+    if (!src || !durataVideo) return null;
+    const words = src.split(/\s+/);
+    const da = Math.floor((t0 / durataVideo) * words.length);
+    const a = Math.ceil((t1 / durataVideo) * words.length);
+    const fetta = words.slice(da, Math.max(a, da + 1)).join(" ");
+    return fetta ? { testo: fetta, esatto: false, ita: fettaIta(t0 / durataVideo, t1 / durataVideo) } : null;
   }
 
   // ── drag & drop ────────────────────────────────────────────────────────────
@@ -226,7 +286,8 @@ export default function StudioReference({
       ) : (
         <div className="rf-grid">
           <div className="rf-player">
-            <video src={videoUrl} controls playsInline crossOrigin="anonymous" />
+            <video src={videoUrl} controls playsInline crossOrigin="anonymous"
+              onLoadedMetadata={(e) => setDurataVideo(e.currentTarget.duration || null)} />
             <div className="rf-player-actions">
               <button className="sb-all" onClick={() => setPicker(true)} disabled={!!busy} type="button">
                 ◉ Scegli i frame
@@ -246,6 +307,10 @@ export default function StudioReference({
               <span className="rf-txt-btns">
                 <button className="tk-btn" onClick={ritrascrivi} disabled={!!busy} type="button">↻ Scribe</button>
                 <button className="tk-btn" onClick={salvaTranscript} disabled={!!busy} type="button">Salva</button>
+                <button className="tk-btn" onClick={traduci} disabled={!!busy || !testo.trim()} type="button"
+                  title="Traduzione fedele in italiano: per capire cosa dice, senza riscritture">
+                  {busy === "traduci" ? "…" : "Traduci"}
+                </button>
                 <button className="sb-all" onClick={adatta} disabled={!!busy || !testo.trim()} type="button"
                   title="Adatta (non traduce) il transcript in uno storyboard italiano per ONYX">
                   {busy === "adatta" ? "…" : "🇮🇹 Adatta per ONYX"}
@@ -254,9 +319,19 @@ export default function StudioReference({
             </div>
             <textarea value={testo} onChange={(e) => setTesto(e.target.value)}
               placeholder="La trascrizione compare qui dopo l'upload. Oppure incollala." />
+            {trad && (
+              <div className="rf-trad">
+                <div className="rf-trad-h">
+                  <b>Traduzione italiana</b>
+                  <button className="sb-lib-dl lib-dl-btn" type="button"
+                    onClick={() => navigator.clipboard.writeText(trad).catch(() => {})}>⧉ Copia</button>
+                </div>
+                <p>{trad}</p>
+              </div>
+            )}
             <p className="mt-nota">
-              L&apos;ad può essere in qualunque lingua: <b>Adatta per ONYX</b> non traduce, riscrive —
-              speech in italiano parlato, regia in inglese per i modelli, beat che funzionano.
+              <b>Traduci</b> ti fa leggere l&apos;originale in italiano, fedele. <b>Adatta per ONYX</b>{" "}
+              invece riscrive: speech in italiano parlato, regia in inglese per i modelli, beat che funzionano.
             </p>
           </div>
         </div>
@@ -312,6 +387,25 @@ export default function StudioReference({
                     {cover.id !== f.id && <span className="rf-cover-tag">definitiva</span>}
                   </div>
                   <figcaption>{i + 1} · {mmss(f.meta?.t)}</figcaption>
+                  {(() => {
+                    // Il copy del lasso: cosa dice l'ad dall'ultimo frame
+                    // marcato fino a questo — l'originale e, se la traduzione
+                    // c'è, la versione italiana dello stesso pezzo.
+                    const c = copyDelFrame(i);
+                    return c ? (
+                      <>
+                        <p className="rf-copy" title={c.testo}>
+                          {!c.esatto && <span className="rf-copy-circa" title="Tempi parola non disponibili: taglio proporzionale sulla durata">≈ </span>}
+                          {c.testo}
+                        </p>
+                        {c.ita && (
+                          <p className="rf-copy rf-copy-it" title={c.ita}>
+                            <span className="rf-copy-tag">ITA</span> {c.ita}
+                          </p>
+                        )}
+                      </>
+                    ) : null;
+                  })()}
                   <div className="rf-frame-acts">
                     <select defaultValue="" onChange={(e) => usaInScena(f, Number(e.target.value))}>
                       <option value="" disabled>→ usa in scena…</option>
@@ -322,6 +416,9 @@ export default function StudioReference({
                         onClick={() => pulisci(f, "sottotitoli", "Senza sottotitoli")}>🚫</button>
                       <button type="button" disabled={busy === `pul-${f.id}`} title="Togli il personaggio (sfondo pulito)"
                         onClick={() => pulisci(f, "personaggio", "Senza personaggio")}>🧍</button>
+                      <button type="button" disabled={busy === `pul-${f.id}`}
+                        title="Togli SOLO la figura in greenscreen nell'angolo + i sottotitoli (il soggetto resta)"
+                        onClick={() => pulisci(f, "angolo", "Senza figura nell'angolo")}>🧹</button>
                       <button type="button" disabled={busy === `pul-${f.id}`} title="Isola il soggetto su greenscreen"
                         onClick={() => pulisci(f, "greenscreen", "Su greenscreen")}>🟩</button>
                     </div>

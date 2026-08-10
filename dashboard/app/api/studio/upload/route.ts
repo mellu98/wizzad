@@ -43,7 +43,12 @@ export async function POST(req: Request) {
     // resta e il transcript si può incollare a mano o riprovare.
     const tr = await trascrivi(url);
     if (tr.ok && tr.testo) {
-      await supabase.from("studio_projects").update({ reference_transcript: tr.testo }).eq("id", body.progetto_id);
+      // Anche i tempi parola per parola: sono quelli che legano ogni frame
+      // marcato al pezzo di copy del suo lasso. Un nuovo video azzera la
+      // traduzione: apparteneva al transcript vecchio.
+      await supabase.from("studio_projects")
+        .update({ reference_transcript: tr.testo, reference_words: tr.parole ?? null, reference_translation: null })
+        .eq("id", body.progetto_id);
     }
     return NextResponse.json({ ok: true, url, trascritto: tr.ok, transcript: tr.testo ?? null, errore_trascrizione: tr.ok ? null : tr.error });
   }
@@ -55,7 +60,9 @@ export async function POST(req: Request) {
     if (!url) return NextResponse.json({ ok: false, error: "Nessun video di riferimento caricato" }, { status: 400 });
     const tr = await trascrivi(url);
     if (!tr.ok) return NextResponse.json({ ok: false, error: tr.error }, { status: 400 });
-    await supabase.from("studio_projects").update({ reference_transcript: tr.testo ?? "" }).eq("id", body.progetto_id);
+    await supabase.from("studio_projects")
+      .update({ reference_transcript: tr.testo ?? "", reference_words: tr.parole ?? null, reference_translation: null })
+      .eq("id", body.progetto_id);
     return NextResponse.json({ ok: true, transcript: tr.testo });
   }
 

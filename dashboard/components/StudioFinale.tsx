@@ -224,6 +224,27 @@ export default function StudioFinale({
         )}
       </div>
 
+      {/* Il copione completo, visibile: tutto il copy dell'ad nell'ordine di
+          montaggio. Il bottone lo copiava soltanto — un copione si legge. */}
+      {conCopy > 0 && (
+        <div className="fin-copione">
+          <div className="fin-copione-h">
+            <b>Copione completo</b>
+            <span className="tk-muted">
+              {scene.filter((s) => (s.speech ?? "").trim()).map((s) => s.speech!.trim()).join(" ").split(/\s+/).length} parole
+              {" · "}{mmss(pronte.reduce((t, s) => t + (s.duration_s || 0), 0))} previsti
+            </span>
+            <button className="sb-lib-dl lib-dl-btn" type="button" onClick={copiaCopy}>⧉ Copia</button>
+          </div>
+          {scene.filter((s) => (s.speech ?? "").trim()).map((s) => (
+            <p className="fin-copione-riga" key={s.id}>
+              <span className="fin-copione-n">{s.idx}{s.beat ? ` · ${s.beat}` : ""} · {s.duration_s}s</span>
+              {s.speech!.trim()}
+            </p>
+          ))}
+        </div>
+      )}
+
       {voce ? (
         <div className="fin-voce">
           <b>Voce unica · {voce.durata.toFixed(1)}s</b>

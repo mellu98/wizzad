@@ -45,13 +45,14 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
-  stimaImmagine, stimaVideo, videoRiferimento, transcript, stileNome, stileId, checklist, avatars,
+  stimaImmagine, stimaVideo, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number;
   videoRiferimento: string | null; transcript: string | null;
+  traduzione: string | null; parole: { testo: string; da: number; a: number }[] | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
   modelli: ModelloLite[]; imageModelId: number | null; videoModelId: number | null;
   flow: string | null; angolo: string | null; angoliBibbia: string[]; avatarId: number | null;
@@ -511,6 +512,8 @@ export default function StudioBoard({
           progettoId={progettoId}
           videoUrl={videoRiferimento}
           transcript={transcript}
+          traduzione={traduzione}
+          parole={parole}
           frames={frames}
           derivati={assets}
           scene={scene.map((s) => ({ id: s.id, idx: s.idx, beat: s.beat }))}
