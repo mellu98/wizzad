@@ -60,10 +60,21 @@ export default function StudioLibreria({
 
   // Finché ci sono generazioni in corso la pagina si aggiorna da sola: il
   // risultato compare al posto della card in caricamento, senza F5.
+  //
+  // Non basta rileggere il DB: lo stato di un job lo aggiorna solo il refresh
+  // server-side, che interroga il provider (e chiude i job scaduti rendendo il
+  // budget). Prima si sincronizza, poi si rilegge.
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => {
+    const sync = async () => {
+      try {
+        await fetch("/api/studio/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      } catch { /* il provider può non rispondere: si ritenta al giro dopo */ }
+      router.refresh();
+    };
     if (jobAttivi.length > 0 && !pollRef.current) {
-      pollRef.current = setInterval(() => router.refresh(), 8000);
+      void sync();
+      pollRef.current = setInterval(sync, 8000);
     }
     if (jobAttivi.length === 0 && pollRef.current) {
       clearInterval(pollRef.current);

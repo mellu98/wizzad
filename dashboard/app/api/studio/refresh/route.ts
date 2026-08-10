@@ -8,13 +8,23 @@ const BRAND = "onyx";
 
 // Il polling della UI: interroga il provider sui job in corso e restituisce
 // lo stato aggiornato del progetto. Idempotente per costruzione.
+//
+// Senza progetto_id sincronizza comunque tutti i job del brand: è la chiamata
+// della Libreria, che guarda attraverso i progetti. Prima esisteva solo la
+// variante per progetto, e un job osservato dalla sola Libreria restava
+// «running» per sempre — nessuno chiedeva mai al provider come stava.
 export async function POST(req: Request) {
   let body: { progetto_id?: number };
   try { body = await req.json(); } catch { body = {}; }
   const pid = Number(body.progetto_id);
-  if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
 
   const agg = await aggiornaJobInCorso(20);
+  if (!pid) {
+    const supabase = getServerSupabase();
+    const { data } = await supabase.from("studio_jobs").select("id")
+      .eq("brand", BRAND).in("status", ["queued", "running"]);
+    return NextResponse.json({ ok: true, aggiornati: agg, job_attivi: data ?? [] });
+  }
   const supabase = getServerSupabase();
   const [scRes, jobRes, budRes] = await Promise.all([
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
