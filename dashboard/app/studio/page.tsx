@@ -152,7 +152,10 @@ export default async function StudioPage() {
 
       <section style={{ marginTop: 18, marginBottom: 24 }}>
         <div className="panel">
-          <div className="panel-head"><h3>Ultime generazioni</h3></div>
+          <div className="panel-head">
+            <h3>Ultime generazioni</h3>
+            <Link className="tk-btn" href="/studio/libreria">Libreria completa →</Link>
+          </div>
           {jobs.length === 0 ? (
             <p className="tk-muted">Nessuna generazione finora.</p>
           ) : (

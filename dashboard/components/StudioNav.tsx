@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 
 const VOCI = [
   { label: "Le tue ads", href: "/studio", esatta: true },
+  { label: "Libreria", href: "/studio/libreria" },
   { label: "Avatar", href: "/studio/avatar" },
   { label: "Motori e budget", href: "/studio/motori" },
   { label: "Claude via MCP", href: "/studio/collegamenti" },
