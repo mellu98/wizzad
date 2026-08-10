@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { vocePiena, trascrivi } from "@/lib/studio/elevenlabs";
 import { allineaScene, copioneUnico, silenzi, type ParolaTempo } from "@/lib/studio/voce-unica";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 
 // La presa unica, in un colpo: genera, trascrive, allinea.
 //
@@ -20,8 +20,8 @@ export async function POST(req: Request) {
 
   const supabase = getServerSupabase();
   const [pRes, sRes] = await Promise.all([
-    supabase.from("studio_projects").select("id, name, voice_id").eq("id", pid).eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_scenes").select("id, idx, speech").eq("project_id", pid).eq("brand", BRAND).order("idx"),
+    supabase.from("studio_projects").select("id, name, voice_id").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle(),
+    supabase.from("studio_scenes").select("id, idx, speech").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
   ]);
   const prog = pRes.data as { id: number; name: string; voice_id: string | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
       vo_start: s.da, vo_end: s.a, vo_words: s.parole,
       duration_s: Math.max(2, Math.min(30, Math.round(s.durata))),
       updated_at: new Date().toISOString(),
-    }).eq("id", s.id).eq("brand", BRAND);
+    }).eq("id", s.id).eq("brand", (await brandAttivo()));
   }
 
   await supabase.from("studio_projects").update({

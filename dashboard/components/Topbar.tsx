@@ -18,9 +18,10 @@ type Notif = {
 
 const EMPTY: Notif = { actionCount: 0, totalCount: 0, tokensMonth: 0, proposals: [], review: [], blocked: [], errors: [] };
 
-// Il sistema è multi-brand a livello dati (colonna `brand` ovunque): oggi è
-// attivo ONYX. Quando arriveranno gli altri brand, questa lista verrà dal DB.
-const BRANDS = [{ id: "onyx", name: "ONYX · Anti-russamento", active: true }];
+// Il sistema è multi-brand a livello dati (colonna `brand` ovunque): la lista
+// viene dal DB (accounts) e il brand attivo vive in un cookie di sessione.
+type Account = { brand: string; name: string; plan: string };
+const FALLBACK: Account = { brand: "onyx", name: "ONYX · Anti-russamento", plan: "pro" };
 
 type Toast = {
   key: string; kind: "approve" | "done" | "error";
@@ -34,6 +35,19 @@ export default function Topbar({ title }: { title?: string }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [accounts, setAccounts] = useState<Account[]>([FALLBACK]);
+  const [attivo, setAttivo] = useState("onyx");
+  const [switching, setSwitching] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/brand").then((r) => r.json()).then((j) => {
+      if (vivo && j.ok && Array.isArray(j.accounts) && j.accounts.length) {
+        setAccounts(j.accounts); setAttivo(j.attivo);
+      }
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
   const rootRef = useRef<HTMLDivElement>(null);
   // id già annunciati: evita di ri-mostrare lo stesso toast a ogni polling
   const announced = useRef<Set<string>>(new Set());
@@ -135,8 +149,23 @@ export default function Topbar({ title }: { title?: string }) {
     return () => document.removeEventListener("mousedown", onDown);
   }, [openPanel]);
 
-  const brand = BRANDS[0];
+  const brand = accounts.find((a) => a.brand === attivo) ?? FALLBACK;
   const toggle = (p: "notif" | "brand" | "account") => setOpenPanel((cur) => (cur === p ? null : p));
+
+  // Cambiare brand è cambiare tenant: cookie e ricarica piena, così ogni
+  // pagina server rilegge i SUOI dati e niente resta del brand precedente.
+  async function cambiaBrand(b: string) {
+    if (b === attivo || switching) return;
+    setSwitching(true);
+    try {
+      const r = await fetch("/api/brand", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand: b }),
+      });
+      const j = await r.json().catch(() => ({ ok: false }));
+      if (j.ok) window.location.reload();
+      else setSwitching(false);
+    } catch { setSwitching(false); }
+  }
 
   // La vetrina ha la sua nav: la topbar dell'app sopra il sito pubblico è
   // un'interfaccia che parla a due persone diverse nello stesso pixel.
@@ -194,11 +223,13 @@ export default function Topbar({ title }: { title?: string }) {
           {openPanel === "brand" && (
             <div className="tb-pop">
               <div className="tb-pop-head">/ BRAND ATTIVO</div>
-              {BRANDS.map((b) => (
-                <div className={`tb-pop-row ${b.active ? "on" : ""}`} key={b.id}>
-                  <span className="tb-check">{b.active ? "✓" : ""}</span>
-                  <span>{b.name}</span>
-                </div>
+              {accounts.map((b) => (
+                <button type="button" className={`tb-pop-row tb-pop-btn ${b.brand === attivo ? "on" : ""}`} key={b.brand}
+                  disabled={switching} onClick={() => cambiaBrand(b.brand)}>
+                  <span className="tb-check">{b.brand === attivo ? "✓" : ""}</span>
+                  <span>{switching && b.brand !== attivo ? "…" : b.name}</span>
+                  <span className="tb-pop-piano">{b.plan === "ads_ai" ? "solo ads AI" : b.plan}</span>
+                </button>
               ))}
               <div className="tb-pop-sep" />
               <div className="tb-pop-row muted">+ Nuovo brand (presto)</div>
@@ -318,12 +349,13 @@ export default function Topbar({ title }: { title?: string }) {
               {/* switch brand/workspace, in riquadro come il riferimento */}
               <div className="tb-acc-ws">
                 <div className="tb-acc-ws-h">Cambia brand</div>
-                {BRANDS.map((b) => (
-                  <div className="tb-acc-ws-row" key={b.id}>
-                    <span className="tb-acc-ws-ic">O</span>
+                {accounts.map((b) => (
+                  <button type="button" className="tb-acc-ws-row tb-pop-btn" key={b.brand}
+                    disabled={switching} onClick={() => cambiaBrand(b.brand)}>
+                    <span className="tb-acc-ws-ic">{b.name.charAt(0)}</span>
                     <span className="tb-acc-ws-name">{b.name}</span>
-                    <span className="tb-acc-ws-tag">Attivo</span>
-                  </div>
+                    {b.brand === attivo && <span className="tb-acc-ws-tag">Attivo</span>}
+                  </button>
                 ))}
                 <div className="tb-acc-ws-row muted">
                   <span className="tb-acc-ws-plus">+</span>

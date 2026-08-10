@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 // Il contatore del budget AI. Non conta quello che è stato speso: PRENOTA
 // prima di spendere.
@@ -8,7 +9,6 @@ import { getServerSupabase } from "@/lib/supabase";
 // deve poter partire se restano 80 centesimi, e scoprirlo a generazione finita
 // non serve a niente.
 
-const BRAND = "onyx";
 
 export type Budget = {
   daily_cap: number;
@@ -21,7 +21,7 @@ export type Budget = {
 
 export async function leggiBudget(): Promise<Budget> {
   const supabase = getServerSupabase();
-  const { data } = await supabase.from("v_ai_budget_today").select("*").eq("brand", BRAND).maybeSingle();
+  const { data } = await supabase.from("v_ai_budget_today").select("*").eq("brand", (await brandAttivo())).maybeSingle();
   const b = data as Record<string, unknown> | null;
   return {
     daily_cap: Number(b?.daily_cap ?? 0),
@@ -73,7 +73,7 @@ export async function prenota(
   if (meta.modelRef) {
     const { data: mv } = await supabase.from("v_ai_model_spend_today")
       .select("daily_cap, prenotato, speso, label")
-      .eq("model_ref", meta.modelRef).eq("brand", BRAND).maybeSingle();
+      .eq("model_ref", meta.modelRef).eq("brand", (await brandAttivo())).maybeSingle();
     const m = mv as { daily_cap: number | null; prenotato: number; speso: number; label: string } | null;
     if (m?.daily_cap != null) {
       const residuoModello = Number(m.daily_cap) - Number(m.prenotato) - Number(m.speso);
@@ -88,7 +88,7 @@ export async function prenota(
   }
 
   const { data, error } = await supabase.from("ai_spend").insert({
-    brand: BRAND,
+    brand: (await brandAttivo()),
     provider: meta.provider,
     kind: meta.kind,
     ref: meta.ref ?? null,

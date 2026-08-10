@@ -2,9 +2,9 @@ import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
 import { elevenConfig, listaVoci } from "@/lib/studio/elevenlabs";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Audio = { id: number; scene_id: number | null; prompt: string | null; meta: { voice_id?: string } | null; created_at: string };
 
@@ -14,8 +14,8 @@ export default async function ElevenLabsPage() {
     elevenConfig(),
     listaVoci(),
     supabase.from("studio_assets").select("id, scene_id, prompt, meta, created_at")
-      .eq("brand", BRAND).eq("kind", "audio").order("id", { ascending: false }).limit(100),
-    supabase.from("studio_projects").select("id, name, vo_url, vo_duration").eq("brand", BRAND).not("vo_url", "is", null),
+      .eq("brand", (await brandAttivo())).eq("kind", "audio").order("id", { ascending: false }).limit(100),
+    supabase.from("studio_projects").select("id, name, vo_url, vo_duration").eq("brand", (await brandAttivo())).not("vo_url", "is", null),
   ]);
 
   const audio = (audioRes.data as Audio[]) ?? [];

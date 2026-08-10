@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { shotById } from "@/lib/studio/prodotto";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Le foto reali del prodotto. L'upload passa da /api/studio/upload (firma):
 // qui si registra il file caricato sotto il suo shot, si annota, si elimina.
@@ -14,7 +14,7 @@ export async function GET() {
   const supabase = getServerSupabase();
   const { data, error } = await supabase.from("product_shots")
     .select("id, shot_id, url, note, created_at")
-    .eq("brand", BRAND).order("id", { ascending: false });
+    .eq("brand", (await brandAttivo())).order("id", { ascending: false });
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true, foto: (data as Riga[]) ?? [] });
 }
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     if (!body.path) return NextResponse.json({ ok: false, error: "path mancante" }, { status: 400 });
     const url = supabase.storage.from("studio").getPublicUrl(body.path).data.publicUrl;
     const { data, error } = await supabase.from("product_shots")
-      .insert({ brand: BRAND, shot_id: shot.id, url })
+      .insert({ brand: (await brandAttivo()), shot_id: shot.id, url })
       .select("id, shot_id, url").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     // Rilettura: la foto è registrata solo se si rilegge dal database.
@@ -40,9 +40,9 @@ export async function POST(req: Request) {
 
   if (body.azione === "elimina") {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
-    const sel = await supabase.from("product_shots").select("url").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+    const sel = await supabase.from("product_shots").select("url").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     const url = (sel.data as { url: string } | null)?.url;
-    await supabase.from("product_shots").delete().eq("id", body.id).eq("brand", BRAND);
+    await supabase.from("product_shots").delete().eq("id", body.id).eq("brand", (await brandAttivo()));
     // Il file si rimuove solo se sta nel nostro storage.
     const marker = "/storage/v1/object/public/studio/";
     if (url?.includes(marker)) {
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
 
   if (body.azione === "nota") {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
-    await supabase.from("product_shots").update({ note: (body.nota ?? "").trim() || null }).eq("id", body.id).eq("brand", BRAND);
+    await supabase.from("product_shots").update({ note: (body.nota ?? "").trim() || null }).eq("id", body.id).eq("brand", (await brandAttivo()));
     return NextResponse.json({ ok: true });
   }
 

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { costruisciPacchetto, type ScenaExport } from "@/lib/studio/remotion";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const BRAND = "onyx";
 
 // Il pacchetto di montaggio: Jarvis prepara il progetto, il tuo computer
 // renderizza. Renderizzare qui vorrebbe dire tenere occupata una funzione
@@ -17,10 +17,10 @@ export async function POST(req: Request) {
 
   const supabase = getServerSupabase();
   const [pRes, sRes] = await Promise.all([
-    supabase.from("studio_projects").select("name, aspect_ratio, vo_url, vo_duration").eq("id", pid).eq("brand", BRAND).maybeSingle(),
+    supabase.from("studio_projects").select("name, aspect_ratio, vo_url, vo_duration").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle(),
     supabase.from("studio_scenes")
       .select("idx, beat, speech, duration_s, start_image_url, video_url, audio_url, vo_start, vo_end, vo_words")
-      .eq("project_id", pid).eq("brand", BRAND).order("idx"),
+      .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
   ]);
 
   const prog = pRes.data as { name: string; aspect_ratio: string; vo_url: string | null; vo_duration: number | null } | null;

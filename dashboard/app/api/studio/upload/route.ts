@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { trascrivi } from "@/lib/studio/elevenlabs";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 
 // Upload verso lo Studio SENZA passare dal server: il browser chiede un URL
 // firmato e carica dritto su Supabase Storage. Le funzioni serverless hanno
@@ -36,7 +36,7 @@ export async function POST(req: Request) {
     const url = publicUrl(body.path);
     const up = await supabase.from("studio_projects")
       .update({ reference_video_url: url, updated_at: new Date().toISOString() })
-      .eq("id", body.progetto_id).eq("brand", BRAND);
+      .eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
     if (up.error) return NextResponse.json({ ok: false, error: up.error.message }, { status: 500 });
 
     // Trascrizione subito, con l'esito vero: se Scribe non risponde il video
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
 
   if (body.azione === "trascrivi") {
     if (!body.progetto_id) return NextResponse.json({ ok: false, error: "progetto_id obbligatorio" }, { status: 400 });
-    const pr = await supabase.from("studio_projects").select("reference_video_url").eq("id", body.progetto_id).eq("brand", BRAND).maybeSingle();
+    const pr = await supabase.from("studio_projects").select("reference_video_url").eq("id", body.progetto_id).eq("brand", (await brandAttivo())).maybeSingle();
     const url = (pr.data as { reference_video_url: string | null } | null)?.reference_video_url;
     if (!url) return NextResponse.json({ ok: false, error: "Nessun video di riferimento caricato" }, { status: 400 });
     const tr = await trascrivi(url);
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     if (!body.progetto_id || !body.path) return NextResponse.json({ ok: false, error: "progetto_id e path obbligatori" }, { status: 400 });
     const url = publicUrl(body.path);
     const { data, error } = await supabase.from("studio_assets").insert({
-      brand: BRAND, project_id: body.progetto_id, kind: "frame", url,
+      brand: (await brandAttivo()), project_id: body.progetto_id, kind: "frame", url,
       source: "reference", prompt: null, meta: { t: body.t ?? null },
     }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
@@ -80,7 +80,7 @@ export async function POST(req: Request) {
   if (body.azione === "registra_avatar") {
     if (!body.avatar_id || !body.path) return NextResponse.json({ ok: false, error: "avatar_id e path obbligatori" }, { status: 400 });
     const url = publicUrl(body.path);
-    const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", body.avatar_id).eq("brand", BRAND).maybeSingle();
+    const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", body.avatar_id).eq("brand", (await brandAttivo())).maybeSingle();
     if (!av.data) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     const refs = [...(((av.data as { reference_urls: string[] }).reference_urls) ?? []), url].slice(0, 6);
     const up = await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() }).eq("id", body.avatar_id);

@@ -5,9 +5,9 @@ import { listaModelli } from "@/lib/studio/models";
 import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
@@ -19,7 +19,7 @@ type Budget = { daily_cap: number; autonomous: boolean; prenotato: number; speso
 export default async function StudioMotoriPage() {
   const supabase = getServerSupabase();
   const [budRes, modelli, prov, diag] = await Promise.all([
-    supabase.from("v_ai_budget_today").select("*").eq("brand", BRAND).maybeSingle(),
+    supabase.from("v_ai_budget_today").select("*").eq("brand", (await brandAttivo())).maybeSingle(),
     listaModelli(),
     statoProvider(),
     diagnosiStudio(),

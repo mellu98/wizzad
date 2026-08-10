@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Modifiche allo storyboard dalla UI: testo delle scene, aggiunta, duplica,
 // elimina. Le generazioni passano da /api/studio/genera.
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     if (!body.progetto_id) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
     const { error } = await supabase.from("studio_projects")
       .update({ reference_transcript: body.transcript ?? "", updated_at: new Date().toISOString() })
-      .eq("id", body.progetto_id).eq("brand", BRAND);
+      .eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;
     if (body.durata !== undefined) patch.duration_s = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     if (body.start_image_url !== undefined) patch.start_image_url = body.start_image_url || null;
-    const { error } = await supabase.from("studio_scenes").update(patch).eq("id", body.scena_id).eq("brand", BRAND);
+    const { error } = await supabase.from("studio_scenes").update(patch).eq("id", body.scena_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
     const max = await supabase.from("studio_scenes").select("idx").eq("project_id", body.progetto_id).order("idx", { ascending: false }).limit(1).maybeSingle();
     const idx = ((max.data as { idx: number } | null)?.idx ?? 0) + 1;
     const { data, error } = await supabase.from("studio_scenes").insert({
-      brand: BRAND, project_id: body.progetto_id, idx, beat: body.beat ?? null, duration_s: 8, status: "draft",
+      brand: (await brandAttivo()), project_id: body.progetto_id, idx, beat: body.beat ?? null, duration_s: 8, status: "draft",
     }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, id: (data as { id: number }).id });
@@ -53,12 +53,12 @@ export async function POST(req: Request) {
 
   if (body.azione === "duplica") {
     if (!body.scena_id) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
-    const src = await supabase.from("studio_scenes").select("*").eq("id", body.scena_id).eq("brand", BRAND).maybeSingle();
+    const src = await supabase.from("studio_scenes").select("*").eq("id", body.scena_id).eq("brand", (await brandAttivo())).maybeSingle();
     const s = src.data as Record<string, unknown> | null;
     if (!s) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
     const max = await supabase.from("studio_scenes").select("idx").eq("project_id", Number(s.project_id)).order("idx", { ascending: false }).limit(1).maybeSingle();
     const { data, error } = await supabase.from("studio_scenes").insert({
-      brand: BRAND, project_id: s.project_id, idx: ((max.data as { idx: number } | null)?.idx ?? 0) + 1,
+      brand: (await brandAttivo()), project_id: s.project_id, idx: ((max.data as { idx: number } | null)?.idx ?? 0) + 1,
       beat: s.beat, speech: s.speech, prompt: s.prompt, duration_s: s.duration_s,
       start_image_url: s.start_image_url, status: "draft",
     }).select("id").single();
@@ -68,16 +68,16 @@ export async function POST(req: Request) {
 
   if (body.azione === "elimina") {
     if (!body.scena_id) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
-    const src = await supabase.from("studio_scenes").select("project_id").eq("id", body.scena_id).eq("brand", BRAND).maybeSingle();
+    const src = await supabase.from("studio_scenes").select("project_id").eq("id", body.scena_id).eq("brand", (await brandAttivo())).maybeSingle();
     const pid = (src.data as { project_id: number } | null)?.project_id ?? null;
-    const { error } = await supabase.from("studio_scenes").delete().eq("id", body.scena_id).eq("brand", BRAND);
+    const { error } = await supabase.from("studio_scenes").delete().eq("id", body.scena_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
     // I numeri non devono restare bucati: finiscono nei nomi dei file che
     // scarichi per il montaggio, e una scaletta 1,2,4,5 si monta male.
     if (pid) {
       const { data } = await supabase.from("studio_scenes").select("id, idx")
-        .eq("project_id", pid).eq("brand", BRAND).order("idx");
+        .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
       const righe = (data as { id: number; idx: number }[]) ?? [];
       for (let i = 0; i < righe.length; i++) {
         if (righe[i].idx !== i + 1) await supabase.from("studio_scenes").update({ idx: i + 1 }).eq("id", righe[i].id);

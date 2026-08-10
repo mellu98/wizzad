@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { listaVoci } from "@/lib/studio/elevenlabs";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Catalogo voci ElevenLabs + salvataggio della voce di un progetto.
 export async function GET() {
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
   const { error } = await supabase.from("studio_projects")
     .update({ voice_id: body.voice_id?.trim() || null, updated_at: new Date().toISOString() })
-    .eq("id", pid).eq("brand", BRAND);
+    .eq("id", pid).eq("brand", (await brandAttivo()));
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   return NextResponse.json({ ok: true });
 }

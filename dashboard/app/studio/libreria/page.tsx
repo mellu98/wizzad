@@ -1,8 +1,8 @@
 import StudioLibreria from "@/components/StudioLibreria";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Tutte le generazioni dello Studio in un posto solo, attraverso i progetti.
 // La pagina non calcola niente: legge studio_assets e i job ancora in corsa,
@@ -12,12 +12,12 @@ export default async function StudioLibreriaPage() {
   const [assetRes, progRes, avRes, jobRes] = await Promise.all([
     supabase.from("studio_assets")
       .select("id, project_id, scene_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at")
-      .eq("brand", BRAND).order("id", { ascending: false }).limit(400),
-    supabase.from("studio_projects").select("id, name").eq("brand", BRAND),
-    supabase.from("studio_avatars").select("id, name").eq("brand", BRAND),
+      .eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(400),
+    supabase.from("studio_projects").select("id, name").eq("brand", (await brandAttivo())),
+    supabase.from("studio_avatars").select("id, name").eq("brand", (await brandAttivo())),
     supabase.from("studio_jobs")
       .select("id, kind, project_id, cost_estimate, created_at")
-      .eq("brand", BRAND).in("status", ["queued", "running"]).order("id", { ascending: false }),
+      .eq("brand", (await brandAttivo())).in("status", ["queued", "running"]).order("id", { ascending: false }),
   ]);
 
   type Riga = { id: number; name: string };

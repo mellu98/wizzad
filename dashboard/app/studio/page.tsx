@@ -5,9 +5,9 @@ import { stileById } from "@/lib/studio/styles";
 import { getServerSupabase } from "@/lib/supabase";
 import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
@@ -22,13 +22,13 @@ type Job = { id: number; kind: string; status: string; error: string | null; cos
 export default async function StudioPage() {
   const supabase = getServerSupabase();
   const [budRes, progRes, avRes, jobRes, keyRes, prov, angRes, diag] = await Promise.all([
-    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_projects").select("id, name, angle, status, created_at, style").eq("brand", BRAND).order("id", { ascending: false }).limit(24),
-    supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
-    supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
-    supabase.from("mcp_keys").select("id, revoked").eq("brand", BRAND),
+    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
+    supabase.from("studio_projects").select("id, name, angle, status, created_at, style").eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(24),
+    supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", (await brandAttivo())).order("id"),
+    supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(10),
+    supabase.from("mcp_keys").select("id, revoked").eq("brand", (await brandAttivo())),
     statoProvider(),
-    supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").maybeSingle(),
+    supabase.from("bibbia_sections").select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").maybeSingle(),
     diagnosiStudio(),
   ]);
 

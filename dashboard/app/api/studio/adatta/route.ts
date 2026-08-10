@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { stileById } from "@/lib/studio/styles";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
-const BRAND = "onyx";
 
 // L'adattatore: dal transcript dell'ad di riferimento (di solito inglese)
 // allo storyboard italiano di ONYX.
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
   const pr = await supabase.from("studio_projects")
     .select("id, name, angle, brief, style, reference_transcript")
-    .eq("id", pid).eq("brand", BRAND).maybeSingle();
+    .eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
   const prog = pr.data as { id: number; name: string; angle: string | null; brief: string | null; style: string | null; reference_transcript: string | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
   const transcript = (prog.reference_transcript ?? "").trim();
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
 
     const up = await supabase.from("studio_projects")
       .update({ reference_translation: traduzione, updated_at: new Date().toISOString() })
-      .eq("id", pid).eq("brand", BRAND);
+      .eq("id", pid).eq("brand", (await brandAttivo()));
     if (up.error) return NextResponse.json({ ok: false, error: up.error.message }, { status: 500 });
 
     const tokensT = (jsonT.usage?.input_tokens ?? 0) + (jsonT.usage?.output_tokens ?? 0);
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
 
   // Il contesto brand: le sezioni compilate di posizionamento/prodotto/avatar,
   // tagliate — servono i fatti, non un romanzo nel prompt.
-  const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", BRAND);
+  const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
   const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
     .filter((s) => /^0[012]-/.test(s.path) && (s.content ?? "").trim())
     .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 900)}`)
@@ -129,7 +129,7 @@ export async function POST(req: Request) {
         messages: [{
           role: "user",
           content:
-            (contesto ? `CONTESTO BRAND (dalla Bibbia):\n${contesto}\n\n` : "") +
+            (contesto ? `CONTESTO (await brandAttivo()) (dalla Bibbia):\n${contesto}\n\n` : "") +
             `TRANSCRIPT DELL'AD DI RIFERIMENTO:\n${transcript.slice(0, 8000)}\n\n` +
             "Adatta questo script per ONYX nello storyboard.",
         }],
@@ -149,9 +149,10 @@ export async function POST(req: Request) {
 
   // Sostituisce lo storyboard (la UI chiede conferma prima). Le clip già
   // generate non si perdono: restano nella libreria del progetto.
-  await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
+  const brandCorrente = await brandAttivo();
+  await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrente);
   const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => ({
-    brand: BRAND, project_id: pid, idx: i + 1,
+    brand: brandCorrente, project_id: pid, idx: i + 1,
     beat: s.beat ?? null,
     speech: (s.speech ?? "").trim(),
     prompt: (s.regia ?? "").trim(),

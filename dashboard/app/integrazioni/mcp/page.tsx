@@ -5,9 +5,9 @@ import CopyBlock from "@/components/CopyBlock";
 import McpConnect from "@/components/McpConnect";
 import { getServerSupabase } from "@/lib/supabase";
 import { getSettings } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Tutte le strade per far entrare il tuo Claude nel lavoro creativo.
 //
@@ -24,7 +24,7 @@ export default async function McpPage() {
 
   const supabase = getServerSupabase();
   const [keyRes, settings] = await Promise.all([
-    supabase.from("mcp_keys").select("id, name, scopes, revoked, uses, last_used_at").eq("brand", BRAND).order("id", { ascending: false }),
+    supabase.from("mcp_keys").select("id, name, scopes, revoked, uses, last_used_at").eq("brand", (await brandAttivo())).order("id", { ascending: false }),
     getSettings().catch(() => ({} as Record<string, { secrets?: Record<string, string> }>)),
   ]);
   const chiavi = (keyRes.data as { id: number; name: string; scopes: string[]; last_used_at: string | null; uses: number; revoked: boolean }[]) ?? [];

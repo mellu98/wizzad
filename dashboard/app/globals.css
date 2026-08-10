@@ -8393,6 +8393,12 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .rf-ab-mini:hover { border-color: var(--border-strong); }
 .rf-ab-mini.on { border-color: var(--accent); }
 
+/* Switcher brand: righe cliccabili col piano */
+.tb-pop-btn { width: 100%; border: none; background: none; cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.tb-pop-btn:hover:not(:disabled) { background: var(--surface-hover); }
+.tb-pop-btn:disabled { opacity: .6; cursor: default; }
+.tb-pop-piano { margin-left: auto; font-size: 10px; color: var(--ink-muted); letter-spacing: .05em; text-transform: uppercase; }
+
 /* Il presentatore: figura autorità su fondo bianco */
 .pres {
   margin-bottom: 16px; padding: 14px 16px; border: 1px solid var(--border);

@@ -146,10 +146,47 @@ const NAV: { group: string; items: NavItem[] }[] = [
   },
 ];
 
+// La nav del piano «solo ads AI»: si produce e si configura l'AI, punto.
+// Niente tracking, niente P&L, niente COD — non è che "non servono ancora":
+// non fanno parte del piano, e mostrarle vuote confonderebbe.
+function navPerPiano(piano: string): typeof NAV {
+  if (piano !== "ads_ai") return NAV;
+  const INTEGRAZIONI_AI = new Set([
+    "/integrazioni/claude", "/integrazioni/kie", "/integrazioni/elevenlabs",
+    "/integrazioni/higgsfield", "/studio/motori", "/integrazioni/mcp",
+  ]);
+  const TOOLS_AI = new Set(["/tools/creativita", "/tools/copy", "/tools/mercato"]);
+  const produrre = NAV.find((g) => g.group === "PRODURRE");
+  const sistema = NAV.find((g) => g.group === "SISTEMA");
+  return [
+    {
+      group: "",
+      items: (produrre?.items ?? []).map((it) =>
+        it.label === "Tools" ? { ...it, children: (it.children ?? []).filter((c) => TOOLS_AI.has(c.href)) } : it),
+    },
+    {
+      group: "SISTEMA",
+      items: (sistema?.items ?? [])
+        .filter((it) => it.label === "Integrazioni")
+        .map((it) => ({ ...it, children: (it.children ?? []).filter((c) => INTEGRAZIONI_AI.has(c.href)) })),
+    },
+  ];
+}
+
 export default function Sidebar({ active }: { active?: string }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [piano, setPiano] = useState("pro");
+
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/brand").then((r) => r.json())
+      .then((j) => { if (vivo && j.ok) setPiano(j.piano); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const nav = navPerPiano(piano);
 
   useEffect(() => {
     setCollapsed(localStorage.getItem("jarvis.sidebar") === "collapsed");
@@ -186,7 +223,7 @@ export default function Sidebar({ active }: { active?: string }) {
       </div>
 
       <nav className="os-nav" aria-label="Navigazione principale">
-        {NAV.map((section, i) => (
+        {nav.map((section, i) => (
           <div className="os-nav-section" key={section.group || `top-${i}`}>
             {section.group && <div className="nav-group">{section.group}</div>}
 

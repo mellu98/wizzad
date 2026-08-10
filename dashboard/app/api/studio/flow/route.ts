@@ -4,10 +4,10 @@ import { resolveCreds } from "@/lib/integrations";
 import { stileById } from "@/lib/studio/styles";
 import { flowById, sezioneById, sezioneDiScena, sezioniDelFlow } from "@/lib/studio/flows";
 import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
-const BRAND = "onyx";
 
 // La lavagna dell'ad: applica un flow vincente, aggiunge o toglie sezioni, e
 // fa scrivere all'AI il pezzo che manca.
@@ -23,7 +23,7 @@ type VarianteAI = { speech?: string; regia?: string };
 async function angoliDallaBibbia(): Promise<string[]> {
   const supabase = getServerSupabase();
   const { data } = await supabase.from("bibbia_sections")
-    .select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").maybeSingle();
+    .select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").maybeSingle();
   const testo = ((data as { content: string | null } | null)?.content ?? "").trim();
   if (!testo) return [];
   // Gli angoli stanno come elenco: righe che iniziano con -, *, • o un numero.
@@ -59,20 +59,21 @@ export async function POST(req: Request) {
     const sezioni = sezioniDelFlow(flow.id);
 
     if (body.sostituisci !== false) {
-      await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
+      await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", (await brandAttivo()));
     }
     const base = body.sostituisci === false
       ? ((await supabase.from("studio_scenes").select("idx").eq("project_id", pid).order("idx", { ascending: false }).limit(1).maybeSingle()).data as { idx: number } | null)?.idx ?? 0
       : 0;
 
+    const brandCorrente = await brandAttivo();
     const ins = await supabase.from("studio_scenes").insert(sezioni.map((s, i) => ({
-      brand: BRAND, project_id: pid, idx: base + i + 1,
+      brand: brandCorrente, project_id: pid, idx: base + i + 1,
       section: s.id, beat: s.label, duration_s: s.durata, status: "draft",
     })));
     if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
-    await supabase.from("studio_projects").update({ flow: flow.id, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", BRAND);
+    await supabase.from("studio_projects").update({ flow: flow.id, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", (await brandAttivo()));
 
-    const back = await supabase.from("studio_scenes").select("id").eq("project_id", pid).eq("brand", BRAND);
+    const back = await supabase.from("studio_scenes").select("id").eq("project_id", pid).eq("brand", (await brandAttivo()));
     return NextResponse.json({ ok: true, n: sezioni.length, totale: ((back.data as unknown[]) ?? []).length, flow: flow.nome });
   }
 
@@ -85,12 +86,12 @@ export async function POST(req: Request) {
     const dopo = Number(body.dopo) || 0;
     // Fa spazio: tutto ciò che viene dopo scala di uno.
     const { data } = await supabase.from("studio_scenes").select("id, idx")
-      .eq("project_id", pid).eq("brand", BRAND).gt("idx", dopo).order("idx", { ascending: false });
+      .eq("project_id", pid).eq("brand", (await brandAttivo())).gt("idx", dopo).order("idx", { ascending: false });
     for (const r of ((data as { id: number; idx: number }[]) ?? [])) {
       await supabase.from("studio_scenes").update({ idx: r.idx + 1 }).eq("id", r.id);
     }
     const ins = await supabase.from("studio_scenes").insert({
-      brand: BRAND, project_id: pid, idx: dopo + 1,
+      brand: (await brandAttivo()), project_id: pid, idx: dopo + 1,
       section: sez.id, beat: sez.label, duration_s: sez.durata, status: "draft",
     }).select("id").single();
     if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
@@ -102,13 +103,13 @@ export async function POST(req: Request) {
     const sid = Number(body.scena_id);
     const i = Number(body.indice);
     if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
-    const sel = await supabase.from("studio_scenes").select("variants").eq("id", sid).eq("brand", BRAND).maybeSingle();
+    const sel = await supabase.from("studio_scenes").select("variants").eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
     const varianti = ((sel.data as { variants: VarianteAI[] } | null)?.variants) ?? [];
     const v = varianti[i];
     if (!v) return NextResponse.json({ ok: false, error: "Variante inesistente" }, { status: 404 });
     const { error } = await supabase.from("studio_scenes")
       .update({ speech: v.speech ?? null, prompt: v.regia ?? null, updated_at: new Date().toISOString() })
-      .eq("id", sid).eq("brand", BRAND);
+      .eq("id", sid).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
@@ -120,7 +121,7 @@ export async function POST(req: Request) {
 
     const pr = await supabase.from("studio_projects")
       .select("id, name, angle, brief, style, flow, reference_transcript")
-      .eq("id", pid).eq("brand", BRAND).maybeSingle();
+      .eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
     const prog = pr.data as {
       id: number; name: string; angle: string | null; brief: string | null;
       style: string | null; flow: string | null; reference_transcript: string | null;
@@ -146,7 +147,7 @@ export async function POST(req: Request) {
 
     // Le scene da scrivere: una sola, oppure tutte quelle senza speech.
     const sq = supabase.from("studio_scenes").select("id, idx, section, beat, speech, prompt, duration_s")
-      .eq("project_id", pid).eq("brand", BRAND).order("idx");
+      .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
     const { data: tutte } = await sq;
     const scene = ((tutte as { id: number; idx: number; section: string | null; beat: string | null; speech: string | null; prompt: string | null; duration_s: number }[]) ?? []);
     const daScrivere = body.scena_id
@@ -160,7 +161,7 @@ export async function POST(req: Request) {
     const stile = stileById(prog.style);
     const flow = flowById(prog.flow);
 
-    const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", BRAND);
+    const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
     const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
       .filter((s) => /^0[0125]-/.test(s.path) && (s.content ?? "").trim())
       .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 800)}`)
@@ -245,7 +246,7 @@ export async function POST(req: Request) {
           messages: [{
             role: "user",
             content: [
-              contesto ? `CONTESTO BRAND (dalla Bibbia):\n${contesto}` : "",
+              contesto ? `CONTESTO (await brandAttivo()) (dalla Bibbia):\n${contesto}` : "",
               `L'AD INTERA, per non ripetersi e per attaccarsi a ciò che c'è già:\n${contesto_scene}`,
               prog.reference_transcript?.trim() ? `AD DI RIFERIMENTO (ispirazione, non da tradurre):\n${prog.reference_transcript.trim().slice(0, 3000)}` : "",
               `SEZIONI DA SCRIVERE (${nVarianti} variant${nVarianti === 1 ? "e" : "i"} ciascuna):\n${briefing}`,
@@ -277,7 +278,7 @@ export async function POST(req: Request) {
         prompt: (prima.regia ?? "").trim(),
         variants: varianti,
         updated_at: new Date().toISOString(),
-      }).eq("id", scena.id).eq("brand", BRAND);
+      }).eq("id", scena.id).eq("brand", (await brandAttivo()));
 
       // La durata segue il copy: e' l'unico modo perche' il budget di parole
       // sia rispettato invece che solo segnalato.

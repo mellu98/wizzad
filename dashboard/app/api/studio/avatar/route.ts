@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { stileById } from "@/lib/studio/styles";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const BRAND = "onyx";
 
 // La directory degli avatar: i personaggi ricorrenti delle ads. Un avatar
 // senza immagini di riferimento è solo un nome — il ritratto si genera qui
@@ -16,10 +16,10 @@ export async function GET() {
   await aggiornaJobInCorso(10);
   const supabase = getServerSupabase();
   const [avRes, jobRes, clipRes] = await Promise.all([
-    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, status").eq("brand", BRAND).order("id"),
-    supabase.from("studio_jobs").select("id, avatar_id, status").eq("brand", BRAND).not("avatar_id", "is", null).in("status", ["queued", "running"]),
+    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, status").eq("brand", (await brandAttivo())).order("id"),
+    supabase.from("studio_jobs").select("id, avatar_id, status").eq("brand", (await brandAttivo())).not("avatar_id", "is", null).in("status", ["queued", "running"]),
     supabase.from("studio_assets").select("id, avatar_id, kind, url, prompt, style, created_at")
-      .eq("brand", BRAND).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
+      .eq("brand", (await brandAttivo())).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
   ]);
   return NextResponse.json({
     ok: true,
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     const nome = (body.nome ?? "").trim();
     if (!nome) return NextResponse.json({ ok: false, error: "Nome mancante" }, { status: 400 });
     const { data, error } = await supabase.from("studio_avatars").upsert({
-      brand: BRAND, name: nome.slice(0, 80),
+      brand: (await brandAttivo()), name: nome.slice(0, 80),
       description: body.descrizione?.trim() || null,
       voice_id: body.voce?.trim() || null,
       updated_at: new Date().toISOString(),
@@ -57,19 +57,19 @@ export async function POST(req: Request) {
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.descrizione !== undefined) patch.description = body.descrizione || null;
     if (body.voce !== undefined) patch.voice_id = body.voce || null;
-    const { error } = await supabase.from("studio_avatars").update(patch).eq("id", body.id).eq("brand", BRAND);
+    const { error } = await supabase.from("studio_avatars").update(patch).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
 
   if (body.azione === "elimina") {
-    const { error } = await supabase.from("studio_avatars").delete().eq("id", body.id).eq("brand", BRAND);
+    const { error } = await supabase.from("studio_avatars").delete().eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
 
   if (body.azione === "rimuovi_riferimento") {
-    const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+    const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     if (!av.data) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     const refs = (((av.data as { reference_urls: string[] }).reference_urls) ?? []).filter((u) => u !== body.url);
     const { error } = await supabase.from("studio_avatars").update({ reference_urls: refs }).eq("id", body.id);
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   }
 
   if (body.azione === "genera_ritratto") {
-    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     const a = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
     if (!a) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     if (!a.description?.trim() && !body.prompt?.trim()) {
@@ -101,7 +101,7 @@ export async function POST(req: Request) {
   // ritratto non diventa un riferimento bloccato: finisce nella libreria
   // dell'avatar, pronta da animare.
   if (body.azione === "genera_scena") {
-    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     const a = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
     if (!a) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     const refs = a.reference_urls ?? [];

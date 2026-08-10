@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { stileById } from "./styles";
+import { brandAttivo } from "@/lib/brand";
 
 // Quale modello, di quale app, per questo lavoro.
 //
@@ -9,7 +10,6 @@ import { stileById } from "./styles";
 // del connettore KIE. Nessun anello silenzioso: se un modello chiesto non
 // esiste, si fallisce dicendolo, invece di generare con qualcos'altro.
 
-const BRAND = "onyx";
 
 export type Modello = {
   id: number;
@@ -33,7 +33,7 @@ export type Modello = {
 
 export async function listaModelli(kind?: "image" | "video"): Promise<Modello[]> {
   const supabase = getServerSupabase();
-  let q = supabase.from("ai_models").select("*").eq("brand", BRAND).order("kind").order("sort");
+  let q = supabase.from("ai_models").select("*").eq("brand", (await brandAttivo())).order("kind").order("sort");
   if (kind) q = q.eq("kind", kind);
   const { data } = await q;
   return ((data as Modello[]) ?? []).map((m) => ({ ...m, stima: Number(m.stima) }));
@@ -41,7 +41,7 @@ export async function listaModelli(kind?: "image" | "video"): Promise<Modello[]>
 
 export async function modelloPerId(id: number): Promise<Modello | null> {
   const supabase = getServerSupabase();
-  const { data } = await supabase.from("ai_models").select("*").eq("id", id).eq("brand", BRAND).maybeSingle();
+  const { data } = await supabase.from("ai_models").select("*").eq("id", id).eq("brand", (await brandAttivo())).maybeSingle();
   if (!data) return null;
   const m = data as Modello;
   return { ...m, stima: Number(m.stima) };
@@ -63,8 +63,8 @@ export async function risolviModello(opts: {
     const chiave = String(opts.richiesto).trim();
     const numerico = Number(chiave);
     const { data } = Number.isFinite(numerico) && String(numerico) === chiave
-      ? await supabase.from("ai_models").select("*").eq("id", numerico).eq("brand", BRAND).maybeSingle()
-      : await supabase.from("ai_models").select("*").eq("model_id", chiave).eq("kind", opts.kind).eq("brand", BRAND).maybeSingle();
+      ? await supabase.from("ai_models").select("*").eq("id", numerico).eq("brand", (await brandAttivo())).maybeSingle()
+      : await supabase.from("ai_models").select("*").eq("model_id", chiave).eq("kind", opts.kind).eq("brand", (await brandAttivo())).maybeSingle();
     const m = data as Modello | null;
     if (!m) {
       const disponibili = (await listaModelli(opts.kind)).filter((x) => x.enabled).map((x) => x.model_id).join(", ");
@@ -78,7 +78,7 @@ export async function risolviModello(opts: {
   // Scelta del progetto — e, in mancanza, quella dello STILE del progetto.
   if (opts.progettoId) {
     const { data } = await supabase.from("studio_projects")
-      .select("image_model_id, video_model_id, style").eq("id", opts.progettoId).eq("brand", BRAND).maybeSingle();
+      .select("image_model_id, video_model_id, style").eq("id", opts.progettoId).eq("brand", (await brandAttivo())).maybeSingle();
     const p = data as { image_model_id: number | null; video_model_id: number | null; style: string | null } | null;
     const scelto = opts.kind === "image" ? p?.image_model_id : p?.video_model_id;
     if (scelto) {
@@ -94,14 +94,14 @@ export async function risolviModello(opts: {
     const hint = stileById(p?.style)?.motori?.[opts.kind];
     if (hint) {
       const { data: mh } = await supabase.from("ai_models").select("*")
-        .eq("brand", BRAND).eq("kind", opts.kind).eq("model_id", hint).eq("enabled", true).maybeSingle();
+        .eq("brand", (await brandAttivo())).eq("kind", opts.kind).eq("model_id", hint).eq("enabled", true).maybeSingle();
       if (mh) return { ok: true, modello: { ...(mh as Modello), stima: Number((mh as Modello).stima) } };
     }
   }
 
   // Predefinito del catalogo.
   const { data: def } = await supabase.from("ai_models").select("*")
-    .eq("brand", BRAND).eq("kind", opts.kind).eq("is_default", true).eq("enabled", true).maybeSingle();
+    .eq("brand", (await brandAttivo())).eq("kind", opts.kind).eq("is_default", true).eq("enabled", true).maybeSingle();
   if (def) return { ok: true, modello: { ...(def as Modello), stima: Number((def as Modello).stima) } };
 
   // Primo abilitato, come rete di sicurezza.

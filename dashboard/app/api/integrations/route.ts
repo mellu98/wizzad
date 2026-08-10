@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds, CONNECTORS, SHOPIFY_SCOPES } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
-const BRAND = "onyx";
 
 export const dynamic = "force-dynamic";
 
@@ -66,7 +66,7 @@ export async function POST(req: Request) {
         last_check_ok: result.ok,
         last_check_detail: result.detail,
       })
-      .eq("brand", BRAND)
+      .eq("brand", (await brandAttivo()))
       .eq("connector", connector);
     return NextResponse.json(result);
   }
@@ -93,7 +93,7 @@ async function salvaConnettore(
   const { data: existing } = await supabase
     .from("integration_settings")
     .select("secrets, config")
-    .eq("brand", BRAND)
+    .eq("brand", (await brandAttivo()))
     .eq("connector", connector)
     .maybeSingle();
 
@@ -105,12 +105,12 @@ async function salvaConnettore(
 
   const { error } = await supabase
     .from("integration_settings")
-    .upsert({ brand: BRAND, connector, secrets, config, updated_at: new Date().toISOString() }, { onConflict: "brand,connector" });
+    .upsert({ brand: (await brandAttivo()), connector, secrets, config, updated_at: new Date().toISOString() }, { onConflict: "brand,connector" });
   if (error) return { ok: false, error: error.message };
 
   const check = await supabase
     .from("integration_settings")
-    .select("connector").eq("brand", BRAND).eq("connector", connector).maybeSingle();
+    .select("connector").eq("brand", (await brandAttivo())).eq("connector", connector).maybeSingle();
   if (!check.data) return { ok: false, error: "scrittura non confermata dalla rilettura" };
   return { ok: true };
 }

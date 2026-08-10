@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { paroleDaCaratteri, type Allineamento, type ParolaTempo } from "./voce-unica";
+import { brandAttivo } from "@/lib/brand";
 
 // La voce dello Studio: ElevenLabs.
 //
@@ -15,7 +16,6 @@ import { paroleDaCaratteri, type Allineamento, type ParolaTempo } from "./voce-u
 //  - trascrizione (Scribe): servirà a CopyLab per leggere le ads di riferimento.
 
 const BASE = "https://api.elevenlabs.io";
-const BRAND = "onyx";
 
 export async function elevenConfig() {
   const { secrets, config } = await resolveCreds("elevenlabs");
@@ -129,7 +129,7 @@ export async function sintetizzaVoce(opts: {
       }).eq("id", opts.sceneId);
       const sc = await supabase.from("studio_scenes").select("project_id").eq("id", opts.sceneId).maybeSingle();
       await supabase.from("studio_assets").insert({
-        brand: BRAND,
+        brand: (await brandAttivo()),
         project_id: (sc.data as { project_id: number } | null)?.project_id ?? null,
         scene_id: opts.sceneId,
         kind: "audio", url: data.publicUrl, source: "generated",

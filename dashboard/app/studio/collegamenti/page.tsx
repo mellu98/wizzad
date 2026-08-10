@@ -3,9 +3,9 @@ import { headers } from "next/headers";
 import CopyBlock from "@/components/CopyBlock";
 import McpKeys from "@/components/McpKeys";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Key = { id: number; name: string; scopes: string[]; last_used_at: string | null; uses: number; revoked: boolean };
 
@@ -18,7 +18,7 @@ export default async function StudioCollegamentiPage() {
   const supabase = getServerSupabase();
   const keyRes = await supabase.from("mcp_keys")
     .select("id, name, scopes, last_used_at, uses, revoked")
-    .eq("brand", BRAND).order("id", { ascending: false });
+    .eq("brand", (await brandAttivo())).order("id", { ascending: false });
   const chiavi = (keyRes.data as Key[]) ?? [];
 
   const config = `{

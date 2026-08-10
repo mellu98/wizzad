@@ -1,8 +1,8 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { SHOT_IDENTITA } from "./prodotto";
+import { brandAttivo } from "@/lib/brand";
 
-const BRAND = "onyx";
 
 /**
  * Le foto del prodotto da allegare a una generazione: una per shot
@@ -15,7 +15,7 @@ const BRAND = "onyx";
 export async function fotoProdotto(max = 2): Promise<string[]> {
   const supabase = getServerSupabase();
   const { data } = await supabase.from("product_shots")
-    .select("shot_id, url").eq("brand", BRAND)
+    .select("shot_id, url").eq("brand", (await brandAttivo()))
     .in("shot_id", [...SHOT_IDENTITA])
     .order("id", { ascending: false });
   const righe = (data as { shot_id: string; url: string }[] | null) ?? [];

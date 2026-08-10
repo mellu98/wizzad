@@ -7,9 +7,9 @@ import { elevenConfig } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
 import { listaModelli, risolviModello } from "@/lib/studio/models";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Progetto = {
   id: number; name: string; angle: string | null; brief: string | null;
@@ -27,17 +27,17 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
 
   const supabase = getServerSupabase();
   const [pRes, sRes, aRes, bRes, avRes, cfg, eleven, mRes, angRes] = await Promise.all([
-    supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
+    supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle(),
+    supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
     supabase.from("studio_assets")
       .select("id, kind, url, prompt, created_at, scene_id, meta, idx, style, op, parent_id, chosen_id")
       .eq("project_id", pid).order("id", { ascending: false }).limit(200),
-    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
+    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
+    supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", (await brandAttivo())).order("id"),
     kieConfig(),
     elevenConfig(),
     listaModelli(),
-    supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").maybeSingle(),
+    supabase.from("bibbia_sections").select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").maybeSingle(),
   ]);
   const modelli = mRes;
 
@@ -72,7 +72,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     risolviModello({ kind: "image", progettoId: pid }),
     risolviModello({ kind: "video", progettoId: pid }),
     fotoProdotto(3),
-    supabase.from("v_studio_project_spend").select("*").eq("project_id", pid).eq("brand", BRAND).maybeSingle(),
+    supabase.from("v_studio_project_spend").select("*").eq("project_id", pid).eq("brand", (await brandAttivo())).maybeSingle(),
   ]);
   type Spesa = { immagini: number; clip: number; falliti: number; speso: number; prenotato: number; speso_immagini: number; speso_clip: number; prima_generazione: string | null; ultima_generazione: string | null };
   const spesa = (spesaRes.data as Spesa | null) ?? null;

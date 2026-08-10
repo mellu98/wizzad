@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig, higgsfieldConfig } from "./providers";
 import { elevenConfig } from "./elevenlabs";
 import { listaModelli } from "./models";
+import { brandAttivo } from "@/lib/brand";
 
 // Perché lo Studio non genera.
 //
@@ -14,7 +15,6 @@ import { listaModelli } from "./models";
 // Regola: niente diagnosi inventate. Ogni voce nasce da un fatto verificabile,
 // e l'errore riportato è quello vero del provider.
 
-const BRAND = "onyx";
 
 export type Blocco = {
   /** `ferma` = non si genera finché non lo sistemi; `limita` = si genera ma peggio */
@@ -39,7 +39,7 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
     listaModelli(),
     supabase.from("studio_jobs")
       .select("id, provider, error, created_at")
-      .eq("brand", BRAND).eq("status", "error")
+      .eq("brand", (await brandAttivo())).eq("status", "error")
       .order("id", { ascending: false }).limit(20),
   ]);
 

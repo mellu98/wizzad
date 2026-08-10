@@ -2,9 +2,9 @@ import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
 import { higgsfieldConfig } from "@/lib/studio/providers";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Job = { id: number; kind: string; status: string; model: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
 
@@ -13,8 +13,8 @@ export default async function HiggsfieldPage() {
   const [cfg, jobsRes, modRes] = await Promise.all([
     higgsfieldConfig(),
     supabase.from("studio_jobs").select("id, kind, status, model, cost_actual, cost_estimate, created_at")
-      .eq("brand", BRAND).eq("provider", "higgsfield").order("id", { ascending: false }).limit(50),
-    supabase.from("ai_models").select("label, model_id, kind, enabled").eq("brand", BRAND).eq("provider", "higgsfield"),
+      .eq("brand", (await brandAttivo())).eq("provider", "higgsfield").order("id", { ascending: false }).limit(50),
+    supabase.from("ai_models").select("label, model_id, kind, enabled").eq("brand", (await brandAttivo())).eq("provider", "higgsfield"),
   ]);
 
   const jobs = (jobsRes.data as Job[]) ?? [];

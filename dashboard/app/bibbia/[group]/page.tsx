@@ -4,10 +4,10 @@ import Sidebar from "@/components/Sidebar";
 import BibbiaEditor from "@/components/BibbiaEditor";
 import ProdottoShots from "@/components/ProdottoShots";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const BRAND = "onyx";
 
 const LABELS: Record<string, string> = {
   "00-brand-core": "Brand Core",
@@ -34,12 +34,13 @@ export default async function BibbiaGroupPage({ params }: { params: Promise<{ gr
   if (!label) notFound();
 
   const supabase = getServerSupabase();
+  const brandCorrente = await brandAttivo();
   let sections: Section[] = [];
   let error: string | null = null;
   const res = await supabase
     .from("bibbia_sections")
     .select("path, title, hint, locked, content, updated_at")
-    .eq("brand", BRAND)
+    .eq("brand", brandCorrente)
     .eq("section_group", group)
     .order("path");
   if (res.error) error = res.error.message;
@@ -50,7 +51,7 @@ export default async function BibbiaGroupPage({ params }: { params: Promise<{ gr
   let fotoProdotto: FotoProdotto[] = [];
   if (group === "01-product") {
     const fRes = await supabase.from("product_shots")
-      .select("id, shot_id, url, note").eq("brand", BRAND).order("id", { ascending: false });
+      .select("id, shot_id, url, note").eq("brand", (await brandAttivo())).order("id", { ascending: false });
     fotoProdotto = (fRes.data as FotoProdotto[]) ?? [];
   }
 
@@ -84,7 +85,7 @@ export default async function BibbiaGroupPage({ params }: { params: Promise<{ gr
               </div>
             )}
             {sections.map((s) => (
-              <BibbiaEditor key={s.path} brand={BRAND} section={s} />
+              <BibbiaEditor key={s.path} brand={brandCorrente} section={s} />
             ))}
           </section>
         )}

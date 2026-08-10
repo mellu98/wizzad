@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { consolida, prenota, rilascia } from "./budget";
 import { generaImmagine, generaVideo, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
+import { brandAttivo } from "@/lib/brand";
 
 // La coda. Ogni generazione è un job: si prenota il budget, si crea il task
 // dal provider, e l'attesa avviene fuori dalla richiesta HTTP.
@@ -10,7 +11,6 @@ import { risolviModello } from "./models";
 // Nessuna generazione parte senza prenotazione andata a buon fine, e nessun
 // fallimento consuma il tetto.
 
-const BRAND = "onyx";
 
 export type JobRow = {
   id: number;
@@ -64,7 +64,7 @@ async function avvia(
   }
 
   const { data, error } = await supabase.from("studio_jobs").insert({
-    brand: BRAND,
+    brand: (await brandAttivo()),
     project_id: ctx.projectId ?? null,
     scene_id: ctx.sceneId ?? null,
     avatar_id: ctx.avatarId ?? null,
@@ -160,7 +160,7 @@ async function chiudiJobScaduti(): Promise<number> {
   const limite = new Date(Date.now() - SCADENZA_MIN * 60_000).toISOString();
   const { data } = await supabase.from("studio_jobs")
     .select("id, scene_id, spend_id")
-    .eq("brand", BRAND).in("status", ["queued", "running"])
+    .eq("brand", (await brandAttivo())).in("status", ["queued", "running"])
     .lt("created_at", limite).limit(50);
 
   const scaduti = (data as { id: number; scene_id: number | null; spend_id: number | null }[] | null) ?? [];
@@ -187,7 +187,7 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
   const scaduti = await chiudiJobScaduti();
   const { data } = await supabase.from("studio_jobs")
     .select("id, external_id, kind, scene_id, project_id, avatar_id, spend_id, input, status, provider")
-    .eq("brand", BRAND).in("status", ["queued", "running"])
+    .eq("brand", (await brandAttivo())).in("status", ["queued", "running"])
     .not("external_id", "is", null)
     .order("created_at", { ascending: true }).limit(limite);
 
@@ -254,7 +254,7 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
     // bene non si può rifare.
     if (urls[0]) {
       await supabase.from("studio_assets").insert({
-        brand: BRAND, project_id: job.project_id, scene_id: job.scene_id,
+        brand: (await brandAttivo()), project_id: job.project_id, scene_id: job.scene_id,
         avatar_id: job.avatar_id, style: (input.style as string) ?? null,
         parent_id: (input.parent_id as number) ?? null, op: (input.op as string) ?? null,
         kind: job.kind === "video" ? "video" : "image",

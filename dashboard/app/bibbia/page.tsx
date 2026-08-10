@@ -1,10 +1,10 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const BRAND = "onyx";
 
 const GROUPS: { slug: string; label: string; ic: string; desc: string }[] = [
   { slug: "00-brand-core",    label: "Brand Core",    ic: "◈", desc: "Identità, posizionamento, tono" },
@@ -25,7 +25,7 @@ export default async function BibbiaPage() {
   const res = await supabase
     .from("bibbia_sections")
     .select("section_group, content, locked")
-    .eq("brand", BRAND);
+    .eq("brand", (await brandAttivo()));
   if (res.error) error = res.error.message;
   else rows = (res.data as Row[]) ?? [];
 
@@ -42,7 +42,7 @@ export default async function BibbiaPage() {
         <div className="topbar">
           <div className="breadcrumb">
             <span>⌂</span><span>Hermes</span><span>/</span>
-            <span className="cur">Bibbia · {BRAND.toUpperCase()}</span>
+            <span className="cur">Bibbia · {(await brandAttivo()).toUpperCase()}</span>
           </div>
         </div>
 

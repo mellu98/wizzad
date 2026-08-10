@@ -1,8 +1,8 @@
 import { getServerSupabase } from "./supabase";
+import { brandAttivo } from "@/lib/brand";
 
 // Il tenant attivo. Oggi è una costante; con l'accesso per-utente diventerà
 // il brand della sessione — le query sotto sono già scritte per-brand.
-const BRAND = "onyx";
 
 export const SHOPIFY_SCOPES = ["read_orders", "read_all_orders"];
 
@@ -157,7 +157,7 @@ export function mask(v?: string | null): string {
 
 export async function getSettings(): Promise<Record<string, SettingRow>> {
   const supabase = getServerSupabase();
-  const { data, error } = await supabase.from("integration_settings").select("*").eq("brand", BRAND);
+  const { data, error } = await supabase.from("integration_settings").select("*").eq("brand", (await brandAttivo()));
   if (error) throw error;
   const out: Record<string, SettingRow> = {};
   for (const r of (data ?? []) as SettingRow[]) out[r.connector] = r;
@@ -244,7 +244,7 @@ export async function resolveCreds(connector: string): Promise<{
   if (connector === "claude") {
     // Preferisci la chiave Claude ATTIVA (claude_keys); fallback su integration_settings.
     const supabase = getServerSupabase();
-    const { data } = await supabase.from("claude_keys").select("api_key, model, name").eq("brand", BRAND).eq("is_active", true).maybeSingle();
+    const { data } = await supabase.from("claude_keys").select("api_key, model, name").eq("brand", (await brandAttivo())).eq("is_active", true).maybeSingle();
     const k = data as { api_key: string; model: string; name: string } | null;
     if (k?.api_key) { secrets.api_key = k.api_key; config.model = k.model || config.model || "claude-sonnet-5"; }
   }

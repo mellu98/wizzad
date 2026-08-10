@@ -4,10 +4,10 @@ import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { stileById } from "@/lib/studio/styles";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { promptImmagine, promptVideo, parolePerDurata } from "@/lib/studio/prompting";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 
 // Il presentatore — la figura autorità che ripete il copy per tutta l'ad.
 //
@@ -42,13 +42,13 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
   const pr = await supabase.from("studio_projects")
     .select("id, aspect_ratio, style, avatar_id")
-    .eq("id", pid).eq("brand", BRAND).maybeSingle();
+    .eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
   const prog = pr.data as { id: number; aspect_ratio: string; style: string | null; avatar_id: number | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
 
   const avatarId = Number(body.avatar_id ?? prog.avatar_id ?? 0) || null;
   if (!avatarId) return NextResponse.json({ ok: false, error: "Scegli un avatar: il presentatore è un personaggio, non una descrizione" }, { status: 400 });
-  const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
+  const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
   const avatar = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
   if (!avatar) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
   const refs = avatar.reference_urls ?? [];
@@ -62,7 +62,7 @@ export async function POST(req: Request) {
   // che tiene la coerenza.
   const baseRes = await supabase.from("studio_assets")
     .select("id, url")
-    .eq("brand", BRAND).eq("project_id", pid).eq("op", "presentatore_base").eq("kind", "image")
+    .eq("brand", (await brandAttivo())).eq("project_id", pid).eq("op", "presentatore_base").eq("kind", "image")
     .order("id", { ascending: false }).limit(1).maybeSingle();
   const base = baseRes.data as { id: number; url: string } | null;
 
@@ -102,7 +102,7 @@ export async function POST(req: Request) {
 
   // ── 2. La preview: 5 secondi, si giudica prima di pagare tutta la corsa ──
   if (azione === "preview") {
-    const scRes = await supabase.from("studio_scenes").select("speech").eq("project_id", pid).eq("brand", BRAND).order("idx");
+    const scRes = await supabase.from("studio_scenes").select("speech").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
     const copione = (((scRes.data as { speech: string | null }[]) ?? [])
       .map((s) => (s.speech ?? "").trim()).filter(Boolean).join(" ")).trim();
     if (!copione) return NextResponse.json({ ok: false, error: "Nessun copy nelle scene: scrivilo (o adattalo) prima della preview" }, { status: 400 });
@@ -124,7 +124,7 @@ export async function POST(req: Request) {
   if (azione === "tutte") {
     const scRes = await supabase.from("studio_scenes")
       .select("id, idx, speech, duration_s")
-      .eq("project_id", pid).eq("brand", BRAND).order("idx");
+      .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
     const scene = (((scRes.data as { id: number; idx: number; speech: string | null; duration_s: number }[]) ?? []))
       .filter((s) => (s.speech ?? "").trim());
     if (scene.length === 0) return NextResponse.json({ ok: false, error: "Nessuna scena con copy" }, { status: 400 });

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { aggiornaJobInCorso } from "@/lib/studio/jobs";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const BRAND = "onyx";
 
 // Il polling della UI: interroga il provider sui job in corso e restituisce
 // lo stato aggiornato del progetto. Idempotente per costruzione.
@@ -22,14 +22,14 @@ export async function POST(req: Request) {
   if (!pid) {
     const supabase = getServerSupabase();
     const { data } = await supabase.from("studio_jobs").select("id")
-      .eq("brand", BRAND).in("status", ["queued", "running"]);
+      .eq("brand", (await brandAttivo())).in("status", ["queued", "running"]);
     return NextResponse.json({ ok: true, aggiornati: agg, job_attivi: data ?? [] });
   }
   const supabase = getServerSupabase();
   const [scRes, jobRes, budRes] = await Promise.all([
-    supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
+    supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
     supabase.from("studio_jobs").select("id, scene_id, kind, status, progress, error, cost_estimate, cost_actual").eq("project_id", pid).in("status", ["queued", "running"]),
-    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
+    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
   ]);
   return NextResponse.json({
     ok: true,

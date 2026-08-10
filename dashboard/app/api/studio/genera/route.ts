@@ -6,10 +6,10 @@ import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { stileById } from "@/lib/studio/styles";
 import { promptImmagine, promptVideo, verificaSpeech } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
-const BRAND = "onyx";
 
 // Le tre generazioni di una scena: immagine (KIE, budget prenotato), clip
 // (KIE image-to-video, budget prenotato), voce (ElevenLabs, abbonamento flat).
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     const pid = Number(body.progetto_id);
     const frame = String(body.frame_url ?? "").trim();
     if (!pid || !frame) return NextResponse.json({ ok: false, error: "progetto_id e frame_url obbligatori" }, { status: 400 });
-    const pr = await supabase.from("studio_projects").select("style, aspect_ratio, avatar_id").eq("id", pid).eq("brand", BRAND).maybeSingle();
+    const pr = await supabase.from("studio_projects").select("style, aspect_ratio, avatar_id").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
     const prog = pr.data as { style: string; aspect_ratio: string; avatar_id: number | null } | null;
     if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
     const stile = stileById(prog.style);
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
     .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
-    .eq("id", sid).eq("brand", BRAND).maybeSingle();
+    .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
   }) | null;

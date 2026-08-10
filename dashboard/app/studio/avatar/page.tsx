@@ -1,8 +1,8 @@
 import AvatarManager from "@/components/AvatarManager";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Avatar = { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null };
 type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
@@ -10,9 +10,9 @@ type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: 
 export default async function StudioAvatarPage() {
   const supabase = getServerSupabase();
   const [avRes, clipRes] = await Promise.all([
-    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("brand", BRAND).order("id"),
+    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("brand", (await brandAttivo())).order("id"),
     supabase.from("studio_assets").select("id, avatar_id, kind, url, prompt, style, created_at")
-      .eq("brand", BRAND).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
+      .eq("brand", (await brandAttivo())).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
   ]);
 
   const avatars = (avRes.data as Avatar[]) ?? [];

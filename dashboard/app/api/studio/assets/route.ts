@@ -5,10 +5,10 @@ import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { stileById } from "@/lib/studio/styles";
 import { descriviPersonaggio, etichettaRiferimenti, TRE_LIVELLI } from "@/lib/studio/formati";
 import { promptImmagine } from "@/lib/studio/prompting";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-const BRAND = "onyx";
 
 // La libreria dello Studio: riordino manuale, cestino, e i verbi che
 // trasformano un'immagine ferma in materiale utilizzabile —
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     const ids = (body.ids ?? []).map(Number).filter(Boolean);
     if (ids.length === 0) return NextResponse.json({ ok: false, error: "Nessun id da riordinare" }, { status: 400 });
     for (let i = 0; i < ids.length; i++) {
-      const { error } = await supabase.from("studio_assets").update({ idx: i + 1 }).eq("id", ids[i]).eq("brand", BRAND);
+      const { error } = await supabase.from("studio_assets").update({ idx: i + 1 }).eq("id", ids[i]).eq("brand", (await brandAttivo()));
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
     // Rilettura: l'ordine dichiarato dev'essere l'ordine scritto.
@@ -94,14 +94,14 @@ export async function POST(req: Request) {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
     const scelto = body.scelto_id ? Number(body.scelto_id) : null;
     if (scelto) {
-      const f = await supabase.from("studio_assets").select("id, parent_id").eq("id", scelto).eq("brand", BRAND).maybeSingle();
+      const f = await supabase.from("studio_assets").select("id, parent_id").eq("id", scelto).eq("brand", (await brandAttivo())).maybeSingle();
       const figlio = f.data as { id: number; parent_id: number | null } | null;
       if (!figlio) return NextResponse.json({ ok: false, error: "Versione inesistente" }, { status: 404 });
       if (figlio.parent_id !== body.id) {
         return NextResponse.json({ ok: false, error: "Quella versione non nasce da questo frame" }, { status: 400 });
       }
     }
-    const { error } = await supabase.from("studio_assets").update({ chosen_id: scelto }).eq("id", body.id).eq("brand", BRAND);
+    const { error } = await supabase.from("studio_assets").update({ chosen_id: scelto }).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     const back = await supabase.from("studio_assets").select("chosen_id").eq("id", body.id).maybeSingle();
     return NextResponse.json({ ok: true, chosen_id: (back.data as { chosen_id: number | null } | null)?.chosen_id ?? null });
@@ -110,17 +110,17 @@ export async function POST(req: Request) {
   // ── Cestino ───────────────────────────────────────────────────────────────
   if (body.azione === "elimina") {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
-    const sel = await supabase.from("studio_assets").select("id, url").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+    const sel = await supabase.from("studio_assets").select("id, url").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     const a = sel.data as { id: number; url: string } | null;
     if (!a) return NextResponse.json({ ok: false, error: "Asset inesistente" }, { status: 404 });
 
     // Se una scena usa questo file, va sganciata prima: un riferimento morto
     // fa fallire la generazione della clip con un errore incomprensibile.
-    await supabase.from("studio_scenes").update({ start_image_url: null }).eq("brand", BRAND).eq("start_image_url", a.url);
-    await supabase.from("studio_scenes").update({ end_image_url: null }).eq("brand", BRAND).eq("end_image_url", a.url);
-    await supabase.from("studio_scenes").update({ video_url: null }).eq("brand", BRAND).eq("video_url", a.url);
+    await supabase.from("studio_scenes").update({ start_image_url: null }).eq("brand", (await brandAttivo())).eq("start_image_url", a.url);
+    await supabase.from("studio_scenes").update({ end_image_url: null }).eq("brand", (await brandAttivo())).eq("end_image_url", a.url);
+    await supabase.from("studio_scenes").update({ video_url: null }).eq("brand", (await brandAttivo())).eq("video_url", a.url);
 
-    const { error } = await supabase.from("studio_assets").delete().eq("id", a.id).eq("brand", BRAND);
+    const { error } = await supabase.from("studio_assets").delete().eq("id", a.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
     // Il file dello storage si cancella solo se è nostro: gli URL dei provider
@@ -136,7 +136,7 @@ export async function POST(req: Request) {
   if (body.id) {
     const sel = await supabase.from("studio_assets")
       .select("id, url, kind, project_id, avatar_id, prompt, style, parent_id")
-      .eq("id", body.id).eq("brand", BRAND).maybeSingle();
+      .eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     sorgente = sel.data as Asset | null;
     if (!sorgente) return NextResponse.json({ ok: false, error: "Asset inesistente" }, { status: 404 });
     urlSorgente = sorgente.url;
@@ -158,7 +158,7 @@ export async function POST(req: Request) {
   let stileId = body.stile ?? sorgente?.style ?? null;
 
   if (progettoId) {
-    const pr = await supabase.from("studio_projects").select("aspect_ratio, avatar_id, style").eq("id", progettoId).eq("brand", BRAND).maybeSingle();
+    const pr = await supabase.from("studio_projects").select("aspect_ratio, avatar_id, style").eq("id", progettoId).eq("brand", (await brandAttivo())).maybeSingle();
     const p = pr.data as { aspect_ratio: string; avatar_id: number | null; style: string | null } | null;
     if (p) {
       if (!body.formato) formato = p.aspect_ratio || formato;
@@ -168,7 +168,7 @@ export async function POST(req: Request) {
   }
   let chiE = "";
   if (avatarId) {
-    const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
+    const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
     const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
     avatarRefs = a?.reference_urls ?? [];
     if (avatarRefs.length) chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null);

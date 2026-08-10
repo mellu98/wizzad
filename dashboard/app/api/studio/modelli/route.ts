@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { listaModelli } from "@/lib/studio/models";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Il catalogo dei modelli: quali app e quali motori può usare lo Studio.
 //
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     // generazione. Senza, ogni scena esce con una persona diversa e non c'e'
     // nessun errore che lo dica.
     if (body.avatar_id !== undefined) patch.avatar_id = body.avatar_id || null;
-    const { error } = await supabase.from("studio_projects").update(patch).eq("id", body.progetto_id).eq("brand", BRAND);
+    const { error } = await supabase.from("studio_projects").update(patch).eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     if (!modelId) return NextResponse.json({ ok: false, error: "model_id obbligatorio: è il valore esatto che il provider si aspetta" }, { status: 400 });
 
     const { data, error } = await supabase.from("ai_models").insert({
-      brand: BRAND, provider, kind, model_id: modelId,
+      brand: (await brandAttivo()), provider, kind, model_id: modelId,
       label: String(body.label ?? "").trim() || modelId,
       note: String(body.note ?? "").trim() || null,
       ref_field: String(body.ref_field ?? "").trim() || null,
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
   if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
 
   if (body.azione === "elimina") {
-    const { error } = await supabase.from("ai_models").delete().eq("id", body.id).eq("brand", BRAND);
+    const { error } = await supabase.from("ai_models").delete().eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
   if (body.azione === "abilita") {
     const { error } = await supabase.from("ai_models")
       .update({ enabled: body.enabled === true, updated_at: new Date().toISOString() })
-      .eq("id", body.id).eq("brand", BRAND);
+      .eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
@@ -90,11 +90,11 @@ export async function POST(req: Request) {
   // Un solo predefinito per tipo: il vecchio va tolto prima, altrimenti
   // l'indice unico rifiuta la scrittura.
   if (body.azione === "predefinito") {
-    const sel = await supabase.from("ai_models").select("id, kind, enabled").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+    const sel = await supabase.from("ai_models").select("id, kind, enabled").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     const m = sel.data as { id: number; kind: string; enabled: boolean } | null;
     if (!m) return NextResponse.json({ ok: false, error: "Modello inesistente" }, { status: 404 });
     if (!m.enabled) return NextResponse.json({ ok: false, error: "Non puoi rendere predefinito un modello disattivato" }, { status: 400 });
-    await supabase.from("ai_models").update({ is_default: false }).eq("brand", BRAND).eq("kind", m.kind).eq("is_default", true);
+    await supabase.from("ai_models").update({ is_default: false }).eq("brand", (await brandAttivo())).eq("kind", m.kind).eq("is_default", true);
     const { error } = await supabase.from("ai_models").update({ is_default: true, updated_at: new Date().toISOString() }).eq("id", m.id);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, kind: m.kind });
@@ -108,7 +108,7 @@ export async function POST(req: Request) {
     if (body.duration_as_text !== undefined) patch.duration_as_text = body.duration_as_text === true;
     if (body.extra !== undefined) patch.extra = body.extra ?? {};
     if (patch.label === null) delete patch.label; // il nome non può sparire
-    const { error } = await supabase.from("ai_models").update(patch).eq("id", body.id).eq("brand", BRAND);
+    const { error } = await supabase.from("ai_models").update(patch).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
