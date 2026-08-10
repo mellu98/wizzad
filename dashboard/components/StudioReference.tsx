@@ -18,7 +18,10 @@ import { STILI_AD } from "@/lib/studio/styles";
 // stiamo per rifare, e quasi mai coincide con l'ordine in cui li hai marcati.
 
 type Frame = AssetLite;
-type Scena = { id: number; idx: number; beat: string | null };
+type Scena = {
+  id: number; idx: number; beat: string | null; speech: string | null;
+  start_image_url: string | null; video_url: string | null; duration_s: number;
+};
 type Avatar = { id: number; name: string; conFoto: boolean };
 
 const mmss = (t: number | null | undefined) => {
@@ -29,7 +32,7 @@ const mmss = (t: number | null | undefined) => {
 
 export default function StudioReference({
   progettoId, videoUrl, transcript, traduzione, parole, frames, derivati, scene, avatars, stileProgetto,
-  stimaImmagine, stimaVideo, onGenerazione,
+  stimaImmagine, stimaVideo, onGenerazione, onAggiorna,
 }: {
   progettoId: number; videoUrl: string | null; transcript: string | null;
   traduzione: string | null; parole: { testo: string; da: number; a: number }[] | null;
@@ -37,6 +40,8 @@ export default function StudioReference({
   stileProgetto: string | null; stimaImmagine: number; stimaVideo: number;
   /** avvisa la board che c'è una generazione in coda: fa partire il polling */
   onGenerazione: () => void;
+  /** rilegge scene e job dal server: le assegnazioni si vedono subito */
+  onAggiorna: () => void;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -217,9 +222,12 @@ export default function StudioReference({
 
   async function usaInScena(frame: Frame, scenaId: number) {
     if (!scenaId) return;
-    const r = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, start_image_url: frame.url });
+    // Si usa la versione definitiva del frame (la pulizia scelta), non
+    // l'originale sporco di sottotitoli.
+    const url = figli(frame).find((f) => f.id === frame.chosen_id)?.url ?? frame.url;
+    const r = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, start_image_url: url });
     setMsg(r.ok ? `Frame ${mmss(frame.meta?.t)} impostato come start della scena.` : `Fallito: ${r.error}`);
-    if (r.ok) router.refresh();
+    if (r.ok) { onAggiorna(); router.refresh(); }
   }
 
   // Tutto ciò che è nato da questo frame: le pulizie, le ricreazioni, le clip.
@@ -437,6 +445,51 @@ export default function StudioReference({
               );
             })}
           </div>
+        </div>
+      )}
+
+      {/* Dal copy alle immagini: si parte dall'ad finale, quindi il copy
+          adattato è già diviso in scene — qui ogni pezzo prende il suo frame
+          di riferimento, che poi si anima. È il ponte fra la Lavagna e il
+          girato: senza, l'abbinamento vive solo nel menù della card. */}
+      {scene.length > 0 && ordine.length > 0 && (
+        <div className="rf-abbina">
+          <div className="panel-head">
+            <h3>Dal copy alle immagini</h3>
+            <span className="tk-muted">clicca un frame per assegnarlo alla scena: diventa lo start dell&apos;animazione</span>
+          </div>
+          {scene.map((s) => {
+            const copre = (f: Frame) => (figli(f).find((x) => x.id === f.chosen_id)?.url ?? f.url);
+            return (
+              <div className="rf-ab-riga" key={s.id}>
+                <div className={`rf-ab-slot ${s.video_url ? "ok" : ""}`}>
+                  {s.start_image_url
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={s.start_image_url} alt="" loading="lazy" />
+                    : <span>senza<br />immagine</span>}
+                  {s.video_url && <em title="Clip già generata da questa immagine">▶ clip</em>}
+                </div>
+                <div className="rf-ab-testo">
+                  <b>Scena {s.idx}{s.beat ? ` · ${s.beat}` : ""} · {s.duration_s}s</b>
+                  <p>{(s.speech ?? "").trim() || "— senza copy: scrivilo nella Lavagna o nello Storyboard —"}</p>
+                </div>
+                <div className="rf-ab-frames">
+                  {ordine.map((f) => {
+                    const url = copre(f);
+                    const attivo = s.start_image_url === url;
+                    return (
+                      <button key={f.id} type="button" className={`rf-ab-mini ${attivo ? "on" : ""}`}
+                        title={`Frame ${mmss(f.meta?.t)} → start della scena ${s.idx}`}
+                        onClick={() => usaInScena(f, s.id)}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt="" loading="lazy" draggable={false} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 

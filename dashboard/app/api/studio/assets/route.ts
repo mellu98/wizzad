@@ -199,7 +199,7 @@ export async function POST(req: Request) {
     }
     const idea = (body.prompt ?? "").trim();
     const prompt = idea
-      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${stile.immagine}\nRemove every burned-in text, caption and subtitle.`
+      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} If a product appears, replace it with the ONYX anti-snoring mouthpiece. ${stile.immagine}\nRemove every burned-in text, caption and subtitle.`
       : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} Replace the product with the ONYX anti-snoring mouthpiece. Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
 
     // Il prodotto vero dalla Bibbia: «rifai» sostituisce il prodotto della

@@ -174,6 +174,10 @@ export default function StudioBoard({
 
   // Lo stile scelto per il «rifai tutti»: parte dallo stile del progetto.
   const [stileBatch, setStileBatch] = useState<string>(stileId ?? "ugc");
+  // Le indicazioni libere del batch: un comando che entra in OGNI ricreazione
+  // («togli il personaggino in basso a sinistra e i sottotitoli»), mentre lo
+  // stile resta la linea guida estetica.
+  const [notaBatch, setNotaBatch] = useState("");
 
   // Tutta la creative in uno stile: un rifai per ogni frame marcato, scalati
   // di mezzo secondo per non fare la fila sulla stessa richiesta. Ogni avvio
@@ -185,7 +189,10 @@ export default function StudioBoard({
     let ok = 0; const errori: string[] = [];
     try {
       for (const f of frames) {
-        const j = await post("/api/studio/assets", { azione: "rifai", id: f.id, progetto_id: progettoId, stile: stileBatch });
+        const j = await post("/api/studio/assets", {
+          azione: "rifai", id: f.id, progetto_id: progettoId, stile: stileBatch,
+          ...(notaBatch.trim() ? { prompt: notaBatch.trim() } : {}),
+        });
         if (j.ok) ok++; else errori.push(`frame ${f.id}: ${j.error}`);
         await new Promise((r) => setTimeout(r, 500));
       }
@@ -498,6 +505,9 @@ export default function StudioBoard({
             Ricrea i <b>{frames.length} frame marcati</b> in uno stile di animazione, uno per uno,
             tenendo l&apos;inquadratura di ognuno.
           </span>
+          <input className="sb-batch-nota" value={notaBatch} onChange={(e) => setNotaBatch(e.target.value)}
+            placeholder="Indicazioni per tutti i frame (es. togli il personaggino in basso a sinistra e i sottotitoli)"
+            title="Comando applicato a OGNI ricreazione, oltre allo stile" />
           <select className="sb-voice" value={stileBatch} onChange={(e) => setStileBatch(e.target.value)}>
             {STILI_AD.map((st) => <option key={st.id} value={st.id}>{st.icon} {st.nome}</option>)}
           </select>
@@ -516,7 +526,11 @@ export default function StudioBoard({
           parole={parole}
           frames={frames}
           derivati={assets}
-          scene={scene.map((s) => ({ id: s.id, idx: s.idx, beat: s.beat }))}
+          scene={scene.map((s) => ({
+            id: s.id, idx: s.idx, beat: s.beat, speech: s.speech,
+            start_image_url: s.start_image_url, video_url: s.video_url, duration_s: s.duration_s,
+          }))}
+          onAggiorna={refresh}
           avatars={avatars}
           stileProgetto={stileId}
           stimaImmagine={stimaImmagine}
