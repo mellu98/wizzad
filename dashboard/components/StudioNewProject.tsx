@@ -50,11 +50,7 @@ export default function StudioNewProject({ avatars, angoli = [] }: {
     } finally { setBusy(false); }
   }
 
-  if (!aperto) {
-    return <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ Nuova ad</button>;
-  }
-
-  // Sedici stili in una griglia sola non si scelgono: si raggruppano per
+  // Ventitré stili in una griglia sola non si scelgono: si raggruppano per
   // famiglia, come il menu numerato di Starpop, e ogni gruppo dice a cosa
   // serve. La scelta è per contenuto, non per estetica.
   const gruppo = (s: (typeof STILI_AD)[number]) =>
@@ -70,9 +66,23 @@ export default function StudioNewProject({ avatars, angoli = [] }: {
     { nome: "Artigianale", sub: "Stop-motion: plastilina, lana, miniature. Si ferma il pollice." },
   ];
 
+  // Il compositore era inline nell'header del pannello Progetti: con il
+  // catalogo cresciuto la griglia veniva schiacciata nel flex dell'header e la
+  // pagina si sfasciava. Un catalogo si sceglie in un dialog a schermo, non in
+  // un angolo di testata.
   return (
-    <div className="snp snp-wide">
-      {GRUPPI.map((g) => {
+    <>
+      <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ Nuova ad</button>
+      {aperto && (
+        <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) setAperto(false); }}>
+          <div className="snp-dlg">
+            <div className="fp-head">
+              <h3>Nuova ad</h3>
+              <span className="fp-hint">prima il formato, poi nome e angolo</span>
+              <button className="fp-x" onClick={() => setAperto(false)} type="button" aria-label="Chiudi">✕</button>
+            </div>
+            <div className="snp snp-dlg-body">
+              {GRUPPI.map((g) => {
         const stili = STILI_AD.filter((s) => gruppo(s) === g.nome);
         if (stili.length === 0) return null;
         return (
@@ -132,6 +142,10 @@ export default function StudioNewProject({ avatars, angoli = [] }: {
           {busy ? "Creo…" : flow ? "Crea con questo flow" : "Crea con i 7 beat"}
         </button>
       </div>
-    </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

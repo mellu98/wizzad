@@ -7796,6 +7796,15 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 
 /* wizard nuova ad: gli stili come card */
 .snp-wide { min-width: min(680px, 78vw); }
+
+/* Il compositore «Nuova ad» come dialog: il catalogo stili è troppo grande
+   per vivere nell'header del pannello. */
+.snp-dlg {
+  width: min(1020px, 96vw); max-height: 92vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px;
+  overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+}
+.snp-dlg-body { padding: 16px 20px 18px; overflow-y: auto; min-width: 0; min-height: 0; }
 .snp-stili { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
 .snp-stile {
   display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
