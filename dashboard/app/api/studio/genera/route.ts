@@ -86,15 +86,19 @@ export async function POST(req: Request) {
     // L'avatar della scena vince su quello del progetto: un'ad con due
     // personaggi (Marco e Luca) non può avere un volto solo.
     const avatarId = (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
-    if (layout?.tipo === "split" && (layout.sinistra?.avatar_id || layout.destra?.avatar_id)) {
-      for (const [latoNome, latoAv] of [["LEFT", layout.sinistra?.avatar_id], ["RIGHT", layout.destra?.avatar_id]] as const) {
+    const eComposta = layout?.tipo === "split" || layout?.tipo === "profondita";
+    if (eComposta && (layout?.sinistra?.avatar_id || layout?.destra?.avatar_id)) {
+      const nomiLati: [string, number | null | undefined][] = layout!.tipo === "profondita"
+        ? [["FOREGROUND", layout!.sinistra?.avatar_id], ["BACKGROUND", layout!.destra?.avatar_id]]
+        : [["LEFT half", layout!.sinistra?.avatar_id], ["RIGHT half", layout!.destra?.avatar_id]];
+      for (const [latoNome, latoAv] of nomiLati) {
         if (!latoAv) continue;
         const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", latoAv).maybeSingle();
         const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
         const foto = (a?.reference_urls ?? []).slice(0, 2);
         riferimenti = [...riferimenti, ...foto];
         etichetteVolti = [...etichetteVolti, ...foto.map(() => ({
-          url: "", cosa: `a reference photo of ${a?.name ?? "the character"} — the character on the ${latoNome} half: same face, same age, same build`,
+          url: "", cosa: `a reference photo of ${a?.name ?? "the character"} — the character in the ${latoNome}: same face, same age, same build`,
         }))];
       }
     } else if (avatarId) {

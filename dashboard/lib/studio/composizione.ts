@@ -22,11 +22,20 @@ export type LatoLayout = {
 };
 
 export type LayoutScena = {
-  tipo: "split";
-  /** posizione del divisorio verticale, % da sinistra */
+  /**
+   * split      = due metà affiancate, mondi separati (Marco | Luca)
+   * profondita = stesso spazio, due piani: davanti chi vive il problema,
+   *              sullo sfondo la situazione desiderata (o il contrasto)
+   */
+  tipo: "split" | "profondita";
+  /** posizione del divisorio verticale, % da sinistra (solo split) */
   divisorio: number;
+  /** split: metà sinistra · profondita: PRIMO PIANO */
   sinistra: LatoLayout;
+  /** split: metà destra · profondita: SFONDO */
   destra: LatoLayout;
+  /** profondita: dove stanno i due nel quadro (drag), % del quadro intero */
+  posizioni?: { davanti?: { x: number; y: number }; dietro?: { x: number; y: number } };
   elementi: ElementoLayout[];
 };
 
@@ -49,11 +58,47 @@ function descriviElemento(id: string): string {
   return id;
 }
 
+/** La zona sul quadro INTERO (per la profondità, che non ha divisorio). */
+function zonaPiena(x: number, y: number): string {
+  const vert = y < 33 ? "upper" : y < 66 ? "middle" : "lower";
+  const oriz = x < 33 ? "left" : x < 66 ? "center" : "right";
+  return `${vert} ${oriz} of the frame`;
+}
+
 /**
  * La regia composta. `nomi` mappa avatar_id → nome, per dire CHI è ogni lato
  * (le foto etichettate fanno il resto in generazione).
  */
 export function componiRegia(layout: LayoutScena, nomi: Record<number, string>): string {
+  if (layout.tipo === "profondita") return componiProfondita(layout, nomi);
+  return componiSplit(layout, nomi);
+}
+
+/**
+ * Profondità: stesso spazio, due piani. Davanti il soggetto (nitido, vicino
+ * alla camera), dietro la situazione desiderata o il contrasto — separati
+ * dalla profondità di campo, non da una linea.
+ */
+function componiProfondita(layout: LayoutScena, nomi: Record<number, string>): string {
+  const chi = (l: LatoLayout, fallback: string) =>
+    l.avatar_id ? `${nomi[l.avatar_id] ?? fallback} (use the reference photos labeled for this plane: same face, same age, same build)` : fallback;
+  const pd = layout.posizioni?.davanti ?? { x: 35, y: 62 };
+  const ps = layout.posizioni?.dietro ?? { x: 70, y: 32 };
+
+  const righe: string[] = [
+    "Depth composition: ONE continuous space, TWO planes that tell two states at once.",
+    `FOREGROUND (sharp, close to the camera, positioned in the ${zonaPiena(clamp(pd.x, 0, 100), clamp(pd.y, 0, 100))}) — ${chi(layout.sinistra, "the subject")}. ${layout.sinistra.descrizione.trim() || "…"}`,
+    `BACKGROUND (further away in the same room/space, gently softened by depth of field, positioned in the ${zonaPiena(clamp(ps.x, 0, 100), clamp(ps.y, 0, 100))}) — ${chi(layout.destra, "the background figure")}. ${layout.destra.descrizione.trim() || "…"}`,
+    "The background is the situation the foreground subject wishes for (or its contrast): visible, readable, but clearly behind. Both planes share the same lighting logic and perspective — one world, two moments.",
+  ];
+  for (const e of layout.elementi ?? []) {
+    righe.push(`Place ${descriviElemento(e.id)} in the ${zonaPiena(clamp(e.x, 0, 100), clamp(e.y, 0, 100))}.`);
+  }
+  righe.push("No text or captions unless specified above.");
+  return righe.join("\n");
+}
+
+function componiSplit(layout: LayoutScena, nomi: Record<number, string>): string {
   const d = clamp(layout.divisorio, 15, 85);
   const sx = layout.sinistra;
   const dx = layout.destra;

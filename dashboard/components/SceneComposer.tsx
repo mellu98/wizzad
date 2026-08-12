@@ -18,6 +18,7 @@ const VUOTO: LayoutScena = {
   tipo: "split", divisorio: 50,
   sinistra: { avatar_id: null, descrizione: "" },
   destra: { avatar_id: null, descrizione: "" },
+  posizioni: { davanti: { x: 35, y: 62 }, dietro: { x: 70, y: 32 } },
   elementi: [],
 };
 
@@ -55,6 +56,9 @@ export default function SceneComposer({
     const p = puntoPct(e);
     if (id === "divisorio") {
       setLay((l) => ({ ...l, divisorio: Math.min(Math.max(p.x, 15), 85) }));
+    } else if (id === "pos:davanti" || id === "pos:dietro") {
+      const k = id === "pos:davanti" ? "davanti" : "dietro";
+      setLay((l) => ({ ...l, posizioni: { ...(l.posizioni ?? {}), [k]: { x: p.x, y: p.y } } }));
     } else {
       setLay((l) => ({
         ...l,
@@ -95,8 +99,14 @@ export default function SceneComposer({
               <button className={`tk-btn ${standard ? "cmp-on" : ""}`} type="button" onClick={() => setStandard(true)}>
                 Standard
               </button>
-              <button className={`tk-btn ${!standard ? "cmp-on" : ""}`} type="button" onClick={() => setStandard(false)}>
+              <button className={`tk-btn ${!standard && lay.tipo === "split" ? "cmp-on" : ""}`} type="button"
+                onClick={() => { setStandard(false); setLay((l) => ({ ...l, tipo: "split" })); }}>
                 ⧉ Split · due mondi
+              </button>
+              <button className={`tk-btn ${!standard && lay.tipo === "profondita" ? "cmp-on" : ""}`} type="button"
+                title="Stesso spazio, due piani: davanti chi vive il problema, sullo sfondo la situazione che vorrebbe"
+                onClick={() => { setStandard(false); setLay((l) => ({ ...l, tipo: "profondita" })); }}>
+                ⧅ Profondità · davanti e dietro
               </button>
             </div>
 
@@ -111,17 +121,39 @@ export default function SceneComposer({
                   onPointerMove={onMove}
                   onPointerUp={() => { dragRef.current = null; }}
                   onPointerLeave={() => { dragRef.current = null; }}>
-                  <div className="cmp-meta sx" style={{ width: `${lay.divisorio}%` }}>
-                    <b>{lay.sinistra.avatar_id ? nomi[lay.sinistra.avatar_id] : "sinistra"}</b>
-                  </div>
-                  <div className="cmp-meta dx" style={{ left: `${lay.divisorio}%`, width: `${100 - lay.divisorio}%` }}>
-                    <b>{lay.destra.avatar_id ? nomi[lay.destra.avatar_id] : "destra"}</b>
-                  </div>
-                  {/* Il divisorio: si trascina. La posizione è parte della regia. */}
-                  <div className="cmp-div" style={{ left: `${lay.divisorio}%` }}
-                    onPointerDown={(e) => { dragRef.current = "divisorio"; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}>
-                    <span>{Math.round(lay.divisorio)}%</span>
-                  </div>
+                  {lay.tipo === "split" && (
+                    <>
+                      <div className="cmp-meta sx" style={{ width: `${lay.divisorio}%` }}>
+                        <b>{lay.sinistra.avatar_id ? nomi[lay.sinistra.avatar_id] : "sinistra"}</b>
+                      </div>
+                      <div className="cmp-meta dx" style={{ left: `${lay.divisorio}%`, width: `${100 - lay.divisorio}%` }}>
+                        <b>{lay.destra.avatar_id ? nomi[lay.destra.avatar_id] : "destra"}</b>
+                      </div>
+                      {/* Il divisorio: si trascina. La posizione è parte della regia. */}
+                      <div className="cmp-div" style={{ left: `${lay.divisorio}%` }}
+                        onPointerDown={(e) => { dragRef.current = "divisorio"; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}>
+                        <span>{Math.round(lay.divisorio)}%</span>
+                      </div>
+                    </>
+                  )}
+                  {lay.tipo === "profondita" && (
+                    <>
+                      {/* Dove stanno i due: davanti grande e nitido, dietro più
+                          piccolo. Le posizioni entrano nella regia come zone. */}
+                      <button type="button" className="cmp-pos davanti"
+                        style={{ left: `${lay.posizioni?.davanti?.x ?? 35}%`, top: `${lay.posizioni?.davanti?.y ?? 62}%` }}
+                        title="PRIMO PIANO: trascina dove sta"
+                        onPointerDown={(e) => { dragRef.current = "pos:davanti"; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}>
+                        👤<em>{lay.sinistra.avatar_id ? nomi[lay.sinistra.avatar_id] : "davanti"}</em>
+                      </button>
+                      <button type="button" className="cmp-pos dietro"
+                        style={{ left: `${lay.posizioni?.dietro?.x ?? 70}%`, top: `${lay.posizioni?.dietro?.y ?? 32}%` }}
+                        title="SFONDO: trascina dove sta"
+                        onPointerDown={(e) => { dragRef.current = "pos:dietro"; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}>
+                        👤<em>{lay.destra.avatar_id ? nomi[lay.destra.avatar_id] : "dietro"}</em>
+                      </button>
+                    </>
+                  )}
                   {lay.elementi.map((e) => (
                     <button key={e.id} type="button" className="cmp-el"
                       style={{ left: `${e.x}%`, top: `${e.y}%` }}
@@ -132,8 +164,9 @@ export default function SceneComposer({
                   ))}
                 </div>
                 <p className="mt-nota">
-                  Trascina il <b>divisorio</b> e gli <b>elementi</b>: le posizioni entrano nella regia come zone
-                  precise («lower center of the LEFT half»).
+                  {lay.tipo === "split"
+                    ? <>Trascina il <b>divisorio</b> e gli <b>elementi</b>: le posizioni entrano nella regia come zone precise («lower center of the LEFT half»).</>
+                    : <>Trascina i <b>due personaggi</b> e gli <b>elementi</b>: davanti nitido e vicino, dietro la situazione desiderata, sfocata quel tanto che basta.</>}
                 </p>
               </>
             )}
@@ -143,7 +176,11 @@ export default function SceneComposer({
             <div className="cmp-lati">
               {(["sinistra", "destra"] as const).map((k) => (
                 <div className="cmp-lato" key={k}>
-                  <div className="av-sez">{k === "sinistra" ? "◧ Lato sinistro" : "◨ Lato destro"}</div>
+                  <div className="av-sez">
+                    {lay.tipo === "profondita"
+                      ? (k === "sinistra" ? "● In primo piano (nitido, vicino)" : "○ Sullo sfondo (la situazione desiderata)")
+                      : (k === "sinistra" ? "◧ Lato sinistro" : "◨ Lato destro")}
+                  </div>
                   <select className="sb-voice" value={lay[k].avatar_id ?? ""}
                     onChange={(e) => lato(k, { avatar_id: e.target.value ? Number(e.target.value) : null })}>
                     <option value="">Nessun personaggio</option>
@@ -152,9 +189,13 @@ export default function SceneComposer({
                     ))}
                   </select>
                   <textarea className="cmp-descr" value={lay[k].descrizione}
-                    placeholder={k === "sinistra"
-                      ? "Cosa succede qui: es. Marco curvo sul laptop, stanza buia, luce fredda del monitor…"
-                      : "Cosa succede qui: es. Luca esce dal bar nella luce calda del mattino, rilassato…"}
+                    placeholder={lay.tipo === "profondita"
+                      ? (k === "sinistra"
+                        ? "Chi vive il problema: es. curvo sul laptop fra tazze e fogli, stressato…"
+                        : "La situazione che vorrebbe: es. rilassato in poltrona davanti alla finestra sul mare…")
+                      : (k === "sinistra"
+                        ? "Cosa succede qui: es. Marco curvo sul laptop, stanza buia, luce fredda del monitor…"
+                        : "Cosa succede qui: es. Luca esce dal bar nella luce calda del mattino, rilassato…")}
                     onChange={(e) => lato(k, { descrizione: e.target.value })} />
                 </div>
               ))}

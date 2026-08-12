@@ -20,7 +20,7 @@ export const maxDuration = 120;
 // Due lingue, due destinatari: lo SPEECH in italiano (lo sente il pubblico),
 // la REGIA in inglese (la leggono i modelli video, che la seguono meglio).
 
-type SplitOut = { sinistra?: string; destra?: string; personaggio_sinistra?: string; personaggio_destra?: string };
+type SplitOut = { sinistra?: string; destra?: string; personaggio_sinistra?: string; personaggio_destra?: string; disposizione?: string };
 type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number; split?: SplitOut };
 
 // La scena a due mondi si riconosce dal contenuto («stacco tra i due»,
@@ -29,12 +29,13 @@ type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: numbe
 // compositore deterministico del popup, non da una descrizione libera.
 const SPLIT_SCHEMA = {
   type: "object",
-  description: "SOLO se la scena mostra DUE mondi o personaggi CONTEMPORANEAMENTE (confronto, stacco fra due, prima/dopo affiancati). Altrimenti va omessa.",
+  description: "SOLO se la scena mostra DUE mondi o stati CONTEMPORANEAMENTE (confronto, stacco fra due, prima/dopo, oppure il sogno/desiderio sullo sfondo). Altrimenti va omessa.",
   properties: {
-    sinistra: { type: "string", description: "IN ENGLISH: cosa si vede nella metà sinistra (ambiente, azione, luce)" },
-    destra: { type: "string", description: "IN ENGLISH: cosa si vede nella metà destra" },
-    personaggio_sinistra: { type: "string", description: "Il NOME del personaggio a sinistra se c'è (es. 'Marco'), altrimenti vuoto" },
-    personaggio_destra: { type: "string", description: "Il NOME del personaggio a destra se c'è" },
+    disposizione: { type: "string", enum: ["affiancati", "profondita"], description: "affiancati = split-screen a due metà (mondi separati). profondita = STESSO spazio: davanti chi vive il problema, sullo sfondo la situazione desiderata o il contrasto." },
+    sinistra: { type: "string", description: "IN ENGLISH: metà sinistra (affiancati) oppure il PRIMO PIANO (profondita): ambiente, azione, luce" },
+    destra: { type: "string", description: "IN ENGLISH: metà destra (affiancati) oppure lo SFONDO (profondita)" },
+    personaggio_sinistra: { type: "string", description: "Il NOME del personaggio a sinistra / in primo piano, se c'è (es. 'Marco')" },
+    personaggio_destra: { type: "string", description: "Il NOME del personaggio a destra / sullo sfondo, se c'è" },
   },
   required: ["sinistra", "destra"],
 };
@@ -50,9 +51,11 @@ function abbinaAvatar(nome: string | undefined, avatars: { id: number; name: str
 /** Da `split` dell'AI alla struttura del compositore + regia composta. */
 function layoutDaSplit(split: SplitOut, avatars: { id: number; name: string }[]): { layout: LayoutScena; regia: string } {
   const layout: LayoutScena = {
-    tipo: "split", divisorio: 50,
+    tipo: split.disposizione === "profondita" ? "profondita" : "split",
+    divisorio: 50,
     sinistra: { avatar_id: abbinaAvatar(split.personaggio_sinistra, avatars), descrizione: (split.sinistra ?? "").trim() },
     destra: { avatar_id: abbinaAvatar(split.personaggio_destra, avatars), descrizione: (split.destra ?? "").trim() },
+    posizioni: { davanti: { x: 35, y: 62 }, dietro: { x: 70, y: 32 } },
     elementi: [],
   };
   const nomi = Object.fromEntries(avatars.map((a) => [a.id, a.name]));

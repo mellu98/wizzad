@@ -97,10 +97,10 @@ export async function POST(req: Request) {
       patch.ref_urls = (Array.isArray(body.ref_urls) ? body.ref_urls : [])
         .map((u) => String(u).trim()).filter((u) => /^https?:\/\//.test(u)).slice(0, 4);
     }
-    // La composizione avanzata: null = scena standard, oggetto con tipo
-    // "split" = due mondi. La regia composta arriva insieme, nel prompt.
+    // La composizione avanzata: null = scena standard; "split" = due metà;
+    // "profondita" = davanti/dietro. La regia composta arriva insieme.
     if (body.layout !== undefined) {
-      patch.layout = body.layout && body.layout.tipo === "split" ? body.layout : null;
+      patch.layout = body.layout && ["split", "profondita"].includes(String(body.layout.tipo)) ? body.layout : null;
     }
     const { error } = await supabase.from("studio_scenes").update(patch).eq("id", body.scena_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
