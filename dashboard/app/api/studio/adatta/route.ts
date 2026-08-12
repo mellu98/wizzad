@@ -189,6 +189,85 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, traduzione, tokens: tokensT });
   }
 
+  // Lo script già scritto: tempi, descrizioni di scena, battute. Non è un
+  // copione da dividere — è un'ad già progettata che va SMONTATA nei suoi
+  // pezzi: le battute restano parola per parola (sono lo speech approvato),
+  // le descrizioni visive diventano la regia in inglese, i timestamp le
+  // durate. L'AI qui fa il parser, non l'autore.
+  if (body.azione === "importa") {
+    const stileI = stileById(prog.style);
+    const toolImporta = {
+      name: "script",
+      description: "Lo script smontato in scene.",
+      input_schema: {
+        type: "object",
+        properties: {
+          scene: {
+            type: "array",
+            description: "Le scene nell'ordine dello script, TUTTE.",
+            items: {
+              type: "object",
+              properties: {
+                beat: { type: "string", description: "Etichetta breve della scena se lo script la dà (es. 'Marco', 'Il confronto', 'CTA'), altrimenti vuota." },
+                speech: { type: "string", description: "SOLO il parlato, PAROLA PER PAROLA come nello script (le parti tra virgolette o chiaramente dette). MAI riscritto, mai riassunto. Vuoto se la scena è muta." },
+                regia: { type: "string", description: "IN ENGLISH for the video model, translated from the scene's visual description: shot, setting, action, light. Never describe the face." },
+                durata: { type: "number", description: "Secondi, dai timestamp dello script quando ci sono (es. (8-15) = 7). Altrimenti stimata dalle parole." },
+              },
+              required: ["speech", "regia", "durata"],
+            },
+          },
+        },
+        required: ["scene"],
+      },
+    };
+    let jsonI: { content?: { type: string; name?: string; input?: { scene?: (SceneOut & { beat?: string })[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model, max_tokens: 8000,
+          system:
+            "Sei il parser di script pubblicitari dello Studio. Ricevi uno script GIÀ SCRITTO E APPROVATO, con eventuali timestamp, etichette di scena, descrizioni visive e battute. " +
+            "Il tuo lavoro è SMONTARLO, non riscriverlo: lo speech resta parola per parola com'è nello script — è il testo approvato dal CEO, cambiarlo è un errore. " +
+            "Le descrizioni visive diventano la regia in inglese per i modelli video (mai descrivere il volto: lo tengono le foto di riferimento). I timestamp danno le durate. " +
+            `Formato dell'ad: ${stileI.nome}.`,
+          tools: [toolImporta], tool_choice: { type: "tool", name: "script" },
+          messages: [{ role: "user", content: `LO SCRIPT:\n${transcript.slice(0, 8000)}\n\nSmontalo in scene.` }],
+        }),
+      });
+      jsonI = await res.json();
+      if (!res.ok || jsonI.error) throw new Error(jsonI.error?.message ?? `Claude HTTP ${res.status}`);
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
+    }
+    const bloccoI = (jsonI.content ?? []).find((b) => b.type === "tool_use" && b.name === "script");
+    const sceneI = (bloccoI?.input?.scene ?? []).filter((s) => (s.regia ?? "").trim()).slice(0, 30);
+    if (sceneI.length === 0) return NextResponse.json({ ok: false, error: "Nessuna scena riconosciuta nello script: controlla il formato o usa «Dividi»" }, { status: 502 });
+
+    const brandCorrenteI = await brandAttivo();
+    await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrenteI);
+    const insI = await supabase.from("studio_scenes").insert(sceneI.map((s, i) => ({
+      brand: brandCorrenteI, project_id: pid, idx: i + 1,
+      beat: (s.beat ?? "").trim() || null,
+      speech: (s.speech ?? "").trim() || null,
+      prompt: (s.regia ?? "").trim(),
+      duration_s: Math.min(Math.max(Number(s.durata) || secondiScena, 2), 30),
+      status: "draft",
+    })));
+    if (insI.error) return NextResponse.json({ ok: false, error: insI.error.message }, { status: 500 });
+    await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", brandCorrenteI);
+
+    const tokensI = (jsonI.usage?.input_tokens ?? 0) + (jsonI.usage?.output_tokens ?? 0);
+    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-importa", model, tokens: tokensI });
+    return NextResponse.json({
+      ok: true, n: sceneI.length,
+      totale_s: sceneI.reduce((t, s) => t + (Number(s.durata) || secondiScena), 0),
+      tokens: tokensI,
+    });
+  }
+
   const stile = stileById(prog.style);
 
   // Il contesto brand: le sezioni compilate di posizionamento/prodotto/avatar,

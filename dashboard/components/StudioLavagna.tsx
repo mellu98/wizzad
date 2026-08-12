@@ -77,6 +77,21 @@ export default function StudioLavagna({
     } finally { setBusy(null); }
   }
 
+  // Lo script già progettato — tempi, descrizioni, battute — si SMONTA:
+  // speech parola per parola, descrizioni → regia, timestamp → durate.
+  async function importaScript() {
+    if (busy || !copione.trim()) return;
+    if (scene.length > 0 && !confirm(`Le ${scene.length} scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?`)) return;
+    setBusy("importa"); setMsg("Smonto lo script in scene…");
+    try {
+      const j = await postJson("/api/studio/adatta", { azione: "importa", progetto_id: progettoId, testo: copione.trim() });
+      setMsg(j.ok
+        ? `Script importato: ${j.n} scene con battute intatte, regia e durate dai tempi (${j.totale_s}s totali). Sono nello Storyboard.`
+        : `Import fallito: ${j.error}`);
+      if (j.ok) router.refresh();
+    } finally { setBusy(null); }
+  }
+
   async function dividi(adatta: boolean) {
     if (busy || !copione.trim()) return;
     if (scene.length > 0 && !confirm(`Le ${scene.length} scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?`)) return;
@@ -245,6 +260,11 @@ export default function StudioLavagna({
               <span className="lav-cop-conto">
                 {contaCopione > 0 && `${contaCopione} parole → ~${Math.max(1, Math.ceil(contaCopione / parolePerDurata(secondiClip).max))} scene`}
               </span>
+              <button className="tk-btn" type="button" disabled={!!busy || !copione.trim()}
+                title="Per script GIÀ progettati, con tempi tipo (0-8), descrizioni di scena e battute: le battute restano parola per parola, le descrizioni diventano la regia, i timestamp le durate. L'AI smonta, non riscrive."
+                onClick={importaScript}>
+                {busy === "importa" ? "Smonto…" : "🎬 Importa script (con regia)"}
+              </button>
               <button className="tk-btn" type="button" disabled={!!busy || !copione.trim()}
                 title="L'AI riscrive il testo per ONYX e lo divide in scene con regia, in una chiamata sola. Il testo NON resta parola per parola."
                 onClick={() => dividi(true)}>
