@@ -8498,6 +8498,15 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 .sb-frame-lib:hover { border-color: var(--accent); color: var(--accent); }
 .sb-frame-pul { margin-top: 4px; appearance: none; text-align: center; }
+.sb-audio-meta {
+  display: flex; align-items: center; gap: 6px; margin-top: 4px;
+  font-size: 10.5px; color: var(--ink-muted);
+}
+.sb-audio-meta button {
+  margin-left: auto; border: 1px solid var(--border); background: none; color: var(--ink-muted);
+  border-radius: 6px; padding: 0 5px; font-size: 10px; cursor: pointer; line-height: 1.5;
+}
+.sb-audio-meta button:hover { border-color: var(--accent); color: var(--accent); }
 .sfp-body { padding: 14px 18px; overflow-y: auto; min-height: 0; flex: 1; }
 .sfp-gruppo { margin-bottom: 16px; }
 .sfp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }

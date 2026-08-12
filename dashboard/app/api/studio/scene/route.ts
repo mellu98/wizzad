@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript" | "dividi" | "sposta";
     scena_id?: number; progetto_id?: number;
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
-    start_image_url?: string; video_url?: string; transcript?: string;
+    start_image_url?: string; video_url?: string; audio_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
     avatar_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string; voice_id?: string | null;
     layout?: { tipo?: string } | null;
@@ -96,6 +96,8 @@ export async function POST(req: Request) {
     if (body.avatar_id !== undefined) patch.avatar_id = Number(body.avatar_id) || null;
     // Lo stato emotivo: vuoto = neutro, nessuna iniezione nel prompt.
     if (body.mood !== undefined) patch.mood = String(body.mood ?? "").trim() || null;
+    // L'audio generato si può togliere: la voce si rifà quando serve.
+    if (body.audio_url !== undefined) patch.audio_url = body.audio_url || null;
     // La voce della scena: vuoto = quella del progetto. Serve alle scene in
     // cui parla un personaggio diverso dal solito.
     if (body.voice_id !== undefined) patch.voice_id = String(body.voice_id ?? "").trim() || null;

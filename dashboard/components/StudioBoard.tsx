@@ -287,7 +287,21 @@ export default function StudioBoard({
     if (j.ok) avviaPolling();
   }
 
-  // Pulire il frame della scena: sottotitoli, figura nell'angolo, personaggio,
+  // Svuotare la scena: via frame e clip, si torna a «Genera start frame».
+  // Gli asset NON si perdono — vivono in libreria come righe loro: qui si
+  // stacca solo il collegamento, e il visual si riprende quando si vuole.
+  async function svuotaVisual(s: Scena) {
+    if (!s.start_image_url && !s.video_url) return;
+    if (!confirm(`Svuotare il visual della scena ${s.idx}? Frame e clip restano in libreria: qui la scena torna vuota.`)) return;
+    patchScena(s.id, { start_image_url: null, video_url: null, status: "draft" });
+    const j = await post("/api/studio/scene", {
+      azione: "salva", scena_id: s.id, start_image_url: "", video_url: "",
+    });
+    setMsg(j.ok ? `Scena ${s.idx} svuotata: il materiale resta in libreria.` : `Non svuotata: ${j.error}`);
+    if (j.ok) router.refresh();
+  }
+
+  // Ritoccare il frame della scena: sottotitoli, figura nell'angolo, personaggio,
   // greenscreen. Il risultato NON sovrascrive niente — arriva in libreria come
   // versione, e da lì lo si sceglie col picker. Una pulizia è una modifica
   // chirurgica: si giudica prima di metterla in scena.
@@ -661,9 +675,15 @@ export default function StudioBoard({
                     title="Scegli il frame dalla libreria, o parti da un'immagine come riferimento">
                     🖼 {s.start_image_url ? "Cambia dalla libreria" : "Dalla libreria"}
                   </button>
+                  {(s.start_image_url || s.video_url) && (
+                    <button className="sb-frame-lib" type="button" onClick={() => void svuotaVisual(s)}
+                      title="Torna alla scena vuota: frame e clip restano in libreria">
+                      🧹 Svuota la scena
+                    </button>
+                  )}
                   {s.start_image_url && (
                     <select className="sb-frame-lib sb-frame-pul" value="" disabled={busy[`pul-${s.id}`]}
-                      title="Pulisci questo frame: il risultato resta in libreria come versione, non sovrascrive"
+                      title="Ritocca questo frame: il risultato resta in libreria come versione, non sovrascrive"
                       onChange={(e) => {
                         const v = e.target.value;
                         if (!v) return;
@@ -674,14 +694,34 @@ export default function StudioBoard({
                         void pulisciFrame(s, v, nomi[v] ?? v);
                         e.currentTarget.value = "";
                       }}>
-                      <option value="">{busy[`pul-${s.id}`] ? "…" : `🧹 Pulisci · ${eur(stimaImmagine)}`}</option>
+                      <option value="">{busy[`pul-${s.id}`] ? "…" : `✨ Ritocca · ${eur(stimaImmagine)}`}</option>
                       <option value="sottotitoli">🚫 Togli i sottotitoli</option>
                       <option value="angolo">🧹 Togli figura nell&apos;angolo</option>
                       <option value="personaggio">🧍 Togli il personaggio</option>
                       <option value="greenscreen">🟩 Metti su greenscreen</option>
                     </select>
                   )}
-                  {s.audio_url && <audio className="sb-audio" src={s.audio_url} controls />}
+                  {s.audio_url && (
+                    <>
+                      <audio className="sb-audio" src={s.audio_url} controls />
+                      {/* Con quale voce è stato fatto: senza, per rifarlo uguale
+                          si tira a indovinare fra venti nomi. */}
+                      <div className="sb-audio-meta">
+                        <span title="La voce usata per questo audio">
+                          🎙 {voci.find((v) => v.voice_id === (s.voice_id ?? voce))?.name
+                            ?? (s.voice_id ? "voce non più in lista" : "voce del progetto")}
+                        </span>
+                        <button type="button" title="Togli l'audio (la voce si rigenera quando vuoi)"
+                          onClick={async () => {
+                            if (!confirm("Togliere l'audio di questa scena?")) return;
+                            patchScena(s.id, { audio_url: null });
+                            const j = await post("/api/studio/scene", { azione: "salva", scena_id: s.id, audio_url: "" });
+                            setMsg(j.ok ? `Scena ${s.idx}: audio tolto.` : `Non tolto: ${j.error}`);
+                            if (j.ok) router.refresh();
+                          }}>✕</button>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="sb-fields">
