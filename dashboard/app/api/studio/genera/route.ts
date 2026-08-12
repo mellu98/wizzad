@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
@@ -78,7 +78,9 @@ export async function POST(req: Request) {
   if (body.tipo === "immagine") {
     let riferimenti: string[] = [];
     let chiE = "";
-    const avatarId = sc.studio_projects?.avatar_id ?? null;
+    // L'avatar della scena vince su quello del progetto: un'ad con due
+    // personaggi (Marco e Luca) non può avere un volto solo.
+    const avatarId = (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
     if (avatarId) {
       const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).maybeSingle();
       const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
@@ -134,7 +136,8 @@ export async function POST(req: Request) {
     // Chi è il personaggio va ridetto anche qui: la clip parte dal frame, ma
     // il modello video puo' comunque farlo derivare se non glielo ripeti.
     let chiE: string | null = null;
-    const avId = (sc.studio_projects as { avatar_id?: number | null } | undefined)?.avatar_id ?? null;
+    const avId = (sc.avatar_id as number | null)
+      ?? (sc.studio_projects as { avatar_id?: number | null } | undefined)?.avatar_id ?? null;
     if (avId) {
       const av = await supabase.from("studio_avatars").select("name, description").eq("id", avId).maybeSingle();
       const a = av.data as { name: string; description: string | null } | null;

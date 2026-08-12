@@ -14,6 +14,7 @@ export async function POST(req: Request) {
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
+    avatar_id?: number | null;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
@@ -85,6 +86,8 @@ export async function POST(req: Request) {
     if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;
     if (body.durata !== undefined) patch.duration_s = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     if (body.start_image_url !== undefined) patch.start_image_url = body.start_image_url || null;
+    // L'avatar della scena: vuoto = quello del progetto, come la voce.
+    if (body.avatar_id !== undefined) patch.avatar_id = Number(body.avatar_id) || null;
     const { error } = await supabase.from("studio_scenes").update(patch).eq("id", body.scena_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });

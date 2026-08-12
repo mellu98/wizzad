@@ -21,7 +21,7 @@ export const maxDuration = 120;
 type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number };
 
 export async function POST(req: Request) {
-  let body: { progetto_id?: number; azione?: string; testo?: string; secondi?: number };
+  let body: { progetto_id?: number; azione?: string; testo?: string; secondi?: number; scena_id?: number; forza?: boolean };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
   if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
@@ -54,7 +54,12 @@ export async function POST(req: Request) {
       .select("id, idx, speech, prompt, duration_s")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
     const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number }[]) ?? [];
-    const daFare = tutte.filter((s) => (s.speech ?? "").trim() && !(s.prompt ?? "").trim());
+    const conCopy = tutte.filter((s) => (s.speech ?? "").trim());
+    // Tre modi: default = solo le scene senza regia; forza = riscrive anche
+    // quelle che ce l'hanno (il copy è cambiato); scena_id = una sola.
+    const soloId = Number(body.scena_id) || null;
+    const daFare = conCopy.filter((s) =>
+      soloId ? s.id === soloId : (body.forza === true || !(s.prompt ?? "").trim()));
     if (daFare.length === 0) return NextResponse.json({ ok: true, n: 0, nota: "Tutte le scene con copy hanno già la regia" });
 
     const toolRegie = {
@@ -91,9 +96,15 @@ export async function POST(req: Request) {
           tools: [toolRegie], tool_choice: { type: "tool", name: "regie" },
           messages: [{
             role: "user",
-            content: "LE SCENE (in ordine):\n" +
-              daFare.map((s) => `Scena ${s.idx} · ${s.duration_s}s — SPEECH: "${(s.speech as string).trim()}"`).join("\n") +
-              "\n\nScrivi la regia di ognuna.",
+            // Il modello vede TUTTA la sequenza (per legare le regie), ma
+            // scrive solo per le scene marcate: le altre sono contesto.
+            content: "LA SEQUENZA COMPLETA (contesto):\n" +
+              conCopy.map((s) => {
+                const marca = daFare.some((d) => d.id === s.id) ? " [SCRIVI LA REGIA]" : "";
+                const regiaEsistente = (s.prompt ?? "").trim() && !marca ? ` — regia esistente: ${(s.prompt as string).slice(0, 120)}` : "";
+                return `Scena ${s.idx} · ${s.duration_s}s${marca} — SPEECH: "${(s.speech as string).trim()}"${regiaEsistente}`;
+              }).join("\n") +
+              `\n\nScrivi la regia SOLO per le scene marcate [SCRIVI LA REGIA] (${daFare.map((d) => d.idx).join(", ")}), coerente con le regie esistenti attorno.`,
           }],
         }),
       });

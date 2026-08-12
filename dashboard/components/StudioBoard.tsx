@@ -24,7 +24,7 @@ import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
-  duration_s: number; shot?: string | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -220,6 +220,17 @@ export default function StudioBoard({
   async function spostaScena(id: number, direzione: "su" | "giu") {
     const j = await post("/api/studio/scene", { azione: "sposta", scena_id: id, direzione });
     if (j.ok) router.refresh();
+  }
+
+  // La regia riscritta DOPO le modifiche: hai toccato il copy, duplicato o
+  // spostato una scena, e la regia vecchia racconta un'altra inquadratura.
+  async function rigeneraRegia(id: number) {
+    setBusy((b) => ({ ...b, [`regia-${id}`]: true }));
+    try {
+      const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", scena_id: id, forza: true });
+      setMsg(j.ok ? "Regia riscritta sul copy attuale." : `Regia non riscritta: ${j.error}`);
+      if (j.ok) router.refresh();
+    } finally { setBusy((b) => ({ ...b, [`regia-${id}`]: false })); }
   }
   async function aggiungiScena() {
     const j = await post("/api/studio/scene", { azione: "aggiungi", progetto_id: progettoId });
@@ -436,7 +447,24 @@ export default function StudioBoard({
                   onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
                   {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
                 </select>
+                {/* Chi sta in scena: un'ad con due personaggi non ha un volto solo.
+                    Vuoto = l'avatar del progetto, come per la voce. */}
+                <select className="sb-mani" value={s.avatar_id ?? ""} title="Chi compare in questa scena (le sue foto entrano nella generazione)"
+                  onChange={(e) => {
+                    const v = e.target.value ? Number(e.target.value) : null;
+                    patchScena(s.id, { avatar_id: v });
+                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
+                  }}>
+                  <option value="">👤 avatar del progetto</option>
+                  {avatars.map((a) => (
+                    <option key={a.id} value={a.id} disabled={!a.conFoto}>{a.name}{a.conFoto ? "" : " — senza foto"}</option>
+                  ))}
+                </select>
                 <span className="sb-tools">
+                  <button onClick={() => rigeneraRegia(s.id)} disabled={busy[`regia-${s.id}`] || !(s.speech ?? "").trim()}
+                    title="Riscrivi la regia in base al copy attuale: da premere dopo modifiche, duplicazioni o spostamenti" type="button">
+                    {busy[`regia-${s.id}`] ? "…" : "↻"}
+                  </button>
                   <button onClick={() => spostaScena(s.id, "su")} title="Sposta su" type="button">↑</button>
                   <button onClick={() => spostaScena(s.id, "giu")} title="Sposta giù" type="button">↓</button>
                   <button onClick={() => azioneScena(s.id, "duplica")} title="Duplica" type="button">⧉</button>
