@@ -28,7 +28,7 @@ import type { LayoutScena } from "@/lib/studio/composizione";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
-  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; voice_id?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -543,6 +543,21 @@ export default function StudioBoard({
                 <select className="sb-mani" value={s.shot ?? "non_specificato"} title="Cosa fanno le mani nella clip"
                   onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
                   {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
+                </select>
+                {/* La voce di QUESTA scena: vuoto = quella del progetto. In
+                    un'ad con più personaggi ognuno ha la sua. */}
+                <select className="sb-mani" value={s.voice_id ?? ""}
+                  title="La voce di questa scena (ElevenLabs): vuoto = la voce del progetto"
+                  onChange={(e) => {
+                    const v = e.target.value || null;
+                    patchScena(s.id, { voice_id: v });
+                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, voice_id: v });
+                    if (v) provaVoce(v);
+                  }}>
+                  <option value="">🎙 voce del progetto</option>
+                  {voci.map((v) => (
+                    <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>
+                  ))}
                 </select>
                 {/* La clip parla o è muta: due protocolli di produzione. Auto =
                     se c'è lo speech lo dice, com'è sempre stato. */}

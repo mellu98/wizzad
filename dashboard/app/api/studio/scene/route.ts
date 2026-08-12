@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; video_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
-    avatar_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string;
+    avatar_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string; voice_id?: string | null;
     layout?: { tipo?: string } | null;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -96,6 +96,9 @@ export async function POST(req: Request) {
     if (body.avatar_id !== undefined) patch.avatar_id = Number(body.avatar_id) || null;
     // Lo stato emotivo: vuoto = neutro, nessuna iniezione nel prompt.
     if (body.mood !== undefined) patch.mood = String(body.mood ?? "").trim() || null;
+    // La voce della scena: vuoto = quella del progetto. Serve alle scene in
+    // cui parla un personaggio diverso dal solito.
+    if (body.voice_id !== undefined) patch.voice_id = String(body.voice_id ?? "").trim() || null;
     // La clip parla o è muta: due protocolli di produzione diversi.
     if (body.audio_mode !== undefined) {
       patch.audio_mode = ["auto", "parlata", "muta"].includes(String(body.audio_mode)) ? body.audio_mode : "auto";
@@ -153,7 +156,7 @@ export async function POST(req: Request) {
     const { data, error } = await supabase.from("studio_scenes").insert({
       brand: brandCorrente, project_id: s.project_id, idx: dopo + 1,
       beat: s.beat, section: s.section, speech: s.speech, prompt: s.prompt,
-      duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, mood: s.mood, audio_mode: s.audio_mode ?? 'auto',
+      duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, mood: s.mood, audio_mode: s.audio_mode ?? 'auto', voice_id: s.voice_id,
       ref_urls: s.ref_urls ?? [], layout: s.layout ?? null,
       // Il visual NON si copia: si duplica per fare una VARIANTE, e il frame
       // vecchio la trascinerebbe dov'era. Si sceglie dopo — generandolo,
