@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { componiRegia, type LayoutScena, type ElementoLayout } from "@/lib/studio/composizione";
+import { EMOZIONI } from "@/lib/studio/emozioni";
 
 // La composizione avanzata di una scena.
 //
@@ -181,13 +182,28 @@ export default function SceneComposer({
                       ? (k === "sinistra" ? "● In primo piano (nitido, vicino)" : "○ Sullo sfondo (la situazione desiderata)")
                       : (k === "sinistra" ? "◧ Lato sinistro" : "◨ Lato destro")}
                   </div>
-                  <select className="sb-voice" value={lay[k].avatar_id ?? ""}
-                    onChange={(e) => lato(k, { avatar_id: e.target.value ? Number(e.target.value) : null })}>
-                    <option value="">Nessun personaggio</option>
-                    {avatars.map((a) => (
-                      <option key={a.id} value={a.id} disabled={!a.conFoto}>{a.name}{a.conFoto ? "" : " — senza foto"}</option>
-                    ))}
-                  </select>
+                  <div className="cmp-lato-riga">
+                    <select className="sb-voice" value={lay[k].avatar_id ?? ""}
+                      onChange={(e) => lato(k, { avatar_id: e.target.value ? Number(e.target.value) : null })}>
+                      <option value="">Nessun personaggio</option>
+                      {avatars.map((a) => (
+                        <option key={a.id} value={a.id} disabled={!a.conFoto}>{a.name}{a.conFoto ? "" : " — senza foto"}</option>
+                      ))}
+                    </select>
+                    {/* Lo stato d'animo del LATO: il confronto vive qui —
+                        esausto da una parte, sereno dall'altra. */}
+                    <select className="sb-voice" value={lay[k].mood ?? ""}
+                      title="Lo stato d'animo di questo personaggio: entra nella regia coi suoi sintomi"
+                      onChange={(e) => lato(k, { mood: e.target.value || null })}>
+                      <option value="">😐 neutro</option>
+                      <optgroup label="Negativi">
+                        {EMOZIONI.filter((e) => e.gruppo === "negativa").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                      </optgroup>
+                      <optgroup label="Positivi">
+                        {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                      </optgroup>
+                    </select>
+                  </div>
                   <textarea className="cmp-descr" value={lay[k].descrizione}
                     placeholder={lay.tipo === "profondita"
                       ? (k === "sinistra"

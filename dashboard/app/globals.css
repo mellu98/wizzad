@@ -8437,6 +8437,8 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .cmp-pos.davanti { font-size: 22px; border-color: var(--accent); }
 .cmp-pos.dietro { font-size: 14px; opacity: .75; }
 .cmp-lati { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cmp-lato-riga { display: flex; gap: 8px; flex-wrap: wrap; }
+.cmp-lato-riga .sb-voice { max-width: none; flex: 1; min-width: 150px; }
 .cmp-lato { display: flex; flex-direction: column; gap: 7px; }
 .cmp-descr {
   width: 100%; min-height: 74px; padding: 9px 11px; border: 1px solid var(--border-strong);

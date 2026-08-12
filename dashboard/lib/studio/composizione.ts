@@ -9,6 +9,8 @@
 // diventano zone che i modelli immagine capiscono: "upper left", "bottom
 // center of the RIGHT half".
 
+import { emozioneById } from "./emozioni";
+
 export type ElementoLayout = {
   /** "prodotto" | "ref:<url>" | "testo:<label>" */
   id: string;
@@ -19,6 +21,8 @@ export type ElementoLayout = {
 export type LatoLayout = {
   avatar_id: number | null;
   descrizione: string;
+  /** id dal catalogo emozioni: ogni lato ha il SUO stato d'animo */
+  mood?: string | null;
 };
 
 export type LayoutScena = {
@@ -49,6 +53,12 @@ function zona(x: number, y: number, divisorio: number): string {
   const dentro = x < divisorio ? x / Math.max(divisorio, 1) : (x - divisorio) / Math.max(100 - divisorio, 1);
   const oriz = dentro < 0.33 ? "inner" : dentro < 0.66 ? "center" : "outer";
   return `${vert} ${oriz} part of the ${lato} half`;
+}
+
+/** Lo stato d'animo del lato, coi sintomi: vuoto = niente iniezione. */
+function statoDelLato(l: LatoLayout): string {
+  const e = emozioneById(l.mood);
+  return e ? ` Their emotional state: ${e.prompt} — it must read clearly on the face and body.` : "";
 }
 
 function descriviElemento(id: string): string {
@@ -87,8 +97,8 @@ function componiProfondita(layout: LayoutScena, nomi: Record<number, string>): s
 
   const righe: string[] = [
     "Depth composition: ONE continuous space, TWO planes that tell two states at once.",
-    `FOREGROUND (sharp, close to the camera, positioned in the ${zonaPiena(clamp(pd.x, 0, 100), clamp(pd.y, 0, 100))}) — ${chi(layout.sinistra, "the subject")}. ${layout.sinistra.descrizione.trim() || "…"}`,
-    `BACKGROUND (further away in the same room/space, gently softened by depth of field, positioned in the ${zonaPiena(clamp(ps.x, 0, 100), clamp(ps.y, 0, 100))}) — ${chi(layout.destra, "the background figure")}. ${layout.destra.descrizione.trim() || "…"}`,
+    `FOREGROUND (sharp, close to the camera, positioned in the ${zonaPiena(clamp(pd.x, 0, 100), clamp(pd.y, 0, 100))}) — ${chi(layout.sinistra, "the subject")}. ${layout.sinistra.descrizione.trim() || "…"}${statoDelLato(layout.sinistra)}`,
+    `BACKGROUND (further away in the same room/space, gently softened by depth of field, positioned in the ${zonaPiena(clamp(ps.x, 0, 100), clamp(ps.y, 0, 100))}) — ${chi(layout.destra, "the background figure")}. ${layout.destra.descrizione.trim() || "…"}${statoDelLato(layout.destra)}`,
     "The background is the situation the foreground subject wishes for (or its contrast): visible, readable, but clearly behind. Both planes share the same lighting logic and perspective — one world, two moments.",
   ];
   for (const e of layout.elementi ?? []) {
@@ -108,8 +118,8 @@ function componiSplit(layout: LayoutScena, nomi: Record<number, string>): string
 
   const righe: string[] = [
     `Split-screen composition: the frame is divided by a clean vertical split line at ${Math.round(d)}% from the left edge. The two halves are two different worlds shown at the same time, in visual contrast with each other.`,
-    `LEFT half (${Math.round(d)}% of the frame width) — ${chi(sx)}. ${sx.descrizione.trim() || "…"}`,
-    `RIGHT half (${Math.round(100 - d)}% of the frame width) — ${chi(dx)}. ${dx.descrizione.trim() || "…"}`,
+    `LEFT half (${Math.round(d)}% of the frame width) — ${chi(sx)}. ${sx.descrizione.trim() || "…"}${statoDelLato(sx)}`,
+    `RIGHT half (${Math.round(100 - d)}% of the frame width) — ${chi(dx)}. ${dx.descrizione.trim() || "…"}${statoDelLato(dx)}`,
   ];
 
   for (const e of layout.elementi ?? []) {

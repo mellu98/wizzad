@@ -6,6 +6,7 @@ import { parolePerDurata } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 import { componiRegia, type LayoutScena } from "@/lib/studio/composizione";
+import { EMOZIONI } from "@/lib/studio/emozioni";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -20,7 +21,7 @@ export const maxDuration = 120;
 // Due lingue, due destinatari: lo SPEECH in italiano (lo sente il pubblico),
 // la REGIA in inglese (la leggono i modelli video, che la seguono meglio).
 
-type SplitOut = { sinistra?: string; destra?: string; personaggio_sinistra?: string; personaggio_destra?: string; disposizione?: string };
+type SplitOut = { sinistra?: string; destra?: string; personaggio_sinistra?: string; personaggio_destra?: string; disposizione?: string; stato_sinistra?: string; stato_destra?: string };
 type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number; split?: SplitOut };
 
 // La scena a due mondi si riconosce dal contenuto («stacco tra i due»,
@@ -36,6 +37,8 @@ const SPLIT_SCHEMA = {
     destra: { type: "string", description: "IN ENGLISH: metà destra (affiancati) oppure lo SFONDO (profondita)" },
     personaggio_sinistra: { type: "string", description: "Il NOME del personaggio a sinistra / in primo piano, se c'è (es. 'Marco')" },
     personaggio_destra: { type: "string", description: "Il NOME del personaggio a destra / sullo sfondo, se c'è" },
+    stato_sinistra: { type: "string", enum: EMOZIONI.map((e) => e.id), description: "Lo stato d'animo del personaggio a sinistra / in primo piano, se evidente dal copy (es. 'esausto')" },
+    stato_destra: { type: "string", enum: EMOZIONI.map((e) => e.id), description: "Lo stato d'animo del personaggio a destra / sullo sfondo, se evidente (es. 'sereno')" },
   },
   required: ["sinistra", "destra"],
 };
@@ -53,8 +56,8 @@ function layoutDaSplit(split: SplitOut, avatars: { id: number; name: string }[])
   const layout: LayoutScena = {
     tipo: split.disposizione === "profondita" ? "profondita" : "split",
     divisorio: 50,
-    sinistra: { avatar_id: abbinaAvatar(split.personaggio_sinistra, avatars), descrizione: (split.sinistra ?? "").trim() },
-    destra: { avatar_id: abbinaAvatar(split.personaggio_destra, avatars), descrizione: (split.destra ?? "").trim() },
+    sinistra: { avatar_id: abbinaAvatar(split.personaggio_sinistra, avatars), descrizione: (split.sinistra ?? "").trim(), mood: EMOZIONI.some((e) => e.id === split.stato_sinistra) ? split.stato_sinistra : null },
+    destra: { avatar_id: abbinaAvatar(split.personaggio_destra, avatars), descrizione: (split.destra ?? "").trim(), mood: EMOZIONI.some((e) => e.id === split.stato_destra) ? split.stato_destra : null },
     posizioni: { davanti: { x: 35, y: 62 }, dietro: { x: 70, y: 32 } },
     elementi: [],
   };
