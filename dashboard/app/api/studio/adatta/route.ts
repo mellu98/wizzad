@@ -4,6 +4,7 @@ import { resolveCreds } from "@/lib/integrations";
 import { stileById } from "@/lib/studio/styles";
 import { parolePerDurata } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
+import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -283,7 +284,10 @@ export async function POST(req: Request) {
 
   // Il contesto brand: le sezioni compilate di posizionamento/prodotto/avatar,
   // tagliate — servono i fatti, non un romanzo nel prompt.
-  const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
+  const fidBibbia = await bibbiaFolderDiProgetto(pid);
+  let bibQ = supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
+  bibQ = fidBibbia ? bibQ.eq("folder_id", fidBibbia) : bibQ.is("folder_id", null);
+  const bib = await bibQ;
   const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
     .filter((s) => /^0[012]-/.test(s.path) && (s.content ?? "").trim())
     .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 900)}`)

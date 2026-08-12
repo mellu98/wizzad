@@ -381,11 +381,11 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
     case "bibbia_leggi": {
       const path = String(args.path ?? "").trim();
       if (!path) {
-        const { data } = await sb.from("bibbia_sections").select("path, title, locked, content").eq("brand", BRAND).order("path");
+        const { data } = await sb.from("bibbia_sections").select("path, title, locked, content").eq("brand", BRAND).is("folder_id", null).order("path");
         const rows = (data as { path: string; title: string; locked: boolean; content: string | null }[]) ?? [];
         return ["INDICE BIBBIA", ...rows.map((r) => `${r.locked ? "🔒" : "  "} ${r.path} — ${r.title} (${(r.content ?? "").trim().length ? "compilata" : "vuota"})`)].join("\n");
       }
-      const { data } = await sb.from("bibbia_sections").select("path, title, content, locked").eq("brand", BRAND).eq("path", path).maybeSingle();
+      const { data } = await sb.from("bibbia_sections").select("path, title, content, locked").eq("brand", BRAND).eq("path", path).is("folder_id", null).maybeSingle();
       const r = data as { path: string; title: string; content: string | null; locked: boolean } | null;
       if (!r) return `Sezione "${path}" inesistente. Chiedi l'indice senza path.`;
       return `${r.path} — ${r.title}${r.locked ? " (BLOCCATA)" : ""}\n\n${r.content ?? "(vuota)"}`;
@@ -395,7 +395,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       const path = String(args.path ?? "").trim();
       const contenuto = String(args.contenuto ?? "").trim();
       if (!path || !contenuto) return "Errore: path e contenuto sono obbligatori.";
-      const { data } = await sb.from("bibbia_sections").select("id, content, locked, title").eq("brand", BRAND).eq("path", path).maybeSingle();
+      const { data } = await sb.from("bibbia_sections").select("id, content, locked, title").eq("brand", BRAND).eq("path", path).is("folder_id", null).maybeSingle();
       const sec = data as { id: number; content: string | null; locked: boolean; title: string } | null;
       if (!sec) return `Sezione "${path}" inesistente.`;
 

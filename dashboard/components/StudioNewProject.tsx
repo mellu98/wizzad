@@ -8,10 +8,11 @@ import { FLOWS, durataFlow } from "@/lib/studio/flows";
 // Nuova ad in due passi: PRIMA scegli il formato (i nove che funzionano nel
 // feed, dal catalogo di esempi reali), POI nome/angolo/avatar. Il preset entra
 // in ogni generazione del progetto: è quello che tiene le scene coerenti.
-export default function StudioNewProject({ avatars, angoli = [] }: {
+export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }: {
   avatars: { id: number; name: string }[];
   /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
   angoli?: string[];
+  cartelle?: { id: number; name: string }[];
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState(false);
@@ -20,6 +21,7 @@ export default function StudioNewProject({ avatars, angoli = [] }: {
   const [angolo, setAngolo] = useState("");
   const [avatarId, setAvatarId] = useState<string>("");
   const [formato, setFormato] = useState("9:16");
+  const [cartella, setCartella] = useState<string>("");
   const [flow, setFlow] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export default function StudioNewProject({ avatars, angoli = [] }: {
     try {
       const r = await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: !flow }),
+        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: !flow, folder_id: cartella ? Number(cartella) : undefined }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "errore");
@@ -128,6 +130,12 @@ export default function StudioNewProject({ avatars, angoli = [] }: {
           <option value="">{scelto.serveAvatar ? "⚠ Scegli un avatar (questo stile vive sul personaggio)" : "Senza avatar (per questo stile va bene)"}</option>
           {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
+        {cartelle.length > 0 && (
+          <select value={cartella} onChange={(e) => setCartella(e.target.value)} title="In quale cartella nasce il progetto">
+            <option value="">🗂 Senza cartella</option>
+            {cartelle.map((c) => <option key={c.id} value={c.id}>🗂 {c.name}</option>)}
+          </select>
+        )}
         <select value={formato} onChange={(e) => setFormato(e.target.value)}>
           <option value="9:16">9:16 verticale</option>
           <option value="1:1">1:1 quadrato</option>

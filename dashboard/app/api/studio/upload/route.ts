@@ -14,7 +14,7 @@ export const maxDuration = 300;
 // trascrizione Scribe automatica), un frame marcato, o una foto di avatar.
 export async function POST(req: Request) {
   let body: {
-    azione?: "firma" | "registra_video" | "registra_frame" | "registra_avatar" | "trascrivi";
+    azione?: "firma" | "registra_video" | "registra_frame" | "registra_avatar" | "trascrivi" | "url_pubblico";
     nome?: string; content_type?: string;
     progetto_id?: number; avatar_id?: number; path?: string; t?: number;
   };
@@ -30,6 +30,13 @@ export async function POST(req: Request) {
   }
 
   const publicUrl = (path: string) => supabase.storage.from("studio").getPublicUrl(path).data.publicUrl;
+
+  // L'URL pubblico di un file appena caricato: serve ai riferimenti di scena,
+  // che salvano l'URL sulla scena invece di registrare un asset.
+  if (body.azione === "url_pubblico") {
+    if (!body.path) return NextResponse.json({ ok: false, error: "path mancante" }, { status: 400 });
+    return NextResponse.json({ ok: true, url: publicUrl(body.path) });
+  }
 
   if (body.azione === "registra_video") {
     if (!body.progetto_id || !body.path) return NextResponse.json({ ok: false, error: "progetto_id e path obbligatori" }, { status: 400 });

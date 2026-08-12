@@ -24,7 +24,7 @@ import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
-  duration_s: number; shot?: string | null; avatar_id?: number | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -237,6 +237,42 @@ export default function StudioBoard({
     if (j.ok) router.refresh();
   }
 
+  // La revisione totale: dopo un giro di modifiche, duplicazioni e spostamenti
+  // le regie raccontano un'ad che non c'è più. Una chiamata sola le riscrive
+  // tutte, in sequenza, sul copy attuale.
+  async function rivediTutteLeRegie() {
+    if (busy.regieTutte) return;
+    if (!confirm("Riscrivo TUTTE le regie sul copy attuale, in sequenza. Quelle esistenti vengono sostituite. Procedo?")) return;
+    setBusy((b) => ({ ...b, regieTutte: true }));
+    try {
+      const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", forza: true });
+      setMsg(j.ok ? `${j.n} regie riscritte in sequenza sul copy attuale.` : `Revisione fallita: ${j.error}`);
+      if (j.ok) router.refresh();
+    } finally { setBusy((b) => ({ ...b, regieTutte: false })); }
+  }
+
+  // I riferimenti della scena: un logo, un pack — l'elemento che il modello
+  // non può inventare va ALLEGATO, non descritto nel prompt.
+  async function salvaRefs(s: Scena, refs: string[]) {
+    patchScena(s.id, { ref_urls: refs });
+    await post("/api/studio/scene", { azione: "salva", scena_id: s.id, ref_urls: refs });
+  }
+  async function caricaRef(s: Scena, file: File) {
+    setBusy((b) => ({ ...b, [`ref-${s.id}`]: true })); setMsg(null);
+    try {
+      const firma = await post("/api/studio/upload", { azione: "firma", nome: file.name });
+      if (!firma.ok) throw new Error(firma.error);
+      const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/png" }, body: file });
+      if (!put.ok) throw new Error(`Upload fallito (${put.status})`);
+      const pub = await post("/api/studio/upload", { azione: "url_pubblico", path: firma.path });
+      if (!pub.ok) throw new Error(pub.error);
+      await salvaRefs(s, [...(s.ref_urls ?? []), String(pub.url)].slice(0, 4));
+      setMsg("Riferimento aggiunto: entrerà com'è nella generazione dell'immagine di questa scena.");
+    } catch (e) {
+      setMsg("Riferimento non caricato: " + (e instanceof Error ? e.message : String(e)));
+    } finally { setBusy((b) => ({ ...b, [`ref-${s.id}`]: false })); }
+  }
+
   // Le due ondate. Ogni riga del log è un fatto avvenuto, non una promessa.
   async function generaTutto() {
     if (busy.tutto) return;
@@ -429,6 +465,16 @@ export default function StudioBoard({
 
       {tab === "storyboard" && (
         <div className="sb-scenes">
+          {scene.some((s) => (s.speech ?? "").trim()) && (
+            <div className="sb-regie-bar">
+              <button className="tk-btn" type="button" disabled={busy.regieTutte} onClick={rivediTutteLeRegie}>
+                {busy.regieTutte ? "Riscrivo…" : "↻ Rivedi tutte le regie"}
+              </button>
+              <span className="tk-muted">
+                riscrive ogni regia sul copy attuale, in sequenza — il gesto da fare dopo un giro di modifiche
+              </span>
+            </div>
+          )}
           {scene.map((s) => (
             <div key={s.id} className={`sb-scene ${s.status === "error" ? "err" : ""}`}>
               <div className="sb-scene-head">
@@ -509,6 +555,26 @@ export default function StudioBoard({
                       onChange={(e) => patchScena(s.id, { prompt: e.target.value })}
                       onBlur={(e) => salva(s.id, "prompt", e.target.value)}
                     />
+                    <span className="sb-refs">
+                      <span className="sb-refs-eti" title="Un logo, un pack, una grafica: l'elemento che il modello non può inventare va allegato, non descritto. Entra nella generazione dell'immagine di questa scena, esattamente com'è.">
+                        Riferimenti scena
+                      </span>
+                      {(s.ref_urls ?? []).map((u) => (
+                        <span className="sb-ref" key={u}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={u} alt="" />
+                          <button type="button" title="Togli questo riferimento"
+                            onClick={() => salvaRefs(s, (s.ref_urls ?? []).filter((x) => x !== u))}>✕</button>
+                        </span>
+                      ))}
+                      {(s.ref_urls ?? []).length < 4 && (
+                        <label className="sb-ref-add" title="Carica un'immagine (es. il logo di Shopify)">
+                          {busy[`ref-${s.id}`] ? "…" : "＋"}
+                          <input type="file" accept="image/*" hidden
+                            onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaRef(s, f); e.currentTarget.value = ""; }} />
+                        </label>
+                      )}
+                    </span>
                   </label>
                 </div>
               </div>

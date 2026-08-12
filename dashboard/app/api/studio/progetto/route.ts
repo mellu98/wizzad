@@ -10,7 +10,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string };
+  let body: { azione?: "crea" | "elimina"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -29,6 +29,7 @@ export async function POST(req: Request) {
   if (!nome) return NextResponse.json({ ok: false, error: "Nome mancante" }, { status: 400 });
   const { data, error } = await supabase.from("studio_projects").insert({
     brand: (await brandAttivo()), name: nome.slice(0, 160),
+    folder_id: Number(body.folder_id) || null,
     angle: body.angolo?.trim() || null,
     brief: body.brief?.trim() || null,
     aspect_ratio: ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato : "9:16",

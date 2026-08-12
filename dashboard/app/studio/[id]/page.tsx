@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import StudioBoard from "@/components/StudioBoard";
+import StudioProjectFolder from "@/components/StudioProjectFolder";
 import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig } from "@/lib/studio/providers";
 import { elevenConfig } from "@/lib/studio/elevenlabs";
@@ -17,7 +18,7 @@ type Progetto = {
   style: string | null; reference_video_url: string | null; reference_transcript: string | null;
   reference_translation: string | null; reference_words: { testo: string; da: number; a: number }[] | null;
   image_model_id: number | null; video_model_id: number | null; flow: string | null;
-  vo_url: string | null; vo_duration: number | null;
+  vo_url: string | null; vo_duration: number | null; folder_id: number | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -26,7 +27,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   if (!pid) notFound();
 
   const supabase = getServerSupabase();
-  const [pRes, sRes, aRes, bRes, avRes, cfg, eleven, mRes, angRes] = await Promise.all([
+  const [pRes, sRes, aRes, bRes, avRes, cfg, eleven, mRes, angRes, cartRes] = await Promise.all([
     supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle(),
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
     supabase.from("studio_assets")
@@ -37,7 +38,8 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     kieConfig(),
     elevenConfig(),
     listaModelli(),
-    supabase.from("bibbia_sections").select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").maybeSingle(),
+    supabase.from("bibbia_sections").select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").is("folder_id", null).maybeSingle(),
+    supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", (await brandAttivo())).order("created_at"),
   ]);
   const modelli = mRes;
 
@@ -51,6 +53,23 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   )].slice(0, 12);
   const progetto = pRes.data as Progetto | null;
   if (!progetto) notFound();
+
+  // La knowledge base segue la cartella: se il progetto vive in una cartella
+  // con Bibbia propria, gli angoli arrivano da lì, non dal brand.
+  const cartelle = (cartRes.data as { id: number; name: string; bibbia_mode: string }[]) ?? [];
+  const cartellaDelProgetto = cartelle.find((c) => c.id === progetto.folder_id) ?? null;
+  let angoli = angoliBibbia;
+  if (cartellaDelProgetto?.bibbia_mode === "propria") {
+    const angF = await supabase.from("bibbia_sections").select("content")
+      .eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle")
+      .eq("folder_id", cartellaDelProgetto.id).maybeSingle();
+    angoli = [...new Set(
+      (((angF.data as { content: string | null } | null)?.content ?? "")
+        .split("\n")
+        .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+        .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
+    )].slice(0, 12);
+  }
 
   let avatarPronto = false;
   let avatarNome: string | null = null;
@@ -129,6 +148,15 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           <span className="sb-meta-chip">{stile.icon} {stile.nome}</span>
           <span className="sb-meta-chip">{progetto.aspect_ratio}</span>
           {avatarNome && <span className="sb-meta-chip">👤 {avatarNome}{!avatarPronto && " ⚠"}</span>}
+          {cartellaDelProgetto?.bibbia_mode === "propria" && (
+            <Link className="sb-meta-chip" href={`/bibbia/00-brand-core?cartella=${cartellaDelProgetto.id}`}
+              title="Questa cartella ha una Bibbia propria: l'AI di questo progetto legge quella">
+              ❖ Bibbia di «{cartellaDelProgetto.name}»
+            </Link>
+          )}
+          <StudioProjectFolder progettoId={progetto.id}
+            cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))}
+            corrente={progetto.folder_id} />
         </div>
       </div>
 
@@ -156,7 +184,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         videoModelId={progetto.video_model_id}
         flow={progetto.flow}
         angolo={progetto.angle}
-        angoliBibbia={angoliBibbia}
+        angoliBibbia={angoli}
         avatarId={progetto.avatar_id}
         voceUnica={progetto.vo_url ? { url: progetto.vo_url, durata: Number(progetto.vo_duration ?? 0) } : null}
         spesa={spesa}

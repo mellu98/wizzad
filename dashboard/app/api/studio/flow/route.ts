@@ -5,6 +5,7 @@ import { stileById } from "@/lib/studio/styles";
 import { flowById, sezioneById, sezioneDiScena, sezioniDelFlow } from "@/lib/studio/flows";
 import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
+import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -19,11 +20,14 @@ export const maxDuration = 120;
 
 type VarianteAI = { speech?: string; regia?: string };
 
-/** Gli angoli disponibili: quello scritto a mano vince, altrimenti la Bibbia. */
-async function angoliDallaBibbia(): Promise<string[]> {
+/** Gli angoli disponibili: quello scritto a mano vince, altrimenti la Bibbia
+ *  — quella della cartella del progetto, se ne ha una propria. */
+async function angoliDallaBibbia(folderId: number | null): Promise<string[]> {
   const supabase = getServerSupabase();
-  const { data } = await supabase.from("bibbia_sections")
-    .select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").maybeSingle();
+  let q = supabase.from("bibbia_sections")
+    .select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle");
+  q = folderId ? q.eq("folder_id", folderId) : q.is("folder_id", null);
+  const { data } = await q.maybeSingle();
   const testo = ((data as { content: string | null } | null)?.content ?? "").trim();
   if (!testo) return [];
   // Gli angoli stanno come elenco: righe che iniziano con -, *, • o un numero.
@@ -34,7 +38,7 @@ async function angoliDallaBibbia(): Promise<string[]> {
 }
 
 export async function GET() {
-  return NextResponse.json({ ok: true, angoli: await angoliDallaBibbia() });
+  return NextResponse.json({ ok: true, angoli: await angoliDallaBibbia(null) });
 }
 
 export async function POST(req: Request) {
@@ -48,7 +52,7 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
 
   if (body.azione === "angoli") {
-    return NextResponse.json({ ok: true, angoli: await angoliDallaBibbia() });
+    return NextResponse.json({ ok: true, angoli: await angoliDallaBibbia(await bibbiaFolderDiProgetto(Number(body.progetto_id) || null)) });
   }
 
   // ── Applica un flow: le scene diventano le sue sezioni, in ordine ────────
@@ -133,12 +137,15 @@ export async function POST(req: Request) {
     if (!apiKey) return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
     const model = config.model || "claude-sonnet-5";
 
+    // La knowledge base della cartella del progetto, se ne ha una propria.
+    const fidBibbia = await bibbiaFolderDiProgetto(pid);
+
     // L'angolo: quello che scrivi tu vince; se non c'è si parte da quello del
     // progetto; se manca anche quello, si pesca dalla Bibbia. Mai inventato.
     let angolo = (body.angolo ?? "").trim() || (prog.angle ?? "").trim();
     let angoloDa = angolo ? (body.angolo?.trim() ? "scelto adesso" : "del progetto") : "";
     if (!angolo) {
-      const dallaBibbia = await angoliDallaBibbia();
+      const dallaBibbia = await angoliDallaBibbia(fidBibbia);
       if (dallaBibbia.length) { angolo = dallaBibbia[0]; angoloDa = "dalla Bibbia (04-strategia/angle)"; }
     }
     if (body.angolo?.trim() && body.angolo.trim() !== (prog.angle ?? "")) {
@@ -161,7 +168,9 @@ export async function POST(req: Request) {
     const stile = stileById(prog.style);
     const flow = flowById(prog.flow);
 
-    const bib = await supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
+    let bibQ = supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
+    bibQ = fidBibbia ? bibQ.eq("folder_id", fidBibbia) : bibQ.is("folder_id", null);
+    const bib = await bibQ;
     const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
       .filter((s) => /^0[0125]-/.test(s.path) && (s.content ?? "").trim())
       .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 800)}`)

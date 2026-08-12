@@ -13,7 +13,7 @@ type Section = {
 
 // Editor di una sezione della Bibbia: textarea + salvataggio.
 // locked = modificabile solo dal CEO (qui), mai dagli agenti.
-export default function BibbiaEditor({ brand, section }: { brand: string; section: Section }) {
+export default function BibbiaEditor({ brand, folderId = null, section }: { brand: string; folderId?: number | null; section: Section }) {
   const [content, setContent] = useState(section.content);
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,7 @@ export default function BibbiaEditor({ brand, section }: { brand: string; sectio
   async function toggleLock() {
     setLockBusy(true);
     try {
-      const r = await fetch("/api/bibbia/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand, path: section.path, locked: !locked }) });
+      const r = await fetch("/api/bibbia/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand, path: section.path, locked: !locked, folder_id: folderId }) });
       const j = await r.json();
       if (j.ok) setLocked(!locked);
     } finally { setLockBusy(false); }
@@ -38,7 +38,7 @@ export default function BibbiaEditor({ brand, section }: { brand: string; sectio
       const r = await fetch("/api/bibbia/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brand, path: section.path, content }),
+        body: JSON.stringify({ brand, path: section.path, content, folder_id: folderId }),
       });
       const json = await r.json();
       if (!json.ok) throw new Error(json.error ?? "Errore sconosciuto");

@@ -28,8 +28,12 @@ type Section = {
   updated_at: string;
 };
 
-export default async function BibbiaGroupPage({ params }: { params: Promise<{ group: string }> }) {
+export default async function BibbiaGroupPage({ params, searchParams }: { params: Promise<{ group: string }>; searchParams: Promise<{ cartella?: string }> }) {
   const { group } = await params;
+  // La Bibbia di una cartella: stessa struttura, contenuto suo. L'AI dei
+  // progetti in quella cartella legge SOLO queste sezioni.
+  const { cartella } = await searchParams;
+  const folderId = Number(cartella) || null;
   const label = LABELS[group];
   if (!label) notFound();
 
@@ -37,12 +41,19 @@ export default async function BibbiaGroupPage({ params }: { params: Promise<{ gr
   const brandCorrente = await brandAttivo();
   let sections: Section[] = [];
   let error: string | null = null;
-  const res = await supabase
+  let resQ = supabase
     .from("bibbia_sections")
     .select("path, title, hint, locked, content, updated_at")
     .eq("brand", brandCorrente)
-    .eq("section_group", group)
-    .order("path");
+    .eq("section_group", group);
+  resQ = folderId ? resQ.eq("folder_id", folderId) : resQ.is("folder_id", null);
+  const res = await resQ.order("path");
+
+  let nomeCartella: string | null = null;
+  if (folderId) {
+    const f = await supabase.from("studio_folders").select("name").eq("id", folderId).eq("brand", brandCorrente).maybeSingle();
+    nomeCartella = (f.data as { name: string } | null)?.name ?? null;
+  }
   if (res.error) error = res.error.message;
   else sections = (res.data as Section[]) ?? [];
 
@@ -64,6 +75,11 @@ export default async function BibbiaGroupPage({ params }: { params: Promise<{ gr
             <span>⌂</span><span>Hermes</span><span>/</span>
             <Link href="/bibbia" className="day-link">Bibbia</Link><span>/</span>
             <span className="cur">{label}</span>
+            {folderId && (
+              <span className="sb-meta-chip" title="Stai scrivendo la Bibbia di questa cartella: l'AI dei suoi progetti legge SOLO queste sezioni, non quelle del brand">
+                🗂 cartella «{nomeCartella ?? folderId}»
+              </span>
+            )}
           </div>
         </div>
 
@@ -85,7 +101,7 @@ export default async function BibbiaGroupPage({ params }: { params: Promise<{ gr
               </div>
             )}
             {sections.map((s) => (
-              <BibbiaEditor key={s.path} brand={brandCorrente} section={s} />
+              <BibbiaEditor key={s.path} brand={brandCorrente} folderId={folderId} section={s} />
             ))}
           </section>
         )}

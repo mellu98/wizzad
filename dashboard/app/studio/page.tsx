@@ -1,5 +1,6 @@
 import Link from "next/link";
 import StudioNewProject from "@/components/StudioNewProject";
+import StudioCartelle, { CartellaAzioni } from "@/components/StudioCartelle";
 import StudioProjectDelete from "@/components/StudioProjectDelete";
 import { stileById } from "@/lib/studio/styles";
 import { getServerSupabase } from "@/lib/supabase";
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
 type Budget = { daily_cap: number; residuo: number; speso: number };
-type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null };
+type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null };
+type Cartella = { id: number; name: string; bibbia_mode: string };
 type Avatar = { id: number; name: string };
 type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
 
@@ -21,14 +23,15 @@ type Job = { id: number; kind: string; status: string; error: string | null; cos
 // arrivare ai progetti si scorreva mezzo schermo di impostazioni.
 export default async function StudioPage() {
   const supabase = getServerSupabase();
-  const [budRes, progRes, avRes, jobRes, keyRes, prov, angRes, diag] = await Promise.all([
+  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
-    supabase.from("studio_projects").select("id, name, angle, status, created_at, style").eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(24),
+    supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id").eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(48),
+    supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", (await brandAttivo())).order("created_at"),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", (await brandAttivo())).order("id"),
     supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(10),
     supabase.from("mcp_keys").select("id, revoked").eq("brand", (await brandAttivo())),
     statoProvider(),
-    supabase.from("bibbia_sections").select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").maybeSingle(),
+    supabase.from("bibbia_sections").select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").is("folder_id", null).maybeSingle(),
     diagnosiStudio(),
   ]);
 
@@ -42,6 +45,12 @@ export default async function StudioPage() {
 
   const b = (budRes.data as Budget | null) ?? { daily_cap: 0, residuo: 0, speso: 0 };
   const progetti = (progRes.data as Progetto[]) ?? [];
+  const cartelle = (cartRes.data as Cartella[]) ?? [];
+  // I gruppi: ogni cartella coi suoi progetti, e in coda quelli senza.
+  const gruppi: { cartella: Cartella | null; progetti: Progetto[] }[] = [
+    ...cartelle.map((c) => ({ cartella: c as Cartella | null, progetti: progetti.filter((p) => p.folder_id === c.id) })),
+    { cartella: null, progetti: progetti.filter((p) => p.folder_id == null) },
+  ].filter((g) => g.cartella !== null || g.progetti.length > 0 || cartelle.length === 0);
   const avatarRows = (avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [];
   const avatars: Avatar[] = avatarRows.map((a) => ({ id: a.id, name: a.name }));
   const conFoto = avatarRows.filter((a) => (a.reference_urls?.length ?? 0) > 0).length;
@@ -119,7 +128,10 @@ export default async function StudioPage() {
         <div className="panel">
           <div className="panel-head">
             <h3>Progetti</h3>
-            <StudioNewProject avatars={avatars} angoli={angoliBibbia} />
+            <span className="crt-head-destra">
+              <StudioCartelle />
+              <StudioNewProject avatars={avatars} angoli={angoliBibbia} cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))} />
+            </span>
           </div>
           {progetti.length === 0 ? (
             <p className="tk-muted">
@@ -127,25 +139,47 @@ export default async function StudioPage() {
               Claymation, Podcast…), l&apos;angolo, l&apos;avatar — e il progetto parte già con i suoi beat.
             </p>
           ) : (
-            <div className="st-grid">
-              {progetti.map((p) => {
-                const st = stileById(p.style);
-                return (
-                  <div key={p.id} className="st-card-wrap">
-                    <Link className="st-card" href={`/studio/${p.id}`}>
-                      <div className="st-card-top">
-                        <span className="st-card-ic">{st.icon}</span>
-                        <span className={`st-card-status st-${p.status}`}>{p.status}</span>
-                      </div>
-                      <b>{p.name}</b>
-                      <em>{p.angle ?? st.nome}</em>
-                      <span className="st-card-stile">{st.nome}</span>
-                    </Link>
-                    <StudioProjectDelete id={p.id} nome={p.name} />
+            <>
+              {gruppi.map((g) => (
+                <div className="crt-gruppo" key={g.cartella?.id ?? "senza"}>
+                  <div className="crt-gruppo-h">
+                    <b>🗂 {g.cartella ? g.cartella.name : "Senza cartella"}</b>
+                    <span className="tk-muted">{g.progetti.length} progett{g.progetti.length === 1 ? "o" : "i"}</span>
+                    {g.cartella && (
+                      <>
+                        <span className={`crt-bibbia ${g.cartella.bibbia_mode === "propria" ? "propria" : ""}`}>
+                          {g.cartella.bibbia_mode === "propria" ? "❖ Bibbia propria" : "❖ Bibbia del brand"}
+                        </span>
+                        <CartellaAzioni id={g.cartella.id} nome={g.cartella.name} bibbiaPropria={g.cartella.bibbia_mode === "propria"} />
+                      </>
+                    )}
                   </div>
-                );
-              })}
-            </div>
+                  {g.progetti.length === 0 ? (
+                    <p className="tk-muted" style={{ fontSize: 12 }}>Vuota: assegna un progetto dalla sua pagina, o creane uno nuovo qui dentro.</p>
+                  ) : (
+                    <div className="st-grid">
+                      {g.progetti.map((p) => {
+                        const st = stileById(p.style);
+                        return (
+                          <div key={p.id} className="st-card-wrap">
+                            <Link className="st-card" href={`/studio/${p.id}`}>
+                              <div className="st-card-top">
+                                <span className="st-card-ic">{st.icon}</span>
+                                <span className={`st-card-status st-${p.status}`}>{p.status}</span>
+                              </div>
+                              <b>{p.name}</b>
+                              <em>{p.angle ?? st.nome}</em>
+                              <span className="st-card-stile">{st.nome}</span>
+                            </Link>
+                            <StudioProjectDelete id={p.id} nome={p.name} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </>
           )}
         </div>
       </section>

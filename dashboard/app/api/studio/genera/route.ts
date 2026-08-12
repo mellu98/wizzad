@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
@@ -98,11 +98,16 @@ export async function POST(req: Request) {
     if ((sc.shot ?? "") === "prodotto") {
       refProdotto = await fotoProdotto(2);
     }
-    // Un'unica mappa dei riferimenti: prima il volto, poi il prodotto. Due
-    // etichettature separate si contraddicono e il modello fonde le immagini.
+    // I riferimenti della SCENA (un logo, un pack, una grafica): elementi che
+    // il modello non può inventare e che devono comparire come sono.
+    const refScena = (Array.isArray(sc.ref_urls) ? (sc.ref_urls as string[]) : []).slice(0, 4);
+    // Un'unica mappa dei riferimenti: prima il volto, poi il prodotto, poi gli
+    // elementi di scena. Due etichettature separate si contraddicono e il
+    // modello fonde le immagini.
     const etichette = etichettaRiferimenti([
       ...riferimenti.map(() => ({ url: "", cosa: "a reference photo of the character" })),
       ...refProdotto.map(() => ({ url: "", cosa: "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions" })),
+      ...refScena.map(() => ({ url: "", cosa: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),
     ]);
     const r = await avviaImmagine({
       prompt: promptImmagine({
@@ -111,7 +116,7 @@ export async function POST(req: Request) {
         fisicita: stile.fisicita,
       }),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
-      riferimenti: [...riferimenti, ...refProdotto].slice(0, 6), projectId: Number(sc.project_id), sceneId: sid,
+      riferimenti: [...riferimenti, ...refProdotto, ...refScena].slice(0, 6), projectId: Number(sc.project_id), sceneId: sid,
       // L'avatar va segnato anche sull'asset: la sua libreria è «tutto quello
       // che ho fatto con lui», e senza questo restava vuota per sempre perché
       // dentro un progetto si lavora sempre. Non tocca l'identità: solo i
