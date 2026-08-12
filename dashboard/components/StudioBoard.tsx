@@ -74,11 +74,31 @@ export default function StudioBoard({
         : sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
   );
   const [scene, setScene] = useState<Scena[]>(sceneIniziali);
+  // I campi che stai scrivendo in questo momento (non ancora salvati).
+  //
+  // Il polling ricarica le scene dal server ogni sei secondi: senza questo
+  // registro sovrascriveva il testo sotto le dita — le parole scritte dopo
+  // l'ultimo salvataggio sparivano e il cursore saltava in fondo. Qui il
+  // server vince su tutto TRANNE i campi che hai in mano.
+  const inScrittura = useRef<Record<string, boolean>>({});
+
+  // Il server è la verità, tranne dove stai scrivendo: quei campi restano tuoi
+  // finché il salvataggio (onBlur) non li libera.
+  const conservaEdit = useCallback((dalServer: Scena[], correnti: Scena[]): Scena[] =>
+    dalServer.map((n) => {
+      const vecchia = correnti.find((c) => c.id === n.id);
+      if (!vecchia) return n;
+      const patch: Partial<Scena> = {};
+      if (inScrittura.current[`${n.id}:speech`]) patch.speech = vecchia.speech;
+      if (inScrittura.current[`${n.id}:prompt`]) patch.prompt = vecchia.prompt;
+      return Object.keys(patch).length ? { ...n, ...patch } : n;
+    }), []);
+
   // Il server è la verità: dopo un router.refresh() (elimina, sposta, dividi
   // dalla Lavagna) le scene nuove arrivano nei props e lo state deve seguirle.
   // Senza questo una scena eliminata restava a schermo e il cestino sembrava
   // rotto — il DB era giusto, l'interfaccia mentiva.
-  useEffect(() => { setScene(sceneIniziali); }, [sceneIniziali]);
+  useEffect(() => { setScene((cur) => conservaEdit(sceneIniziali, cur)); }, [sceneIniziali, conservaEdit]);
   const [budget, setBudget] = useState<Budget>(budgetIniziale);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [msg, setMsg] = useState<string | null>(null);
@@ -100,13 +120,13 @@ export default function StudioBoard({
   const refresh = useCallback(async () => {
     const j = await post("/api/studio/refresh", { progetto_id: progettoId });
     if (j.ok) {
-      setScene(j.scene as Scena[]);
+      setScene((cur) => conservaEdit(j.scene as Scena[], cur));
       setJobAttivi((j.job_attivi as typeof jobAttivi) ?? []);
       if (j.budget) setBudget(j.budget as Budget);
       return (j.job_attivi as unknown[]).length;
     }
     return 0;
-  }, [progettoId]);
+  }, [progettoId, conservaEdit]);
 
   // Polling solo quando serve: parte con una generazione, si ferma quando non
   // c'è più nulla in coda.
@@ -144,6 +164,8 @@ export default function StudioBoard({
 
   async function salva(id: number, campo: "speech" | "prompt" | "durata", valore: string | number) {
     if (campo === "speech") setSpeechToccato((c) => ({ ...c, [id]: true }));
+    // Il campo torna al server: da qui il polling può di nuovo sovrascriverlo.
+    if (campo === "speech" || campo === "prompt") delete inScrittura.current[`${id}:${campo}`];
     await post("/api/studio/scene", { azione: "salva", scena_id: id, [campo]: valore });
   }
 
@@ -728,7 +750,7 @@ export default function StudioBoard({
                   <label>Speech
                     <textarea
                       value={s.speech ?? ""} placeholder="Cosa dice la persona, come lo direbbe davvero…"
-                      onChange={(e) => patchScena(s.id, { speech: e.target.value })}
+                      onChange={(e) => { inScrittura.current[`${s.id}:speech`] = true; patchScena(s.id, { speech: e.target.value }); }}
                       onBlur={(e) => salva(s.id, "speech", e.target.value)}
                     />
                     {(() => {
@@ -762,7 +784,7 @@ export default function StudioBoard({
                     ) : (
                     <textarea
                       value={s.prompt ?? ""} placeholder="Inquadratura, ambiente, azione, luce. Il volto lo mette l'avatar."
-                      onChange={(e) => patchScena(s.id, { prompt: e.target.value })}
+                      onChange={(e) => { inScrittura.current[`${s.id}:prompt`] = true; patchScena(s.id, { prompt: e.target.value }); }}
                       onBlur={(e) => salva(s.id, "prompt", e.target.value)}
                     />
                     )}
