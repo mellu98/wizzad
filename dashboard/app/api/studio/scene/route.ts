@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
-    avatar_id?: number | null; ref_urls?: string[]; mood?: string | null;
+    avatar_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string;
     layout?: { tipo?: string } | null;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -91,6 +91,10 @@ export async function POST(req: Request) {
     if (body.avatar_id !== undefined) patch.avatar_id = Number(body.avatar_id) || null;
     // Lo stato emotivo: vuoto = neutro, nessuna iniezione nel prompt.
     if (body.mood !== undefined) patch.mood = String(body.mood ?? "").trim() || null;
+    // La clip parla o è muta: due protocolli di produzione diversi.
+    if (body.audio_mode !== undefined) {
+      patch.audio_mode = ["auto", "parlata", "muta"].includes(String(body.audio_mode)) ? body.audio_mode : "auto";
+    }
     // I riferimenti della scena (un logo, un pack): max 4 URL http, entrano
     // etichettati nella generazione dell'immagine.
     if (body.ref_urls !== undefined) {
@@ -144,7 +148,7 @@ export async function POST(req: Request) {
     const { data, error } = await supabase.from("studio_scenes").insert({
       brand: brandCorrente, project_id: s.project_id, idx: dopo + 1,
       beat: s.beat, section: s.section, speech: s.speech, prompt: s.prompt,
-      duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, mood: s.mood,
+      duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, mood: s.mood, audio_mode: s.audio_mode ?? 'auto',
       ref_urls: s.ref_urls ?? [], layout: s.layout ?? null,
       start_image_url: s.start_image_url, status: "draft",
     }).select("id").single();

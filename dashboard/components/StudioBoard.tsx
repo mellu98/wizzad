@@ -27,7 +27,7 @@ import type { LayoutScena } from "@/lib/studio/composizione";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
-  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -510,6 +510,19 @@ export default function StudioBoard({
                 <select className="sb-mani" value={s.shot ?? "non_specificato"} title="Cosa fanno le mani nella clip"
                   onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
                   {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
+                </select>
+                {/* La clip parla o è muta: due protocolli di produzione. Auto =
+                    se c'è lo speech lo dice, com'è sempre stato. */}
+                <select className="sb-mani" value={s.audio_mode ?? "auto"}
+                  title="La clip segue lo speech (lip-sync) oppure nasce muta, con la voce sopra in montaggio"
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    patchScena(s.id, { audio_mode: v });
+                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, audio_mode: v });
+                  }}>
+                  <option value="auto">🔊 auto · dice lo speech</option>
+                  <option value="parlata">🗣 parlata · lip-sync</option>
+                  <option value="muta">🔇 muta · voce in montaggio</option>
                 </select>
                 {/* Lo stato emotivo: neutro di default. Scelto, entra nel prompt
                     come espressione + linguaggio del corpo — «esausto» sono

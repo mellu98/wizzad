@@ -53,7 +53,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, mood, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, mood, audio_mode, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
@@ -177,9 +177,17 @@ export async function POST(req: Request) {
     }
 
     const emozioneV = promptEmozione(sc.mood as string | null);
+    // Parla o è muta: due protocolli diversi. Muta significa che la battuta
+    // NON entra nel prompt (niente lip-sync) e va detto esplicitamente, o il
+    // modello ci mette comunque una bocca che si muove.
+    const modoAudio = String(sc.audio_mode ?? "auto");
+    const muta = modoAudio === "muta";
+    const regiaMuta = muta
+      ? "Silent clip: nobody speaks, the mouth stays closed and still — the voice-over is laid over in the edit."
+      : null;
     const testo = promptVideo({
-      regia: [prompt, emozioneV].filter(Boolean).join("\n"),
-      speech,
+      regia: [prompt, emozioneV, regiaMuta].filter(Boolean).join("\n"),
+      speech: muta ? null : speech,
       mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
       stileVideo: stile.video,
       selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
