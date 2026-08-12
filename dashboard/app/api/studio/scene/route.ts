@@ -118,19 +118,38 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, id: (data as { id: number }).id });
   }
 
+  // La copia nasce SOTTO l'originale, non in fondo: si duplica una scena per
+  // fare una variante di quel punto dell'ad, e ritrovarsela venti posizioni
+  // più giù significa doverla riportare su a mano.
   if (body.azione === "duplica") {
     if (!body.scena_id) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
-    const src = await supabase.from("studio_scenes").select("*").eq("id", body.scena_id).eq("brand", (await brandAttivo())).maybeSingle();
+    const brandCorrente = await brandAttivo();
+    const src = await supabase.from("studio_scenes").select("*").eq("id", body.scena_id).eq("brand", brandCorrente).maybeSingle();
     const s = src.data as Record<string, unknown> | null;
     if (!s) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
-    const max = await supabase.from("studio_scenes").select("idx").eq("project_id", Number(s.project_id)).order("idx", { ascending: false }).limit(1).maybeSingle();
+
+    // Fa spazio: tutto ciò che sta sotto scala di uno, dal fondo verso l'alto
+    // per non collidere con la unique (project_id, idx).
+    const dopo = Number(s.idx);
+    const { data: sotto } = await supabase.from("studio_scenes").select("id, idx")
+      .eq("project_id", Number(s.project_id)).eq("brand", brandCorrente)
+      .gt("idx", dopo).order("idx", { ascending: false });
+    for (const r of ((sotto as { id: number; idx: number }[]) ?? [])) {
+      await supabase.from("studio_scenes").update({ idx: r.idx + 1 }).eq("id", r.id);
+    }
+
+    // La copia porta con sé TUTTO ciò che descrive la scena — avatar, stato
+    // d'animo, mani, riferimenti, composizione — altrimenti «duplica» produce
+    // un guscio da ricompilare. Restano fuori solo i risultati (clip, voce).
     const { data, error } = await supabase.from("studio_scenes").insert({
-      brand: (await brandAttivo()), project_id: s.project_id, idx: ((max.data as { idx: number } | null)?.idx ?? 0) + 1,
-      beat: s.beat, speech: s.speech, prompt: s.prompt, duration_s: s.duration_s,
+      brand: brandCorrente, project_id: s.project_id, idx: dopo + 1,
+      beat: s.beat, section: s.section, speech: s.speech, prompt: s.prompt,
+      duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, mood: s.mood,
+      ref_urls: s.ref_urls ?? [], layout: s.layout ?? null,
       start_image_url: s.start_image_url, status: "draft",
     }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, id: (data as { id: number }).id });
+    return NextResponse.json({ ok: true, id: (data as { id: number }).id, idx: dopo + 1 });
   }
 
   // Su o giù di un posto: scambio di idx col vicino. Il parcheggio a 0 serve
