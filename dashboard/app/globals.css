@@ -8471,6 +8471,14 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 .crt-mini:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); }
 
+/* Regia in riscrittura: skeleton al posto del textarea */
+.sb-regia-skel {
+  display: flex; flex-direction: column; gap: 9px; min-height: 96px;
+  padding: 12px; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--bg);
+}
+.sb-regia-skel .lav-skel-riga { display: block; }
+.sb-regia-skel em { font-style: normal; font-size: 10.5px; color: var(--ink-muted); margin-top: auto; }
+
 /* Riferimenti di scena e barra revisione regie */
 .sb-regie-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
 .sb-refs { display: flex; align-items: center; gap: 7px; margin-top: 7px; flex-wrap: wrap; }

@@ -590,11 +590,22 @@ export default function StudioBoard({
                     })()}
                   </label>
                   <label>Regia
+                    {/* Mentre l'AI riscrive, il posto dove arriverà è visibile:
+                        skeleton al posto del testo, non una pagina muta. */}
+                    {(busy[`regia-${s.id}`] || (busy.regieTutte && (s.speech ?? "").trim())) ? (
+                      <span className="sb-regia-skel" aria-busy="true">
+                        <span className="lav-skel-riga" style={{ width: "92%" }} />
+                        <span className="lav-skel-riga" style={{ width: "78%" }} />
+                        <span className="lav-skel-riga" style={{ width: "56%" }} />
+                        <em>riscrivo la regia sul copy attuale…</em>
+                      </span>
+                    ) : (
                     <textarea
                       value={s.prompt ?? ""} placeholder="Inquadratura, ambiente, azione, luce. Il volto lo mette l'avatar."
                       onChange={(e) => patchScena(s.id, { prompt: e.target.value })}
                       onBlur={(e) => salva(s.id, "prompt", e.target.value)}
                     />
+                    )}
                     <span className="sb-refs">
                       <span className="sb-refs-eti" title="Un logo, un pack, una grafica: l'elemento che il modello non può inventare va allegato, non descritto. Entra nella generazione dell'immagine di questa scena, esattamente com'è.">
                         Riferimenti scena
