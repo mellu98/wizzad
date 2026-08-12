@@ -71,7 +71,7 @@ export default function StudioLavagna({
       setMsg(`${d.n} scene (${d.totale_s}s totali). Scrivo le regie…`);
       const g = await postJson("/api/studio/adatta", { progetto_id: progettoId, azione: "regie" });
       setMsg(g.ok
-        ? `Fatto: ${d.n} scene, parola per parola (${(d.durate as number[]).join("s, ")}s), con ${g.n} regie scritte in sequenza. Sono nello Storyboard, pronte per i frame.`
+        ? `Fatto: ${d.n} scene, parola per parola (${(d.durate as number[]).join("s, ")}s), con ${g.n} regie scritte in sequenza${Number(g.split) > 0 ? ` — ${g.split} riconosciute come split e già composte (⊞)` : ""}. Sono nello Storyboard, pronte per i frame.`
         : `${d.n} scene divise, ma le regie non sono partite: ${g.error}. Puoi scriverle nello Storyboard o riprovare.`);
       router.refresh();
     } finally { setBusy(null); }

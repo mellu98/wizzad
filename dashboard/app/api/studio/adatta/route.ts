@@ -5,6 +5,7 @@ import { stileById } from "@/lib/studio/styles";
 import { parolePerDurata } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
+import { componiRegia, type LayoutScena } from "@/lib/studio/composizione";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -19,7 +20,44 @@ export const maxDuration = 120;
 // Due lingue, due destinatari: lo SPEECH in italiano (lo sente il pubblico),
 // la REGIA in inglese (la leggono i modelli video, che la seguono meglio).
 
-type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number };
+type SplitOut = { sinistra?: string; destra?: string; personaggio_sinistra?: string; personaggio_destra?: string };
+type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number; split?: SplitOut };
+
+// La scena a due mondi si riconosce dal contenuto («stacco tra i due»,
+// confronto, prima/dopo): quando l'AI la vede, compila `split` e la scena
+// nasce GIÀ composta — layout salvato e regia scritta dallo stesso
+// compositore deterministico del popup, non da una descrizione libera.
+const SPLIT_SCHEMA = {
+  type: "object",
+  description: "SOLO se la scena mostra DUE mondi o personaggi CONTEMPORANEAMENTE (confronto, stacco fra due, prima/dopo affiancati). Altrimenti va omessa.",
+  properties: {
+    sinistra: { type: "string", description: "IN ENGLISH: cosa si vede nella metà sinistra (ambiente, azione, luce)" },
+    destra: { type: "string", description: "IN ENGLISH: cosa si vede nella metà destra" },
+    personaggio_sinistra: { type: "string", description: "Il NOME del personaggio a sinistra se c'è (es. 'Marco'), altrimenti vuoto" },
+    personaggio_destra: { type: "string", description: "Il NOME del personaggio a destra se c'è" },
+  },
+  required: ["sinistra", "destra"],
+};
+
+/** Il personaggio nominato dall'AI → l'avatar reale, per nome (o niente). */
+function abbinaAvatar(nome: string | undefined, avatars: { id: number; name: string }[]): number | null {
+  const n = (nome ?? "").trim().toLowerCase();
+  if (!n) return null;
+  const hit = avatars.find((a) => a.name.toLowerCase().includes(n) || n.includes(a.name.toLowerCase()));
+  return hit?.id ?? null;
+}
+
+/** Da `split` dell'AI alla struttura del compositore + regia composta. */
+function layoutDaSplit(split: SplitOut, avatars: { id: number; name: string }[]): { layout: LayoutScena; regia: string } {
+  const layout: LayoutScena = {
+    tipo: "split", divisorio: 50,
+    sinistra: { avatar_id: abbinaAvatar(split.personaggio_sinistra, avatars), descrizione: (split.sinistra ?? "").trim() },
+    destra: { avatar_id: abbinaAvatar(split.personaggio_destra, avatars), descrizione: (split.destra ?? "").trim() },
+    elementi: [],
+  };
+  const nomi = Object.fromEntries(avatars.map((a) => [a.id, a.name]));
+  return { layout, regia: componiRegia(layout, nomi) };
+}
 
 export async function POST(req: Request) {
   let body: { progetto_id?: number; azione?: string; testo?: string; secondi?: number; scena_id?: number; forza?: boolean };
@@ -76,6 +114,7 @@ export async function POST(req: Request) {
               properties: {
                 idx: { type: "number", description: "L'indice della scena, esattamente come fornito" },
                 regia: { type: "string", description: "IN ENGLISH, for the video model: shot, setting, action, light. Never describe the face (the avatar reference handles it). One camera move per scene." },
+                split: SPLIT_SCHEMA,
               },
               required: ["idx", "regia"],
             },
@@ -93,6 +132,7 @@ export async function POST(req: Request) {
           model, max_tokens: 4000,
           system:
             "Sei il regista delle ads di ONYX (bite anti-russamento). Ricevi lo speech di ogni scena, in sequenza, e scrivi la REGIA di ognuna: in INGLESE, per i modelli video — inquadratura, ambiente, azione, luce. Mai descrivere il volto (lo tengono le foto di riferimento). Una mossa di camera per scena. Le regie devono LEGARSI: stessa ambientazione dove ha senso, progressione visiva che segue la vendita. " +
+            "Se una scena mostra DUE mondi o personaggi contemporaneamente (confronto, stacco fra due, prima/dopo) compila anche `split`: la scena verrà composta come split-screen in automatico. " +
             `Formato dell'ad: ${stileR.nome} — ${stileR.quando}` + (prog.angle ? ` Angolo: ${prog.angle}.` : ""),
           tools: [toolRegie], tool_choice: { type: "tool", name: "regie" },
           messages: [{
@@ -115,19 +155,35 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
     const bloccoR = (jsonR.content ?? []).find((b) => b.type === "tool_use" && b.name === "regie");
-    const regie = (bloccoR?.input?.regie ?? []).filter((r) => typeof r.idx === "number" && (r.regia ?? "").trim());
-    let scritte = 0;
+    const regie = ((bloccoR?.input?.regie ?? []) as { idx?: number; regia?: string; split?: SplitOut }[])
+      .filter((r) => typeof r.idx === "number" && (r.regia ?? "").trim());
+
+    // Gli avatar del brand: servono ad agganciare i personaggi nominati
+    // dall'AI («Marco») ai personaggi veri con le foto.
+    const avRes = await supabase.from("studio_avatars").select("id, name").eq("brand", (await brandAttivo()));
+    const avatars = (avRes.data as { id: number; name: string }[]) ?? [];
+
+    let scritte = 0; let splitAuto = 0;
     for (const r of regie) {
       const scena = daFare.find((s) => s.idx === r.idx);
       if (!scena) continue;
-      const up = await supabase.from("studio_scenes")
-        .update({ prompt: (r.regia as string).trim(), updated_at: new Date().toISOString() })
+      // Split riconosciuto → la scena nasce già composta: layout + regia dallo
+      // stesso compositore del popup. Altrimenti la regia libera, e il layout
+      // segue: una regia riscritta senza split torna standard.
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (r.split?.sinistra && r.split?.destra) {
+        const { layout, regia } = layoutDaSplit(r.split, avatars);
+        patch.layout = layout; patch.prompt = regia; splitAuto += 1;
+      } else {
+        patch.prompt = (r.regia as string).trim(); patch.layout = null;
+      }
+      const up = await supabase.from("studio_scenes").update(patch)
         .eq("id", scena.id).eq("brand", (await brandAttivo()));
       if (!up.error) scritte += 1;
     }
     const tokensR = (jsonR.usage?.input_tokens ?? 0) + (jsonR.usage?.output_tokens ?? 0);
     await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-regie", model, tokens: tokensR });
-    return NextResponse.json({ ok: true, n: scritte, tokens: tokensR });
+    return NextResponse.json({ ok: true, n: scritte, split: splitAuto, tokens: tokensR });
   }
 
   if (!transcript) return NextResponse.json({ ok: false, error: "Nessun testo: carica il riferimento nel tab Riferimento, o scrivi il copione nella Lavagna" }, { status: 400 });
@@ -224,6 +280,7 @@ export async function POST(req: Request) {
                 speech: { type: "string", description: "SOLO il parlato, PAROLA PER PAROLA come nello script (le parti tra virgolette o chiaramente dette). MAI riscritto, mai riassunto. Vuoto se la scena è muta." },
                 regia: { type: "string", description: "IN ENGLISH for the video model, translated from the scene's visual description: shot, setting, action, light. Never describe the face." },
                 durata: { type: "number", description: "Secondi, dai timestamp dello script quando ci sono (es. (8-15) = 7). Altrimenti stimata dalle parole." },
+                split: SPLIT_SCHEMA,
               },
               required: ["speech", "regia", "durata"],
             },
@@ -242,6 +299,7 @@ export async function POST(req: Request) {
           system:
             "Sei il parser di script pubblicitari dello Studio. Ricevi uno script GIÀ SCRITTO E APPROVATO, con eventuali timestamp, etichette di scena, descrizioni visive e battute. " +
             "Il tuo lavoro è SMONTARLO, non riscriverlo: lo speech resta parola per parola com'è nello script — è il testo approvato dal CEO, cambiarlo è un errore. " +
+            "Se una scena dello script mostra DUE mondi o personaggi contemporaneamente (stacco fra due, confronto affiancato) compila anche `split`: verrà composta come split-screen in automatico. " +
             "Le descrizioni visive diventano la regia in inglese per i modelli video (mai descrivere il volto: lo tengono le foto di riferimento). I timestamp danno le durate. " +
             `Formato dell'ad: ${stileI.nome}.`,
           tools: [toolImporta], tool_choice: { type: "tool", name: "script" },
@@ -258,15 +316,22 @@ export async function POST(req: Request) {
     if (sceneI.length === 0) return NextResponse.json({ ok: false, error: "Nessuna scena riconosciuta nello script: controlla il formato o usa «Dividi»" }, { status: 502 });
 
     const brandCorrenteI = await brandAttivo();
+    const avResI = await supabase.from("studio_avatars").select("id, name").eq("brand", brandCorrenteI);
+    const avatarsI = (avResI.data as { id: number; name: string }[]) ?? [];
     await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrenteI);
-    const insI = await supabase.from("studio_scenes").insert(sceneI.map((s, i) => ({
-      brand: brandCorrenteI, project_id: pid, idx: i + 1,
-      beat: (s.beat ?? "").trim() || null,
-      speech: (s.speech ?? "").trim() || null,
-      prompt: (s.regia ?? "").trim(),
-      duration_s: Math.min(Math.max(Number(s.durata) || secondiScena, 2), 30),
-      status: "draft",
-    })));
+    const insI = await supabase.from("studio_scenes").insert(sceneI.map((s, i) => {
+      // Lo split riconosciuto nello script: la scena nasce già composta.
+      const conSplit = s.split?.sinistra && s.split?.destra ? layoutDaSplit(s.split, avatarsI) : null;
+      return {
+        brand: brandCorrenteI, project_id: pid, idx: i + 1,
+        beat: (s.beat ?? "").trim() || null,
+        speech: (s.speech ?? "").trim() || null,
+        prompt: conSplit ? conSplit.regia : (s.regia ?? "").trim(),
+        layout: conSplit ? conSplit.layout : null,
+        duration_s: Math.min(Math.max(Number(s.durata) || secondiScena, 2), 30),
+        status: "draft",
+      };
+    }));
     if (insI.error) return NextResponse.json({ ok: false, error: insI.error.message }, { status: 500 });
     await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() })
       .eq("id", pid).eq("brand", brandCorrenteI);
@@ -309,6 +374,7 @@ export async function POST(req: Request) {
               speech: { type: "string", description: `ITALIANO parlato, colloquiale. Max ~${parolePerDurata(secondiScena).max} parole per scena da ${secondiScena} secondi. Adattato, non tradotto. Se un beat regge meno parole, la scena può essere più corta.` },
               regia: { type: "string", description: "IN ENGLISH, for the video model: shot, setting, action, light. Never describe the face (the avatar reference handles it)." },
               durata: { type: "number", description: `Secondi, default ${secondiScena}. Più corta se lo speech è breve.` },
+              split: SPLIT_SCHEMA,
             },
             required: ["beat", "speech", "regia"],
           },
@@ -360,15 +426,21 @@ export async function POST(req: Request) {
   // Sostituisce lo storyboard (la UI chiede conferma prima). Le clip già
   // generate non si perdono: restano nella libreria del progetto.
   const brandCorrente = await brandAttivo();
+  const avResA = await supabase.from("studio_avatars").select("id, name").eq("brand", brandCorrente);
+  const avatarsA = (avResA.data as { id: number; name: string }[]) ?? [];
   await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrente);
-  const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => ({
-    brand: brandCorrente, project_id: pid, idx: i + 1,
-    beat: s.beat ?? null,
-    speech: (s.speech ?? "").trim(),
-    prompt: (s.regia ?? "").trim(),
-    duration_s: Math.min(Math.max(Number(s.durata) || secondiScena, 2), 30),
-    status: "draft",
-  })));
+  const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => {
+    const conSplit = s.split?.sinistra && s.split?.destra ? layoutDaSplit(s.split, avatarsA) : null;
+    return {
+      brand: brandCorrente, project_id: pid, idx: i + 1,
+      beat: s.beat ?? null,
+      speech: (s.speech ?? "").trim(),
+      prompt: conSplit ? conSplit.regia : (s.regia ?? "").trim(),
+      layout: conSplit ? conSplit.layout : null,
+      duration_s: Math.min(Math.max(Number(s.durata) || secondiScena, 2), 30),
+      status: "draft",
+    };
+  }));
   if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
   await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid);
 
