@@ -12,6 +12,8 @@ import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
 import { STILI_AD } from "@/lib/studio/styles";
 import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
+import SceneComposer from "@/components/SceneComposer";
+import type { LayoutScena } from "@/lib/studio/composizione";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
 // speech, regia e i tre bottoni di generazione — immagine, clip, voce — col
@@ -24,7 +26,7 @@ import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
-  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -249,6 +251,21 @@ export default function StudioBoard({
       setMsg(j.ok ? `${j.n} regie riscritte in sequenza sul copy attuale.` : `Revisione fallita: ${j.error}`);
       if (j.ok) router.refresh();
     } finally { setBusy((b) => ({ ...b, regieTutte: false })); }
+  }
+
+  // La composizione avanzata: la scena a due avatar (o con elementi piazzati)
+  // si COMPONE nel dialog, e la regia esce dalla struttura.
+  const [composer, setComposer] = useState<number | null>(null);
+  async function salvaComposizione(scenaId: number, layout: LayoutScena | null, regia: string | null) {
+    patchScena(scenaId, { layout, ...(regia ? { prompt: regia } : {}) });
+    const j = await post("/api/studio/scene", {
+      azione: "salva", scena_id: scenaId, layout, ...(regia !== null ? { prompt: regia } : {}),
+    });
+    setMsg(j.ok
+      ? (layout ? "Composizione salvata: la regia è stata scritta dalla struttura (resta modificabile)." : "Scena tornata standard.")
+      : `Composizione non salvata: ${j.error}`);
+    setComposer(null);
+    if (j.ok) router.refresh();
   }
 
   // I riferimenti della scena: un logo, un pack — l'elemento che il modello
@@ -507,6 +524,11 @@ export default function StudioBoard({
                   ))}
                 </select>
                 <span className="sb-tools">
+                  <button onClick={() => setComposer(s.id)} type="button"
+                    className={s.layout ? "sb-tool-on" : ""}
+                    title={s.layout ? "Composizione avanzata attiva (split): apri per modificarla" : "Composizione avanzata: due avatar, divisorio, elementi piazzati nel quadro"}>
+                    ⊞
+                  </button>
                   <button onClick={() => rigeneraRegia(s.id)} disabled={busy[`regia-${s.id}`] || !(s.speech ?? "").trim()}
                     title="Riscrivi la regia in base al copy attuale: da premere dopo modifiche, duplicazioni o spostamenti" type="button">
                     {busy[`regia-${s.id}`] ? "…" : "↻"}
@@ -663,6 +685,22 @@ export default function StudioBoard({
           scene={scene as never[]} angoliBibbia={angoliBibbia}
         />
       )}
+
+      {composer != null && (() => {
+        const s = scene.find((x) => x.id === composer);
+        if (!s) return null;
+        return (
+          <SceneComposer
+            layout={s.layout ?? null}
+            avatars={avatars}
+            refs={s.ref_urls ?? []}
+            formato={formato}
+            nomi={Object.fromEntries(avatars.map((a) => [a.id, a.name]))}
+            onSalva={(lay, regia) => void salvaComposizione(s.id, lay, regia)}
+            onChiudi={() => setComposer(null)}
+          />
+        );
+      })()}
 
       {tab === "finale" && (
         <>

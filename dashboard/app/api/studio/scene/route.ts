@@ -15,6 +15,7 @@ export async function POST(req: Request) {
     start_image_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
     avatar_id?: number | null; ref_urls?: string[];
+    layout?: { tipo?: string } | null;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
@@ -93,6 +94,11 @@ export async function POST(req: Request) {
     if (body.ref_urls !== undefined) {
       patch.ref_urls = (Array.isArray(body.ref_urls) ? body.ref_urls : [])
         .map((u) => String(u).trim()).filter((u) => /^https?:\/\//.test(u)).slice(0, 4);
+    }
+    // La composizione avanzata: null = scena standard, oggetto con tipo
+    // "split" = due mondi. La regia composta arriva insieme, nel prompt.
+    if (body.layout !== undefined) {
+      patch.layout = body.layout && body.layout.tipo === "split" ? body.layout : null;
     }
     const { error } = await supabase.from("studio_scenes").update(patch).eq("id", body.scena_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

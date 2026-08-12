@@ -8393,6 +8393,51 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .rf-ab-mini:hover { border-color: var(--border-strong); }
 .rf-ab-mini.on { border-color: var(--accent); }
 
+/* Compositore di scena: split, divisorio, elementi trascinabili */
+.cmp-dlg {
+  width: min(1040px, 96vw); max-height: 94vh; display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 18px;
+  overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+}
+.cmp-body { display: grid; grid-template-columns: minmax(260px, 380px) 1fr; gap: 18px; padding: 16px 18px; overflow-y: auto; min-height: 0; }
+.cmp-canvas-col { display: flex; flex-direction: column; gap: 9px; }
+.cmp-tipo { display: flex; gap: 8px; }
+.cmp-on { border-color: var(--accent) !important; color: var(--accent) !important; }
+.cmp-canvas {
+  position: relative; width: 100%; max-height: 52vh; border: 1px solid var(--border-strong);
+  border-radius: 12px; background: var(--bg); overflow: hidden; touch-action: none; user-select: none;
+}
+.cmp-meta { position: absolute; top: 0; bottom: 0; display: flex; align-items: flex-start; padding: 8px; pointer-events: none; }
+.cmp-meta.sx { left: 0; background: rgba(80,120,255,.06); }
+.cmp-meta.dx { background: rgba(255,180,80,.06); }
+.cmp-meta b { font-size: 10.5px; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .06em; }
+.cmp-div {
+  position: absolute; top: 0; bottom: 0; width: 14px; margin-left: -7px; cursor: ew-resize; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+}
+.cmp-div::before { content: ""; position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; background: var(--accent); }
+.cmp-div span {
+  position: relative; background: var(--accent); color: #fff; font-size: 9.5px; padding: 2px 5px;
+  border-radius: 6px; pointer-events: none;
+}
+.cmp-el {
+  position: absolute; transform: translate(-50%, -50%); z-index: 3;
+  width: 30px; height: 30px; border-radius: 9px; border: 1px solid var(--border-strong);
+  background: var(--surface); cursor: grab; font-size: 14px; display: flex; align-items: center; justify-content: center;
+}
+.cmp-el:active { cursor: grabbing; border-color: var(--accent); }
+.cmp-lati { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cmp-lato { display: flex; flex-direction: column; gap: 7px; }
+.cmp-descr {
+  width: 100%; min-height: 74px; padding: 9px 11px; border: 1px solid var(--border-strong);
+  border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 12.5px; line-height: 1.55;
+  resize: vertical; font-family: inherit;
+}
+.cmp-elementi { display: flex; flex-direction: column; gap: 4px; }
+.cmp-foot { display: flex; justify-content: flex-end; gap: 9px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.sb-tool-on { color: var(--accent) !important; border-color: var(--accent) !important; }
+@media (max-width: 860px) { .cmp-body { grid-template-columns: 1fr; } }
+
 /* Cartelle dei progetti */
 .crt-head-destra { display: flex; gap: 9px; align-items: center; }
 .crt-nuova { display: flex; align-items: center; }

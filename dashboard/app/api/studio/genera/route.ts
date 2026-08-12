@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
@@ -78,10 +78,25 @@ export async function POST(req: Request) {
   if (body.tipo === "immagine") {
     let riferimenti: string[] = [];
     let chiE = "";
+    let etichetteVolti: { url: string; cosa: string }[] = [];
+    // La composizione split porta DUE personaggi: le foto di entrambi entrano,
+    // etichettate per lato — senza dire quale volto è di chi, il modello li fonde.
+    const layout = sc.layout as { tipo?: string; sinistra?: { avatar_id?: number | null }; destra?: { avatar_id?: number | null } } | null;
     // L'avatar della scena vince su quello del progetto: un'ad con due
     // personaggi (Marco e Luca) non può avere un volto solo.
     const avatarId = (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
-    if (avatarId) {
+    if (layout?.tipo === "split" && (layout.sinistra?.avatar_id || layout.destra?.avatar_id)) {
+      for (const [latoNome, latoAv] of [["LEFT", layout.sinistra?.avatar_id], ["RIGHT", layout.destra?.avatar_id]] as const) {
+        if (!latoAv) continue;
+        const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", latoAv).maybeSingle();
+        const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
+        const foto = (a?.reference_urls ?? []).slice(0, 2);
+        riferimenti = [...riferimenti, ...foto];
+        etichetteVolti = [...etichetteVolti, ...foto.map(() => ({
+          url: "", cosa: `a reference photo of ${a?.name ?? "the character"} — the character on the ${latoNome} half: same face, same age, same build`,
+        }))];
+      }
+    } else if (avatarId) {
       const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).maybeSingle();
       const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
       riferimenti = a?.reference_urls ?? [];
@@ -104,11 +119,17 @@ export async function POST(req: Request) {
     // Un'unica mappa dei riferimenti: prima il volto, poi il prodotto, poi gli
     // elementi di scena. Due etichettature separate si contraddicono e il
     // modello fonde le immagini.
-    const etichette = etichettaRiferimenti([
-      ...riferimenti.map(() => ({ url: "", cosa: "a reference photo of the character" })),
-      ...refProdotto.map(() => ({ url: "", cosa: "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions" })),
-      ...refScena.map(() => ({ url: "", cosa: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),
-    ]);
+    // Coppie url+etichetta costruite INSIEME e tagliate insieme: tagliare le
+    // immagini senza tagliare le etichette farebbe mentire la mappa al modello.
+    const coppie = [
+      ...riferimenti.map((u, i) => ({
+        url: u,
+        cosa: etichetteVolti[i]?.cosa ?? "a reference photo of the character",
+      })),
+      ...refProdotto.map((u) => ({ url: u, cosa: "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions" })),
+      ...refScena.map((u) => ({ url: u, cosa: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),
+    ].slice(0, 8);
+    const etichette = etichettaRiferimenti(coppie.map(({ cosa }) => ({ url: "", cosa })));
     const r = await avviaImmagine({
       prompt: promptImmagine({
         stile: stile.immagine, scena: prompt,
@@ -116,7 +137,7 @@ export async function POST(req: Request) {
         fisicita: stile.fisicita,
       }),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
-      riferimenti: [...riferimenti, ...refProdotto, ...refScena].slice(0, 6), projectId: Number(sc.project_id), sceneId: sid,
+      riferimenti: coppie.map((c) => c.url), projectId: Number(sc.project_id), sceneId: sid,
       // L'avatar va segnato anche sull'asset: la sua libreria è «tutto quello
       // che ho fatto con lui», e senza questo restava vuota per sempre perché
       // dentro un progetto si lavora sempre. Non tocca l'identità: solo i
