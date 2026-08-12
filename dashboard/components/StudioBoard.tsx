@@ -287,6 +287,24 @@ export default function StudioBoard({
     if (j.ok) avviaPolling();
   }
 
+  // Pulire il frame della scena: sottotitoli, figura nell'angolo, personaggio,
+  // greenscreen. Il risultato NON sovrascrive niente — arriva in libreria come
+  // versione, e da lì lo si sceglie col picker. Una pulizia è una modifica
+  // chirurgica: si giudica prima di metterla in scena.
+  async function pulisciFrame(s: Scena, modo: string, nome: string) {
+    if (!s.start_image_url) return;
+    setBusy((b) => ({ ...b, [`pul-${s.id}`]: true })); setMsg(null);
+    try {
+      const j = await post("/api/studio/assets", {
+        azione: "pulisci", url: s.start_image_url, modo, progetto_id: progettoId,
+      });
+      setMsg(j.ok
+        ? `${nome}: in generazione (${eur(Number(j.stima))}). Arriva in libreria e nel tab Immagini — poi «⋯» o «Cambia dalla libreria» per metterla in scena.`
+        : `Pulizia non partita: ${j.error}`);
+      if (j.ok) avviaPolling();
+    } finally { setBusy((b) => ({ ...b, [`pul-${s.id}`]: false })); }
+  }
+
   // La composizione avanzata: la scena a due avatar (o con elementi piazzati)
   // si COMPONE nel dialog, e la regia esce dalla struttura.
   const [composer, setComposer] = useState<number | null>(null);
@@ -643,6 +661,26 @@ export default function StudioBoard({
                     title="Scegli il frame dalla libreria, o parti da un'immagine come riferimento">
                     🖼 {s.start_image_url ? "Cambia dalla libreria" : "Dalla libreria"}
                   </button>
+                  {s.start_image_url && (
+                    <select className="sb-frame-lib sb-frame-pul" value="" disabled={busy[`pul-${s.id}`]}
+                      title="Pulisci questo frame: il risultato resta in libreria come versione, non sovrascrive"
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (!v) return;
+                        const nomi: Record<string, string> = {
+                          sottotitoli: "Senza sottotitoli", angolo: "Senza figura nell'angolo",
+                          personaggio: "Senza personaggio", greenscreen: "Su greenscreen",
+                        };
+                        void pulisciFrame(s, v, nomi[v] ?? v);
+                        e.currentTarget.value = "";
+                      }}>
+                      <option value="">{busy[`pul-${s.id}`] ? "…" : `🧹 Pulisci · ${eur(stimaImmagine)}`}</option>
+                      <option value="sottotitoli">🚫 Togli i sottotitoli</option>
+                      <option value="angolo">🧹 Togli figura nell&apos;angolo</option>
+                      <option value="personaggio">🧍 Togli il personaggio</option>
+                      <option value="greenscreen">🟩 Metti su greenscreen</option>
+                    </select>
+                  )}
                   {s.audio_url && <audio className="sb-audio" src={s.audio_url} controls />}
                 </div>
 

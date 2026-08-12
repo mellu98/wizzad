@@ -8497,6 +8497,7 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   font-size: 11px; cursor: pointer;
 }
 .sb-frame-lib:hover { border-color: var(--accent); color: var(--accent); }
+.sb-frame-pul { margin-top: 4px; appearance: none; text-align: center; }
 .sfp-body { padding: 14px 18px; overflow-y: auto; min-height: 0; flex: 1; }
 .sfp-gruppo { margin-bottom: 16px; }
 .sfp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 8px; }
