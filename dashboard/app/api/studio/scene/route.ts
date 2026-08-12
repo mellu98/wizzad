@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript" | "dividi" | "sposta";
     scena_id?: number; progetto_id?: number;
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
-    start_image_url?: string; transcript?: string;
+    start_image_url?: string; video_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
     avatar_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string;
     layout?: { tipo?: string } | null;
@@ -87,6 +87,11 @@ export async function POST(req: Request) {
     if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;
     if (body.durata !== undefined) patch.duration_s = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     if (body.start_image_url !== undefined) patch.start_image_url = body.start_image_url || null;
+    // Una clip già fatta messa in scena: la scena è «pronta» senza generare.
+    if (body.video_url !== undefined) {
+      patch.video_url = body.video_url || null;
+      patch.status = body.video_url ? "done" : "draft";
+    }
     // L'avatar della scena: vuoto = quello del progetto, come la voce.
     if (body.avatar_id !== undefined) patch.avatar_id = Number(body.avatar_id) || null;
     // Lo stato emotivo: vuoto = neutro, nessuna iniezione nel prompt.

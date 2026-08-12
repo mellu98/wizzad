@@ -143,6 +143,7 @@ export default function StudioBoard({
   }
 
   async function salva(id: number, campo: "speech" | "prompt" | "durata", valore: string | number) {
+    if (campo === "speech") setSpeechToccato((c) => ({ ...c, [id]: true }));
     await post("/api/studio/scene", { azione: "salva", scena_id: id, [campo]: valore });
   }
 
@@ -233,7 +234,7 @@ export default function StudioBoard({
     try {
       const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", scena_id: id, forza: true });
       setMsg(j.ok ? "Regia riscritta sul copy attuale." : `Regia non riscritta: ${j.error}`);
-      if (j.ok) router.refresh();
+      if (j.ok) { setSpeechToccato((c) => ({ ...c, [id]: false })); router.refresh(); }
     } finally { setBusy((b) => ({ ...b, [`regia-${id}`]: false })); }
   }
   async function aggiungiScena() {
@@ -257,10 +258,21 @@ export default function StudioBoard({
 
   // Il frame dalla libreria: usato com'è, o come riferimento da rifare.
   const [picker, setPicker] = useState<number | null>(null);
+  // Le scene il cui speech è stato toccato: la regia vecchia racconta un'altra
+  // battuta, e il bottone «adatta» compare accanto a Regia finché non si
+  // rigenera (o si ricarica la pagina).
+  const [speechToccato, setSpeechToccato] = useState<Record<number, boolean>>({});
   async function frameDallaLibreria(scenaId: number, url: string) {
     patchScena(scenaId, { start_image_url: url });
     const j = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, start_image_url: url });
     setMsg(j.ok ? "Frame impostato dalla libreria: la clip partirà da qui." : `Non impostato: ${j.error}`);
+    setPicker(null);
+    if (j.ok) router.refresh();
+  }
+  async function clipDallaLibreria(scenaId: number, url: string) {
+    patchScena(scenaId, { video_url: url, status: "done" });
+    const j = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, video_url: url });
+    setMsg(j.ok ? "Clip messa in scena: niente da rigenerare." : `Non impostata: ${j.error}`);
     setPicker(null);
     if (j.ok) router.refresh();
   }
@@ -576,6 +588,10 @@ export default function StudioBoard({
                   ))}
                 </select>
                 <span className="sb-tools">
+                  <button onClick={() => setPicker(s.id)} type="button"
+                    title="Scegli da quello che è già stato generato: immagini e clip">
+                    ⋯
+                  </button>
                   <button onClick={() => setComposer(s.id)} type="button"
                     className={s.layout ? "sb-tool-on" : ""}
                     title={s.layout ? "Composizione avanzata attiva (split): apri per modificarla" : "Composizione avanzata: due avatar, divisorio, elementi piazzati nel quadro"}>
@@ -594,7 +610,7 @@ export default function StudioBoard({
 
               <div className="sb-scene-body">
                 <div className="sb-frames">
-                  <div className={`sb-frame ${formato === "9:16" ? "tall" : ""}`}>
+                  <div className={`sb-frame ${formato === "9:16" ? "tall" : ""} ${(busy[`${s.id}-immagine`] || busy[`${s.id}-video`] || jobAttivi.some((jb) => jb.scene_id === s.id)) ? "sb-frame-lavora" : ""}`}>
                     {s.video_url ? (
                       <video src={s.video_url} controls playsInline />
                     ) : s.start_image_url ? (
@@ -629,7 +645,18 @@ export default function StudioBoard({
                       return <span className={`lav-parole ${v.stato}`}>{v.messaggio}</span>;
                     })()}
                   </label>
-                  <label>Regia
+                  <label>
+                    <span className="sb-lab-riga">
+                      Regia
+                      {/* Lo speech è cambiato: la regia vecchia racconta un'altra
+                          battuta. Il bottone compare solo quando serve. */}
+                      {speechToccato[s.id] && (s.speech ?? "").trim() && (
+                        <button className="sb-adatta" type="button" disabled={busy[`regia-${s.id}`]}
+                          title="Adatta la regia al nuovo speech" onClick={() => rigeneraRegia(s.id)}>
+                          {busy[`regia-${s.id}`] ? "adatto…" : "↻ adatta al nuovo speech"}
+                        </button>
+                      )}
+                    </span>
                     {/* Mentre l'AI riscrive, il posto dove arriverà è visibile:
                         skeleton al posto del testo, non una pagina muta. */}
                     {(busy[`regia-${s.id}`] || (busy.regieTutte && (s.speech ?? "").trim())) ? (
@@ -761,6 +788,7 @@ export default function StudioBoard({
           stileProgetto={stileId}
           stimaImmagine={stimaImmagine}
           onUsa={(url) => void frameDallaLibreria(picker, url)}
+          onUsaClip={(url) => void clipDallaLibreria(picker, url)}
           onRifai={(id, stile, prodotto) => void rifaiDallaLibreria(id, stile, prodotto)}
           onChiudi={() => setPicker(null)}
         />
