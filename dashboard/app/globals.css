@@ -8419,6 +8419,28 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .lav-cop-conto { font-size: 11.5px; color: var(--ink-muted); margin-right: auto; }
 .lav-cop-fonte { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 
+/* Lavagna in lavorazione: skeleton al posto della lista, shimmer sulle righe
+   che l'AI sta scrivendo */
+.lav-nascosta { display: none; }
+.lav-skel { pointer-events: none; }
+.lav-skel-corpo { flex: 1; display: flex; flex-direction: column; gap: 9px; padding: 6px 0; }
+.lav-skel-riga {
+  position: relative; overflow: hidden; height: 13px; border-radius: 6px;
+  background: var(--surface-hover);
+}
+.lav-skel-riga::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.07) 50%, transparent 70%);
+  animation: sb-shimmer 1.6s ease-in-out infinite;
+}
+.lav-skel-nota { text-align: center; font-size: 12px; padding: 6px 0 2px; }
+.lav-riga.lavora { position: relative; }
+.lav-riga.lavora::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,.05) 50%, transparent 70%);
+  animation: sb-shimmer 1.6s ease-in-out infinite;
+}
+
 /* Toggle prodotto nel Rifai */
 .ad-prodotto {
   display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink);

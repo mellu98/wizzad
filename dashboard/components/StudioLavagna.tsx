@@ -173,7 +173,8 @@ export default function StudioLavagna({
   };
 
   const elimina = async (s: Scena) => {
-    if (!confirm(`Togliere la sezione «${sezioneById(s.section ?? "")?.label ?? s.beat}»?`)) return;
+    const nome = sezioneById(s.section ?? "")?.label ?? s.beat ?? `scena ${s.idx}`;
+    if (!confirm(`Togliere «${nome}»? Le scene successive scalano di numero.`)) return;
     setBusy(`del-${s.id}`);
     const r = await fetch("/api/studio/scene", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -181,6 +182,18 @@ export default function StudioLavagna({
     });
     const j = await r.json().catch(() => ({ ok: false }));
     if (j.ok) router.refresh(); else setMsg("Non eliminata.");
+    setBusy(null);
+  };
+
+  const sposta = async (s: Scena, direzione: "su" | "giu") => {
+    if (busy) return;
+    setBusy(`mv-${s.id}`);
+    const r = await fetch("/api/studio/scene", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "sposta", scena_id: s.id, direzione }),
+    });
+    const j = await r.json().catch(() => ({ ok: false }));
+    if (j.ok) router.refresh(); else setMsg("Non spostata.");
     setBusy(null);
   };
 
@@ -301,27 +314,56 @@ export default function StudioLavagna({
         </p>
       )}
 
-      <div className="lav-lista">
+      {/* Mentre il copione si sta trasformando in scene, il posto dove
+          arriveranno è visibile: card in caricamento, non una pagina muta. */}
+      {(busy === "dividi" || busy === "adatta" || busy === "importa") && (
+        <div className="lav-lista">
+          {[1, 2, 3, 4].map((i) => (
+            <div className="lav-riga lav-skel" key={`skel-${i}`} aria-busy="true">
+              <div className="lav-n">{String(i).padStart(2, "0")}</div>
+              <div className="lav-skel-corpo">
+                <div className="lav-skel-riga" style={{ width: "34%" }} />
+                <div className="lav-skel-riga" style={{ width: "82%" }} />
+                <div className="lav-skel-riga" style={{ width: "64%" }} />
+              </div>
+            </div>
+          ))}
+          <p className="tk-muted lav-skel-nota">
+            {busy === "importa" ? "Smonto lo script: battute, regie e durate…" : "Divido il copione e scrivo le scene…"}
+          </p>
+        </div>
+      )}
+
+      <div className={`lav-lista ${(busy === "dividi" || busy === "adatta" || busy === "importa") ? "lav-nascosta" : ""}`}>
         {scene.map((s) => {
           const sez = sezioneDiScena(s.section, s.beat);
           const v = verificaSpeech(s.speech ?? "", s.duration_s || 8);
           const b = parolePerDurata(s.duration_s || 8);
           const vars = s.variants ?? [];
+          const inScrittura = busy === `sc-${s.id}` || (busy === "sc-tutte" && !(s.speech ?? "").trim());
           return (
-            <div key={s.id} className={`lav-riga ${(s.speech ?? "").trim() ? "" : "vuota"}`}>
+            <div key={s.id} className={`lav-riga ${(s.speech ?? "").trim() ? "" : "vuota"} ${inScrittura ? "lavora" : ""}`}>
               <div className="lav-n">{String(s.idx).padStart(2, "0")}</div>
 
               <div className="lav-corpo">
                 <div className="lav-head">
-                  <select className="lav-sez" value={sez?.id ?? ""} title="Che compito ha questo pezzo nella vendita"
+                  <select className="lav-sez" value={sez?.id ?? ""} title="Che compito ha questo pezzo nella vendita (serve solo se fai sviluppare il copy all'AI)"
                     onChange={(e) => cambiaSezione(s, e.target.value)} disabled={busy === `sez-${s.id}`}>
-                    {!sez && <option value="">— senza sezione: l&apos;AI non sa che compito ha</option>}
+                    {/* Col copy già scritto la sezione è un'etichetta facoltativa;
+                        l'avviso serve solo quando l'AI dovrà scrivere il pezzo. */}
+                    {!sez && <option value="">{(s.speech ?? "").trim() ? (s.beat || "— sezione (facoltativa)") : "— senza sezione: l'AI non sa che compito ha"}</option>}
                     {SEZIONI.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                   </select>
                   <span className="lav-dur">{s.duration_s}s · {b.min}–{b.max} parole</span>
                   {s.video_url && <span className="fin-tag ok">clip</span>}
                   {!s.video_url && s.start_image_url && <span className="fin-tag mid">frame</span>}
                   <span className="lav-acts">
+                    {s.idx > 1 && (
+                      <button type="button" title="Sposta su" disabled={!!busy} onClick={() => sposta(s, "su")}>↑</button>
+                    )}
+                    {s.idx < scene.length && (
+                      <button type="button" title="Sposta giù" disabled={!!busy} onClick={() => sposta(s, "giu")}>↓</button>
+                    )}
                     <button type="button" title="Sviluppa con l'AI" disabled={busy === `sc-${s.id}`}
                       onClick={() => scrivi(s.id, 1)}>✦</button>
                     <button type="button" title="Chiedi 3 varianti" disabled={busy === `sc-${s.id}`}
@@ -330,7 +372,8 @@ export default function StudioLavagna({
                       <button type="button" title={`Porta la durata a ${durataPerSpeech(s.speech ?? "")}s, quella che questo copy richiede`}
                         disabled={busy === `dur-${s.id}`} onClick={() => adattaDurata(s)}>⏱</button>
                     )}
-                    <button type="button" title="Togli la sezione" onClick={() => elimina(s)}>🗑</button>
+                    <button type="button" title="Elimina questa scena" disabled={busy === `del-${s.id}`}
+                      onClick={() => elimina(s)}>🗑</button>
                   </span>
                 </div>
 

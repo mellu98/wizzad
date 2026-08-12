@@ -70,6 +70,11 @@ export default function StudioBoard({
         : sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
   );
   const [scene, setScene] = useState<Scena[]>(sceneIniziali);
+  // Il server è la verità: dopo un router.refresh() (elimina, sposta, dividi
+  // dalla Lavagna) le scene nuove arrivano nei props e lo state deve seguirle.
+  // Senza questo una scena eliminata restava a schermo e il cestino sembrava
+  // rotto — il DB era giusto, l'interfaccia mentiva.
+  useEffect(() => { setScene(sceneIniziali); }, [sceneIniziali]);
   const [budget, setBudget] = useState<Budget>(budgetIniziale);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [msg, setMsg] = useState<string | null>(null);
@@ -209,6 +214,11 @@ export default function StudioBoard({
   async function azioneScena(id: number, azione: "duplica" | "elimina") {
     if (azione === "elimina" && !confirm("Eliminare questa scena?")) return;
     const j = await post("/api/studio/scene", { azione, scena_id: id });
+    if (j.ok) router.refresh();
+  }
+
+  async function spostaScena(id: number, direzione: "su" | "giu") {
+    const j = await post("/api/studio/scene", { azione: "sposta", scena_id: id, direzione });
     if (j.ok) router.refresh();
   }
   async function aggiungiScena() {
@@ -427,6 +437,8 @@ export default function StudioBoard({
                   {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
                 </select>
                 <span className="sb-tools">
+                  <button onClick={() => spostaScena(s.id, "su")} title="Sposta su" type="button">↑</button>
+                  <button onClick={() => spostaScena(s.id, "giu")} title="Sposta giù" type="button">↓</button>
                   <button onClick={() => azioneScena(s.id, "duplica")} title="Duplica" type="button">⧉</button>
                   <button onClick={() => azioneScena(s.id, "elimina")} title="Elimina" type="button">✕</button>
                 </span>

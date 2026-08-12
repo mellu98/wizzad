@@ -9,11 +9,11 @@ export const dynamic = "force-dynamic";
 // elimina. Le generazioni passano da /api/studio/genera.
 export async function POST(req: Request) {
   let body: {
-    azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript" | "dividi";
+    azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript" | "dividi" | "sposta";
     scena_id?: number; progetto_id?: number;
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; transcript?: string;
-    testo?: string; secondi?: number;
+    testo?: string; secondi?: number; direzione?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
@@ -114,6 +114,28 @@ export async function POST(req: Request) {
     }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, id: (data as { id: number }).id });
+  }
+
+  // Su o giù di un posto: scambio di idx col vicino. Il parcheggio a 0 serve
+  // alla unique (project_id, idx) — senza, lo scambio diretto collide.
+  if (body.azione === "sposta") {
+    if (!body.scena_id) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
+    const brandCorrente = await brandAttivo();
+    const cur = await supabase.from("studio_scenes").select("id, project_id, idx")
+      .eq("id", body.scena_id).eq("brand", brandCorrente).maybeSingle();
+    const s = cur.data as { id: number; project_id: number; idx: number } | null;
+    if (!s) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
+    const delta = body.direzione === "su" ? -1 : 1;
+    const vic = await supabase.from("studio_scenes").select("id, idx")
+      .eq("project_id", s.project_id).eq("brand", brandCorrente).eq("idx", s.idx + delta).maybeSingle();
+    const vicino = vic.data as { id: number; idx: number } | null;
+    if (!vicino) return NextResponse.json({ ok: true, nota: "già al bordo" });
+
+    await supabase.from("studio_scenes").update({ idx: 0 }).eq("id", s.id);
+    await supabase.from("studio_scenes").update({ idx: s.idx }).eq("id", vicino.id);
+    const fin = await supabase.from("studio_scenes").update({ idx: vicino.idx }).eq("id", s.id);
+    if (fin.error) return NextResponse.json({ ok: false, error: fin.error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
   }
 
   if (body.azione === "elimina") {
