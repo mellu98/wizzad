@@ -63,6 +63,28 @@ type Asset = {
   avatar_id: number | null; prompt: string | null; style: string | null; parent_id: number | null;
 };
 
+// La galleria da cui pescare il frame di una scena: le immagini del progetto
+// prima (sono il suo mondo visivo), poi il resto del brand. Solo immagini:
+// una clip non può essere lo start frame di un'altra clip.
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const pid = Number(url.searchParams.get("progetto_id")) || null;
+  const supabase = getServerSupabase();
+  const brand = await brandAttivo();
+
+  const { data } = await supabase.from("studio_assets")
+    .select("id, url, kind, project_id, prompt, style, op, created_at")
+    .eq("brand", brand).in("kind", ["image", "frame"])
+    .order("id", { ascending: false }).limit(300);
+  const tutti = (data as { id: number; url: string; kind: string; project_id: number | null; prompt: string | null; style: string | null; op: string | null; created_at: string }[]) ?? [];
+
+  return NextResponse.json({
+    ok: true,
+    progetto: pid ? tutti.filter((a) => a.project_id === pid) : [],
+    altri: pid ? tutti.filter((a) => a.project_id !== pid) : tutti,
+  });
+}
+
 export async function POST(req: Request) {
   let body: {
     azione?: "riordina" | "elimina" | "anima" | "rifai" | "pulisci" | "scegli";

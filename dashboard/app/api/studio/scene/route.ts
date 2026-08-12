@@ -150,7 +150,10 @@ export async function POST(req: Request) {
       beat: s.beat, section: s.section, speech: s.speech, prompt: s.prompt,
       duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, mood: s.mood, audio_mode: s.audio_mode ?? 'auto',
       ref_urls: s.ref_urls ?? [], layout: s.layout ?? null,
-      start_image_url: s.start_image_url, status: "draft",
+      // Il visual NON si copia: si duplica per fare una VARIANTE, e il frame
+      // vecchio la trascinerebbe dov'era. Si sceglie dopo — generandolo,
+      // pescandolo dalla libreria, o rifacendone uno come riferimento.
+      start_image_url: null, status: "draft",
     }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, id: (data as { id: number }).id, idx: dopo + 1 });

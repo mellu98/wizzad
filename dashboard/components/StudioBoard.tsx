@@ -14,6 +14,7 @@ import { STILI_AD } from "@/lib/studio/styles";
 import { EMOZIONI } from "@/lib/studio/emozioni";
 import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 import SceneComposer from "@/components/SceneComposer";
+import SceneFramePicker from "@/components/SceneFramePicker";
 import type { LayoutScena } from "@/lib/studio/composizione";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
@@ -252,6 +253,26 @@ export default function StudioBoard({
       setMsg(j.ok ? `${j.n} regie riscritte in sequenza sul copy attuale.` : `Revisione fallita: ${j.error}`);
       if (j.ok) router.refresh();
     } finally { setBusy((b) => ({ ...b, regieTutte: false })); }
+  }
+
+  // Il frame dalla libreria: usato com'è, o come riferimento da rifare.
+  const [picker, setPicker] = useState<number | null>(null);
+  async function frameDallaLibreria(scenaId: number, url: string) {
+    patchScena(scenaId, { start_image_url: url });
+    const j = await post("/api/studio/scene", { azione: "salva", scena_id: scenaId, start_image_url: url });
+    setMsg(j.ok ? "Frame impostato dalla libreria: la clip partirà da qui." : `Non impostato: ${j.error}`);
+    setPicker(null);
+    if (j.ok) router.refresh();
+  }
+  async function rifaiDallaLibreria(assetId: number, stile: string, prodotto: boolean) {
+    const j = await post("/api/studio/assets", {
+      azione: "rifai", id: assetId, progetto_id: progettoId, stile, prodotto,
+    });
+    setMsg(j.ok
+      ? `Ricreazione avviata (${eur(Number(j.stima))}): arriva in libreria e nel tab Immagini, poi la scegli come frame.`
+      : `Non parte: ${j.error}`);
+    setPicker(null);
+    if (j.ok) avviaPolling();
   }
 
   // La composizione avanzata: la scena a due avatar (o con elementi piazzati)
@@ -585,6 +606,12 @@ export default function StudioBoard({
                       </button>
                     )}
                   </div>
+                  {/* Il frame può anche VENIRE dalla libreria: usato com'è, o
+                      come riferimento da rifare nello stile. */}
+                  <button className="sb-frame-lib" type="button" onClick={() => setPicker(s.id)}
+                    title="Scegli il frame dalla libreria, o parti da un'immagine come riferimento">
+                    🖼 {s.start_image_url ? "Cambia dalla libreria" : "Dalla libreria"}
+                  </button>
                   {s.audio_url && <audio className="sb-audio" src={s.audio_url} controls />}
                 </div>
 
@@ -725,6 +752,17 @@ export default function StudioBoard({
         <StudioLavagna
           progettoId={progettoId} flow={flow} angolo={angolo}
           scene={scene as never[]} angoliBibbia={angoliBibbia}
+        />
+      )}
+
+      {picker != null && (
+        <SceneFramePicker
+          progettoId={progettoId}
+          stileProgetto={stileId}
+          stimaImmagine={stimaImmagine}
+          onUsa={(url) => void frameDallaLibreria(picker, url)}
+          onRifai={(id, stile, prodotto) => void rifaiDallaLibreria(id, stile, prodotto)}
+          onChiudi={() => setPicker(null)}
         />
       )}
 
