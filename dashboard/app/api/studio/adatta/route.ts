@@ -35,7 +35,6 @@ export async function POST(req: Request) {
   // La fonte può essere il transcript del riferimento OPPURE un copione
   // scritto da zero e passato qui per l'adattamento: stessa macchina.
   const transcript = (String(body.testo ?? "").trim() || (prog.reference_transcript ?? "")).trim();
-  if (!transcript) return NextResponse.json({ ok: false, error: "Nessun testo: carica il riferimento nel tab Riferimento, o scrivi il copione nella Lavagna" }, { status: 400 });
 
   // La durata clip scelta comanda il budget parole di ogni scena.
   const secondiScena = Math.min(Math.max(Number(body.secondi) || 8, 2), 15);
@@ -44,6 +43,117 @@ export async function POST(req: Request) {
   const apiKey = secrets.api_key;
   if (!apiKey) return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
   const model = config.model || "claude-sonnet-5";
+
+  // Le regie delle scene già divise: il copione è stato spezzato parola per
+  // parola, e ogni pezzo deve avere la sua scena di riferimento. Una chiamata
+  // sola per tutte — l'AI legge la sequenza intera e scrive regie che si
+  // seguono, invece di sette inquadrature scollegate.
+  if (body.azione === "regie") {
+    const stileR = stileById(prog.style);
+    const scRes = await supabase.from("studio_scenes")
+      .select("id, idx, speech, prompt, duration_s")
+      .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
+    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number }[]) ?? [];
+    const daFare = tutte.filter((s) => (s.speech ?? "").trim() && !(s.prompt ?? "").trim());
+    if (daFare.length === 0) return NextResponse.json({ ok: true, n: 0, nota: "Tutte le scene con copy hanno già la regia" });
+
+    const toolRegie = {
+      name: "regie",
+      description: "Una regia per ogni scena indicata.",
+      input_schema: {
+        type: "object",
+        properties: {
+          regie: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                idx: { type: "number", description: "L'indice della scena, esattamente come fornito" },
+                regia: { type: "string", description: "IN ENGLISH, for the video model: shot, setting, action, light. Never describe the face (the avatar reference handles it). One camera move per scene." },
+              },
+              required: ["idx", "regia"],
+            },
+          },
+        },
+        required: ["regie"],
+      },
+    };
+    let jsonR: { content?: { type: string; name?: string; input?: { regie?: { idx?: number; regia?: string }[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model, max_tokens: 4000,
+          system:
+            "Sei il regista delle ads di ONYX (bite anti-russamento). Ricevi lo speech di ogni scena, in sequenza, e scrivi la REGIA di ognuna: in INGLESE, per i modelli video — inquadratura, ambiente, azione, luce. Mai descrivere il volto (lo tengono le foto di riferimento). Una mossa di camera per scena. Le regie devono LEGARSI: stessa ambientazione dove ha senso, progressione visiva che segue la vendita. " +
+            `Formato dell'ad: ${stileR.nome} — ${stileR.quando}` + (prog.angle ? ` Angolo: ${prog.angle}.` : ""),
+          tools: [toolRegie], tool_choice: { type: "tool", name: "regie" },
+          messages: [{
+            role: "user",
+            content: "LE SCENE (in ordine):\n" +
+              daFare.map((s) => `Scena ${s.idx} · ${s.duration_s}s — SPEECH: "${(s.speech as string).trim()}"`).join("\n") +
+              "\n\nScrivi la regia di ognuna.",
+          }],
+        }),
+      });
+      jsonR = await res.json();
+      if (!res.ok || jsonR.error) throw new Error(jsonR.error?.message ?? `Claude HTTP ${res.status}`);
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
+    }
+    const bloccoR = (jsonR.content ?? []).find((b) => b.type === "tool_use" && b.name === "regie");
+    const regie = (bloccoR?.input?.regie ?? []).filter((r) => typeof r.idx === "number" && (r.regia ?? "").trim());
+    let scritte = 0;
+    for (const r of regie) {
+      const scena = daFare.find((s) => s.idx === r.idx);
+      if (!scena) continue;
+      const up = await supabase.from("studio_scenes")
+        .update({ prompt: (r.regia as string).trim(), updated_at: new Date().toISOString() })
+        .eq("id", scena.id).eq("brand", (await brandAttivo()));
+      if (!up.error) scritte += 1;
+    }
+    const tokensR = (jsonR.usage?.input_tokens ?? 0) + (jsonR.usage?.output_tokens ?? 0);
+    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-regie", model, tokens: tokensR });
+    return NextResponse.json({ ok: true, n: scritte, tokens: tokensR });
+  }
+
+  if (!transcript) return NextResponse.json({ ok: false, error: "Nessun testo: carica il riferimento nel tab Riferimento, o scrivi il copione nella Lavagna" }, { status: 400 });
+
+  // Il copy completo rifatto: dal transcript del riferimento (o da un testo
+  // passato) esce UN testo continuo adattato per ONYX — non scene, non regie.
+  // Va nella textarea del copione, si legge, si corregge, si approva. La
+  // divisione è il passo dopo, e parte dal testo approvato.
+  if (body.azione === "riscrivi") {
+    const stileR = stileById(prog.style);
+    let jsonS: { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify({
+          model, max_tokens: 4000,
+          system:
+            "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno. " +
+            "Ricevi il transcript di un'ad vincente (spesso in inglese) e lo RISCRIVI per intero per il mercato italiano: un testo continuo, parlato, dall'hook alla CTA. " +
+            "Stessi beat che funzionano, ma NON tradurre — riscrivi come parlerebbe una persona italiana vera: riferimenti nostri, prezzi in euro, pagamento alla consegna come leva di fiducia. " +
+            "Frasi corte (si spezzerà in clip), zero claim medici assoluti. " +
+            `Formato dell'ad: ${stileR.nome}.` + (prog.angle ? ` Angolo: ${prog.angle}.` : "") +
+            " Rispondi SOLO col copione riscritto, senza titoli né commenti.",
+          messages: [{ role: "user", content: transcript.slice(0, 8000) }],
+        }),
+      });
+      jsonS = await res.json();
+      if (!res.ok || jsonS.error) throw new Error(jsonS.error?.message ?? `Claude HTTP ${res.status}`);
+    } catch (e) {
+      return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
+    }
+    const testoR = ((jsonS.content ?? []).find((b) => b.type === "text")?.text ?? "").trim();
+    if (!testoR) return NextResponse.json({ ok: false, error: "Riscrittura vuota: riprova" }, { status: 502 });
+    const tokensS = (jsonS.usage?.input_tokens ?? 0) + (jsonS.usage?.output_tokens ?? 0);
+    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-riscrivi", model, tokens: tokensS });
+    return NextResponse.json({ ok: true, testo: testoR, tokens: tokensS });
+  }
 
   // La traduzione fedele: per CAPIRE cosa dice l'ad prima di decidere cosa
   // tenerne. È un'altra cosa dall'adattamento, che riscrive — qui si traduce

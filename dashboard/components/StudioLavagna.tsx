@@ -41,22 +41,52 @@ export default function StudioLavagna({
   const [secondiClip, setSecondiClip] = useState(8);
   const contaCopione = copione.trim() ? copione.trim().split(/\s+/).length : 0;
 
+  async function postJson(url: string, body: Record<string, unknown>) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    try { return await r.json(); } catch { return { ok: false, error: "Risposta non valida" }; }
+  }
+
+  // Il copy completo rifatto dal transcript del riferimento: arriva nella
+  // textarea, si legge, si corregge, si approva. Poi si divide.
+  async function rifaiDaRiferimento() {
+    if (busy) return;
+    if (copione.trim() && !confirm("Il testo nella casella viene sostituito col copy rifatto dal riferimento. Procedo?")) return;
+    setBusy("riscrivi"); setMsg("Riscrivo il copy completo dal riferimento…");
+    try {
+      const j = await postJson("/api/studio/adatta", { progetto_id: progettoId, azione: "riscrivi" });
+      if (j.ok) { setCopione(String(j.testo)); setMsg("Copy rifatto: leggilo, correggilo dove serve, poi «Dividi e completa le scene»."); }
+      else setMsg(`Fallito: ${j.error}`);
+    } finally { setBusy(null); }
+  }
+
+  // Un gesto solo: il testo approvato si spezza parola per parola sulla
+  // durata scelta, e ogni pezzo riceve la sua regia — la scena è completa.
+  async function dividiECompleta() {
+    if (busy || !copione.trim()) return;
+    if (scene.length > 0 && !confirm(`Le ${scene.length} scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?`)) return;
+    setBusy("dividi"); setMsg("Divido il copione…");
+    try {
+      const d = await postJson("/api/studio/scene", { azione: "dividi", progetto_id: progettoId, testo: copione.trim(), secondi: secondiClip });
+      if (!d.ok) { setMsg(`Divisione fallita: ${d.error}`); return; }
+      setMsg(`${d.n} scene (${d.totale_s}s totali). Scrivo le regie…`);
+      const g = await postJson("/api/studio/adatta", { progetto_id: progettoId, azione: "regie" });
+      setMsg(g.ok
+        ? `Fatto: ${d.n} scene, parola per parola (${(d.durate as number[]).join("s, ")}s), con ${g.n} regie scritte in sequenza. Sono nello Storyboard, pronte per i frame.`
+        : `${d.n} scene divise, ma le regie non sono partite: ${g.error}. Puoi scriverle nello Storyboard o riprovare.`);
+      router.refresh();
+    } finally { setBusy(null); }
+  }
+
   async function dividi(adatta: boolean) {
     if (busy || !copione.trim()) return;
     if (scene.length > 0 && !confirm(`Le ${scene.length} scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?`)) return;
-    setBusy(adatta ? "adatta" : "dividi"); setMsg(null);
+    setBusy("adatta"); setMsg(null);
     try {
-      const r = await fetch(adatta ? "/api/studio/adatta" : "/api/studio/scene", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(adatta
-          ? { progetto_id: progettoId, testo: copione.trim(), secondi: secondiClip }
-          : { azione: "dividi", progetto_id: progettoId, testo: copione.trim(), secondi: secondiClip }),
-      });
-      const j = await r.json().catch(() => ({ ok: false, error: "Risposta non valida" }));
+      const j = await postJson(adatta ? "/api/studio/adatta" : "/api/studio/scene", adatta
+        ? { progetto_id: progettoId, testo: copione.trim(), secondi: secondiClip }
+        : { azione: "dividi", progetto_id: progettoId, testo: copione.trim(), secondi: secondiClip });
       if (j.ok) {
-        setMsg(adatta
-          ? `Adattato e diviso: ${j.n} scene con regia, target ${secondiClip}s. Le trovi qui sotto e nello Storyboard.`
-          : `Diviso: ${j.n} scene (${(j.durate as number[]).join("s, ")}s · ${j.totale_s}s totali), parola per parola. La regia si scrive nello Storyboard o con ✦.`);
+        setMsg(`Adattato e diviso: ${j.n} scene con regia, target ${secondiClip}s. Le trovi qui sotto e nello Storyboard.`);
         router.refresh();
       } else setMsg(`Fallito: ${j.error}`);
     } finally { setBusy(null); }
@@ -193,8 +223,15 @@ export default function StudioLavagna({
         </div>
         {apriCopione && (
           <>
+            <div className="lav-cop-fonte">
+              <button className="tk-btn" type="button" disabled={!!busy} onClick={rifaiDaRiferimento}
+                title="L'AI riscrive per intero il transcript dell'ad di riferimento come copy italiano per ONYX: un testo continuo che arriva qui, da leggere e correggere prima di dividere.">
+                {busy === "riscrivi" ? "Riscrivo…" : "↻ Il copy rifatto dal riferimento"}
+              </button>
+              <span className="lav-cop-hint">oppure scrivilo/incollalo tu qui sotto — il testo che approvi è quello che va in scena</span>
+            </div>
             <textarea className="lav-cop-testo" value={copione} onChange={(e) => setCopione(e.target.value)}
-              placeholder="Il copione intero dell'ad. Puoi scriverlo da zero (il riferimento resta nel suo tab come ispirazione), o incollare quello definitivo già approvato." />
+              placeholder="Il copione intero dell'ad, dall'hook alla CTA. Da zero, incollato, o rifatto dal riferimento col bottone qui sopra." />
             <div className="lav-cop-bar">
               <label className="lav-cop-dur">
                 Clip da
@@ -209,14 +246,14 @@ export default function StudioLavagna({
                 {contaCopione > 0 && `${contaCopione} parole → ~${Math.max(1, Math.ceil(contaCopione / parolePerDurata(secondiClip).max))} scene`}
               </span>
               <button className="tk-btn" type="button" disabled={!!busy || !copione.trim()}
-                title="Il testo resta ESATTAMENTE questo: si taglia sui confini di frase dentro il budget parole della durata scelta. Un pezzo corto = scena più corta, in automatico."
-                onClick={() => dividi(false)}>
-                {busy === "dividi" ? "…" : "✂ Dividi così com'è"}
-              </button>
-              <button className="sb-all" type="button" disabled={!!busy || !copione.trim()}
-                title="L'AI riscrive il testo per ONYX (mercato italiano, contrassegno) e lo divide in scene con regia già pronta, sulla durata scelta."
+                title="L'AI riscrive il testo per ONYX e lo divide in scene con regia, in una chiamata sola. Il testo NON resta parola per parola."
                 onClick={() => dividi(true)}>
                 {busy === "adatta" ? "…" : "🇮🇹 Adatta e dividi"}
+              </button>
+              <button className="sb-all" type="button" disabled={!!busy || !copione.trim()}
+                title="Il testo resta ESATTAMENTE questo: si divide sui confini di frase dentro il budget parole della durata scelta (un pezzo corto = scena più corta, automatico), e ogni scena riceve la sua regia scritta in sequenza."
+                onClick={dividiECompleta}>
+                {busy === "dividi" ? "Lavoro…" : "✂ Dividi e completa le scene"}
               </button>
             </div>
           </>
