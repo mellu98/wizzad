@@ -11,6 +11,7 @@ import StudioModelli from "@/components/StudioModelli";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
 import { STILI_AD } from "@/lib/studio/styles";
+import { EMOZIONI } from "@/lib/studio/emozioni";
 import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 import SceneComposer from "@/components/SceneComposer";
 import type { LayoutScena } from "@/lib/studio/composizione";
@@ -26,7 +27,7 @@ import type { LayoutScena } from "@/lib/studio/composizione";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
-  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -509,6 +510,23 @@ export default function StudioBoard({
                 <select className="sb-mani" value={s.shot ?? "non_specificato"} title="Cosa fanno le mani nella clip"
                   onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
                   {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
+                </select>
+                {/* Lo stato emotivo: neutro di default. Scelto, entra nel prompt
+                    come espressione + linguaggio del corpo — «esausto» sono
+                    palpebre pesanti e spalle crollate, non una didascalia. */}
+                <select className="sb-mani" value={s.mood ?? ""} title="Lo stato emotivo della scena: entra nella generazione come espressione e corpo"
+                  onChange={(e) => {
+                    const v = e.target.value || null;
+                    patchScena(s.id, { mood: v });
+                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, mood: v });
+                  }}>
+                  <option value="">😐 neutro</option>
+                  <optgroup label="Il problema addosso">
+                    {EMOZIONI.filter((e) => e.gruppo === "negativa").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                  </optgroup>
+                  <optgroup label="La soluzione addosso">
+                    {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                  </optgroup>
                 </select>
                 {/* Chi sta in scena: un'ad con due personaggi non ha un volto solo.
                     Vuoto = l'avatar del progetto, come per la voce. */}

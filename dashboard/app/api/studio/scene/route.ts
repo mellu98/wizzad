@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
-    avatar_id?: number | null; ref_urls?: string[];
+    avatar_id?: number | null; ref_urls?: string[]; mood?: string | null;
     layout?: { tipo?: string } | null;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -89,6 +89,8 @@ export async function POST(req: Request) {
     if (body.start_image_url !== undefined) patch.start_image_url = body.start_image_url || null;
     // L'avatar della scena: vuoto = quello del progetto, come la voce.
     if (body.avatar_id !== undefined) patch.avatar_id = Number(body.avatar_id) || null;
+    // Lo stato emotivo: vuoto = neutro, nessuna iniezione nel prompt.
+    if (body.mood !== undefined) patch.mood = String(body.mood ?? "").trim() || null;
     // I riferimenti della scena (un logo, un pack): max 4 URL http, entrano
     // etichettati nella generazione dell'immagine.
     if (body.ref_urls !== undefined) {

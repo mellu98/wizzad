@@ -7,6 +7,7 @@ import { stileById } from "@/lib/studio/styles";
 import { promptImmagine, promptVideo, verificaSpeech } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
+import { promptEmozione } from "@/lib/studio/emozioni";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, mood, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
@@ -130,9 +131,10 @@ export async function POST(req: Request) {
       ...refScena.map((u) => ({ url: u, cosa: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),
     ].slice(0, 8);
     const etichette = etichettaRiferimenti(coppie.map(({ cosa }) => ({ url: "", cosa })));
+    const emozione = promptEmozione(sc.mood as string | null);
     const r = await avviaImmagine({
       prompt: promptImmagine({
-        stile: stile.immagine, scena: prompt,
+        stile: stile.immagine, scena: [prompt, emozione].filter(Boolean).join("\n"),
         camera: stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,
         fisicita: stile.fisicita,
       }),
@@ -170,8 +172,9 @@ export async function POST(req: Request) {
       if (a) chiE = descriviPersonaggio(a.name, a.description);
     }
 
+    const emozioneV = promptEmozione(sc.mood as string | null);
     const testo = promptVideo({
-      regia: prompt,
+      regia: [prompt, emozioneV].filter(Boolean).join("\n"),
       speech,
       mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
       stileVideo: stile.video,
