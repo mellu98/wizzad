@@ -35,6 +35,32 @@ export default function StudioLavagna({
   const [apriSezioni, setApriSezioni] = useState<number | null>(null);
   const [varianti, setVarianti] = useState<number | null>(null);
   const [mioAngolo, setMioAngolo] = useState(angolo ?? "");
+  // Il copione finale: intero, poi spezzato in scene sulla durata clip scelta.
+  const [apriCopione, setApriCopione] = useState(scene.length === 0);
+  const [copione, setCopione] = useState("");
+  const [secondiClip, setSecondiClip] = useState(8);
+  const contaCopione = copione.trim() ? copione.trim().split(/\s+/).length : 0;
+
+  async function dividi(adatta: boolean) {
+    if (busy || !copione.trim()) return;
+    if (scene.length > 0 && !confirm(`Le ${scene.length} scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?`)) return;
+    setBusy(adatta ? "adatta" : "dividi"); setMsg(null);
+    try {
+      const r = await fetch(adatta ? "/api/studio/adatta" : "/api/studio/scene", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(adatta
+          ? { progetto_id: progettoId, testo: copione.trim(), secondi: secondiClip }
+          : { azione: "dividi", progetto_id: progettoId, testo: copione.trim(), secondi: secondiClip }),
+      });
+      const j = await r.json().catch(() => ({ ok: false, error: "Risposta non valida" }));
+      if (j.ok) {
+        setMsg(adatta
+          ? `Adattato e diviso: ${j.n} scene con regia, target ${secondiClip}s. Le trovi qui sotto e nello Storyboard.`
+          : `Diviso: ${j.n} scene (${(j.durate as number[]).join("s, ")}s · ${j.totale_s}s totali), parola per parola. La regia si scrive nello Storyboard o con ✦.`);
+        router.refresh();
+      } else setMsg(`Fallito: ${j.error}`);
+    } finally { setBusy(null); }
+  }
 
   const f = flowById(flow);
 
@@ -148,6 +174,52 @@ export default function StudioLavagna({
             <option value="">↓ dalla Bibbia ({angoliBibbia.length})</option>
             {angoliBibbia.map((a, i) => <option key={i} value={a}>{a.slice(0, 90)}</option>)}
           </select>
+        )}
+      </div>
+
+      {/* Il copione finale: si scrive (o si incolla) intero, si sceglie quanto
+          devono durare le clip, e si spezza in scene. Due strade: «dividi» lo
+          rispetta parola per parola; «adatta» lo riscrive per ONYX. Un pezzo
+          corto prende in automatico una scena più corta. */}
+      <div className="lav-copione">
+        <div className="lav-cop-h">
+          <span className="lav-eti">Copione finale</span>
+          <span className="lav-cop-hint">
+            scrivilo da zero o incollalo — poi si spezza in scene sulla durata clip che scegli
+          </span>
+          <button className="lav-cop-toggle" type="button" onClick={() => setApriCopione((a) => !a)}>
+            {apriCopione ? "▾ chiudi" : "▸ apri"}
+          </button>
+        </div>
+        {apriCopione && (
+          <>
+            <textarea className="lav-cop-testo" value={copione} onChange={(e) => setCopione(e.target.value)}
+              placeholder="Il copione intero dell'ad. Puoi scriverlo da zero (il riferimento resta nel suo tab come ispirazione), o incollare quello definitivo già approvato." />
+            <div className="lav-cop-bar">
+              <label className="lav-cop-dur">
+                Clip da
+                <select value={secondiClip} onChange={(e) => setSecondiClip(Number(e.target.value))}>
+                  <option value={3}>3 secondi · ritmo serrato</option>
+                  <option value={5}>5 secondi · veloce</option>
+                  <option value={8}>8 secondi · standard</option>
+                  <option value={10}>10 secondi · respirato</option>
+                </select>
+              </label>
+              <span className="lav-cop-conto">
+                {contaCopione > 0 && `${contaCopione} parole → ~${Math.max(1, Math.ceil(contaCopione / parolePerDurata(secondiClip).max))} scene`}
+              </span>
+              <button className="tk-btn" type="button" disabled={!!busy || !copione.trim()}
+                title="Il testo resta ESATTAMENTE questo: si taglia sui confini di frase dentro il budget parole della durata scelta. Un pezzo corto = scena più corta, in automatico."
+                onClick={() => dividi(false)}>
+                {busy === "dividi" ? "…" : "✂ Dividi così com'è"}
+              </button>
+              <button className="sb-all" type="button" disabled={!!busy || !copione.trim()}
+                title="L'AI riscrive il testo per ONYX (mercato italiano, contrassegno) e lo divide in scene con regia già pronta, sulla durata scelta."
+                onClick={() => dividi(true)}>
+                {busy === "adatta" ? "…" : "🇮🇹 Adatta e dividi"}
+              </button>
+            </div>
+          </>
         )}
       </div>
 

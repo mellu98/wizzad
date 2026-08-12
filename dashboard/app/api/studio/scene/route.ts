@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { contaParole, parolePerDurata, durataPerSpeech } from "@/lib/studio/prompting";
 
 export const dynamic = "force-dynamic";
 
@@ -8,10 +9,11 @@ export const dynamic = "force-dynamic";
 // elimina. Le generazioni passano da /api/studio/genera.
 export async function POST(req: Request) {
   let body: {
-    azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript";
+    azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript" | "dividi";
     scena_id?: number; progetto_id?: number;
     speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; transcript?: string;
+    testo?: string; secondi?: number;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
@@ -23,6 +25,54 @@ export async function POST(req: Request) {
       .eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
+  }
+
+  // Il copione finale si spezza in scene sulla durata clip scelta.
+  //
+  // Deterministico, senza AI: il testo è GIÀ quello definitivo e va rispettato
+  // parola per parola — si taglia sui confini di frase, impacchettando fin
+  // dove il budget parole della durata target regge. Se un pezzo resta corto,
+  // la sua scena dura meno in automatico (durataPerSpeech); se una frase da
+  // sola sfora il budget, prende la durata più lunga che la regge davvero.
+  if (body.azione === "dividi") {
+    const pid = Number(body.progetto_id);
+    const testo = String(body.testo ?? "").trim();
+    const target = Math.min(Math.max(Number(body.secondi) || 8, 2), 15);
+    if (!pid || !testo) return NextResponse.json({ ok: false, error: "progetto_id e testo obbligatori" }, { status: 400 });
+
+    const frasi = testo.match(/[^.!?…]+[.!?…]+["»'’]?|[^.!?…]+$/g)?.map((s) => s.trim()).filter(Boolean) ?? [];
+    if (frasi.length === 0) return NextResponse.json({ ok: false, error: "Nessuna frase nel testo" }, { status: 400 });
+
+    const maxParole = parolePerDurata(target).max;
+    const blocchi: string[] = [];
+    let corrente = "";
+    for (const fr of frasi) {
+      const insieme = corrente ? `${corrente} ${fr}` : fr;
+      if (contaParole(insieme) <= maxParole) corrente = insieme;
+      else { if (corrente) blocchi.push(corrente); corrente = fr; }
+    }
+    if (corrente) blocchi.push(corrente);
+
+    const scene = blocchi.map((b) => ({
+      speech: b,
+      durata: Math.min(Math.max(durataPerSpeech(b), 2), 30),
+    }));
+
+    const brandCorrente = await brandAttivo();
+    await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrente);
+    const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => ({
+      brand: brandCorrente, project_id: pid, idx: i + 1,
+      speech: s.speech, duration_s: s.durata, status: "draft",
+    })));
+    if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+    await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", brandCorrente);
+
+    return NextResponse.json({
+      ok: true, n: scene.length,
+      durate: scene.map((s) => s.durata),
+      totale_s: scene.reduce((t, s) => t + s.durata, 0),
+    });
   }
 
   if (body.azione === "salva") {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { stileById } from "@/lib/studio/styles";
+import { parolePerDurata } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ export const maxDuration = 120;
 type SceneOut = { beat?: string; speech?: string; regia?: string; durata?: number };
 
 export async function POST(req: Request) {
-  let body: { progetto_id?: number; azione?: string };
+  let body: { progetto_id?: number; azione?: string; testo?: string; secondi?: number };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
   if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
@@ -31,8 +32,13 @@ export async function POST(req: Request) {
     .eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
   const prog = pr.data as { id: number; name: string; angle: string | null; brief: string | null; style: string | null; reference_transcript: string | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
-  const transcript = (prog.reference_transcript ?? "").trim();
-  if (!transcript) return NextResponse.json({ ok: false, error: "Nessun transcript: carica il riferimento (o incollalo) nel tab Riferimento" }, { status: 400 });
+  // La fonte può essere il transcript del riferimento OPPURE un copione
+  // scritto da zero e passato qui per l'adattamento: stessa macchina.
+  const transcript = (String(body.testo ?? "").trim() || (prog.reference_transcript ?? "")).trim();
+  if (!transcript) return NextResponse.json({ ok: false, error: "Nessun testo: carica il riferimento nel tab Riferimento, o scrivi il copione nella Lavagna" }, { status: 400 });
+
+  // La durata clip scelta comanda il budget parole di ogni scena.
+  const secondiScena = Math.min(Math.max(Number(body.secondi) || 8, 2), 15);
 
   const { secrets, config } = await resolveCreds("claude");
   const apiKey = secrets.api_key;
@@ -96,9 +102,9 @@ export async function POST(req: Request) {
             type: "object",
             properties: {
               beat: { type: "string", enum: ["hook", "problema", "agitazione", "dimostrazione", "prova", "offerta", "cta"] },
-              speech: { type: "string", description: "ITALIANO parlato, colloquiale. Max ~22 parole per scena da 8 secondi. Adattato, non tradotto." },
+              speech: { type: "string", description: `ITALIANO parlato, colloquiale. Max ~${parolePerDurata(secondiScena).max} parole per scena da ${secondiScena} secondi. Adattato, non tradotto. Se un beat regge meno parole, la scena può essere più corta.` },
               regia: { type: "string", description: "IN ENGLISH, for the video model: shot, setting, action, light. Never describe the face (the avatar reference handles it)." },
-              durata: { type: "number", description: "Secondi, default 8" },
+              durata: { type: "number", description: `Secondi, default ${secondiScena}. Più corta se lo speech è breve.` },
             },
             required: ["beat", "speech", "regia"],
           },
@@ -156,7 +162,7 @@ export async function POST(req: Request) {
     beat: s.beat ?? null,
     speech: (s.speech ?? "").trim(),
     prompt: (s.regia ?? "").trim(),
-    duration_s: Math.min(Math.max(Number(s.durata) || 8, 2), 30),
+    duration_s: Math.min(Math.max(Number(s.durata) || secondiScena, 2), 30),
     status: "draft",
   })));
   if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });

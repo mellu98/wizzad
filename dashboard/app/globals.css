@@ -8393,6 +8393,31 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .rf-ab-mini:hover { border-color: var(--border-strong); }
 .rf-ab-mini.on { border-color: var(--accent); }
 
+/* Copione finale in Lavagna */
+.lav-copione {
+  margin: 10px 0 14px; padding: 12px 14px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface);
+}
+.lav-cop-h { display: flex; align-items: baseline; gap: 10px; }
+.lav-cop-hint { font-size: 11.5px; color: var(--ink-muted); }
+.lav-cop-toggle {
+  margin-left: auto; border: none; background: none; color: var(--ink-secondary);
+  font-size: 12px; cursor: pointer;
+}
+.lav-cop-toggle:hover { color: var(--accent); }
+.lav-cop-testo {
+  width: 100%; min-height: 130px; margin-top: 10px; padding: 10px 12px;
+  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg);
+  color: var(--ink); font-size: 13px; line-height: 1.6; resize: vertical; font-family: inherit;
+}
+.lav-cop-bar { display: flex; align-items: center; gap: 10px; margin-top: 9px; flex-wrap: wrap; }
+.lav-cop-dur { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-secondary); }
+.lav-cop-dur select {
+  padding: 6px 10px; border-radius: 9px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--ink); font-size: 12.5px;
+}
+.lav-cop-conto { font-size: 11.5px; color: var(--ink-muted); margin-right: auto; }
+
 /* Toggle prodotto nel Rifai */
 .ad-prodotto {
   display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink);
