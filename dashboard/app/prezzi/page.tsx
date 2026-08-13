@@ -8,12 +8,12 @@ export const dynamic = "force-static";
 export const metadata = {
   title: "Prezzi — Jarvis",
   description:
-    "Una base a 79 €/mese e tre add-on: Track'em, Studio, Agenti AI. Il costo dei modelli generativi resta separato e visibile.",
+    "Lo Studio è la base, 99 €/mese. Poi analitica, Track'em e agenti quando servono. Il costo dei motori generativi resta separato e visibile.",
 };
 
-// La pagina dei prezzi dice anche quello che NON è compreso, e in che ordine
-// conviene accendere le cose. Un listino che nasconde il costo dei motori
-// generativi è un listino che si scopre a fine mese.
+// Il listino dice anche quello che NON è compreso, e in che ordine conviene
+// accendere le cose. Un prezzo che nasconde il costo dei motori generativi si
+// scopre a fine mese, ed è il momento sbagliato per scoprirlo.
 export default function Prezzi() {
   return (
     <div className="lp2">
@@ -21,11 +21,12 @@ export default function Prezzi() {
 
       <header className="lp2-pagehero">
         <p className="lp2-kicker">PREZZI</p>
-        <h1>Una base.<br /><em>Gli add-on che scegli tu.</em></h1>
+        <h1>Lo Studio è la base.<br /><em>Gli add-on li scegli tu.</em></h1>
         <p className="lp2-sub">
-          La base è l&apos;analitica: senza quella, il resto sono opinioni. Gli add-on si
-          accendono quando servono davvero — e si spengono quando non servono più.
-          Nessun contratto annuale, nessuna percentuale sul fatturato.
+          Si comincia dalla fabbrica: è quella che produce le ads. Il resto — sapere se
+          stanno pagando, da dove arriva ogni ordine, delegare il lavoro ripetitivo — si
+          accende quando serve e si spegne quando non serve più. Nessun contratto annuale,
+          nessuna percentuale sul fatturato.
         </p>
       </header>
 
@@ -33,22 +34,34 @@ export default function Prezzi() {
         <div className="lp2-prezzi">
           <div className="lp2-prezzo base">
             <span className="lp2-p-tag">LA BASE</span>
-            <b>79 €<i>/mese</i></b>
+            <b>99 €<i>/mese</i></b>
             <p>
-              Analitica COD ed e-commerce: colleghi Meta e lo store, il P&amp;L si calcola
-              dalle view, e sopra ci sta la Control Tower con le soglie e i verdetti.
+              <b>Studio</b> — la fabbrica creativa completa: dall&apos;ad di riferimento al
+              pacchetto di montaggio, con lo stesso volto in tutte le clip.
             </p>
             <ul>
-              <li>Ordini, consegne, giacenze, resi</li>
-              <li>P&amp;L per giorno e CPD per coorti</li>
-              <li>CPA target e break-even per ordine acquisito</li>
-              <li>Verdetti sulle inserzioni, ricalcolati</li>
-              <li>Le Domande: cosa sta costando soldi adesso</li>
-              <li>Un brand, dati tuoi e basta</li>
+              <li>Riferimento trascritto, tradotto e smontato in frame</li>
+              <li>Copione dentro 33 flow di vendita e 72 sezioni</li>
+              <li>Divisione in scene col budget parole per durata</li>
+              <li>Avatar con foto bloccate, allegate a ogni generazione</li>
+              <li>25 stili, composizioni split e in profondità, 16 stati d&apos;animo</li>
+              <li>Immagini, clip, voce unica e progetto di montaggio</li>
+              <li>Libreria di tutte le generazioni, con prompt e costo</li>
+              <li>Tetto giornaliero sulla spesa AI, prenotato prima</li>
             </ul>
-            <Link className="lp2-cta" href="/contatti" style={{ marginTop: 6, textAlign: "center" }}>
-              Parti da qui →
-            </Link>
+            <Link className="lp2-cta" href="/contatti">Parti da qui →</Link>
+          </div>
+
+          <div className="lp2-prezzo">
+            <span className="lp2-p-tag">ADD-ON</span>
+            <b>+79 €<i>/mese</i></b>
+            <p>
+              <b>Analitica e Control Tower</b> — il P&amp;L calcolato dalle view con il
+              contrassegno riconosciuto alla consegna, le soglie CPA per ordine acquisito e i
+              cinque verdetti sulle inserzioni. È la risposta a «le ads che ho girato stanno
+              pagando?».
+            </p>
+            <Link className="lp2-cap-vai" href="/capacita/analitica">Cosa fa esattamente →</Link>
           </div>
 
           <div className="lp2-prezzo">
@@ -56,21 +69,10 @@ export default function Prezzi() {
             <b>+49 €<i>/mese</i></b>
             <p>
               <b>Track&apos;em</b> — tracciamento first-party dal tuo dominio, attribuzione
-              degli ordini reali alla campagna che li ha pagati, accuratezza dichiarata.
-              È ciò che rende possibile il CPA reale accanto a quello di Meta.
+              degli ordini reali alla campagna che li ha pagati, accuratezza dichiarata. È ciò
+              che rende possibile il CPA reale accanto a quello di Meta.
             </p>
             <Link className="lp2-cap-vai" href="/capacita/trackem">Cosa fa esattamente →</Link>
-          </div>
-
-          <div className="lp2-prezzo">
-            <span className="lp2-p-tag">ADD-ON</span>
-            <b>+99 €<i>/mese</i></b>
-            <p>
-              <b>Studio</b> — avatar con foto bloccate, 25 stili, composizioni a due mondi,
-              clip, voce e pacchetto di montaggio. I crediti dei motori generativi si
-              ricaricano a parte, col tetto giornaliero che decidi tu.
-            </p>
-            <Link className="lp2-cap-vai" href="/capacita/studio">Cosa fa esattamente →</Link>
           </div>
 
           <div className="lp2-prezzo">
@@ -111,34 +113,36 @@ export default function Prezzi() {
         <div className="lp2-passi">
           <div className="lp2-passo">
             <span className="lp2-passo-n">01</span>
-            <b>Prima la base</b>
+            <b>Prima lo Studio</b>
             <p>
-              Store e Meta collegati, costi compilati. Il primo P&amp;L vero cambia già le
-              decisioni della settimana, e costa 79 €.
+              Un avatar, un&apos;ad di riferimento, un pomeriggio. Dalla seconda in poi è
+              un&apos;ora: è qui che il tempo si recupera ogni settimana.
             </p>
           </div>
           <div className="lp2-passo">
             <span className="lp2-passo-n">02</span>
-            <b>Poi Track&apos;em</b>
+            <b>Poi l&apos;analitica</b>
             <p>
-              Quando la domanda diventa «quale inserzione ha pagato questo ordine». Prima di
-              quel momento è un dato che non useresti.
+              Quando la domanda diventa «quali di queste ads reggono il costo di un ordine
+              consegnato». Store e Meta collegati, costi compilati, e il P&amp;L vero cambia
+              già le decisioni della settimana.
             </p>
           </div>
           <div className="lp2-passo">
             <span className="lp2-passo-n">03</span>
-            <b>Lo Studio quando produci</b>
+            <b>Track&apos;em quando scali</b>
             <p>
-              Ha senso se stai girando creative ogni settimana. Se ne fai una al mese, il
-              conto non torna — ed è giusto dirlo prima.
+              Serve quando la domanda scende di livello: non «quanto spendo», ma «quale
+              inserzione ha pagato questo ordine». Prima di quel momento è un dato che non
+              useresti.
             </p>
           </div>
           <div className="lp2-passo">
             <span className="lp2-passo-n">04</span>
             <b>Gli agenti per ultimi</b>
             <p>
-              Servono quando c&apos;è lavoro ripetitivo da delegare e una Bibbia da
-              alimentare. Su un brand appena partito non hanno niente da leggere.
+              Servono quando c&apos;è lavoro ripetitivo da delegare e una Bibbia da alimentare.
+              Su un brand appena partito non hanno niente da leggere.
             </p>
           </div>
         </div>
@@ -149,62 +153,67 @@ export default function Prezzi() {
         <h2>Quelle che ci fanno<br /><em>prima di firmare.</em></h2>
         <div className="lp2-faq">
           <details>
+            <summary>Posso prendere solo l&apos;analitica, senza lo Studio?</summary>
+            <p>
+              Sì, ne parliamo: è una configurazione che esiste, ma non è quella per cui il
+              sistema è pensato. Jarvis nasce come fabbrica creativa con i numeri attaccati;
+              se ti serve solo il conto economico, dillo e vediamo se ha senso.
+            </p>
+          </details>
+          <details>
+            <summary>Quanto costano davvero le generazioni?</summary>
+            <p>
+              Dipende dal motore che scegli, e il sistema te lo dichiara caro <b>prima</b> di
+              partire: la stima viene prenotata sul tetto giornaliero e il lavoro non parte se
+              il residuo non la copre. A fine lavoro la riga passa al costo reale, e se il
+              lavoro fallisce la prenotazione viene rilasciata. Il tetto lo decidi tu, e il
+              predefinito è zero.
+            </p>
+          </details>
+          <details>
+            <summary>Serve saper montare video?</summary>
+            <p>
+              Serve saper chiudere un montaggio semplice. Jarvis produce clip, voce,
+              sottotitoli già cronometrati e la scaletta; il taglio finale si fa in CapCut o
+              con il progetto di montaggio incluso, sul tuo computer. Il render non lo fa il
+              server, ed è una scelta: occuperebbe una macchina per minuti per fare quello che
+              la tua fa gratis.
+            </p>
+          </details>
+          <details>
             <summary>Funziona anche se non vendo in contrassegno?</summary>
             <p>
-              Sì. Il contrassegno è il caso difficile — il margine si decide sulla consegna e
-              non sull&apos;ordine — quindi è misurato come misura principale. Con carta e
-              resi il conto economico è lo stesso, con meno stati da seguire.
+              Sì. Lo Studio è indifferente al modello di vendita. Il contrassegno è il caso
+              difficile per l&apos;analitica — il margine si decide sulla consegna e non
+              sull&apos;ordine — quindi è misurato come misura principale; con carta e resi il
+              conto è lo stesso, con meno stati da seguire.
             </p>
           </details>
           <details>
-            <summary>Posso usare solo la parte creativa?</summary>
-            <p>
-              Sì: esiste un piano dedicato per infobusiness e brand personali, con Studio,
-              Bibbia e AI e senza tracking né commerce. Le sezioni che non fanno parte del
-              piano spariscono dalla navigazione invece di restare vuote.
-            </p>
-          </details>
-          <details>
-            <summary>Quanto ci vuole a partire?</summary>
-            <p>
-              Un pomeriggio per store, Meta e costi. Track&apos;em richiede di toccare il
-              tema del negozio e i parametri sugli URL delle ads: mezz&apos;ora, ma va fatta
-              bene, perché è quello che lega la spesa al fatturato.
-            </p>
-          </details>
-          <details>
-            <summary>I miei dati con chi finiscono?</summary>
+            <summary>I miei dati e le mie creative con chi finiscono?</summary>
             <p>
               Ogni account ha i suoi dati, le sue integrazioni e la sua Bibbia. Le credenziali
               restano sul server: non passano dal browser, non finiscono nei log e non entrano
-              nei prompt. I dati identificativi inviati alle piattaforme ads sono cifrati lato
-              server e non vengono mai salvati in chiaro.
-            </p>
-          </details>
-          <details>
-            <summary>Cosa succede se disdico?</summary>
-            <p>
-              Gli add-on si spengono quando vuoi e la base resta. I dati restano tuoi ed
-              esportabili: gli ordini, i costi e le esecuzioni sono righe di database, non
-              qualcosa che vive solo dentro un&apos;interfaccia.
+              nei prompt. Le generazioni sono tue e restano scaricabili.
             </p>
           </details>
           <details>
             <summary>C&apos;è una prova gratuita?</summary>
             <p>
               Non c&apos;è un pulsante «prova gratis»: l&apos;attivazione passa da un
-              onboarding in cui si collegano store e Meta insieme. È il modo più rapido per
-              vedere i tuoi numeri veri invece di una demo con dati finti.
+              onboarding in cui si crea il primo avatar e si gira la prima ad insieme. È il
+              modo più rapido per capire se il risultato regge il tuo standard, invece di una
+              demo con materiale di qualcun altro.
             </p>
           </details>
         </div>
       </section>
 
       <section className="lp2-fine">
-        <h2>Smetti di decidere<br />sui numeri <em>di qualcun altro.</em></h2>
+        <h2>La prossima ad<br />la giri <em>oggi.</em></h2>
         <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
-          <Link className="lp2-cta" href="/contatti">Attiva Jarvis →</Link>
-          <Link className="lp2-cta ghost" href="/scegli">Ho già un account</Link>
+          <Link className="lp2-cta big" href="/contatti">Attiva Jarvis →</Link>
+          <Link className="lp2-cta ghost big" href="/scegli">Ho già un account</Link>
         </div>
       </section>
 

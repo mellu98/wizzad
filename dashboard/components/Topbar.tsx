@@ -40,7 +40,14 @@ export default function Topbar({ title }: { title?: string }) {
   const [attivo, setAttivo] = useState("onyx");
   const [switching, setSwitching] = useState(false);
 
+  // Sulla vetrina la topbar non si disegna, ma gli effetti partivano lo
+  // stesso: la home pubblica chiamava le API dell'app ogni trenta secondi e
+  // le vedevi fallire nella console del visitatore. Il controllo va qui
+  // dentro, non solo davanti al return.
+  const inVetrina = sulSito(pathname);
+
   useEffect(() => {
+    if (inVetrina) return;
     let vivo = true;
     fetch("/api/brand").then((r) => r.json()).then((j) => {
       if (vivo && j.ok && Array.isArray(j.accounts) && j.accounts.length) {
@@ -48,7 +55,7 @@ export default function Topbar({ title }: { title?: string }) {
       }
     }).catch(() => {});
     return () => { vivo = false; };
-  }, []);
+  }, [inVetrina]);
   const rootRef = useRef<HTMLDivElement>(null);
   // id già annunciati: evita di ri-mostrare lo stesso toast a ogni polling
   const announced = useRef<Set<string>>(new Set());
@@ -57,6 +64,7 @@ export default function Topbar({ title }: { title?: string }) {
   const drop = (key: string) => setToasts((t) => t.filter((x) => x.key !== key));
 
   useEffect(() => {
+    if (inVetrina) return;
     let alive = true;
     const load = async () => {
       try {
@@ -111,7 +119,7 @@ export default function Topbar({ title }: { title?: string }) {
     load();
     const iv = setInterval(load, 30000);
     return () => { alive = false; clearInterval(iv); };
-  }, []);
+  }, [inVetrina]);
 
   // Approva/scarta direttamente dalla notifica: il lavoro viene applicato davvero.
   async function decide(id: number, action: "approve" | "reject", toastKey?: string) {
@@ -170,7 +178,7 @@ export default function Topbar({ title }: { title?: string }) {
 
   // La vetrina ha la sua nav: la topbar dell'app sopra il sito pubblico è
   // un'interfaccia che parla a due persone diverse nello stesso pixel.
-  if (sulSito(pathname)) return null;
+  if (inVetrina) return null;
 
   return (
     <>

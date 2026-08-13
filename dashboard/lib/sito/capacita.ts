@@ -27,9 +27,61 @@ export type Capacita = {
   limiti: string[];
   /** in quale piano sta */
   piano: string;
+  /** la riga di chiusura: cambia per capacità, altrimenti tutte le
+      pagine finiscono promettendo la stessa cosa */
+  chiusura: string;
 };
 
 export const CAPACITA: Capacita[] = [
+  {
+    slug: "studio",
+    nome: "Studio",
+    icona: "▶",
+    tagline: "Dall'ad di riferimento al montaggio, con la stessa faccia in tutte le clip",
+    menu: "Avatar, copione, scene, clip e voce — la fabbrica creativa",
+    titolo: "La fabbrica delle ads,\ncon la memoria del tuo brand.",
+    sottotitolo:
+      "Carichi l'ad che vuoi battere, la smonti, la riscrivi per il tuo mercato e la giri con il tuo personaggio. Il volto non cambia da una clip all'altra perché non è una frase nel prompt: è un record con le sue foto, allegate a ogni generazione.",
+    passi: [
+      {
+        titolo: "Il riferimento diventa materiale",
+        testo:
+          "Trascrizione automatica, traduzione fedele quando serve, e i frame li marchi tu. Ogni frame porta il pezzo di copy che copre, tagliato sui tempi veri del parlato — e si può ripulire da sottotitoli, watermark o dal presentatore incollato in un angolo.",
+      },
+      {
+        titolo: "Il copione si divide in scene",
+        testo:
+          "Scegli quanto durano le clip — 3, 5, 8, 10 secondi — e il testo approvato si spezza parola per parola sui confini di frase. Un pezzo corto prende una scena più corta, in automatico. Poi l'AI scrive la regia di ogni scena leggendo tutta la sequenza.",
+      },
+      {
+        titolo: "Ogni scena ha le sue scelte",
+        testo:
+          "Chi c'è, con che stato d'animo, con quale voce, con le mani libere o col prodotto, parlata o muta. E se serve, la composizione avanzata: due mondi affiancati o due piani in profondità, col divisorio e i personaggi che trascini dove vuoi.",
+      },
+      {
+        titolo: "Si esce col montaggio pronto",
+        testo:
+          "Una voce unica per tutta l'ad fissa i tempi veri; il pacchetto di montaggio esce con clip, sottotitoli cronometrati e scaletta. Il render lo fa la tua macchina, gratis, invece di occupare un server.",
+      },
+    ],
+    regole: [
+      "Ogni generazione prenota il budget prima di partire: se il tetto non copre la stima, non parte.",
+      "Un errore rilascia la prenotazione: sbagliare non consuma il tetto del giorno.",
+      "Il video parte sempre dall'immagine della scena: è ciò che tiene la coerenza.",
+      "Se il modello scelto non accetta immagini di riferimento e c'è un avatar, la generazione viene rifiutata invece di uscire con un altro volto.",
+    ],
+    serve: [
+      "Un avatar con le sue foto di riferimento",
+      "Le foto vere del prodotto nella Bibbia, per le scene che lo mostrano",
+      "I crediti dei motori generativi (restano tuoi e visibili) e un tetto giornaliero",
+    ],
+    limiti: [
+      "Il montaggio finale non viene renderizzato dal server: esce come progetto pronto, da chiudere sul tuo computer o in CapCut.",
+      "Gli URL dei provider scadono: il materiale va scaricato mentre è vivo, e l'interfaccia lo ricorda.",
+    ],
+    piano: "La base — 99 €/mese",
+    chiusura: "La prossima ad\nla giri oggi.",
+  },
   {
     slug: "analitica",
     nome: "Analitica e Control Tower",
@@ -76,7 +128,8 @@ export const CAPACITA: Capacita[] = [
       "Il P&L è per brand e per giorno, non per singolo prodotto: gli ordini non sono spezzati per riga.",
       "Il magazzino non c'è: il sistema non sa quanto stock hai e non lo stima.",
     ],
-    piano: "È la base — 79 €/mese",
+    piano: "Add-on — +79 €/mese",
+    chiusura: "Il primo numero vero,\nlo stesso giorno.",
   },
   {
     slug: "trackem",
@@ -124,54 +177,7 @@ export const CAPACITA: Capacita[] = [
       "Senza i parametri campagna la tabella per campagna resta vuota anche con la spesa presente — e lo dice.",
     ],
     piano: "Add-on — +49 €/mese",
-  },
-  {
-    slug: "studio",
-    nome: "Studio",
-    icona: "▶",
-    tagline: "Dall'ad di riferimento al montaggio, con la stessa faccia in tutte le clip",
-    menu: "Avatar, copione, scene, clip e voce — la fabbrica creativa",
-    titolo: "La fabbrica delle ads,\ncon la memoria del tuo brand.",
-    sottotitolo:
-      "Carichi l'ad che vuoi battere, la smonti, la riscrivi per il tuo mercato e la giri con il tuo personaggio. Il volto non cambia da una clip all'altra perché non è una frase nel prompt: è un record con le sue foto, allegate a ogni generazione.",
-    passi: [
-      {
-        titolo: "Il riferimento diventa materiale",
-        testo:
-          "Trascrizione automatica, traduzione fedele quando serve, e i frame li marchi tu. Ogni frame porta il pezzo di copy che copre, tagliato sui tempi veri del parlato — e si può ripulire da sottotitoli, watermark o dal presentatore incollato in un angolo.",
-      },
-      {
-        titolo: "Il copione si divide in scene",
-        testo:
-          "Scegli quanto durano le clip — 3, 5, 8, 10 secondi — e il testo approvato si spezza parola per parola sui confini di frase. Un pezzo corto prende una scena più corta, in automatico. Poi l'AI scrive la regia di ogni scena leggendo tutta la sequenza.",
-      },
-      {
-        titolo: "Ogni scena ha le sue scelte",
-        testo:
-          "Chi c'è, con che stato d'animo, con quale voce, con le mani libere o col prodotto, parlata o muta. E se serve, la composizione avanzata: due mondi affiancati o due piani in profondità, col divisorio e i personaggi che trascini dove vuoi.",
-      },
-      {
-        titolo: "Si esce col montaggio pronto",
-        testo:
-          "Una voce unica per tutta l'ad fissa i tempi veri; il pacchetto di montaggio esce con clip, sottotitoli cronometrati e scaletta. Il render lo fa la tua macchina, gratis, invece di occupare un server.",
-      },
-    ],
-    regole: [
-      "Ogni generazione prenota il budget prima di partire: se il tetto non copre la stima, non parte.",
-      "Un errore rilascia la prenotazione: sbagliare non consuma il tetto del giorno.",
-      "Il video parte sempre dall'immagine della scena: è ciò che tiene la coerenza.",
-      "Se il modello scelto non accetta immagini di riferimento e c'è un avatar, la generazione viene rifiutata invece di uscire con un altro volto.",
-    ],
-    serve: [
-      "Un avatar con le sue foto di riferimento",
-      "Le foto vere del prodotto nella Bibbia, per le scene che lo mostrano",
-      "I crediti dei motori generativi (restano tuoi e visibili) e un tetto giornaliero",
-    ],
-    limiti: [
-      "Il montaggio finale non viene renderizzato dal server: esce come progetto pronto, da chiudere sul tuo computer o in CapCut.",
-      "Gli URL dei provider scadono: il materiale va scaricato mentre è vivo, e l'interfaccia lo ricorda.",
-    ],
-    piano: "Add-on — +99 €/mese",
+    chiusura: "Sai da dove\narriva ogni ordine.",
   },
   {
     slug: "agenti",
@@ -220,6 +226,7 @@ export const CAPACITA: Capacita[] = [
       "L'accesso è per workspace: utenti separati con permessi diversi arrivano con l'autenticazione per-utente.",
     ],
     piano: "Add-on — +79 €/mese",
+    chiusura: "Il lavoro fatto,\ncon la prova accanto.",
   },
 ];
 

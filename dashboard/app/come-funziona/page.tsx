@@ -8,12 +8,13 @@ export const dynamic = "force-static";
 export const metadata = {
   title: "Come funziona — Jarvis",
   description:
-    "Dal collegamento al primo numero vero, e dall'ad di riferimento al montaggio: il percorso completo, passo per passo, senza cambiare strumento.",
+    "Dall'ad di riferimento al montaggio, e dal collegamento al primo numero vero: il percorso completo, passo per passo, senza cambiare strumento.",
 };
 
-// La pagina del flusso: la home lo racconta in tre riquadri, qui c'è per
+// La pagina del flusso: la home lo racconta in cinque passi, qui c'è per
 // intero. Due percorsi distinti, perché sono due giornate diverse — il giorno
-// in cui colleghi, e il giorno in cui produci.
+// in cui produci e il giorno in cui colleghi. Prima quello creativo: è il
+// prodotto, e l'altro serve a sapere se ha funzionato.
 export default function ComeFunziona() {
   return (
     <div className="lp2">
@@ -23,14 +24,66 @@ export default function ComeFunziona() {
         <p className="lp2-kicker">COME FUNZIONA</p>
         <h1>Due percorsi.<br /><em>Nessun copia-incolla in mezzo.</em></h1>
         <p className="lp2-sub">
-          Il primo è quello dei numeri: colleghi, e il conto si fa da solo. Il secondo è
-          quello delle creative: dall&apos;ad che vuoi battere fino al montaggio. Si
-          incontrano nel punto che conta — le decisioni sulle inserzioni.
+          Il primo è quello delle creative: dall&apos;ad che vuoi battere fino al montaggio.
+          Il secondo è quello dei numeri: colleghi store e Meta, e il conto si fa da solo.
+          Si incontrano nel punto che conta — le decisioni sulle inserzioni.
         </p>
       </header>
 
+      <section className="lp2-sez" id="creative">
+        <p className="lp2-kicker">PERCORSO 1 · LE CREATIVE</p>
+        <h2>Dall&apos;ad che funziona<br />alla tua, <em>senza cambiare strumento.</em></h2>
+        <div className="lp2-passi">
+          <div className="lp2-passo">
+            <span className="lp2-passo-n">01</span>
+            <b>Il riferimento</b>
+            <p>
+              Carichi l&apos;ad da battere: si trascrive da sola, si traduce fedelmente se
+              serve, e i frame li marchi tu a schermo pieno. Ogni frame porta il pezzo di
+              copy che copre, tagliato sui tempi veri del parlato.
+            </p>
+          </div>
+          <div className="lp2-passo">
+            <span className="lp2-passo-n">02</span>
+            <b>Il copione</b>
+            <p>
+              Lo riscrivi, lo incolli già fatto o lo fai adattare al tuo mercato. Il copy
+              nasce dentro un flow di vendita — l&apos;ordine in cui le informazioni devono
+              arrivare — non come testo generico da riempire.
+            </p>
+          </div>
+          <div className="lp2-passo">
+            <span className="lp2-passo-n">03</span>
+            <b>Le scene</b>
+            <p>
+              Scegli quanto durano le clip e il testo si divide parola per parola, sui
+              confini di frase. Ogni durata regge un numero preciso di parole: sforare non
+              allunga la clip, accelera il parlato — e il contatore te lo dice prima.
+            </p>
+          </div>
+          <div className="lp2-passo">
+            <span className="lp2-passo-n">04</span>
+            <b>Il girato</b>
+            <p>
+              Ogni scena ha il suo frame, il suo personaggio, il suo stato d&apos;animo e la
+              sua voce. La clip parte sempre dall&apos;immagine: è ciò che tiene lo stesso
+              volto dall&apos;inizio alla fine.
+            </p>
+          </div>
+          <div className="lp2-passo">
+            <span className="lp2-passo-n">05</span>
+            <b>Il montaggio</b>
+            <p>
+              Esce un progetto pronto: clip, sottotitoli già cronometrati, scaletta. Il
+              render lo fa il tuo computer, gratis, invece di occupare un server per minuti
+              a fare quello che una macchina locale fa da sola.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="lp2-sez" id="numeri">
-        <p className="lp2-kicker">PERCORSO 1 · I NUMERI</p>
+        <p className="lp2-kicker">PERCORSO 2 · I NUMERI</p>
         <h2>Colleghi una volta,<br /><em>il conto si ricalcola sempre.</em></h2>
         <div className="lp2-passi">
           <div className="lp2-passo">
@@ -100,58 +153,6 @@ export default function ComeFunziona() {
         </p>
       </section>
 
-      <section className="lp2-sez" id="creative">
-        <p className="lp2-kicker">PERCORSO 2 · LE CREATIVE</p>
-        <h2>Dall&apos;ad che funziona<br />alla tua, <em>senza cambiare strumento.</em></h2>
-        <div className="lp2-passi">
-          <div className="lp2-passo">
-            <span className="lp2-passo-n">01</span>
-            <b>Il riferimento</b>
-            <p>
-              Carichi l&apos;ad da battere: si trascrive da sola, si traduce fedelmente se
-              serve, e i frame li marchi tu a schermo pieno. Ogni frame porta il pezzo di
-              copy che copre, tagliato sui tempi veri del parlato.
-            </p>
-          </div>
-          <div className="lp2-passo">
-            <span className="lp2-passo-n">02</span>
-            <b>Il copione</b>
-            <p>
-              Lo riscrivi, lo incolli già fatto o lo fai adattare al tuo mercato. Il copy
-              nasce dentro un flow di vendita — l&apos;ordine in cui le informazioni devono
-              arrivare — non come testo generico da riempire.
-            </p>
-          </div>
-          <div className="lp2-passo">
-            <span className="lp2-passo-n">03</span>
-            <b>Le scene</b>
-            <p>
-              Scegli quanto durano le clip e il testo si divide parola per parola, sui
-              confini di frase. Ogni durata regge un numero preciso di parole: sforare non
-              allunga la clip, accelera il parlato — e il contatore te lo dice prima.
-            </p>
-          </div>
-          <div className="lp2-passo">
-            <span className="lp2-passo-n">04</span>
-            <b>Il girato</b>
-            <p>
-              Ogni scena ha il suo frame, il suo personaggio, il suo stato d&apos;animo e la
-              sua voce. La clip parte sempre dall&apos;immagine: è ciò che tiene lo stesso
-              volto dall&apos;inizio alla fine.
-            </p>
-          </div>
-          <div className="lp2-passo">
-            <span className="lp2-passo-n">05</span>
-            <b>Il montaggio</b>
-            <p>
-              Esce un progetto pronto: clip, sottotitoli già cronometrati, scaletta. Il
-              render lo fa il tuo computer, gratis, invece di occupare un server per minuti
-              a fare quello che una macchina locale fa da sola.
-            </p>
-          </div>
-        </div>
-      </section>
-
       <section className="lp2-sez">
         <p className="lp2-kicker">QUELLO CHE TIENE INSIEME TUTTO</p>
         <h2>La Bibbia del brand,<br /><em>e il budget che si prenota.</em></h2>
@@ -179,10 +180,10 @@ export default function ComeFunziona() {
       </section>
 
       <section className="lp2-fine">
-        <h2>Colleghi in un pomeriggio.<br /><em>Il primo numero vero è dello stesso giorno.</em></h2>
+        <h2>Un pomeriggio la prima volta.<br /><em>Un&apos;ora dalla seconda.</em></h2>
         <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
-          <Link className="lp2-cta" href="/guide">Guarda le guide →</Link>
-          <Link className="lp2-cta ghost" href="/prezzi">Prezzi</Link>
+          <Link className="lp2-cta big" href="/guide/prima-ad">Guarda la guida →</Link>
+          <Link className="lp2-cta ghost big" href="/prezzi">Prezzi</Link>
         </div>
       </section>
 

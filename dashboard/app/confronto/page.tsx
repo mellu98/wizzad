@@ -15,13 +15,13 @@ export const metadata = {
 // quello che il lettore ha davvero aperto in sei schede. Attaccare un
 // prodotto per nome invecchia male e non aiuta a decidere.
 const RIGHE: [string, string][] = [
-  ["Foglio di calcolo del P&L", "Il conto si ricalcola da solo dagli ordini, coi costi datati: correggi un costo di marzo e marzo si riallinea."],
-  ["Dashboard degli ads", "Accanto al CPA dichiarato ci sono quello reale e quello consegnato — e il divario fra i tre dice dove intervenire."],
-  ["Strumento di tracciamento", "First-party dal tuo dominio, con l'accuratezza dichiarata: sai quanti ordini sono agganciati e con che prova."],
   ["Chat AI per il copy", "Il copy nasce dentro il flow di vendita, col budget parole della clip già calcolato sulla durata."],
   ["Generatore di immagini", "Le foto dell'avatar e del prodotto entrano etichettate a ogni generazione, non descritte a parole."],
   ["Generatore di video e voce", "La clip parte dal frame della scena, la voce è la stessa in tutta l'ad e fissa i tempi del montaggio."],
-  ["Gestionale dei costi", "Costi con validità nel tempo, dentro lo stesso conto che li usa: nessun travaso, nessuna versione disallineata."],
+  ["Cartella di frame e riferimenti", "Il riferimento si trascrive, si traduce e si smonta da solo: ogni frame porta il copy che copre."],
+  ["Foglio di calcolo del P&L", "Il conto si ricalcola da solo dagli ordini, coi costi datati: correggi un costo di marzo e marzo si riallinea."],
+  ["Dashboard degli ads", "Accanto al CPA dichiarato ci sono quello reale e quello consegnato — e il divario fra i tre dice dove intervenire."],
+  ["Strumento di tracciamento", "First-party dal tuo dominio, con l'accuratezza dichiarata: sai quanti ordini sono agganciati e con che prova."],
 ];
 
 export default function Confronto() {
@@ -34,9 +34,9 @@ export default function Confronto() {
         <h1>Un posto solo,<br /><em>al posto di sei schede aperte.</em></h1>
         <p className="lp2-sub">
           Non perché faccia tutto meglio di tutti — su singole funzioni ci sono strumenti
-          più profondi. Perché il contesto resta lo stesso: lo stesso prodotto, lo stesso
-          avatar, gli stessi numeri, invece di essere ricopiato a mano da uno strumento
-          all&apos;altro e invecchiare in sei posti diversi.
+          più profondi. Perché per fare <b>un&apos;ad</b> ne servono almeno quattro, e il
+          contesto va ricopiato a mano ogni volta: lo stesso avatar, lo stesso prodotto, lo
+          stesso angolo, riscritti a ogni passaggio e invecchiati in sei posti diversi.
         </p>
       </header>
 
@@ -83,10 +83,10 @@ export default function Confronto() {
       </section>
 
       <section className="lp2-fine">
-        <h2>Il confronto vero<br />lo fai <em>sui tuoi numeri.</em></h2>
+        <h2>Il confronto vero<br />lo fai <em>sulla tua prossima ad.</em></h2>
         <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
-          <Link className="lp2-cta" href="/contatti">Colleghiamo il tuo store →</Link>
-          <Link className="lp2-cta ghost" href="/prezzi">Prezzi</Link>
+          <Link className="lp2-cta big" href="/contatti">Giriamola insieme →</Link>
+          <Link className="lp2-cta ghost big" href="/prezzi">Prezzi</Link>
         </div>
       </section>
 

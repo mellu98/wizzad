@@ -8,7 +8,7 @@ export const dynamic = "force-static";
 export const metadata = {
   title: "Contatti — Jarvis",
   description:
-    "L'attivazione passa da un onboarding in cui si collegano store e Meta insieme: scrivici del tuo brand e ti diciamo cosa vedresti dal primo giorno.",
+    "L'attivazione passa da un onboarding in cui si crea il primo avatar e si gira la prima ad insieme: scrivici del tuo brand e ti diciamo cosa vedresti dal primo giorno.",
 };
 
 // Nessun modulo con dieci campi: una casella di posta vera e la lista di cosa
@@ -25,10 +25,9 @@ export default function Contatti() {
         <p className="lp2-kicker">CONTATTI</p>
         <h1>Parliamo del tuo brand,<br /><em>non del software.</em></h1>
         <p className="lp2-sub">
-          L&apos;attivazione non è un pulsante: si collegano store e Meta insieme, si
-          compilano i costi veri e si guarda il primo P&amp;L nello stesso pomeriggio.
-          Scrivici e ti diciamo cosa vedresti dal primo giorno — anche se la risposta è
-          che oggi non siamo il posto giusto.
+          L&apos;attivazione non è un pulsante: si crea il primo avatar e si gira la prima
+          ad insieme, nello stesso pomeriggio. Scrivici e ti diciamo cosa vedresti dal primo
+          giorno — anche se la risposta è che oggi non siamo il posto giusto.
         </p>
         <div className="lp2-ctarow">
           <a className="lp2-cta" href={`mailto:ciao@jarvis-os.it?subject=${oggetto}`}>
@@ -44,10 +43,10 @@ export default function Contatti() {
             <p className="lp2-kicker">COSA SCRIVERE</p>
             <h3 className="lp2-h3">Bastano quattro righe</h3>
             <ul className="lp2-usp">
-              <li>Cosa vendi e su quale piattaforma sta lo store</li>
-              <li>Se lavori in <b>contrassegno</b>, e più o meno quanto consegna</li>
-              <li>Quanto spendi in ads al mese, e su quali piattaforme</li>
-              <li>Qual è la domanda a cui oggi <b>non</b> sai rispondere</li>
+              <li>Cosa vendi, e chi è il personaggio delle tue ads (o se non ce l&apos;hai)</li>
+              <li>Quante creative giri al mese, e chi te le fa oggi</li>
+              <li>Quanto spendi in ads, e se lavori in <b>contrassegno</b></li>
+              <li>Un&apos;ad che vorresti battere — bastano il link o il video</li>
             </ul>
           </div>
           <div className="lp2-col">
@@ -60,11 +59,11 @@ export default function Contatti() {
               </li>
               <li>
                 <span className="lp2-step-n">2</span>
-                <div><b>Onboarding in chiamata</b><p>Store, Meta e costi. Un pomeriggio, senza sviluppatori.</p></div>
+                <div><b>Onboarding in chiamata</b><p>Avatar, Bibbia e prima ad di riferimento. Un pomeriggio, senza sviluppatori.</p></div>
               </li>
               <li>
                 <span className="lp2-step-n">3</span>
-                <div><b>Il primo numero vero</b><p>Il P&amp;L calcolato dai tuoi ordini, con dichiarato ciò che manca ancora per essere completo.</p></div>
+                <div><b>La prima ad girata</b><p>Le clip, la voce e il pacchetto di montaggio. Poi, se serve, colleghiamo store e Meta per vedere se sta pagando.</p></div>
               </li>
             </ol>
           </div>

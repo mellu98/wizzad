@@ -104,8 +104,15 @@ export default async function CapacitaPage({ params }: { params: Promise<{ slug:
       </section>
 
       <section className="lp2-fine">
-        <h2>Il primo numero vero,<br /><em>lo stesso giorno.</em></h2>
-        <Link className="lp2-cta" href="/scegli">Entra in Jarvis →</Link>
+        <h2>
+          {c.chiusura.split("\n").map((riga, i) => (
+            <span key={i}>{i > 0 ? <br /> : null}{i > 0 ? <em>{riga}</em> : riga}</span>
+          ))}
+        </h2>
+        <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
+          <Link className="lp2-cta big" href="/contatti">Attiva Jarvis →</Link>
+          <Link className="lp2-cta ghost big" href="/prezzi">{c.piano}</Link>
+        </div>
       </section>
 
       <SitoFooter />

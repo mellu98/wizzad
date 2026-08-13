@@ -22,11 +22,12 @@ export default function CapacitaIndex() {
 
       <header className="lp2-pagehero">
         <p className="lp2-kicker">CAPACITÀ</p>
-        <h1>Quattro parti,<br /><em>un contesto solo.</em></h1>
+        <h1>Una fabbrica,<br /><em>e tre add-on.</em></h1>
         <p className="lp2-sub">
-          Si accendono quando servono e si spengono quando non servono più. Quello che
-          non cambia è il contesto: lo stesso prodotto, lo stesso avatar, gli stessi
-          numeri — invece di essere ricopiati a mano da uno strumento all&apos;altro.
+          Lo Studio è il prodotto: produce le ads. Gli altri tre si accendono quando servono
+          e si spengono quando non servono più. Quello che non cambia è il contesto — lo
+          stesso prodotto, lo stesso avatar, gli stessi numeri — invece di essere ricopiato a
+          mano da uno strumento all&apos;altro.
         </p>
       </header>
 
@@ -45,12 +46,15 @@ export default function CapacitaIndex() {
       </section>
 
       <section className="lp2-fine">
-        <h2>Parti dalla base,<br /><em>accendi il resto dopo.</em></h2>
-        <p className="lp2-sub" style={{ margin: "0 auto 22px", maxWidth: 540 }}>
-          Senza l&apos;analitica ogni altra cosa è un&apos;opinione. Il resto arriva quando
-          il primo numero vero è già sullo schermo.
+        <h2>Parti dalla fabbrica,<br /><em>accendi il resto dopo.</em></h2>
+        <p className="lp2-sub" style={{ margin: "0 auto 26px", maxWidth: 540 }}>
+          Prima si producono le ads, poi si scopre quali stanno pagando. Nell&apos;ordine
+          inverso si misura il nulla con grande precisione.
         </p>
-        <Link className="lp2-cta" href="/prezzi">Guarda i prezzi →</Link>
+        <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
+          <Link className="lp2-cta big" href="/prezzi">Guarda i prezzi →</Link>
+          <Link className="lp2-cta ghost big" href="/capacita/studio">Apri lo Studio</Link>
+        </div>
       </section>
 
       <SitoFooter />

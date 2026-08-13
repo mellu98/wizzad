@@ -26,10 +26,74 @@ export type Guida = {
 
 export const GUIDE: Guida[] = [
   {
+    slug: "prima-ad",
+    titolo: "Dalla prima ad di riferimento al montaggio",
+    sottotitolo:
+      "Il percorso completo dentro lo Studio: avatar, riferimento, copione, scene, clip, voce e pacchetto di montaggio.",
+    durata: "un pomeriggio la prima volta, un'ora dalla seconda",
+    prima: [
+      "Un avatar con le sue foto di riferimento",
+      "Le foto vere del prodotto nella Bibbia",
+      "Crediti sui motori generativi e un tetto giornaliero impostato",
+    ],
+    passi: [
+      {
+        titolo: "Crea l'avatar prima di tutto",
+        testo:
+          "L'avatar non è una frase nel prompt: è un record con le sue immagini di riferimento, allegate a ogni generazione. È l'unico modo per avere lo stesso volto in tutte le clip. Nelle foto di riferimento vanno solo i ritratti; tutto il resto finisce in libreria e non tocca l'identità.",
+      },
+      {
+        titolo: "Carica l'ad di riferimento",
+        testo:
+          "Viene trascritta da sola e, se è in un'altra lingua, tradotta fedelmente. I frame li marchi tu a schermo pieno e li riordini trascinandoli: l'ordine è la scaletta, non l'ordine in cui li hai catturati. Ogni frame porta il pezzo di copy che copre.",
+      },
+      {
+        titolo: "Sistema il copione",
+        testo:
+          "Lo riscrivi, lo incolli già fatto o lo fai adattare al tuo mercato. Poi scegli quanto durano le clip e il testo si divide in scene parola per parola, sui confini di frase. Un pezzo corto prende una scena più corta, in automatico.",
+      },
+      {
+        titolo: "Decidi scena per scena",
+        testo:
+          "Chi c'è, con che stato d'animo, con quale voce, mani libere o col prodotto, parlata o muta. E se serve la composizione avanzata: due mondi affiancati o due piani in profondità, col divisorio e i personaggi che trascini dove vuoi.",
+      },
+      {
+        titolo: "Genera immagine, poi clip",
+        testo:
+          "La clip parte sempre dall'immagine della scena: è il passaggio che tiene la coerenza, e generare un video senza il frame iniziale viene rifiutato. Ogni generazione prenota il budget prima di partire; se il tetto non copre la stima, non parte.",
+      },
+      {
+        titolo: "Chiudi con la voce e scarica il pacchetto",
+        testo:
+          "Una voce unica per tutta l'ad fissa i tempi veri. Il pacchetto di montaggio esce con clip, sottotitoli già cronometrati e scaletta: il render lo fa il tuo computer, gratis, invece di occupare un server per minuti.",
+      },
+    ],
+    verifica:
+      "Nella tab finale trovi il materiale in ordine di montaggio, il copy di ogni scena accanto al suo pezzo e il download reale dei file. Da lì si chiude fuori, in CapCut o con il progetto di montaggio incluso.",
+    intoppi: [
+      {
+        sintomo: "Il volto cambia da una clip all'altra",
+        causa:
+          "Il modello scelto non accetta immagini di riferimento. Il sistema rifiuta la generazione invece di uscire con un'altra faccia — va cambiato motore dal catalogo.",
+      },
+      {
+        sintomo: "Un file scaricato è vuoto o il montaggio esce nero",
+        causa:
+          "Gli URL dei provider scadono. Il materiale va scaricato mentre è vivo: il pacchetto include lo script che lo fa prima del render.",
+      },
+      {
+        sintomo: "La battuta viene detta di corsa",
+        causa:
+          "Troppe parole per la durata scelta. Ogni durata regge un numero preciso di parole e il contatore è sotto ogni battuta: sforare non allunga la clip, accelera il parlato.",
+      },
+    ],
+    piano: "Studio · la base",
+  },
+  {
     slug: "collega-lo-store",
     titolo: "Collegare lo store e vedere il primo P&L",
     sottotitolo:
-      "È il primo passo e quello che sblocca tutto: senza ordini veri, ogni altro numero è un'opinione.",
+      "Le creative le giri comunque; qui si scopre se stanno pagando. Senza ordini veri, ogni altro numero è un'opinione.",
     durata: "15 minuti",
     prima: [
       "Accesso admin allo store (Shopify o il gestionale che usi)",
@@ -71,7 +135,7 @@ export const GUIDE: Guida[] = [
           "Se vendi in contrassegno è corretto: qui il ricavo si riconosce alla consegna, non all'ordine. Un ordine spedito ma non consegnato non è ancora fatturato.",
       },
     ],
-    piano: "Base",
+    piano: "Add-on Analitica",
   },
   {
     slug: "collega-meta",
@@ -118,7 +182,7 @@ export const GUIDE: Guida[] = [
           "È già gestito: quando la sincronizzazione per inserzione scrive un giorno, la vecchia riga aggregata di quel giorno viene rimossa. Se lo vedi comunque, la reingestione di quel giorno lo risolve.",
       },
     ],
-    piano: "Base",
+    piano: "Add-on Analitica",
   },
   {
     slug: "installa-trackem",
@@ -209,71 +273,7 @@ export const GUIDE: Guida[] = [
         causa: "Mancano gli esiti di consegna: senza gli stati del COD la terza colonna non può esistere.",
       },
     ],
-    piano: "Base (il CPA reale richiede Track'em)",
-  },
-  {
-    slug: "prima-ad",
-    titolo: "Dalla prima ad di riferimento al montaggio",
-    sottotitolo:
-      "Il percorso completo dentro lo Studio: avatar, riferimento, copione, scene, clip, voce e pacchetto di montaggio.",
-    durata: "un pomeriggio la prima volta, un'ora dalla seconda",
-    prima: [
-      "Un avatar con le sue foto di riferimento",
-      "Le foto vere del prodotto nella Bibbia",
-      "Crediti sui motori generativi e un tetto giornaliero impostato",
-    ],
-    passi: [
-      {
-        titolo: "Crea l'avatar prima di tutto",
-        testo:
-          "L'avatar non è una frase nel prompt: è un record con le sue immagini di riferimento, allegate a ogni generazione. È l'unico modo per avere lo stesso volto in tutte le clip. Nelle foto di riferimento vanno solo i ritratti; tutto il resto finisce in libreria e non tocca l'identità.",
-      },
-      {
-        titolo: "Carica l'ad di riferimento",
-        testo:
-          "Viene trascritta da sola e, se è in un'altra lingua, tradotta fedelmente. I frame li marchi tu a schermo pieno e li riordini trascinandoli: l'ordine è la scaletta, non l'ordine in cui li hai catturati. Ogni frame porta il pezzo di copy che copre.",
-      },
-      {
-        titolo: "Sistema il copione",
-        testo:
-          "Lo riscrivi, lo incolli già fatto o lo fai adattare al tuo mercato. Poi scegli quanto durano le clip e il testo si divide in scene parola per parola, sui confini di frase. Un pezzo corto prende una scena più corta, in automatico.",
-      },
-      {
-        titolo: "Decidi scena per scena",
-        testo:
-          "Chi c'è, con che stato d'animo, con quale voce, mani libere o col prodotto, parlata o muta. E se serve la composizione avanzata: due mondi affiancati o due piani in profondità, col divisorio e i personaggi che trascini dove vuoi.",
-      },
-      {
-        titolo: "Genera immagine, poi clip",
-        testo:
-          "La clip parte sempre dall'immagine della scena: è il passaggio che tiene la coerenza, e generare un video senza il frame iniziale viene rifiutato. Ogni generazione prenota il budget prima di partire; se il tetto non copre la stima, non parte.",
-      },
-      {
-        titolo: "Chiudi con la voce e scarica il pacchetto",
-        testo:
-          "Una voce unica per tutta l'ad fissa i tempi veri. Il pacchetto di montaggio esce con clip, sottotitoli già cronometrati e scaletta: il render lo fa il tuo computer, gratis, invece di occupare un server per minuti.",
-      },
-    ],
-    verifica:
-      "Nella tab finale trovi il materiale in ordine di montaggio, il copy di ogni scena accanto al suo pezzo e il download reale dei file. Da lì si chiude fuori, in CapCut o con il progetto di montaggio incluso.",
-    intoppi: [
-      {
-        sintomo: "Il volto cambia da una clip all'altra",
-        causa:
-          "Il modello scelto non accetta immagini di riferimento. Il sistema rifiuta la generazione invece di uscire con un'altra faccia — va cambiato motore dal catalogo.",
-      },
-      {
-        sintomo: "Un file scaricato è vuoto o il montaggio esce nero",
-        causa:
-          "Gli URL dei provider scadono. Il materiale va scaricato mentre è vivo: il pacchetto include lo script che lo fa prima del render.",
-      },
-      {
-        sintomo: "La battuta viene detta di corsa",
-        causa:
-          "Troppe parole per la durata scelta. Ogni durata regge un numero preciso di parole e il contatore è sotto ogni battuta: sforare non allunga la clip, accelera il parlato.",
-      },
-    ],
-    piano: "Add-on Studio",
+    piano: "Add-on Analitica + Track'em",
   },
   {
     slug: "claude-via-mcp",
