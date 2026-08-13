@@ -96,7 +96,7 @@ export default async function GuidaPage({ params }: { params: Promise<{ slug: st
         ) : (
           <>
             <h2>Hai finito il percorso.<br /><em>Ora si lavora.</em></h2>
-            <Link className="lp2-cta" href="/scegli">Entra in Jarvis →</Link>
+            <Link className="lp2-cta" href="/accedi">Entra in Jarvis →</Link>
           </>
         )}
       </section>

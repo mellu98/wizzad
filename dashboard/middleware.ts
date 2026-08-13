@@ -1,48 +1,87 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
+import { COOKIE_SESSIONE, segretoSessione, verifica } from "@/lib/sessione";
 
-// Basic Auth opzionale: se DASHBOARD_PASSWORD non è impostata la dashboard
-// resta aperta (ok in locale, sconsigliato su Vercel: è il tuo P&L).
+// Chi entra, e da dove.
+//
 // Track'em vive sul sito del cliente: lo script e il collector devono
-// rispondere al browser di chiunque, senza Basic Auth. Non espongono dati —
-// uno serve JavaScript statico, l'altro accetta solo scritture.
+// rispondere al browser di chiunque. Non espongono dati — uno serve
+// JavaScript statico, l'altro accetta solo scritture.
 const PUBBLICI = ["/api/trackem/script", "/api/trackem/collect"];
 
-// L'MCP ha la sua autenticazione a token: il Basic Auth del browser lo
-// bloccherebbe, e Claude Desktop non sa mandarlo. Il prefisso resta comunque
-// protetto — semplicemente da una chiave in `mcp_keys` invece che dalla password.
-// La vetrina è marketing: statica, senza dati, fatta per essere vista da chi
-// NON ha la password. Le sue rotte stanno in un elenco solo (`lib/sito/rotte`),
-// condiviso con topbar e dock: una pagina nuova non può essere pubblica qui e
-// coperta dall'interfaccia dell'app di là.
-const PREFISSI_PUBBLICI = ["/api/mcp", ...PREFISSI_SITO];
+// L'MCP ha la sua autenticazione a token: Claude Desktop non sa mandare altro.
+// La vetrina è marketing: statica, senza dati, fatta per chi NON ha accesso.
+// Le sue rotte stanno in un elenco solo (`lib/sito/rotte`), condiviso con
+// topbar e dock: una pagina nuova non può essere pubblica qui e coperta
+// dall'interfaccia dell'app di là.
+const PREFISSI_PUBBLICI = ["/api/mcp", "/api/auth", ...PREFISSI_SITO];
 
-// La radice è la vetrina: pubblica per costruzione, come le sue risorse.
+// La radice è la vetrina: pubblica per costruzione.
 const PAGINE_PUBBLICHE = ["/"];
 
-export function middleware(req: NextRequest) {
+/**
+ * L'interruttore dell'accesso per utente.
+ *
+ * Deve essere esplicito, e il motivo è concreto: il segreto di firma esiste
+ * già in produzione (lo usa l'executor), quindi dedurre da lì che l'accesso
+ * sia configurato chiuderebbe fuori il primo giorno, prima che esista un
+ * utente con cui rientrare. Si accende quando hai creato il tuo utente e hai
+ * provato che l'accesso funziona — non un minuto prima.
+ */
+const chiuso = () => process.env.ACCESSO_UTENTE === "1";
+
+export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (PUBBLICI.includes(path) || PAGINE_PUBBLICHE.includes(path)) return NextResponse.next();
   if (PREFISSI_PUBBLICI.some((p) => path === p || path.startsWith(p + "/"))) return NextResponse.next();
 
-  const password = process.env.DASHBOARD_PASSWORD;
-  if (!password) return NextResponse.next();
-
-  const header = req.headers.get("authorization") ?? "";
-
-  if (header.startsWith("Basic ")) {
-    const decoded = atob(header.slice(6));
-    const pwd = decoded.slice(decoded.indexOf(":") + 1);
-    if (pwd === password) return NextResponse.next();
+  // 1. La sessione per utente è la strada normale, e vale sempre — anche
+  //    prima che l'interruttore sia acceso, così la puoi provare davvero.
+  const sessione = await verifica(req.cookies.get(COOKIE_SESSIONE)?.value, segretoSessione());
+  if (sessione) {
+    // La plancia superadmin è solo del superadmin, anche indovinando l'URL.
+    if (path.startsWith("/admin") && sessione.ruolo !== "superadmin") {
+      return NextResponse.redirect(new URL("/panoramica", req.url));
+    }
+    return NextResponse.next();
   }
 
-  return new NextResponse("Autenticazione richiesta", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Basic realm="Jarvis P&L"' },
-  });
+  // 2. La Basic Auth resta come rete di sicurezza finché esiste la password:
+  //    è quello che ti fa rientrare il giorno in cui la sessione non va.
+  const password = process.env.DASHBOARD_PASSWORD;
+  if (password) {
+    const header = req.headers.get("authorization") ?? "";
+    if (header.startsWith("Basic ")) {
+      const decoded = atob(header.slice(6));
+      const pwd = decoded.slice(decoded.indexOf(":") + 1);
+      if (pwd === password) return NextResponse.next();
+    }
+  }
+
+  // 3. Accesso per utente acceso: da qui non si passa senza sessione.
+  if (chiuso()) {
+    if (path.startsWith("/api/")) {
+      return NextResponse.json({ ok: false, error: "sessione assente" }, { status: 401 });
+    }
+    const vai = new URL("/accedi", req.url);
+    vai.searchParams.set("da", path);
+    return NextResponse.redirect(vai);
+  }
+
+  // 4. Interruttore spento ma password impostata: comportamento di prima.
+  if (password) {
+    return new NextResponse("Autenticazione richiesta", {
+      status: 401, headers: { "WWW-Authenticate": 'Basic realm="Jarvis"' },
+    });
+  }
+
+  // 5. Né sessione, né password, né interruttore: l'ambiente è ancora aperto,
+  //    esattamente com'era prima di questa modifica. L'interfaccia lo dichiara
+  //    in rosso invece di lasciarlo scoprire.
+  return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };

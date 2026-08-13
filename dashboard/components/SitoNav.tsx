@@ -76,7 +76,7 @@ export default function SitoNav() {
           ))}
         </div>
 
-        <Link className="lp2-cta-nav" href="/scegli">Entra →</Link>
+        <Link className="lp2-cta-nav" href="/accedi">Entra →</Link>
 
         <button type="button" className="sn2-burger" aria-label="Apri il menu" aria-expanded={mobile}
           onClick={() => setMobile((m) => !m)}>

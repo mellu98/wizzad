@@ -213,7 +213,7 @@ export default function Prezzi() {
         <h2>La prossima ad<br />la giri <em>oggi.</em></h2>
         <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
           <Link className="lp2-cta big" href="/contatti">Attiva Jarvis →</Link>
-          <Link className="lp2-cta ghost big" href="/scegli">Ho già un account</Link>
+          <Link className="lp2-cta ghost big" href="/accedi">Ho già un account</Link>
         </div>
       </section>
 

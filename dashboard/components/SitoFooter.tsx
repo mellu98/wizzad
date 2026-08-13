@@ -32,7 +32,7 @@ export default function SitoFooter() {
         <Link href="/trasparenza">Regole ferme</Link>
         <Link href="/trasparenza#limiti">Cosa non fa</Link>
         <Link href="/contatti">Contatti</Link>
-        <Link href="/scegli">Entra</Link>
+        <Link href="/accedi">Entra</Link>
       </div>
     </footer>
   );

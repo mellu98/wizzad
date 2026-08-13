@@ -1,0 +1,113 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { COOKIE_SESSIONE, DURATA_GIORNI, firma, segretoSessione } from "@/lib/sessione";
+
+export const dynamic = "force-dynamic";
+
+// L'accesso.
+//
+// Due passaggi distinti, e la separazione è il punto:
+//
+// 1. **chi sei** lo dice Supabase Auth: la password viene verificata da lui,
+//    noi non la vediamo, non la salviamo e non la sappiamo confrontare;
+// 2. **cosa puoi fare** lo dice `account_members`: ruolo e brand di partenza.
+//
+// Un utente che esiste in Supabase ma non è in `account_members` non entra:
+// avere una password non è avere un posto.
+
+type Corpo = { email?: string; password?: string };
+
+export async function POST(req: Request) {
+  const { email, password } = (await req.json().catch(() => ({}))) as Corpo;
+  if (!email || !password) {
+    return NextResponse.json({ ok: false, error: "Email e password sono obbligatorie" }, { status: 400 });
+  }
+
+  const segreto = segretoSessione();
+  if (!segreto) {
+    return NextResponse.json({
+      ok: false,
+      error: "Manca HERMES_EXECUTOR_SECRET (o SESSIONE_SECRET) nelle variabili d'ambiente: senza, le sessioni non si possono firmare.",
+    }, { status: 500 });
+  }
+
+  const url = process.env.SUPABASE_URL;
+  // La chiave pubblicabile è quella giusta per l'accesso. Se non c'è, la
+  // service role funziona come apikey su questo endpoint e resta comunque
+  // server-side — ma va impostata SUPABASE_ANON_KEY appena possibile.
+  const apikey = process.env.SUPABASE_ANON_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !apikey) {
+    return NextResponse.json({ ok: false, error: "Config Supabase mancante" }, { status: 500 });
+  }
+
+  // 1. la password la verifica Supabase
+  const r = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+  });
+
+  if (!r.ok) {
+    const dettaglio = await r.json().catch(() => ({}));
+    const msg = String((dettaglio as { error_description?: string; msg?: string }).error_description
+      ?? (dettaglio as { msg?: string }).msg ?? "Credenziali non valide");
+    // Nessun dettaglio su quale metà è sbagliata: è la regola.
+    return NextResponse.json({ ok: false, error: msg.includes("Invalid") ? "Email o password non validi" : msg }, { status: 401 });
+  }
+
+  // 2. il posto lo dice il database
+  const supabase = getServerSupabase();
+  const { data: membro, error } = await supabase
+    .from("account_members")
+    .select("role, account_id, accounts(brand, name, status)")
+    .ilike("email", email.trim())
+    .maybeSingle();
+
+  if (error) {
+    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  }
+  if (!membro) {
+    return NextResponse.json({
+      ok: false,
+      error: "Questo utente non è associato a nessun account. Va aggiunto in account_members.",
+    }, { status: 403 });
+  }
+
+  // La join annidata torna una lista anche quando la relazione è a uno:
+  // normalizzo qui invece di fidarmi della forma.
+  const rel = (membro as unknown as { accounts?: { brand: string; status: string }[] | { brand: string; status: string } | null }).accounts;
+  const account = Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
+  if (account && account.status !== "active" && membro.role !== "superadmin") {
+    return NextResponse.json({ ok: false, error: "Account sospeso" }, { status: 403 });
+  }
+
+  const exp = Math.floor(Date.now() / 1000) + DURATA_GIORNI * 86400;
+  const biglietto = await firma(
+    { email: email.trim().toLowerCase(), ruolo: membro.role, brand: account?.brand ?? null, exp },
+    segreto,
+  );
+
+  // Il superadmin entra dalla plancia: è la sua schermata, non un di più.
+  const destinazione = membro.role === "superadmin" ? "/admin" : "/panoramica";
+  const risposta = NextResponse.json({ ok: true, ruolo: membro.role, brand: account?.brand ?? null, destinazione });
+  risposta.cookies.set(COOKIE_SESSIONE, biglietto, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: DURATA_GIORNI * 86400,
+  });
+  // Il brand attivo segue l'utente: senza, resterebbe quello di chi ha usato
+  // il browser prima.
+  if (account?.brand) {
+    risposta.cookies.set("jarvis_brand", account.brand, { path: "/", maxAge: DURATA_GIORNI * 86400, sameSite: "lax" });
+  }
+  return risposta;
+}
+
+/** Uscire: si butta il biglietto. Nessuno stato da invalidare altrove. */
+export async function DELETE() {
+  const risposta = NextResponse.json({ ok: true });
+  risposta.cookies.set(COOKIE_SESSIONE, "", { path: "/", maxAge: 0 });
+  return risposta;
+}

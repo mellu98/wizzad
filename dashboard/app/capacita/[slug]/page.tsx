@@ -41,7 +41,7 @@ export default async function CapacitaPage({ params }: { params: Promise<{ slug:
         </h1>
         <p className="lp2-sub">{c.sottotitolo}</p>
         <div className="lp2-ctarow">
-          <Link className="lp2-cta" href="/scegli">Entra in Jarvis →</Link>
+          <Link className="lp2-cta" href="/accedi">Entra in Jarvis →</Link>
           <Link className="lp2-cta ghost" href="/prezzi">{c.piano}</Link>
         </div>
       </header>

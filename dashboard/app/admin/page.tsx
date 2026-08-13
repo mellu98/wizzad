@@ -59,7 +59,10 @@ export default async function AdminPage() {
     <div className="adm">
       <div className="topbar">
         <div className="breadcrumb"><span>⌂</span><span className="cur">Superadmin</span></div>
-        <Link className="day-link" href="/panoramica">← Torna a Jarvis</Link>
+        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
+          <Link className="day-link" href="/admin/mercato">Mercato e concorrenti →</Link>
+          <Link className="day-link" href="/panoramica">← Torna a Jarvis</Link>
+        </div>
       </div>
 
       <div className="hm-hero">
@@ -135,6 +138,10 @@ export default async function AdminPage() {
               </tbody>
             </table>
           </div>
+          <p className="sim-note">
+            <Link className="day-link" href="/admin/mercato">Mercato e concorrenti</Link> —
+            chi c&apos;è, quanto costa, dove cade il nostro prezzo e cosa ne facciamo.
+          </p>
           <p className="sim-note">
             Il percorso verso l&apos;accesso per-utente e i sotto-account è scritto in{" "}
             <code>docs/multi-tenant-spec.md</code>: Supabase Auth, RLS per brand, cambio di contesto

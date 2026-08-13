@@ -20,8 +20,25 @@ superadmin li vede tutti.
 - `/admin`: la plancia che aggrega per brand dalle stesse view dei tenant —
   fatturato, netto, ordini, spesa AI, progetti Studio, ultima attività, MRR.
 
-### Fase 1 — accesso per-utente
-- **Supabase Auth** (email + magic link): sostituisce la Basic Auth.
+### Fase 1 — accesso per-utente — **in produzione, da accendere**
+- **Supabase Auth** con email e password (non magic link: non serve SMTP, e
+  l'utente si crea da `scripts/crea-utente.ts` senza far passare la password
+  da nessun file). Chi sei lo dice Supabase; cosa puoi fare lo dice
+  `account_members`. Un utente senza posto non entra.
+- La sessione è un biglietto firmato in HMAC (`lib/sessione.ts`), verificato
+  dal middleware senza chiamate di rete. Dura 30 giorni.
+- **L'interruttore è esplicito**: `ACCESSO_UTENTE=1`. Il segreto di firma
+  esiste già in produzione (lo usa l'executor), quindi dedurre da lì che
+  l'accesso sia configurato chiuderebbe fuori prima che esista un utente con
+  cui rientrare. Finché l'interruttore è spento l'ambiente resta com'era, e
+  una barra rossa in cima a ogni pagina lo dichiara.
+- La Basic Auth resta come rete di sicurezza finché esiste
+  `DASHBOARD_PASSWORD`: è quello che fa rientrare il giorno in cui la sessione
+  non va.
+- Il superadmin entra da `/admin`; gli altri da `/panoramica`. `/admin` è
+  chiuso agli altri ruoli anche indovinando l'URL.
+
+Ordine di accensione: crea l'utente → prova `/accedi` → `ACCESSO_UTENTE=1`.
 - Middleware: risolve l'utente → i suoi account → il brand attivo. Il brand
   attivo vive in un cookie; il selettore in topbar (già multi-brand nel
   design) lo cambia.

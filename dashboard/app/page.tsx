@@ -405,7 +405,7 @@ export default function Home() {
         </p>
         <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
           <Link className="lp2-cta big" href="/contatti">Attiva Jarvis →</Link>
-          <Link className="lp2-cta ghost big" href="/scegli">Ho già un account</Link>
+          <Link className="lp2-cta ghost big" href="/accedi">Ho già un account</Link>
         </div>
       </section>
 

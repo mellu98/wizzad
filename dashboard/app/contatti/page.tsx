@@ -33,7 +33,7 @@ export default function Contatti() {
           <a className="lp2-cta" href={`mailto:ciao@jarvis-os.it?subject=${oggetto}`}>
             ✉ ciao@jarvis-os.it
           </a>
-          <Link className="lp2-cta ghost" href="/scegli">Ho già un account</Link>
+          <Link className="lp2-cta ghost" href="/accedi">Ho già un account</Link>
         </div>
       </header>
 

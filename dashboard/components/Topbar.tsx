@@ -39,6 +39,8 @@ export default function Topbar({ title }: { title?: string }) {
   const [accounts, setAccounts] = useState<Account[]>([FALLBACK]);
   const [attivo, setAttivo] = useState("onyx");
   const [switching, setSwitching] = useState(false);
+  // Chi sei davvero: arriva dalla sessione, non da una stringa scritta a mano.
+  const [io, setIo] = useState<{ email: string; ruolo: string } | null>(null);
 
   // Sulla vetrina la topbar non si disegna, ma gli effetti partivano lo
   // stesso: la home pubblica chiamava le API dell'app ogni trenta secondi e
@@ -54,6 +56,9 @@ export default function Topbar({ title }: { title?: string }) {
         setAccounts(j.accounts); setAttivo(j.attivo);
       }
     }).catch(() => {});
+    fetch("/api/io").then((r) => r.json())
+      .then((j) => { if (vivo && j.ok && j.utente) setIo(j.utente); })
+      .catch(() => {});
     return () => { vivo = false; };
   }, [inVetrina]);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -343,15 +348,17 @@ export default function Topbar({ title }: { title?: string }) {
 
         {/* Account */}
         <div className="tb-wrap">
-          <button className="tb-avatar" onClick={() => toggle("account")} aria-label="Account">L</button>
+          <button className="tb-avatar" onClick={() => toggle("account")} aria-label="Account">
+            {(io?.email ?? "?").charAt(0).toUpperCase()}
+          </button>
           {openPanel === "account" && (
             <div className="tb-acc-pop">
               {/* identità */}
               <div className="tb-acc-id">
-                <span className="tb-avatar lg">L</span>
+                <span className="tb-avatar lg">{(io?.email ?? "?").charAt(0).toUpperCase()}</span>
                 <span className="tb-acc-id-copy">
-                  <strong>@lorenzo</strong>
-                  <span>CEO · ONYX</span>
+                  <strong>{io ? io.email.split("@")[0] : "ospite"}</strong>
+                  <span>{io ? `${io.ruolo} · ${brand.name}` : "sessione assente"}</span>
                 </span>
               </div>
 
@@ -388,6 +395,23 @@ export default function Topbar({ title }: { title?: string }) {
                 <Link className="tb-acc-row" href="/hermes/runs" onClick={() => setOpenPanel(null)}>
                   <span className="tb-acc-ic">▦</span> Consumi ed esecuzioni
                 </Link>
+                {io?.ruolo === "superadmin" && (
+                  <Link className="tb-acc-row" href="/admin" onClick={() => setOpenPanel(null)}>
+                    <span className="tb-acc-ic">◇</span> Plancia superadmin
+                  </Link>
+                )}
+                {io ? (
+                  <button type="button" className="tb-acc-row tb-pop-btn" onClick={async () => {
+                    await fetch("/api/auth", { method: "DELETE" });
+                    window.location.href = "/";
+                  }}>
+                    <span className="tb-acc-ic">⏻</span> Esci
+                  </button>
+                ) : (
+                  <Link className="tb-acc-row" href="/accedi" onClick={() => setOpenPanel(null)}>
+                    <span className="tb-acc-ic">⏻</span> Accedi
+                  </Link>
+                )}
               </div>
             </div>
           )}
