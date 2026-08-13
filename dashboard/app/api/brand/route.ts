@@ -1,27 +1,41 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
-import { brandAttivo, BRAND_COOKIE, BRAND_DEFAULT } from "@/lib/brand";
+import { brandAttivo, brandConsentiti, BRAND_COOKIE, BRAND_DEFAULT } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
 // Lo switcher del brand attivo.
 //
-// GET: gli account reali dal DB, col piano — è la lista del menu in topbar.
-// POST: cambia il brand attivo scrivendo il cookie di sessione. Si accettano
-// solo brand che esistono in accounts con status active: un cookie non può
-// inventare un tenant.
+// GET: gli account su cui hai un posto — è la lista del menu in topbar. Il
+// superadmin li vede tutti; gli altri vedono i propri, e vedere il nome di un
+// tenant che non è tuo è già dire troppo.
+//
+// POST: cambia il brand attivo scrivendo il cookie. Si accettano solo brand
+// che esistono, sono attivi, **e sono tuoi**: un cookie non può inventare un
+// tenant né rubarne uno.
 
 type Account = { brand: string; name: string; plan: string; status: string };
 
 export async function GET() {
   const supabase = getServerSupabase();
-  const [attivo, res] = await Promise.all([
+  const [attivo, consentiti, res] = await Promise.all([
     brandAttivo(),
+    brandConsentiti(),
     supabase.from("accounts").select("brand, name, plan, status").eq("status", "active").order("id"),
   ]);
-  const accounts = (res.data as Account[]) ?? [];
-  const corrente = accounts.find((a) => a.brand === attivo) ?? accounts.find((a) => a.brand === BRAND_DEFAULT) ?? null;
-  return NextResponse.json({ ok: true, attivo, piano: corrente?.plan ?? "pro", accounts });
+  const tutti = (res.data as Account[]) ?? [];
+  const accounts = consentiti === null ? tutti : tutti.filter((a) => consentiti.includes(a.brand));
+  const corrente =
+    accounts.find((a) => a.brand === attivo) ??
+    accounts.find((a) => a.brand === BRAND_DEFAULT) ??
+    accounts[0] ??
+    null;
+  return NextResponse.json({
+    ok: true,
+    attivo: corrente?.brand ?? attivo,
+    piano: corrente?.plan ?? "pro",
+    accounts,
+  });
 }
 
 export async function POST(req: Request) {
@@ -29,6 +43,13 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const brand = String(body.brand ?? "").trim();
   if (!/^[a-z0-9_-]{1,32}$/.test(brand)) return NextResponse.json({ ok: false, error: "brand non valido" }, { status: 400 });
+
+  // Il confine prima dell'esistenza: se non è tuo, non deve nemmeno sapere
+  // se esiste.
+  const consentiti = await brandConsentiti();
+  if (consentiti !== null && !consentiti.includes(brand)) {
+    return NextResponse.json({ ok: false, error: "Questo brand non è nel tuo account" }, { status: 403 });
+  }
 
   const supabase = getServerSupabase();
   const { data } = await supabase.from("accounts").select("brand, name, plan").eq("brand", brand).eq("status", "active").maybeSingle();

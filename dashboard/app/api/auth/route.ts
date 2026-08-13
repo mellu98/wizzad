@@ -55,18 +55,18 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: msg.includes("Invalid") ? "Email o password non validi" : msg }, { status: 401 });
   }
 
-  // 2. il posto lo dice il database
+  // 2. il posto lo dice il database — e i posti possono essere più d'uno:
+  //    la stessa persona può stare su due account con ruoli diversi.
   const supabase = getServerSupabase();
-  const { data: membro, error } = await supabase
+  const { data: membri, error } = await supabase
     .from("account_members")
     .select("role, account_id, accounts(brand, name, status)")
-    .ilike("email", email.trim())
-    .maybeSingle();
+    .ilike("email", email.trim());
 
   if (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
-  if (!membro) {
+  if (!membri || !membri.length) {
     return NextResponse.json({
       ok: false,
       error: "Questo utente non è associato a nessun account. Va aggiunto in account_members.",
@@ -75,21 +75,36 @@ export async function POST(req: Request) {
 
   // La join annidata torna una lista anche quando la relazione è a uno:
   // normalizzo qui invece di fidarmi della forma.
-  const rel = (membro as unknown as { accounts?: { brand: string; status: string }[] | { brand: string; status: string } | null }).accounts;
-  const account = Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
-  if (account && account.status !== "active" && membro.role !== "superadmin") {
+  type Acc = { brand: string; name: string; status: string };
+  const accountDi = (m: unknown): Acc | null => {
+    const rel = (m as { accounts?: Acc[] | Acc | null }).accounts;
+    return Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
+  };
+
+  // Il ruolo più alto vince: se sei superadmin da qualche parte, lo sei.
+  const superadmin = membri.some((m) => m.role === "superadmin");
+  const ruolo = superadmin ? "superadmin" : membri[0].role;
+
+  const attivi = membri
+    .map((m) => ({ ruolo: m.role, acc: accountDi(m) }))
+    .filter((x): x is { ruolo: string; acc: Acc } => !!x.acc && x.acc.status === "active");
+
+  if (!attivi.length && !superadmin) {
     return NextResponse.json({ ok: false, error: "Account sospeso" }, { status: 403 });
   }
 
+  const brands = [...new Set(attivi.map((x) => x.acc.brand))];
+  const account = attivi[0]?.acc ?? null;
+
   const exp = Math.floor(Date.now() / 1000) + DURATA_GIORNI * 86400;
   const biglietto = await firma(
-    { email: email.trim().toLowerCase(), ruolo: membro.role, brand: account?.brand ?? null, exp },
+    { email: email.trim().toLowerCase(), ruolo, brand: account?.brand ?? null, brands, exp },
     segreto,
   );
 
   // Il superadmin entra dalla plancia: è la sua schermata, non un di più.
-  const destinazione = membro.role === "superadmin" ? "/admin" : "/panoramica";
-  const risposta = NextResponse.json({ ok: true, ruolo: membro.role, brand: account?.brand ?? null, destinazione });
+  const destinazione = ruolo === "superadmin" ? "/admin" : "/panoramica";
+  const risposta = NextResponse.json({ ok: true, ruolo, brand: account?.brand ?? null, destinazione });
   risposta.cookies.set(COOKIE_SESSIONE, biglietto, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

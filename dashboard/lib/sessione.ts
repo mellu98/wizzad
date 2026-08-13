@@ -15,6 +15,15 @@ export type Sessione = {
   ruolo: string;
   /** il brand di partenza; il selettore in topbar può cambiarlo */
   brand: string | null;
+  /**
+   * I brand su cui questo utente ha un posto.
+   *
+   * Sta dentro il biglietto firmato e non in una query: il brand attivo si
+   * legge a ogni richiesta, in quaranta file, e un giro sul database ogni
+   * volta sarebbe un costo per niente. Firmato significa che il browser non
+   * può aggiungersene uno. Il superadmin non ha l'elenco: li vede tutti.
+   */
+  brands?: string[];
   /** scadenza, secondi epoch */
   exp: number;
 };
