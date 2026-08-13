@@ -1,7 +1,7 @@
 /**
  * Crea (o aggiorna) un utente d'accesso a Jarvis.
  *
- *   npx tsx scripts/crea-utente.ts pivetta.lorenzo04@gmail.com 'la-tua-password'
+ *   npx tsx scripts/crea-utente.ts business@lorenzopivetta.com 'la-tua-password'
  *   npx tsx scripts/crea-utente.ts nuovo@brand.it 'password' onyx owner
  *
  * Fa due cose distinte, che restano distinte:
