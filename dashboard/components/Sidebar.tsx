@@ -26,7 +26,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     items: [
       // La panoramica è la porta: il P&L è la pagina più densa del sistema e
       // aprirla per prima costringeva a sapere già cosa si cercava.
-      { label: "Panoramica", ic: "⌂", href: "/" },
+      { label: "Panoramica", ic: "⌂", href: "/panoramica" },
       { label: "Hermes", ic: "◈", href: "/hermes" },
       { label: "Dashboard P&L", ic: "◩", href: "/dashboard" },
     ],
@@ -198,7 +198,7 @@ export default function Sidebar({ active }: { active?: string }) {
   useEffect(() => { setOpen({}); }, [pathname]);
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+    pathname === href || pathname.startsWith(href + "/");
 
   function toggleSidebar() {
     setCollapsed((current) => {

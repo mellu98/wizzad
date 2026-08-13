@@ -1,0 +1,101 @@
+"use client";
+
+// La barra della vetrina, condivisa da tutte le pagine del sito.
+//
+// Una sola voce ha un menu — «Capacità» — perché è l'unica che nasconde
+// davvero quattro pagine diverse. Il resto è piatto: un menu a tendina per
+// due voci è un ostacolo, non una scorciatoia.
+//
+// Sotto i 860px la tendina non serve: il menu diventa una lista aperta, che
+// su un telefono si legge meglio di qualunque cosa si apra al passaggio.
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { CAPACITA } from "@/lib/sito/capacita";
+
+const VOCI = [
+  { href: "/come-funziona", label: "Come funziona" },
+  { href: "/guide", label: "Guide" },
+  { href: "/confronto", label: "Confronto" },
+  { href: "/prezzi", label: "Prezzi" },
+];
+
+export default function SitoNav() {
+  const pathname = usePathname();
+  const [menu, setMenu] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+
+  // Cambiando pagina si chiude tutto: un menu rimasto aperto sopra la pagina
+  // nuova è il modo più veloce per sembrare rotti.
+  useEffect(() => { setMenu(false); setMobile(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const giu = (e: MouseEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("mousedown", giu);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", giu); document.removeEventListener("keydown", esc); };
+  }, [menu]);
+
+  const attiva = (href: string) => pathname === href || pathname.startsWith(href + "/");
+
+  return (
+    <div className="lp2-navwrap">
+      <nav className="lp2-nav">
+        <Link className="lp2-logo" href="/">◈ Jarvis</Link>
+
+        <div className="lp2-links">
+          <div className="sn2-wrap" ref={wrap}>
+            <button type="button" className={`sn2-trig ${attiva("/capacita") ? "on" : ""}`}
+              aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+              Capacità <span className={`sn2-caret ${menu ? "up" : ""}`}>⌄</span>
+            </button>
+            {menu && (
+              <div className="sn2-menu">
+                {CAPACITA.map((c) => (
+                  <Link className="sn2-voce" key={c.slug} href={`/capacita/${c.slug}`}>
+                    <span className="sn2-ic">{c.icona}</span>
+                    <span className="sn2-copy">
+                      <b>{c.nome}</b>
+                      <em>{c.menu}</em>
+                    </span>
+                  </Link>
+                ))}
+                <Link className="sn2-tutte" href="/capacita">Vedile tutte insieme →</Link>
+              </div>
+            )}
+          </div>
+
+          {VOCI.map((v) => (
+            <Link key={v.href} href={v.href} className={attiva(v.href) ? "on" : ""}>{v.label}</Link>
+          ))}
+        </div>
+
+        <Link className="lp2-cta-nav" href="/scegli">Entra →</Link>
+
+        <button type="button" className="sn2-burger" aria-label="Apri il menu" aria-expanded={mobile}
+          onClick={() => setMobile((m) => !m)}>
+          {mobile ? "✕" : "☰"}
+        </button>
+      </nav>
+
+      {mobile && (
+        <div className="sn2-mob">
+          <span className="sn2-mob-tit">Capacità</span>
+          {CAPACITA.map((c) => (
+            <Link key={c.slug} href={`/capacita/${c.slug}`}>{c.icona} {c.nome}</Link>
+          ))}
+          <span className="sn2-mob-tit">Il resto</span>
+          {VOCI.map((v) => <Link key={v.href} href={v.href}>{v.label}</Link>)}
+          <Link href="/trasparenza">Trasparenza</Link>
+          <Link href="/contatti">Contatti</Link>
+        </div>
+      )}
+    </div>
+  );
+}

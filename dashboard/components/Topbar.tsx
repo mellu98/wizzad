@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { sulSito } from "@/lib/sito/rotte";
 
 type Proposal = { id: number; section_path: string; title: string; source_agent: string | null; created_at: string };
 type TaskRow = { id: number; title: string; agent: string | null; updated_at: string };
@@ -169,7 +170,7 @@ export default function Topbar({ title }: { title?: string }) {
 
   // La vetrina ha la sua nav: la topbar dell'app sopra il sito pubblico è
   // un'interfaccia che parla a due persone diverse nello stesso pixel.
-  if (pathname?.startsWith("/sito")) return null;
+  if (sulSito(pathname)) return null;
 
   return (
     <>

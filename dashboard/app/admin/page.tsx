@@ -59,7 +59,7 @@ export default async function AdminPage() {
     <div className="adm">
       <div className="topbar">
         <div className="breadcrumb"><span>⌂</span><span className="cur">Superadmin</span></div>
-        <Link className="day-link" href="/">← Torna a Jarvis</Link>
+        <Link className="day-link" href="/panoramica">← Torna a Jarvis</Link>
       </div>
 
       <div className="hm-hero">
@@ -127,7 +127,7 @@ export default async function AdminPage() {
                       <td>
                         {/* Entra nel tenant: oggi un solo brand, quindi la home.
                             Con più tenant qui si cambierà contesto di brand. */}
-                        <Link className="day-link" href="/">apri →</Link>
+                        <Link className="day-link" href="/panoramica">apri →</Link>
                       </td>
                     </tr>
                   );

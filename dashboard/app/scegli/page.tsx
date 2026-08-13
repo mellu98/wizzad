@@ -43,7 +43,7 @@ export default async function ScegliPage() {
             </Link>
           )}
           {accounts.map((a) => (
-            <Link className="sc-card" key={a.id} href="/">
+            <Link className="sc-card" key={a.id} href="/panoramica">
               <span className="sc-ic">▣</span>
               <span className="sc-txt">
                 <b>{a.name}</b>

@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { sulSito } from "@/lib/sito/rotte";
 
 type Tab = "note" | "task" | "chat";
 type Msg = { role: string; content: string; err?: boolean };
@@ -28,7 +29,7 @@ const RUN_LABEL: Record<string, string> = { running: "In corso", success: "Riusc
 
 export default function HermesDock() {
   const pathname = usePathname();
-  const sulSito = pathname?.startsWith("/sito");
+  const inVetrina = sulSito(pathname);
   // Chiuso per difetto: aperto copriva il contenuto della pagina sotto.
   // Resta una pastiglia in basso a destra, e lo apri quando ti serve.
   const [open, setOpen] = useState(false);
@@ -126,7 +127,7 @@ export default function HermesDock() {
   const runsByTask = (id: number) => live.runs.filter((r) => r.task_id === id);
   const activeCount = live.tasks.filter((t) => t.status === "in_progress").length;
 
-  if (hidden || sulSito) return null;
+  if (hidden || inVetrina) return null;
 
   return (
     <>

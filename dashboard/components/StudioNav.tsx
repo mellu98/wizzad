@@ -47,7 +47,7 @@ export default function StudioNav() {
         ))}
       </nav>
 
-      <Link className="sn-esci" href="/">← Torna a Jarvis</Link>
+      <Link className="sn-esci" href="/panoramica">← Torna a Jarvis</Link>
     </header>
   );
 }
