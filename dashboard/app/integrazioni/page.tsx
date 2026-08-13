@@ -4,6 +4,7 @@ import IntegrationCard from "@/components/IntegrationCard";
 import ShopifyCard from "@/components/ShopifyCard";
 import { getServerSupabase } from "@/lib/supabase";
 import { CONNECTORS, getSettings, toSafe, toShopifySafe } from "@/lib/integrations";
+import { utenteCorrente } from "@/lib/auth";
 
 const OAUTH_MSG: Record<string, string> = {
   oauth_ok: "App autorizzata via OAuth. Premi «Verifica connessione».",
@@ -127,6 +128,8 @@ export default async function Integrazioni({
 }: {
   searchParams: Promise<{ shopify?: string }>;
 }) {
+  // Chi sta guardando: senza sessione i segreti restano mascherati.
+  const utente = await utenteCorrente();
   const sp = await searchParams;
   const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
   let unmatched: Unmatched[] = [];
@@ -236,13 +239,20 @@ export default async function Integrazioni({
                 );
               }
               const safe = toSafe(def, settings[def.id]);
-              // per WiDrop: costruisci l'URL webhook con il token (api key)
+              // per WiDrop: costruisci l'URL webhook con il token (api key).
+              //
+              // Il token nell'URL vale quanto una password: chi ce l'ha può
+              // scrivere stati di consegna, e uno stato di consegna falso
+              // sposta il P&L. Senza sessione resta mascherato — finché
+              // l'ambiente è aperto, questa pagina la vede chiunque.
               let webhookUrl: string | null = null;
               if (def.id === "widrop") {
                 const key = settings.widrop?.secrets?.api_key;
                 const supaUrl = process.env.SUPABASE_URL ?? "";
                 if (key && supaUrl) {
-                  webhookUrl = `${supaUrl}/functions/v1/widrop-webhook?token=${key}`;
+                  webhookUrl = utente
+                    ? `${supaUrl}/functions/v1/widrop-webhook?token=${key}`
+                    : `${supaUrl}/functions/v1/widrop-webhook?token=•••••••• (accedi per vederlo)`;
                 }
               }
               return (

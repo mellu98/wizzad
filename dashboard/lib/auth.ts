@@ -30,12 +30,16 @@ export function accessoAttivo(): boolean {
   return process.env.ACCESSO_UTENTE === "1" && !!segretoSessione();
 }
 
+/**
+ * Le scritture riservate al superadmin.
+ *
+ * Qui non esiste la via di mezzo dell'ambiente aperto, ed è voluto: lasciar
+ * leggere un pannello aperto è una scelta che stai facendo tu finché
+ * configuri; lasciar *scrivere* a chi passa non lo è mai. Per scrivere si
+ * accede — e l'accesso funziona anche con l'interruttore spento.
+ */
 export async function soloSuperadmin(): Promise<{ ok: boolean; motivo?: string; sessione?: Sessione }> {
   const s = await utenteCorrente();
   if (s?.ruolo === "superadmin") return { ok: true, sessione: s };
-  if (!s && accessoNonConfigurato()) {
-    // Ambiente ancora aperto: non fingiamo un controllo che non esiste.
-    return { ok: true };
-  }
-  return { ok: false, motivo: s ? "serve il ruolo superadmin" : "sessione assente" };
+  return { ok: false, motivo: s ? "serve il ruolo superadmin" : "serve l'accesso: nessuna sessione" };
 }
