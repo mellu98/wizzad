@@ -3,16 +3,23 @@ import SitoChat from "@/components/SitoChat";
 
 export const dynamic = "force-static";
 
-// La vetrina di Jarvis — scuola Starpop/Subyect: fondo chiaro, serif enorme,
-// nav a pillola, il software MOSTRATO (mockup disegnati in CSS, con i numeri
-// veri del sistema) e il modello commerciale a base + add-on.
+// La home di Jarvis, sull'impianto di Starpop — hero con prova sociale, il
+// flusso in tre passi, la griglia delle capacità, il confronto «un
+// abbonamento al posto di sei», il catalogo, i prezzi, la chiusura — ma nel
+// nostro stile: fondo scuro della dashboard, font unico, nessuna promessa
+// che il software non mantenga.
 //
-// Pubblica (esclusa dalla Basic Auth), statica, senza dati: qui non c'è
-// niente da proteggere e niente da calcolare.
+// Regola ferma di questa pagina: niente loghi di clienti, niente
+// testimonianze, niente numeri di fatturato altrui. Al loro posto ci sono i
+// numeri VERI del sistema (quanti stili, quanti flow, quali regole), che
+// sono verificabili aprendo il prodotto.
+//
+// Pubblica (esclusa dalla Basic Auth), statica, senza dati.
 
 export const metadata = {
-  title: "Jarvis — l'analitica vera per chi vende in COD",
-  description: "Colleghi Meta e lo store, e vedi i numeri veri: P&L, consegne, CPA. Poi aggiungi Track'em, Studio e gli agenti AI quando servono.",
+  title: "Jarvis — l'analitica vera per chi vende in COD, e la fabbrica delle ads",
+  description:
+    "Colleghi Meta e lo store: il P&L si calcola dagli ordini reali, consegnato incluso. Poi aggiungi Track'em, lo Studio creativo e gli agenti AI quando servono.",
 };
 
 export default function SitoPage() {
@@ -23,9 +30,9 @@ export default function SitoPage() {
         <nav className="lp2-nav">
           <span className="lp2-logo">◈ Jarvis</span>
           <div className="lp2-links">
-            <a href="#come">Come funziona</a>
-            <a href="#base">La base</a>
-            <a href="#addon">Add-on</a>
+            <a href="#flusso">Il flusso</a>
+            <a href="#strumenti">Strumenti</a>
+            <a href="#confronto">Confronto</a>
             <a href="#prezzi">Prezzi</a>
           </div>
           <Link className="lp2-cta-nav" href="/scegli">Entra →</Link>
@@ -36,22 +43,22 @@ export default function SitoPage() {
       <header className="lp2-hero">
         <div className="lp2-hero-txt">
           <h1>
-            <em>Vedi i numeri veri.</em><br />
-            Poi decidi<br />da quelli.
+            <em>I numeri veri.</em><br />
+            E le ads che<br />li fanno muovere.
           </h1>
           <p className="lp2-sub">
-            Jarvis è l&apos;analitica per chi vende in <b>contrassegno</b> ed e-commerce:
-            colleghi Meta e lo store, e il P&L si calcola dagli ordini reali — consegnato,
-            giacenze, resi, incassato. Mai una stima: dove un dato manca, il sistema
-            dice «manca» e come abilitarlo.
+            Jarvis è il sistema operativo per chi vende in <b>contrassegno</b> ed e-commerce:
+            colleghi Meta e lo store e il P&amp;L si calcola dagli ordini reali — consegnato,
+            giacenze, resi, incassato. Dallo stesso posto costruisci le creative:
+            dall&apos;ad di riferimento al montaggio, con la stessa faccia in tutte le clip.
           </p>
           <div className="lp2-ctarow">
             <a className="lp2-cta" href="#prezzi">Parti dalla base →</a>
-            <a className="lp2-cta ghost" href="#come">Guarda come funziona</a>
+            <a className="lp2-cta ghost" href="#flusso">Guarda il flusso</a>
           </div>
           <div className="lp2-proof">
-            <span>P&L <b>solo da view</b>, mai scritto a mano</span>
-            <span>Il COD <b>riconosciuto alla consegna</b>, non all&apos;ordine</span>
+            <span>P&amp;L <b>solo da view</b>, mai scritto a mano</span>
+            <span>COD riconosciuto <b>alla consegna</b></span>
             <span>Budget AI <b>prenotato prima</b> di spendere</span>
           </div>
         </div>
@@ -73,7 +80,7 @@ export default function SitoPage() {
               <span className="lp2-dom-ic">!</span>
               <div>
                 <em>Quale inserzione stacco?</em>
-                <b>1 inserzione oltre il muro: CPA reale 14,80 € vs break-even 11,74 €</b>
+                <b>1 oltre il muro: CPA reale 14,80 € vs break-even 11,74 €</b>
                 <i>Verdetto: stacca · probabilità di sbagliare 13,5%</i>
               </div>
             </div>
@@ -88,213 +95,266 @@ export default function SitoPage() {
         </div>
       </header>
 
-      {/* ── Come funziona: tre passi, col software in vista ──────────── */}
-      <section className="lp2-sez" id="come">
-        <p className="lp2-kicker">COME FUNZIONA</p>
-        <h2>Colleghi. Vedi. <em>Decidi.</em></h2>
+      {/* ── Il flusso creativo, in tre passi ─────────────────────────── */}
+      <section className="lp2-sez" id="flusso">
+        <p className="lp2-kicker">IL FLUSSO</p>
+        <h2>Dall&apos;ad che funziona<br />alla tua, <em>senza cambiare strumento.</em></h2>
+        <p className="lp2-sez-sub">
+          Il contesto non si perde per strada: il riferimento diventa copione, il copione
+          diventa scene, le scene diventano clip. Ogni passaggio sa cosa è successo prima.
+        </p>
         <div className="lp2-passi">
           <div className="lp2-passo">
-            <span className="lp2-n">1</span>
-            <b>Colleghi Meta e lo store</b>
-            <p>Shopify o WooCommerce, l&apos;account pubblicitario, il corriere COD. Guidato, senza sviluppatori: lo script di tracking è una riga nel tema.</p>
+            <span className="lp2-passo-n">01</span>
+            <b>Il riferimento</b>
+            <p>
+              Carichi l&apos;ad che vuoi battere: viene trascritta da sola, tradotta se serve,
+              e i frame li marchi tu a schermo pieno. Ogni frame porta il pezzo di copy
+              che copre, tagliato sui tempi veri del parlato.
+            </p>
           </div>
           <div className="lp2-passo">
-            <span className="lp2-n">2</span>
-            <b>I numeri arrivano da soli</b>
-            <p>Ordini, spesa, esiti di consegna si sincronizzano e il P&L si calcola da lì. Ogni numero è tracciabile fino all&apos;ordine che l&apos;ha prodotto.</p>
+            <span className="lp2-passo-n">02</span>
+            <b>Il copione</b>
+            <p>
+              Lo riscrivi, lo incolli o lo fai adattare per il tuo mercato. Poi scegli quanto
+              durano le clip — 3, 5, 8, 10 secondi — e il testo si divide in scene <b>parola
+              per parola</b>, con la regia scritta in sequenza.
+            </p>
           </div>
           <div className="lp2-passo">
-            <span className="lp2-n">3</span>
-            <b>Ogni risposta porta a un&apos;azione</b>
-            <p>Niente dashboard da interpretare: domande con la risposta accanto, in ordine di quanto ti stanno costando adesso — e il bottone che porta dove si agisce.</p>
+            <span className="lp2-passo-n">03</span>
+            <b>Il girato</b>
+            <p>
+              Ogni scena ha il suo frame, il suo personaggio, il suo stato d&apos;animo e la
+              sua voce. Le clip partono dall&apos;immagine — è ciò che tiene lo stesso volto
+              dall&apos;inizio alla fine — e si esce con un progetto di montaggio pronto.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* ── La base ──────────────────────────────────────────────────── */}
-      <section className="lp2-sez" id="base">
-        <p className="lp2-kicker">LA BASE · ANALITICA COD & E-COMMERCE</p>
-        <h2>Il contrassegno non è un ripiego.<br />È un modello — <em>se lo misuri giusto.</em></h2>
-        <div className="lp2-split">
-          <div className="lp2-split-txt">
-            <ul className="lp2-usp">
-              <li><b>Il fatturato COD si riconosce alla consegna.</b> Un ordine non è un incasso: pending, spedito, consegnato, giacenza e reso hanno ciascuno la sua economia — e le giacenze hanno un costo, non solo un mancato ricavo.</li>
-              <li><b>P&L giorno per giorno, mai stimato.</b> Ricavi, spesa ads, spedizioni, fee, costi: tutto calcolato dagli ordini reali. La proiezione a fine mese parte dall&apos;incassato vero.</li>
-              <li><b>Il simulatore cassa & stock.</b> Alzi la spesa e vedi dove finisci: il giorno in cui resti senza pezzi e quello in cui resti senza cassa, col punto di riordino.</li>
-              <li><b>Fino a quanto puoi pagare un ordine.</b> CPA target e break-even normalizzati per ordine acquisito: la resa della consegna sta dentro il numero, non a piè di pagina.</li>
-            </ul>
+      {/* ── La griglia degli strumenti ───────────────────────────────── */}
+      <section className="lp2-sez" id="strumenti">
+        <p className="lp2-kicker">STRUMENTI</p>
+        <h2>Quello che serve per decidere,<br />e quello che serve <em>per produrre.</em></h2>
+        <div className="lp2-tools">
+          <div className="lp2-tool grande">
+            <span className="lp2-tool-ic">◴</span>
+            <b>P&amp;L e Control Tower</b>
+            <p>
+              Il conto economico calcolato dalle view, mai scritto a mano. E la soglia che
+              conta davvero: <b>CPA target</b> e <b>break-even</b> per ordine acquisito, con la
+              resa della consegna dentro il numero. Cinque verdetti sulle inserzioni —
+              attesa, scala, tieni, modifica, stacca — con la probabilità di sbagliare
+              scritta accanto.
+            </p>
           </div>
-          {/* Mockup P&L */}
-          <div className="lp2-mock">
-            <div className="lp2-mock-bar"><span /><span /><span /></div>
-            <div className="lp2-mock-tit">P&L · agosto</div>
-            <div className="lp2-kpirow">
-              <div><em>Fatturato consegnato</em><b>18.240 €</b></div>
-              <div><em>Spesa ads</em><b>6.980 €</b></div>
-              <div><em>Netto</em><b className="lp2-good">+3.412 €</b></div>
+          <div className="lp2-tool">
+            <span className="lp2-tool-ic">◎</span>
+            <b>Track&apos;em</b>
+            <p>
+              Tracking first-party servito dal tuo dominio: gli eventi non li mangia
+              l&apos;adblock, e ogni ordine reale torna alla campagna che l&apos;ha pagato.
+              Un match debole non viene mai presentato come certezza.
+            </p>
+          </div>
+          <div className="lp2-tool">
+            <span className="lp2-tool-ic">▶</span>
+            <b>Studio</b>
+            <p>
+              La fabbrica creativa: avatar con foto bloccate, 25 stili di ad, composizioni
+              a due mondi, clip e voce. Il volto resta lo stesso perché è un record, non
+              una frase nel prompt.
+            </p>
+          </div>
+          <div className="lp2-tool">
+            <span className="lp2-tool-ic">❖</span>
+            <b>Bibbia del brand</b>
+            <p>
+              La conoscenza che alimenta ogni generazione: posizionamento, prodotto, avatar,
+              angoli. Le sezioni bloccate si cambiano solo con la tua approvazione.
+            </p>
+          </div>
+          <div className="lp2-tool">
+            <span className="lp2-tool-ic">◈</span>
+            <b>Agenti</b>
+            <p>
+              Task, piani ed esecuzioni verificate: un agente dichiara «fatto» solo dopo
+              aver riletto il database. Ogni run mostra tool usati, token e costo.
+            </p>
+          </div>
+          <div className="lp2-tool">
+            <span className="lp2-tool-ic">⇄</span>
+            <b>Il tuo Claude, dentro</b>
+            <p>
+              Via MCP colleghi Claude al sistema: legge i numeri e comanda lo Studio.
+              Il ragionamento lo paga il tuo abbonamento, non il budget del software.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Le regole ferme (al posto delle testimonianze) ───────────── */}
+      <section className="lp2-sez lp2-scura" id="regole">
+        <p className="lp2-kicker">REGOLE FERME</p>
+        <h2>Quello che il sistema<br /><em>non farà mai.</em></h2>
+        <p className="lp2-sez-sub">
+          Non sono slogan: sono vincoli scritti nel codice, e si vedono aprendo il prodotto.
+        </p>
+        <div className="lp2-regole">
+          <div><b>Non inventa un numero.</b> Dove un dato manca, la risposta è «manca questo, si abilita così». Un buco dichiarato vale più di una stima.</div>
+          <div><b>Non riconosce il COD all&apos;ordine.</b> Il fatturato entra alla consegna: giacenze e resi hanno i loro costi, presi da tabella con validità nel tempo.</div>
+          <div><b>Non scrive valori calcolati in tabella.</b> ROAS, CPA e accuratezza stanno nelle view: un numero salvato è un numero scaduto.</div>
+          <div><b>Non spende senza dirtelo prima.</b> Ogni generazione prenota il budget; se il tetto non copre la stima, il lavoro non parte. Un errore non consuma tetto.</div>
+          <div><b>Non salva un verdetto.</b> Le decisioni sulle inserzioni si ricalcolano ogni volta, con una funzione pura verificabile riga per riga.</div>
+          <div><b>Non mescola i brand.</b> Ogni account ha i suoi dati, le sue integrazioni e la sua Bibbia: si cambia brand e cambia tutto.</div>
+        </div>
+      </section>
+
+      {/* ── Un abbonamento al posto di sei ───────────────────────────── */}
+      <section className="lp2-sez" id="confronto">
+        <p className="lp2-kicker">CONFRONTO</p>
+        <h2>Un posto solo,<br /><em>al posto di sei schede aperte.</em></h2>
+        <p className="lp2-sez-sub">
+          Non perché faccia tutto meglio di tutti: perché il contesto resta lo stesso — lo
+          stesso prodotto, lo stesso avatar, gli stessi numeri — invece di essere ricopiato
+          a mano da uno strumento all&apos;altro.
+        </p>
+        <div className="lp2-matrice">
+          {[
+            ["Foglio di calcolo del P&L", "Il conto si ricalcola da solo dagli ordini, coi costi datati"],
+            ["Dashboard degli ads", "Accanto al CPA dichiarato ci sono quello reale e quello consegnato"],
+            ["Strumento di tracciamento", "First-party dal tuo dominio, con l'accuratezza dichiarata"],
+            ["Chat AI per il copy", "Il copy nasce dentro il flow di vendita, col budget parole della clip"],
+            ["Generatore di immagini", "Le foto dell'avatar e del prodotto entrano etichettate, sempre"],
+            ["Generatore di video e voce", "La clip parte dal frame, la voce è la stessa in tutta l'ad"],
+          ].map(([prima, dopo]) => (
+            <div className="lp2-riga" key={prima}>
+              <span className="lp2-prima">{prima}</span>
+              <span className="lp2-freccia">→</span>
+              <span className="lp2-dopo">{dopo}</span>
             </div>
-            <div className="lp2-mock-row"><span>Consegnati</span><i>67 / 176</i><b>38%</b></div>
-            <div className="lp2-mock-row"><span>In giacenza</span><i>18 ordini</i><b className="lp2-bad">− 1,32 € /ordine</b></div>
-            <div className="lp2-mock-row"><span>CPA break-even</span><i>il muro</i><b>11,74 €</b></div>
-            <div className="lp2-mock-row"><span>CPA target</span><i>margine 25%</i><b className="lp2-good">7,21 €</b></div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── Il catalogo: i numeri veri del sistema ───────────────────── */}
+      <section className="lp2-sez" id="catalogo">
+        <p className="lp2-kicker">CATALOGO</p>
+        <h2>Non parti mai<br />da una <em>pagina bianca.</em></h2>
+        <div className="lp2-numeri">
+          <div><b>25</b><span>stili di ad</span><i>claymation, skeleton, carta, UGC, podcast, tipografia — ognuno con le sue regole di movimento e la tabella «se esce storto»</i></div>
+          <div><b>33</b><span>flow di vendita</span><i>l&apos;ordine in cui le informazioni devono arrivare, ricavato scomponendo campagne reali</i></div>
+          <div><b>72</b><span>sezioni di copione</span><i>ogni mattone dice cosa deve ottenere, come si scrive e che ripresa conviene</i></div>
+          <div><b>16</b><span>stati d&apos;animo</span><i>tradotti nei sintomi che i modelli rendono davvero: palpebre pesanti, spalle crollate</i></div>
+        </div>
+      </section>
+
+      {/* ── Per chi è ─────────────────────────────────────────────────── */}
+      <section className="lp2-sez" id="perchi">
+        <p className="lp2-kicker">PER CHI È</p>
+        <h2>Vendi in contrassegno?<br /><em>Sei nel posto giusto.</em></h2>
+        <div className="lp2-perchi">
+          <div>
+            <b>Store COD</b>
+            <p>Il modello dove il margine si decide sulla consegna, non sull&apos;ordine. Qui è la misura principale, non una nota a piè di pagina.</p>
+          </div>
+          <div>
+            <b>E-commerce classico</b>
+            <p>Carta, resi, spedizioni: stesso conto economico, stessa soglia per ordine, stessa Control Tower sulle inserzioni.</p>
+          </div>
+          <div>
+            <b>Infobusiness e brand personali</b>
+            <p>Solo la parte creativa, senza tracking né commerce: piano dedicato con Studio, Bibbia e AI.</p>
           </div>
         </div>
       </section>
 
-      {/* ── Gli add-on ───────────────────────────────────────────────── */}
-      <section className="lp2-sez" id="addon">
-        <p className="lp2-kicker">ADD-ON · SI AGGIUNGONO QUANDO SERVONO</p>
-        <h2>La base misura.<br />Gli add-on <em>muovono.</em></h2>
-
-        <div className="lp2-addon">
-          <div className="lp2-addon-txt">
-            <span className="lp2-tag">ADD-ON · TRACK&apos;EM</span>
-            <h3>Il CPA vero di ogni inserzione. E il verdetto.</h3>
-            <p>
-              Tracking first-party sul tuo dominio — gli adblock non lo vedono — con ogni evento
-              inoltrato a Meta senza doppi conteggi. Gli ordini si agganciano alla campagna che li
-              ha pagati: per click, per id ordine, e per <b>telefono</b> (impronta hashata, mai in
-              chiaro) — l&apos;appiglio naturale del COD. Poi i tre CPA a confronto: quello che dice
-              Meta, quello reale, quello <b>consegnato</b>. E per ogni inserzione un verdetto:
-              scala, tieni, modifica, stacca — con la probabilità di sbagliare scritta accanto.
-            </p>
-          </div>
-          <div className="lp2-mock">
-            <div className="lp2-mock-bar"><span /><span /><span /></div>
-            <div className="lp2-mock-tit">Verdetti inserzioni</div>
-            <div className="lp2-mock-row"><span>UGC — partner sveglio</span><i>CPA reale 6,10 €</i><b className="lp2-pill ok">scala</b></div>
-            <div className="lp2-mock-row"><span>Skeleton — via aerea</span><i>CPA reale 9,90 €</i><b className="lp2-pill mid">tieni</b></div>
-            <div className="lp2-mock-row"><span>Podcast — esperto</span><i>CTR basso → creatività</i><b className="lp2-pill warn">modifica</b></div>
-            <div className="lp2-mock-row"><span>Unboxing v2</span><i>14,80 € oltre il muro</i><b className="lp2-pill ko">stacca</b></div>
-          </div>
-        </div>
-
-        <div className="lp2-addon inv">
-          <div className="lp2-addon-txt">
-            <span className="lp2-tag">ADD-ON · STUDIO</span>
-            <h3>Le creative, dall&apos;angolo alla clip montata.</h3>
-            <p>
-              31 flow di vendita scomposti da campagne vincenti: l&apos;AI scrive ogni sezione sapendo
-              cosa deve ottenere in quel punto. L&apos;avatar tiene <b>lo stesso volto</b> in tutte le
-              clip, il prodotto è <b>il tuo</b> dalle foto vere, 16 stili di animazione con le loro
-              regole, una presa di voce unica coi sottotitoli al fotogramma. Ogni generazione
-              prenota il budget <b>prima</b> di spendere, e ogni ad chiude col suo costo di
-              sviluppo — da confrontare con quanto fattura.
-            </p>
-          </div>
-          <div className="lp2-mock">
-            <div className="lp2-mock-bar"><span /><span /><span /></div>
-            <div className="lp2-mock-tit">Storyboard · Scena 3 — dimostrazione</div>
-            <p className="lp2-mock-speech">«Lo metto la sera, e mio marito dorme. Tutto qui.»</p>
-            <div className="lp2-mock-row"><span>Parole</span><i>11 / 13 per 5s</i><b className="lp2-good">ok</b></div>
-            <div className="lp2-mock-row"><span>Mani</span><i>prodotto in mano</i><b>dichiarate</b></div>
-            <div className="lp2-mock-btns">
-              <span className="lp2-mock-btn">🖼 Genera frame · 0,05 €</span>
-              <span className="lp2-mock-btn pri">▶ Genera clip · 0,50 €</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="lp2-addon">
-          <div className="lp2-addon-txt">
-            <span className="lp2-tag">ADD-ON · JARVIS AI</span>
-            <h3>Un team di agenti che lavora con prove.</h3>
-            <p>
-              Hermes prende obiettivi, non prompt: legge lo stato reale, sceglie l&apos;agente,
-              esegue con tool veri e <b>verifica ogni scrittura rileggendo il database</b>. Ogni
-              run resta tracciata — chi, cosa, quanto è costato, dove ha fallito, con l&apos;errore
-              vero. E i tool operativi: script call COD, recupero giacenze, diagnosi margine,
-              ricerca angle col web. «Fatto» esiste solo con la prova.
-            </p>
-          </div>
-          <div className="lp2-mock">
-            <div className="lp2-mock-bar"><span /><span /><span /></div>
-            <div className="lp2-mock-tit">Hermes · run #214</div>
-            <div className="lp2-mock-row"><span>Obiettivo</span><i>angle nuovi dai competitor</i><b>3 task</b></div>
-            <div className="lp2-mock-row"><span>marketing-manager → angle-hunter</span><i>web + Bibbia</i><b className="lp2-good">eseguito</b></div>
-            <div className="lp2-mock-row"><span>Proposta in Bibbia</span><i>sezione bloccata</i><b className="lp2-pill mid">attende il tuo sì</b></div>
-            <div className="lp2-mock-row"><span>Costo</span><i>18.204 token</i><b>0,11 €</b></div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Perché Jarvis ────────────────────────────────────────────── */}
-      <section className="lp2-sez lp2-scura">
-        <p className="lp2-kicker">PERCHÉ JARVIS</p>
-        <h2>Regole ferme, <em>non promesse.</em></h2>
-        <div className="lp2-grid4">
-          <div className="lp2-regola"><b>Mai una stima spacciata per dato</b><p>Dove il dato manca, c&apos;è scritto «manca» e come abilitarlo. Un buco dichiarato vale più di un numero inventato.</p></div>
-          <div className="lp2-regola"><b>Un match debole non è una certezza</b><p>L&apos;attribuzione dice COME ha agganciato ogni ordine: click, id, telefono, o solo un indizio. Gli ordini non attribuiti restano scritti.</p></div>
-          <div className="lp2-regola"><b>La spesa si prenota prima</b><p>Nessuna generazione AI parte senza capienza sul tetto giornaliero. Un errore rilascia la prenotazione: non consuma.</p></div>
-          <div className="lp2-regola"><b>I dati sono tuoi</b><p>PII hashata server-side, mai in chiaro. Le credenziali restano sul server. E il tuo Claude può entrare via MCP: il ragionamento lo paga il tuo abbonamento, non il nostro contatore.</p></div>
-        </div>
-      </section>
-
-      {/* ── Prezzi: base + add-on ────────────────────────────────────── */}
+      {/* ── Prezzi ────────────────────────────────────────────────────── */}
       <section className="lp2-sez" id="prezzi">
         <p className="lp2-kicker">PREZZI</p>
         <h2>Una base. <em>Gli add-on che scegli tu.</em></h2>
+        <p className="lp2-sez-sub">
+          La base è l&apos;analitica: senza quella, il resto sono opinioni. Gli add-on si
+          accendono quando servono davvero — e si spengono quando non servono più.
+        </p>
         <div className="lp2-prezzi">
-          <div className="lp2-price base">
-            <span className="lp2-price-nome">LA BASE</span>
-            <b>79€<i>/mese</i></b>
-            <em>Analitica COD & e-commerce</em>
+          <div className="lp2-prezzo base">
+            <span className="lp2-p-tag">LA BASE</span>
+            <b>79 €<i>/mese</i></b>
+            <p>Analitica COD ed e-commerce: colleghi Meta e lo store, P&amp;L dalle view, consegne, soglie CPA, le Domande.</p>
             <ul>
-              <li>P&L reale giorno per giorno, per brand</li>
-              <li>Consegne COD: esiti, giacenze, incassato</li>
-              <li>Collega Meta, Shopify e il corriere</li>
-              <li>Soglie CPA e simulatore cassa & stock</li>
-              <li>Le Domande: risposte, non dashboard</li>
+              <li>Ordini, consegne, giacenze, resi</li>
+              <li>P&amp;L e CPD per coorti</li>
+              <li>CPA target e break-even</li>
+              <li>Un brand, dati tuoi e basta</li>
             </ul>
-            <a className="lp2-cta lpc-btn" href="mailto:ciao@jarvis-os.it?subject=Jarvis%20Base">Parti da qui →</a>
           </div>
-          <div className="lp2-price-addons">
-            <div className="lp2-price-add">
-              <div><b>+ Track&apos;em</b><em>tracking first-party, attribuzione, verdetti</em></div>
-              <span>49€<i>/mese</i></span>
-            </div>
-            <div className="lp2-price-add">
-              <div><b>+ Studio</b><em>creative AI: avatar, stili, voce unica, montaggio</em></div>
-              <span>99€<i>/mese</i></span>
-            </div>
-            <div className="lp2-price-add">
-              <div><b>+ Jarvis AI</b><em>Hermes, agenti, tools operativi, MCP</em></div>
-              <span>79€<i>/mese</i></span>
-            </div>
-            <div className="lp2-price-add ent">
-              <div><b>Enterprise</b><em>multi-brand, sotto-account, onboarding dedicato</em></div>
-              <span>su misura</span>
-            </div>
-            <p className="lp2-nota">
-              Le generazioni AI (immagini e clip) sono a consumo, con tetto giornaliero che imposti
-              tu — e la spesa si prenota <b>prima</b> di partire. Le stime sono sul bottone, non in
-              fattura.
-            </p>
+          <div className="lp2-prezzo">
+            <span className="lp2-p-tag">ADD-ON</span>
+            <b>+49 €<i>/mese</i></b>
+            <p><b>Track&apos;em</b> — tracciamento first-party, attribuzione degli ordini reali, accuratezza dichiarata.</p>
           </div>
+          <div className="lp2-prezzo">
+            <span className="lp2-p-tag">ADD-ON</span>
+            <b>+99 €<i>/mese</i></b>
+            <p><b>Studio</b> — avatar, stili, clip, voce, montaggio. I crediti dei motori si ricaricano a parte, col tetto che decidi tu.</p>
+          </div>
+          <div className="lp2-prezzo">
+            <span className="lp2-p-tag">ADD-ON</span>
+            <b>+79 €<i>/mese</i></b>
+            <p><b>Agenti AI</b> — Hermes, task e piani con esecuzione verificata, Bibbia del brand, accesso via MCP.</p>
+          </div>
+        </div>
+        <p className="lp2-nota-prezzi">
+          Più brand, più utenti o esigenze particolari: <a href="#contatti">ne parliamo</a>.
+          Il costo dei modelli generativi resta separato e visibile — è tuo, non nostro.
+        </p>
+      </section>
+
+      {/* ── Onestà finale ─────────────────────────────────────────────── */}
+      <section className="lp2-sez lp2-scura" id="onesta">
+        <p className="lp2-kicker">QUELLO CHE ANCORA NON FA</p>
+        <h2>Detto prima,<br /><em>non dopo.</em></h2>
+        <div className="lp2-regole">
+          <div><b>Magazzino.</b> Le quantità non ci sono: il sistema non sa quanto stock hai, e lo dice invece di stimarlo.</div>
+          <div><b>P&amp;L per prodotto.</b> Gli ordini non sono spezzati per riga: il conto è per brand e per giorno, non per SKU.</div>
+          <div><b>Login per utente.</b> Oggi l&apos;accesso è a livello di workspace; utenti separati e permessi arrivano con l&apos;autenticazione per-utente.</div>
         </div>
       </section>
 
-      {/* ── FAQ ──────────────────────────────────────────────────────── */}
-      <section className="lp2-sez">
-        <p className="lp2-kicker">DOMANDE VERE</p>
-        <div className="lp2-faq">
-          <details><summary>Perché il fatturato COD «alla consegna» e non all&apos;ordine?</summary><p>Perché un ordine COD non è un incasso: in Italia una parte non viene mai ritirata. Contare all&apos;ordine gonfia il fatturato e nasconde il costo delle giacenze. Jarvis riconosce il ricavo quando il corriere consegna — ed è per questo che il suo CPA «consegnato» è l&apos;unico che dice la verità sulla campagna.</p></details>
-          <details><summary>Devo saper programmare per installarlo?</summary><p>No. I collegamenti sono guidati (chiavi API incollate in una pagina, verifica a un click) e lo script di tracking è una riga nel tema del negozio, servita dal tuo stesso dominio.</p></details>
-          <details><summary>Le creative AI sembrano AI?</summary><p>Dipende da come le fai. Lo Studio lavora con foto di riferimento bloccate per il volto, le foto vere del tuo prodotto, e 16 stili con le loro regole scritte — inclusi gli stili dove l&apos;AI è il punto (carta, claymation, X-ray). E il copy viene da flow di vendita veri, non da «scrivi una pubblicità».</p></details>
-          <details><summary>Che fine fanno i dati dei miei clienti?</summary><p>Email e telefoni vengono hashati sul server prima di qualsiasi invio alle piattaforme e non vengono mai salvati in chiaro per il tracking. Le credenziali dei tuoi account restano server-side.</p></details>
+      {/* ── Chiusura ──────────────────────────────────────────────────── */}
+      <section className="lp2-fine" id="contatti">
+        <h2>Smetti di decidere<br />sui numeri <em>di qualcun altro.</em></h2>
+        <p className="lp2-sub" style={{ margin: "0 auto 22px", maxWidth: 560 }}>
+          Colleghi in un pomeriggio, e il primo numero vero lo vedi lo stesso giorno.
+        </p>
+        <Link className="lp2-cta" href="/scegli">Entra in Jarvis →</Link>
+      </section>
+
+      <footer className="lp2-footer">
+        <div className="lp2-footer-col">
+          <span className="lp2-logo">◈ Jarvis</span>
+          <p>Il sistema operativo per store DTC italiani, contrassegno incluso.</p>
         </div>
-      </section>
-
-      {/* ── CTA finale ───────────────────────────────────────────────── */}
-      <section className="lp2-fine">
-        <h2>Smetti di decidere<br />sui numeri <em>di Meta.</em></h2>
-        <a className="lp2-cta big" href="mailto:ciao@jarvis-os.it?subject=Voglio%20Jarvis">Attiva Jarvis per il tuo brand →</a>
-      </section>
-
-      <footer className="lp2-foot">
-        <span className="lp2-logo">◈ Jarvis</span>
-        <span>e-commerce OS · fatto per chi vende in COD e vuole i numeri veri</span>
-        <Link href="/">Accedi</Link>
+        <div className="lp2-footer-col">
+          <b>Prodotto</b>
+          <a href="#flusso">Il flusso</a>
+          <a href="#strumenti">Strumenti</a>
+          <a href="#catalogo">Catalogo stili</a>
+          <a href="#prezzi">Prezzi</a>
+        </div>
+        <div className="lp2-footer-col">
+          <b>Trasparenza</b>
+          <a href="#regole">Regole ferme</a>
+          <a href="#onesta">Cosa non fa</a>
+          <a href="#confronto">Confronto</a>
+        </div>
+        <div className="lp2-footer-col">
+          <b>Accesso</b>
+          <Link href="/scegli">Entra</Link>
+        </div>
       </footer>
 
       <SitoChat />
