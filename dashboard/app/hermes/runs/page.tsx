@@ -3,9 +3,9 @@ import Sidebar from "@/components/Sidebar";
 import DateRangePicker from "@/components/DateRangePicker";
 import LiveRefresh from "@/components/LiveRefresh";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 4 });
 const dt = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
@@ -25,6 +25,7 @@ export default async function RunsPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  const BRAND = await brandAttivo();
   const sp = await searchParams;
   const supabase = getServerSupabase();
 

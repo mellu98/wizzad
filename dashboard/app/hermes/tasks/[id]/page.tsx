@@ -5,9 +5,9 @@ import LiveRefresh from "@/components/LiveRefresh";
 import Markdown from "@/components/Markdown";
 import RunFlowButton from "@/components/RunFlowButton";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Task = {
   id: number; title: string; brief: string | null; status: string; area: string | null;
@@ -40,6 +40,7 @@ function dur(a: string, b: string | null): string {
 }
 
 export default async function TaskDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const BRAND = await brandAttivo();
   const { id } = await params;
   const taskId = Number(id);
   if (!Number.isFinite(taskId)) notFound();

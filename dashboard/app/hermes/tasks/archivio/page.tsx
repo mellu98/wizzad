@@ -2,9 +2,9 @@ import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { FeedbackBox } from "@/components/HermesTaskActions";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Task = {
   id: number; title: string; brief: string | null; agent: string | null; skill: string | null;
@@ -13,6 +13,7 @@ type Task = {
 };
 
 export default async function ArchivioPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let tasks: Task[] = [];
   let error: string | null = null;

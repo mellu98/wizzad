@@ -2,9 +2,9 @@ import Sidebar from "@/components/Sidebar";
 import LiveRefresh from "@/components/LiveRefresh";
 import AgentFactory from "@/components/AgentFactory";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 export type AgentRun = {
   id: number; agent: string; status: string; summary: string | null; error: string | null;
@@ -21,6 +21,7 @@ export type AgentCard = {
 };
 
 export default async function AgentiPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let error: string | null = null;
 

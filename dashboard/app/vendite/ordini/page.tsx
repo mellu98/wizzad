@@ -2,6 +2,7 @@ import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ export default async function Ordini({
 }: {
   searchParams: Promise<{ stato?: string; canale?: string; from?: string; to?: string; q?: string }>;
 }) {
+  const BRAND = await brandAttivo();
   const sp = await searchParams;
   const fStato = sp.stato ?? "";
   const fCanale = sp.canale ?? "";
@@ -68,7 +70,7 @@ export default async function Ordini({
     let query = supabase
       .from("v_orders")
       .select("*")
-      .eq("brand", "onyx")
+      .eq("brand", BRAND)
       .order("created_at", { ascending: false });
 
     if (fCanale === "card" || fCanale === "cod") query = query.eq("channel", fCanale);

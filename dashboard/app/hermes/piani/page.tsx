@@ -3,9 +3,9 @@ import Sidebar from "@/components/Sidebar";
 import LiveRefresh from "@/components/LiveRefresh";
 import PlanManager from "@/components/PlanManager";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Plan = { id: number; name: string; description: string | null; status: string };
 type Task = { id: number; plan_id: number | null; title: string; status: string; agent: string | null };
@@ -17,6 +17,7 @@ const TASK_LABEL: Record<string, string> = {
 };
 
 export default async function PianiPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [plansRes, tasksRes] = await Promise.all([
     supabase.from("hermes_plans").select("id, name, description, status").eq("brand", BRAND).order("id", { ascending: false }),

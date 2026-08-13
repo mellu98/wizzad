@@ -3,9 +3,9 @@ import Sidebar from "@/components/Sidebar";
 import LiveRefresh from "@/components/LiveRefresh";
 import { MoveButtons } from "@/components/HermesTaskActions";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type Task = {
   id: number; title: string; brief: string | null; agent: string | null; skill: string | null;
@@ -21,6 +21,7 @@ const COLS: { key: string; label: string }[] = [
 ];
 
 export default async function HermesTasksPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let tasks: Task[] = [];
   let error: string | null = null;

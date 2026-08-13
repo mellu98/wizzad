@@ -9,9 +9,9 @@ import PlanManager from "@/components/PlanManager";
 import LiveRefresh from "@/components/LiveRefresh";
 import HermesSettings from "@/components/HermesSettings";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 const KIND_IC: Record<string, string> = {
   task_done: "✓", info: "ℹ", improvement: "▲", plan: "◑", escalation: "⚠", knowledge: "▤",
@@ -24,6 +24,7 @@ type PlanRow = { id: number; name: string; description: string | null; status: s
 type TaskRow = { status: string };
 
 export default async function HermesPage({ searchParams }: { searchParams: Promise<{ c?: string }> }) {
+  const BRAND = await brandAttivo();
   const { c } = await searchParams;
   const supabase = getServerSupabase();
   let error: string | null = null;

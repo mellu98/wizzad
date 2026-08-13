@@ -1,5 +1,6 @@
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ function dayLabel(iso: string) {
 }
 
 export default async function ShopifyPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let rows: OrderRow[] = [];
   let error: string | null = null;
@@ -24,7 +26,7 @@ export default async function ShopifyPage() {
     const { data, error: e } = await supabase
       .from("orders")
       .select("created_at, channel, gross_total, cod_status, items")
-      .eq("brand", "onyx")
+      .eq("brand", BRAND)
       .order("created_at", { ascending: false })
       .limit(5000);
     if (e) throw e;

@@ -3,9 +3,9 @@ import Sidebar from "@/components/Sidebar";
 import TrackemTabs from "@/components/TrackemTabs";
 import MarginTarget from "@/components/MarginTarget";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const num = new Intl.NumberFormat("it-IT");
@@ -32,6 +32,7 @@ type Sens = {
 };
 
 export default async function SogliePage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [tRes, sRes] = await Promise.all([
     supabase.from("v_cpa_target").select("*").eq("brand", BRAND).maybeSingle(),

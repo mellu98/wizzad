@@ -5,10 +5,10 @@ import TrackemActions from "@/components/TrackemActions";
 import TrackemTabs from "@/components/TrackemTabs";
 import { getServerSupabase } from "@/lib/supabase";
 import { MATCH_LABEL, SOURCE_LABEL } from "@/lib/trackem/types";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const BRAND = "onyx";
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const num = new Intl.NumberFormat("it-IT");
 
@@ -42,6 +42,7 @@ export default async function TrackemPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  const BRAND = await brandAttivo();
   const sp = await searchParams;
   const supabase = getServerSupabase();
 

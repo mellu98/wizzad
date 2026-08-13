@@ -1,11 +1,12 @@
 import Sidebar from "@/components/Sidebar";
 import ApprovalCenter from "@/components/ApprovalCenter";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 export default async function ApprovazioniPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
 
   // Stato di completamento della Bibbia: quanto manca e cosa aspetta l'IA.

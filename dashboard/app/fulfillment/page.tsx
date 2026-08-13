@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ function ageDays(iso: string): number {
 }
 
 export default async function FulfillmentPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let error: string | null = null;
   let cod: OrderRow[] = [];
@@ -35,7 +37,7 @@ export default async function FulfillmentPage() {
   const res = await supabase
     .from("orders")
     .select("id, order_number, created_at, cod_status, gross_total")
-    .eq("brand", "onyx")
+    .eq("brand", BRAND)
     .eq("channel", "cod")
     .order("created_at", { ascending: false });
   if (res.error) error = res.error.message;

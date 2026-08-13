@@ -3,14 +3,15 @@ import KnowledgeForm from "@/components/KnowledgeForm";
 import KnowledgeInbox, { type KnowRow } from "@/components/KnowledgeInbox";
 import SkillPackImport from "@/components/SkillPackImport";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type SkillRow = { name: string; description: string; body: string; version: number; updated_at: string };
 type AgentSk = { id: string; display_name: string; skills: unknown };
 
 export default async function SkillsPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let error: string | null = null;
   let skills: SkillRow[] = [];

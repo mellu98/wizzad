@@ -2,6 +2,7 @@ import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import DayEditor from "@/components/DayEditor";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function GiornoDetail({
 }: {
   params: Promise<{ giorno: string }>;
 }) {
+  const BRAND = await brandAttivo();
   const { giorno } = await params;
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(giorno);
   const month = valid ? giorno.slice(0, 7) : "";
@@ -30,12 +32,12 @@ export default async function GiornoDetail({
   if (valid) {
     try {
       const [d, o, ords] = await Promise.all([
-        supabase.from("v_daily_pnl").select("*").eq("brand", "onyx").eq("date", giorno).maybeSingle(),
-        supabase.from("daily_overrides").select("*").eq("brand", "onyx").eq("date", giorno).maybeSingle(),
+        supabase.from("v_daily_pnl").select("*").eq("brand", BRAND).eq("date", giorno).maybeSingle(),
+        supabase.from("daily_overrides").select("*").eq("brand", BRAND).eq("date", giorno).maybeSingle(),
         supabase
           .from("orders")
           .select("order_number, channel, gross_total, cod_status")
-          .eq("brand", "onyx")
+          .eq("brand", BRAND)
           .gte("created_at", `${giorno}T00:00:00+02:00`)
           .lt("created_at", `${giorno}T23:59:59+02:00`)
           .order("created_at", { ascending: true }),

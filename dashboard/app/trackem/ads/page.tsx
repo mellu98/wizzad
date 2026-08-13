@@ -6,9 +6,9 @@ import AdsSyncButton from "@/components/AdsSyncButton";
 import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
 import { mediana, valutaAd, type RigaAd, type SoglieBrand } from "@/lib/ads/verdict";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 
@@ -107,6 +107,7 @@ function shiftGiorni(iso: string, giorni: number): string {
 const TERMINALI = new Set(["delivered", "cancelled", "giacenza", "returned"]);
 
 export default async function AdsPage({ searchParams }: { searchParams: Promise<{ from?: string; to?: string }> }) {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const sp = await searchParams;
 

@@ -1,5 +1,6 @@
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ function monthLabel(ym: string) {
 }
 
 export default async function MetaPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let error: string | null = null;
   let spend: { date: string; spend: number }[] = [];
@@ -23,10 +25,10 @@ export default async function MetaPage() {
     const since30 = new Date();
     since30.setDate(since30.getDate() - 30);
     const [sp, mo, deliv, inc] = await Promise.all([
-      supabase.from("ad_spend_daily").select("date, spend").eq("brand", "onyx").order("date", { ascending: true }),
-      supabase.from("v_monthly_pnl").select("month, revenue, ad_spend, net_profit").eq("brand", "onyx").order("month", { ascending: false }),
-      supabase.from("orders").select("*", { count: "exact", head: true }).eq("brand", "onyx").in("cod_status", ["delivered"]),
-      supabase.from("v_daily_incassato").select("incassato_reale, previsto_pending").eq("brand", "onyx"),
+      supabase.from("ad_spend_daily").select("date, spend").eq("brand", BRAND).order("date", { ascending: true }),
+      supabase.from("v_monthly_pnl").select("month, revenue, ad_spend, net_profit").eq("brand", BRAND).order("month", { ascending: false }),
+      supabase.from("orders").select("*", { count: "exact", head: true }).eq("brand", BRAND).in("cod_status", ["delivered"]),
+      supabase.from("v_daily_incassato").select("incassato_reale, previsto_pending").eq("brand", BRAND),
     ]);
     if (sp.error) throw sp.error;
     spend = (sp.data as { date: string; spend: number }[]) ?? [];

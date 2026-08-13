@@ -1,6 +1,7 @@
 import Sidebar from "@/components/Sidebar";
 import WidropImport from "./WidropImport";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ function dayShort(iso: string) {
 }
 
 export default async function WidropPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let error: string | null = null;
   let cod: { cod_status: string | null; gross_total: number }[] = [];
@@ -34,9 +36,9 @@ export default async function WidropPage() {
 
   try {
     const [c, r, gc, ev, evm, evl, evrows, mapRows] = await Promise.all([
-      supabase.from("orders").select("cod_status, gross_total").eq("brand", "onyx").eq("channel", "cod"),
-      supabase.from("v_cod_collection_rate").select("rate").eq("brand", "onyx").maybeSingle(),
-      supabase.from("v_monthly_pnl").select("giacenze_cost").eq("brand", "onyx"),
+      supabase.from("orders").select("cod_status, gross_total").eq("brand", BRAND).eq("channel", "cod"),
+      supabase.from("v_cod_collection_rate").select("rate").eq("brand", BRAND).maybeSingle(),
+      supabase.from("v_monthly_pnl").select("giacenze_cost").eq("brand", BRAND),
       supabase.from("widrop_events").select("*", { count: "exact", head: true }),
       supabase.from("widrop_events").select("*", { count: "exact", head: true }).eq("matched", true),
       supabase.from("widrop_events").select("received_at").order("received_at", { ascending: false }).limit(1),

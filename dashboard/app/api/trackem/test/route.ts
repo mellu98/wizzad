@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ingestEvent } from "@/lib/trackem/ingest";
 import { forwardToMeta, markForwarded } from "@/lib/trackem/capi";
 import type { TrackemPayload } from "@/lib/trackem/types";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -9,9 +10,10 @@ export const dynamic = "force-dynamic";
 // riporta l'esito reale di entrambi i passaggi. Serve a capire se il problema
 // è la raccolta o la configurazione della CAPI, senza indovinare.
 export async function POST() {
+  const BRAND = await brandAttivo();
   const stamp = Date.now();
   const payload: TrackemPayload = {
-    brand: "onyx",
+    brand: BRAND,
     event_id: `test-${stamp}`,
     event_name: "view_content",
     session_id: `test-session-${stamp}`,
@@ -35,7 +37,7 @@ export async function POST() {
   }
 
   const forwarded = await forwardToMeta(payload, { ip: null, userAgent: "Track'em self-test" });
-  await markForwarded("onyx", payload.event_id, forwarded);
+  await markForwarded(BRAND, payload.event_id, forwarded);
 
   return NextResponse.json({
     ok: true,

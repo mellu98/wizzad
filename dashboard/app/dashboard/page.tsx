@@ -7,6 +7,7 @@ import Sparkline from "@/components/Sparkline";
 import Sidebar from "@/components/Sidebar";
 import SyncButton from "@/components/SyncButton";
 import DateRangePicker from "@/components/DateRangePicker";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +115,7 @@ export default async function Home({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  const BRAND = await brandAttivo();
   const sp = await searchParams;
   const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
 
@@ -177,20 +179,20 @@ export default async function Home({
       supabase
         .from("v_daily_incassato")
         .select("date, incassato_reale, previsto_pending")
-        .eq("brand", "onyx")
+        .eq("brand", BRAND)
         .gte("date", periodFrom)
         .lte("date", periodTo),
       supabase
         .from("v_daily_cod_status_value")
         .select("*")
-        .eq("brand", "onyx")
+        .eq("brand", BRAND)
         .gte("date", periodFrom)
         .lte("date", periodTo)
         .order("date", { ascending: true }),
       supabase
         .from("v_daily_incassato")
         .select("date, incassato_reale, previsto_pending")
-        .eq("brand", "onyx")
+        .eq("brand", BRAND)
         .gte("date", monthStart)
         .lte("date", monthEndIso),
       getControlRoom(),

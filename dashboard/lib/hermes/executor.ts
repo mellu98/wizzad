@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 import {
   AGENT_STATUSES, HERMES_AREAS, RUN_STATUSES, STEP_STATUSES, TASK_STATUSES,
   TASK_TRANSITIONS, enumField, idField, isRecord, optionalJson, parseToolCall, stringField,
@@ -102,6 +103,9 @@ function dependencies(input: JsonObject): Array<string | number> | undefined {
 }
 
 export async function executeHermesTool(raw: unknown, db: Db = getServerSupabase()): Promise<VerifiedResult> {
+  // Il brand di chi sta chiamando: un task creato dall'executor appartiene al
+  // tenant della richiesta, non a quello scritto nel codice.
+  const BRAND = await brandAttivo();
   const call = parseToolCall(raw);
   const { name, input } = call;
   try {
@@ -142,7 +146,7 @@ export async function executeHermesTool(raw: unknown, db: Db = getServerSupabase
       if ("instructions" in values) await insertVerified(db, "agent_registry_versions", { agent_id: id, version: values.version, instructions: values.instructions, note: "Auto-improvement Hermes", created_by: "hermes" });
     } else if (name === "create_task") {
       data = await insertVerified(db, "hermes_tasks", {
-        brand: "onyx", title: stringField(input, "title", { required: true, max: 240 }), brief: stringField(input, "description"),
+        brand: BRAND, title: stringField(input, "title", { required: true, max: 240 }), brief: stringField(input, "description"),
         area: await checkedArea(db, input, true), status: enumField(input, "status", TASK_STATUSES) ?? "todo",
         agent: input.assigned_agent_id == null ? undefined : String(idField(input, "assigned_agent_id")), assigned_agent_id: input.assigned_agent_id == null ? undefined : idField(input, "assigned_agent_id"),
         depends_on: dependencies(input), metadata: optionalJson(input, "metadata"),

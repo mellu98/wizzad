@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ type Body = {
 };
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let b: Body;
   try {
     b = await req.json();
@@ -44,7 +46,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Campi obbligatori mancanti" }, { status: 400 });
     }
     const row = {
-      brand: "onyx",
+      brand: BRAND,
       name: b.name.trim(),
       category: b.category?.trim() || "subscription",
       amount: b.amount,
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Campi obbligatori mancanti" }, { status: 400 });
   }
   const row = {
-    brand: "onyx",
+    brand: BRAND,
     date: b.date,
     category: b.category.trim(),
     amount: b.amount,

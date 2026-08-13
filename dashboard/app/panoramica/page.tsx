@@ -4,9 +4,9 @@ import HomeSlider, { type ToolForte } from "@/components/HomeSlider";
 import { rispondi } from "@/lib/domande";
 import { TOOLS, TOOL_CATEGORIES } from "@/lib/tools/registry";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // La porta d'ingresso di Jarvis.
 //
@@ -85,6 +85,7 @@ const GRUPPI: Gruppo[] = [
 ];
 
 export default async function Home() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
 
   const [dom, budRes, progRes] = await Promise.all([

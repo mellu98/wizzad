@@ -2,6 +2,7 @@ import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function MarketingPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  const BRAND = await brandAttivo();
   const sp = await searchParams;
   const supabase = getServerSupabase();
   let error: string | null = null;
@@ -29,7 +31,7 @@ export default async function MarketingPage({
   const res = await supabase
     .from("ad_spend_daily")
     .select("date, spend")
-    .eq("brand", "onyx")
+    .eq("brand", BRAND)
     .gte("date", periodFrom)
     .lte("date", periodTo)
     .order("date", { ascending: false });

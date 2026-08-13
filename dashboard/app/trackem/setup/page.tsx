@@ -7,11 +7,12 @@ import CopyBlock from "@/components/CopyBlock";
 import { getServerSupabase } from "@/lib/supabase";
 import TrackemDomini from "@/components/TrackemDomini";
 import { getCapiConfig } from "@/lib/trackem/capi";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 export default async function TrackemSetupPage() {
+  const BRAND = await brandAttivo();
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "il-tuo-dominio.vercel.app";
   const proto = host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https";
@@ -29,7 +30,7 @@ export default async function TrackemSetupPage() {
   const eventi = evCount.count ?? 0;
   const ultimo = lastEv.data as { occurred_at: string; event_name: string } | null;
 
-  const snippet = `<script src="${base}/api/trackem/script" data-brand="onyx" defer></script>`;
+  const snippet = `<script src="${base}/api/trackem/script" data-brand="${BRAND}" defer></script>`;
 
   const purchase = `<!-- Shopify: pagina di ringraziamento / additional scripts -->
 <script>

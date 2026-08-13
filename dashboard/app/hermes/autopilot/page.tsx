@@ -1,11 +1,12 @@
 import Sidebar from "@/components/Sidebar";
 import Autopilot from "@/components/Autopilot";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 export default async function AutopilotPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   // piani attivi recenti, per riprendere l'esecuzione
   const [plansRes, cfgRes] = await Promise.all([

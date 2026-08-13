@@ -4,9 +4,9 @@ import PlaygroundShell from "@/components/PlaygroundShell";
 import type { AgentExecution, AgentStep, TraceRun, TraceTask } from "@/components/PlaygroundControlRoom";
 import { getServerSupabase } from "@/lib/supabase";
 import { closeStaleRuns } from "@/lib/hermes/self-heal";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 type TaskRow = {
   id: number; plan_id: number | null; title: string; brief: string | null; status: string;
@@ -19,6 +19,7 @@ type PlanRow = { id: number; name: string };
 type RunRow = TraceRun & { task_id: number | null };
 
 export default async function PlaygroundPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   // Auto-chiudi eventuali run orfane prima di mostrare lo stato, così il Playground
   // non visualizza agenti "al lavoro" fantasma rimasti da un crash/timeout.

@@ -3,6 +3,7 @@ import Sidebar from "@/components/Sidebar";
 import CostsManager from "@/components/CostsManager";
 import DateRangePicker from "@/components/DateRangePicker";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,7 @@ export default async function Analisi({
 }: {
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
+  const BRAND = await brandAttivo();
   const sp = await searchParams;
   const isDate = (s?: string) => /^\d{4}-\d{2}-\d{2}$/.test(s ?? "");
   const hasRange = isDate(sp.from) && isDate(sp.to);
@@ -104,7 +106,7 @@ export default async function Analisi({
       supabase
         .from("v_daily_pnl")
         .select("*")
-        .eq("brand", "onyx")
+        .eq("brand", BRAND)
         .gte("date", start)
         .lt("date", end)
         .order("date", { ascending: true }),
@@ -121,7 +123,7 @@ export default async function Analisi({
       supabase
         .from("v_daily_incassato")
         .select("date, incassato_reale, previsto_pending")
-        .eq("brand", "onyx")
+        .eq("brand", BRAND)
         .gte("date", start)
         .lt("date", end),
     ]);

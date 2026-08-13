@@ -1,5 +1,6 @@
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ function Confidence({ v }: { v: number | null }) {
 }
 
 export default async function CpdPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let engineMissing = false;
   let error: string | null = null;
@@ -50,7 +52,7 @@ export default async function CpdPage() {
     .select(
       "month, orders_acquired, deliveries, pending_orders, realized_revenue, advertising_cost, cohort_cost_non_ad, advertising_cpd, logistic_cpd, total_cpd, contribution_after_ads, maturity, terminal_rate, missing_components, confidence"
     )
-    .eq("brand", "onyx")
+    .eq("brand", BRAND)
     .order("month", { ascending: false });
 
   if (res.error) {

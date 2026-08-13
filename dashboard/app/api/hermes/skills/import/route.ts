@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ function parse(md: string): { name: string; description: string; body: string } 
 
 // POST — importa/aggiorna le skill del pack in hermes_skills.
 export async function POST() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const dir = path.join(process.cwd(), "public", "skills-pack");
   const imported: string[] = [];
@@ -43,6 +45,6 @@ export async function POST() {
     }
   }
 
-  await supabase.from("hermes_events").insert({ brand: "onyx", kind: "improvement", title: `Skill pack marketing importato (${imported.length})`, body: imported.join(", ") });
+  await supabase.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Skill pack marketing importato (${imported.length})`, body: imported.join(", ") });
   return NextResponse.json({ ok: errors.length === 0, imported, errors });
 }
