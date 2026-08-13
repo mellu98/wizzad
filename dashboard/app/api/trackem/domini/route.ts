@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // I domini autorizzati del tracking: l'ancora che lega gli eventi allo store.
 // Protetta dal Basic Auth come il resto dell'app (non è nei PUBBLICI).
@@ -13,6 +13,7 @@ const pulisci = (d: string) => {
 };
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { azione?: "aggiungi" | "rimuovi"; dominio?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const dominio = pulisci(body.dominio ?? "");

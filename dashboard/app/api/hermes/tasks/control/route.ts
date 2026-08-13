@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // POST { task_id, action: "cancel" | "block" | "reopen" | "delete" }
 // cancel  -> ferma il task (status 'cancelled'): non verrà più eseguito.
@@ -10,6 +10,7 @@ const BRAND = "onyx";
 // reopen  -> torna a 'todo'.
 // delete  -> rimuove il task (e le sue run) del tutto.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let b: { task_id?: number; action?: string };
   try { b = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!b.task_id || !b.action) return NextResponse.json({ ok: false, error: "task_id e action richiesti" }, { status: 400 });

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Gli obiettivi delle soglie CPA: il margine che il CEO vuole tenere e i
 // parametri dei verdetti. Si scrive SOLO margin_targets: soglie, colori e
@@ -14,6 +14,7 @@ const BRAND = "onyx";
 // rilettura di conferma, e la risposta riporta la soglia RICALCOLATA dalla
 // view, non l'anteprima del client.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: {
     target_net_margin?: number; lookback_days?: number;
     decision_window_days?: number; kill_multiple?: number; min_orders_for_verdict?: number;

@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, type ToolDef } from "@/lib/agents";
 import { buildChain, loadAgents } from "@/lib/agent-delegate";
+import { brandAttivo } from "@/lib/brand";
 
 // Decomposizione in sottotask.
 //
@@ -18,7 +19,6 @@ import { buildChain, loadAgents } from "@/lib/agent-delegate";
 //     └─ Sintesi e scrittura in Bibbia ← sottotask finale, dipende dai fratelli
 
 type SB = ReturnType<typeof getServerSupabase>;
-const BRAND = "onyx";
 
 const DECOMPOSE_TOOL: ToolDef = {
   name: "spezza_in_sottotask",
@@ -69,6 +69,7 @@ export async function decomposeTask(
   sb: SB,
   task: { id: number; title: string; brief?: string | null; area?: string | null; plan_id?: number | null },
 ): Promise<DecomposeResult> {
+  const BRAND = await brandAttivo();
   const existing = await sb
     .from("hermes_tasks")
     .select("id")

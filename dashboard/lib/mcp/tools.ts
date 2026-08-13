@@ -8,6 +8,7 @@ import { rispondi } from "@/lib/domande";
 import { listaVoci, sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { STILI_AD, STILE_DEFAULT, stileById } from "@/lib/studio/styles";
 import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
+import { brandAttivo } from "@/lib/brand";
 
 // Gli strumenti che Jarvis espone al Claude del CEO via MCP.
 //
@@ -16,7 +17,6 @@ import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
 // market di KIE né come si costruisce la richiesta: chiede una cosa in
 // italiano, Jarvis traduce, prenota il budget e lancia il job.
 
-const BRAND = "onyx";
 
 export type McpTool = {
   name: string;
@@ -198,6 +198,7 @@ const pct = (n: number | null | undefined, d = 1) =>
   n == null ? "n/d" : (100 * Number(n)).toFixed(d).replace(".", ",") + "%";
 
 export async function eseguiTool(name: string, args: Record<string, unknown>): Promise<string> {
+  const BRAND = await brandAttivo();
   const sb = getServerSupabase();
 
   switch (name) {

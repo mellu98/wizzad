@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { runAgentOnTask } from "@/lib/agent-run";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 
 // POST { parent_id } — esegue il PROSSIMO sottotask pronto, uno solo.
 //
@@ -12,6 +12,7 @@ const BRAND = "onyx";
 // nessuna singola richiesta resta appesa abbastanza a lungo da andare in
 // timeout, ed è la sequenza a essere lunga, non la chiamata.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { parent_id?: number; parallel?: boolean };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.parent_id) return NextResponse.json({ ok: false, error: "parent_id mancante" }, { status: 400 });

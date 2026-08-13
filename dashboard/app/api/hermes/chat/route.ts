@@ -5,11 +5,11 @@ import { executeHermesTool } from "@/lib/hermes/executor";
 import { assertHermesToolAllowed, getHermesPermissions } from "@/lib/hermes/permissions";
 import { HERMES_ANTHROPIC_TOOLS, HERMES_WEB_TOOLS } from "@/lib/hermes/tools";
 import { parseToolCall } from "@/lib/hermes/contracts";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const BRAND = "onyx";
 
 // In chat Hermes NON crea task, agenti o run di sua iniziativa: quel lavoro
 // passa da organizza_lavoro, che mostra al CEO come sarebbe organizzato e
@@ -57,7 +57,7 @@ const SYSTEM_PROMPT =
   "Quel tool crea il task, lo spezza in sottotask con gli specialisti giusti e mostra al CEO come hai organizzato il lavoro: lui approva con un pulsante e parte. Proporre e attendere il sì è il comportamento predefinito. " +
   "Esegui direttamente in chat solo operazioni istantanee: leggere lo stato, cambiare uno stato, scrivere una sezione già pronta, rispondere a una domanda.";
 
-async function buildState(conversationId: number | null) {
+async function buildState(BRAND: string, conversationId: number | null) {
   const supabase = getServerSupabase();
   const [tasksRes, plansRes, eventsRes, bibbiaRes, skillsRes, histRes, knowRes] = await Promise.all([
     supabase.from("hermes_tasks").select("id, title, status, priority, agent, skill, feedback_rating, area, depends_on").eq("brand", BRAND).in("status", ["todo", "in_progress", "review", "blocked"]).is("archived_at", null),
@@ -107,6 +107,7 @@ type TaskFlowOut = {
 // il risultato è la proposta che il CEO vede in chat con il pulsante.
 async function organizeWork(
   supabase: ReturnType<typeof getServerSupabase>,
+  BRAND: string,
   input: { titolo: string; brief: string; area: string }
 ): Promise<TaskFlowOut | null> {
   const areaResult = await supabase.rpc("get_valid_agent_areas");
@@ -136,6 +137,7 @@ async function organizeWork(
 }
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { message?: string; conversation_id?: number };
   try {
     body = await req.json();
@@ -165,7 +167,7 @@ export async function POST(req: Request) {
     conversationId = (data as { id: number }).id;
   }
 
-  const { state, history } = await buildState(conversationId);
+  const { state, history } = await buildState(BRAND, conversationId);
 
   // C'è un piano PROPOSTO in questa chat ancora in attesa (draft)? Se sì lo
   // passo al modello: alla conferma del CEO deve AVVIARLO, non riproporlo.
@@ -264,7 +266,7 @@ export async function POST(req: Request) {
   if (block?.name === "organizza_lavoro" && block.input) {
     const inp = block.input as { titolo?: string; brief?: string; area?: string; messaggio?: string };
     const titolo = String(inp.titolo ?? "").trim() || message.slice(0, 120);
-    taskFlow = await organizeWork(supabase, {
+    taskFlow = await organizeWork(supabase, BRAND, {
       titolo,
       brief: String(inp.brief ?? message),
       area: String(inp.area ?? guessArea(message)),
@@ -377,7 +379,7 @@ export async function POST(req: Request) {
   // dipendere da quale tool sceglie il modello: se il messaggio e' una
   // richiesta di lavoro e non e' uscito un flusso, lo costruisco qui.
   if (!taskFlow && !executePlanId && looksLikeWork(message)) {
-    taskFlow = await organizeWork(supabase, {
+    taskFlow = await organizeWork(supabase, BRAND, {
       titolo: message.replace(/\s+/g, " ").slice(0, 120),
       brief: message,
       area: guessArea(message),

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 const ROUTE = "/api/hermes/knowledge/apply";
 
 // POST { id, action: "apply" | "reject" }
@@ -11,6 +11,7 @@ const ROUTE = "/api/hermes/knowledge/apply";
 //           bump versione (o crea skill nuova), marca knowledge integrato.
 // reject -> scarta la proposta.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { id?: number; action?: string };
   try {
     body = await req.json();

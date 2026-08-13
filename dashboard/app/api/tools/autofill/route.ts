@@ -3,15 +3,16 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool } from "@/lib/agents";
 import { findTool } from "@/lib/tools/registry";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 
 // POST { category, tool } — compila il brief partendo dal brand attivo.
 // Usa la Bibbia come verità; dove manca il dato propone un valore di partenza
 // coerente (il CEO lo vede e lo corregge prima di lanciare).
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { category?: string; tool?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.category || !body.tool) return NextResponse.json({ ok: false, error: "category e tool richiesti" }, { status: 400 });

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { snapshotAgentVersion, type AgentRow } from "@/lib/agents";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 const PROTECTED = new Set(["agent-smith", "orchestratore"]);
 
 // POST { id, action: "toggle" | "save" | "rollback" | "delete", enabled?, instructions?, version? }
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { id?: string; action?: string; enabled?: boolean; instructions?: string; version?: number };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.id || !body.action) return NextResponse.json({ ok: false, error: "id e action richiesti" }, { status: 400 });

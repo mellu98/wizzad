@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // POST { plan_id } — riporta a 'todo' i task 'blocked' del piano (agente azzerato),
 // così un nuovo giro di esecuzione li ritenta con l'engine corretto. Riattiva il piano.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { plan_id?: number };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.plan_id) return NextResponse.json({ ok: false, error: "plan_id mancante" }, { status: 400 });

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const BRAND = "onyx";
 const AGENT = "analista-pnl";
 
 const SYSTEM_PROMPT =
@@ -53,7 +53,7 @@ async function finishRunStep(
     .eq("id", stepId);
 }
 
-async function buildContext(): Promise<string> {
+async function buildContext(BRAND: string): Promise<string> {
   const supabase = getServerSupabase();
   const since = new Date();
   since.setDate(since.getDate() - 30);
@@ -130,6 +130,7 @@ function parseInsights(text: string): RawInsight[] {
 }
 
 export async function POST() {
+  const BRAND = await brandAttivo();
   const { secrets, config } = await resolveCreds("claude");
   const apiKey = secrets.api_key;
   if (!apiKey) {
@@ -164,7 +165,7 @@ export async function POST() {
       runId,
       "Raccolta metriche P&L, COD e fulfillment"
     );
-    const context = await buildContext();
+    const context = await buildContext(BRAND);
     await finishRunStep(supabase, activeStepId, "done", {
       window_days: 30,
       sources: 7,
@@ -275,6 +276,7 @@ export async function POST() {
 }
 
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [runRes, insightsRes] = await Promise.all([
     supabase

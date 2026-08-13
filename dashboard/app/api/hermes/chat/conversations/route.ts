@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // GET — elenco chat, fissate in cima.
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const { data, error } = await supabase
     .from("hermes_conversations")
@@ -21,6 +22,7 @@ export async function GET() {
 // POST { id, action: "delete" | "rename" | "pin", title?, pinned? }
 // "delete" rimuove anche i messaggi: una chat cancellata non deve lasciare code.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { id?: number; action?: string; title?: string; pinned?: boolean; ids?: number[] };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();

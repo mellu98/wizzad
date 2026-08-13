@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-const BRAND = "onyx";
 
 const SYSTEM_PROMPT =
   "Sei l'analista dati di Jarvis, il tracker P&L del brand ONYX (DTC italiano, pagamenti carta + contrassegno/COD). " +
@@ -15,7 +15,7 @@ const SYSTEM_PROMPT =
 
 // Contesto dati compatto passato al modello: mese per mese, ultimi 30 giorni,
 // stati COD, tasso di incasso, copertura WiDrop.
-async function buildContext(): Promise<string> {
+async function buildContext(BRAND: string): Promise<string> {
   const supabase = getServerSupabase();
   const since = new Date();
   since.setDate(since.getDate() - 30);
@@ -56,6 +56,7 @@ async function buildContext(): Promise<string> {
 }
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { message?: string };
   try {
     body = await req.json();
@@ -80,7 +81,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const context = await buildContext();
+  const context = await buildContext(BRAND);
 
   let json: {
     error?: { message?: string };

@@ -1,11 +1,11 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 // Sala di controllo: alert automatici, stato flussi e novità, calcolati LIVE
 // da query (nessun valore scritto in tabella — coerente con la regola "solo
 // view" del P&L, qui semplicemente non persistiamo nulla).
 
-const BRAND = "onyx";
 const n = (v: number | null | undefined) => Number(v ?? 0);
 
 export type Alert = {
@@ -62,6 +62,7 @@ const dateIt = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 
 export async function getControlRoom(): Promise<ControlRoom> {
+  const BRAND = await brandAttivo();
   try {
     const supabase = getServerSupabase();
     const monthStart = currentMonthStart();

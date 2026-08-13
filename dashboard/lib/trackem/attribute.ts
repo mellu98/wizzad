@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { phoneHash } from "./capi";
+import { brandAttivo } from "@/lib/brand";
 
 // Attribuzione last-click: ogni ordine reale viene legato alla sessione da cui
 // è nato, e quindi alla campagna che l'ha pagato.
@@ -9,7 +10,6 @@ import { phoneHash } from "./capi";
 // resta scritto sulla riga. Un ordine agganciato "perché c'era un checkout
 // vicino" non deve poter passare per una certezza.
 
-const BRAND = "onyx";
 const FINESTRA_ORE = 24 * 7; // finestra di attribuzione: 7 giorni
 
 type OrderRow = {
@@ -50,7 +50,7 @@ function clickId(s: SessionRow): string | null {
   return s.fbclid ?? s.ttclid ?? s.gclid ?? null;
 }
 
-function rowFor(order: OrderRow, ref: string, session: SessionRow | null, matched_by: string) {
+function rowFor(BRAND: string, order: OrderRow, ref: string, session: SessionRow | null, matched_by: string) {
   return {
     brand: BRAND,
     order_ref: ref,
@@ -78,6 +78,7 @@ function rowFor(order: OrderRow, ref: string, session: SessionRow | null, matche
  * duplicare. Serve sia dopo ogni sync ordini sia a mano dalla dashboard.
  */
 export async function runAttribution(opts?: { from?: string; to?: string; limit?: number }): Promise<AttributeResult> {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const per_metodo: Record<string, number> = {};
   const bump = (k: string) => { per_metodo[k] = (per_metodo[k] ?? 0) + 1; };
@@ -171,7 +172,7 @@ export async function runAttribution(opts?: { from?: string; to?: string; limit?
     const directSession = direct ? byId.get(direct) ?? null : null;
     if (directSession) {
       usate.add(directSession.session_id);
-      rows.push(rowFor(order, ref, directSession, clickId(directSession) ? "click_id" : "order_ref"));
+      rows.push(rowFor(BRAND, order, ref, directSession, clickId(directSession) ? "click_id" : "order_ref"));
       bump(clickId(directSession) ? "click_id" : "order_ref");
       continue;
     }
@@ -189,7 +190,7 @@ export async function runAttribution(opts?: { from?: string; to?: string; limit?
       const suaSessione = suo ? byId.get(suo.session_id) ?? null : null;
       if (suaSessione) {
         usate.add(suaSessione.session_id);
-        rows.push(rowFor(order, ref, suaSessione, "phone"));
+        rows.push(rowFor(BRAND, order, ref, suaSessione, "phone"));
         bump("phone");
         continue;
       }
@@ -203,14 +204,14 @@ export async function runAttribution(opts?: { from?: string; to?: string; limit?
     const nearSession = near ? byId.get(near.session_id) ?? null : null;
     if (nearSession) {
       usate.add(nearSession.session_id);
-      rows.push(rowFor(order, ref, nearSession, clickId(nearSession) ? "click_id" : "checkout_window"));
+      rows.push(rowFor(BRAND, order, ref, nearSession, clickId(nearSession) ? "click_id" : "checkout_window"));
       bump(clickId(nearSession) ? "click_id" : "checkout_window");
       continue;
     }
 
     // 3) niente da agganciare: resta scritto che è non attribuito, con
     //    revenue reale. Serve a calcolare l'accuratezza onestamente.
-    rows.push(rowFor(order, ref, null, "none"));
+    rows.push(rowFor(BRAND, order, ref, null, "none"));
     bump("none");
   }
 

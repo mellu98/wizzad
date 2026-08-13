@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { closeStaleRuns } from "@/lib/hermes/self-heal";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Stato "live" per il dock fluttuante: cosa sta facendo Hermes adesso.
 // - task attivi (in_progress / review / todo)
 // - ultimi run di telemetria (cosa è stato eseguito, con che esito)
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   // Il dock fa polling di questo endpoint: ne approfittiamo per auto-chiudere le
   // run orfane, così l'UI non mostra mai attività "in corso" fantasma.

@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
 // Ingestione Meta a livello inserzione: anagrafica (cosa esiste e se è acceso)
 // e insights giornalieri (quanto è costato e cosa ha prodotto).
@@ -12,7 +13,6 @@ import { resolveCreds } from "@/lib/integrations";
 // quindi reingerire gli stessi giorni è la norma, non l'eccezione.
 
 const API = "v21.0";
-const BRAND = "onyx";
 
 export type SyncAdsResult = {
   ok: boolean;
@@ -51,6 +51,7 @@ type AdRow = {
 
 /** Anagrafica: serve per sapere cosa è attivo, non solo quanto ha speso. */
 export async function syncMetaEntities(): Promise<SyncAdsResult> {
+  const BRAND = await brandAttivo();
   const { secrets, config } = await resolveCreds("meta");
   const token = secrets.access_token;
   let account = config.account_id;
@@ -142,6 +143,7 @@ function estrai(lista: { action_type: string; value: string }[] | undefined): nu
 
 /** Insights giornalieri per inserzione. `daysBack` copre la finestra di ritocco. */
 export async function syncMetaInsights(daysBack = 7): Promise<SyncAdsResult> {
+  const BRAND = await brandAttivo();
   const { secrets, config } = await resolveCreds("meta");
   const token = secrets.access_token;
   let account = config.account_id;
@@ -225,6 +227,7 @@ export async function syncMetaInsights(daysBack = 7): Promise<SyncAdsResult> {
 
 /** Anagrafica + insights in un colpo solo. */
 export async function syncMetaAds(daysBack = 7): Promise<SyncAdsResult> {
+  const BRAND = await brandAttivo();
   const ent = await syncMetaEntities();
   if (!ent.ok && !ent.skipped) return ent;
   const ins = await syncMetaInsights(daysBack);

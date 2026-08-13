@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const { data, error } = await supabase
     .from("bibbia_proposals")
@@ -16,6 +17,7 @@ export async function GET() {
 
 // POST { id, action: "approve" | "reject" }
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { id?: number; action?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.id || !body.action) return NextResponse.json({ ok: false, error: "id e action richiesti" }, { status: 400 });

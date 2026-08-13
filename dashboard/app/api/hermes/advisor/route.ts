@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, type ToolDef } from "@/lib/agents";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 const IMPLEMENTED_GUARDRAILS = [
   "capability gate obbligatorio tramite task-queue-manager",
   "massimo 3 task per piano",
@@ -48,6 +48,7 @@ const TOOL: ToolDef = {
 };
 
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const since = new Date(Date.now() - 6 * 60 * 60 * 1000).toISOString();
   const [runsRes, eventsRes, tasksRes, agentsRes] = await Promise.all([

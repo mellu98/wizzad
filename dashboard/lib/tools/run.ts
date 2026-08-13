@@ -4,8 +4,8 @@ import { resolveCreds } from "@/lib/integrations";
 import { costEur } from "@/lib/hermes-run";
 import { modelForTier } from "@/lib/agents";
 import type { ToolSpec } from "@/lib/tools/registry";
+import { brandAttivo } from "@/lib/brand";
 
-const BRAND = "onyx";
 
 type Block = { type?: string; id?: string; name?: string; text?: string; input?: Record<string, unknown> };
 
@@ -16,7 +16,7 @@ const METRICHE_TOOL = {
   input_schema: { type: "object", properties: {}, required: [] },
 };
 
-async function leggiMetriche(sb: ReturnType<typeof getServerSupabase>): Promise<string> {
+async function leggiMetriche(sb: ReturnType<typeof getServerSupabase>, BRAND: string): Promise<string> {
   const [monthly, cod, fresh] = await Promise.all([
     sb.from("v_monthly_pnl").select("*").eq("brand", BRAND).order("month", { ascending: false }).limit(4),
     sb.from("v_cod_collection_rate").select("*").eq("brand", BRAND).maybeSingle(),
@@ -42,7 +42,7 @@ function buildPrompt(spec: ToolSpec, values: Record<string, string>): string {
 
 // Contesto brand dalla Bibbia: dà al tool il tono, il prodotto e l'avatar reali
 // invece di farglieli inventare.
-async function brandContext(sb: ReturnType<typeof getServerSupabase>): Promise<string> {
+async function brandContext(sb: ReturnType<typeof getServerSupabase>, BRAND: string): Promise<string> {
   // I path sono annidati (es. "01-product/benefici"): prendo tutte le sezioni
   // dei gruppi rilevanti e tengo solo quelle davvero compilate.
   const GROUPS = ["00-brand-core", "01-product", "02-avatar", "05-art-direction"];
@@ -71,6 +71,7 @@ export type ToolRunResult = {
 };
 
 export async function runTool(spec: ToolSpec, values: Record<string, string>, clientRef?: string): Promise<ToolRunResult> {
+  const BRAND = await brandAttivo();
   const sb = getServerSupabase();
 
   const insert = await sb
@@ -97,7 +98,7 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
   }
   if (wantsMetrics) tools.push(METRICHE_TOOL);
 
-  const system = spec.system + (spec.useBrand ? await brandContext(sb) : "") +
+  const system = spec.system + (spec.useBrand ? await brandContext(sb, BRAND) : "") +
     "\n\nScrivi in italiano. Consegna SOLO il materiale richiesto in markdown pulito, pronto da usare: " +
     "niente preamboli tipo 'ecco il tuo script', niente meta-commenti sul lavoro svolto.";
   const userMsg = buildPrompt(spec, values);
@@ -145,7 +146,7 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
 
     const results = [];
     for (const call of calls) {
-      const out = call.name === "leggi_metriche" ? await leggiMetriche(sb) : `Tool ${call.name} non disponibile.`;
+      const out = call.name === "leggi_metriche" ? await leggiMetriche(sb, BRAND) : `Tool ${call.name} non disponibile.`;
       results.push({ type: "tool_result", tool_use_id: call.id, content: out });
     }
     messages.push({ role: "assistant", content });

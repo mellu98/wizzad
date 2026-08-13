@@ -4,9 +4,9 @@ import { callAgentWeb, modelForTier, type ToolDef, type AgentRow } from "@/lib/a
 import { AGENT_RUNTIME_CAPABILITIES, AGENT_TOOLS, makeToolExecutor } from "@/lib/agent-tools";
 import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+import { brandAttivo } from "@/lib/brand";
 
 type SB = ReturnType<typeof getServerSupabase>;
-const BRAND = "onyx";
 
 const DELIVER: ToolDef = {
   name: "consegna_lavoro",
@@ -30,6 +30,7 @@ export type RunResult = { ok: boolean; error?: string; taskId: number; agentId?:
 // gli passa le skill (SOP) su cui si appoggia + il contesto, e ne salva
 // l'output sul task. È il "runner generico": qualsiasi agente può girare qui.
 export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult> {
+  const BRAND = await brandAttivo();
   const tRes = await sb.from("hermes_tasks").select("id, title, brief, agent, plan_id, status, metadata, depends_on").eq("id", taskId).single();
   if (tRes.error) return { ok: false, error: tRes.error.message, taskId };
   const task = tRes.data as { id: number; title: string; brief: string | null; agent: string | null; plan_id: number | null; status: string; metadata: Record<string, unknown> | null; depends_on: number[] | null };

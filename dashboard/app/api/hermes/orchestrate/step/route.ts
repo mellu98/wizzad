@@ -4,15 +4,16 @@ import { runAgentOnTask } from "@/lib/agent-run";
 import { routeTask } from "@/lib/agent-orchestrate";
 import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
 import { closeStaleRuns } from "@/lib/hermes/self-heal";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 
 // POST { plan_id } — esegue il PROSSIMO task 'todo' del piano:
 // 1) assegna l'agente giusto (creandone e attivandone uno se serve) — in-process
 // 2) fa girare l'agente sul task. Ritorna stato, agente, costo e quanti restano.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { plan_id?: number };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.plan_id) return NextResponse.json({ ok: false, error: "plan_id mancante" }, { status: 400 });

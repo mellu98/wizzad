@@ -3,10 +3,10 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool, callAgentWeb, modelForTier, snapshotAgentVersion, type ToolDef, type AgentRow } from "@/lib/agents";
 import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 const ROUTE = "/api/hermes/agents/train";
 
 const TOOL: ToolDef = {
@@ -25,6 +25,7 @@ const TOOL: ToolDef = {
 
 // POST { agent_id, note? }
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { agent_id?: string; note?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.agent_id) return NextResponse.json({ ok: false, error: "agent_id mancante" }, { status: 400 });

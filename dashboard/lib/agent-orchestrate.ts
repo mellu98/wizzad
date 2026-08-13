@@ -4,9 +4,9 @@ import { callTool, modelForTier, slugAgentId, snapshotAgentVersion, type ToolDef
 import { startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
 import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
 import { buildChain, loadAgents } from "@/lib/agent-delegate";
+import { brandAttivo } from "@/lib/brand";
 
 type SB = ReturnType<typeof getServerSupabase>;
-const BRAND = "onyx";
 
 // ————— SIA · Improvement Agent: dopo un FALLIMENTO riscrive le istruzioni
 // dell'agente per evitare che si ripeta. Guardia 30 min/agente per non
@@ -25,6 +25,7 @@ const IMPROVE_TOOL: ToolDef = {
 };
 
 export async function improveAgentFromRun(sb: SB, agentId: string, signal: string): Promise<void> {
+  const BRAND = await brandAttivo();
   if (!agentId || agentId === "agent-smith") return;
   const aRes = await sb.from("agent_registry").select("*").eq("id", agentId).single();
   if (aRes.error) return;
@@ -70,6 +71,7 @@ const DESIGN_TOOL: ToolDef = {
 export type DesignResult = { ok: boolean; agentId?: string; reused?: string; error?: string };
 
 export async function designAgent(sb: SB, opts: { need: string; area?: string; name?: string; autoEnable?: boolean; planId?: number | null; unlocksTaskId?: number }): Promise<DesignResult> {
+  const BRAND = await brandAttivo();
   const need = opts.need.trim();
   if (!need) return { ok: false, error: "Bisogno mancante" };
 
@@ -182,6 +184,7 @@ const ROUTE_TOOL: ToolDef = {
 export type RouteResult = { ok: boolean; agentId: string | null; created: string | null; needNew: boolean; reason: string; error?: string };
 
 export async function routeTask(sb: SB, opts: { taskId?: number; title: string; brief?: string; autonomous?: boolean; requiredCapabilities?: string[] }): Promise<RouteResult> {
+  const BRAND = await brandAttivo();
   const unsupported = (opts.requiredCapabilities ?? []).filter(
     (capability) => !new Set<string>(AGENT_RUNTIME_CAPABILITIES).has(capability)
   );

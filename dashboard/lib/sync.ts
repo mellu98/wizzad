@@ -1,12 +1,12 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
 // Logica di sincronizzazione on-demand, riusata dal pulsante «Sincronizza»
 // della dashboard. Idempotente: upsert sulle chiavi naturali. Se un
 // connettore non è configurato, viene saltato senza far fallire il resto.
 
-const BRAND = "onyx";
 const SHOPIFY_API = "2025-01";
 const META_API = "v21.0";
 
@@ -52,6 +52,7 @@ query($cursor: String, $q: String) {
 }`;
 
 export async function syncShopify(daysBack = 14): Promise<SyncPart> {
+  const BRAND = await brandAttivo();
   const { secrets, config } = await resolveCreds("shopify");
   const domain = config.domain;
   const token = secrets.admin_token;
@@ -126,6 +127,7 @@ export async function syncShopify(daysBack = 14): Promise<SyncPart> {
 // ---- Meta: spesa recente (ultimi N giorni, Meta ritocca i dati ~72h) ----
 
 export async function syncMeta(daysBack = 4): Promise<SyncPart> {
+  const BRAND = await brandAttivo();
   const { secrets, config } = await resolveCreds("meta");
   const token = secrets.access_token;
   let account = config.account_id;

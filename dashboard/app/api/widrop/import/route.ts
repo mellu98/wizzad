@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const BRAND = "onyx";
 
 // POST { text } — importer del file/export WiDrop: per ogni riga estrae
 // numero ordine WiDrop + telefono/nome, aggancia l'ordine Shopify
@@ -52,6 +52,7 @@ type OrderRow = {
 };
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { text?: string };
   try {
     body = await req.json();

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Dati per la vista "Flusso SIA" del playground: le fasi del ciclo
 // Meta Agent → Agente → Esecuzione → Consegna → Miglioramento.
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [plansRes, agentsRes, tasksRes, evtRes] = await Promise.all([
     supabase.from("hermes_plans").select("id, name, status").eq("brand", BRAND).in("status", ["active", "draft"]).order("id", { ascending: false }).limit(6),

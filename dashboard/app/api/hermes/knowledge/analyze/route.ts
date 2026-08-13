@@ -3,10 +3,10 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 const ROUTE = "/api/hermes/knowledge/analyze";
 
 const SYSTEM = `Sei l'agente di integrazione della conoscenza del sistema Hermes (ecommerce DTC italiano, ONYX).
@@ -28,6 +28,7 @@ Rispondi SOLO con un oggetto JSON valido, senza testo attorno, con questi campi:
 }`;
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { id?: number };
   try {
     body = await req.json();

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Carica la conversazione più recente + i suoi messaggi, così il dock
 // fluttuante mostra ESATTAMENTE la stessa chat della pagina /hermes.
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const convRes = await supabase
     .from("hermes_conversations")

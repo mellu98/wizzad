@@ -4,10 +4,10 @@ import { resolveCreds } from "@/lib/integrations";
 import { callTool, modelForTier, type ToolDef } from "@/lib/agents";
 import { startRun, finishRun } from "@/lib/hermes-run";
 import { AGENT_RUNTIME_CAPABILITIES } from "@/lib/agent-tools";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-const BRAND = "onyx";
 const ROUTE = "/api/hermes/orchestrate/plan";
 
 const TOOL: ToolDef = {
@@ -43,6 +43,7 @@ const TOOL: ToolDef = {
 };
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { goal?: string; max_steps?: number };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const goal = (body.goal ?? "").trim();

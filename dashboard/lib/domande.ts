@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "./supabase";
+import { brandAttivo } from "@/lib/brand";
 
 // Le domande che un operatore ecommerce si fa davvero, con la risposta accanto.
 //
@@ -15,7 +16,6 @@ import { getServerSupabase } from "./supabase";
 //   3. l'ordine è per gravità, non per tema: in cima ciò che ti sta costando
 //      soldi adesso.
 
-const BRAND = "onyx";
 
 export type Stato = "ok" | "attenzione" | "male" | "manca";
 
@@ -41,6 +41,7 @@ const pct = (v: number | null | undefined, d = 1) =>
 const n = (v: unknown) => (v == null ? null : Number(v));
 
 export async function rispondi(): Promise<{ risposte: Risposta[]; aggiornato: string }> {
+  const BRAND = await brandAttivo();
   const sb = getServerSupabase();
   const oggi = new Date().toISOString().slice(0, 10);
   const da30 = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);

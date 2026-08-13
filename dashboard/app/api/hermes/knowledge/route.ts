@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // POST { title, kind, content, target_skill? } — inbox knowledge per il ciclo Improve
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { title?: string; kind?: string; content?: string; target_skill?: string };
   try {
     body = await req.json();

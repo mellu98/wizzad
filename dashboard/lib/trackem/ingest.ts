@@ -2,12 +2,12 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { phoneHash } from "./capi";
 import { isTrackemEvent, normalizeSource, type TrackemPayload } from "./types";
+import { brandAttivo } from "@/lib/brand";
 
 // Scrittura degli eventi Track'em. Tutto è idempotente: l'unica chiave che
 // conta è event_id, generato dal browser. Un retry di rete o un doppio invio
 // non gonfiano i numeri.
 
-const BRAND = "onyx";
 
 export type IngestResult = {
   ok: boolean;
@@ -54,6 +54,7 @@ export async function ingestEvent(
   payload: TrackemPayload,
   ctx: { userAgent?: string | null; country?: string | null }
 ): Promise<IngestResult> {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const brand = clean(payload.brand, 40) ?? BRAND;
   const now = new Date().toISOString();

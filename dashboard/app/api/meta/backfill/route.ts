@@ -1,18 +1,19 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const API = "v21.0";
-const BRAND = "onyx";
 
 // POST { from?: 'YYYY-MM-DD', to?: 'YYYY-MM-DD' }
 // Backfill storico della spesa Meta (Insights API, livello account, per giorno).
 // Idempotente: upsert su ad_spend_daily (brand,date,account_id,campaign_id).
 // Usa le credenziali salvate in Integrazioni (service role), come il cron.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { from?: string; to?: string } = {};
   try {
     body = await req.json();

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
-const BRAND = "onyx";
 
 // Centro notifiche della topbar: cosa richiede l'attenzione del CEO adesso.
 // - approvazioni in attesa (proposte per la Bibbia)  → azione richiesta
@@ -10,6 +10,7 @@ const BRAND = "onyx";
 // - task bloccati / run in errore recenti             → problemi da vedere
 // Restituisce anche il consumo token del mese, mostrato come credito.
 export async function GET() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const monthStart = new Date();
   monthStart.setDate(1);
