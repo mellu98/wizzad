@@ -1,0 +1,187 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import AdminNav from "@/components/AdminNav";
+import AccountAzioni from "@/components/AccountAzioni";
+import { leggiAccount, NOME_AZIONE, NOME_PROBLEMA } from "@/lib/superadmin";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ brand: string }> }) {
+  const { brand } = await params;
+  return { title: `${brand} — Superadmin` };
+}
+
+// La scheda di un tenant: chi è, cosa fa, quanto costa, cosa non va.
+//
+// A sinistra si guarda, a destra si agisce. Ogni azione lascia una riga nel
+// registro, ed è visibile nella stessa pagina in cui è stata fatta: chi
+// gestisce account altrui deve poter rispondere a «cos'è successo qui».
+
+const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const quando = (v: string | null) =>
+  v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+
+export default async function AccountPage({ params }: { params: Promise<{ brand: string }> }) {
+  const { brand } = await params;
+  const { account, membri, registro, problemi, spesa, attivita, errore } = await leggiAccount(brand);
+
+  if (errore) {
+    return (
+      <div className="adm">
+        <AdminNav />
+        <div className="panel"><p className="sim-note">Errore: {errore}</p></div>
+      </div>
+    );
+  }
+  if (!account) notFound();
+
+  const speso30 = Number(account.ai_30g ?? 0);
+  const canone = Number(account.monthly_price ?? 0);
+  const margine = canone - speso30;
+
+  return (
+    <div className="adm">
+      <div className="topbar">
+        <div className="breadcrumb">
+          <span>⌂</span><Link href="/admin">Superadmin</Link><span className="cur">{account.name}</span>
+        </div>
+      </div>
+      <AdminNav problemi={problemi.length} />
+
+      <div className="hm-hero">
+        <div className="hm-greet">{account.brand} · piano {account.plan}</div>
+        <h1 className="hm-titolo">{account.name}</h1>
+        <p className="hm-sub">
+          {account.status === "active" ? "Attivo" : `Sospeso${account.sospeso_motivo ? `: ${account.sospeso_motivo}` : ""}`} ·
+          pagamento {account.pagamento_stato} ·
+          {account.attivato_il ? ` cliente dal ${account.attivato_il}` : " data di attivazione non impostata"}
+          {account.prova_fino_al ? ` · in prova fino al ${account.prova_fino_al}` : ""}
+        </p>
+      </div>
+
+      <section>
+        <div className="kpis">
+          <div className="kpi" style={{ ["--kpi-accent" as string]: margine >= 0 ? "var(--good)" : "var(--bad)" }}>
+            <div className="head"><span className="label">Margine · 30g</span></div>
+            <div className="value">{eur.format(margine)}</div>
+            <div className="detail">canone {eur.format(canone)} − AI {eur.format(speso30)}</div>
+          </div>
+          <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
+            <div className="head"><span className="label">Speso in AI · sempre</span></div>
+            <div className="value">{eur.format(Number(account.ai_totale ?? 0))}</div>
+            <div className="detail">tetto {account.tetto_ai === null ? "non impostato" : `${account.tetto_ai} €/giorno`}</div>
+          </div>
+          <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
+            <div className="head"><span className="label">Cosa ha fatto</span></div>
+            <div className="value">{attivita.job}</div>
+            <div className="detail">
+              generazioni · {attivita.progetti} progetti · {attivita.task} task · {attivita.run} run
+            </div>
+          </div>
+          <div className="kpi" style={{ ["--kpi-accent" as string]: problemi.length ? "var(--bad)" : "var(--good)" }}>
+            <div className="head"><span className="label">Problemi</span></div>
+            <div className="value">{problemi.length}</div>
+            <div className="detail">{account.errori_7g} errori negli ultimi 7 giorni</div>
+          </div>
+        </div>
+      </section>
+
+      <div className="adm-due">
+        {/* ── colonna sinistra: si guarda ── */}
+        <div>
+          {problemi.length > 0 && (
+            <div className="panel" style={{ marginTop: 18 }}>
+              <div className="panel-head"><h3>Cosa non va</h3></div>
+              <div className="adm-problemi">
+                {problemi.map((p, i) => (
+                  <div className={`adm-problema g${p.gravita}`} key={i}>
+                    <b>{NOME_PROBLEMA[p.tipo] ?? p.tipo}</b>
+                    <p>{p.descrizione}</p>
+                    <em>{quando(p.quando)}</em>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="panel" style={{ marginTop: 18 }}>
+            <div className="panel-head">
+              <h3>Spesa generativa</h3>
+              <span className="tk-muted">ultime {spesa.length} righe</span>
+            </div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Giorno</th><th>Cosa</th><th>Motore</th><th style={{ textAlign: "right" }}>Costo</th><th>Stato</th></tr>
+                </thead>
+                <tbody>
+                  {spesa.map((s, i) => (
+                    <tr key={i}>
+                      <td className="tk-muted">{s.day}</td>
+                      <td>{s.kind}</td>
+                      <td className="tk-muted">{s.provider}</td>
+                      <td style={{ textAlign: "right" }}>
+                        {eur.format(Number(s.actual ?? s.reserved ?? 0))}
+                        {s.actual === null && <span className="tk-muted"> stim.</span>}
+                      </td>
+                      <td className={s.status === "settled" ? "tk-good" : s.status === "reserved" ? "tk-muted" : "tk-bad"}>
+                        {s.status}
+                      </td>
+                    </tr>
+                  ))}
+                  {!spesa.length && <tr><td colSpan={5} className="tk-muted">Nessuna spesa registrata.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="panel" style={{ marginTop: 18 }}>
+            <div className="panel-head">
+              <h3>Registro</h3>
+              <span className="tk-muted">cosa è successo su questo account</span>
+            </div>
+            <div className="adm-registro">
+              {registro.map((r) => (
+                <div className={`adm-riga-reg ${r.esito}`} key={r.id}>
+                  <span className="adm-reg-quando">{quando(r.creato_il)}</span>
+                  <span className="adm-reg-chi">{r.attore ?? "sistema"}</span>
+                  <span className="adm-reg-cosa">
+                    {NOME_AZIONE[r.azione] ?? r.azione}
+                    {r.oggetto && <em> · {r.oggetto}</em>}
+                  </span>
+                  {r.esito !== "ok" && <span className="adm-pill bad">{r.esito}</span>}
+                </div>
+              ))}
+              {!registro.length && (
+                <p className="tk-muted">
+                  Ancora niente. Il registro si popola da adesso: gli accessi, i cambi di
+                  brand e le modifiche fatte da qui.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* ── colonna destra: si agisce ── */}
+        <div>
+          <div className="panel" style={{ marginTop: 18 }}>
+            <div className="panel-head"><h3>Gestione</h3></div>
+            <AccountAzioni
+              account={{
+                brand: account.brand, name: account.name, plan: account.plan, status: account.status,
+                monthly_price: account.monthly_price, note: account.note, sospeso_motivo: account.sospeso_motivo,
+                prova_fino_al: account.prova_fino_al, attivato_il: account.attivato_il,
+                max_brand: account.max_brand, max_utenti: account.max_utenti, tetto_ai: account.tetto_ai,
+                fatturazione_email: account.fatturazione_email, piva: account.piva,
+                pagamento_metodo: account.pagamento_metodo, pagamento_rif: account.pagamento_rif,
+                pagamento_stato: account.pagamento_stato, ultimo_pagamento: account.ultimo_pagamento,
+                rinnovo_il: account.rinnovo_il,
+              }}
+              membri={membri.map((m) => ({ id: m.id, email: m.email, role: m.role }))}
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

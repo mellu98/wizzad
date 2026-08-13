@@ -1,137 +1,129 @@
 import Link from "next/link";
-import { getServerSupabase } from "@/lib/supabase";
+import AdminNav from "@/components/AdminNav";
+import { leggiPlancia, NOME_PROBLEMA } from "@/lib/superadmin";
 
 export const dynamic = "force-dynamic";
 
-// La plancia del superadmin: tutti i tenant in una schermata.
+export const metadata = { title: "Superadmin — Jarvis" };
+
+// La plancia: tutti i tenant in una schermata.
 //
-// Jarvis è multi-tenant per costruzione (ogni tabella ha `brand`): questa
-// pagina interroga SENZA filtro brand e aggrega per tenant — fatturato,
-// ordini, spesa AI, progetti Studio, ultima attività. È la vista di chi
-// gestisce gli abbonamenti: chi lavora, chi è fermo, chi costa.
-//
-// Oggi vive dietro la stessa Basic Auth del resto; quando arriverà l'accesso
-// per-utente (Supabase Auth + RLS, docs/multi-tenant-spec.md) resterà
-// visibile solo al ruolo superadmin.
+// Ogni riga è un account: piano, stato del pagamento, quanto sta consumando,
+// quanto lavora, e se ha qualcosa di rotto. I numeri vengono dalle stesse
+// view dei tenant — nessun calcolo parallelo da tenere allineato.
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const eur2 = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const quando = (v: string | null) =>
+  v ? new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "mai";
 
-type Account = { id: number; brand: string; name: string; plan: string; status: string; monthly_price: number; created_at: string };
+const STATO: Record<string, string> = { active: "attivo", suspended: "sospeso", trial: "in prova" };
+const PAGAMENTO: Record<string, string> = { attivo: "attivo", insoluto: "insoluto", disdetto: "disdetto", nessuno: "non impostato" };
 
 export default async function AdminPage() {
-  const supabase = getServerSupabase();
-  const trenta = new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const { accounts, problemi, registro, errore } = await leggiPlancia();
 
-  const [accRes, pnlRes, ordRes, aiRes, progRes, evRes] = await Promise.all([
-    supabase.from("accounts").select("*").order("id"),
-    supabase.from("v_daily_pnl").select("brand, revenue, ad_spend, net_profit").gte("date", trenta),
-    supabase.from("orders").select("brand, id, created_at").gte("created_at", trenta),
-    supabase.from("ai_spend").select("brand, reserved, actual, status").gte("created_at", new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString()),
-    supabase.from("studio_projects").select("brand, id"),
-    supabase.from("trackem_events").select("brand, occurred_at").order("occurred_at", { ascending: false }).limit(500),
-  ]);
-
-  const accounts = (accRes.data as Account[]) ?? [];
-
-  // Aggregazione per brand, in memoria: i volumi sono da cruscotto, non da ETL.
-  const agg = new Map<string, { revenue: number; ads: number; net: number; ordini: number; ai: number; progetti: number; ultimo: string | null }>();
-  const per = (b: string) => {
-    if (!agg.has(b)) agg.set(b, { revenue: 0, ads: 0, net: 0, ordini: 0, ai: 0, progetti: 0, ultimo: null });
-    return agg.get(b)!;
-  };
-  for (const r of ((pnlRes.data as { brand: string; revenue: number | null; ad_spend: number | null; net_profit: number | null }[]) ?? [])) {
-    const a = per(r.brand); a.revenue += Number(r.revenue ?? 0); a.ads += Number(r.ad_spend ?? 0); a.net += Number(r.net_profit ?? 0);
-  }
-  for (const r of ((ordRes.data as { brand: string }[]) ?? [])) per(r.brand).ordini += 1;
-  for (const r of ((aiRes.data as { brand: string; reserved: number; actual: number | null; status: string }[]) ?? [])) {
-    if (r.status === "settled") per(r.brand).ai += Number(r.actual ?? r.reserved ?? 0);
-  }
-  for (const r of ((progRes.data as { brand: string }[]) ?? [])) per(r.brand).progetti += 1;
-  for (const r of ((evRes.data as { brand: string; occurred_at: string }[]) ?? [])) {
-    const a = per(r.brand); if (!a.ultimo) a.ultimo = r.occurred_at;
-  }
-
-  const mrr = accounts.filter((a) => a.status === "active").reduce((t, a) => t + Number(a.monthly_price), 0);
-  const tot = [...agg.values()].reduce((t, a) => ({ revenue: t.revenue + a.revenue, ai: t.ai + a.ai, ordini: t.ordini + a.ordini }), { revenue: 0, ai: 0, ordini: 0 });
+  const attivi = accounts.filter((a) => a.status === "active");
+  const mrr = attivi.reduce((t, a) => t + Number(a.monthly_price ?? 0), 0);
+  const aiTot = accounts.reduce((t, a) => t + Number(a.ai_30g ?? 0), 0);
+  const insoluti = accounts.filter((a) => a.pagamento_stato === "insoluto");
+  const graviOra = problemi.filter((p) => p.gravita >= 3);
 
   return (
     <div className="adm">
       <div className="topbar">
         <div className="breadcrumb"><span>⌂</span><span className="cur">Superadmin</span></div>
-        <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
-          <Link className="day-link" href="/admin/mercato">Mercato e concorrenti →</Link>
-          <Link className="day-link" href="/panoramica">← Torna a Jarvis</Link>
-        </div>
       </div>
+      <AdminNav problemi={problemi.length} />
+
+      {errore && (
+        <div className="panel"><p className="sim-note">Errore leggendo la plancia: {errore}</p></div>
+      )}
 
       <div className="hm-hero">
-        <div className="hm-greet">Tutti i tenant, una schermata</div>
-        <h1 className="hm-titolo">Plancia superadmin</h1>
+        <div className="hm-greet">Tutta la piattaforma, una schermata</div>
+        <h1 className="hm-titolo">Plancia</h1>
         <p className="hm-sub">
-          Ogni riga è un account Jarvis: piano, stato, e cosa sta producendo negli ultimi 30 giorni.
-          I numeri vengono dalle stesse view dei tenant — nessun calcolo parallelo da tenere allineato.
+          {accounts.length} account · {attivi.length} attivi · {registro.length > 0
+            ? `ultima attività ${quando(registro[0].creato_il)}`
+            : "nessuna attività registrata"}.
+          {problemi.length > 0 && ` ${problemi.length} cose da guardare, ${graviOra.length} gravi.`}
         </p>
       </div>
 
       <section>
         <div className="kpis">
           <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
-            <div className="head"><span className="label">Account attivi</span></div>
-            <div className="value">{accounts.filter((a) => a.status === "active").length}</div>
-            <div className="detail">{accounts.length} totali · MRR {eur.format(mrr)}</div>
-          </div>
-          <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
-            <div className="head"><span className="label">Fatturato tenant · 30g</span></div>
-            <div className="value">{eur.format(tot.revenue)}</div>
-            <div className="detail">{tot.ordini} ordini in piattaforma</div>
+            <div className="head"><span className="label">Ricavo ricorrente</span></div>
+            <div className="value">{eur.format(mrr)}</div>
+            <div className="detail">{attivi.length} account attivi{insoluti.length ? ` · ${insoluti.length} insoluti` : ""}</div>
           </div>
           <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
-            <div className="head"><span className="label">Spesa AI · 30g</span></div>
-            <div className="value">{eur2.format(tot.ai)}</div>
-            <div className="detail">costo di piattaforma consolidato</div>
+            <div className="head"><span className="label">Costo AI · 30g</span></div>
+            <div className="value">{eur2.format(aiTot)}</div>
+            <div className="detail">
+              {mrr > 0 ? `${Math.round((aiTot / mrr) * 100)}% del ricorrente` : "nessun ricavo a copertura"}
+            </div>
+          </div>
+          <div className="kpi" style={{ ["--kpi-accent" as string]: graviOra.length ? "var(--bad)" : "var(--good)" }}>
+            <div className="head"><span className="label">Problemi aperti</span></div>
+            <div className="value">{problemi.length}</div>
+            <div className="detail">{graviOra.length} gravi · <Link className="day-link" href="/admin/problemi">guarda →</Link></div>
+          </div>
+          <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
+            <div className="head"><span className="label">Lavoro · 30g</span></div>
+            <div className="value">{accounts.reduce((t, a) => t + Number(a.job_30g ?? 0), 0)}</div>
+            <div className="detail">generazioni avviate su tutti i tenant</div>
           </div>
         </div>
       </section>
 
       <section style={{ marginTop: 18 }}>
         <div className="panel">
-          <div className="panel-head"><h3>Tenant</h3></div>
+          <div className="panel-head">
+            <h3>Tenant</h3>
+            <span className="tk-muted">clicca una riga per gestire l&apos;account</span>
+          </div>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Account</th><th>Piano</th><th>Stato</th>
-                  <th style={{ textAlign: "right" }}>Fatturato 30g</th>
-                  <th style={{ textAlign: "right" }}>Netto 30g</th>
-                  <th style={{ textAlign: "right" }}>Ordini</th>
-                  <th style={{ textAlign: "right" }}>Spesa AI</th>
-                  <th style={{ textAlign: "right" }}>Ads Studio</th>
+                  <th>Account</th><th>Piano</th><th>Stato</th><th>Pagamento</th>
+                  <th style={{ textAlign: "right" }}>Canone</th>
+                  <th style={{ textAlign: "right" }}>AI 30g</th>
+                  <th style={{ textAlign: "right" }}>Tetto</th>
+                  <th style={{ textAlign: "right" }}>Utenti</th>
+                  <th style={{ textAlign: "right" }}>Lavoro</th>
                   <th>Ultima attività</th>
                   <th></th>
                 </tr>
               </thead>
               <tbody>
                 {accounts.map((a) => {
-                  const x = agg.get(a.brand) ?? { revenue: 0, ads: 0, net: 0, ordini: 0, ai: 0, progetti: 0, ultimo: null };
+                  const margine = Number(a.monthly_price ?? 0) - Number(a.ai_30g ?? 0);
                   return (
                     <tr key={a.id}>
-                      <td><b>{a.name}</b> <span className="tk-muted">· {a.brand}</span></td>
-                      <td><span className="adm-plan">{a.plan}</span></td>
-                      <td className={a.status === "active" ? "tk-good" : "tk-bad"}>{a.status}</td>
-                      <td style={{ textAlign: "right" }}>{eur.format(x.revenue)}</td>
-                      <td style={{ textAlign: "right" }} className={x.net >= 0 ? "num-good" : "num-bad"}>{eur.format(x.net)}</td>
-                      <td style={{ textAlign: "right" }}>{x.ordini}</td>
-                      <td style={{ textAlign: "right" }}>{eur2.format(x.ai)}</td>
-                      <td style={{ textAlign: "right" }}>{x.progetti}</td>
-                      <td className="tk-muted">
-                        {x.ultimo ? new Date(x.ultimo).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
-                      </td>
                       <td>
-                        {/* Entra nel tenant: oggi un solo brand, quindi la home.
-                            Con più tenant qui si cambierà contesto di brand. */}
-                        <Link className="day-link" href="/panoramica">apri →</Link>
+                        <Link className="day-link" href={`/admin/account/${a.brand}`}><b>{a.name}</b></Link>
+                        <span className="tk-muted"> · {a.brand}</span>
+                        {a.errori_7g > 0 && <span className="adm-pill bad">{a.errori_7g} errori</span>}
                       </td>
+                      <td><span className="adm-plan">{a.plan}</span></td>
+                      <td className={a.status === "active" ? "tk-good" : "tk-bad"}>{STATO[a.status] ?? a.status}</td>
+                      <td className={a.pagamento_stato === "insoluto" ? "tk-bad" : "tk-muted"}>
+                        {PAGAMENTO[a.pagamento_stato] ?? a.pagamento_stato}
+                      </td>
+                      <td style={{ textAlign: "right" }}>{eur.format(Number(a.monthly_price ?? 0))}</td>
+                      <td style={{ textAlign: "right" }} className={margine < 0 ? "num-bad" : ""}>
+                        {eur2.format(Number(a.ai_30g ?? 0))}
+                      </td>
+                      <td style={{ textAlign: "right" }} className={Number(a.tetto_ai ?? 0) === 0 ? "tk-bad" : ""}>
+                        {a.tetto_ai === null ? "—" : eur.format(Number(a.tetto_ai))}
+                      </td>
+                      <td style={{ textAlign: "right" }}>{a.utenti}/{a.max_utenti}</td>
+                      <td style={{ textAlign: "right" }}>{a.job_30g} job · {a.progetti} prog.</td>
+                      <td className="tk-muted">{quando(a.ultima_azione)}</td>
+                      <td><Link className="day-link" href={`/admin/account/${a.brand}`}>gestisci →</Link></td>
                     </tr>
                   );
                 })}
@@ -139,17 +131,33 @@ export default async function AdminPage() {
             </table>
           </div>
           <p className="sim-note">
-            <Link className="day-link" href="/admin/mercato">Mercato e concorrenti</Link> —
-            chi c&apos;è, quanto costa, dove cade il nostro prezzo e cosa ne facciamo.
-          </p>
-          <p className="sim-note">
-            Il percorso verso l&apos;accesso per-utente e i sotto-account è scritto in{" "}
-            <code>docs/multi-tenant-spec.md</code>: Supabase Auth, RLS per brand, cambio di contesto
-            dal selettore in topbar, fatturazione per abbonamento. Queste tabelle (accounts,
-            account_members) sono il punto d&apos;appoggio già pronto.
+            «AI 30g» è la spesa generativa consolidata dell&apos;ultimo mese: confrontata col
+            canone dice se quel cliente ti sta costando più di quanto rende. «Tetto» a zero
+            significa che quel tenant non può generare niente.
           </p>
         </div>
       </section>
+
+      {problemi.length > 0 && (
+        <section style={{ marginTop: 18 }}>
+          <div className="panel">
+            <div className="panel-head">
+              <h3>Cosa guardare adesso</h3>
+              <Link className="day-link" href="/admin/problemi">tutti i problemi →</Link>
+            </div>
+            <div className="adm-problemi">
+              {problemi.slice(0, 6).map((p, i) => (
+                <div className={`adm-problema g${p.gravita}`} key={`${p.tipo}-${i}`}>
+                  <b>{NOME_PROBLEMA[p.tipo] ?? p.tipo}</b>
+                  <span className="adm-brand">{p.brand ?? "piattaforma"}</span>
+                  <p>{p.descrizione}</p>
+                  <em>{quando(p.quando)}</em>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

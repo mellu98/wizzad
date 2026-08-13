@@ -9418,3 +9418,81 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .avviso-aperto { padding-right: 380px; line-height: 1.45; }
 @media (max-width: 900px) { .avviso-aperto { padding-right: 18px; } }
 .avviso-aperto code { background: rgba(0,0,0,.22); padding: 1px 6px; border-radius: 5px; font-size: 12px; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   PLANCIA SUPERADMIN — tenant, problemi, registro
+   ═══════════════════════════════════════════════════════════════════ */
+
+.adm-nav { display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+  max-width: 1240px; margin: 0 auto 14px; padding: 0 22px; }
+.adm-nav a { padding: 8px 15px; border-radius: 999px; text-decoration: none; font-size: 13.5px;
+  font-weight: 600; color: var(--ink-secondary); border: 1px solid transparent; }
+.adm-nav a:hover { color: var(--ink); background: var(--surface); }
+.adm-nav a.on { color: var(--ink); background: var(--surface); border-color: var(--border-strong); }
+.adm-nav-badge { margin-left: 7px; font-size: 11px; font-weight: 800; padding: 1px 7px;
+  border-radius: 999px; background: var(--bad); color: #fff; }
+.adm-nav-esci { margin-left: auto; font-size: 12.5px !important; color: var(--ink-muted) !important; }
+
+/* due colonne: si guarda a sinistra, si agisce a destra */
+.adm-due { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px;
+  max-width: 1240px; margin: 0 auto; padding: 0 22px; align-items: start; }
+@media (max-width: 1080px) { .adm-due { grid-template-columns: 1fr; } }
+
+.adm-pill { display: inline-block; margin-left: 8px; font-size: 10.5px; font-weight: 700;
+  letter-spacing: .04em; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-hover); color: var(--ink-muted); }
+.adm-pill.bad { background: var(--bad-soft); color: var(--bad); }
+.adm-pill.good { background: var(--good-soft); color: var(--good); }
+
+/* problemi */
+.adm-problemi { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.adm-problema { background: var(--bg); border: 1px solid var(--border-strong); border-left-width: 3px;
+  border-radius: 12px; padding: 14px 16px; }
+.adm-problema.g3 { border-left-color: var(--bad); }
+.adm-problema.g2 { border-left-color: var(--series-3); }
+.adm-problema.g1 { border-left-color: var(--ink-muted); }
+.adm-problema b { display: block; font-size: 14px; color: var(--ink); }
+.adm-problema .adm-brand { font-size: 11px; color: var(--accent); font-weight: 700; }
+.adm-problema p { margin: 6px 0 8px; font-size: 12.5px; line-height: 1.5; color: var(--ink-secondary); }
+.adm-problema em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+
+/* registro */
+.adm-registro { display: flex; flex-direction: column; }
+.adm-riga-reg { display: flex; gap: 12px; align-items: baseline; padding: 9px 0;
+  border-top: 1px solid var(--border); font-size: 13px; }
+.adm-riga-reg:first-child { border-top: 0; }
+.adm-riga-reg.negato { color: var(--bad); }
+.adm-reg-quando { color: var(--ink-muted); font-size: 11.5px; min-width: 118px; font-variant-numeric: tabular-nums; }
+.adm-reg-chi { font-weight: 600; color: var(--ink); }
+.adm-reg-cosa { color: var(--ink-secondary); flex: 1; }
+.adm-reg-cosa em { font-style: normal; color: var(--ink-muted); }
+
+/* azioni sull'account */
+.adm-azioni { display: flex; flex-direction: column; gap: 14px; }
+.adm-blocco { background: var(--bg); border: 1px solid var(--border-strong); border-radius: 14px; padding: 16px 18px; }
+.adm-blocco-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.adm-blocco-h b { font-size: 14.5px; color: var(--ink); }
+.adm-blocco-h > .tk-muted { margin-left: auto; font-size: 12px; }
+.adm-blocco form { display: flex; flex-direction: column; gap: 10px; }
+.adm-blocco label { display: flex; flex-direction: column; gap: 5px; }
+.adm-blocco label span { font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); }
+.adm-blocco input, .adm-blocco select, .adm-blocco textarea {
+  padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--ink); font-family: inherit; font-size: 13.5px; }
+.adm-blocco input:focus, .adm-blocco select:focus, .adm-blocco textarea:focus { outline: none; border-color: var(--accent); }
+.adm-blocco .lp2-cta { border: none; cursor: pointer; font-family: inherit; align-self: flex-start;
+  padding: 10px 20px; font-size: 14px; }
+.adm-blocco .lp2-cta:disabled { opacity: .6; cursor: default; }
+.adm-blocco p.tk-muted { margin: 0; font-size: 12px; line-height: 1.55; }
+.adm-btn-bad { align-self: flex-start; padding: 10px 20px; border-radius: 999px; border: none;
+  background: var(--bad); color: #fff; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.adm-btn-bad:disabled { opacity: .6; cursor: default; }
+.adm-ok { padding: 10px 13px; border-radius: 11px; background: var(--good-soft);
+  border: 1px solid var(--good); font-size: 13px; line-height: 1.5; }
+.adm-membri { display: flex; flex-direction: column; gap: 7px; margin-bottom: 14px; }
+.adm-membro { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border); font-size: 13px; }
+.adm-membro-mail { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.adm-membro button { border: 1px solid var(--border-strong); background: none; color: var(--ink-muted);
+  font-family: inherit; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+.adm-membro button:hover { border-color: var(--bad); color: var(--bad); }

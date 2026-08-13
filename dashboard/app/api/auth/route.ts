@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { COOKIE_SESSIONE, DURATA_GIORNI, firma, segretoSessione } from "@/lib/sessione";
+import { utenteCorrente } from "@/lib/auth";
+import { registra, ipDi } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +54,8 @@ export async function POST(req: Request) {
     const msg = String((dettaglio as { error_description?: string; msg?: string }).error_description
       ?? (dettaglio as { msg?: string }).msg ?? "Credenziali non valide");
     // Nessun dettaglio su quale metà è sbagliata: è la regola.
+    await registra({ attore: email, azione: "accesso_negato", esito: "negato",
+                     dettaglio: { motivo: "credenziali" }, ip: ipDi(req) });
     return NextResponse.json({ ok: false, error: msg.includes("Invalid") ? "Email o password non validi" : msg }, { status: 401 });
   }
 
@@ -67,6 +71,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
   if (!membri || !membri.length) {
+    await registra({ attore: email, azione: "accesso_negato", esito: "negato",
+                     dettaglio: { motivo: "nessun posto" }, ip: ipDi(req) });
     return NextResponse.json({
       ok: false,
       error: "Questo utente non è associato a nessun account. Va aggiunto in account_members.",
@@ -102,6 +108,10 @@ export async function POST(req: Request) {
     segreto,
   );
 
+  await registra({ brand: account?.brand ?? null, attore: email.trim().toLowerCase(), ruolo,
+                   azione: "accesso", oggetto: account?.brand ?? null,
+                   dettaglio: { brands }, ip: ipDi(req) });
+
   // Il superadmin entra dalla plancia: è la sua schermata, non un di più.
   const destinazione = ruolo === "superadmin" ? "/admin" : "/panoramica";
   const risposta = NextResponse.json({ ok: true, ruolo, brand: account?.brand ?? null, destinazione });
@@ -121,7 +131,9 @@ export async function POST(req: Request) {
 }
 
 /** Uscire: si butta il biglietto. Nessuno stato da invalidare altrove. */
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  const io = await utenteCorrente();
+  if (io) await registra({ brand: io.brand, attore: io.email, ruolo: io.ruolo, azione: "uscita", ip: ipDi(req) });
   const risposta = NextResponse.json({ ok: true });
   risposta.cookies.set(COOKIE_SESSIONE, "", { path: "/", maxAge: 0 });
   return risposta;

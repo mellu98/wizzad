@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo, brandConsentiti, BRAND_COOKIE, BRAND_DEFAULT } from "@/lib/brand";
+import { utenteCorrente } from "@/lib/auth";
+import { registra, ipDi } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +49,11 @@ export async function POST(req: Request) {
   // Il confine prima dell'esistenza: se non è tuo, non deve nemmeno sapere
   // se esiste.
   const consentiti = await brandConsentiti();
+  const io = await utenteCorrente();
   if (consentiti !== null && !consentiti.includes(brand)) {
+    // Un tentativo di uscire dal proprio recinto vale la pena di saperlo.
+    await registra({ brand, attore: io?.email, ruolo: io?.ruolo, azione: "brand_negato",
+                     oggetto: brand, esito: "negato", ip: ipDi(req) });
     return NextResponse.json({ ok: false, error: "Questo brand non è nel tuo account" }, { status: 403 });
   }
 
@@ -55,6 +61,8 @@ export async function POST(req: Request) {
   const { data } = await supabase.from("accounts").select("brand, name, plan").eq("brand", brand).eq("status", "active").maybeSingle();
   const acc = data as Account | null;
   if (!acc) return NextResponse.json({ ok: false, error: "Account inesistente o non attivo" }, { status: 404 });
+
+  await registra({ brand, attore: io?.email, ruolo: io?.ruolo, azione: "brand_cambiato", oggetto: brand, ip: ipDi(req) });
 
   const res = NextResponse.json({ ok: true, attivo: brand, piano: acc.plan });
   res.cookies.set(BRAND_COOKIE, brand, {

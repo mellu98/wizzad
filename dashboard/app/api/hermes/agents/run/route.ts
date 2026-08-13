@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { runAgentOnTask } from "@/lib/agent-run";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -19,6 +20,7 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.task_id) return NextResponse.json({ ok: false, error: "task_id mancante" }, { status: 400 });
 
+  const BRAND = await brandAttivo();
   const db = getServerSupabase();
   const { data: task } = await db.from("hermes_tasks")
     .select("id, title, agent, assigned_agent_id, area")
@@ -28,6 +30,7 @@ export async function POST(req: Request) {
   const area = taskRow?.area ?? "system";
 
   const { data: run } = await db.from("agent_runs").insert({
+    brand: BRAND,
     agent, area, task_id: body.task_id, status: "running",
     meta: { source: "/api/hermes/agents/run", task_title: taskRow?.title ?? null },
   }).select("id").single();

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { soloSuperadmin } from "@/lib/auth";
+import { registra, ipDi } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,10 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const azione = String(body.azione ?? "");
   const supabase = getServerSupabase();
+  const io = guardia.sessione;
+  const traccia = (oggetto: string | null) =>
+    registra({ attore: io?.email ?? "superadmin", ruolo: io?.ruolo ?? "superadmin",
+               azione: "mercato_scritto", oggetto, dettaglio: { operazione: azione }, ip: ipDi(req) });
 
   try {
     if (azione === "competitor_salva") {
@@ -45,6 +50,7 @@ export async function POST(req: Request) {
       if (error) throw error;
       // Rilettura: una scrittura non verificata non è una scrittura.
       const { data: riletto } = await supabase.from("competitors").select("*").eq("id", data.id).single();
+      await traccia(String(body.slug ?? body.titolo ?? body.competitor_id ?? ""));
       return NextResponse.json({ ok: true, verified: !!riletto, competitor: riletto });
     }
 
@@ -76,6 +82,7 @@ export async function POST(req: Request) {
 
       const { data: riletto } = await supabase.from("competitor_snapshots")
         .select("*").eq("competitor_id", riga.competitor_id).eq("rilevato_il", riga.rilevato_il).single();
+      await traccia(String(body.slug ?? body.titolo ?? body.competitor_id ?? ""));
       return NextResponse.json({ ok: true, verified: !!riletto, rilevazione: riletto });
     }
 
@@ -93,6 +100,7 @@ export async function POST(req: Request) {
       }
       const { data, error } = await supabase.from("mercato_lezioni").upsert(riga).select("*").single();
       if (error) throw error;
+      await traccia(String(body.slug ?? body.titolo ?? body.competitor_id ?? ""));
       return NextResponse.json({ ok: true, verified: !!data, lezione: data });
     }
 
@@ -101,6 +109,7 @@ export async function POST(req: Request) {
         .update({ stato: String(body.stato), updated_at: new Date().toISOString() })
         .eq("id", Number(body.id)).select("id, stato").single();
       if (error) throw error;
+      await traccia(String(body.slug ?? body.titolo ?? body.competitor_id ?? ""));
       return NextResponse.json({ ok: true, verified: !!data, lezione: data });
     }
 

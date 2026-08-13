@@ -121,6 +121,7 @@ export async function POST(req: Request) {
 
   // 2) esegui e registra il flow live nel Playground
   const operationalRes = await supabase.from("agent_runs").insert({
+    brand: BRAND,
     agent: agentId,
     area: agentArea,
     task_id: task.id,
