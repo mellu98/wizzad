@@ -4,6 +4,7 @@
 // del mese, campanella notifiche (cosa richiede la tua approvazione) e account.
 
 import Link from "next/link";
+import { useT } from "@/components/LinguaProvider";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { sulSito } from "@/lib/sito/rotte";
@@ -31,6 +32,9 @@ type Toast = {
 
 export default function Topbar({ title }: { title?: string }) {
   const pathname = usePathname();
+  // `tr`, non `t`: in questo file `t` è gia' il singolo toast, e sovrascriverlo
+  // sarebbe un bug silenzioso dentro il map.
+  const tr = useT();
   const [n, setN] = useState<Notif>(EMPTY);
   const [openPanel, setOpenPanel] = useState<null | "notif" | "brand" | "account">(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -196,7 +200,7 @@ export default function Topbar({ title }: { title?: string }) {
       <div className="tst-wrap">
         {toasts.map((t) => (
           <div className={`tst ${t.kind}`} key={t.key}>
-            <button className="tst-x" onClick={() => drop(t.key)} aria-label="Chiudi">×</button>
+            <button className="tst-x" onClick={() => drop(t.key)} aria-label={tr("Chiudi")}>×</button>
             <span className={`tst-ic ${t.kind}`}>{t.kind === "error" ? "✕" : t.kind === "approve" ? "◔" : "✓"}</span>
             <div className="tst-copy">
               <strong>{t.title}</strong>
@@ -205,12 +209,12 @@ export default function Topbar({ title }: { title?: string }) {
                 {t.proposalId && (
                   <button className="tst-btn primary" disabled={busyId === t.proposalId}
                     onClick={() => decide(t.proposalId as number, "approve", t.key)}>
-                    {busyId === t.proposalId ? "Applico…" : "Accetta"}
+                    {busyId === t.proposalId ? tr("Applico…") : tr("Accetta")}
                   </button>
                 )}
                 {t.href && (
                   <Link className="tst-btn" href={t.href} onClick={() => drop(t.key)}>
-                    {t.proposalId ? "Guarda" : "Apri"}
+                    {t.proposalId ? tr("Guarda") : tr("Apri")}
                   </Link>
                 )}
                 {!t.href && !t.proposalId && (
@@ -261,19 +265,19 @@ export default function Topbar({ title }: { title?: string }) {
         {/* Notifiche */}
         <div className="tb-wrap">
           <button className={`tb-pill tb-bell ${n.actionCount > 0 ? "alert" : ""}`} onClick={() => toggle("notif")}
-            aria-label="Notifiche">
+            aria-label={tr("Notifiche")}>
             <span>◔</span>
             {n.totalCount > 0 && <span className={`tb-dot ${n.actionCount > 0 ? "act" : ""}`}>{n.totalCount}</span>}
           </button>
           {openPanel === "notif" && (
             <div className="tb-pop wide">
-              <div className="tb-pop-head">/ NOTIFICHE</div>
+              <div className="tb-pop-head">{tr("/ NOTIFICHE")}</div>
 
-              {n.totalCount === 0 && <div className="tb-empty">Tutto in ordine. Niente in attesa di te.</div>}
+              {n.totalCount === 0 && <div className="tb-empty">{tr("Tutto in ordine. Niente in attesa di te.")}</div>}
 
               {n.proposals.length > 0 && (
                 <>
-                  <div className="tb-sec">Da approvare · Bibbia</div>
+                  <div className="tb-sec">{tr("Da approvare · Bibbia")}</div>
                   {n.proposals.slice(0, 6).map((p) => (
                     <div className="tb-work" key={p.id}>
                       <button className="tb-work-head" onClick={() => setExpanded(expanded === p.id ? null : p.id)}>
@@ -286,15 +290,15 @@ export default function Topbar({ title }: { title?: string }) {
                       {expanded === p.id && (
                         <div className="tb-work-body">
                           <Link className="tb-work-open" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
-                            Apri per leggere tutto il contenuto →
+                            {tr("Apri per leggere tutto il contenuto →")}
                           </Link>
                         </div>
                       )}
                       <div className="tb-work-act">
                         <button className="tb-ok" disabled={busyId === p.id} onClick={() => decide(p.id, "approve")}>
-                          {busyId === p.id ? "…" : "✓ Accetta"}
+                          {busyId === p.id ? "…" : `✓ ${tr("Accetta")}`}
                         </button>
-                        <button className="tb-no" disabled={busyId === p.id} onClick={() => decide(p.id, "reject")}>Scarta</button>
+                        <button className="tb-no" disabled={busyId === p.id} onClick={() => decide(p.id, "reject")}>{tr("Scarta")}</button>
                       </div>
                     </div>
                   ))}
@@ -303,7 +307,7 @@ export default function Topbar({ title }: { title?: string }) {
 
               {n.review.length > 0 && (
                 <>
-                  <div className="tb-sec">Da rivedere · Task</div>
+                  <div className="tb-sec">{tr("Da rivedere · Task")}</div>
                   {n.review.slice(0, 5).map((t) => (
                     <Link className="tb-item act" key={t.id} href="/hermes/tasks" onClick={() => setOpenPanel(null)}>
                       <span className="tb-item-t">{t.title}</span>
@@ -315,7 +319,7 @@ export default function Topbar({ title }: { title?: string }) {
 
               {n.blocked.length > 0 && (
                 <>
-                  <div className="tb-sec">Bloccati</div>
+                  <div className="tb-sec">{tr("Bloccati")}</div>
                   {n.blocked.slice(0, 4).map((t) => (
                     <Link className="tb-item" key={t.id} href="/hermes/tasks" onClick={() => setOpenPanel(null)}>
                       <span className="tb-item-t">{t.title}</span>
@@ -327,7 +331,7 @@ export default function Topbar({ title }: { title?: string }) {
 
               {n.errors.length > 0 && (
                 <>
-                  <div className="tb-sec">Errori recenti</div>
+                  <div className="tb-sec">{tr("Errori recenti")}</div>
                   {n.errors.slice(0, 3).map((e) => (
                     <Link className="tb-item" key={e.id} href="/hermes/runs" onClick={() => setOpenPanel(null)}>
                       <span className="tb-item-t">{e.agent}</span>
@@ -339,7 +343,7 @@ export default function Topbar({ title }: { title?: string }) {
 
               {n.actionCount > 0 && (
                 <Link className="tb-pop-cta" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
-                  Apri il centro approvazioni →
+                  {tr("Apri il centro approvazioni →")}
                 </Link>
               )}
             </div>
@@ -348,7 +352,7 @@ export default function Topbar({ title }: { title?: string }) {
 
         {/* Account */}
         <div className="tb-wrap">
-          <button className="tb-avatar" onClick={() => toggle("account")} aria-label="Account">
+          <button className="tb-avatar" onClick={() => toggle("account")} aria-label={tr("Account")}>
             {(io?.email ?? "?").charAt(0).toUpperCase()}
           </button>
           {openPanel === "account" && (
@@ -357,47 +361,47 @@ export default function Topbar({ title }: { title?: string }) {
               <div className="tb-acc-id">
                 <span className="tb-avatar lg">{(io?.email ?? "?").charAt(0).toUpperCase()}</span>
                 <span className="tb-acc-id-copy">
-                  <strong>{io ? io.email.split("@")[0] : "ospite"}</strong>
-                  <span>{io ? `${io.ruolo} · ${brand.name}` : "sessione assente"}</span>
+                  <strong>{io ? io.email.split("@")[0] : tr("ospite")}</strong>
+                  <span>{io ? `${io.ruolo} · ${brand.name}` : tr("sessione assente")}</span>
                 </span>
               </div>
 
               {/* switch brand/workspace, in riquadro come il riferimento */}
               <div className="tb-acc-ws">
-                <div className="tb-acc-ws-h">Cambia brand</div>
+                <div className="tb-acc-ws-h">{tr("Cambia brand")}</div>
                 {accounts.map((b) => (
                   <button type="button" className="tb-acc-ws-row tb-pop-btn" key={b.brand}
                     disabled={switching} onClick={() => cambiaBrand(b.brand)}>
                     <span className="tb-acc-ws-ic">{b.name.charAt(0)}</span>
                     <span className="tb-acc-ws-name">{b.name}</span>
-                    {b.brand === attivo && <span className="tb-acc-ws-tag">Attivo</span>}
+                    {b.brand === attivo && <span className="tb-acc-ws-tag">{tr("Attivo")}</span>}
                   </button>
                 ))}
                 <div className="tb-acc-ws-row muted">
                   <span className="tb-acc-ws-plus">+</span>
-                  <span className="tb-acc-ws-name">Nuovo brand</span>
-                  <span className="tb-acc-ws-soon">presto</span>
+                  <span className="tb-acc-ws-name">{tr("Nuovo brand")}</span>
+                  <span className="tb-acc-ws-soon">{tr("presto")}</span>
                 </div>
               </div>
 
               {/* voci */}
               <div className="tb-acc-menu">
                 <Link className="tb-acc-row" href="/integrazioni" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">⚙</span> Integrazioni e chiavi
+                  <span className="tb-acc-ic">⚙</span> {tr("Integrazioni e chiavi")}
                 </Link>
                 <Link className="tb-acc-row" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">✓</span> Approvazioni
+                  <span className="tb-acc-ic">✓</span> {tr("Approvazioni")}
                   {n.actionCount > 0 && <span className="tb-acc-badge">{n.actionCount}</span>}
                 </Link>
                 <Link className="tb-acc-row" href="/hermes/agenti" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">✧</span> Agenti
+                  <span className="tb-acc-ic">✧</span> {tr("Agenti")}
                 </Link>
                 <Link className="tb-acc-row" href="/hermes/runs" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">▦</span> Consumi ed esecuzioni
+                  <span className="tb-acc-ic">▦</span> {tr("Consumi ed esecuzioni")}
                 </Link>
                 {io?.ruolo === "superadmin" && (
                   <Link className="tb-acc-row" href="/admin" onClick={() => setOpenPanel(null)}>
-                    <span className="tb-acc-ic">◇</span> Plancia superadmin
+                    <span className="tb-acc-ic">◇</span> {tr("Plancia superadmin")}
                   </Link>
                 )}
                 {io ? (
@@ -405,11 +409,11 @@ export default function Topbar({ title }: { title?: string }) {
                     await fetch("/api/auth", { method: "DELETE" });
                     window.location.href = "/";
                   }}>
-                    <span className="tb-acc-ic">⏻</span> Esci
+                    <span className="tb-acc-ic">⏻</span> {tr("Esci")}
                   </button>
                 ) : (
                   <Link className="tb-acc-row" href="/accedi" onClick={() => setOpenPanel(null)}>
-                    <span className="tb-acc-ic">⏻</span> Accedi
+                    <span className="tb-acc-ic">⏻</span> {tr("Accedi")}
                   </Link>
                 )}
               </div>

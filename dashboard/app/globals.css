@@ -9730,3 +9730,10 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
   .stb-conto { gap: 14px; }
   .stb-conto-msg { min-width: 100%; }
 }
+
+/* Due lingue, due schede: l'interfaccia e i contenuti non sono la stessa
+   scelta, e un interruttore solo obbligherebbe a sbagliarne una. */
+.lng-tab { display: flex; gap: 6px; margin-bottom: 4px; }
+.lng-tab button { padding: 8px 15px; border-radius: 999px; font-size: 12.5px; font-family: inherit;
+  cursor: pointer; background: transparent; border: 1px solid var(--border-strong); color: var(--ink-muted); }
+.lng-tab button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }

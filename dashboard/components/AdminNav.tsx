@@ -5,6 +5,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useT } from "@/components/LinguaProvider";
 
 const VOCI = [
   { href: "/admin", label: "Tenant", esatta: true },
@@ -16,18 +17,19 @@ const VOCI = [
 
 export default function AdminNav({ problemi }: { problemi?: number }) {
   const pathname = usePathname();
+  const t = useT();
   const attiva = (h: string, esatta?: boolean) =>
     esatta ? pathname === h : pathname === h || pathname.startsWith(h + "/");
 
   return (
-    <nav className="adm-nav" aria-label="Navigazione superadmin">
+    <nav className="adm-nav" aria-label={t("Navigazione superadmin")}>
       {VOCI.map((v) => (
         <Link key={v.href} href={v.href} className={attiva(v.href, v.esatta) ? "on" : ""}>
-          {v.label}
+          {t(v.label)}
           {v.href === "/admin/problemi" && !!problemi && <span className="adm-nav-badge">{problemi}</span>}
         </Link>
       ))}
-      <Link className="adm-nav-esci" href="/panoramica">← Jarvis</Link>
+      <Link className="adm-nav-esci" href="/panoramica">{t("← Jarvis")}</Link>
     </nav>
   );
 }

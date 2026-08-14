@@ -9,6 +9,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useT } from "@/components/LinguaProvider";
 
 const VOCI = [
   { label: "Le tue ads", href: "/studio", esatta: true },
@@ -21,6 +22,7 @@ const VOCI = [
 
 export default function StudioNav() {
   const pathname = usePathname();
+  const t = useT();
 
   const attiva = (href: string, esatta?: boolean) =>
     esatta ? pathname === href : pathname === href || pathname.startsWith(href + "/");
@@ -35,20 +37,20 @@ export default function StudioNav() {
         <span className="sn-logo">▶</span>
         <span className="sn-brand-copy">
           <b>Studio</b>
-          <em>fabbrica creativa</em>
+          <em>{t("fabbrica creativa")}</em>
         </span>
       </Link>
 
-      <nav className="sn-nav" aria-label="Navigazione Studio">
+      <nav className="sn-nav" aria-label={t("Navigazione Studio")}>
         {VOCI.map((v) => (
           <Link key={v.href} href={v.href}
             className={`sn-voce ${!dentroProgetto && attiva(v.href, v.esatta) ? "on" : ""}`}>
-            {v.label}
+            {t(v.label)}
           </Link>
         ))}
       </nav>
 
-      <Link className="sn-esci" href="/panoramica">← Torna a Jarvis</Link>
+      <Link className="sn-esci" href="/panoramica">{t("← Torna a Jarvis")}</Link>
     </header>
   );
 }

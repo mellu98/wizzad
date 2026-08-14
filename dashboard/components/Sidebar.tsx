@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useT } from "@/components/LinguaProvider";
 
 type Child = { label: string; href: string };
 type NavItem = {
@@ -175,6 +176,7 @@ function navPerPiano(piano: string): typeof NAV {
 
 export default function Sidebar({ active }: { active?: string }) {
   const pathname = usePathname();
+  const t = useT();
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [piano, setPiano] = useState("pro");
@@ -217,15 +219,15 @@ export default function Sidebar({ active }: { active?: string }) {
           <span className="tag">e-commerce OS</span>
         </span>
         <button className="sidebar-toggle" type="button" onClick={toggleSidebar}
-          aria-label={collapsed ? "Apri navigazione" : "Chiudi navigazione"} aria-expanded={!collapsed}>
+          aria-label={collapsed ? t("Apri navigazione") : t("Chiudi navigazione")} aria-expanded={!collapsed}>
           {collapsed ? "›" : "‹"}
         </button>
       </div>
 
-      <nav className="os-nav" aria-label="Navigazione principale">
+      <nav className="os-nav" aria-label={t("Navigazione principale")}>
         {nav.map((section, i) => (
           <div className="os-nav-section" key={section.group || `top-${i}`}>
-            {section.group && <div className="nav-group">{section.group}</div>}
+            {section.group && <div className="nav-group">{t(section.group)}</div>}
 
             {section.items.map((item) => {
               const parentActive = isActive(item.href) || active === item.label;
@@ -238,10 +240,10 @@ export default function Sidebar({ active }: { active?: string }) {
               if (!item.children) {
                 return (
                   <Link key={item.label} className={`nav-item ${parentActive ? "active" : ""}`}
-                    href={item.href} title={collapsed ? item.label : undefined}>
+                    href={item.href} title={collapsed ? t(item.label) : undefined}>
                     <span className="ic">{item.ic}</span>
-                    <span className="nav-label">{item.label}</span>
-                    {item.badge && <span className="nav-badge">{item.badge}</span>}
+                    <span className="nav-label">{t(item.label)}</span>
+                    {item.badge && <span className="nav-badge">{t(item.badge)}</span>}
                   </Link>
                 );
               }
@@ -250,13 +252,13 @@ export default function Sidebar({ active }: { active?: string }) {
                 <div key={item.label}>
                   <div className="nav-row">
                     <Link className={`nav-item grow ${parentActive ? "active" : ""}`} href={item.href}
-                      title={collapsed ? item.label : undefined}>
+                      title={collapsed ? t(item.label) : undefined}>
                       <span className="ic">{item.ic}</span>
-                      <span className="nav-label">{item.label}</span>
-                      {item.badge && <span className="nav-badge">{item.badge}</span>}
+                      <span className="nav-label">{t(item.label)}</span>
+                      {item.badge && <span className="nav-badge">{t(item.badge)}</span>}
                     </Link>
                     <button className={`nav-burger ${expanded ? "open" : ""}`} type="button"
-                      aria-label={`${expanded ? "Chiudi" : "Apri"} ${item.label}`} aria-expanded={expanded}
+                      aria-label={`${expanded ? t("Chiudi") : t("Apri")} ${t(item.label)}`} aria-expanded={expanded}
                       onClick={() => setOpen({ [item.label]: !expanded })}>
                       ⌄
                     </button>
@@ -266,7 +268,7 @@ export default function Sidebar({ active }: { active?: string }) {
                       {item.children.map((child) => (
                         <Link key={child.href} className={`nav-item sub ${isActive(child.href) ? "active" : ""}`}
                           href={child.href}>
-                          <span className="nav-label">{child.label}</span>
+                          <span className="nav-label">{t(child.label)}</span>
                         </Link>
                       ))}
                     </div>

@@ -7,6 +7,7 @@ import { CONNECTORS, getSettings, toSafe, toShopifySafe } from "@/lib/integratio
 import { utenteCorrente } from "@/lib/auth";
 import { brandAttivo } from "@/lib/brand";
 import { LINGUA_DEFAULT } from "@/lib/lingue";
+import { linguaUI } from "@/lib/i18n/attiva";
 import LinguaBrand from "@/components/LinguaBrand";
 
 const OAUTH_MSG: Record<string, string> = {
@@ -140,12 +141,16 @@ export default async function Integrazioni({
   const conto = await (async () => {
     try {
       const { data } = await getServerSupabase()
-        .from("accounts").select("name, lingua").eq("brand", BRAND).maybeSingle();
-      return (data as { name: string; lingua: string | null } | null);
+        .from("accounts").select("name, lingua, lingua_ui").eq("brand", BRAND).maybeSingle();
+      return (data as { name: string; lingua: string | null; lingua_ui: string | null } | null);
     } catch { return null; }
   })();
   const nomeBrand = conto?.name ?? BRAND;
-  const linguaBrand = conto?.lingua ?? LINGUA_DEFAULT;
+  const linguaContenuti = conto?.lingua ?? LINGUA_DEFAULT;
+  // Quella davvero in uso, non quella dell'account: se hai scelto una lingua
+  // su questo browser, il pannello deve segnare quella — altrimenti dice una
+  // cosa e ne mostra un'altra.
+  const linguaInterfaccia = await linguaUI();
   const sp = await searchParams;
   const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
   let unmatched: Unmatched[] = [];
@@ -239,14 +244,14 @@ export default async function Integrazioni({
           </p>
         </div>
 
-        {/* La lingua prima dei connettori: decide come esce tutto quello che
-            i connettori poi portano in giro. */}
+        {/* La lingua prima dei connettori: decide sia come leggi tu, sia come
+            esce tutto quello che i connettori poi portano in giro. */}
         <div className="panel" style={{ marginBottom: 20 }}>
           <div className="panel-head">
-            <h3>Lingua dei contenuti</h3>
-            <span className="tk-muted">speech, copy, sottotitoli, statiche, voce</span>
+            <h3>Lingua</h3>
+            <span className="tk-muted">il pannello che usi tu, e quello che legge il pubblico</span>
           </div>
-          <LinguaBrand attuale={linguaBrand} nomeBrand={nomeBrand} />
+          <LinguaBrand interfaccia={linguaInterfaccia} contenuti={linguaContenuti} nomeBrand={nomeBrand} />
         </div>
 
         {error ? (

@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
 import { LINGUE } from "@/lib/lingue";
+import { COOKIE_LINGUA } from "@/lib/i18n/attiva";
 import { registra, ipDi } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,8 @@ export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
-  if (String(body.azione ?? "") !== "lingua") {
+  const azione = String(body.azione ?? "");
+  if (azione !== "lingua" && azione !== "lingua_ui") {
     return NextResponse.json({ ok: false, error: "azione non valida" }, { status: 400 });
   }
 
@@ -30,6 +32,27 @@ export async function POST(req: Request) {
   }
 
   const supabase = getServerSupabase();
+
+  // ── La lingua dell'INTERFACCIA ────────────────────────────────────────────
+  //
+  // Il cookie viene prima dell'account di proposito: la lingua del pannello è
+  // di chi lo guarda. L'account tiene il predefinito, per chi entra la prima
+  // volta o da un dispositivo nuovo.
+  if (azione === "lingua_ui") {
+    await supabase.from("accounts").update({ lingua_ui: id }).eq("brand", BRAND);
+    const risposta = NextResponse.json({ ok: true, verified: true, lingua: id });
+    risposta.cookies.set(COOKIE_LINGUA, id, {
+      path: "/", httpOnly: false, sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+      secure: process.env.NODE_ENV === "production",
+    });
+    await registra({
+      brand: BRAND, attore: io?.email ?? null, ruolo: io?.ruolo ?? null,
+      azione: "impostazione_cambiata", oggetto: "lingua_interfaccia",
+      dettaglio: { lingua: id }, ip: ipDi(req),
+    });
+    return risposta;
+  }
 
   // Prima di cambiare: i progetti già aperti si prendono la lingua vecchia.
   //
