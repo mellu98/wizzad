@@ -13,6 +13,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CAPACITA } from "@/lib/sito/capacita";
+import SelettoreLingua from "@/components/SelettoreLingua";
 
 const VOCI = [
   { href: "/come-funziona", label: "Come funziona" },
@@ -76,6 +77,7 @@ export default function SitoNav() {
           ))}
         </div>
 
+        <SelettoreLingua />
         <Link className="lp2-cta-nav" href="/accedi">Entra →</Link>
 
         <button type="button" className="sn2-burger" aria-label="Apri il menu" aria-expanded={mobile}
@@ -92,6 +94,7 @@ export default function SitoNav() {
           ))}
           <span className="sn2-mob-tit">Il resto</span>
           {VOCI.map((v) => <Link key={v.href} href={v.href}>{v.label}</Link>)}
+          <SelettoreLingua compatto />
           <Link href="/trasparenza">Trasparenza</Link>
           <Link href="/contatti">Contatti</Link>
         </div>

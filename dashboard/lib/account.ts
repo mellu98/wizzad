@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { canone, prezzoDelPeriodo } from "@/lib/ruota";
+import { statoAbbonamento, fineDelPeriodo, type Quadro } from "@/lib/abbonamento";
 
 // L'account visto da chi lo possiede, non dal superadmin.
 //
@@ -30,6 +31,12 @@ export type Conto = {
   prossimo: number; scontoAttivo: number | null; couponInCoda: number;
   lingua: string; lingua_ui: string;
   crediti_modo: string;
+  /** lo stato calcolato, con cosa si puo' fare da li' */
+  quadro: Quadro;
+  /** fin dove arriverebbe l'accesso disdicendo adesso */
+  fineSeDisdici: { data: string; certa: boolean };
+  pianoProssimo: string | null;
+  disdettaIl: string | null;
   errore?: string;
 };
 
@@ -47,6 +54,11 @@ export async function leggiConto(brand: string): Promise<Conto> {
     prova_fino_al: null, giorniProva: null, pagamento_stato: "nessuno", rinnovo_il: null,
     canone: { base: 0, extra: 0, oltre: 0, totale: 0 }, prossimo: 0,
     scontoAttivo: null, couponInCoda: 0, lingua: "it", lingua_ui: "it", crediti_modo: "kie_diretto",
+    quadro: statoAbbonamento({
+      status: "active", pagamento_stato: "nessuno", prova_fino_al: null, rinnovo_il: null,
+      disdetta_il: null, attivo_fino_al: null, piano_prossimo: null, chiuso_il: null,
+    }, oggi()),
+    fineSeDisdici: { data: oggi(), certa: false }, pianoProssimo: null, disdettaIl: null,
   };
   try {
     // L'abbonamento è del proprietario: una posizione non ha un piano suo, e
@@ -97,6 +109,18 @@ export async function leggiConto(brand: string): Promise<Conto> {
       canone: c, prossimo: prezzo, scontoAttivo: applicato, couponInCoda: coda.length,
       lingua: String(a.lingua ?? "it"), lingua_ui: String(a.lingua_ui ?? "it"),
       crediti_modo: String(a.crediti_modo ?? "kie_diretto"),
+      quadro: statoAbbonamento({
+        status: String(a.status), pagamento_stato: String(a.pagamento_stato ?? "nessuno"),
+        prova_fino_al: (a.prova_fino_al as string) ?? null,
+        rinnovo_il: (a.rinnovo_il as string) ?? null,
+        disdetta_il: (a.disdetta_il as string) ?? null,
+        attivo_fino_al: (a.attivo_fino_al as string) ?? null,
+        piano_prossimo: (a.piano_prossimo as string) ?? null,
+        chiuso_il: (a.chiuso_il as string) ?? null,
+      }, oggi()),
+      fineSeDisdici: fineDelPeriodo((a.rinnovo_il as string) ?? null, oggi()),
+      pianoProssimo: (a.piano_prossimo as string) ?? null,
+      disdettaIl: (a.disdetta_il as string) ?? null,
     };
   } catch (e) {
     return { ...base, errore: (e as Error).message };

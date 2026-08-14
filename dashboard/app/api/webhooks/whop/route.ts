@@ -166,6 +166,32 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // Disdetta fatta dal portale di Whop.
+    //
+    // Un cliente che disdice lo fa dove trova il bottone, e spesso e' li'.
+    // Senza questo ramo l'evento arrivava, veniva registrato come «ignorato»,
+    // e da noi l'abbonamento continuava a sembrare attivo fino al giorno in
+    // cui non arrivava il rinnovo — cioe' quando ormai era tardi per parlarci.
+    if (tipo === EVENTI.DISDETTA_CAMBIATA) {
+      const disdetto = d.cancel_at_period_end === true || d.cancel_at_period_end === "true";
+      const fine = primo(d, "renewal_period_end", "expires_at", "valid_until");
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (disdetto) {
+        patch.disdetta_il = new Date().toISOString().slice(0, 10);
+        patch.disdetta_motivo = "disdetto dal portale Whop";
+        // Se Whop non manda la fine periodo la lasciamo com'era: inventarne
+        // una significherebbe chiudere l'accesso il giorno sbagliato.
+        if (fine) patch.attivo_fino_al = String(fine).slice(0, 10);
+      } else {
+        patch.disdetta_il = null;
+        patch.disdetta_motivo = null;
+        patch.attivo_fino_al = null;
+      }
+      await supabase.from("accounts").update(patch).eq("brand", brand);
+      await chiudi(disdetto ? "disdetta_registrata" : "disdetta_annullata", null, brand);
+      return NextResponse.json({ ok: true, disdetto });
+    }
+
     // Tutto il resto: registrato e basta. Serve a vedere cosa arriva davvero.
     await chiudi("ignorato", null, brand);
     return NextResponse.json({ ok: true, ignorato: tipo });

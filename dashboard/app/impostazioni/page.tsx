@@ -1,10 +1,12 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import ContoAzioni from "@/components/ContoAzioni";
+import Abbonamento from "@/components/Abbonamento";
 import LinguaBrand from "@/components/LinguaBrand";
 import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
 import { leggiConto } from "@/lib/account";
+import { getServerSupabase } from "@/lib/supabase";
 import { linguaUI } from "@/lib/i18n/attiva";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +26,13 @@ const giorno = (v: string | null) =>
 
 export default async function ImpostazioniPage() {
   const BRAND = await brandAttivo();
-  const [io, conto, linguaInterfaccia] = await Promise.all([
+  const [io, conto, linguaInterfaccia, pianiRes] = await Promise.all([
     utenteCorrente(), leggiConto(BRAND), linguaUI(),
+    getServerSupabase().from("billing_plans")
+      .select("slug, nome, descrizione, prezzo_mese, max_brand, max_utenti")
+      .eq("attivo", true).eq("pubblico", true).order("sort"),
   ]);
+  const piani = ((pianiRes.data as { slug: string; nome: string; descrizione: string | null; prezzo_mese: number; max_brand: number; max_utenti: number }[]) ?? []);
 
   if (conto.errore) {
     return (
@@ -49,18 +55,9 @@ export default async function ImpostazioniPage() {
         </div>
 
         <div className="hero" style={{ marginBottom: 20 }}>
-          <div className="greet">{conto.piano?.nome ?? conto.plan}{inProva ? " · in prova" : ""}</div>
+          <div className="greet">{conto.piano?.nome ?? conto.plan} · {conto.quadro.titolo.toLowerCase()}</div>
           <h1 style={{ fontSize: 26 }}>{conto.name}</h1>
-          <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>
-            {inProva ? (
-              <>La prova finisce il <b>{giorno(conto.prova_fino_al)}</b> — fra {conto.giorniProva} giorni.
-                Fino ad allora non paghi niente e non serve una carta.</>
-            ) : conto.pagamento_stato === "attivo" ? (
-              <>Abbonamento attivo{conto.rinnovo_il ? `, si rinnova il ${giorno(conto.rinnovo_il)}` : ""}.</>
-            ) : (
-              <>Nessun pagamento attivo. Quando decidi di continuare, l&apos;abbonamento parte da qui.</>
-            )}
-          </p>
+          <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>{conto.quadro.spiegazione}</p>
         </div>
 
         <section>
@@ -97,6 +94,25 @@ export default async function ImpostazioniPage() {
             </div>
           </div>
         </section>
+
+        <div className="panel" style={{ marginTop: 18 }}>
+          <div className="panel-head">
+            <h3>Abbonamento</h3>
+            <span className="tk-muted">tutto quello che succede, detto prima che succeda</span>
+          </div>
+          <Abbonamento
+            quadro={conto.quadro}
+            piano={conto.piano ? { ...conto.piano, descrizione: null } : null}
+            piani={piani}
+            pianoProssimo={conto.pianoProssimo}
+            canoneTotale={conto.canone.totale}
+            prossimo={conto.prossimo}
+            scontoAttivo={conto.scontoAttivo}
+            fineSeDisdici={conto.fineSeDisdici}
+            proprietario={proprietario}
+            posizioni={conto.posizioni.length}
+          />
+        </div>
 
         <ContoAzioni
           brand={conto.brand}

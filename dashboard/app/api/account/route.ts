@@ -5,6 +5,7 @@ import { brandAttivo } from "@/lib/brand";
 import { proprietarioDi, leggiConto } from "@/lib/account";
 import { registra, ipDi } from "@/lib/audit";
 import { COOKIE_SESSIONE, DURATA_GIORNI, firma, segretoSessione } from "@/lib/sessione";
+import { statoAbbonamento, fineDelPeriodo, quandoApplicare, type CampiAbbonamento } from "@/lib/abbonamento";
 
 export const dynamic = "force-dynamic";
 
@@ -190,6 +191,123 @@ export async function POST(req: Request) {
       if (error) throw error;
       await traccia("membro_rimosso", riga.email, { brand: riga.brand });
       return NextResponse.json({ ok: true });
+    }
+
+    // ── L'abbonamento: disdire, ripensarci, cambiare piano, riprendere ───────
+    //
+    // Tutte le azioni ripartono dallo stato CALCOLATO, non da una colonna: chi
+    // può disdire lo decide `statoAbbonamento`, non un `if` scritto qui che un
+    // giorno divergerà da quello che la pagina mostra.
+    if (azione.startsWith("abbonamento_")) {
+      if (!puo) return NextResponse.json({ ok: false, error: "Solo il proprietario dell'account può toccare l'abbonamento" }, { status: 403 });
+
+      const { data: acc } = await supabase.from("accounts").select("*").eq("brand", owner).maybeSingle();
+      const a = acc as (CampiAbbonamento & { plan: string }) | null;
+      if (!a) return NextResponse.json({ ok: false, error: "Account inesistente" }, { status: 404 });
+      const oggi = new Date().toISOString().slice(0, 10);
+      const q = statoAbbonamento(a, oggi);
+
+      // ── Disdire ───────────────────────────────────────────────────────────
+      if (azione === "abbonamento_disdici") {
+        if (!q.puo.disdire) {
+          return NextResponse.json({ ok: false, error: `Da «${q.titolo.toLowerCase()}» non c'è niente da disdire.` }, { status: 400 });
+        }
+        const fine = fineDelPeriodo(a.rinnovo_il, oggi);
+        const { error } = await supabase.from("accounts").update({
+          disdetta_il: oggi,
+          disdetta_motivo: String(body.motivo ?? "").slice(0, 500) || null,
+          attivo_fino_al: fine.data,
+          // La discesa di piano programmata si annulla: non ha senso passare a
+          // un piano più piccolo il giorno in cui l'abbonamento finisce.
+          piano_prossimo: null,
+          updated_at: new Date().toISOString(),
+        }).eq("brand", owner);
+        if (error) throw error;
+        await traccia("account_modificato", owner, { disdetta: oggi, fino_al: fine.data, motivo_dato: !!body.motivo });
+        return NextResponse.json({
+          ok: true, fino_al: fine.data, certa: fine.certa,
+          nota: fine.certa
+            ? `Disdetto. Continui a usare tutto fino al ${fine.data}, poi si ferma. Puoi ripensarci quando vuoi prima di allora.`
+            : `Disdetto. Non conosciamo la data esatta del tuo rinnovo, quindi abbiamo messo il ${fine.data}: se il tuo periodo finisce dopo, scrivici e la correggiamo.`,
+        });
+      }
+
+      // ── Ripensarci ────────────────────────────────────────────────────────
+      if (azione === "abbonamento_riattiva") {
+        if (!q.puo.riattivare) {
+          return NextResponse.json({ ok: false, error: "Non c'è nessuna disdetta da annullare." }, { status: 400 });
+        }
+        const { error } = await supabase.from("accounts").update({
+          disdetta_il: null, disdetta_motivo: null, attivo_fino_al: null,
+          updated_at: new Date().toISOString(),
+        }).eq("brand", owner);
+        if (error) throw error;
+        await traccia("account_modificato", owner, { disdetta_annullata: true });
+        return NextResponse.json({ ok: true, nota: "Disdetta annullata: l'abbonamento riprende a rinnovarsi normalmente." });
+      }
+
+      // ── Cambiare piano ────────────────────────────────────────────────────
+      if (azione === "abbonamento_piano") {
+        const nuovo = String(body.plan ?? "");
+        if (!q.puo.cambiarePiano) {
+          return NextResponse.json({ ok: false, error: `Da «${q.titolo.toLowerCase()}» il piano non si cambia da qui.` }, { status: 400 });
+        }
+        const { data: piani } = await supabase.from("billing_plans")
+          .select("slug, nome, prezzo_mese, attivo, pubblico").in("slug", [a.plan, nuovo]);
+        const lista = ((piani as { slug: string; nome: string; prezzo_mese: number; attivo: boolean; pubblico: boolean }[]) ?? []);
+        const target = lista.find((p) => p.slug === nuovo);
+        const attuale = lista.find((p) => p.slug === a.plan);
+        if (!target || !target.attivo || !target.pubblico) {
+          return NextResponse.json({ ok: false, error: "Quel piano non è disponibile" }, { status: 400 });
+        }
+        if (nuovo === a.plan) return NextResponse.json({ ok: false, error: "È già il tuo piano" }, { status: 400 });
+
+        const quando = quandoApplicare(attuale?.prezzo_mese ?? 0, target.prezzo_mese);
+        const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+        if (quando === "subito") { patch.plan = nuovo; patch.piano_prossimo = null; }
+        else patch.piano_prossimo = nuovo;
+
+        const { error } = await supabase.from("accounts").update(patch).eq("brand", owner);
+        if (error) throw error;
+        await traccia("account_modificato", owner, { piano: nuovo, quando });
+        return NextResponse.json({
+          ok: true, quando,
+          nota: quando === "subito"
+            ? `Sei su ${target.nome} da adesso. La differenza la vedi sul prossimo addebito.`
+            : `Passi a ${target.nome} al prossimo rinnovo: il periodo in corso l'hai già pagato al prezzo di prima, e non te lo togliamo.`,
+        });
+      }
+
+      // ── Annullare un cambio programmato ───────────────────────────────────
+      if (azione === "abbonamento_piano_annulla") {
+        const { error } = await supabase.from("accounts")
+          .update({ piano_prossimo: null, updated_at: new Date().toISOString() }).eq("brand", owner);
+        if (error) throw error;
+        await traccia("account_modificato", owner, { cambio_piano_annullato: true });
+        return NextResponse.json({ ok: true, nota: "Resti sul piano attuale." });
+      }
+
+      // ── Riprendere dopo la chiusura ───────────────────────────────────────
+      //
+      // Non riattiva niente da sola: il pagamento passa da Whop, e accendere
+      // l'accesso senza che sia arrivato un euro sarebbe regalarlo. Qui si
+      // pulisce lo stato e si dichiara cosa manca.
+      if (azione === "abbonamento_riprendi") {
+        if (!q.puo.riprendere) {
+          return NextResponse.json({ ok: false, error: "L'abbonamento è già attivo." }, { status: 400 });
+        }
+        const { error } = await supabase.from("accounts").update({
+          disdetta_il: null, disdetta_motivo: null, attivo_fino_al: null,
+          chiuso_il: null, status: "active", sospeso_motivo: null,
+          updated_at: new Date().toISOString(),
+        }).eq("brand", owner);
+        if (error) throw error;
+        await traccia("account_modificato", owner, { ripreso: true, piano: body.plan ?? a.plan });
+        return NextResponse.json({
+          ok: true,
+          nota: "Bentornato. L'accesso si riapre appena arriva il pagamento: se non parte entro qualche minuto, scrivici.",
+        });
+      }
     }
 
     return NextResponse.json({ ok: false, error: `azione sconosciuta: ${azione}` }, { status: 400 });
