@@ -20,7 +20,7 @@ export type Membro = { id: number; email: string; role: string; brand: string };
 
 export type Conto = {
   brand: string; name: string; plan: string; status: string;
-  piano: { slug: string; nome: string; prezzo_mese: number; max_brand: number; max_utenti: number; prezzo_brand_extra: number } | null;
+  piano: { slug: string; nome: string; prezzo_mese: number; max_brand: number; max_utenti: number; prezzo_brand_extra: number; gratuito?: boolean } | null;
   posizioni: Posizione[];
   membri: Membro[];
   prova_fino_al: string | null; giorniProva: number | null;
@@ -78,7 +78,7 @@ export async function leggiConto(brand: string): Promise<Conto> {
     if (!a) return { ...base, errore: "Account inesistente" };
 
     const { data: pd } = await supabase.from("billing_plans")
-      .select("slug, nome, prezzo_mese, max_brand, max_utenti, prezzo_brand_extra")
+      .select("slug, nome, prezzo_mese, max_brand, max_utenti, prezzo_brand_extra, gratuito")
       .eq("slug", String(a.plan)).maybeSingle();
     const piano = pd as Conto["piano"];
 
@@ -117,6 +117,7 @@ export async function leggiConto(brand: string): Promise<Conto> {
         attivo_fino_al: (a.attivo_fino_al as string) ?? null,
         piano_prossimo: (a.piano_prossimo as string) ?? null,
         chiuso_il: (a.chiuso_il as string) ?? null,
+        gratuito: piano?.gratuito === true,
       }, oggi()),
       fineSeDisdici: fineDelPeriodo((a.rinnovo_il as string) ?? null, oggi()),
       pianoProssimo: (a.piano_prossimo as string) ?? null,

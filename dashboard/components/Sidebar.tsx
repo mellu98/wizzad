@@ -154,7 +154,9 @@ const NAV: { group: string; items: NavItem[] }[] = [
 // Niente tracking, niente P&L, niente COD — non è che "non servono ancora":
 // non fanno parte del piano, e mostrarle vuote confonderebbe.
 function navPerPiano(piano: string): typeof NAV {
-  if (piano !== "ads_ai") return NAV;
+  // `dev` vede quello che vede `ads_ai`: e' il piano dei tester dello Studio,
+  // e mostrargli P&L e COD vuoti non e' «piu' accesso», e' rumore.
+  if (piano !== "ads_ai" && piano !== "dev") return NAV;
   const INTEGRAZIONI_AI = new Set([
     "/integrazioni/claude", "/integrazioni/kie", "/integrazioni/elevenlabs",
     "/integrazioni/higgsfield", "/studio/motori", "/integrazioni/mcp",

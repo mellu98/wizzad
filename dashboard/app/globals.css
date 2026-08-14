@@ -9936,3 +9936,4 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .blk-azioni .lp2-cta { text-decoration: none; font-size: 13px; padding: 11px 20px; }
 .blk-azioni .skl-ghost { text-decoration: none; font-size: 13px; padding: 11px 18px; display: inline-block; }
 .blk-card em { display: block; margin-top: 16px; font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+.abb-stato.s-gratuito { border-color: var(--series-4); }

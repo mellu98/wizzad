@@ -20,9 +20,12 @@ export type CampiAbbonamento = {
   attivo_fino_al: string | null;
   piano_prossimo: string | null;
   chiuso_il: string | null;
+  /** piano gratuito: niente da pagare, niente da disdire, nessuna prova che scade */
+  gratuito?: boolean;
 };
 
 export type StatoAbbonamento =
+  | "gratuito"        // piano senza prezzo (dev, team): aperto finché non viene sospeso
   | "prova"           // sta provando, non paga, ha accesso
   | "prova_scaduta"   // la prova è finita e non è mai partito un pagamento
   | "attivo"          // paga e si rinnova
@@ -74,7 +77,19 @@ export function statoAbbonamento(a: CampiAbbonamento, oggi: string): Quadro {
     };
   }
 
-  // 2. Disdetto: conta se la fine del periodo pagato è passata o no.
+  // 2. Gratuito: non c'è niente da pagare, quindi niente da disdire e nessuna
+  //    prova da far scadere. Viene DOPO la sospensione di proposito: un tester
+  //    che combina guai si ferma col bottone, come chiunque altro.
+  if (a.gratuito) {
+    return {
+      stato: "gratuito", accesso: true, scadenza: null, giorni: null,
+      titolo: "Piano gratuito",
+      spiegazione: "Accesso di test: niente abbonamento, niente scadenze, niente da disdire. Le integrazioni e le chiavi sono le tue.",
+      puo: { disdire: false, riattivare: false, riprendere: false, cambiarePiano: false },
+    };
+  }
+
+  // 3. Disdetto: conta se la fine del periodo pagato è passata o no.
   if (a.disdetta_il) {
     const fine = a.attivo_fino_al;
     const giorni = g(fine);
@@ -98,7 +113,7 @@ export function statoAbbonamento(a: CampiAbbonamento, oggi: string): Quadro {
     };
   }
 
-  // 3. Paga: è la condizione normale.
+  // 4. Paga: è la condizione normale.
   if (a.pagamento_stato === "attivo") {
     const giorni = g(a.rinnovo_il);
     return {
@@ -111,7 +126,7 @@ export function statoAbbonamento(a: CampiAbbonamento, oggi: string): Quadro {
     };
   }
 
-  // 4. La prova, se non è ancora finita.
+  // 5. La prova, se non è ancora finita.
   if (a.prova_fino_al) {
     const giorni = g(a.prova_fino_al);
     if (giorni !== null && giorni >= 0) {
@@ -134,7 +149,7 @@ export function statoAbbonamento(a: CampiAbbonamento, oggi: string): Quadro {
     };
   }
 
-  // 5. Mai partito niente: né prova né pagamento.
+  // 6. Mai partito niente: né prova né pagamento.
   return {
     stato: "prova_scaduta", accesso: false, scadenza: null, giorni: null,
     titolo: "Nessun abbonamento attivo",
