@@ -31,7 +31,10 @@ export function moduliDiPiano(slug: string, daCatalogo?: string[] | null): Set<s
 export function moduloDiRotta(pathname: string): Modulo | null {
   const p = (pref: string) => pathname === pref || pathname.startsWith(pref + "/");
 
-  if (p("/hermes")) return "hermes";
+  // Le chiavi Claude vivono storicamente sotto /api/hermes/keys ma servono a
+  // TUTTI i piani (le usa la pagina Integrazioni → Claude): non sono Hermes.
+  if (p("/api/hermes/keys")) return null;
+  if (p("/hermes") || p("/api/hermes")) return "hermes";
 
   if (["/dashboard", "/finance", "/vendite", "/fulfillment", "/trackem",
        "/marketing", "/domande", "/analisi", "/graph", "/ordini", "/piano"].some(p)) return "numeri";

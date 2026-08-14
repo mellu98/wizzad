@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { COOKIE_SESSIONE, DURATA_GIORNI, firma, segretoSessione } from "@/lib/sessione";
+import { moduliDiPiano } from "@/lib/moduli";
 import { utenteCorrente } from "@/lib/auth";
 import { registra, ipDi } from "@/lib/audit";
 
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
   const { data: membri, error } = await supabase
     .from("account_members")
-    .select("role, account_id, accounts(brand, name, status)")
+    .select("role, account_id, accounts(brand, name, status, plan)")
     .ilike("email", email.trim());
 
   if (error) {
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
 
   // La join annidata torna una lista anche quando la relazione è a uno:
   // normalizzo qui invece di fidarmi della forma.
-  type Acc = { brand: string; name: string; status: string };
+  type Acc = { brand: string; name: string; status: string; plan?: string };
   const accountDi = (m: unknown): Acc | null => {
     const rel = (m as { accounts?: Acc[] | Acc | null }).accounts;
     return Array.isArray(rel) ? rel[0] ?? null : rel ?? null;
@@ -102,9 +103,18 @@ export async function POST(req: Request) {
   const brands = [...new Set(attivi.map((x) => x.acc.brand))];
   const account = attivi[0]?.acc ?? null;
 
+  // I moduli del piano del brand di partenza, firmati nel biglietto: sono
+  // quello che il middleware controllera' a ogni richiesta, senza database.
+  const moduli = await (async () => {
+    const piano = account?.plan ?? "pro";
+    const { data: bp } = await supabase.from("billing_plans")
+      .select("moduli").eq("slug", piano).maybeSingle();
+    return [...moduliDiPiano(piano, (bp as { moduli: string[] } | null)?.moduli)];
+  })();
+
   const exp = Math.floor(Date.now() / 1000) + DURATA_GIORNI * 86400;
   const biglietto = await firma(
-    { email: email.trim().toLowerCase(), ruolo, brand: account?.brand ?? null, brands, exp },
+    { email: email.trim().toLowerCase(), ruolo, brand: account?.brand ?? null, brands, moduli, exp },
     segreto,
   );
 

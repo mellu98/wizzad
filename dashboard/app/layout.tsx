@@ -48,15 +48,22 @@ export default async function RootLayout({
   // e' un superadmin che non puo' fare assistenza.
   let moduli: string[] = [...TUTTI_I_MODULI];
   const io = await utenteCorrente();
-  if (io && io.ruolo !== "superadmin") {
+  if (io) {
     try {
       const conto = await leggiConto(await brandAttivo());
-      if (!conto.errore && !conto.quadro.accesso) {
-        blocco = { titolo: conto.quadro.titolo, spiegazione: conto.quadro.spiegazione };
-      } else if (!conto.errore && !conto.tipoAttivita) {
-        onboarding = { nome: conto.name };
-      }
+      // I moduli seguono il BRAND ATTIVO, superadmin compreso: dentro un
+      // brand si vede quello che vede il cliente, o «controllo che combaci»
+      // non controlla niente. Il muro dell'abbonamento e l'onboarding invece
+      // restano solo per i clienti: il superadmin entra anche negli account
+      // fermi, ed e' il motivo per cui esiste.
       if (!conto.errore) moduli = conto.moduli;
+      if (io.ruolo !== "superadmin") {
+        if (!conto.errore && !conto.quadro.accesso) {
+          blocco = { titolo: conto.quadro.titolo, spiegazione: conto.quadro.spiegazione };
+        } else if (!conto.errore && !conto.tipoAttivita) {
+          onboarding = { nome: conto.name };
+        }
+      }
     } catch {
       // Se il conto non si legge, non si mura: un errore nostro non deve
       // chiudere fuori un cliente che paga.

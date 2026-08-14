@@ -96,7 +96,7 @@ export async function POST(req: Request) {
       const { data: posti } = await supabase.from("account_members").select("brand").eq("email", io.email);
       const brands = [...new Set(((posti as { brand: string }[]) ?? []).map((x) => x.brand))];
       const exp = Math.floor(Date.now() / 1000) + DURATA_GIORNI * 86400;
-      const biglietto = await firma({ email: io.email, ruolo: io.ruolo, brand: attivo, brands, exp }, segretoSessione());
+      const biglietto = await firma({ email: io.email, ruolo: io.ruolo, brand: attivo, brands, moduli: io.moduli, exp }, segretoSessione());
 
       await traccia("limite_cambiato", slug, { posizione_aggiunta: slug, costo_mensile: costo });
 

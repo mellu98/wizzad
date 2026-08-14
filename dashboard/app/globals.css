@@ -9961,3 +9961,46 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .lib-carica { padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-family: inherit;
   cursor: pointer; background: var(--accent-soft); border: 1px solid var(--accent); color: var(--ink); }
 .lib-carica:disabled { opacity: .6; cursor: default; }
+
+/* ── Riparazione: i campi nudi dentro i riquadri ────────────────────────────
+   Gli input fuori da `.cre-tre` (l'email dell'invito, le note, gli accordi)
+   non avevano mai ricevuto lo stile scuro: uscivano bianchi, nativi del
+   browser. La regola copre la FAMIGLIA — ogni campo dentro `.skl-sotto` e
+   `.cnt-riga` — invece del singolo campo visto oggi: il prossimo form nato
+   li' dentro nasce gia' vestito. */
+
+.skl-sotto input, .skl-sotto select, .skl-sotto textarea {
+  padding: 9px 11px; border-radius: 9px; font-size: 12.5px; width: 100%;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  color: var(--ink); font-family: inherit; line-height: 1.5; resize: vertical;
+}
+.skl-sotto input:focus, .skl-sotto select:focus, .skl-sotto textarea:focus {
+  outline: none; border-color: var(--accent);
+}
+.skl-sotto input[type="checkbox"] { width: 16px; height: 16px; padding: 0; }
+.skl-sotto input:disabled { opacity: .5; }
+
+.cnt-riga select {
+  padding: 10px 12px; border-radius: 10px; font-size: 13px;
+  background: var(--bg); border: 1px solid var(--border-strong);
+  color: var(--ink); font-family: inherit;
+}
+.cnt-riga select:focus { outline: none; border-color: var(--accent); }
+
+/* La tendina dentro le tabelle (piano, modo crediti, abbina evento): stessa
+   pelle scura dei campi, non il grigio del sistema operativo. */
+.table-wrap select {
+  padding: 6px 9px; border-radius: 8px; font-size: 12px;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  color: var(--ink); font-family: inherit;
+}
+.table-wrap select:focus { outline: none; border-color: var(--accent); }
+
+/* La topbar galleggia sul contenuto: quando la pagina scorre, i numeri
+   passavano DIETRO le pillole e si leggevano a meta' fra un bordo e l'altro.
+   Un velo sfumato dietro la fila chiude lo spiraglio senza inscatolarla. */
+.tb.tb-fixed::before {
+  content: ""; position: absolute; inset: -14px -22px -10px -22px;
+  background: linear-gradient(to bottom, var(--bg) 55%, transparent);
+  pointer-events: none; z-index: -1;
+}

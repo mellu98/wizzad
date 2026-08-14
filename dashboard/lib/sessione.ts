@@ -24,6 +24,13 @@ export type Sessione = {
    * può aggiungersene uno. Il superadmin non ha l'elenco: li vede tutti.
    */
   brands?: string[];
+  /**
+   * I moduli del piano del brand attivo, FIRMATI: il middleware decide senza
+   * toccare il database. Si aggiornano al login e a ogni cambio brand; un
+   * biglietto vecchio senza questo campo non chiude niente — meglio un giro
+   * di grazia che un cliente pagante chiuso fuori da un campo mancante.
+   */
+  moduli?: string[];
   /** scadenza, secondi epoch */
   exp: number;
 };

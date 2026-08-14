@@ -188,16 +188,21 @@ export default function Sidebar({ active }: { active?: string }) {
   const t = useT();
   const [collapsed, setCollapsed] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [piano, setPiano] = useState("pro");
+  // `null` = non ancora noto. Partire da "pro" faceva LAMPEGGIARE la nav
+  // completa a ogni cambio pagina: per un secondo un piano solo-Studio vedeva
+  // P&L, Hermes e tutto il resto — poi la risposta del server la richiudeva.
+  // Un menu che appare e scompare racconta esattamente cio' che non deve:
+  // che quelle stanze esistono. Finche' non si sa il piano, niente voci.
+  const [piano, setPiano] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
     fetch("/api/brand").then((r) => r.json())
       .then((j) => { if (vivo && j.ok) setPiano(j.piano); })
-      .catch(() => {});
+      .catch(() => { if (vivo) setPiano("pro"); });
     return () => { vivo = false; };
   }, []);
-  const nav = navPerPiano(piano);
+  const nav = piano === null ? [] : navPerPiano(piano);
 
   useEffect(() => {
     setCollapsed(localStorage.getItem("jarvis.sidebar") === "collapsed");

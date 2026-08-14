@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo, brandConsentiti, BRAND_COOKIE, BRAND_DEFAULT } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
+import { moduliDiPiano } from "@/lib/moduli";
+import { COOKIE_SESSIONE, firma, segretoSessione } from "@/lib/sessione";
 import { registra, ipDi } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +67,22 @@ export async function POST(req: Request) {
   await registra({ brand, attore: io?.email, ruolo: io?.ruolo, azione: "brand_cambiato", oggetto: brand, ip: ipDi(req) });
 
   const res = NextResponse.json({ ok: true, attivo: brand, piano: acc.plan });
+
+  // Il biglietto si rifirma coi moduli del brand in cui stai entrando: da qui
+  // in poi il middleware fa rispettare I SUOI confini — anche al superadmin,
+  // che dentro un brand deve vedere quello che vede il cliente, altrimenti
+  // «controllo che combaci» non controlla niente.
+  if (io) {
+    const { data: bp } = await supabase.from("billing_plans")
+      .select("moduli").eq("slug", String(acc.plan)).maybeSingle();
+    const moduli = [...moduliDiPiano(String(acc.plan), (bp as { moduli: string[] } | null)?.moduli)];
+    const biglietto = await firma({ ...io, brand, moduli }, segretoSessione());
+    res.cookies.set(COOKIE_SESSIONE, biglietto, {
+      path: "/", httpOnly: true, sameSite: "lax",
+      maxAge: Math.max(io.exp - Math.floor(Date.now() / 1000), 60),
+      secure: process.env.NODE_ENV === "production",
+    });
+  }
   res.cookies.set(BRAND_COOKIE, brand, {
     path: "/", httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 365,
   });

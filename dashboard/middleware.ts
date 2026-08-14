@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
 import { COOKIE_SESSIONE, segretoSessione, verifica } from "@/lib/sessione";
+import { moduloDiRotta } from "@/lib/moduli";
 
 // Chi entra, e da dove.
 //
@@ -71,6 +72,22 @@ export async function middleware(req: NextRequest) {
     if (path.startsWith("/admin") && sessione.ruolo !== "superadmin") {
       return NextResponse.redirect(new URL("/panoramica", req.url));
     }
+
+    // I moduli del piano, fatti rispettare QUI: un link diretto a /hermes su
+    // un piano solo-Studio non deve nemmeno far nascere la pagina. I moduli
+    // stanno nel biglietto firmato — niente database sull'edge — e valgono
+    // per chiunque, superadmin compreso: dentro un brand si vede quello che
+    // vede il cliente. Un biglietto vecchio senza il campo passa: si aggiorna
+    // al prossimo login o cambio brand.
+    const modulo = moduloDiRotta(path);
+    if (modulo && Array.isArray(sessione.moduli) && !sessione.moduli.includes(modulo)) {
+      if (path.startsWith("/api/")) {
+        return NextResponse.json({ ok: false, error: `modulo non incluso nel piano: ${modulo}` }, { status: 403 });
+      }
+      const casa = sessione.moduli.includes("studio") ? "/studio" : "/impostazioni";
+      return NextResponse.redirect(new URL(casa, req.url));
+    }
+
     return NextResponse.next();
   }
 
