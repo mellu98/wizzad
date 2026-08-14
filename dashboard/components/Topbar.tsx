@@ -173,15 +173,22 @@ export default function Topbar({ title }: { title?: string }) {
   // Cambiare brand è cambiare tenant: cookie e ricarica piena, così ogni
   // pagina server rilegge i SUOI dati e niente resta del brand precedente.
   async function cambiaBrand(b: string) {
-    if (b === attivo || switching) return;
+    if (switching) return;
     setSwitching(true);
     try {
       const r = await fetch("/api/brand", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand: b }),
       });
       const j = await r.json().catch(() => ({ ok: false }));
-      if (j.ok) window.location.reload();
-      else setSwitching(false);
+      if (j.ok) {
+        // Cliccare un brand porta DENTRO quel brand: la sua casa operativa,
+        // vista come la vede quel profilo — non la stessa pagina col cookie
+        // cambiato. Chi sta in plancia e sceglie un tenant vuole vederlo, non
+        // amministrarlo da fuori. La casa dipende dal piano: chi ha solo lo
+        // Studio atterra sullo Studio, gli altri sulla panoramica.
+        const piano = String(j.piano ?? "pro");
+        window.location.href = piano === "ads_ai" || piano === "dev" ? "/studio" : "/panoramica";
+      } else setSwitching(false);
     } catch { setSwitching(false); }
   }
 
