@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { modoCrediti, saldoCrediti, consumaCrediti } from "@/lib/crediti";
 
 // Il contatore del budget AI. Non conta quello che è stato speso: PRENOTA
 // prima di spendere.
@@ -17,19 +18,31 @@ export type Budget = {
   speso: number;
   residuo: number;
   operazioni_oggi: number;
+  /** in modo «jarvis»: il saldo comprato da noi. null se paga il fornitore direttamente */
+  saldo: number | null;
 };
 
 export async function leggiBudget(): Promise<Budget> {
   const supabase = getServerSupabase();
-  const { data } = await supabase.from("v_ai_budget_today").select("*").eq("brand", (await brandAttivo())).maybeSingle();
+  const brand = await brandAttivo();
+  const { data } = await supabase.from("v_ai_budget_today").select("*").eq("brand", brand).maybeSingle();
   const b = data as Record<string, unknown> | null;
+
+  // Due vincoli, non uno. Il tetto giornaliero limita la velocità di spesa; il
+  // saldo comprato limita il totale. Il residuo vero è il più stretto dei due:
+  // un tetto da 25 €/giorno con 3 € di saldo residuo deve fermarsi a 3 €.
+  const modo = await modoCrediti(brand);
+  const saldo = modo === "jarvis" ? (await saldoCrediti(brand)).saldo : null;
+  const residuoGiorno = Number(b?.residuo ?? 0);
+
   return {
     daily_cap: Number(b?.daily_cap ?? 0),
     autonomous: Boolean(b?.autonomous ?? false),
     prenotato: Number(b?.prenotato ?? 0),
     speso: Number(b?.speso ?? 0),
-    residuo: Number(b?.residuo ?? 0),
+    residuo: saldo === null ? residuoGiorno : Math.min(residuoGiorno, Math.max(saldo, 0)),
     operazioni_oggi: Number(b?.operazioni_oggi ?? 0),
+    saldo,
   };
 }
 
@@ -59,9 +72,14 @@ export async function prenota(
     };
   }
   if (stima > b.residuo) {
+    // Dire QUALE dei due vincoli ha morso: «alza il tetto» a chi ha finito i
+    // crediti e' un consiglio che non funziona, e lo scopre riprovando.
+    const finitiICrediti = b.saldo !== null && b.saldo < stima;
     return {
       ok: false,
-      error: `Budget insufficiente: servono ${stima.toFixed(2)} € e ne restano ${b.residuo.toFixed(2)} € (tetto ${b.daily_cap.toFixed(2)} €/giorno). Alza il tetto in Studio → Motori e budget, o riprova domani.`,
+      error: finitiICrediti
+        ? `Crediti esauriti: servono ${stima.toFixed(2)} € e ne restano ${Math.max(b.saldo!, 0).toFixed(2)} €. Ricarica da /crediti.`
+        : `Budget insufficiente: servono ${stima.toFixed(2)} € e ne restano ${b.residuo.toFixed(2)} € (tetto ${b.daily_cap.toFixed(2)} €/giorno). Alza il tetto in Studio → Motori e budget, o riprova domani.`,
       residuo: b.residuo,
       richiesto: stima,
     };
@@ -120,6 +138,15 @@ export async function consolida(spendId: number, costoReale: number | null, nota
   };
   if (nota) patch.note = nota;
   await supabase.from("ai_spend").update(patch).eq("id", spendId);
+
+  // Se questo account paga con crediti nostri, il costo reale scala il saldo.
+  // L'idempotenza sta nel database (indice unico su `spend_id`): il polling dei
+  // job rilegge lo stesso job piu' volte, e senza quel vincolo una clip
+  // verrebbe pagata due volte dal cliente.
+  const brand = await brandAttivo();
+  if ((await modoCrediti(brand)) === "jarvis" && costoReale && costoReale > 0) {
+    await consumaCrediti({ brand, importo: costoReale, spendId, nota: nota ?? undefined });
+  }
 }
 
 /** Il job è fallito: un errore non deve consumare il tetto. */

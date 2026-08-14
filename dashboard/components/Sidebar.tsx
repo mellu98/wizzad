@@ -142,6 +142,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Collegamenti MCP", href: "/integrazioni/mcp" },
         ],
       },
+      { label: "Crediti", ic: "◫", href: "/crediti" },
       { label: "Invita", ic: "◍", href: "/invita", badge: "NUOVO" },
       { label: "Graphify", ic: "◉", href: "/graph" },
     ],

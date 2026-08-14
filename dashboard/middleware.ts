@@ -10,6 +10,12 @@ import { COOKIE_SESSIONE, segretoSessione, verifica } from "@/lib/sessione";
 // JavaScript statico, l'altro accetta solo scritture.
 const PUBBLICI = ["/api/trackem/script", "/api/trackem/collect"];
 
+// Il webhook di Whop lo chiama Whop, che non ha una sessione. Non è aperto: ha
+// la sua autenticazione, ed è più forte di una password — ogni richiesta porta
+// una firma HMAC sul corpo esatto, e senza segreto configurato la rotta
+// rifiuta tutto invece di fidarsi.
+const FIRMATI = ["/api/webhooks/whop"];
+
 // L'MCP ha la sua autenticazione a token: Claude Desktop non sa mandare altro.
 // La vetrina è marketing: statica, senza dati, fatta per chi NON ha accesso.
 // Le sue rotte stanno in un elenco solo (`lib/sito/rotte`), condiviso con
@@ -51,6 +57,7 @@ function ricordaInvito(req: NextRequest, res: NextResponse): NextResponse {
 
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  if (FIRMATI.includes(path)) return NextResponse.next();
   if (PUBBLICI.includes(path) || PAGINE_PUBBLICHE.includes(path)) {
     return ricordaInvito(req, NextResponse.next());
   }

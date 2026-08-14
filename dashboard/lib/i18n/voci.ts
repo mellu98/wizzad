@@ -82,6 +82,8 @@ export const VOCI: Record<string, Riga> = {
   "Tenant":    { en: "Tenants", pt: "Clientes", "pt-BR": "Clientes", fr: "Clients", es: "Clientes", de: "Mandanten", nl: "Klanten" },
   "Problemi":  { en: "Issues", pt: "Problemas", "pt-BR": "Problemas", fr: "Problèmes", es: "Problemas", de: "Probleme", nl: "Problemen" },
   "Registro":  { en: "Log", pt: "Registo", "pt-BR": "Registro", fr: "Journal", es: "Registro", de: "Protokoll", nl: "Logboek" },
+  "Pagamenti": { en: "Payments", pt: "Pagamentos", "pt-BR": "Pagamentos", fr: "Paiements", es: "Pagos", de: "Zahlungen", nl: "Betalingen" },
+  "Crediti":   { en: "Credits", pt: "Créditos", "pt-BR": "Créditos", fr: "Crédits", es: "Créditos", de: "Guthaben", nl: "Tegoed" },
   "Crescita":  { en: "Growth", pt: "Crescimento", "pt-BR": "Crescimento", fr: "Croissance", es: "Crecimiento", de: "Wachstum", nl: "Groei" },
   "Mercato":   { en: "Market", pt: "Mercado", "pt-BR": "Mercado", fr: "Marché", es: "Mercado", de: "Markt", nl: "Markt" },
   "Superadmin": {},

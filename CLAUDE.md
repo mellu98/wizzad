@@ -796,6 +796,56 @@ Il numero che decide tutto è il **costo atteso di un giro** (somma di probabili
 
 Tabelle: `billing_plans`, `billing_coupons`, `referral_codes`, `referrals`, `wheel_prizes`, `wheel_tickets`, `wheel_spins`, `premi_assegnati`.
 
+## Pagamenti: Whop e i due modi di pagare la generazione
+
+Console: `/admin/pagamenti`. Pagina cliente: `/crediti`.
+
+### I due modi
+
+- `kie_diretto` — il cliente mette la **sua** chiave KIE e paga il fornitore. Noi non tocchiamo quei soldi e il suo saldo non esiste. È come funzionava prima.
+- `jarvis` — il cliente compra crediti da noi. Le generazioni girano sul **nostro pool** e scalano il suo saldo.
+
+Sta in `accounts.crediti_modo`, si cambia dalla console.
+
+### L'unità
+
+Tutto è in **euro di valore generativo**, non in crediti del fornitore. I crediti KIE cambiano significato quando KIE ritocca il listino, e un saldo che cambia valore da solo non si può promettere a un cliente. `ai_spend` è già in euro: il ledger parla la stessa lingua.
+
+**Il saldo non è una colonna**: si somma da `credit_ledger` (`v_credit_saldo`). Un saldo scritto in tabella diverge al primo aggiornamento perso, e su soldi del cliente divergere significa dovergliene o rubargliene.
+
+### Il margine ha due leve, e restano separate
+
+- **sconto in acquisto** — quanto paghi tu un euro di generazione. Sta in `pool_ricariche`: due numeri per ricarica (pagato, valore ottenuto), il costo unitario si calcola. Lo alzi comprando più grosso;
+- **ricarico in vendita** — quanto lo fai pagare. Sta in `credit_packs`. Lo alzi cambiando il listino.
+
+`v_crediti_margine` le espone separate. Un unico numero «margine» nasconderebbe quale delle due sta reggendo il conto.
+
+La console segnala lo **scoperto**: valore venduto e non ancora consumato meno pool residuo. Se è positivo hai promesso più generazione di quanta ne hai comprata.
+
+### Il vincolo doppio sul budget
+
+In modo `jarvis` il residuo è `min(residuo giornaliero, saldo)`. Il tetto limita la **velocità** di spesa, il saldo il **totale**. L'errore dice quale dei due ha morso: «alza il tetto» a chi ha finito i crediti è un consiglio che non funziona.
+
+`consolida()` scala il saldo col costo reale. L'idempotenza è nel database — indice unico su `credit_ledger.spend_id` — perché il polling dei job rilegge lo stesso job più volte, e senza quel vincolo una clip verrebbe pagata due volte.
+
+### Whop
+
+Segue lo standard *Standard Webhooks*: intestazioni `webhook-id`, `webhook-timestamp`, `webhook-signature`, firma HMAC-SHA256 su `{id}.{timestamp}.{corpo grezzo}`, segreto in base64 col prefisso `whsec_`.
+
+Regole ferme in `lib/whop.ts` e `app/api/webhooks/whop/`:
+
+- si legge il **corpo grezzo**: fare il parse e ri-serializzare cambia i byte e la firma salta;
+- **senza `WHOP_WEBHOOK_SECRET` la rotta rifiuta tutto** invece di fidarsi;
+- il **timestamp** si controlla (5 minuti): un evento firmato bene ma vecchio è un replay;
+- confronto a **tempo costante**, e più firme nell'header sono ammesse — durante una rotazione della chiave ne arrivano due;
+- **deduplica su `webhook-id`**: Whop consegna almeno una volta, e senza dedup il cliente riceve il doppio dei crediti. Doppia rete: `credit_orders` è unico su `(provider, provider_ref)`;
+- un evento che non sappiamo gestire viene comunque **registrato** in `whop_eventi`: è così che si scopre che Whop ha rinominato un evento, invece di accorgersene dai rinnovi che non arrivano;
+- un pagamento per un'email sconosciuta resta `da_abbinare`, non crea account.
+
+La mappa prodotto Whop → piano o pacchetto sta in `whop_prodotti`, non nel codice: aggiungere un prodotto non è un deploy.
+
+Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.
