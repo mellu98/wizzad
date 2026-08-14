@@ -1,6 +1,7 @@
 import StudioLibreria from "@/components/StudioLibreria";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { tradutt } from "@/lib/i18n/attiva";
 
 export const dynamic = "force-dynamic";
 
@@ -48,15 +49,15 @@ export default async function StudioLibreriaPage() {
     : { data: [] };
   const scene = Object.fromEntries((((scRes.data as { id: number }[]) ?? [])).map((s) => [s.id, s]));
 
+  const t = await tradutt();
+
   return (
     <>
       <div className="hm-hero">
-        <div className="hm-greet">Ogni immagine, clip e voce mai generata</div>
-        <h1 className="hm-titolo">Libreria</h1>
+        <div className="hm-greet">{t("Ogni immagine, clip e voce mai generata")}</div>
+        <h1 className="hm-titolo">{t("Libreria")}</h1>
         <p className="hm-sub">
-          Tutto il materiale dello Studio, attraverso i progetti: si filtra per tipo e per progetto,
-          si riguarda, si <b>scarica finché gli URL dei provider sono vivi</b>. Ogni card dice da
-          dove viene e ci porta.
+          {t("Tutto il materiale dello Studio, attraverso i progetti: si filtra per tipo e per progetto, si riguarda, si scarica finché gli URL dei provider sono vivi. Ogni card dice da dove viene e ci porta.")}
         </p>
       </div>
 

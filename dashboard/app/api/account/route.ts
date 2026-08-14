@@ -91,6 +91,10 @@ export async function POST(req: Request) {
       // esiste, si paga, e non la vede nessuno.
       await supabase.from("account_members").insert({ brand: slug, email: io.email, role: "owner" });
 
+      // Il catalogo motori è per-brand: senza il seed, lo Studio del brand
+      // nuovo dice «nessun modello abilitato» anche con la chiave al suo posto.
+      await supabase.rpc("seed_catalogo_modelli", { p_brand: slug });
+
       // Il biglietto di sessione porta i brand FIRMATI: senza rifirmarlo, il
       // brand nuovo non compare nel selettore finché non si rientra.
       const { data: posti } = await supabase.from("account_members").select("brand").eq("email", io.email);

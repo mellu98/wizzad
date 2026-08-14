@@ -7,6 +7,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { brandAttivo } from "@/lib/brand";
+import { tradutt } from "@/lib/i18n/attiva";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ type Job = { id: number; kind: string; status: string; error: string | null; cos
 // collegamenti hanno la loro pagina — stavano tutti impilati qui e per
 // arrivare ai progetti si scorreva mezzo schermo di impostazioni.
 export default async function StudioPage() {
+  const t = await tradutt();
   const supabase = getServerSupabase();
   const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
@@ -60,8 +62,8 @@ export default async function StudioPage() {
   return (
     <>
       <div className="hm-hero">
-        <div className="hm-greet">Dall&apos;angolo alla clip montata, senza uscire da qui</div>
-        <h1 className="hm-titolo">Le tue ads</h1>
+        <div className="hm-greet">{t("Dall'angolo alla clip montata, senza uscire da qui")}</div>
+        <h1 className="hm-titolo">{t("Le tue ads")}</h1>
         <p className="hm-sub">
           Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna,
           si generano i frame e le clip, si fa una <b>voce unica</b> per tutta l&apos;ad e si esce
@@ -82,7 +84,7 @@ export default async function StudioPage() {
                   <p>{x.motivo}</p>
                   <p className="dg-az">{x.azione}</p>
                 </div>
-                {x.href && <Link className="dg-vai" href={x.href}>Sistema →</Link>}
+                {x.href && <Link className="dg-vai" href={x.href}>{t("Sistema →")}</Link>}
               </div>
             ))}
           </div>
@@ -93,7 +95,7 @@ export default async function StudioPage() {
         <div className="kpis">
           <Link className="kpi kpi-link" href="/studio/motori"
             style={{ ["--kpi-accent" as string]: b.daily_cap > 0 ? "var(--series-1)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">Budget AI di oggi</span></div>
+            <div className="head"><span className="label">{t("Budget AI di oggi")}</span></div>
             <div className="value">{b.daily_cap > 0 ? eur.format(b.residuo) : "Fermo"}</div>
             <div className="detail">
               {b.daily_cap > 0
@@ -103,13 +105,13 @@ export default async function StudioPage() {
           </Link>
           <Link className="kpi kpi-link" href="/studio/motori"
             style={{ ["--kpi-accent" as string]: prov.kie ? "var(--series-2)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">Provider</span></div>
+            <div className="head"><span className="label">{t("Provider")}</span></div>
             <div className="value">{prov.kie ? "KIE attivo" : "Da collegare"}</div>
             <div className="detail">{prov.higgsfield ? "Higgsfield collegato" : "Higgsfield non configurato"}</div>
           </Link>
           <Link className="kpi kpi-link" href="/studio/avatar"
             style={{ ["--kpi-accent" as string]: conFoto > 0 ? "var(--series-4)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">Avatar</span></div>
+            <div className="head"><span className="label">{t("Avatar")}</span></div>
             <div className="value">{avatars.length}</div>
             <div className="detail">
               {conFoto > 0 ? `${conFoto} con foto di riferimento` : "nessuno con foto: il volto cambierà a ogni clip"}
@@ -117,9 +119,9 @@ export default async function StudioPage() {
           </Link>
           <Link className="kpi kpi-link" href="/studio/collegamenti"
             style={{ ["--kpi-accent" as string]: chiaviAttive > 0 ? "var(--series-2)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">Accesso MCP</span></div>
+            <div className="head"><span className="label">{t("Accesso MCP")}</span></div>
             <div className="value">{chiaviAttive}</div>
-            <div className="detail">chiavi attive per il tuo Claude</div>
+            <div className="detail">{t("chiavi attive per il tuo Claude")}</div>
           </Link>
         </div>
       </section>
@@ -127,7 +129,7 @@ export default async function StudioPage() {
       <section style={{ marginTop: 18 }}>
         <div className="panel">
           <div className="panel-head">
-            <h3>Progetti</h3>
+            <h3>{t("Progetti")}</h3>
             <span className="crt-head-destra">
               <StudioCartelle />
               <StudioNewProject avatars={avatars} angoli={angoliBibbia} cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))} />
@@ -187,16 +189,16 @@ export default async function StudioPage() {
       <section style={{ marginTop: 18, marginBottom: 24 }}>
         <div className="panel">
           <div className="panel-head">
-            <h3>Ultime generazioni</h3>
-            <Link className="tk-btn" href="/studio/libreria">Libreria completa →</Link>
+            <h3>{t("Ultime generazioni")}</h3>
+            <Link className="tk-btn" href="/studio/libreria">{t("Libreria completa →")}</Link>
           </div>
           {jobs.length === 0 ? (
-            <p className="tk-muted">Nessuna generazione finora.</p>
+            <p className="tk-muted">{t("Nessuna generazione finora.")}</p>
           ) : (
             <div className="table-wrap">
               <table>
                 <thead>
-                  <tr><th>Job</th><th>Tipo</th><th>Stato</th><th style={{ textAlign: "right" }}>Costo</th><th>Quando</th></tr>
+                  <tr><th>Job</th><th>{t("Tipo")}</th><th>{t("Stato")}</th><th style={{ textAlign: "right" }}>{t("Costo")}</th><th>{t("Quando")}</th></tr>
                 </thead>
                 <tbody>
                   {jobs.map((j) => (

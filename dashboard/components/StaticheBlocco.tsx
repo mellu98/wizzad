@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LINGUE } from "@/lib/lingue";
+import { useT } from "@/components/LinguaProvider";
 
 type Rif = { id: number; url: string; op: string | null; source: string };
 type Avatar = { id: number; name: string; refs: number };
@@ -38,6 +39,7 @@ export default function StaticheBlocco({
   lotti: Lotto[]; righe: Riga[]; linguaCasa: string; residuo: number;
 }) {
   const router = useRouter();
+  const t = useT();
   const [scelti, setScelti] = useState<number[]>([]);
   const [lingue, setLingue] = useState<string[]>([linguaCasa]);
   const [varianti, setVarianti] = useState(1);
@@ -114,12 +116,9 @@ export default function StaticheBlocco({
   return (
     <div className="stb">
       <div className="stb-hero">
-        <h1>Statiche in blocco</h1>
+        <h1>{t("Statiche in blocco")}</h1>
         <p>
-          Parti dalle ad che già funzionano: il sistema legge come sono costruite, riscrive
-          il testo per il tuo prodotto in ogni lingua che scegli, e rifà l&apos;immagine col tuo
-          stile e il tuo volto. La struttura si legge una volta per riferimento — il copy si
-          riscrive per ogni lingua, perché un hook tradotto non aggancia.
+          {t("Parti dalle ad che già funzionano: il sistema legge come sono costruite, riscrive il testo per il tuo prodotto in ogni lingua che scegli, e rifà l'immagine col tuo stile e il tuo volto. La struttura si legge una volta per riferimento — il copy si riscrive per ogni lingua, perché un hook tradotto non aggancia.")}
         </p>
       </div>
 
@@ -128,13 +127,12 @@ export default function StaticheBlocco({
       {/* ── 1. Da cosa si parte ── */}
       <section className="stb-sez">
         <div className="stb-h">
-          <h2><span className="stb-num">1</span> Le ad di partenza</h2>
-          <span className="tk-muted">{scelti.length} scelte su {riferimenti.length} in libreria</span>
+          <h2><span className="stb-num">1</span> {t("Le ad di partenza")}</h2>
+          <span className="tk-muted">{scelti.length} / {riferimenti.length}</span>
         </div>
         {riferimenti.length === 0 ? (
           <p className="tk-muted">
-            La libreria è vuota. Carica i frame di un&apos;ad dal tab Riferimento di un progetto,
-            oppure genera qualcosa: tutto ciò che entra come immagine può fare da partenza.
+            {t("La libreria è vuota. Carica i frame di un'ad dal tab Riferimento di un progetto, oppure genera qualcosa: tutto ciò che entra come immagine può fare da partenza.")}
           </p>
         ) : (
           <div className="stb-rif">
@@ -155,8 +153,8 @@ export default function StaticheBlocco({
       {/* ── 2. In quante lingue ── */}
       <section className="stb-sez">
         <div className="stb-h">
-          <h2><span className="stb-num">2</span> In quali mercati</h2>
-          <span className="tk-muted">il testo finisce dentro l&apos;immagine: la lingua non è un dettaglio</span>
+          <h2><span className="stb-num">2</span> {t("In quali mercati")}</h2>
+          <span className="tk-muted">{t("il testo finisce dentro l'immagine: la lingua non è un dettaglio")}</span>
         </div>
         <div className="stb-lingue">
           {LINGUE.map((l) => (
@@ -164,7 +162,7 @@ export default function StaticheBlocco({
               className={`stb-ling${lingue.includes(l.id) ? " on" : ""}`}
               onClick={() => setLingue(tocca(lingue, l.id))}>
               <span>{l.bandiera}</span> {l.nome}
-              {l.id === linguaCasa && <em> · di casa</em>}
+              {l.id === linguaCasa && <em> {t("· di casa")}</em>}
             </button>
           ))}
         </div>
@@ -172,55 +170,55 @@ export default function StaticheBlocco({
 
       {/* ── 3. Come le facciamo ── */}
       <section className="stb-sez">
-        <div className="stb-h"><h2><span className="stb-num">3</span> Come escono</h2></div>
+        <div className="stb-h"><h2><span className="stb-num">3</span> {t("Come escono")}</h2></div>
         <div className="stb-form">
-          <label><span>Nome del lotto</span>
+          <label><span>{t("Nome del lotto")}</span>
             <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Statiche inverno · angolo rumore" />
           </label>
-          <label><span>Stile</span>
+          <label><span>{t("Stile")}</span>
             <select value={stile} onChange={(e) => setStile(e.target.value)}>
               {stili.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
             </select>
           </label>
-          <label><span>Volto</span>
+          <label><span>{t("Volto")}</span>
             <select value={avatar} onChange={(e) => setAvatar(e.target.value ? Number(e.target.value) : "")}>
-              <option value="">— nessuno</option>
+              <option value="">{t("— nessuno")}</option>
               {avatars.map((a) => (
                 <option key={a.id} value={a.id} disabled={a.refs === 0}>
-                  {a.name}{a.refs === 0 ? " (senza foto)" : ""}
+                  {a.name}{a.refs === 0 ? ` ${t("(senza foto)")}` : ""}
                 </option>
               ))}
             </select>
           </label>
-          <label><span>Motore</span>
+          <label><span>{t("Motore")}</span>
             <select value={modello} onChange={(e) => setModello(e.target.value)}>
               {modelli.map((m) => <option key={m.id} value={m.model_id}>{m.label} · {eur(m.stima)}</option>)}
             </select>
           </label>
-          <label><span>Formato</span>
+          <label><span>{t("Formato")}</span>
             <select value={formato} onChange={(e) => setFormato(e.target.value)}>
-              <option value="4:5">4:5 — feed</option>
-              <option value="1:1">1:1 — quadrata</option>
-              <option value="9:16">9:16 — storie</option>
-              <option value="16:9">16:9 — orizzontale</option>
+              <option value="4:5">{t("4:5 — feed")}</option>
+              <option value="1:1">{t("1:1 — quadrata")}</option>
+              <option value="9:16">{t("9:16 — storie")}</option>
+              <option value="16:9">{t("16:9 — orizzontale")}</option>
             </select>
           </label>
-          <label><span>Varianti per lingua</span>
+          <label><span>{t("Varianti per lingua")}</span>
             <select value={varianti} onChange={(e) => setVarianti(Number(e.target.value))}>
               {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-          <label className="stb-largo"><span>Angolo — cosa deve far leva</span>
+          <label className="stb-largo"><span>{t("Angolo — cosa deve far leva")}</span>
             <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
               placeholder="dorme di là, ma tu non dormi" />
           </label>
-          <label className="stb-largo"><span>Brief — cosa NON deve mancare</span>
+          <label className="stb-largo"><span>{t("Brief — cosa NON deve mancare")}</span>
             <textarea rows={2} value={brief} onChange={(e) => setBrief(e.target.value)}
               placeholder="pagamento alla consegna, spedizione in 48h" />
           </label>
           <label className="stb-inline">
             <input type="checkbox" checked={prodotto} onChange={(e) => setProdotto(e.target.checked)} />
-            <span>Il prodotto compare nell&apos;immagine</span>
+            <span>{t("Il prodotto compare nell'immagine")}</span>
           </label>
         </div>
       </section>
@@ -237,13 +235,13 @@ export default function StaticheBlocco({
         </div>
         <div className="stb-conto-msg">
           {!quante
-            ? "Scegli almeno un'ad di partenza."
+            ? t("Scegli almeno un'ad di partenza.")
             : capiente
-              ? "Il tetto di oggi lo regge. Le immagini partono a gruppi e il lotto si può fermare e riprendere."
+              ? t("Il tetto di oggi lo regge. Le immagini partono a gruppi e il lotto si può fermare e riprendere.")
               : `Il tetto di oggi ne regge ${ciStanno}. Togli riferimenti o lingue, oppure alza il tetto in Motori e budget.`}
         </div>
         <button className="lp2-cta" disabled={!quante || !capiente || busy || !modello} onClick={lancia}>
-          {busy ? "…" : "Lancia il lotto"}
+          {busy ? "…" : t("Lancia il lotto")}
         </button>
       </div>
 
@@ -262,7 +260,7 @@ export default function StaticheBlocco({
                 {fatte}/{mie.length} fatte{errate ? ` · ${errate} in errore` : ""}
                 {L.stima !== null ? ` · stimato ${eur(L.stima)}` : ""}
               </span>
-              <span className={`stb-stato ${L.stato}`}>{L.stato === "finito" ? "finito" : "in corso"}</span>
+              <span className={`stb-stato ${L.stato}`}>{L.stato === "finito" ? t("finito") : t("in corso")}</span>
             </button>
 
             {su && (
@@ -273,10 +271,10 @@ export default function StaticheBlocco({
                 {L.stato !== "finito" && (
                   <div className="stb-riprendi">
                     <button className="skl-ghost" disabled={inCorso === L.id} onClick={() => avanza(L.id)}>
-                      {inCorso === L.id ? "Sta lavorando…" : "Riprendi il lotto"}
+                      {inCorso === L.id ? t("Sta lavorando…") : t("Riprendi il lotto")}
                     </button>
                     <span className="tk-muted">
-                      Chiudere la pagina mette in pausa: le righe restano, e riprende da dove era.
+                      {t("Chiudere la pagina mette in pausa: le righe restano, e riprende da dove era.")}
                     </span>
                   </div>
                 )}

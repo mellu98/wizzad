@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/LinguaProvider";
 import { verificaSpeech } from "@/lib/studio/prompting";
 
 // La libreria di tutto lo Studio.
@@ -102,6 +103,7 @@ export default function StudioLibreria({
   const [caricando, setCaricando] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [dettaglio, setDettaglio] = useState<Asset | null>(null);
+  const t = useT();
 
   // Finché ci sono generazioni in corso la pagina si aggiorna da sola: il
   // risultato compare al posto della card in caricamento, senza F5.
@@ -230,28 +232,28 @@ export default function StudioLibreria({
           }} />
         <button type="button" className="lib-carica" disabled={caricando}
           onClick={() => fileRef.current?.click()}>
-          {caricando ? "Carico…" : "+ Dal computer"}
+          {caricando ? t("Carico…") : t("+ Dal computer")}
         </button>
         <div className="lib-tipi" role="tablist" aria-label="Filtra per tipo">
-          {TIPI.map((t) => (
+          {TIPI.map((tt) => (
             <button
-              key={t.id}
+              key={tt.id}
               type="button"
-              className={`lib-tipo ${tipo === t.id ? "on" : ""}`}
-              onClick={() => setTipo(t.id)}
-              disabled={t.id !== "tutti" && !(conteggi[t.id] > 0)}
+              className={`lib-tipo ${tipo === tt.id ? "on" : ""}`}
+              onClick={() => setTipo(tt.id)}
+              disabled={tt.id !== "tutti" && !(conteggi[tt.id] > 0)}
             >
-              {t.label} <span>{conteggi[t.id] ?? 0}</span>
+              {t(tt.label)} <span>{conteggi[tt.id] ?? 0}</span>
             </button>
           ))}
         </div>
         {(progettiConAsset.length > 0 || haFuoriProgetto) && (
           <select className="lib-prog" value={progetto} onChange={(e) => setProgetto(e.target.value)} aria-label="Filtra per progetto">
-            <option value="tutti">Tutti i progetti</option>
+            <option value="tutti">{t("Tutti i progetti")}</option>
             {progettiConAsset.map((p) => (
               <option key={p.id} value={String(p.id)}>{p.nome}</option>
             ))}
-            {haFuoriProgetto && <option value="fuori">Fuori progetto (avatar)</option>}
+            {haFuoriProgetto && <option value="fuori">{t("Fuori progetto (avatar)")}</option>}
           </select>
         )}
       </div>
@@ -261,7 +263,7 @@ export default function StudioLibreria({
       {visibili.length === 0 && jobVisibili.length === 0 ? (
         <p className="tk-muted">
           {assets.length === 0
-            ? "Ancora niente in libreria. Ogni immagine, clip e voce generata nei progetti finisce qui da sola."
+            ? t("Ancora niente in libreria. Ogni immagine, clip e voce generata nei progetti finisce qui da sola.")
             : "Nessun asset con questi filtri."}
         </p>
       ) : (

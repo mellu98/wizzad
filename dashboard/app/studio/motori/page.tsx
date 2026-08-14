@@ -6,6 +6,7 @@ import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { tradutt } from "@/lib/i18n/attiva";
 
 export const dynamic = "force-dynamic";
 
@@ -27,16 +28,15 @@ export default async function StudioMotoriPage() {
 
   const b = (budRes.data as Budget | null) ?? { daily_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni_oggi: 0 };
   const senzaRif = modelli.filter((m) => m.kind === "image" && m.is_default && !m.ref_field);
+  const t = await tradutt();
 
   return (
     <>
       <div className="hm-hero">
-        <div className="hm-greet">Quanto può spendere, e con che motore</div>
-        <h1 className="hm-titolo">Motori e budget</h1>
+        <div className="hm-greet">{t("Quanto può spendere, e con che motore")}</div>
+        <h1 className="hm-titolo">{t("Motori e budget")}</h1>
         <p className="hm-sub">
-          Il tetto è <b>giornaliero, in euro, separato dalla spesa pubblicitaria</b>. Il motore
-          decide costo e resa di ogni generazione. Quando una generazione non parte, la risposta
-          sta in una di queste due sezioni. {prov.dettaglio}.
+          {t("Il tetto è giornaliero, in euro, separato dalla spesa pubblicitaria. Il motore decide costo e resa di ogni generazione. Quando una generazione non parte, la risposta sta in una di queste due sezioni.")} {prov.dettaglio}.
         </p>
       </div>
 
