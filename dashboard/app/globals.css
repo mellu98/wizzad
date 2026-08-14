@@ -9504,3 +9504,38 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
   font-size: 13px; line-height: 1.55; color: var(--ink-secondary); }
 .int-tenant b { color: var(--ink); }
 .int-tenant-ic { color: var(--accent); }
+
+/* ── Card della scena: l'intestazione stava su una riga sola ──────────
+   Otto controlli in un flex senza a capo: la riga usciva dalla card, e
+   l'unico elemento che poteva stringersi — il campo della durata —
+   collassava a zero lasciando una «s» orfana accanto al numero della
+   scena. Ora sono due righe: chi è e come sta, poi cosa fa. */
+.sb-scene-head { flex-wrap: wrap; row-gap: 8px; }
+.sb-scelte { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.sb-scelte .sb-tools { margin-left: auto; }
+
+/* La durata e la sua unità sono un pezzo solo, e non si stringe */
+.sb-durbox { display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto;
+  padding: 2px 9px 2px 4px; border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--bg); }
+.sb-durbox .sb-dur { width: 34px; margin: 0; padding: 2px 0 2px 4px; border: 0; background: none;
+  text-align: right; -moz-appearance: textfield; }
+.sb-durbox .sb-dur::-webkit-outer-spin-button,
+.sb-durbox .sb-dur::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sb-durbox .sb-dur:focus { outline: none; }
+.sb-durbox:focus-within { border-color: var(--accent); }
+
+/* I menu non spingono più fuori la riga: si accorciano con i puntini */
+.sb-scelte .sb-mani { flex: 0 1 auto; min-width: 0; max-width: 190px; text-overflow: ellipsis; }
+@media (max-width: 900px) { .sb-scelte .sb-mani { max-width: 140px; } }
+
+/* Il ritocco a parole */
+.sb-ritocco { display: flex; flex-direction: column; gap: 5px; margin-top: 2px; }
+.sb-ritocco input { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--accent);
+  background: var(--bg); color: var(--ink); font-family: inherit; font-size: 13px; width: 100%; }
+.sb-ritocco input:focus { outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.sb-ritocco-nota { font-size: 11px; line-height: 1.45; color: var(--ink-muted); }
+
+/* Il lettore audio: a tutta colonna, non 150px in mezzo al vuoto */
+.sb-audio { width: 100%; height: 34px; border-radius: 999px; }
+.sb-frame.tall + .sb-audio, .sb-frames:has(.tall) .sb-audio { width: 100%; }

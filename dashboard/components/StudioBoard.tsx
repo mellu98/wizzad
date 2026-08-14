@@ -327,12 +327,13 @@ export default function StudioBoard({
   // greenscreen. Il risultato NON sovrascrive niente — arriva in libreria come
   // versione, e da lì lo si sceglie col picker. Una pulizia è una modifica
   // chirurgica: si giudica prima di metterla in scena.
-  async function pulisciFrame(s: Scena, modo: string, nome: string) {
+  async function pulisciFrame(s: Scena, modo: string, nome: string, istruzione?: string) {
     if (!s.start_image_url) return;
     setBusy((b) => ({ ...b, [`pul-${s.id}`]: true })); setMsg(null);
     try {
       const j = await post("/api/studio/assets", {
         azione: "pulisci", url: s.start_image_url, modo, progetto_id: progettoId,
+        ...(istruzione ? { istruzione } : {}),
       });
       setMsg(j.ok
         ? `${nome}: in generazione (${eur(Number(j.stima))}). Arriva in libreria e nel tab Immagini — poi «⋯» o «Cambia dalla libreria» per metterla in scena.`
@@ -343,6 +344,9 @@ export default function StudioBoard({
 
   // La composizione avanzata: la scena a due avatar (o con elementi piazzati)
   // si COMPONE nel dialog, e la regia esce dalla struttura.
+  // Il ritocco a mano libera: quale scena ha il campo aperto, e cosa c'è
+  // scritto dentro. Sta qui e non nel DOM perché il polling ridisegna.
+  const [ritocco, setRitocco] = useState<Record<number, string | undefined>>({});
   const [composer, setComposer] = useState<number | null>(null);
   async function salvaComposizione(scenaId: number, layout: LayoutScena | null, regia: string | null) {
     patchScena(scenaId, { layout, ...(regia ? { prompt: regia } : {}) });
@@ -585,15 +589,19 @@ export default function StudioBoard({
               <div className="sb-scene-head">
                 <span className="sb-n">Scena {s.idx}</span>
                 {s.beat && <span className="sb-beat">{s.beat}</span>}
-                <input
-                  className="sb-dur" type="number" min={2} max={30} value={s.duration_s}
-                  onChange={(e) => patchScena(s.id, { duration_s: Number(e.target.value) })}
-                  onBlur={(e) => salva(s.id, "durata", Number(e.target.value))}
-                  title="Durata in secondi"
-                /><span className="sb-dur-s">s</span>
+                <span className="sb-durbox" title="Durata della clip in secondi">
+                  <input
+                    className="sb-dur" type="number" min={2} max={30} value={s.duration_s}
+                    onChange={(e) => patchScena(s.id, { duration_s: Number(e.target.value) })}
+                    onBlur={(e) => salva(s.id, "durata", Number(e.target.value))}
+                  />
+                  <span className="sb-dur-s">s</span>
+                </span>
                 <span className={`sb-st sb-st-${s.status}`}>
                   {s.status === "generating" ? "in generazione…" : s.status === "done" ? "clip pronta" : s.status === "error" ? "errore" : "bozza"}
                 </span>
+              </div>
+              <div className="sb-scelte">
                 <select className="sb-mani" value={s.shot ?? "non_specificato"} title="Cosa fanno le mani nella clip"
                   onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
                   {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
@@ -713,6 +721,7 @@ export default function StudioBoard({
                           sottotitoli: "Senza sottotitoli", angolo: "Senza figura nell'angolo",
                           personaggio: "Senza personaggio", greenscreen: "Su greenscreen",
                         };
+                        if (v === "libero") { setRitocco((r) => ({ ...r, [s.id]: "" })); e.currentTarget.value = ""; return; }
                         void pulisciFrame(s, v, nomi[v] ?? v);
                         e.currentTarget.value = "";
                       }}>
@@ -721,7 +730,31 @@ export default function StudioBoard({
                       <option value="angolo">🧹 Togli figura nell&apos;angolo</option>
                       <option value="personaggio">🧍 Togli il personaggio</option>
                       <option value="greenscreen">🟩 Metti su greenscreen</option>
+                      <option value="libero">✍️ Dimmi tu cosa cambiare…</option>
                     </select>
+                  )}
+                  {/* Il ritocco a parole: scrivi cosa cambiare e invia. Resta
+                      una modifica chirurgica — il resto dell'immagine non si
+                      tocca — e il risultato arriva in libreria come versione. */}
+                  {ritocco[s.id] !== undefined && (
+                    <div className="sb-ritocco">
+                      <input
+                        autoFocus value={ritocco[s.id] ?? ""}
+                        placeholder="es. togli la lampada · aggiungi una tazza sul tavolo · sfondo bianco"
+                        onChange={(e) => setRitocco((r) => ({ ...r, [s.id]: e.target.value }))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") { setRitocco((r) => ({ ...r, [s.id]: undefined })); return; }
+                          if (e.key !== "Enter") return;
+                          const testo = (ritocco[s.id] ?? "").trim();
+                          if (!testo) return;
+                          void pulisciFrame(s, "libero", testo, testo);
+                          setRitocco((r) => ({ ...r, [s.id]: undefined }));
+                        }}
+                      />
+                      <span className="sb-ritocco-nota">
+                        Invio per generare · Esc per annullare — cambia solo quello che scrivi
+                      </span>
+                    </div>
                   )}
                   {s.audio_url && (
                     <>

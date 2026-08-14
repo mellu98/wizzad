@@ -90,7 +90,7 @@ export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
     azione?: "riordina" | "elimina" | "anima" | "rifai" | "pulisci" | "scegli";
-    id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string;
+    id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string; istruzione?: string;
     progetto_id?: number; avatar_id?: number | null;
     prompt?: string; speech?: string; stile?: string; formato?: string; durata?: number;
     /** false = la scena si rifà SENZA il prodotto: non tutte le scene lo mostrano */
@@ -203,8 +203,27 @@ export async function POST(req: Request) {
 
   // ── Pulisci: sottotitoli via, personaggio via, oppure soggetto su verde ──
   if (body.azione === "pulisci") {
-    const p = PULIZIE[String(body.modo ?? "")];
-    if (!p) return NextResponse.json({ ok: false, error: `modo non valido (${Object.keys(PULIZIE).join(" | ")})` }, { status: 400 });
+    // «libero»: l'istruzione la scrivi tu. Resta una modifica chirurgica —
+    // stessi paletti delle pulizie fisse, perché il punto è cambiare UNA cosa
+    // senza che il modello ne rifaccia altre due per conto suo.
+    const libero = String(body.modo ?? "") === "libero";
+    const istruzione = String(body.istruzione ?? "").trim();
+    if (libero && !istruzione) {
+      return NextResponse.json({ ok: false, error: "Scrivi cosa vuoi cambiare." }, { status: 400 });
+    }
+    const p = libero
+      ? {
+          op: "ritocco",
+          label: istruzione.slice(0, 60),
+          prompt:
+            `Apply this change to the image: ${istruzione.slice(0, 600)}. ` +
+            "Change ONLY what is described. Everything else must stay identical: " +
+            "same subject, same face, same pose, same composition, same colors, " +
+            "same lighting, same grain, same framing. Do not restyle, do not " +
+            "upscale, do not crop, do not add text or watermarks.",
+        }
+      : PULIZIE[String(body.modo ?? "")];
+    if (!p) return NextResponse.json({ ok: false, error: `modo non valido (${Object.keys(PULIZIE).join(" | ")} | libero)` }, { status: 400 });
     const r = await avviaImmagine({
       prompt: p.prompt, aspectRatio: formato,
       riferimenti: [urlSorgente],
