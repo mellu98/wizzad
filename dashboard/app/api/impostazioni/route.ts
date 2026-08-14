@@ -22,6 +22,42 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
 
   const azione = String(body.azione ?? "");
+
+  // ── La valuta dell'abbonamento ──────────────────────────────────────────
+  //
+  // Cambia come il cliente LEGGE i prezzi, col tasso manuale del catalogo.
+  // L'addebito vero lo fa Whop nella valuta del prodotto collegato: qui non
+  // si promette un cambio, si dichiara una conversione.
+  if (azione === "valuta") {
+    const codice = String(body.valuta ?? "").trim().toUpperCase();
+    const supa = getServerSupabase();
+    const { data: v } = await supa.from("billing_valute")
+      .select("codice, attiva").eq("codice", codice).maybeSingle();
+    if (!(v as { attiva: boolean } | null)?.attiva) {
+      return NextResponse.json({ ok: false, error: `valuta non disponibile: ${codice}` }, { status: 400 });
+    }
+    const { error } = await supa.from("accounts").update({ valuta: codice }).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    await registra({ brand: BRAND, attore: io?.email ?? null, ruolo: io?.ruolo ?? null,
+      azione: "impostazione_cambiata", oggetto: "valuta", dettaglio: { valuta: codice }, ip: ipDi(req) });
+    return NextResponse.json({ ok: true, verified: true, valuta: codice });
+  }
+
+  // ── Chi è questo account: la risposta dell'onboarding ───────────────────
+  if (azione === "tipo_attivita") {
+    const tipo = String(body.tipo ?? "");
+    if (!["ecommerce", "infobusiness", "agenzia", "prova"].includes(tipo)) {
+      return NextResponse.json({ ok: false, error: "tipo non valido" }, { status: 400 });
+    }
+    const supa = getServerSupabase();
+    const { error } = await supa.from("accounts")
+      .update({ tipo_attivita: tipo, onboarding_il: new Date().toISOString() }).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    await registra({ brand: BRAND, attore: io?.email ?? null, ruolo: io?.ruolo ?? null,
+      azione: "impostazione_cambiata", oggetto: "tipo_attivita", dettaglio: { tipo }, ip: ipDi(req) });
+    return NextResponse.json({ ok: true, verified: true, tipo });
+  }
+
   if (azione !== "lingua" && azione !== "lingua_ui") {
     return NextResponse.json({ ok: false, error: "azione non valida" }, { status: 400 });
   }

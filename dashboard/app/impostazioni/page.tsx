@@ -26,13 +26,16 @@ const giorno = (v: string | null) =>
 
 export default async function ImpostazioniPage() {
   const BRAND = await brandAttivo();
-  const [io, conto, linguaInterfaccia, pianiRes] = await Promise.all([
+  const [io, conto, linguaInterfaccia, pianiRes, valuteRes] = await Promise.all([
     utenteCorrente(), leggiConto(BRAND), linguaUI(),
     getServerSupabase().from("billing_plans")
       .select("slug, nome, descrizione, prezzo_mese, max_brand, max_utenti")
       .eq("attivo", true).eq("pubblico", true).order("sort"),
+    getServerSupabase().from("billing_valute")
+      .select("codice, nome").eq("attiva", true).order("sort"),
   ]);
   const piani = ((pianiRes.data as { slug: string; nome: string; descrizione: string | null; prezzo_mese: number; max_brand: number; max_utenti: number }[]) ?? []);
+  const valute = ((valuteRes.data as { codice: string; nome: string }[]) ?? []);
 
   if (conto.errore) {
     return (
@@ -111,6 +114,9 @@ export default async function ImpostazioniPage() {
             fineSeDisdici={conto.fineSeDisdici}
             proprietario={proprietario}
             posizioni={conto.posizioni.length}
+            valuta={conto.valuta}
+            tasso={conto.tasso}
+            valute={valute}
           />
         </div>
 

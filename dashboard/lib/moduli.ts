@@ -1,0 +1,47 @@
+// I moduli di un piano, e quale modulo copre ogni rotta.
+//
+// Solo dati e funzioni pure: attraversa il confine client/server.
+//
+// Il principio: Hermes e le integrazioni commerce sono ADDON. Chi ha solo lo
+// Studio non deve vederli — non «vederli spenti», proprio non vederli: una
+// stanza chiusa a chiave in casa d'altri fa venire domande, una parete no.
+
+export const TUTTI_I_MODULI = ["studio", "numeri", "hermes", "commerce"] as const;
+export type Modulo = (typeof TUTTI_I_MODULI)[number];
+
+/**
+ * I moduli effettivi di un piano.
+ *
+ * `billing_plans.moduli` comanda; se è vuota (piani legacy mai compilati) si
+ * cade sulla mappa per slug, e in fondo su «tutto» — un piano sconosciuto è
+ * quasi certamente uno vecchio di un cliente pagante, e chiudergli le stanze
+ * per un dato mancante è il torto peggiore dei due.
+ */
+export function moduliDiPiano(slug: string, daCatalogo?: string[] | null): Set<string> {
+  if (daCatalogo && daCatalogo.length) return new Set(daCatalogo);
+  if (slug === "ads_ai" || slug === "dev") return new Set(["studio"]);
+  return new Set(TUTTI_I_MODULI);
+}
+
+/**
+ * Il modulo che copre una rotta. `null` = fuori dai moduli: impostazioni,
+ * crediti, inviti, accesso e vetrina non si chiudono mai — sono il rapporto
+ * fra il cliente e il suo account, non una funzione del piano.
+ */
+export function moduloDiRotta(pathname: string): Modulo | null {
+  const p = (pref: string) => pathname === pref || pathname.startsWith(pref + "/");
+
+  if (p("/hermes")) return "hermes";
+
+  if (["/dashboard", "/finance", "/vendite", "/fulfillment", "/trackem",
+       "/marketing", "/domande", "/analisi", "/graph", "/ordini", "/piano"].some(p)) return "numeri";
+
+  if (["/integrazioni/shopify", "/integrazioni/meta", "/integrazioni/widrop"].some(p)) return "commerce";
+
+  if (["/studio", "/tools", "/bibbia"].some(p)) return "studio";
+
+  return null;
+}
+
+/** I connettori della pagina Integrazioni che appartengono al modulo commerce. */
+export const CONNETTORI_COMMERCE = new Set(["shopify", "meta", "widrop"]);

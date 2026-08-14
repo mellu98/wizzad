@@ -7,6 +7,9 @@ import { LinguaProvider } from "@/components/LinguaProvider";
 import { accessoNonConfigurato } from "@/lib/auth";
 import { linguaUI } from "@/lib/i18n/attiva";
 import BloccoAccesso from "@/components/BloccoAccesso";
+import Onboarding from "@/components/Onboarding";
+import ConfiniModuli from "@/components/ConfiniModuli";
+import { TUTTI_I_MODULI } from "@/lib/moduli";
 import { utenteCorrente } from "@/lib/auth";
 import { leggiConto } from "@/lib/account";
 import { brandAttivo } from "@/lib/brand";
@@ -36,13 +39,24 @@ export default async function RootLayout({
   // account fermi. Le porte (impostazioni, crediti, accesso, vetrina) le
   // decide il componente, che conosce la rotta.
   let blocco: { titolo: string; spiegazione: string } | null = null;
+  // La prima domanda («chi sei?») compare quando manca la risposta E l'accesso
+  // è aperto: prima si entra, poi si chiacchiera. Mai al superadmin, che gira
+  // dentro gli account degli altri e non deve rispondere al posto loro.
+  let onboarding: { nome: string } | null = null;
+  // I moduli del piano: cosa questa sessione vede. Il superadmin vede tutto —
+  // gira dentro gli account degli altri, e un confine che vale anche per lui
+  // e' un superadmin che non puo' fare assistenza.
+  let moduli: string[] = [...TUTTI_I_MODULI];
   const io = await utenteCorrente();
   if (io && io.ruolo !== "superadmin") {
     try {
       const conto = await leggiConto(await brandAttivo());
       if (!conto.errore && !conto.quadro.accesso) {
         blocco = { titolo: conto.quadro.titolo, spiegazione: conto.quadro.spiegazione };
+      } else if (!conto.errore && !conto.tipoAttivita) {
+        onboarding = { nome: conto.name };
       }
+      if (!conto.errore) moduli = conto.moduli;
     } catch {
       // Se il conto non si legge, non si mura: un errore nostro non deve
       // chiudere fuori un cliente che paga.
@@ -59,8 +73,13 @@ export default async function RootLayout({
           {/* Topbar globale: presente in ogni pagina, ancorata in alto a destra. */}
           <Topbar />
           {blocco && <BloccoAccesso titolo={blocco.titolo} spiegazione={blocco.spiegazione} />}
+          {!blocco && onboarding && <Onboarding nomeAccount={onboarding.nome} />}
+          {!blocco && <ConfiniModuli moduli={moduli} />}
           {children}
-          <HermesDock />
+          {/* Hermes e' un addon: chi ha solo lo Studio non deve nemmeno
+              vederne il dock. Un widget sempre presente racconta un prodotto
+              che quel piano non contiene. */}
+          {moduli.includes("hermes") && <HermesDock />}
         </LinguaProvider>
       </body>
     </html>

@@ -14,7 +14,7 @@ export const maxDuration = 300;
 // trascrizione Scribe automatica), un frame marcato, o una foto di avatar.
 export async function POST(req: Request) {
   let body: {
-    azione?: "firma" | "registra_video" | "registra_frame" | "registra_avatar" | "trascrivi" | "url_pubblico";
+    azione?: "firma" | "registra_video" | "registra_frame" | "registra_avatar" | "trascrivi" | "url_pubblico" | "registra_libreria";
     nome?: string; content_type?: string;
     progetto_id?: number; avatar_id?: number; path?: string; t?: number;
   };
@@ -71,6 +71,23 @@ export async function POST(req: Request) {
       .update({ reference_transcript: tr.testo ?? "", reference_words: tr.parole ?? null, reference_translation: null })
       .eq("id", body.progetto_id);
     return NextResponse.json({ ok: true, transcript: tr.testo });
+  }
+
+  // Un'immagine dal computer entra in libreria come asset a se': senza
+  // progetto, senza scena. Serve a due cose vere — fare da riferimento per le
+  // statiche in blocco, e portare dentro materiale girato fuori. `source:
+  // "upload"` la distingue dal generato: non ha prompt, non ha job, e non deve
+  // fingerli.
+  if (body.azione === "registra_libreria") {
+    if (!body.path) return NextResponse.json({ ok: false, error: "path mancante" }, { status: 400 });
+    const url = publicUrl(body.path);
+    const { data, error } = await supabase.from("studio_assets").insert({
+      brand: (await brandAttivo()), project_id: null, scene_id: null,
+      kind: "image", url, source: "upload", prompt: null,
+      meta: { origine: "caricata dal computer" },
+    }).select("id").single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, id: (data as { id: number }).id, url });
   }
 
   if (body.azione === "registra_frame") {

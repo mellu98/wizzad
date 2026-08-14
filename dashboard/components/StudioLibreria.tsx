@@ -99,6 +99,8 @@ export default function StudioLibreria({
   const [tipo, setTipo] = useState("tutti");
   const [progetto, setProgetto] = useState<string>("tutti");
   const [msg, setMsg] = useState<string | null>(null);
+  const [caricando, setCaricando] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [dettaglio, setDettaglio] = useState<Asset | null>(null);
 
   // Finché ci sono generazioni in corso la pagina si aggiorna da sola: il
@@ -191,6 +193,45 @@ export default function StudioLibreria({
   return (
     <>
       <div className="lib-filtri">
+        {/* Dal computer alla libreria: stesso percorso firmato degli altri
+            upload (il browser carica dritto su storage, il server non vede i
+            byte). Le immagini caricate sono materiale come le generate: fanno
+            da riferimento per le statiche e da partenza per «rifai». */}
+        <input ref={fileRef} type="file" accept="image/*" multiple hidden
+          onChange={async (e) => {
+            const files = [...(e.target.files ?? [])];
+            if (!files.length) return;
+            setCaricando(true); setMsg(null);
+            let fatte = 0;
+            try {
+              for (const f of files.slice(0, 12)) {
+                const firma = await fetch("/api/studio/upload", {
+                  method: "POST", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ azione: "firma", nome: f.name, content_type: f.type }),
+                }).then((r) => r.json());
+                if (!firma.ok) throw new Error(firma.error ?? "firma non riuscita");
+                const put = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": f.type || "image/jpeg" }, body: f });
+                if (!put.ok) throw new Error(`upload fallito (HTTP ${put.status})`);
+                const reg = await fetch("/api/studio/upload", {
+                  method: "POST", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ azione: "registra_libreria", path: firma.path }),
+                }).then((r) => r.json());
+                if (!reg.ok) throw new Error(reg.error ?? "registrazione non riuscita");
+                fatte += 1;
+              }
+              setMsg(fatte === 1 ? "Immagine caricata." : `${fatte} immagini caricate.`);
+              router.refresh();
+            } catch (err) {
+              setMsg(`${fatte ? `${fatte} caricate, poi ` : ""}errore: ${(err as Error).message}`);
+            } finally {
+              setCaricando(false);
+              if (fileRef.current) fileRef.current.value = "";
+            }
+          }} />
+        <button type="button" className="lib-carica" disabled={caricando}
+          onClick={() => fileRef.current?.click()}>
+          {caricando ? "Carico…" : "+ Dal computer"}
+        </button>
         <div className="lib-tipi" role="tablist" aria-label="Filtra per tipo">
           {TIPI.map((t) => (
             <button

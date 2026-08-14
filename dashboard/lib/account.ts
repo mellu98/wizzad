@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { canone, prezzoDelPeriodo } from "@/lib/ruota";
 import { statoAbbonamento, fineDelPeriodo, type Quadro } from "@/lib/abbonamento";
+import { moduliDiPiano, TUTTI_I_MODULI } from "@/lib/moduli";
 
 // L'account visto da chi lo possiede, non dal superadmin.
 //
@@ -37,6 +38,11 @@ export type Conto = {
   fineSeDisdici: { data: string; certa: boolean };
   pianoProssimo: string | null;
   disdettaIl: string | null;
+  /** in cosa il cliente legge i prezzi, col tasso manuale del catalogo */
+  valuta: string; tasso: number;
+  tipoAttivita: string | null;
+  /** i moduli del piano: cosa questo account vede e cosa no */
+  moduli: string[];
   errore?: string;
 };
 
@@ -59,6 +65,7 @@ export async function leggiConto(brand: string): Promise<Conto> {
       disdetta_il: null, attivo_fino_al: null, piano_prossimo: null, chiuso_il: null,
     }, oggi()),
     fineSeDisdici: { data: oggi(), certa: false }, pianoProssimo: null, disdettaIl: null,
+    valuta: "EUR", tasso: 1, tipoAttivita: null, moduli: [...TUTTI_I_MODULI],
   };
   try {
     // L'abbonamento è del proprietario: una posizione non ha un piano suo, e
@@ -78,7 +85,7 @@ export async function leggiConto(brand: string): Promise<Conto> {
     if (!a) return { ...base, errore: "Account inesistente" };
 
     const { data: pd } = await supabase.from("billing_plans")
-      .select("slug, nome, prezzo_mese, max_brand, max_utenti, prezzo_brand_extra, gratuito")
+      .select("slug, nome, prezzo_mese, max_brand, max_utenti, prezzo_brand_extra, gratuito, moduli")
       .eq("slug", String(a.plan)).maybeSingle();
     const piano = pd as Conto["piano"];
 
@@ -122,6 +129,15 @@ export async function leggiConto(brand: string): Promise<Conto> {
       fineSeDisdici: fineDelPeriodo((a.rinnovo_il as string) ?? null, oggi()),
       pianoProssimo: (a.piano_prossimo as string) ?? null,
       disdettaIl: (a.disdetta_il as string) ?? null,
+      valuta: String(a.valuta ?? "EUR"),
+      tipoAttivita: (a.tipo_attivita as string) ?? null,
+      moduli: [...moduliDiPiano(String(a.plan), (piano as unknown as { moduli?: string[] } | null)?.moduli)],
+      tasso: await (async () => {
+        const v = String(a.valuta ?? "EUR");
+        if (v === "EUR") return 1;
+        const { data: t } = await supabase.from("billing_valute").select("tasso").eq("codice", v).maybeSingle();
+        return Number((t as { tasso: number } | null)?.tasso ?? 1);
+      })(),
     };
   } catch (e) {
     return { ...base, errore: (e as Error).message };

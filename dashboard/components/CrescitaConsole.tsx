@@ -36,6 +36,18 @@ type PremioRiga = {
   fuori: null | "spento" | "esaurito" | "peso zero";
 };
 type Giro = { id: number; brand: string; prize_nome: string; prize_tipo: string; probabilita: number | null; creato_il: string };
+type Codice = {
+  codice: string; brand: string; attivo: boolean; usi: number; convertiti: number;
+  etichetta: string | null; accordo: string | null;
+  sconto_invitato_pct: number; sconto_invitato_periodi: number;
+  premio_referrer_pct: number; premio_referrer_periodi: number;
+  con_giro: boolean; max_usi: number | null; scade_il: string | null;
+};
+type Coupon = {
+  id: number; brand: string; percentuale: number; periodi: number; motivo: string;
+  origine: string; valido_dal: string; scade_il: string | null; usato_il: string | null;
+};
+type ValutaRiga = { codice: string; nome: string; tasso: number; attiva: boolean; updated_at: string };
 type Premiato = { id: number; brand: string; tipo: string; nome: string; valore_eur: number; stato: string; creato_il: string; nota: string | null };
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
@@ -45,11 +57,13 @@ const TIPI = ["niente", "crediti", "ricarica", "coupon", "servizio", "consulenza
 
 export default function CrescitaConsole({
   piani, abbonati, referral, codici, premi, costoGiro, giri, daConsegnare, ticketLiberi,
+  coupons, valute,
 }: {
   piani: Piano[]; abbonati: Abbonato[]; referral: Referral[];
-  codici: { codice: string; brand: string; attivo: boolean; usi: number }[];
+  codici: Codice[];
   premi: PremioRiga[]; costoGiro: number; giri: Giro[];
   daConsegnare: Premiato[]; ticketLiberi: Record<string, number>;
+  coupons: Coupon[]; valute: ValutaRiga[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -188,13 +202,65 @@ export default function CrescitaConsole({
           <h3>Affiliati</h3>
           <span className="tk-muted">il premio scatta alla conversione, non alla registrazione</span>
         </div>
+        {/* Ogni codice porta il SUO accordo: i numeri stanno sulla riga, non in
+            un if nel codice. Il default (50% un mese + giro) e' l'accordo di
+            piattaforma; un affiliato con patti diversi ha numeri diversi. */}
+        <form className="skl-sotto" style={{ marginBottom: 14 }} onSubmit={(e) => {
+          e.preventDefault();
+          const f = campi(e.currentTarget);
+          invia({ azione: "codice_salva", ...f, con_giro: f.con_giro === "on" }, "cod", `Accordo salvato su ${f.codice}`)
+            .then((esito) => { if (esito) (e.target as HTMLFormElement).reset?.(); });
+        }}>
+          <b>Nuovo codice / accordo</b>
+          <p className="tk-muted">
+            Il codice puo' essere leggibile («CAMI20»): un codice detto a voce in un video
+            deve potersi ricordare. I due lati sono separati: cosa ottiene chi entra col
+            codice, e cosa ottiene chi l&apos;ha portato — a ogni conversione, non alla registrazione.
+          </p>
+          <div className="cre-tre">
+            <label><span>Codice</span><input name="codice" required placeholder="CAMI20" /></label>
+            <label><span>Brand dell&apos;affiliato</span>
+              <select name="brand">{abbonati.map((a) => <option key={a.brand} value={a.brand}>{a.name}</option>)}</select>
+            </label>
+            <label><span>Etichetta</span><input name="etichetta" placeholder="Accordo Cami · Q3" /></label>
+            <label><span>Sconto a chi entra %</span><input name="sconto_invitato_pct" type="number" min={0} max={100} defaultValue={0} /></label>
+            <label><span>… per quanti mesi</span><input name="sconto_invitato_periodi" type="number" min={1} defaultValue={1} /></label>
+            <label><span>Premio all&apos;affiliato %</span><input name="premio_referrer_pct" type="number" min={0} max={100} defaultValue={50} /></label>
+            <label><span>… per quanti mesi</span><input name="premio_referrer_periodi" type="number" min={1} defaultValue={1} /></label>
+            <label><span>Max conversioni (vuoto = ∞)</span><input name="max_usi" type="number" min={1} /></label>
+            <label><span>Scade il</span><input name="scade_il" type="date" /></label>
+          </div>
+          <label className="stb-inline"><input type="checkbox" name="con_giro" defaultChecked /><span>Un giro di ruota a conversione</span></label>
+          <label><span>L&apos;accordo, in parole</span><input name="accordo" placeholder="chi e', cosa gli spetta, fino a quando" /></label>
+          <button className="lp2-cta" type="submit" disabled={busy === "cod"}>{busy === "cod" ? "…" : "Salva l'accordo"}</button>
+        </form>
+
         {codici.length > 0 && (
-          <div className="cre-codici">
-            {codici.map((c) => (
-              <span className={`cre-codice${c.attivo ? "" : " off"}`} key={c.codice}>
-                <code>{c.codice}</code> {c.brand} · {c.usi} inviti
-              </span>
-            ))}
+          <div className="table-wrap" style={{ marginBottom: 14 }}>
+            <table>
+              <thead>
+                <tr><th>Codice</th><th>Affiliato</th><th>Chi entra ottiene</th><th>L&apos;affiliato ottiene</th>
+                  <th style={{ textAlign: "right" }}>Usi</th><th>Scade</th><th></th></tr>
+              </thead>
+              <tbody>
+                {codici.map((c) => (
+                  <tr key={c.codice} className={c.attivo ? "" : "cre-fuori"}>
+                    <td><code>{c.codice}</code>{c.etichetta && <em className="cre-da"> {c.etichetta}</em>}</td>
+                    <td className="tk-muted">{c.brand}</td>
+                    <td>{c.sconto_invitato_pct > 0 ? `−${c.sconto_invitato_pct}% × ${c.sconto_invitato_periodi} mesi` : "—"}</td>
+                    <td>−{c.premio_referrer_pct}% × {c.premio_referrer_periodi} {c.premio_referrer_periodi === 1 ? "mese" : "mesi"}{c.con_giro ? " + giro" : ""}</td>
+                    <td style={{ textAlign: "right" }}>{c.convertiti}/{c.usi}{c.max_usi != null ? ` (max ${c.max_usi})` : ""}</td>
+                    <td className="tk-muted">{c.scade_il ?? "—"}</td>
+                    <td className="cre-az">
+                      <button className="skl-ghost" disabled={busy === `cd${c.codice}`}
+                        onClick={() => invia({ azione: "codice_salva", codice: c.codice, attivo: !c.attivo }, `cd${c.codice}`, c.attivo ? "Codice spento" : "Codice acceso")}>
+                        {c.attivo ? "Spegni" : "Accendi"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
         <div className="table-wrap">
@@ -228,6 +294,101 @@ export default function CrescitaConsole({
                 </tr>
               ))}
               {!referral.length && <tr><td colSpan={5} className="tk-muted">Nessun invito ancora.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ── I coupon ── */}
+      <div className="panel" style={{ marginTop: 18 }}>
+        <div className="panel-head">
+          <h3>Coupon</h3>
+          <span className="tk-muted">un coupon = un periodo scontato, in coda</span>
+        </div>
+        <p className="tk-muted" style={{ fontSize: 12, lineHeight: 1.65, marginTop: 0 }}>
+          Cosa fa un coupon: <b>sconta UN periodo di rinnovo</b>, in percentuale. Piu' coupon
+          sullo stesso account si mettono <b>in fila</b> (prima il piu' alto), non si sommano:
+          due 50% sono due mesi a meta' prezzo, mai un mese gratis. La percentuale non ha
+          valuta, quindi lo sconto non si rompe quando un tasso cambia. Nascono dagli inviti,
+          dalla ruota, o da qui a mano.
+        </p>
+        <form className="cnt-riga" style={{ maxWidth: 640 }} onSubmit={(e) => {
+          e.preventDefault();
+          const f = campi(e.currentTarget);
+          invia({ azione: "coupon_crea", brand: f.brand, percentuale: f.percentuale, periodi: f.periodi, motivo: f.motivo || "assegnato a mano", scade_il: f.scade_il || undefined }, "cp", "Coupon in coda");
+        }}>
+          <select name="brand">{abbonati.map((a) => <option key={a.brand} value={a.brand}>{a.name}</option>)}</select>
+          <input name="percentuale" type="number" min={1} max={100} placeholder="%" required style={{ maxWidth: 70 }} />
+          <input name="periodi" type="number" min={1} defaultValue={1} style={{ maxWidth: 60 }} title="periodi" />
+          <input name="motivo" placeholder="motivo" />
+          <input name="scade_il" type="date" title="scade il" />
+          <button className="lp2-cta" type="submit" disabled={busy === "cp"}>{busy === "cp" ? "…" : "Crea"}</button>
+        </form>
+        <div className="table-wrap" style={{ marginTop: 12 }}>
+          <table>
+            <thead><tr><th>Account</th><th style={{ textAlign: "right" }}>Sconto</th><th>Motivo</th><th>Da dove</th><th>Valido</th><th>Stato</th><th></th></tr></thead>
+            <tbody>
+              {coupons.map((c) => (
+                <tr key={c.id} className={c.usato_il ? "cre-fuori" : ""}>
+                  <td>{c.brand}</td>
+                  <td style={{ textAlign: "right" }}><b>−{c.percentuale}%</b></td>
+                  <td className="tk-muted">{c.motivo}</td>
+                  <td className="tk-muted">{c.origine}</td>
+                  <td className="tk-muted">{c.valido_dal}{c.scade_il ? ` → ${c.scade_il}` : ""}</td>
+                  <td className={c.usato_il ? "tk-muted" : "tk-good"}>{c.usato_il ? `usato il ${c.usato_il}` : "in coda"}</td>
+                  <td className="cre-az">
+                    {!c.usato_il && (
+                      <button className="skl-ghost" disabled={busy === `cq${c.id}`}
+                        onClick={() => invia({ azione: "coupon_annulla", id: c.id }, `cq${c.id}`, "Coupon annullato")}>
+                        Annulla
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!coupons.length && <tr><td colSpan={7} className="tk-muted">Nessun coupon ancora.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ── Le valute ── */}
+      <div className="panel" style={{ marginTop: 18 }}>
+        <div className="panel-head">
+          <h3>Valute</h3>
+          <span className="tk-muted">tassi manuali: li aggiorni tu, mai il mercato del giorno</span>
+        </div>
+        <p className="tk-muted" style={{ fontSize: 12, lineHeight: 1.65, marginTop: 0 }}>
+          Il listino resta uno, in euro. Il cliente sceglie in cosa leggerlo, e la
+          conversione usa questi tassi: un canone che si muove col cambio e' un prezzo che
+          nessuno ha promesso. L&apos;addebito vero lo fa Whop nella valuta del prodotto collegato.
+        </p>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Valuta</th><th style={{ textAlign: "right" }}>Per 1 €</th><th>Aggiornato</th><th></th></tr></thead>
+            <tbody>
+              {valute.map((v) => (
+                <tr key={v.codice} className={v.attiva ? "" : "cre-fuori"}>
+                  <td><b>{v.codice}</b> <span className="tk-muted">{v.nome}</span></td>
+                  <td style={{ textAlign: "right" }}>
+                    <input className="cre-peso" style={{ width: 84 }} type="number" step="0.01" min="0.01" defaultValue={v.tasso}
+                      disabled={v.codice === "EUR"}
+                      onBlur={(e) => {
+                        const t = Number(e.target.value);
+                        if (t > 0 && t !== v.tasso) invia({ azione: "valuta_salva", codice: v.codice, tasso: t }, `v${v.codice}`, `Tasso ${v.codice} aggiornato`);
+                      }} />
+                  </td>
+                  <td className="tk-muted">{giorno(v.updated_at)}</td>
+                  <td className="cre-az">
+                    {v.codice !== "EUR" && (
+                      <button className="skl-ghost" disabled={busy === `v${v.codice}`}
+                        onClick={() => invia({ azione: "valuta_salva", codice: v.codice, tasso: v.tasso, attiva: !v.attiva }, `v${v.codice}`, v.attiva ? "Valuta spenta" : "Valuta accesa")}>
+                        {v.attiva ? "Spegni" : "Accendi"}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

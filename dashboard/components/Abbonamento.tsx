@@ -13,6 +13,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { prezzoIn } from "@/lib/valute";
 
 type Quadro = {
   stato: string; accesso: boolean; scadenza: string | null; giorni: number | null;
@@ -21,7 +22,7 @@ type Quadro = {
 };
 type Piano = { slug: string; nome: string; descrizione: string | null; prezzo_mese: number; max_brand: number; max_utenti: number };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+
 const data = (v: string | null) =>
   v ? new Date(v + "T00:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "—";
 
@@ -35,12 +36,13 @@ const MOTIVI = [
 
 export default function Abbonamento({
   quadro, piano, piani, pianoProssimo, canoneTotale, prossimo, scontoAttivo,
-  fineSeDisdici, proprietario, posizioni,
+  fineSeDisdici, proprietario, posizioni, valuta, tasso, valute,
 }: {
   quadro: Quadro; piano: Piano | null; piani: Piano[]; pianoProssimo: string | null;
   canoneTotale: number; prossimo: number; scontoAttivo: number | null;
   fineSeDisdici: { data: string; certa: boolean };
   proprietario: boolean; posizioni: number;
+  valuta: string; tasso: number; valute: { codice: string; nome: string }[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -53,17 +55,24 @@ export default function Abbonamento({
   async function invia(corpo: Record<string, unknown>, chiave: string) {
     setBusy(chiave); setErrore(null); setOk(null);
     try {
-      const r = await fetch("/api/account", {
+      const rotta = corpo.azione === "valuta" ? "/api/impostazioni" : "/api/account";
+      const r = await fetch(rotta, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
       });
       const j = await r.json();
       if (!j.ok) { setErrore(j.error ?? "Operazione non riuscita"); return false; }
-      setOk(j.nota ?? "Fatto"); router.refresh(); return true;
+      setOk(j.nota ?? (corpo.azione === "valuta"
+        ? "Da adesso i prezzi li leggi in " + String(corpo.valuta) + ". L'addebito lo fa Whop nella valuta del prodotto collegato."
+        : "Fatto"));
+      router.refresh(); return true;
     } catch (e) { setErrore((e as Error).message); return false; }
     finally { setBusy(null); }
   }
 
   const nomePiano = (slug: string) => piani.find((p) => p.slug === slug)?.nome ?? slug;
+  // Ogni cifra passa da qui: meta' pagina in euro e meta' in dollari e' il
+  // modo piu' rapido per far credere a un cliente di pagare due volte.
+  const eur = (v: number) => prezzoIn(v, valuta, tasso);
 
   return (
     <div className="abb">
@@ -87,6 +96,13 @@ export default function Abbonamento({
 
         {/* Il conto, sempre visibile: nessuno deve andare a cercarlo altrove. */}
         <div className="abb-conto">
+          <span>
+            <em>Valuta</em>
+            <select className="abb-valuta" value={valuta} disabled={busy === "val"}
+              onChange={(e) => invia({ azione: "valuta", valuta: e.target.value }, "val")}>
+              {valute.map((v) => <option key={v.codice} value={v.codice}>{v.codice}</option>)}
+            </select>
+          </span>
           <span><em>Piano</em> {piano?.nome ?? "—"}</span>
           <span><em>Canone</em> {eur(canoneTotale)}{posizioni > 1 ? ` · ${posizioni} brand` : ""}</span>
           <span>
@@ -96,6 +112,13 @@ export default function Abbonamento({
               : `${eur(prossimo)}${scontoAttivo ? ` (−${scontoAttivo}%)` : ""}`}
           </span>
         </div>
+
+        {valuta !== "EUR" && (
+          <p className="abb-nota-valuta">
+            Prezzi convertiti col tasso impostato dalla piattaforma ({tasso} {valuta} per 1 €),
+            aggiornato a mano — mai col mercato del giorno. Listino di riferimento in euro.
+          </p>
+        )}
 
         {pianoProssimo && (
           <div className="abb-programmato">

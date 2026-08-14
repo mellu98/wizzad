@@ -98,6 +98,8 @@ export default async function CrescitaPage() {
         giri={c.giri}
         daConsegnare={c.daConsegnare}
         ticketLiberi={c.ticketLiberi}
+        coupons={c.coupons}
+        valute={c.valute}
       />
     </div>
   );

@@ -369,6 +369,13 @@ export default function Topbar({ title }: { title?: string }) {
               {/* switch brand/workspace, in riquadro come il riferimento */}
               <div className="tb-acc-ws">
                 <div className="tb-acc-ws-h">{tr("Cambia brand")}</div>
+                {io?.ruolo === "superadmin" && (
+                  <Link className="tb-acc-ws-row tb-acc-ws-admin" href="/admin" onClick={() => setOpenPanel(null)}>
+                    <span className="tb-acc-ws-ic">◇</span>
+                    <span className="tb-acc-ws-name">{tr("Plancia superadmin")}</span>
+                    <span className="tb-acc-ws-tag">{tr("tutta la piattaforma")}</span>
+                  </Link>
+                )}
                 {accounts.map((b) => (
                   <button type="button" className="tb-acc-ws-row tb-pop-btn" key={b.brand}
                     disabled={switching} onClick={() => cambiaBrand(b.brand)}>
@@ -386,8 +393,11 @@ export default function Topbar({ title }: { title?: string }) {
 
               {/* voci */}
               <div className="tb-acc-menu">
+                <Link className="tb-acc-row" href="/impostazioni" onClick={() => setOpenPanel(null)}>
+                  <span className="tb-acc-ic">⚙</span> {tr("Impostazioni")}
+                </Link>
                 <Link className="tb-acc-row" href="/integrazioni" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">⚙</span> {tr("Integrazioni e chiavi")}
+                  <span className="tb-acc-ic">⇄</span> {tr("Integrazioni e chiavi")}
                 </Link>
                 <Link className="tb-acc-row" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
                   <span className="tb-acc-ic">✓</span> {tr("Approvazioni")}
@@ -399,11 +409,6 @@ export default function Topbar({ title }: { title?: string }) {
                 <Link className="tb-acc-row" href="/hermes/runs" onClick={() => setOpenPanel(null)}>
                   <span className="tb-acc-ic">▦</span> {tr("Consumi ed esecuzioni")}
                 </Link>
-                {io?.ruolo === "superadmin" && (
-                  <Link className="tb-acc-row" href="/admin" onClick={() => setOpenPanel(null)}>
-                    <span className="tb-acc-ic">◇</span> {tr("Plancia superadmin")}
-                  </Link>
-                )}
                 {io ? (
                   <button type="button" className="tb-acc-row tb-pop-btn" onClick={async () => {
                     await fetch("/api/auth", { method: "DELETE" });

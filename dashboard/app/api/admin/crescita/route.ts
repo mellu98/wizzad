@@ -179,29 +179,63 @@ export async function POST(req: Request) {
     if (azione === "referral_converti") {
       const id = Number(body.id);
       const { data: r } = await supabase.from("referrals").select("*").eq("id", id).maybeSingle();
-      const ref = r as { id: number; referrer_brand: string; stato: string } | null;
+      const ref = r as { id: number; codice: string; referrer_brand: string; invitato_brand: string | null; stato: string } | null;
       if (!ref) return NextResponse.json({ ok: false, error: "invito inesistente" }, { status: 404 });
       if (ref.stato === "convertito") return NextResponse.json({ ok: false, error: "già convertito: il premio è già stato dato" }, { status: 400 });
 
-      const pct = Math.min(Math.max(Number(body.percentuale) || 50, 1), 100);
-      const { data: coup } = await supabase.from("billing_coupons").insert({
-        brand: ref.referrer_brand, percentuale: pct, periodi: 1,
-        motivo: `invito convertito #${ref.id}`, origine: "referral", origine_ref: ref.id,
-      }).select("id").single();
+      // L'accordo sta sul CODICE, non in un numero scolpito qui: un affiliato
+      // col suo accordo ha numeri suoi, e si leggono dalla plancia.
+      const { data: cRow } = await supabase.from("referral_codes").select("*").eq("codice", ref.codice).maybeSingle();
+      const patto = cRow as { premio_referrer_pct: number; premio_referrer_periodi: number;
+        sconto_invitato_pct: number; sconto_invitato_periodi: number;
+        con_giro: boolean; max_usi: number | null; scade_il: string | null } | null;
 
-      // Un invito convertito vale anche un giro: è la molla che tiene vivo il
-      // programma quando lo sconto da solo non basta più.
-      if (body.con_giro !== false) {
+      const oggiStr = new Date().toISOString().slice(0, 10);
+      if (patto?.scade_il && patto.scade_il < oggiStr) {
+        return NextResponse.json({ ok: false, error: `Il codice è scaduto il ${patto.scade_il}: l'accordo non copre questa conversione.` }, { status: 400 });
+      }
+      if (patto?.max_usi != null) {
+        const { count } = await supabase.from("referrals")
+          .select("id", { count: "exact", head: true }).eq("codice", ref.codice).eq("stato", "convertito");
+        if ((count ?? 0) >= patto.max_usi) {
+          return NextResponse.json({ ok: false, error: `Il codice ha già ${patto.max_usi} conversioni: l'accordo è al massimo.` }, { status: 400 });
+        }
+      }
+
+      // Lato referrer: lo sconto dell'accordo, un coupon per periodo pattuito.
+      const pct = Math.min(Math.max(Number(body.percentuale) || patto?.premio_referrer_pct || 50, 1), 100);
+      const periodi = Math.max(1, patto?.premio_referrer_periodi ?? 1);
+      let primoCoupon: number | null = null;
+      for (let i = 0; i < periodi; i += 1) {
+        const { data: coup } = await supabase.from("billing_coupons").insert({
+          brand: ref.referrer_brand, percentuale: pct, periodi: 1,
+          motivo: `invito convertito #${ref.id}${periodi > 1 ? ` (${i + 1}/${periodi})` : ""}`,
+          origine: "referral", origine_ref: ref.id,
+        }).select("id").single();
+        primoCoupon ??= (coup as { id: number } | null)?.id ?? null;
+      }
+
+      // Lato invitato: se l'accordo gli dà uno sconto e sappiamo chi è.
+      if (ref.invitato_brand && (patto?.sconto_invitato_pct ?? 0) > 0) {
+        for (let i = 0; i < Math.max(1, patto!.sconto_invitato_periodi); i += 1) {
+          await supabase.from("billing_coupons").insert({
+            brand: ref.invitato_brand, percentuale: patto!.sconto_invitato_pct, periodi: 1,
+            motivo: `benvenuto col codice ${ref.codice}`, origine: "referral", origine_ref: ref.id,
+          });
+        }
+      }
+
+      if (patto?.con_giro !== false && body.con_giro !== false) {
         await supabase.from("wheel_tickets").insert({ brand: ref.referrer_brand, motivo: "referral", origine_ref: ref.id });
       }
 
       await supabase.from("referrals").update({
         stato: "convertito", convertito_il: new Date().toISOString(),
-        premio_id: (coup as { id: number } | null)?.id ?? null,
+        premio_id: primoCoupon,
       }).eq("id", id);
 
-      await traccia(ref.referrer_brand, { referral: id, sconto: pct });
-      return NextResponse.json({ ok: true, verified: true, sconto: pct });
+      await traccia(ref.referrer_brand, { referral: id, sconto: pct, periodi, invitato_pct: patto?.sconto_invitato_pct ?? 0 });
+      return NextResponse.json({ ok: true, verified: true, sconto: pct, periodi });
     }
 
     if (azione === "referral_annulla") {
@@ -210,6 +244,56 @@ export async function POST(req: Request) {
       if (error) throw error;
       await traccia(String(body.id), { annullato: true });
       return NextResponse.json({ ok: true });
+    }
+
+    // ── Valute: il tasso lo imposti tu, mai un feed ─────────────────────────
+    if (azione === "valuta_salva") {
+      const codice = String(body.codice ?? "").trim().toUpperCase();
+      if (!/^[A-Z]{3}$/.test(codice)) return NextResponse.json({ ok: false, error: "codice ISO a 3 lettere" }, { status: 400 });
+      const tasso = Number(body.tasso);
+      if (!(tasso > 0)) return NextResponse.json({ ok: false, error: "tasso positivo richiesto" }, { status: 400 });
+      const riga: Record<string, unknown> = { codice, tasso, updated_at: new Date().toISOString() };
+      if (body.nome) riga.nome = String(body.nome);
+      if (body.attiva !== undefined) riga.attiva = body.attiva === true;
+      const { error } = await supabase.from("billing_valute").upsert(riga, { onConflict: "codice" });
+      if (error) throw error;
+      await traccia(`valuta:${codice}`, { tasso });
+      return NextResponse.json({ ok: true, verified: true });
+    }
+
+    // ── Codici con accordo: leggibili, coi numeri dell'affiliato ────────────
+    if (azione === "codice_salva") {
+      const codice = String(body.codice ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (codice.length < 3 || codice.length > 20) {
+        return NextResponse.json({ ok: false, error: "codice fra 3 e 20 caratteri (lettere e numeri)" }, { status: 400 });
+      }
+      const riga: Record<string, unknown> = { codice };
+      if (body.brand) {
+        const { data: acc } = await supabase.from("accounts").select("brand").eq("brand", String(body.brand)).maybeSingle();
+        if (!acc) return NextResponse.json({ ok: false, error: "il brand dell'affiliato non esiste" }, { status: 400 });
+        riga.brand = String(body.brand);
+      }
+      for (const c of ["etichetta", "accordo"]) if (body[c] !== undefined) riga[c] = String(body[c] ?? "").trim() || null;
+      for (const c of ["sconto_invitato_pct", "sconto_invitato_periodi", "premio_referrer_pct", "premio_referrer_periodi"]) {
+        if (body[c] !== undefined && body[c] !== "") riga[c] = Number(body[c]);
+      }
+      if (body.con_giro !== undefined) riga.con_giro = body.con_giro === true;
+      riga.max_usi = body.max_usi === "" || body.max_usi === undefined || body.max_usi === null ? null : Number(body.max_usi);
+      if (body.scade_il !== undefined) riga.scade_il = (body.scade_il as string) || null;
+      if (body.attivo !== undefined) riga.attivo = body.attivo === true;
+
+      // Upsert sul codice: creare e correggere un accordo sono la stessa
+      // scrittura, e la storia degli usi resta attaccata al codice.
+      const { error } = await supabase.from("referral_codes").upsert(riga, { onConflict: "codice" });
+      if (error) {
+        if (/violates foreign key|not-null/i.test(error.message)) {
+          return NextResponse.json({ ok: false, error: "per un codice nuovo serve il brand dell'affiliato" }, { status: 400 });
+        }
+        throw error;
+      }
+      const { data: riletto } = await supabase.from("referral_codes").select("*").eq("codice", codice).maybeSingle();
+      await traccia(`codice:${codice}`, { campi: Object.keys(riga) });
+      return NextResponse.json({ ok: true, verified: !!riletto, codice });
     }
 
     return NextResponse.json({ ok: false, error: `azione sconosciuta: ${azione}` }, { status: 400 });

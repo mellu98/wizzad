@@ -48,11 +48,28 @@ export type Giro = {
   probabilita: number | null; creato_il: string; attore: string | null;
 };
 
+export type Codice = {
+  codice: string; brand: string; attivo: boolean; usi: number; convertiti: number;
+  etichetta: string | null; accordo: string | null;
+  sconto_invitato_pct: number; sconto_invitato_periodi: number;
+  premio_referrer_pct: number; premio_referrer_periodi: number;
+  con_giro: boolean; max_usi: number | null; scade_il: string | null;
+};
+
+export type Coupon = {
+  id: number; brand: string; percentuale: number; periodi: number; motivo: string;
+  origine: string; valido_dal: string; scade_il: string | null; usato_il: string | null;
+};
+
+export type ValutaRiga = { codice: string; nome: string; tasso: number; attiva: boolean; updated_at: string };
+
 export type Crescita = {
   piani: Piano[];
   abbonati: Abbonato[];
   referral: Referral[];
-  codici: { codice: string; brand: string; attivo: boolean; usi: number }[];
+  codici: Codice[];
+  coupons: Coupon[];
+  valute: ValutaRiga[];
   premi: Quota[];
   costoGiro: number;
   giri: Giro[];
@@ -74,10 +91,11 @@ export async function leggiCrescita(): Promise<Crescita> {
   const vuoto: Crescita = {
     piani: [], abbonati: [], referral: [], codici: [], premi: [], costoGiro: 0,
     giri: [], daConsegnare: [], ticketLiberi: {}, mrr: 0, mrrLordo: 0,
+    coupons: [], valute: [],
   };
   try {
     const supabase = getServerSupabase();
-    const [pianiRes, accRes, coupRes, refRes, codRes, prizeRes, spinRes, premRes, tickRes] = await Promise.all([
+    const [pianiRes, accRes, coupRes, refRes, codRes, prizeRes, spinRes, premRes, tickRes, coupTuttiRes, valRes] = await Promise.all([
       supabase.from("billing_plans").select("*").order("sort"),
       supabase.from("accounts").select("brand, name, plan, status, prova_fino_al, prova_iniziata_il, rinnovo_il, pagamento_stato, referral_da, monthly_price, owner_brand").order("brand"),
       supabase.from("billing_coupons").select("*").is("usato_il", null).order("valido_dal"),
@@ -87,6 +105,8 @@ export async function leggiCrescita(): Promise<Crescita> {
       supabase.from("wheel_spins").select("id, brand, prize_nome, prize_tipo, probabilita, creato_il, attore").order("id", { ascending: false }).limit(60),
       supabase.from("premi_assegnati").select("*").order("id", { ascending: false }).limit(120),
       supabase.from("wheel_tickets").select("brand").is("usato_il", null),
+      supabase.from("billing_coupons").select("*").order("id", { ascending: false }).limit(80),
+      supabase.from("billing_valute").select("*").order("sort"),
     ]);
 
     const piani = ((pianiRes.data as Record<string, unknown>[]) ?? []).map((p) => ({
@@ -165,8 +185,24 @@ export async function leggiCrescita(): Promise<Crescita> {
 
     return {
       piani, abbonati, referral,
-      codici: ((codRes.data as { codice: string; brand: string; attivo: boolean }[]) ?? [])
-        .map((c) => ({ ...c, usi: usiDi[c.codice] ?? 0 })),
+      codici: ((codRes.data as Record<string, unknown>[]) ?? []).map((c) => ({
+        codice: String(c.codice), brand: String(c.brand), attivo: !!c.attivo,
+        usi: usiDi[String(c.codice)] ?? 0,
+        convertiti: referral.filter((r) => r.codice === c.codice && r.stato === "convertito").length,
+        etichetta: (c.etichetta as string) ?? null, accordo: (c.accordo as string) ?? null,
+        sconto_invitato_pct: Number(c.sconto_invitato_pct ?? 0),
+        sconto_invitato_periodi: Number(c.sconto_invitato_periodi ?? 1),
+        premio_referrer_pct: Number(c.premio_referrer_pct ?? 50),
+        premio_referrer_periodi: Number(c.premio_referrer_periodi ?? 1),
+        con_giro: c.con_giro !== false,
+        max_usi: c.max_usi === null || c.max_usi === undefined ? null : Number(c.max_usi),
+        scade_il: (c.scade_il as string) ?? null,
+      })),
+      coupons: ((coupTuttiRes.data as Coupon[]) ?? []),
+      valute: ((valRes.data as Record<string, unknown>[]) ?? []).map((v) => ({
+        codice: String(v.codice), nome: String(v.nome), tasso: Number(v.tasso),
+        attiva: !!v.attiva, updated_at: String(v.updated_at),
+      })),
       premi: quote(premiRighe) as Quota[],
       costoGiro: costoPerGiro(premiRighe),
       giri: ((spinRes.data as Giro[]) ?? []),

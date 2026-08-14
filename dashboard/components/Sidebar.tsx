@@ -172,9 +172,13 @@ function navPerPiano(piano: string): typeof NAV {
     },
     {
       group: "SISTEMA",
+      // Impostazioni, crediti e inviti restano: sono il rapporto fra il
+      // cliente e il suo account, e nessun piano li toglie.
       items: (sistema?.items ?? [])
-        .filter((it) => it.label === "Integrazioni")
-        .map((it) => ({ ...it, children: (it.children ?? []).filter((c) => INTEGRAZIONI_AI.has(c.href)) })),
+        .filter((it) => ["Integrazioni", "Impostazioni", "Crediti", "Invita"].includes(it.label))
+        .map((it) => it.label === "Integrazioni"
+          ? { ...it, children: (it.children ?? []).filter((c) => INTEGRAZIONI_AI.has(c.href)) }
+          : it),
     },
   ];
 }

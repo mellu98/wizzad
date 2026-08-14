@@ -7,6 +7,8 @@ import { CONNECTORS, getSettings, toSafe, toShopifySafe } from "@/lib/integratio
 import { utenteCorrente } from "@/lib/auth";
 import { brandAttivo } from "@/lib/brand";
 import { LINGUA_DEFAULT } from "@/lib/lingue";
+import { CONNETTORI_COMMERCE } from "@/lib/moduli";
+import { leggiConto } from "@/lib/account";
 import { linguaUI } from "@/lib/i18n/attiva";
 import LinguaBrand from "@/components/LinguaBrand";
 
@@ -42,14 +44,19 @@ async function getMonitoring(BRAND: string) {
 
   const [ordersAll, orders7, lastOrder, ads, lastAds, cod, brands, rules, pnl30] =
     await Promise.all([
-      supabase.from("orders").select("*", { count: "exact", head: true }),
+      // Il filtro per brand su TUTTE e tre: senza, la pagina di un tenant
+      // nuovo mostrava gli ordini di un altro. L'audit non lo vedeva perche'
+      // il blocco Promise.all contiene «brand» piu' sotto, e il controllo
+      // guarda il blocco intero: un motivo in piu' per non fidarsi di un
+      // controllo solo.
+      supabase.from("orders").select("*", { count: "exact", head: true }).eq("brand", BRAND),
       supabase
         .from("orders")
-        .select("*", { count: "exact", head: true })
+        .select("*", { count: "exact", head: true }).eq("brand", BRAND)
         .gte("created_at", since7.toISOString()),
       supabase
         .from("orders")
-        .select("created_at")
+        .select("created_at").eq("brand", BRAND)
         .order("created_at", { ascending: false })
         .limit(1),
       supabase
@@ -151,6 +158,7 @@ export default async function Integrazioni({
   // su questo browser, il pannello deve segnare quella — altrimenti dice una
   // cosa e ne mostra un'altra.
   const linguaInterfaccia = await linguaUI();
+  const { moduli } = await leggiConto(BRAND);
   const sp = await searchParams;
   const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
   let unmatched: Unmatched[] = [];
@@ -260,7 +268,12 @@ export default async function Integrazioni({
           </div>
         ) : (
           <div className="int-grid">
-            {CONNECTORS.map((def) => {
+            {CONNECTORS.filter((def) =>
+              // Chi ha solo lo Studio non ha niente da farsene di Shopify,
+              // Meta o della logistica: le carte commerce compaiono solo se il
+              // piano ha quel modulo.
+              moduli.includes("commerce") || !CONNETTORI_COMMERCE.has(def.id)
+            ).map((def) => {
               if (def.id === "shopify") {
                 const sh = toShopifySafe(settings.shopify);
                 return (
