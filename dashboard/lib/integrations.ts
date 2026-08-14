@@ -265,5 +265,35 @@ export async function resolveCreds(connector: string): Promise<{
       secrets.access_token ||= process.env.META_ACCESS_TOKEN ?? "";
     }
   }
+
+  // ── Il pool: le uniche credenziali che si prestano, e solo perché pagate ──
+  //
+  // Un account in modo `jarvis` ha comprato generazione da noi: le sue clip
+  // devono girare sul NOSTRO account del fornitore, altrimenti ha pagato un
+  // saldo che non può spendere.
+  //
+  // Il prestito è volutamente stretto e vale solo per i due motori generativi.
+  // Shopify, Meta e WiDrop restano fuori per sempre: quelli sono i dati di
+  // un'azienda, non un servizio che si compra. Prestarli sarebbe la stessa
+  // falla di prima con una scusa nuova.
+  const MOTORI_A_POOL = ["kie", "higgsfield"];
+  if (MOTORI_A_POOL.includes(connector) && !secrets.api_key) {
+    const brand = await brandAttivo();
+    const supabase = getServerSupabase();
+    const { data: acc } = await supabase.from("accounts")
+      .select("crediti_modo").eq("brand", brand).maybeSingle();
+    if ((acc as { crediti_modo: string } | null)?.crediti_modo === "jarvis") {
+      const { data: pool } = await supabase.from("integration_settings")
+        .select("secrets, config").eq("brand", BRAND_DEFAULT).eq("connector", connector).maybeSingle();
+      const p = pool as { secrets: Record<string, string>; config: Record<string, string> } | null;
+      if (p?.secrets?.api_key) {
+        Object.assign(secrets, p.secrets);
+        // La configurazione del pool NON sovrascrive quella del cliente: il
+        // suo tetto e i suoi modelli restano i suoi.
+        for (const [k, v] of Object.entries(p.config ?? {})) config[k] ||= v;
+      }
+    }
+  }
+
   return { secrets, config };
 }

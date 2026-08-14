@@ -844,6 +844,12 @@ Regole ferme in `lib/whop.ts` e `app/api/webhooks/whop/`:
 
 La mappa prodotto Whop → piano o pacchetto sta in `whop_prodotti`, non nel codice: aggiungere un prodotto non è un deploy.
 
+### Le uniche credenziali che si prestano
+
+Un account in modo `jarvis` ha comprato generazione da noi, quindi le sue clip girano sul **nostro** account del fornitore: `resolveCreds` presta le credenziali di piattaforma per `kie` e `higgsfield`, e solo quando l'account non ha le proprie.
+
+Il prestito finisce lì. Shopify, Meta e WiDrop restano fuori per sempre: quelli sono i dati di un'azienda, non un servizio che si compra — prestarli sarebbe la falla del fallback su variabili d'ambiente con una scusa nuova. La configurazione del pool non sovrascrive quella del cliente: tetto e modelli restano i suoi.
+
 Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
 
 ## Regole P&L
