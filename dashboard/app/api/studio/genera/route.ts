@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
-import { stileById } from "@/lib/studio/styles";
+import { stileEffettivo } from "@/lib/studio/stili-db";
 import { promptImmagine, promptVideo, verificaSpeech } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
@@ -15,6 +15,7 @@ export const maxDuration = 120;
 // Le tre generazioni di una scena: immagine (KIE, budget prenotato), clip
 // (KIE image-to-video, budget prenotato), voce (ElevenLabs, abbonamento flat).
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: {
     scena_id?: number; tipo?: "immagine" | "video" | "voce" | "ricrea";
     prompt?: string; slot?: "start" | "end";
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
     const pr = await supabase.from("studio_projects").select("style, aspect_ratio, avatar_id").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
     const prog = pr.data as { style: string; aspect_ratio: string; avatar_id: number | null } | null;
     if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
-    const stile = stileById(prog.style);
+    const stile = await stileEffettivo(prog.style, BRAND);
     let avatarRefs: string[] = [];
     if (prog.avatar_id) {
       const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", prog.avatar_id).maybeSingle();
@@ -61,7 +62,7 @@ export async function POST(req: Request) {
   if (!sc) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
   // Lo stile del progetto entra in OGNI generazione: è il pacchetto di regole
   // che tiene le sette scene nello stesso mondo visivo.
-  const stile = stileById(sc.studio_projects?.style);
+  const stile = await stileEffettivo(sc.studio_projects?.style, BRAND);
 
   if (body.tipo === "voce") {
     const r = await sintetizzaVoce({

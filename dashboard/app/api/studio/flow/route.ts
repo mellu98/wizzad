@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
-import { stileById } from "@/lib/studio/styles";
+import { stileEffettivo } from "@/lib/studio/stili-db";
 import { flowById, sezioneById, sezioneDiScena, sezioniDelFlow } from "@/lib/studio/flows";
 import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
@@ -166,7 +166,7 @@ export async function POST(req: Request) {
     }
 
     const nVarianti = Math.min(Math.max(Number(body.varianti) || 1, 1), 3);
-    const stile = stileById(prog.style);
+    const stile = await stileEffettivo(prog.style, BRAND);
     const flow = flowById(prog.flow);
 
     let bibQ = supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));

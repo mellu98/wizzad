@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, avviaVideo, avviaVideoParlante } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
-import { stileById } from "@/lib/studio/styles";
+import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { promptImmagine, promptVideo, parolePerDurata } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
@@ -34,6 +34,7 @@ const REGIA_PRESENTATORE =
   SFONDO;
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: { progetto_id?: number; azione?: string; avatar_id?: number; stile?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
   const refs = avatar.reference_urls ?? [];
   if (refs.length === 0) return NextResponse.json({ ok: false, error: `${avatar.name} non ha foto di riferimento: senza, il volto cambia a ogni clip` }, { status: 400 });
 
-  const stile = stileById(body.stile ?? prog.style);
+  const stile = await stileEffettivo(body.stile ?? prog.style, BRAND);
   const personaggio = descriviPersonaggio(avatar.name, avatar.description ?? null);
 
   // La base più recente per questo progetto: l'immagine da cui partono tutte

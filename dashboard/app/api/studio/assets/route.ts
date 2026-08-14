@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
-import { stileById } from "@/lib/studio/styles";
+import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti, TRE_LIVELLI } from "@/lib/studio/formati";
 import { promptImmagine } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
@@ -199,7 +199,7 @@ export async function POST(req: Request) {
     avatarRefs = a?.reference_urls ?? [];
     if (avatarRefs.length) chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null);
   }
-  const stile = stileById(stileId);
+  const stile = await stileEffettivo(stileId, BRAND);
 
   // ── Pulisci: sottotitoli via, personaggio via, oppure soggetto su verde ──
   if (body.azione === "pulisci") {

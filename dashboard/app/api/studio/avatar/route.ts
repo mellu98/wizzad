@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, aggiornaJobInCorso } from "@/lib/studio/jobs";
-import { stileById } from "@/lib/studio/styles";
+import { stileEffettivo } from "@/lib/studio/stili-db";
 import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +30,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: {
     azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto" | "genera_scena";
     id?: number; nome?: string; descrizione?: string; voce?: string; url?: string; prompt?: string;
@@ -111,7 +112,7 @@ export async function POST(req: Request) {
     const idea = (body.prompt ?? "").trim();
     if (!idea) return NextResponse.json({ ok: false, error: "Scrivi cosa deve succedere nella scena" }, { status: 400 });
 
-    const stile = stileById(body.stile);
+    const stile = await stileEffettivo(body.stile, BRAND);
     const formato = ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato! : "9:16";
     const prompt = `${idea}\n\nThe person is the character in the reference images: same face, same age, same build. ${stile.immagine}\nNo text anywhere.`;
     const r = await avviaImmagine({

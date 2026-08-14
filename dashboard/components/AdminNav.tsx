@@ -1,7 +1,7 @@
 "use client";
 
-// La navigazione della plancia. Quattro stanze, non una sola pagina lunga:
-// i tenant, cosa è rotto, cosa è successo, il mercato.
+// La navigazione della plancia. Cinque stanze, non una sola pagina lunga:
+// i tenant, cosa è rotto, cosa è successo, il mercato, le skill di stile.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +11,7 @@ const VOCI = [
   { href: "/admin/problemi", label: "Problemi" },
   { href: "/admin/registro", label: "Registro" },
   { href: "/admin/mercato", label: "Mercato" },
+  { href: "/admin/skills", label: "Skills" },
 ];
 
 export default function AdminNav({ problemi }: { problemi?: number }) {
