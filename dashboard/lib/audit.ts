@@ -30,7 +30,9 @@ export type Azione =
   | "membro_rimosso"
   | "mercato_scritto"
   | "impostazione_cambiata"
-  | "statiche_lotto";
+  | "statiche_lotto"
+  | "abbonamento_cambiato"
+  | "ruota_girata";
 
 export type VoceAudit = {
   brand?: string | null;

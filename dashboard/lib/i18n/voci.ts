@@ -63,6 +63,7 @@ export const VOCI: Record<string, Riga> = {
   "Agenti":        { en: "Agents", pt: "Agentes", "pt-BR": "Agentes", fr: "Agents", es: "Agentes", de: "Agenten", nl: "Agents" },
   "Esecuzioni":    { en: "Runs", pt: "Execuções", "pt-BR": "Execuções", fr: "Exécutions", es: "Ejecuciones", de: "Ausführungen", nl: "Uitvoeringen" },
   "Piani":         { en: "Plans", pt: "Planos", "pt-BR": "Planos", fr: "Plans", es: "Planes", de: "Pläne", nl: "Plannen" },
+  "Invita":        { en: "Invite", pt: "Convidar", "pt-BR": "Convidar", fr: "Inviter", es: "Invitar", de: "Einladen", nl: "Uitnodigen" },
   "Integrazioni":  { en: "Integrations", pt: "Integrações", "pt-BR": "Integrações", fr: "Intégrations", es: "Integraciones", de: "Integrationen", nl: "Integraties" },
 
   // ── Etichette e stati ─────────────────────────────────────────────────────
@@ -81,6 +82,7 @@ export const VOCI: Record<string, Riga> = {
   "Tenant":    { en: "Tenants", pt: "Clientes", "pt-BR": "Clientes", fr: "Clients", es: "Clientes", de: "Mandanten", nl: "Klanten" },
   "Problemi":  { en: "Issues", pt: "Problemas", "pt-BR": "Problemas", fr: "Problèmes", es: "Problemas", de: "Probleme", nl: "Problemen" },
   "Registro":  { en: "Log", pt: "Registo", "pt-BR": "Registro", fr: "Journal", es: "Registro", de: "Protokoll", nl: "Logboek" },
+  "Crescita":  { en: "Growth", pt: "Crescimento", "pt-BR": "Crescimento", fr: "Croissance", es: "Crecimiento", de: "Wachstum", nl: "Groei" },
   "Mercato":   { en: "Market", pt: "Mercado", "pt-BR": "Mercado", fr: "Marché", es: "Mercado", de: "Markt", nl: "Markt" },
   "Superadmin": {},
 

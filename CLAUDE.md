@@ -759,6 +759,43 @@ Le righe di `studio_static_items` esistono **prima** delle immagini e il lotto a
 
 Tabelle: `studio_static_batches`, `studio_static_items`. Codice: `lib/studio/statiche.ts`, `app/api/studio/statiche/`.
 
+## Abbonamenti, affiliati, ruota
+
+Spec operativa: `/admin/crescita`. Un principio sopra tutti: **l'account È l'abbonamento**. Non esiste una tabella `subscriptions` accanto ad `accounts` — sarebbero due verità sullo stesso fatto. `accounts` tiene stato, piano, prova e pagamento; le tabelle nuove tengono ciò che l'account non è.
+
+I prezzi stanno in `billing_plans`, non nel codice: stessa regola di `cost_rules`. Cambiare un prezzo non è un deploy.
+
+### La prova
+
+`prova_giorni` sta sul piano (beta = 14). Avviare una prova imposta `prova_iniziata_il`, `prova_fino_al` **e** il tetto AI del piano: una prova «con tutto acceso» e il tetto a zero non fa provare niente.
+
+Il ricorrente conta solo gli account attivi con la prova finita. Un account in prova non è ricavo, è speranza.
+
+### Affiliati
+
+Il codice è casuale (6 caratteri, alfabeto senza 0/O/1/I/L), non il nome del brand: un codice indovinabile lascia attribuirsi gli inviti di un altro. Il link è `/?ref=CODICE` e il middleware lo ricorda in un cookie per 90 giorni — sta lì e non in pagina perché la vetrina è statica.
+
+**Il premio scatta alla conversione, non alla registrazione.** Premiare la registrazione paga account finti. Alla conversione nascono un coupon 50% e un giro di ruota.
+
+Un coupon copre **un** periodo. Due referral non fanno un mese gratis: fanno due mesi al 50%, in coda (`prezzoDelPeriodo` applica il primo della fila). Sommare le percentuali sullo stesso mese significa che venti inviti pagano l'abbonamento a vita.
+
+### La ruota
+
+`lib/ruota.ts` è **puro**: nessuna query, nessun I/O, `estrai(premi, caso)` accetta il numero casuale come parametro perché una funzione probabilistica si verifica riproducendola, non guardandola girare.
+
+- **l'estrazione avviene server-side.** Il browser riceve il premio già deciso e lo anima. Una ruota che gira nel client si vince aprendo la console;
+- **la probabilità non è una colonna.** Si calcola: peso / somma dei pesi in corsa. Salvarla significa un numero che smette di essere vero al primo premio aggiunto;
+- **un premio esaurito ha peso zero**, non viene riestratto: riestrarre cambia in silenzio le probabilità di tutti gli altri;
+- **il giro salva la fotografia delle probabilità di quel momento** (`wheel_spins.pesi`). Senza, cambiare un peso domani riscriverebbe la storia di oggi.
+
+Un giro si guadagna (`wheel_tickets`), non è gratis. Il biglietto si consuma con una condizione sul suo essere ancora libero, e lo stock scende con `gt(stock, 0)`: due richieste in parallelo non possono vincere l'ultima consulenza due volte. Se qualcosa fallisce dopo, il biglietto viene restituito.
+
+I coupon si applicano da soli; due creative o una consulenza le consegna una persona, quindi restano `aperto` in `premi_assegnati` finché il superadmin non le chiude.
+
+Il numero che decide tutto è il **costo atteso di un giro** (somma di probabilità × valore). Se supera quello che vale un cliente, la ruota paga per esistere.
+
+Tabelle: `billing_plans`, `billing_coupons`, `referral_codes`, `referrals`, `wheel_prizes`, `wheel_tickets`, `wheel_spins`, `premi_assegnati`.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.

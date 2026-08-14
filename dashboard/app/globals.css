@@ -9737,3 +9737,90 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .lng-tab button { padding: 8px 15px; border-radius: 999px; font-size: 12.5px; font-family: inherit;
   cursor: pointer; background: transparent; border: 1px solid var(--border-strong); color: var(--ink-muted); }
 .lng-tab button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+
+/* ── Crescita: abbonamenti, affiliati, ruota (superadmin) ───────────────────
+   Il tavolo della ruota mostra tre numeri che di solito non stanno insieme:
+   probabilita', «una volta su quante» e costo atteso. Sono la stessa cosa
+   detta in tre modi, e servono tutti e tre per decidere. */
+
+.cre { display: flex; flex-direction: column; }
+.cre-piani { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.cre-piano { padding: 15px 16px; border-radius: 14px; background: var(--bg);
+  border: 1px solid var(--border-strong); display: flex; flex-direction: column; gap: 10px; }
+.cre-piano-h { display: flex; align-items: center; gap: 9px; }
+.cre-piano-h b { font-size: 14.5px; }
+.cre-piano-h code { font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-muted); }
+.cre-piano label, .skl-sotto label { display: flex; flex-direction: column; gap: 4px; }
+.cre-piano label span, .cre-tre label span { font-size: 10px; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink-muted); }
+.cre-piano input, .cre-tre input, .cre-tre select {
+  padding: 8px 10px; border-radius: 8px; font-size: 12.5px; width: 100%;
+  background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--ink); font-family: inherit; }
+.cre-piano input:focus, .cre-tre input:focus, .cre-tre select:focus { outline: none; border-color: var(--accent); }
+.cre-tre { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.cre-piano .lp2-cta { border: none; cursor: pointer; font-family: inherit; font-size: 12.5px;
+  padding: 8px 16px; align-self: flex-start; }
+
+.cre-az { display: flex; gap: 6px; flex-wrap: wrap; }
+.cre-az .skl-ghost, .cre-az .lp2-cta { padding: 5px 11px; font-size: 11.5px; border: none; cursor: pointer; font-family: inherit; }
+.cre-az .skl-ghost { border: 1px solid var(--border-strong); }
+.cre-da { font-style: normal; font-size: 11px; color: var(--series-2); }
+.cre-peso { width: 62px; text-align: right; padding: 5px 8px; border-radius: 7px; font-size: 12px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--ink); font-family: inherit; }
+.cre-peso:focus { outline: none; border-color: var(--accent); }
+.cre-fuori { opacity: .45; }
+.cre-tot td { border-top: 1px solid var(--border-strong); padding-top: 12px; }
+
+.cre-codici { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.cre-codice { font-size: 11.5px; padding: 5px 11px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-secondary); }
+.cre-codice.off { opacity: .5; }
+.cre-codice code { color: var(--accent); font-weight: 700; }
+
+/* ── Invita: il lato di chi invita ─────────────────────────────────────────── */
+
+.inv-due { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.inv-link { display: flex; gap: 9px; align-items: center; }
+.inv-link code { flex: 1; padding: 10px 12px; border-radius: 10px; font-size: 12.5px;
+  background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-link .lp2-cta, .inv .lp2-cta { border: none; cursor: pointer; font-family: inherit; font-size: 12.5px; padding: 10px 18px; }
+.inv .lp2-cta:disabled { opacity: .5; cursor: default; }
+
+.inv-conto { display: flex; gap: 26px; margin: 16px 0 12px; }
+.inv-conto b { display: block; font-size: 21px; line-height: 1.1; }
+.inv-conto em { font-style: normal; font-size: 11px; color: var(--ink-muted); }
+
+.inv-lista { display: flex; flex-direction: column; gap: 5px; }
+.inv-riga { display: flex; align-items: center; gap: 12px; font-size: 12.5px;
+  padding: 8px 11px; border-radius: 9px; background: var(--bg); }
+.inv-riga > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-riga em { font-style: normal; font-size: 11px; }
+
+.inv-ruota { position: relative; width: 200px; height: 200px; margin: 6px auto 16px; }
+.inv-disco { width: 100%; height: 100%; border-radius: 50%; overflow: hidden; position: relative;
+  border: 3px solid var(--border-strong); transition: transform 2.1s cubic-bezier(.17,.67,.24,1); }
+.inv-ruota.gira .inv-disco { transform: rotate(1440deg); }
+.inv-fetta { position: absolute; inset: 0;
+  clip-path: polygon(50% 50%,
+    calc(50% + 55% * cos(calc(360deg * var(--i) / var(--n) - 90deg))) calc(50% + 55% * sin(calc(360deg * var(--i) / var(--n) - 90deg))),
+    calc(50% + 55% * cos(calc(360deg * (var(--i) + 0.5) / var(--n) - 90deg))) calc(50% + 55% * sin(calc(360deg * (var(--i) + 0.5) / var(--n) - 90deg))),
+    calc(50% + 55% * cos(calc(360deg * (var(--i) + 1) / var(--n) - 90deg))) calc(50% + 55% * sin(calc(360deg * (var(--i) + 1) / var(--n) - 90deg)))); }
+.inv-ago { position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  font-size: 19px; color: var(--ink); }
+.inv-gira { width: 100%; }
+
+.inv-vinto { padding: 14px 16px; border-radius: 13px; background: var(--good-soft);
+  border: 1px solid var(--good); text-align: center; }
+.inv-vinto.niente { background: var(--surface-2); border-color: var(--border-strong); }
+.inv-vinto b { font-size: 15px; }
+.inv-vinto p { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-secondary); }
+.inv-vinto em { display: block; margin-top: 8px; font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+
+.inv-quote { margin-top: 16px; display: flex; flex-direction: column; gap: 5px; }
+.inv-quota { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+.inv-q-nome { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inv-pallino { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+
+@media (max-width: 900px) { .inv-due { grid-template-columns: 1fr; } }

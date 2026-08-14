@@ -31,9 +31,29 @@ const PAGINE_PUBBLICHE = ["/"];
  */
 const chiuso = () => process.env.ACCESSO_UTENTE === "1";
 
+/**
+ * Il codice d'invito viaggia nell'URL e va ricordato subito.
+ *
+ * Sta qui e non nella pagina perche' la vetrina e' statica: catturarlo in un
+ * componente significherebbe renderla dinamica per tutti, e chi arriva da un
+ * link d'invito e' una minoranza. Novanta giorni: il tempo fra «ho visto il
+ * link di un amico» e «apro l'account» si misura in settimane, non in ore.
+ */
+function ricordaInvito(req: NextRequest, res: NextResponse): NextResponse {
+  const ref = req.nextUrl.searchParams.get("ref");
+  if (!ref || req.cookies.get("jarvis_ref")?.value === ref) return res;
+  res.cookies.set("jarvis_ref", ref.slice(0, 24).toUpperCase(), {
+    path: "/", maxAge: 60 * 60 * 24 * 90, sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
+  return res;
+}
+
 export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  if (PUBBLICI.includes(path) || PAGINE_PUBBLICHE.includes(path)) return NextResponse.next();
+  if (PUBBLICI.includes(path) || PAGINE_PUBBLICHE.includes(path)) {
+    return ricordaInvito(req, NextResponse.next());
+  }
   if (PREFISSI_PUBBLICI.some((p) => path === p || path.startsWith(p + "/"))) return NextResponse.next();
 
   // 1. La sessione per utente è la strada normale, e vale sempre — anche
