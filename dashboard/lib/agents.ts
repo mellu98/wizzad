@@ -39,6 +39,15 @@ export async function callTool(args: {
   userMsg: string;
   tool: ToolDef;
   maxTokens?: number;
+  /**
+   * Immagini da far guardare al modello, per URL.
+   *
+   * Serve a leggere un'ad che esiste già: la sua struttura non sta nel
+   * transcript, sta nel modo in cui è composta. Descriverla a parole al posto
+   * suo significa decidere noi cosa conta, che è esattamente quello che non
+   * vogliamo quando partiamo da un'ad che funziona.
+   */
+  immagini?: string[];
 }): Promise<ToolResult> {
   type Block = { type?: string; name?: string; input?: Record<string, unknown> };
   let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
@@ -52,7 +61,15 @@ export async function callTool(args: {
         system: args.system,
         tools: [args.tool],
         tool_choice: { type: "tool", name: args.tool.name },
-        messages: [{ role: "user", content: args.userMsg }],
+        messages: [{
+          role: "user",
+          content: args.immagini?.length
+            ? [
+                ...args.immagini.slice(0, 8).map((url) => ({ type: "image", source: { type: "url", url } })),
+                { type: "text", text: args.userMsg },
+              ]
+            : args.userMsg,
+        }],
       }),
     });
     json = await res.json();

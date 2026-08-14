@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
+import { utenteCorrente } from "@/lib/auth";
+import { LINGUE } from "@/lib/lingue";
+import { registra, ipDi } from "@/lib/audit";
+
+export const dynamic = "force-dynamic";
+
+// Le impostazioni dell'account. Per ora una sola, ma è quella che decide come
+// esce tutto: la lingua dei contenuti.
+//
+// Non è la lingua dell'interfaccia. L'interfaccia la usa chi gestisce; questa
+// è la lingua di ciò che il pubblico legge e sente — speech, copy, sottotitoli,
+// testo sulle statiche, voce. Cambiarla non ritraduce il passato: vale da
+// adesso, e i progetti aperti tengono la loro.
+
+export async function POST(req: Request) {
+  const io = await utenteCorrente();
+  const BRAND = await brandAttivo();
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+
+  if (String(body.azione ?? "") !== "lingua") {
+    return NextResponse.json({ ok: false, error: "azione non valida" }, { status: 400 });
+  }
+
+  const id = String(body.lingua ?? "");
+  if (!LINGUE.some((l) => l.id === id)) {
+    return NextResponse.json({ ok: false, error: `lingua non in catalogo: ${id}` }, { status: 400 });
+  }
+
+  const supabase = getServerSupabase();
+
+  // Prima di cambiare: i progetti già aperti si prendono la lingua vecchia.
+  //
+  // Senza questo passaggio un progetto a metà — copy scritto, clip generate —
+  // continuerebbe nella lingua nuova, e uscirebbe un'ad mezza italiana e mezza
+  // tedesca. Cambiare impostazione deve valere da adesso, non all'indietro.
+  const { data: prima } = await supabase.from("accounts").select("lingua").eq("brand", BRAND).maybeSingle();
+  const vecchia = (prima as { lingua: string | null } | null)?.lingua ?? "it";
+  if (vecchia !== id) {
+    await supabase.from("studio_projects").update({ lingua: vecchia }).eq("brand", BRAND).is("lingua", null);
+  }
+
+  const { error } = await supabase.from("accounts").update({ lingua: id }).eq("brand", BRAND);
+  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+
+  // Rilettura: una scrittura non verificata non è una scrittura.
+  const { data } = await supabase.from("accounts").select("lingua").eq("brand", BRAND).maybeSingle();
+  const salvata = (data as { lingua: string } | null)?.lingua;
+
+  await registra({
+    brand: BRAND, attore: io?.email ?? null, ruolo: io?.ruolo ?? null,
+    azione: "impostazione_cambiata", oggetto: "lingua",
+    dettaglio: { lingua: id }, ip: ipDi(req),
+  });
+
+  return NextResponse.json({ ok: true, verified: salvata === id, lingua: salvata });
+}

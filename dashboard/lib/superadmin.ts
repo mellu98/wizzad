@@ -118,6 +118,8 @@ export const NOME_AZIONE: Record<string, string> = {
   membro_aggiunto: "ha aggiunto un membro",
   membro_rimosso: "ha rimosso un membro",
   mercato_scritto: "ha aggiornato il mercato",
+  impostazione_cambiata: "ha cambiato un'impostazione",
+  statiche_lotto: "ha lanciato un lotto di statiche",
 };
 
 export const NOME_PROBLEMA: Record<string, string> = {

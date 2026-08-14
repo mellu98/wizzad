@@ -5,6 +5,8 @@ import { costEur } from "@/lib/hermes-run";
 import { modelForTier } from "@/lib/agents";
 import type { ToolSpec } from "@/lib/tools/registry";
 import { brandAttivo } from "@/lib/brand";
+import { istruzioneLingua } from "@/lib/lingue";
+import { linguaBrand } from "@/lib/lingua-attiva";
 
 
 type Block = { type?: string; id?: string; name?: string; text?: string; input?: Record<string, unknown> };
@@ -99,7 +101,8 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
   if (wantsMetrics) tools.push(METRICHE_TOOL);
 
   const system = spec.system + (spec.useBrand ? await brandContext(sb, BRAND) : "") +
-    "\n\nScrivi in italiano. Consegna SOLO il materiale richiesto in markdown pulito, pronto da usare: " +
+    "\n\n" + istruzioneLingua(await linguaBrand(BRAND)) +
+    "\n\nConsegna SOLO il materiale richiesto in markdown pulito, pronto da usare: " +
     "niente preamboli tipo 'ecco il tuo script', niente meta-commenti sul lavoro svolto.";
   const userMsg = buildPrompt(spec, values);
 

@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
+import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { promptImmagine, promptVideo, verificaSpeech } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
       testo: String(sc.speech ?? ""),
       voiceId: (sc.voice_id as string) ?? sc.studio_projects?.voice_id ?? null,
       sceneId: sid,
+      lingua: await linguaProgetto(Number(sc.project_id), BRAND),
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
     return NextResponse.json({ ok: true, audio_url: r.url, caratteri: r.caratteri });

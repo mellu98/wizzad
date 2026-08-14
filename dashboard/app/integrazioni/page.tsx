@@ -6,6 +6,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { CONNECTORS, getSettings, toSafe, toShopifySafe } from "@/lib/integrations";
 import { utenteCorrente } from "@/lib/auth";
 import { brandAttivo } from "@/lib/brand";
+import { LINGUA_DEFAULT } from "@/lib/lingue";
+import LinguaBrand from "@/components/LinguaBrand";
 
 const OAUTH_MSG: Record<string, string> = {
   oauth_ok: "App autorizzata via OAuth. Premi «Verifica connessione».",
@@ -135,13 +137,15 @@ export default async function Integrazioni({
   const utente = await utenteCorrente();
   // Su quale account: le chiavi sono per-brand, e va detto in pagina.
   const BRAND = await brandAttivo();
-  const nomeBrand = await (async () => {
+  const conto = await (async () => {
     try {
       const { data } = await getServerSupabase()
-        .from("accounts").select("name").eq("brand", BRAND).maybeSingle();
-      return (data as { name: string } | null)?.name ?? BRAND;
-    } catch { return BRAND; }
+        .from("accounts").select("name, lingua").eq("brand", BRAND).maybeSingle();
+      return (data as { name: string; lingua: string | null } | null);
+    } catch { return null; }
   })();
+  const nomeBrand = conto?.name ?? BRAND;
+  const linguaBrand = conto?.lingua ?? LINGUA_DEFAULT;
   const sp = await searchParams;
   const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
   let unmatched: Unmatched[] = [];
@@ -233,6 +237,16 @@ export default async function Integrazioni({
             <Link className="day-link" href="/integrazioni/mcp">Collegamenti MCP</Link> (come entra
             il tuo Claude: Jarvis, Higgsfield, ElevenLabs, KIE).
           </p>
+        </div>
+
+        {/* La lingua prima dei connettori: decide come esce tutto quello che
+            i connettori poi portano in giro. */}
+        <div className="panel" style={{ marginBottom: 20 }}>
+          <div className="panel-head">
+            <h3>Lingua dei contenuti</h3>
+            <span className="tk-muted">speech, copy, sottotitoli, statiche, voce</span>
+          </div>
+          <LinguaBrand attuale={linguaBrand} nomeBrand={nomeBrand} />
         </div>
 
         {error ? (

@@ -1,4 +1,5 @@
 import "server-only";
+import { lingua } from "@/lib/lingue";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { paroleDaCaratteri, type Allineamento, type ParolaTempo } from "./voce-unica";
@@ -82,10 +83,30 @@ export type EsitoVoce =
  * Sintetizza il parlato di una scena e lo salva nel bucket `studio`.
  * Il file resta un asset con il suo testo: se la battuta cambia, si rigenera.
  */
+/**
+ * Il codice lingua da mandare a ElevenLabs, quando serve.
+ *
+ * Due avvertenze che non si vedono dalla documentazione veloce:
+ *
+ *   1. `eleven_multilingual_v2` riconosce la lingua dal testo e RIFIUTA
+ *      `language_code`. Solo i modelli turbo/flash lo accettano — mandarlo
+ *      sempre farebbe fallire la sintesi sul modello predefinito;
+ *   2. il portoghese brasiliano non esiste come codice: ElevenLabs conosce
+ *      «pt» e basta. La differenza fra Lisbona e São Paulo la fa la VOCE che
+ *      scegli, non il parametro. Sceglierne una portoghese per un copy
+ *      brasiliano produce un accento sbagliato che il codice non può correggere.
+ */
+function codiceLingua(modello: string, id: string | null | undefined): Record<string, string> {
+  if (!id) return {};
+  const accetta = /turbo|flash/i.test(modello);
+  return accetta ? { language_code: lingua(id).voce } : {};
+}
+
 export async function sintetizzaVoce(opts: {
   testo: string;
   voiceId?: string | null;
   sceneId?: number | null;
+  lingua?: string | null;
 }): Promise<EsitoVoce> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato: manca la API key in Integrazioni" };
@@ -103,6 +124,7 @@ export async function sintetizzaVoce(opts: {
       body: JSON.stringify({
         text: testo,
         model_id: cfg.modelTts,
+        ...codiceLingua(cfg.modelTts, opts.lingua),
         // Assestamenti prudenti: voce stabile scena dopo scena, che è il
         // punto — niente sbalzi di tono fra una clip e l'altra.
         voice_settings: { stability: 0.5, similarity_boost: 0.75 },
@@ -150,7 +172,7 @@ export async function sintetizzaVoce(opts: {
  * ritmo salta, e in montaggio si sentono i tagli.
  */
 export async function vocePiena(opts: {
-  copione: string; voiceId?: string | null; progettoId: number;
+  copione: string; voiceId?: string | null; progettoId: number; lingua?: string | null;
 }): Promise<EsitoVoce> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato: manca la API key in Integrazioni" };
@@ -176,6 +198,7 @@ export async function vocePiena(opts: {
         headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
         body: JSON.stringify({
           text: testo, model_id: cfg.modelTts,
+          ...codiceLingua(cfg.modelTts, opts.lingua),
           voice_settings: {
             stability: cfg.stabilita, similarity_boost: cfg.somiglianza,
             style: cfg.stile, use_speaker_boost: true, speed: cfg.velocita,

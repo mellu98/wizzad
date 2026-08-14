@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { brandAttivo } from "@/lib/brand";
+import { LINGUE } from "@/lib/lingue";
+import { linguaBrand } from "@/lib/lingua-attiva";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +12,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number };
+  let body: { azione?: "crea" | "elimina"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -36,6 +38,9 @@ export async function POST(req: Request) {
     avatar_id: Number(body.avatar_id) || null,
     voice_id: body.voce?.trim() || null,
     style: STILI_AD.some((x) => x.id === body.stile) ? body.stile : STILE_DEFAULT,
+    // La lingua si congela alla nascita: cambiare l'impostazione dell'account
+    // dopo non deve spostare un'ad già cominciata.
+    lingua: LINGUE.some((l) => l.id === body.lingua) ? body.lingua : await linguaBrand(),
     status: "draft",
   }).select("id").single();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

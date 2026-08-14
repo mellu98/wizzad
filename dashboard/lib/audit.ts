@@ -28,7 +28,9 @@ export type Azione =
   | "pagamento_aggiornato"
   | "membro_aggiunto"
   | "membro_rimosso"
-  | "mercato_scritto";
+  | "mercato_scritto"
+  | "impostazione_cambiata"
+  | "statiche_lotto";
 
 export type VoceAudit = {
   brand?: string | null;

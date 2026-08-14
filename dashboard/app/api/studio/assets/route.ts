@@ -6,6 +6,8 @@ import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti, TRE_LIVELLI } from "@/lib/studio/formati";
 import { promptImmagine } from "@/lib/studio/prompting";
 import { brandAttivo } from "@/lib/brand";
+import { lingua } from "@/lib/lingue";
+import { linguaProgetto } from "@/lib/lingua-attiva";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -170,6 +172,7 @@ export async function POST(req: Request) {
   if (!urlSorgente) return NextResponse.json({ ok: false, error: "Serve un'immagine di partenza (id o url)" }, { status: 400 });
 
   const progettoId = Number(body.progetto_id) || sorgente?.project_id || null;
+  const LING = await linguaProgetto(progettoId, BRAND);
 
   // La parentela è volutamente piatta: se pulisci un frame e poi animi la
   // versione pulita, la clip resta figlia del FRAME, non della versione. Serve
@@ -289,14 +292,16 @@ export async function POST(req: Request) {
   if (body.azione === "anima") {
     const idea = (body.prompt ?? "").trim();
     const speech = (body.speech ?? "").trim();
-    // Regia in inglese (i modelli la seguono meglio), battuta in italiano:
-    // è la lingua che il pubblico sente.
+    // Regia in inglese (i modelli la seguono meglio), battuta nella lingua del
+    // progetto: è quella che il pubblico sente, e il lip-sync si aggancia alle
+    // parole esatte — dirgli la lingua sbagliata produce una bocca che non
+    // combacia.
     const prompt = [
       idea || "Bring this still image to life with natural, subtle motion. Keep the subject's identity, framing, lighting and background exactly as in the image.",
       etichettaRiferimenti([{ url: urlSorgente, cosa: "the start frame of this clip" }]),
       chiE || "",
       TRE_LIVELLI,
-      speech ? `The person in the scene speaks ITALIAN and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
+      speech ? `The person in the scene speaks ${lingua(LING).nativo.toUpperCase()} and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
       stile.video,
     ].filter(Boolean).join("\n\n");
 

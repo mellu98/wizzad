@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { vocePiena, trascrivi } from "@/lib/studio/elevenlabs";
+import { linguaProgetto } from "@/lib/lingua-attiva";
 import { allineaScene, copioneUnico, silenzi, type ParolaTempo } from "@/lib/studio/voce-unica";
 import { brandAttivo } from "@/lib/brand";
 
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
   if (!copione) return NextResponse.json({ ok: false, error: "Nessuna battuta scritta: sviluppa prima il copy nella Lavagna" }, { status: 400 });
 
   // 1) una presa sola
-  const voce = await vocePiena({ copione, voiceId: body.voce ?? prog.voice_id, progettoId: pid });
+  const voce = await vocePiena({ copione, voiceId: body.voce ?? prog.voice_id, progettoId: pid, lingua: await linguaProgetto(pid) });
   if (!voce.ok) return NextResponse.json({ ok: false, error: voce.error }, { status: 400 });
 
   // 2) i tempi, parola per parola.

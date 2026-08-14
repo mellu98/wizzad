@@ -4,6 +4,8 @@ import { resolveCreds } from "@/lib/integrations";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { flowById, sezioneById, sezioneDiScena, sezioniDelFlow } from "@/lib/studio/flows";
 import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
+import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
+import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 
@@ -133,6 +135,12 @@ export async function POST(req: Request) {
     } | null;
     if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
 
+    // In che lingua parla questa ad: quella del progetto, altrimenti quella
+    // del brand. Comanda sia il testo sia il budget di parole — le lingue non
+    // hanno lo stesso ritmo, e un tedesco scritto col metro italiano esce
+    // tagliato a metà.
+    const LING = await linguaProgetto(pid);
+
     const { secrets, config } = await resolveCreds("claude");
     const apiKey = secrets.api_key;
     if (!apiKey) return NextResponse.json({ ok: false, error: "Configura la Anthropic API key in Integrazioni → Claude AI" }, { status: 400 });
@@ -181,7 +189,7 @@ export async function POST(req: Request) {
     // È questa lista che rende il risultato utilizzabile invece che generico.
     const briefing = daScrivere.map((s) => {
       const sez = sezioneDiScena(s.section, s.beat);
-      const b = parolePerDurata(s.duration_s || 8);
+      const b = parolePerDurata(s.duration_s || 8, LING);
       return [
         `— SEZIONE ${s.idx}: ${sez?.label ?? s.beat ?? "scena"} (id ${s.id}, ${s.duration_s || 8}s)`,
         sez ? `  obiettivo: ${sez.obiettivo}` : "",
@@ -214,7 +222,7 @@ export async function POST(req: Request) {
                   items: {
                     type: "object",
                     properties: {
-                      speech: { type: "string", description: "ITALIANO parlato. Rispetta il budget di parole della sezione." },
+                      speech: { type: "string", description: `Parlato in ${nomeLingua(LING)}. Rispetta il budget di parole della sezione.` },
                       regia: { type: "string", description: "IN ENGLISH for the video model: shot, setting, action, light. Never describe the face." },
                     },
                     required: ["speech", "regia"],
@@ -232,7 +240,8 @@ export async function POST(req: Request) {
     const system = [
       "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno.",
       "Scrivi il copy di SINGOLE SEZIONI di un'ad, non un'ad intera: ogni sezione ha un obiettivo preciso nella vendita e va scritta per ottenere QUELLO, non per essere carina.",
-      "Lo speech è ciò che il pubblico SENTE: italiano parlato vero, frasi corte, nessun claim medico assoluto (mai «cura», «elimina per sempre», «guarisce»).",
+      "Lo speech è ciò che il pubblico SENTE: parlato vero, frasi corte, nessuna promessa che il prodotto non mantiene.",
+      istruzioneLingua(LING),
       "Il budget di parole è un vincolo tecnico, non un consiglio: oltre quel numero il modello video accelera il parlato o taglia la frase.",
       "La regia è per i modelli video e va in INGLESE. Mai descrivere il volto: ci pensano le foto dell'avatar.",
       "Non inventare MAI numeri, studi, testimonianze o premi: se una sezione li richiede e non li trovi nel contesto, scrivi il copy in modo che funzioni senza dati inventati.",

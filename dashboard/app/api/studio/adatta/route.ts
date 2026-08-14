@@ -3,6 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { stileById } from "@/lib/studio/styles";
 import { parolePerDurata } from "@/lib/studio/prompting";
+import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
+import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 import { componiRegia, type LayoutScena } from "@/lib/studio/composizione";
@@ -80,6 +82,9 @@ export async function POST(req: Request) {
   // La fonte può essere il transcript del riferimento OPPURE un copione
   // scritto da zero e passato qui per l'adattamento: stessa macchina.
   const transcript = (String(body.testo ?? "").trim() || (prog.reference_transcript ?? "")).trim();
+
+  // In che lingua esce: quella del progetto, altrimenti quella del brand.
+  const LING = await linguaProgetto(pid);
 
   // La durata clip scelta comanda il budget parole di ogni scena.
   const secondiScena = Math.min(Math.max(Number(body.secondi) || 8, 2), 15);
@@ -208,10 +213,11 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model, max_tokens: 4000,
           system:
-            "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno. " +
-            "Ricevi il transcript di un'ad vincente (spesso in inglese) e lo RISCRIVI per intero per il mercato italiano: un testo continuo, parlato, dall'hook alla CTA. " +
-            "Stessi beat che funzionano, ma NON tradurre — riscrivi come parlerebbe una persona italiana vera: riferimenti nostri, prezzi in euro, pagamento alla consegna come leva di fiducia. " +
+            "Sei il direttore creativo di ONYX, bite anti-russamento venduto in contrassegno. " +
+            "Ricevi il transcript di un'ad vincente e lo RISCRIVI per intero per il tuo mercato: un testo continuo, parlato, dall'hook alla CTA. " +
+            "Stessi beat che funzionano, ma NON tradurre — riscrivi come parlerebbe una persona di quel mercato. " +
             "Frasi corte (si spezzerà in clip), zero claim medici assoluti. " +
+            istruzioneLingua(LING) + " " +
             `Formato dell'ad: ${stileR.nome}.` + (prog.angle ? ` Angolo: ${prog.angle}.` : "") +
             " Rispondi SOLO col copione riscritto, senza titoli né commenti.",
           messages: [{ role: "user", content: transcript.slice(0, 8000) }],
@@ -241,6 +247,8 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model, max_tokens: 3000,
           system:
+            // La traduzione la legge il CEO, non il pubblico: resta in
+            // italiano anche quando l'ad uscirà in tedesco.
             "Traduci fedelmente in italiano il transcript di questa pubblicità. Fedele significa: stesso contenuto, stesso tono, stesse promesse — niente adattamenti, niente tagli, niente aggiunte. Serve a capire esattamente cosa dice l'originale. Rispondi SOLO con la traduzione, senza premesse né commenti.",
           messages: [{ role: "user", content: transcript.slice(0, 8000) }],
         }),
@@ -377,7 +385,7 @@ export async function POST(req: Request) {
             type: "object",
             properties: {
               beat: { type: "string", enum: ["hook", "problema", "agitazione", "dimostrazione", "prova", "offerta", "cta"] },
-              speech: { type: "string", description: `ITALIANO parlato, colloquiale. Max ~${parolePerDurata(secondiScena).max} parole per scena da ${secondiScena} secondi. Adattato, non tradotto. Se un beat regge meno parole, la scena può essere più corta.` },
+              speech: { type: "string", description: `Parlato colloquiale in ${nomeLingua(LING)}. Max ~${parolePerDurata(secondiScena, LING).max} parole per scena da ${secondiScena} secondi. Adattato, non tradotto. Se un beat regge meno parole, la scena può essere più corta.` },
               regia: { type: "string", description: "IN ENGLISH, for the video model: shot, setting, action, light. Never describe the face (the avatar reference handles it)." },
               durata: { type: "number", description: `Secondi, default ${secondiScena}. Più corta se lo speech è breve.` },
               split: SPLIT_SCHEMA,
@@ -392,8 +400,9 @@ export async function POST(req: Request) {
 
   const system =
     "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno. " +
-    "Ricevi il transcript di un'ad vincente di un competitor (spesso in inglese) e lo ADATTI per il mercato italiano: stessi beat che funzionano, ma NON tradurre letteralmente — riscrivi come parlerebbe una persona italiana vera, riferimenti culturali italiani, prezzi in euro, pagamento alla consegna come leva di fiducia. " +
-    "Lo speech è quello che il pubblico SENTE: italiano colloquiale, frasi corte, zero claim medici assoluti (niente 'cura', 'elimina per sempre'). " +
+    "Ricevi il transcript di un'ad vincente di un competitor e lo ADATTI per il tuo mercato: stessi beat che funzionano, ma NON tradurre letteralmente — riscrivi come parlerebbe una persona di quel mercato. " +
+    "Lo speech è quello che il pubblico SENTE: colloquiale, frasi corte, zero claim medici assoluti (niente 'cura', 'elimina per sempre'). " +
+    istruzioneLingua(LING) + " " +
     "La regia è per i modelli video e va in INGLESE: inquadratura, ambiente, azione, luce. Mai descrivere il volto. " +
     `Formato dell'ad: ${stile.nome} — ${stile.quando}` +
     (prog.angle ? ` Angolo scelto: ${prog.angle}.` : "");

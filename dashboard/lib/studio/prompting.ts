@@ -13,6 +13,8 @@
 //
 // Solo dati e funzioni pure: questo file attraversa il confine client/server.
 
+import { lingua, LINGUA_DEFAULT } from "@/lib/lingue";
+
 // ── 1. Il budget di parole ────────────────────────────────────────────────
 // Tabella dal riferimento. Non è lineare: le clip lunghe reggono un parlato
 // più denso, perché l'attacco e la chiusura costano uguale a ogni durata.
@@ -31,11 +33,11 @@ const TABELLA: { sec: number; max: number }[] = [
 /** Il minimo consigliato: sotto, la clip resta con del vuoto in coda. */
 const QUOTA_MIN = 0.78;
 
-// La tabella viene da un riferimento in INGLESE, e l'italiano non ha lo stesso
-// ritmo: le parole sono piu' lunghe (piu' sillabe ciascuna), quindi nello
-// stesso tempo ce ne stanno di meno. Senza questa correzione il sistema
-// direbbe "hai spazio per altre 12 parole" e la clip uscirebbe accelerata.
-const FATTORE_ITALIANO = 0.8;
+// La tabella viene da un riferimento in INGLESE, e nessun'altra lingua ha lo
+// stesso ritmo: in italiano le parole sono piu' lunghe, in tedesco molto di
+// piu', in spagnolo meno. Senza questa correzione il sistema direbbe "hai
+// spazio per altre 12 parole" e la clip uscirebbe accelerata — in tedesco
+// tagliata a meta'. Il fattore per lingua sta in `lib/lingue.ts`.
 
 export type BudgetParole = { min: number; max: number; esatto: boolean };
 
@@ -44,7 +46,7 @@ export type BudgetParole = { min: number; max: number; esatto: boolean };
  * interpola; fuori tabella si estende col ritmo del punto più vicino,
  * dichiarando che è una stima.
  */
-export function parolePerDurata(secondi: number, lingua: "it" | "en" = "it"): BudgetParole {
+export function parolePerDurata(secondi: number, id: string = LINGUA_DEFAULT): BudgetParole {
   const s = Math.max(1, Math.round(secondi));
   const esatto = TABELLA.some((t) => t.sec === s);
 
@@ -62,7 +64,7 @@ export function parolePerDurata(secondi: number, lingua: "it" | "en" = "it"): Bu
     max = Math.round(a.max + q * (b.max - a.max));
   }
 
-  if (lingua === "it") max = Math.round(max * FATTORE_ITALIANO);
+  max = Math.round(max * lingua(id).densita);
   return { min: Math.max(1, Math.round(max * QUOTA_MIN)), max, esatto };
 }
 
@@ -79,9 +81,9 @@ export type EsitoParole = {
 };
 
 /** Il giudizio da mostrare sotto il campo dello speech. */
-export function verificaSpeech(testo: string, secondi: number): EsitoParole {
+export function verificaSpeech(testo: string, secondi: number, id: string = LINGUA_DEFAULT): EsitoParole {
   const parole = contaParole(testo);
-  const { min, max } = parolePerDurata(secondi);
+  const { min, max } = parolePerDurata(secondi, id);
   if (parole === 0) return { parole, min, max, stato: "vuoto", messaggio: `${secondi}s reggono ${min}–${max} parole` };
   if (parole > max) {
     const tagliare = parole - max;
@@ -100,9 +102,9 @@ export function verificaSpeech(testo: string, secondi: number): EsitoParole {
 }
 
 /** La durata minima che regge questo speech, per il bottone "adatta". */
-export function durataPerSpeech(testo: string): number {
+export function durataPerSpeech(testo: string, id: string = LINGUA_DEFAULT): number {
   const parole = contaParole(testo);
-  for (let s = 2; s <= 30; s++) if (parolePerDurata(s).max >= parole) return s;
+  for (let s = 2; s <= 30; s++) if (parolePerDurata(s, id).max >= parole) return s;
   return 30;
 }
 
@@ -137,6 +139,53 @@ export function promptImmagine(opts: {
     opts.personaggio,
     opts.fisicita,
     "No text, captions or watermarks anywhere in the image.",
+  ].filter((x) => x && String(x).trim()).join("\n\n");
+}
+
+/**
+ * Il prompt di un'ad STATICA.
+ *
+ * Qui la regola del girato si rovescia. Per una clip il frame resta pulito —
+ * le scritte sono un livello del montaggio, e un testo bruciato dentro
+ * l'immagine non si corregge più. Un'ad statica invece È il suo testo: se non
+ * glielo chiedi, il modello consegna una bella foto che non vende niente.
+ *
+ * Perciò il testo si detta parola per parola, fra virgolette, con il ruolo di
+ * ogni blocco e la sua posizione. Le stesse regole delle battute: scritto,
+ * esatto, non parafrasabile.
+ */
+export function promptStatica(opts: {
+  stile: string;
+  /** cosa si vede: la scena, in inglese */
+  scena: string;
+  /** i blocchi di testo, nell'ordine in cui si leggono */
+  testi: { ruolo: string; testo: string }[];
+  /** in che lingua è scritto quel testo: il modello deve rendere gli accenti giusti */
+  lingua: string;
+  formato?: string | null;
+  camera?: string | null;
+  riferimenti?: string | null;
+  personaggio?: string | null;
+  fisicita?: string | null;
+}): string {
+  const testi = opts.testi.filter((t) => (t.testo ?? "").trim());
+  const blocco = testi.length
+    ? [
+        `TEXT RENDERED IN THE IMAGE — language: ${opts.lingua}. Spell every character exactly as written, accents included:`,
+        ...testi.map((t) => `- ${t.ruolo}: "${t.testo.trim()}"`),
+        "Do not add, translate, shorten or rephrase any of it. Do not invent extra text, logos, badges, ratings or watermarks.",
+        "Typography: clean bold sans-serif, high contrast against what sits behind it, safe margins, readable at thumbnail size on a phone.",
+      ].join("\n")
+    : "No text anywhere in the image.";
+
+  return [
+    opts.stile.trim(),
+    opts.scena.trim(),
+    opts.camera,
+    opts.riferimenti,
+    opts.personaggio,
+    opts.fisicita,
+    blocco,
   ].filter((x) => x && String(x).trim()).join("\n\n");
 }
 

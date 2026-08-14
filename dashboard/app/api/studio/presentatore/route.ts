@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, avviaVideo, avviaVideoParlante } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
+import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { promptImmagine, promptVideo, parolePerDurata } from "@/lib/studio/prompting";
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
       .map((s) => (s.speech ?? "").trim()).filter(Boolean).join(" ")).trim();
     if (!copione) return NextResponse.json({ ok: false, error: "Nessun copy nelle scene: il video lungo dice il copione, e il copione non c'è" }, { status: 400 });
 
-    const voce = await sintetizzaVoce({ testo: copione, voiceId: prog.voice_id });
+    const voce = await sintetizzaVoce({ testo: copione, voiceId: prog.voice_id, lingua: await linguaProgetto(prog.id) });
     if (!voce.ok) return NextResponse.json({ ok: false, error: `Voce non generata: ${voce.error}` }, { status: 400 });
 
     // La durata vera viene dai tempi parola della sintesi; senza, si stima
