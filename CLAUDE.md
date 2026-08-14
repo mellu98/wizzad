@@ -713,6 +713,52 @@ Il pacchetto porta anche il proprio `CLAUDE.md`: chi lo apre con Claude Code tro
 
 `v_ai_budget_today` espone tetto, prenotato, speso e residuo. Tetto a zero significa fermo, ed è il default.
 
+## Skills di stile
+
+Il catalogo del codice (`lib/studio/styles.ts`) resta la base: versionato col software, uguale per tutti, sempre completo.
+
+Sopra ci sta un livello scrivibile in `studio_styles`, governato da `/admin/skills`:
+
+- stesso slug **sostituisce**, slug nuovo **aggiunge**;
+- la riga del brand vince su quella di piattaforma;
+- se il database non risponde si lavora col catalogo.
+
+Il merge sta in `lib/studio/stili-db.ts`; ogni generazione passa da `stileEffettivo(id, brand)`, mai da `stileById`.
+
+Ogni scrittura conserva la versione precedente in `studio_style_versions`: tornare indietro costa un clic.
+
+«Fai migliorare» legge le generazioni fallite su quello stile più ciò che hai osservato tu, e deposita una proposta in `studio_style_proposte`. **Propone, non applica**: uno stile che cambia da solo sono venti clip diverse dal solito, scoperte dopo averle pagate. Un miglioramento senza evidenza viene rifiutato.
+
+## Lingua dei contenuti
+
+Il catalogo sta in `lib/lingue.ts` (italiano, inglese, portoghese, portoghese brasiliano, francese, spagnolo, tedesco, olandese) e porta tre cose che nei prompt sparsi non stavano:
+
+- **densità**: quante parole entrano in un secondo di parlato cambia con la lingua. Il fattore corregge la tabella durata→parole, che viene dall'inglese;
+- **registro**: come si scrive un'ad in quel mercato. `pt-PT` e `pt-BR` sono lingue diverse per chi vende;
+- **voce**: il codice ElevenLabs, che va mandato solo ai modelli turbo/flash — `eleven_multilingual_v2` lo rifiuta. Il brasiliano non ha un codice: lo fa la voce che scegli.
+
+Due livelli: `accounts.lingua` è la lingua di casa, `studio_projects.lingua` la sovrascrive. Si legge con `linguaProgetto()` / `linguaBrand()` in `lib/lingua-attiva.ts`.
+
+Cambiare la lingua dell'account **congela quella vecchia** sui progetti aperti: un'ad a metà non deve uscire mezza italiana e mezza tedesca.
+
+Non è la lingua dell'interfaccia, che resta italiana: la usa chi gestisce, non chi compra. La traduzione fedele del riferimento resta italiana per lo stesso motivo.
+
+## Statiche in blocco
+
+`/studio/statiche` produce ad statiche partendo da ad che già funzionano: riferimenti × lingue × varianti.
+
+Tre regole:
+
+1. **la struttura si legge una volta per riferimento.** Come è composta un'ad non dipende dalla lingua. È la chiamata cara, ed è l'unica che guarda l'immagine;
+2. **il copy si riscrive per ogni lingua.** Un hook tradotto non aggancia. Costa millesimi;
+3. **il testo va dentro l'immagine.** Per le clip vale il contrario — il girato resta pulito e le scritte sono un livello del montaggio — ma un'ad statica è il suo testo: si detta parola per parola con `promptStatica()`, o il modello consegna una foto che non vende.
+
+Il costo si moltiplica, quindi si dichiara prima di partire: quante immagini, quanto costano, e se il tetto giornaliero non le regge, quante ce ne starebbero.
+
+Le righe di `studio_static_items` esistono **prima** delle immagini e il lotto avanza a gruppi: interromperlo lascia un lotto che dice quante fatte, quante no e perché, invece di sparire. Eliminare un lotto non tocca le immagini prodotte: sono state pagate.
+
+Tabelle: `studio_static_batches`, `studio_static_items`. Codice: `lib/studio/statiche.ts`, `app/api/studio/statiche/`.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.
