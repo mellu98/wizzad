@@ -5,6 +5,7 @@ import ShopifyCard from "@/components/ShopifyCard";
 import { getServerSupabase } from "@/lib/supabase";
 import { CONNECTORS, getSettings, toSafe, toShopifySafe } from "@/lib/integrations";
 import { utenteCorrente } from "@/lib/auth";
+import { brandAttivo } from "@/lib/brand";
 
 const OAUTH_MSG: Record<string, string> = {
   oauth_ok: "App autorizzata via OAuth. Premi «Verifica connessione».",
@@ -29,7 +30,7 @@ function dayShort(iso: string | null) {
   });
 }
 
-async function getMonitoring() {
+async function getMonitoring(BRAND: string) {
   const supabase = getServerSupabase();
   const since7 = new Date();
   since7.setDate(since7.getDate() - 7);
@@ -51,18 +52,20 @@ async function getMonitoring() {
       supabase
         .from("ad_spend_daily")
         .select("spend")
+        .eq("brand", BRAND)
         .gte("date", since30.toISOString().slice(0, 10)),
       supabase
         .from("ad_spend_daily")
         .select("date")
+        .eq("brand", BRAND)
         .order("date", { ascending: false })
         .limit(1),
-      supabase.from("orders").select("cod_status").eq("channel", "cod"),
+      supabase.from("orders").select("cod_status").eq("brand", BRAND).eq("channel", "cod"),
       supabase.from("brands").select("*", { count: "exact", head: true }),
-      supabase.from("integration_settings").select("connector", { count: "exact", head: true }),
+      supabase.from("integration_settings").select("connector", { count: "exact", head: true }).eq("brand", BRAND),
       supabase
         .from("v_daily_pnl")
-        .select("revenue, ad_spend")
+        .select("revenue, ad_spend").eq("brand", BRAND)
         .gte("date", since30.toISOString().slice(0, 10)),
     ]);
 
@@ -92,7 +95,7 @@ async function getMonitoring() {
 
 type Unmatched = { widrop_id: string; ultimo_stato: string | null; eventi: number; ultimo: string };
 
-async function getUnmatchedWidrop(): Promise<Unmatched[]> {
+async function getUnmatchedWidrop(BRAND: string): Promise<Unmatched[]> {
   const supabase = getServerSupabase();
   // eventi WiDrop il cui order_ref non è nella mappa: raggruppa per ordine
   const { data: events } = await supabase
@@ -101,7 +104,7 @@ async function getUnmatchedWidrop(): Promise<Unmatched[]> {
     .not("order_ref", "is", null)
     .order("received_at", { ascending: false })
     .limit(2000);
-  const { data: mapRows } = await supabase.from("widrop_order_map").select("widrop_id");
+  const { data: mapRows } = await supabase.from("widrop_order_map").select("widrop_id").eq("brand", BRAND);
   const inMap = new Set((mapRows ?? []).map((r) => (r as { widrop_id: string }).widrop_id));
 
   const byId = new Map<string, Unmatched>();
@@ -130,11 +133,20 @@ export default async function Integrazioni({
 }) {
   // Chi sta guardando: senza sessione i segreti restano mascherati.
   const utente = await utenteCorrente();
+  // Su quale account: le chiavi sono per-brand, e va detto in pagina.
+  const BRAND = await brandAttivo();
+  const nomeBrand = await (async () => {
+    try {
+      const { data } = await getServerSupabase()
+        .from("accounts").select("name").eq("brand", BRAND).maybeSingle();
+      return (data as { name: string } | null)?.name ?? BRAND;
+    } catch { return BRAND; }
+  })();
   const sp = await searchParams;
   const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
   let unmatched: Unmatched[] = [];
   try {
-    unmatched = await getUnmatchedWidrop();
+    unmatched = await getUnmatchedWidrop(BRAND);
   } catch {
     unmatched = [];
   }
@@ -144,7 +156,7 @@ export default async function Integrazioni({
   let error: string | null = null;
 
   try {
-    [settings, mon] = await Promise.all([getSettings(), getMonitoring()]);
+    [settings, mon] = await Promise.all([getSettings(), getMonitoring(BRAND)]);
   } catch (e) {
     error = e instanceof Error ? e.message : String(e);
   }
@@ -197,9 +209,21 @@ export default async function Integrazioni({
         <div className="hero" style={{ marginBottom: 20 }}>
           <div className="greet">Connettori dati · stato e credenziali</div>
           <h1 style={{ fontSize: 26 }}>Integrazioni</h1>
+          {/* Di chi sono queste chiavi: con più account sulla stessa
+              installazione, non saperlo è il modo più rapido per incollare la
+              chiave giusta nel posto sbagliato. */}
+          <div className="int-tenant">
+            <span className="int-tenant-ic">▣</span>
+            <span>
+              Stai configurando <b>{nomeBrand}</b>{" "}
+              <span className="tk-muted">({BRAND})</span>. Queste chiavi valgono solo per
+              questo account: nessun altro brand le vede, e nessun altro brand te ne presta
+              delle proprie.
+            </span>
+          </div>
           <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>
             Ogni fonte dati con il suo stato, le metriche di monitoraggio e le
-            chiavi. Le chiavi sono salvate cifrate lato database e mostrate solo
+            chiavi. Le chiavi sono salvate lato database e mostrate solo
             mascherate: puoi sovrascriverle e testare la connessione dal vivo.
           </p>
           <p className="sim-note" style={{ maxWidth: 720, marginTop: 6 }}>

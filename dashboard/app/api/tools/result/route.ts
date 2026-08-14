@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -7,13 +8,14 @@ export const dynamic = "force-dynamic";
 // Serve quando la connessione HTTP cade durante una generazione lunga: il lavoro
 // prosegue e resta salvato in tool_runs, il client lo ripesca da qui.
 export async function GET(req: Request) {
+  const BRAND = await brandAttivo();
   const ref = new URL(req.url).searchParams.get("ref");
   if (!ref) return NextResponse.json({ ok: false, error: "ref mancante" }, { status: 400 });
 
   const supabase = getServerSupabase();
   const { data, error } = await supabase
     .from("tool_runs")
-    .select("id, status, output, error, model, used_web, cost_eur")
+    .select("id, status, output, error, model, used_web, cost_eur").eq("brand", BRAND)
     .eq("client_ref", ref)
     .order("started_at", { ascending: false })
     .limit(1)

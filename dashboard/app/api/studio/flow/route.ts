@@ -42,6 +42,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: {
     azione?: "applica" | "aggiungi" | "scrivi" | "variante_scegli" | "angoli";
     progetto_id?: number; scena_id?: number;
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
       await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", (await brandAttivo()));
     }
     const base = body.sostituisci === false
-      ? ((await supabase.from("studio_scenes").select("idx").eq("project_id", pid).order("idx", { ascending: false }).limit(1).maybeSingle()).data as { idx: number } | null)?.idx ?? 0
+      ? ((await supabase.from("studio_scenes").select("idx").eq("brand", BRAND).eq("project_id", pid).order("idx", { ascending: false }).limit(1).maybeSingle()).data as { idx: number } | null)?.idx ?? 0
       : 0;
 
     const brandCorrente = await brandAttivo();

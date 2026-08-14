@@ -29,7 +29,7 @@ export default async function AgentiPage() {
     supabase.from("agent_registry").select("id, display_name, role, area, mission, status, enabled, model_tier, approval_policy, max_cost_eur, priority, version, created_by, instructions, feedback_summary, capabilities, skills").order("priority"),
     supabase.from("hermes_tasks").select("id, title, agent, status").eq("brand", BRAND).in("status", ["todo", "in_progress", "review"]).order("priority").limit(30),
     supabase.from("agent_registry_versions").select("agent_id, version, note, created_at").order("version", { ascending: false }),
-    supabase.from("agent_runs").select("id, agent, status, summary, error, tokens, cost_eur, task_id, started_at, finished_at").order("started_at", { ascending: false }).limit(60),
+    supabase.from("agent_runs").select("id, agent, status, summary, error, tokens, cost_eur, task_id, started_at, finished_at").eq("brand", BRAND).order("started_at", { ascending: false }).limit(60),
   ]);
   if (agentsRes.error) error = agentsRes.error.message;
 

@@ -39,9 +39,9 @@ export async function POST(req: Request) {
   // l'agente può migliorarsi da solo partendo dai propri fallimenti reali,
   // dalle skill che ha in dotazione e dalla ricerca sul web.
   const [tasksRes, insRes, runsRes, skillsRes] = await Promise.all([
-    supabase.from("hermes_tasks").select("title, status, feedback_rating, feedback_note, output").eq("agent", body.agent_id).not("feedback_rating", "is", null).order("updated_at", { ascending: false }).limit(20),
+    supabase.from("hermes_tasks").select("title, status, feedback_rating, feedback_note, output").eq("brand", BRAND).eq("agent", body.agent_id).not("feedback_rating", "is", null).order("updated_at", { ascending: false }).limit(20),
     supabase.from("agent_insights").select("severity, title, body, suggestion").eq("agent", body.agent_id).order("created_at", { ascending: false }).limit(10),
-    supabase.from("agent_runs").select("status, summary, error, started_at").eq("agent", body.agent_id).order("started_at", { ascending: false }).limit(20),
+    supabase.from("agent_runs").select("status, summary, error, started_at").eq("brand", BRAND).eq("agent", body.agent_id).order("started_at", { ascending: false }).limit(20),
     supabase.from("hermes_skills").select("name, description, body").limit(40),
   ]);
   const fbTasks = (tasksRes.data as { title: string; status: string; feedback_rating: string | null; feedback_note: string | null; output: string | null }[]) ?? [];

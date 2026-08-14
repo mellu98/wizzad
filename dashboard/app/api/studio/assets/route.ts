@@ -87,6 +87,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: {
     azione?: "riordina" | "elimina" | "anima" | "rifai" | "pulisci" | "scegli";
     id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string;
@@ -108,7 +109,7 @@ export async function POST(req: Request) {
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
     // Rilettura: l'ordine dichiarato dev'essere l'ordine scritto.
-    const { data } = await supabase.from("studio_assets").select("id").in("id", ids).order("idx");
+    const { data } = await supabase.from("studio_assets").select("id").eq("brand", BRAND).in("id", ids).order("idx");
     return NextResponse.json({ ok: true, ordine: ((data as { id: number }[]) ?? []).map((r) => r.id) });
   }
 

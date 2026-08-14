@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const task = tRes.data as { title: string; status: string };
 
   if (b.action === "delete") {
-    await supabase.from("hermes_runs").delete().eq("task_id", b.task_id);
+    await supabase.from("hermes_runs").delete().eq("brand", BRAND).eq("task_id", b.task_id);
     await supabase.from("hermes_tasks").delete().eq("id", b.task_id);
     await supabase.from("hermes_events").insert({ brand: BRAND, kind: "info", title: `Task eliminato: ${task.title.slice(0, 60)}`, ref: { task_id: b.task_id } });
     return NextResponse.json({ ok: true, deleted: true });

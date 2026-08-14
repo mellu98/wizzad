@@ -72,7 +72,7 @@ export async function decomposeTask(
   const BRAND = await brandAttivo();
   const existing = await sb
     .from("hermes_tasks")
-    .select("id")
+    .select("id").eq("brand", BRAND)
     .eq("parent_task_id", task.id)
     .is("archived_at", null);
   if (((existing.data as { id: number }[] | null) ?? []).length > 0) {

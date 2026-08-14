@@ -69,7 +69,7 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
   let siblingCtx = "";
   const deps = Array.isArray(task.depends_on) ? task.depends_on : [];
   if (deps.length > 0) {
-    const depRes = await sb.from("hermes_tasks").select("id, title, status, output").in("id", deps);
+    const depRes = await sb.from("hermes_tasks").select("id, title, status, output").eq("brand", BRAND).in("id", deps);
     const depRows = (depRes.data as { id: number; title: string; status: string; output: string | null }[] | null) ?? [];
     const pending = depRows.filter((d) => d.status !== "done");
     if (pending.length > 0) {

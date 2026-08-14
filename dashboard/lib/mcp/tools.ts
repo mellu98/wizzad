@@ -197,8 +197,15 @@ const eur = (n: number) => n.toFixed(2).replace(".", ",") + " €";
 const pct = (n: number | null | undefined, d = 1) =>
   n == null ? "n/d" : (100 * Number(n)).toFixed(d).replace(".", ",") + "%";
 
-export async function eseguiTool(name: string, args: Record<string, unknown>): Promise<string> {
-  const BRAND = await brandAttivo();
+/**
+ * Esegue uno strumento MCP per conto di una chiave.
+ *
+ * Il brand arriva da chi chiama — cioè dalla chiave — e non dal cookie: una
+ * richiesta MCP non ha sessione, e prendere il brand predefinito vorrebbe
+ * dire servire i dati di un tenant a chiunque.
+ */
+export async function eseguiTool(name: string, args: Record<string, unknown>, brand?: string): Promise<string> {
+  const BRAND = brand ?? await brandAttivo();
   const sb = getServerSupabase();
 
   switch (name) {
@@ -417,9 +424,9 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       if (prev.trim()) {
         await sb.from("hermes_events").insert({ brand: BRAND, kind: "info", title: `Backup Bibbia ${path} (pre-scrittura MCP)`, body: prev.slice(0, 4000) });
       }
-      const w = await sb.from("bibbia_sections").update({ content: next }).eq("id", sec.id);
+      const w = await sb.from("bibbia_sections").update({ content: next }).eq("id", sec.id).eq("brand", BRAND);
       if (w.error) return `Errore scrittura: ${w.error.message}`;
-      const v = await sb.from("bibbia_sections").select("content").eq("id", sec.id).maybeSingle();
+      const v = await sb.from("bibbia_sections").select("content").eq("id", sec.id).eq("brand", BRAND).maybeSingle();
       if ((v.data as { content: string } | null)?.content !== next) return "Errore: verifica dopo la scrittura fallita.";
       return `Scritto e verificato in ${path} (${modo}).`;
     }
@@ -518,9 +525,9 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       }));
       const { error } = await sb.from("studio_scenes").insert(righe);
       if (error) return `Errore: ${error.message}`;
-      await sb.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid);
+      await sb.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", BRAND);
 
-      const back = await sb.from("studio_scenes").select("id, idx, beat").eq("project_id", pid).order("idx");
+      const back = await sb.from("studio_scenes").select("id, idx, beat").eq("brand", BRAND).eq("project_id", pid).order("idx");
       const s = (back.data as { id: number; idx: number; beat: string | null }[]) ?? [];
       return [
         `Storyboard scritto: ${s.length} scene.`,
@@ -543,7 +550,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       let riferimenti: string[] = [];
       const avatarId = sc.studio_projects?.avatar_id ?? null;
       if (avatarId) {
-        const av = await sb.from("studio_avatars").select("reference_urls, description").eq("id", avatarId).maybeSingle();
+        const av = await sb.from("studio_avatars").select("reference_urls, description").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
         riferimenti = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
       }
 
@@ -593,7 +600,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         modello: (args.modello as string) ?? null,
       });
       if (!r.ok) return `Non parte: ${r.error}`;
-      await sb.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
+      await sb.from("studio_scenes").update({ status: "generating" }).eq("id", sid).eq("brand", BRAND);
       return [
         `Clip in generazione con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}).`,
         `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
@@ -637,7 +644,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
         const { error } = await sb.from("studio_projects").update({ [campo]: m.id, updated_at: new Date().toISOString() })
           .eq("id", pid).eq("brand", BRAND);
         if (error) return `Errore: ${error.message}`;
-        const back = await sb.from("studio_projects").select(campo).eq("id", pid).maybeSingle();
+        const back = await sb.from("studio_projects").select(campo).eq("id", pid).eq("brand", BRAND).maybeSingle();
         const scritto = (back.data as Record<string, unknown> | null)?.[campo];
         return scritto === m.id
           ? `Progetto ${pid}: le ${m.kind === "image" ? "immagini" : "clip"} useranno ${m.label} (${m.model_id}). Verificato in lettura.`
@@ -645,7 +652,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
       }
 
       await sb.from("ai_models").update({ is_default: false }).eq("brand", BRAND).eq("kind", m.kind).eq("is_default", true);
-      const { error } = await sb.from("ai_models").update({ is_default: true, updated_at: new Date().toISOString() }).eq("id", m.id);
+      const { error } = await sb.from("ai_models").update({ is_default: true, updated_at: new Date().toISOString() }).eq("id", m.id).eq("brand", BRAND);
       if (error) return `Errore: ${error.message}`;
       return `${m.label} (${m.model_id}) è ora il modello ${m.kind === "image" ? "immagini" : "video"} predefinito per tutti i progetti.`;
     }
@@ -689,8 +696,8 @@ export async function eseguiTool(name: string, args: Record<string, unknown>): P
 
       const [p, sr, j] = await Promise.all([
         sb.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
-        sb.from("studio_scenes").select("*").eq("project_id", pid).order("idx"),
-        sb.from("studio_jobs").select("id, kind, status, progress, error, cost_actual, cost_estimate, scene_id").eq("project_id", pid).order("id", { ascending: false }).limit(30),
+        sb.from("studio_scenes").select("*").eq("brand", BRAND).eq("project_id", pid).order("idx"),
+        sb.from("studio_jobs").select("id, kind, status, progress, error, cost_actual, cost_estimate, scene_id").eq("brand", BRAND).eq("project_id", pid).order("id", { ascending: false }).limit(30),
       ]);
       const prog = p.data as Record<string, unknown> | null;
       if (!prog) return `Progetto ${pid} inesistente.`;

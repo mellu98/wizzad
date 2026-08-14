@@ -56,7 +56,7 @@ export async function rispondi(): Promise<{ risposte: Risposta[]; aggiornato: st
     sb.from("v_ai_budget_today").select("daily_cap, speso, residuo").eq("brand", BRAND).maybeSingle(),
     sb.from("v_ads_window").select("ad_id, ad_name, effective_status, spend, ordini_reali, cpa_reale, cpa_consegnato, delivery_rate_ad").eq("brand", BRAND),
     sb.from("products").select("id", { count: "exact", head: true }).eq("brand", BRAND),
-    sb.from("recurring_costs").select("id", { count: "exact", head: true }),
+    sb.from("recurring_costs").select("id", { count: "exact", head: true }).eq("brand", BRAND),
   ]);
 
   const u = (cpa.data ?? {}) as Record<string, unknown>;

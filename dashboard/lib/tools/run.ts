@@ -20,7 +20,7 @@ async function leggiMetriche(sb: ReturnType<typeof getServerSupabase>, BRAND: st
   const [monthly, cod, fresh] = await Promise.all([
     sb.from("v_monthly_pnl").select("*").eq("brand", BRAND).order("month", { ascending: false }).limit(4),
     sb.from("v_cod_collection_rate").select("*").eq("brand", BRAND).maybeSingle(),
-    sb.from("v_source_freshness").select("source, is_stale, last_success_at"),
+    sb.from("v_source_freshness").select("source, is_stale, last_success_at").eq("brand", BRAND),
   ]);
   const rows = (monthly.data as Record<string, unknown>[] | null) ?? [];
   const pnl = rows.length

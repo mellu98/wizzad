@@ -195,13 +195,13 @@ export async function executeHermesTool(raw: unknown, db: Db = getServerSupabase
         status, detail: { ...(optionalJson(input, "output") ?? {}), ...(stringField(input, "error") ? { error: stringField(input, "error") } : {}) }, finished_at: new Date().toISOString(),
       });
     } else {
-      const { data: rows, error } = await db.from("hermes_tasks").select("id,status,depends_on,title").in("status", ["in_progress", "blocked"]);
+      const { data: rows, error } = await db.from("hermes_tasks").select("id,status,depends_on,title").eq("brand", BRAND).in("status", ["in_progress", "blocked"]);
       if (error) throw new Error(error.message);
       const active = (rows ?? []) as Row[];
       const dependencyIds = [...new Set(active.flatMap((row) => Array.isArray(row.depends_on) ? row.depends_on : []))];
       let existing = new Set<string>();
       if (dependencyIds.length) {
-        const res = await db.from("hermes_tasks").select("id").in("id", dependencyIds);
+        const res = await db.from("hermes_tasks").select("id").eq("brand", BRAND).in("id", dependencyIds);
         if (res.error) throw new Error(res.error.message);
         existing = new Set(((res.data ?? []) as Row[]).map((row) => String(row.id)));
       }

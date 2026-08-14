@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 // La pagina non calcola niente: legge studio_assets e i job ancora in corsa,
 // il filtro sta nel client.
 export default async function StudioLibreriaPage() {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [assetRes, progRes, avRes, jobRes] = await Promise.all([
     supabase.from("studio_assets")
@@ -30,7 +31,7 @@ export default async function StudioLibreriaPage() {
   const jobIds = [...new Set(assets.map((a) => a.meta?.job_id).filter((x): x is number => typeof x === "number"))];
   const dettRes = jobIds.length > 0
     ? await supabase.from("studio_jobs")
-        .select("id, provider, model, status, input, output, cost_estimate, cost_actual, created_at, finished_at")
+        .select("id, provider, model, status, input, output, cost_estimate, cost_actual, created_at, finished_at").eq("brand", BRAND)
         .in("id", jobIds)
     : { data: [] };
   const jobDettagli = Object.fromEntries((((dettRes.data as { id: number }[]) ?? [])).map((j) => [j.id, j]));
@@ -43,7 +44,7 @@ export default async function StudioLibreriaPage() {
       .map((a) => a.scene_id).filter((x): x is number => typeof x === "number")
   )];
   const scRes = sceneIds.length > 0
-    ? await supabase.from("studio_scenes").select("id, idx, beat, speech, duration_s").in("id", sceneIds)
+    ? await supabase.from("studio_scenes").select("id, idx, beat, speech, duration_s").eq("brand", BRAND).in("id", sceneIds)
     : { data: [] };
   const scene = Object.fromEntries((((scRes.data as { id: number }[]) ?? [])).map((s) => [s.id, s]));
 

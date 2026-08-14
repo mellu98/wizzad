@@ -9496,3 +9496,11 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .adm-membro button { border: 1px solid var(--border-strong); background: none; color: var(--ink-muted);
   font-family: inherit; font-size: 11.5px; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
 .adm-membro button:hover { border-color: var(--bad); color: var(--bad); }
+
+/* Di chi sono le chiavi che stai guardando */
+.int-tenant { display: flex; gap: 11px; align-items: flex-start; max-width: 720px; margin-top: 12px;
+  padding: 11px 14px; border-radius: 12px; background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: 13px; line-height: 1.55; color: var(--ink-secondary); }
+.int-tenant b { color: var(--ink); }
+.int-tenant-ic { color: var(--accent); }

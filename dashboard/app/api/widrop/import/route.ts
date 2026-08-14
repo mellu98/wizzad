@@ -70,7 +70,7 @@ export async function POST(req: Request) {
       .from("orders")
       .select("id, shopify_id, customer_name, customer_phone, cod_status, created_at")
       .eq("brand", BRAND),
-    supabase.from("widrop_order_map").select("widrop_id, shopify_id"),
+    supabase.from("widrop_order_map").select("widrop_id, shopify_id").eq("brand", BRAND),
   ]);
   if (ordersRes.error)
     return NextResponse.json({ ok: false, error: ordersRes.error.message }, { status: 500 });

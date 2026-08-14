@@ -56,7 +56,7 @@ export async function POST(req: Request) {
 
     if (body.action === "delete_flow") {
       const { error } = await supabase.from("hermes_tasks")
-        .update({ status: "cancelled", archived_at: now, updated_at: now }).in("id", ids);
+        .update({ status: "cancelled", archived_at: now, updated_at: now }).eq("brand", BRAND).in("id", ids);
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
       await supabase.from("hermes_events").insert({
         brand: BRAND, kind: "task_cancelled",
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     const from = body.action === "pause_flow" ? ["todo", "in_progress"] : ["blocked"];
     const to = body.action === "pause_flow" ? "blocked" : "todo";
     const { error } = await supabase.from("hermes_tasks")
-      .update({ status: to, updated_at: now }).in("id", ids).in("status", from);
+      .update({ status: to, updated_at: now }).eq("brand", BRAND).in("id", ids).in("status", from);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, affected: ids.length, paused: body.action === "pause_flow" });
   }

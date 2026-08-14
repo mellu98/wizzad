@@ -152,7 +152,7 @@ export default async function AdsPage({ searchParams }: { searchParams: Promise<
   const ordineIds = [...new Set(attrRows.map((a) => a.order_id).filter((x): x is number => x != null))];
   const statoPerOrdine = new Map<number, string>();
   if (ordineIds.length > 0) {
-    const { data: ordini } = await supabase.from("orders").select("id, cod_status").in("id", ordineIds);
+    const { data: ordini } = await supabase.from("orders").select("id, cod_status").eq("brand", BRAND).in("id", ordineIds);
     for (const o of ((ordini as { id: number; cod_status: string | null }[]) ?? [])) statoPerOrdine.set(o.id, o.cod_status ?? "");
   }
   const attrPerAd = new Map<string, { ordini: number; consegnati: number; terminali: number; valore: number }>();

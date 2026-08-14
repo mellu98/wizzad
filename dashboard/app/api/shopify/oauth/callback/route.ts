@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { createHmac } from "crypto";
 import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
 // Callback OAuth: valida state + HMAC, scambia il `code` per un access token
 // offline usando il client secret (che resta lato server), e lo salva.
 export async function GET(req: Request) {
+  const BRAND = await brandAttivo();
   const url = new URL(req.url);
   const params = url.searchParams;
   const code = params.get("code");
@@ -23,6 +25,7 @@ export async function GET(req: Request) {
   const { data } = await supabase
     .from("integration_settings")
     .select("config, secrets")
+    .eq("brand", BRAND)
     .eq("connector", "shopify")
     .single();
 
@@ -75,6 +78,7 @@ export async function GET(req: Request) {
       last_check_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     })
+    .eq("brand", BRAND)
     .eq("connector", "shopify");
 
   return back("oauth_ok");

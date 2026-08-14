@@ -43,7 +43,8 @@ export async function startRun(
   // registra con quale chiave Claude viene pagata questa run (spesa per chiave)
   let credential: string | null = null;
   try {
-    const { data } = await sb.from("claude_keys").select("name").eq("is_active", true).maybeSingle();
+    const { data } = await sb.from("claude_keys").select("name")
+      .eq("brand", args.brand).eq("is_active", true).maybeSingle();
     credential = (data as { name: string } | null)?.name ?? null;
   } catch { /* colonna/tabella assente: ignora */ }
   const { data } = await sb.from("hermes_runs").insert({

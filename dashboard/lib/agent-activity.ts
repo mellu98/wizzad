@@ -3,6 +3,7 @@ import "server-only";
 import { getServerSupabase } from "./supabase";
 import type { AgentDefinition } from "./agent-types";
 import type { GraphAreaId } from "./graphify-map";
+import { brandAttivo } from "@/lib/brand";
 
 export type AgentActivity = {
   id: string;
@@ -107,13 +108,14 @@ function normalizeAgent(row: Record<string, unknown>): AgentDefinition {
 }
 
 export async function getAgentSnapshot(): Promise<AgentSnapshot> {
+  const BRAND = await brandAttivo();
   try {
     const supabase = getServerSupabase();
     const [runs, insights, questions, proposals, registry, steps] =
       await Promise.all([
         supabase
           .from("agent_runs")
-          .select("id,agent,status,summary,meta,started_at,finished_at")
+          .select("id,agent,status,summary,meta,started_at,finished_at").eq("brand", BRAND)
           .order("started_at", { ascending: false })
           .limit(12),
         supabase

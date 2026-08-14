@@ -70,8 +70,8 @@ export default async function HermesPage({ searchParams }: { searchParams: Promi
   const flows = new Map<number, { task_id: number; title: string; needed: boolean; steps: FlowStep[] }>();
   if (flowIds.length > 0) {
     const [parentsRes, kidsRes] = await Promise.all([
-      supabase.from("hermes_tasks").select("id, title, status").in("id", flowIds).is("archived_at", null),
-      supabase.from("hermes_tasks").select("id, title, agent, metadata, parent_task_id, priority").in("parent_task_id", flowIds).order("priority"),
+      supabase.from("hermes_tasks").select("id, title, status").eq("brand", BRAND).in("id", flowIds).is("archived_at", null),
+      supabase.from("hermes_tasks").select("id, title, agent, metadata, parent_task_id, priority").eq("brand", BRAND).in("parent_task_id", flowIds).order("priority"),
     ]);
     const kids = (kidsRes.data as { id: number; title: string; agent: string | null; metadata: Record<string, unknown> | null; parent_task_id: number }[]) ?? [];
     for (const p of ((parentsRes.data as { id: number; title: string; status: string }[]) ?? [])) {

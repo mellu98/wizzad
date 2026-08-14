@@ -52,12 +52,12 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
 
   const [subsRes, runsRes, hrunsRes, agentsRes] = await Promise.all([
     supabase.from("hermes_tasks")
-      .select("id, title, status, agent, output, metadata, depends_on, created_at, updated_at, done_at")
+      .select("id, title, status, agent, output, metadata, depends_on, created_at, updated_at, done_at").eq("brand", BRAND)
       .eq("parent_task_id", taskId).order("priority"),
-    supabase.from("agent_runs").select("id, agent, status, summary, error, tokens, cost_eur, started_at, finished_at")
+    supabase.from("agent_runs").select("id, agent, status, summary, error, tokens, cost_eur, started_at, finished_at").eq("brand", BRAND)
       .eq("task_id", taskId).order("started_at", { ascending: false }),
     supabase.from("hermes_runs")
-      .select("id, kind, route, model, status, input_tokens, output_tokens, total_tokens, cost_eur, input_summary, output_summary, error, started_at, finished_at")
+      .select("id, kind, route, model, status, input_tokens, output_tokens, total_tokens, cost_eur, input_summary, output_summary, error, started_at, finished_at").eq("brand", BRAND)
       .eq("task_id", taskId).order("started_at", { ascending: false }),
     supabase.from("agent_registry").select("id, display_name"),
   ]);

@@ -1,8 +1,10 @@
 import { getServerSupabase } from "./supabase";
-import { brandAttivo } from "@/lib/brand";
+import { brandAttivo, BRAND_DEFAULT } from "@/lib/brand";
 
-// Il tenant attivo. Oggi è una costante; con l'accesso per-utente diventerà
-// il brand della sessione — le query sotto sono già scritte per-brand.
+// Le credenziali dei connettori sono per-brand: ogni account inserisce le
+// proprie, e non vede nemmeno l'esistenza di quelle altrui. La chiave
+// primaria della tabella è (brand, connector), e ogni lettura e scrittura
+// passa dal brand della sessione.
 
 export const SHOPIFY_SCOPES = ["read_orders", "read_all_orders"];
 
@@ -249,12 +251,19 @@ export async function resolveCreds(connector: string): Promise<{
     if (k?.api_key) { secrets.api_key = k.api_key; config.model = k.model || config.model || "claude-sonnet-5"; }
   }
 
-  if (connector === "shopify") {
-    config.domain ||= process.env.SHOPIFY_STORE_DOMAIN ?? "";
-    secrets.admin_token ||= process.env.SHOPIFY_ADMIN_TOKEN ?? "";
-  } else if (connector === "meta") {
-    config.account_id ||= process.env.META_ACCOUNT_ID ?? "";
-    secrets.access_token ||= process.env.META_ACCESS_TOKEN ?? "";
+  // Le variabili d'ambiente sono la riserva del brand di piattaforma, e solo
+  // sua. Prima erano la riserva di chiunque: un cliente senza credenziali
+  // proprie sarebbe finito a leggere lo store e l'account pubblicitario del
+  // proprietario del software — la peggior specie di buco, perché sembra che
+  // «funzioni già».
+  if ((await brandAttivo()) === BRAND_DEFAULT) {
+    if (connector === "shopify") {
+      config.domain ||= process.env.SHOPIFY_STORE_DOMAIN ?? "";
+      secrets.admin_token ||= process.env.SHOPIFY_ADMIN_TOKEN ?? "";
+    } else if (connector === "meta") {
+      config.account_id ||= process.env.META_ACCOUNT_ID ?? "";
+      secrets.access_token ||= process.env.META_ACCESS_TOKEN ?? "";
+    }
   }
   return { secrets, config };
 }

@@ -14,20 +14,24 @@ import { MCP_TOOLS, eseguiTool } from "./tools";
 const PROTOCOL_DEFAULT = "2025-06-18";
 const PROTOCOL_SUPPORTATI = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
-export type Chiave = { id: number; name: string; scopes: string[] };
+// La chiave porta il brand: è l'unica identità che una richiesta MCP ha.
+// Claude Desktop non manda cookie, quindi il brand della sessione qui non
+// esiste — dedurlo dal predefinito significherebbe servire i dati di un
+// tenant a chiunque abbia una chiave.
+export type Chiave = { id: number; name: string; scopes: string[]; brand: string };
 
 export async function verificaToken(token: string | null): Promise<Chiave | null> {
   if (!token || token.length < 16) return null;
   const supabase = getServerSupabase();
   const { data } = await supabase.from("mcp_keys")
-    .select("id, name, scopes, revoked, uses").eq("token", token).maybeSingle();
-  const k = data as { id: number; name: string; scopes: string[]; revoked: boolean; uses: number } | null;
+    .select("id, name, scopes, revoked, uses, brand").eq("token", token).maybeSingle();
+  const k = data as { id: number; name: string; scopes: string[]; revoked: boolean; uses: number; brand: string } | null;
   if (!k || k.revoked) return null;
   // Traccia l'uso senza bloccare la risposta.
   void supabase.from("mcp_keys")
     .update({ last_used_at: new Date().toISOString(), uses: (k.uses ?? 0) + 1 })
     .eq("id", k.id).then(() => undefined, () => undefined);
-  return { id: k.id, name: k.name, scopes: k.scopes ?? ["read"] };
+  return { id: k.id, name: k.name, scopes: k.scopes ?? ["read"], brand: k.brand };
 }
 
 export function estraiToken(req: Request, dalPath?: string): string | null {
@@ -99,7 +103,7 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
       });
     }
     try {
-      const testo = await eseguiTool(nome, args);
+      const testo = await eseguiTool(nome, args, chiave.brand);
       return risultato(id, { content: [{ type: "text", text: testo }] });
     } catch (e) {
       // L'errore vero, non un messaggio di cortesia: serve a capire cosa è rotto.

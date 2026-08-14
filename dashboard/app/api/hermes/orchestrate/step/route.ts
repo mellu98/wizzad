@@ -36,7 +36,7 @@ export async function POST(req: Request) {
 
   const dependencyIds = Array.isArray(task.depends_on) ? task.depends_on : [];
   if (dependencyIds.length > 0) {
-    const dependenciesRes = await supabase.from("hermes_tasks").select("id, status, output").in("id", dependencyIds);
+    const dependenciesRes = await supabase.from("hermes_tasks").select("id, status, output").eq("brand", BRAND).in("id", dependencyIds);
     const dependencies = (dependenciesRes.data as { id: number; status: string; output: string | null }[] | null) ?? [];
     const pendingDependencies = dependencyIds.filter((id) => {
       const dependency = dependencies.find((row) => row.id === id);

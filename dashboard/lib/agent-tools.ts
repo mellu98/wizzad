@@ -81,6 +81,7 @@ export const AGENT_TOOLS: ToolDef[] = [
 const n = (v: number | null | undefined) => Number(v ?? 0);
 
 export function makeToolExecutor(sb: SB, ctx: { brand: string; taskId: number; agentId: string }) {
+  const BRAND = ctx.brand;
   return async (name: string, input: Record<string, unknown>): Promise<string> => {
     try {
       if (HERMES_AGENT_TOOL_NAMES.has(name)) {
@@ -92,7 +93,7 @@ export function makeToolExecutor(sb: SB, ctx: { brand: string; taskId: number; a
         const [monthly, cod, fresh] = await Promise.all([
           sb.from("v_monthly_pnl").select("*").eq("brand", ctx.brand).order("month", { ascending: false }).limit(3),
           sb.from("v_cod_collection_rate").select("*").eq("brand", ctx.brand).maybeSingle(),
-          sb.from("v_source_freshness").select("source, is_stale, last_success_at"),
+          sb.from("v_source_freshness").select("source, is_stale, last_success_at").eq("brand", BRAND),
         ]);
         const m = (monthly.data as Record<string, unknown>[] | null) ?? [];
         const c = cod.data as Record<string, unknown> | null;

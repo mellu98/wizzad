@@ -144,6 +144,7 @@ export async function POST() {
   const { data: runRow, error: runErr } = await supabase
     .from("agent_runs")
     .insert({
+      brand: BRAND,
       agent: AGENT,
       status: "running",
       meta: { area: "finance", trigger: "manual" },
@@ -281,7 +282,7 @@ export async function GET() {
   const [runRes, insightsRes] = await Promise.all([
     supabase
       .from("agent_runs")
-      .select("*")
+      .select("*").eq("brand", BRAND)
       .eq("agent", AGENT)
       .order("started_at", { ascending: false })
       .limit(1)

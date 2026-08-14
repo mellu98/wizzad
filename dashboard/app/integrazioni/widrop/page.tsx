@@ -43,7 +43,7 @@ export default async function WidropPage() {
       supabase.from("widrop_events").select("*", { count: "exact", head: true }).eq("matched", true),
       supabase.from("widrop_events").select("received_at").order("received_at", { ascending: false }).limit(1),
       supabase.from("widrop_events").select("order_ref, raw_status, received_at").not("order_ref", "is", null).order("received_at", { ascending: false }).limit(3000),
-      supabase.from("widrop_order_map").select("widrop_id"),
+      supabase.from("widrop_order_map").select("widrop_id").eq("brand", BRAND),
     ]);
     if (c.error) throw c.error;
     cod = (c.data as typeof cod) ?? [];

@@ -33,8 +33,8 @@ export default async function PlaygroundPage() {
     supabase.from("agent_registry").select("id, display_name, role, area, status, enabled, parent_agent_id").order("priority"),
     supabase.from("hermes_plans").select("id, name").eq("brand", BRAND),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND),
-    supabase.from("v_source_freshness").select("source, last_success_at, is_stale"),
-    supabase.from("agent_runs").select("id, task_id, agent, status, summary, error, started_at, finished_at").order("started_at", { ascending: false }).limit(12),
+    supabase.from("v_source_freshness").select("source, last_success_at, is_stale").eq("brand", BRAND),
+    supabase.from("agent_runs").select("id, task_id, agent, status, summary, error, started_at, finished_at").eq("brand", BRAND).order("started_at", { ascending: false }).limit(12),
   ]);
 
   const error = tasksRes.error?.message ?? regRes.error?.message ?? plansRes.error?.message ?? null;
@@ -48,7 +48,7 @@ export default async function PlaygroundPage() {
   let runs: RunRow[] = [];
   if (taskIds.length > 0) {
     const runsRes = await supabase.from("hermes_runs")
-      .select("id, task_id, kind, route, model, status, input_summary, output_summary, error, input_tokens, output_tokens, total_tokens, cost_eur, started_at, finished_at")
+      .select("id, task_id, kind, route, model, status, input_summary, output_summary, error, input_tokens, output_tokens, total_tokens, cost_eur, started_at, finished_at").eq("brand", BRAND)
       .in("task_id", taskIds).order("started_at", { ascending: false });
     runs = (runsRes.data as RunRow[] | null) ?? [];
   }

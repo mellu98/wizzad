@@ -110,7 +110,7 @@ export async function syncShopify(daysBack = 14): Promise<SyncPart> {
   for (let i = 0; i < rows.length; i += 100) {
     const { error } = await supabase
       .from("orders")
-      .upsert(rows.slice(i, i + 100), { onConflict: "shopify_id" });
+      .upsert(rows.slice(i, i + 100), { onConflict: "shopify_id" }).eq("brand", BRAND);
     if (error) return { ok: false, detail: `Salvataggio ordini: ${error.message}` };
   }
   // COD nuovi senza esito → pending (mai sovrascrive stati avanzati)

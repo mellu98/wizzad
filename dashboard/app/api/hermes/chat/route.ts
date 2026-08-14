@@ -128,7 +128,7 @@ async function organizeWork(
   const { decomposeTask } = await import("@/lib/agent-decompose");
   const split = await decomposeTask(supabase, created);
   const subsRes = await supabase.from("hermes_tasks")
-    .select("id, title, agent, metadata")
+    .select("id, title, agent, metadata").eq("brand", BRAND)
     .eq("parent_task_id", created.id).order("priority");
   const subs = ((subsRes.data as { id: number; title: string; agent: string | null; metadata: Record<string, unknown> | null }[] | null) ?? [])
     .map((x) => ({ id: x.id, title: x.title, agent: x.agent, is_final: x.metadata?.is_final === true }));
@@ -174,7 +174,7 @@ export async function POST(req: Request) {
   const supa0 = getServerSupabase();
   const pendRes = await supa0
     .from("hermes_messages")
-    .select("plan_id")
+    .select("plan_id").eq("brand", BRAND)
     .eq("conversation_id", conversationId).not("plan_id", "is", null)
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   let pending: { id: number; name: string; steps: string[] } | null = null;
@@ -182,7 +182,7 @@ export async function POST(req: Request) {
   if (pendId) {
     const [pl, tk] = await Promise.all([
       supa0.from("hermes_plans").select("id, name, status").eq("id", pendId).maybeSingle(),
-      supa0.from("hermes_tasks").select("title").eq("plan_id", pendId).order("priority"),
+      supa0.from("hermes_tasks").select("title").eq("brand", BRAND).eq("plan_id", pendId).order("priority"),
     ]);
     const plan = pl.data as { id: number; name: string; status: string } | null;
     if (plan && (plan.status === "draft" || plan.status === "active")) {

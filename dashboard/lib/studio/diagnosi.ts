@@ -31,6 +31,7 @@ const SENZA_CREDITI = /credits? insufficient|insufficient credits|balance|top up
 const MODELLO_IGNOTO = /model name .* not supported|not supported.*model/i;
 
 export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare: boolean }> {
+  const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [kie, higgs, eleven, modelli, erroriRes] = await Promise.all([
     kieConfig(),
@@ -46,7 +47,7 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
   // I rilasci di budget registrano il motivo reale anche quando il job non è
   // mai stato creato: è lì che finiscono i «crediti insufficienti».
   const rilasci = await supabase.from("ai_spend")
-    .select("note, created_at").eq("status", "released")
+    .select("note, created_at").eq("brand", BRAND).eq("status", "released")
     .order("id", { ascending: false }).limit(20);
 
   const motivi = [

@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 // Modifiche allo storyboard dalla UI: testo delle scene, aggiunta, duplica,
 // elimina. Le generazioni passano da /api/studio/genera.
 export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
   let body: {
     azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript" | "dividi" | "sposta";
     scena_id?: number; progetto_id?: number;
@@ -123,7 +124,7 @@ export async function POST(req: Request) {
 
   if (body.azione === "aggiungi") {
     if (!body.progetto_id) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
-    const max = await supabase.from("studio_scenes").select("idx").eq("project_id", body.progetto_id).order("idx", { ascending: false }).limit(1).maybeSingle();
+    const max = await supabase.from("studio_scenes").select("idx").eq("brand", BRAND).eq("project_id", body.progetto_id).order("idx", { ascending: false }).limit(1).maybeSingle();
     const idx = ((max.data as { idx: number } | null)?.idx ?? 0) + 1;
     const { data, error } = await supabase.from("studio_scenes").insert({
       brand: (await brandAttivo()), project_id: body.progetto_id, idx, beat: body.beat ?? null, duration_s: 8, status: "draft",
