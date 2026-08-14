@@ -1,6 +1,7 @@
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
 import { getSettings } from "@/lib/integrations";
+import ChiaveConnettore from "@/components/ChiaveConnettore";
 
 export const dynamic = "force-dynamic";
 
@@ -137,6 +138,11 @@ export default async function KiePage() {
             )}
           </>
         )}
+        <section style={{ marginTop: 22, maxWidth: 600 }}>
+          {/* La chiave si cambia QUI, non solo dalla pagina generale:
+              la configurazione sta dove sta il monitoraggio. */}
+          <ChiaveConnettore id="kie" />
+        </section>
       </main>
     </div>
   );

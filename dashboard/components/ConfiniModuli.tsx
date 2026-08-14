@@ -11,6 +11,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { moduloDiRotta } from "@/lib/moduli";
+import { useT } from "@/components/LinguaProvider";
 
 const NOME: Record<string, string> = {
   hermes: "L'agente Hermes",
@@ -21,6 +22,7 @@ const NOME: Record<string, string> = {
 
 export default function ConfiniModuli({ moduli }: { moduli: string[] }) {
   const pathname = usePathname();
+  const t = useT();
   const modulo = moduloDiRotta(pathname);
   if (!modulo || moduli.includes(modulo)) return null;
 
@@ -28,14 +30,14 @@ export default function ConfiniModuli({ moduli }: { moduli: string[] }) {
     <div className="blk">
       <div className="blk-card">
         <span className="blk-ic">◈</span>
-        <h1>{NOME[modulo] ?? "Questa parte"} non è nel tuo piano</h1>
+        <h1>{t(NOME[modulo] ?? "Questa parte")} {t("non è nel tuo piano")}</h1>
         <p>
           Il tuo account comprende {moduli.map((m) => NOME[m]?.toLowerCase() ?? m).join(", ")}.
           Se ti serve anche questo, si aggiunge dal piano — scrivici e lo attiviamo.
         </p>
         <div className="blk-azioni">
-          <Link className="lp2-cta" href="/studio">Vai allo Studio</Link>
-          <Link className="skl-ghost" href="/impostazioni">Il mio piano</Link>
+          <Link className="lp2-cta" href="/studio">{t("Vai allo Studio")}</Link>
+          <Link className="skl-ghost" href="/impostazioni">{t("Il mio piano")}</Link>
         </div>
       </div>
     </div>

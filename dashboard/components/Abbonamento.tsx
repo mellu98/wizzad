@@ -14,6 +14,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { prezzoIn } from "@/lib/valute";
+import { useT } from "@/components/LinguaProvider";
 
 type Quadro = {
   stato: string; accesso: boolean; scadenza: string | null; giorni: number | null;
@@ -51,6 +52,7 @@ export default function Abbonamento({
   const [apriDisdetta, setApriDisdetta] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [apriPiani, setApriPiani] = useState(false);
+  const t = useT();
 
   async function invia(corpo: Record<string, unknown>, chiave: string) {
     setBusy(chiave); setErrore(null); setOk(null);
@@ -81,32 +83,32 @@ export default function Abbonamento({
 
       <div className={`abb-stato s-${quadro.stato}`}>
         <div className="abb-stato-h">
-          <b>{quadro.titolo}</b>
+          <b>{t(quadro.titolo)}</b>
           <span className={quadro.accesso ? "adm-pill good" : "adm-pill bad"}>
-            {quadro.accesso ? "accesso attivo" : "accesso fermo"}
+            {quadro.accesso ? t("accesso attivo") : t("accesso fermo")}
           </span>
           {quadro.scadenza && (
             <em>
-              {quadro.stato === "in_disdetta" ? "fino al" : quadro.stato === "attivo" ? "si rinnova il" : "scaduta il"}{" "}
+              {quadro.stato === "in_disdetta" ? t("fino al") : quadro.stato === "attivo" ? t("si rinnova il") : "scaduta il"}{" "}
               {data(quadro.scadenza)}
             </em>
           )}
         </div>
-        <p>{quadro.spiegazione}</p>
+        <p>{t(quadro.spiegazione)}</p>
 
         {/* Il conto, sempre visibile: nessuno deve andare a cercarlo altrove. */}
         <div className="abb-conto">
           <span>
-            <em>Valuta</em>
+            <em>{t("Valuta")}</em>
             <select className="abb-valuta" value={valuta} disabled={busy === "val"}
               onChange={(e) => invia({ azione: "valuta", valuta: e.target.value }, "val")}>
               {valute.map((v) => <option key={v.codice} value={v.codice}>{v.codice}</option>)}
             </select>
           </span>
-          <span><em>Piano</em> {piano?.nome ?? "—"}</span>
-          <span><em>Canone</em> {eur(canoneTotale)}{posizioni > 1 ? ` · ${posizioni} brand` : ""}</span>
+          <span><em>{t("Piano")}</em> {piano?.nome ?? "—"}</span>
+          <span><em>{t("Canone")}</em> {eur(canoneTotale)}{posizioni > 1 ? ` · ${posizioni} brand` : ""}</span>
           <span>
-            <em>Prossimo addebito</em>{" "}
+            <em>{t("Prossimo addebito")}</em>{" "}
             {quadro.stato === "prova" ? `${eur(0)} fino al ${data(quadro.scadenza)}`
               : quadro.stato === "in_disdetta" || !quadro.accesso ? "nessuno"
               : `${eur(prossimo)}${scontoAttivo ? ` (−${scontoAttivo}%)` : ""}`}
@@ -141,24 +143,24 @@ export default function Abbonamento({
         <div className="abb-azioni">
           {quadro.puo.cambiarePiano && (
             <button className="skl-ghost" onClick={() => setApriPiani(!apriPiani)}>
-              {apriPiani ? "Chiudi" : "Cambia piano"}
+              {apriPiani ? t("Chiudi") : t("Cambia piano")}
             </button>
           )}
           {quadro.puo.riattivare && (
             <button className="lp2-cta" disabled={busy === "riatt"}
               onClick={() => invia({ azione: "abbonamento_riattiva" }, "riatt")}>
-              {busy === "riatt" ? "…" : "Annulla la disdetta"}
+              {busy === "riatt" ? "…" : t("Annulla la disdetta")}
             </button>
           )}
           {quadro.puo.riprendere && (
             <button className="lp2-cta" disabled={busy === "ripr"}
               onClick={() => invia({ azione: "abbonamento_riprendi" }, "ripr")}>
-              {busy === "ripr" ? "…" : "Riprendi l'abbonamento"}
+              {busy === "ripr" ? "…" : t("Riprendi l'abbonamento")}
             </button>
           )}
           {quadro.puo.disdire && (
             <button className="skl-ghost abb-disdici" onClick={() => setApriDisdetta(!apriDisdetta)}>
-              {apriDisdetta ? "Lascia stare" : "Disdici"}
+              {apriDisdetta ? t("Lascia stare") : t("Disdici")}
             </button>
           )}
         </div>
@@ -177,18 +179,18 @@ export default function Abbonamento({
                 {p.descrizione && <p>{p.descrizione}</p>}
                 <span className="tk-muted">{p.max_brand} brand · {p.max_utenti} persone</span>
                 {attuale ? (
-                  <span className="adm-pill good">il tuo</span>
+                  <span className="adm-pill good">{t("il tuo")}</span>
                 ) : (
                   <button className="lp2-cta" disabled={busy === `pl${p.slug}`}
                     onClick={() => invia({ azione: "abbonamento_piano", plan: p.slug }, `pl${p.slug}`)}>
-                    {busy === `pl${p.slug}` ? "…" : sale ? "Passa subito" : "Passa al rinnovo"}
+                    {busy === `pl${p.slug}` ? "…" : sale ? t("Passa subito") : t("Passa al rinnovo")}
                   </button>
                 )}
                 {!attuale && (
                   <em className="abb-quando">
                     {sale
-                      ? "Vale da adesso, la differenza è sul prossimo addebito."
-                      : "Vale dal prossimo rinnovo: il periodo in corso l'hai già pagato."}
+                      ? t("Vale da adesso, la differenza è sul prossimo addebito.")
+                      : t("Vale dal prossimo rinnovo: il periodo in corso l'hai già pagato.")}
                   </em>
                 )}
               </div>
@@ -203,7 +205,7 @@ export default function Abbonamento({
           e.preventDefault();
           invia({ azione: "abbonamento_disdici", motivo }, "disd").then((esito) => { if (esito) setApriDisdetta(false); });
         }}>
-          <b>Cosa succede se disdici</b>
+          <b>{t("Cosa succede se disdici")}</b>
           <ul>
             <li>Continui a usare tutto fino al <b>{data(fineSeDisdici.data)}</b>: quel periodo l&apos;hai già pagato.
               {!fineSeDisdici.certa && <em> (data stimata: non conosciamo il giorno esatto del tuo rinnovo)</em>}</li>
@@ -228,10 +230,10 @@ export default function Abbonamento({
 
           <div className="abb-azioni">
             <button className="skl-ghost abb-disdici" type="submit" disabled={busy === "disd"}>
-              {busy === "disd" ? "…" : "Conferma la disdetta"}
+              {busy === "disd" ? "…" : t("Conferma la disdetta")}
             </button>
             <button className="lp2-cta" type="button" onClick={() => setApriDisdetta(false)}>
-              Resto
+              {t("Resto")}
             </button>
           </div>
         </form>

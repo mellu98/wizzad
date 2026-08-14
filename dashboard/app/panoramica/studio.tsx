@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import HomeSlider, { type ToolForte } from "@/components/HomeSlider";
+import { tradutt } from "@/lib/i18n/attiva";
 
 // La panoramica di chi ha SOLO lo Studio.
 //
@@ -104,9 +105,10 @@ export async function datiPanoramicaStudio(BRAND: string) {
   };
 }
 
-export function PanoramicaStudio({
+export async function PanoramicaStudio({
   d, saluto, nome,
 }: { d: Awaited<ReturnType<typeof datiPanoramicaStudio>>; saluto: string; nome: string }) {
+  const t = await tradutt();
   const tools: ToolForte[] = [
     {
       href: "/studio", icon: "▶", kicker: "FABBRICA CREATIVA",
@@ -172,8 +174,8 @@ export function PanoramicaStudio({
   return (
     <>
       <div className="hm-hero">
-        <div className="hm-greet">{saluto}, {nome}</div>
-        <h1 className="hm-titolo">Cosa produciamo?</h1>
+        <div className="hm-greet">{t(saluto)}, {nome}</div>
+        <h1 className="hm-titolo">{t("Cosa produciamo?")}</h1>
         <p className="hm-sub">
           Questa home risponde a tre cose: <b>posso generare adesso</b>, cosa me lo impedisce,
           e cosa ho prodotto. {d.budget.daily_cap > 0 && (
@@ -184,12 +186,12 @@ export function PanoramicaStudio({
 
       {d.urgenti.length > 0 ? (
         <section className="hm-urg">
-          <div className="hm-urg-h"><span className="hm-urg-tit">Adesso</span></div>
+          <div className="hm-urg-h"><span className="hm-urg-tit">{t("Adesso")}</span></div>
           <div className="hm-urg-lista">
             {d.urgenti.slice(0, 3).map((r) => (
               <Link className={`hm-urg-card ${r.stato}`} key={r.href} href={r.href}>
                 <span className="hm-urg-ic">{r.stato === "male" ? "✕" : "!"}</span>
-                <span className="hm-urg-dom">{r.domanda}</span>
+                <span className="hm-urg-dom">{t(r.domanda)}</span>
                 <b className="hm-urg-ris">{r.risposta}</b>
                 <span className="hm-urg-az">{r.azione}</span>
                 <span className="hm-urg-dove">{r.dove} →</span>
@@ -199,7 +201,7 @@ export function PanoramicaStudio({
         </section>
       ) : (
         <section className="hm-urg">
-          <div className="hm-urg-h"><span className="hm-urg-tit">Adesso</span></div>
+          <div className="hm-urg-h"><span className="hm-urg-tit">{t("Adesso")}</span></div>
           <p className="sim-note">
             Niente ti blocca: chiavi a posto, budget disponibile, nessuna generazione fallita
             di recente. Si produce.

@@ -15,6 +15,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
+import { useT } from "@/components/LinguaProvider";
 
 const PORTE = ["/impostazioni", "/crediti", "/accedi"];
 
@@ -22,6 +23,7 @@ export default function BloccoAccesso({
   titolo, spiegazione,
 }: { titolo: string; spiegazione: string }) {
   const pathname = usePathname();
+  const t = useT();
 
   const fuoriDalMuro =
     pathname === "/" ||
@@ -34,13 +36,13 @@ export default function BloccoAccesso({
     <div className="blk">
       <div className="blk-card">
         <span className="blk-ic">⏸</span>
-        <h1>{titolo}</h1>
-        <p>{spiegazione}</p>
+        <h1>{t(titolo)}</h1>
+        <p>{t(spiegazione)}</p>
         <div className="blk-azioni">
-          <Link className="lp2-cta" href="/impostazioni">Sistema da qui</Link>
-          <Link className="skl-ghost" href="/crediti">I miei crediti</Link>
+          <Link className="lp2-cta" href="/impostazioni">{t("Sistema da qui")}</Link>
+          <Link className="skl-ghost" href="/crediti">{t("I miei crediti")}</Link>
         </div>
-        <em>I tuoi dati sono tutti al loro posto: ordini, creative, Bibbia e spesa non si toccano.</em>
+        <em>{t("I tuoi dati sono tutti al loro posto: ordini, creative, Bibbia e spesa non si toccano.")}</em>
       </div>
     </div>
   );

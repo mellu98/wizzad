@@ -15,6 +15,7 @@
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
+import { useT } from "@/components/LinguaProvider";
 
 const PORTE = ["/accedi", "/impostazioni", "/crediti"];
 
@@ -46,6 +47,7 @@ export default function Onboarding({ nomeAccount }: { nomeAccount: string }) {
   const pathname = usePathname();
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+  const t = useT();
 
   const fuori =
     pathname === "/" ||
@@ -70,20 +72,20 @@ export default function Onboarding({ nomeAccount }: { nomeAccount: string }) {
   return (
     <div className="blk">
       <div className="blk-card onb">
-        <h1>Benvenuto in {nomeAccount}</h1>
-        <p>Una domanda sola, per capirci: che cosa sei?</p>
+        <h1>{t("Benvenuto in")} {nomeAccount}</h1>
+        <p>{t("Una domanda sola, per capirci: che cosa sei?")}</p>
         {errore && <div className="mk-errore">{errore}</div>}
         <div className="onb-griglia">
-          {TIPI.map((t) => (
-            <button key={t.id} className="onb-tipo" disabled={busy !== null} onClick={() => scegli(t.id)}>
-              <span className="onb-ic">{t.icon}</span>
-              <b>{busy === t.id ? "…" : t.nome}</b>
-              <p>{t.cosa}</p>
-              <em>{t.poi}</em>
+          {TIPI.map((tp) => (
+            <button key={tp.id} className="onb-tipo" disabled={busy !== null} onClick={() => scegli(tp.id)}>
+              <span className="onb-ic">{tp.icon}</span>
+              <b>{busy === tp.id ? "…" : t(tp.nome)}</b>
+              <p>{t(tp.cosa)}</p>
+              <em>{t(tp.poi)}</em>
             </button>
           ))}
         </div>
-        <em>Non cambia il prezzo di niente. Si può correggere dalle impostazioni.</em>
+        <em>{t("Non cambia il prezzo di niente. Si può correggere dalle impostazioni.")}</em>
       </div>
     </div>
   );

@@ -133,10 +133,17 @@ export const VOCI: Record<string, Riga> = {
   "Lingua dei contenuti":    { en: "Content language", pt: "Idioma dos conteúdos", "pt-BR": "Idioma dos conteúdos", fr: "Langue des contenus", es: "Idioma de los contenidos", de: "Sprache der Inhalte", nl: "Taal van de content" },
 };
 
+import { VOCI_ACCOUNT } from "./voci-account";
+
+// I cataloghi si fondono qui, per area: un file unico da tremila righe non lo
+// rilegge nessuno. Una chiave doppia fra cataloghi vince l'ultima — quindi
+// ogni stringa vive in UN catalogo solo.
+const TUTTE = { ...VOCI, ...VOCI_ACCOUNT };
+
 /** Il dizionario piatto di una lingua: solo le voci che esistono davvero. */
 export function dizionario(id: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [it, riga] of Object.entries(VOCI)) {
+  for (const [it, riga] of Object.entries(TUTTE)) {
     const v = riga[id];
     if (v) out[it] = v;
   }
@@ -145,6 +152,6 @@ export function dizionario(id: string): Record<string, string> {
 
 /** Quante voci sono tradotte e quante no: la copertura si dichiara. */
 export function copertura(id: string): { tradotte: number; totale: number } {
-  const totale = Object.keys(VOCI).length;
+  const totale = Object.keys(TUTTE).length;
   return { tradotte: Object.keys(dizionario(id)).length, totale };
 }

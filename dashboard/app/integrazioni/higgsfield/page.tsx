@@ -3,6 +3,7 @@ import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
 import { higgsfieldConfig } from "@/lib/studio/providers";
 import { brandAttivo } from "@/lib/brand";
+import ChiaveConnettore from "@/components/ChiaveConnettore";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +92,11 @@ export default async function HiggsfieldPage() {
               segnala prima che tu paghi l&apos;attesa di una generazione destinata a fallire.
             </p>
           </div>
+        </section>
+        <section style={{ marginTop: 22, maxWidth: 600 }}>
+          {/* La chiave si cambia QUI, non solo dalla pagina generale:
+              la configurazione sta dove sta il monitoraggio. */}
+          <ChiaveConnettore id="higgsfield" />
         </section>
       </main>
     </div>

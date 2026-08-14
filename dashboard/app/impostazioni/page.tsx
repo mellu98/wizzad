@@ -7,7 +7,7 @@ import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
 import { leggiConto } from "@/lib/account";
 import { getServerSupabase } from "@/lib/supabase";
-import { linguaUI } from "@/lib/i18n/attiva";
+import { linguaUI, tradutt } from "@/lib/i18n/attiva";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +35,7 @@ export default async function ImpostazioniPage() {
       .select("codice, nome").eq("attiva", true).order("sort"),
   ]);
   const piani = ((pianiRes.data as { slug: string; nome: string; descrizione: string | null; prezzo_mese: number; max_brand: number; max_utenti: number }[]) ?? []);
+  const t = await tradutt();
   const valute = ((valuteRes.data as { codice: string; nome: string }[]) ?? []);
 
   if (conto.errore) {
@@ -58,15 +59,15 @@ export default async function ImpostazioniPage() {
         </div>
 
         <div className="hero" style={{ marginBottom: 20 }}>
-          <div className="greet">{conto.piano?.nome ?? conto.plan} · {conto.quadro.titolo.toLowerCase()}</div>
+          <div className="greet">{conto.piano?.nome ?? conto.plan} · {t(conto.quadro.titolo).toLowerCase()}</div>
           <h1 style={{ fontSize: 26 }}>{conto.name}</h1>
-          <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>{conto.quadro.spiegazione}</p>
+          <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>{t(conto.quadro.spiegazione)}</p>
         </div>
 
         <section>
           <div className="kpis">
             <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
-              <div className="head"><span className="label">Canone</span></div>
+              <div className="head"><span className="label">{t("Canone")}</span></div>
               <div className="value">{eur.format(conto.canone.base)}</div>
               <div className="detail">{conto.piano?.nome ?? conto.plan} · al mese</div>
             </div>
@@ -85,7 +86,7 @@ export default async function ImpostazioniPage() {
               <div className="detail">su {conto.piano?.max_utenti ?? 3} del piano</div>
             </div>
             <div className="kpi" style={{ ["--kpi-accent" as string]: conto.scontoAttivo ? "var(--good)" : "var(--series-1)" }}>
-              <div className="head"><span className="label">Prossimo addebito</span></div>
+              <div className="head"><span className="label">{t("Prossimo addebito")}</span></div>
               <div className="value">{eur.format(inProva ? 0 : conto.prossimo)}</div>
               <div className="detail">
                 {inProva
@@ -100,7 +101,7 @@ export default async function ImpostazioniPage() {
 
         <div className="panel" style={{ marginTop: 18 }}>
           <div className="panel-head">
-            <h3>Abbonamento</h3>
+            <h3>{t("Abbonamento")}</h3>
             <span className="tk-muted">tutto quello che succede, detto prima che succeda</span>
           </div>
           <Abbonamento
@@ -134,14 +135,14 @@ export default async function ImpostazioniPage() {
 
         <div className="panel" style={{ marginTop: 18 }}>
           <div className="panel-head">
-            <h3>Lingua</h3>
+            <h3>{t("Lingua")}</h3>
             <span className="tk-muted">il pannello che usi tu, e quello che legge il pubblico</span>
           </div>
           <LinguaBrand interfaccia={linguaInterfaccia} contenuti={conto.lingua} nomeBrand={conto.name} />
         </div>
 
         <div className="panel" style={{ marginTop: 18 }}>
-          <div className="panel-head"><h3>Dove sta il resto</h3></div>
+          <div className="panel-head"><h3>{t("Dove sta il resto")}</h3></div>
           <div className="imp-link">
             <Link className="day-link" href="/integrazioni">Integrazioni e chiavi</Link>
             <Link className="day-link" href="/crediti">Crediti e ricariche</Link>

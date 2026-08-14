@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/LinguaProvider";
 
 type Posizione = { brand: string; name: string; principale: boolean; status: string };
 type Membro = { id: number; email: string; role: string; brand: string };
@@ -27,6 +28,7 @@ export default function ContoAzioni({
   const [errore, setErrore] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [nuovo, setNuovo] = useState(false);
+  const t = useT();
 
   async function invia(corpo: Record<string, unknown>, chiave: string, fallback: string) {
     setBusy(chiave); setErrore(null); setOk(null);
@@ -57,7 +59,7 @@ export default function ContoAzioni({
         {/* ── I brand ── */}
         <div className="panel">
           <div className="panel-head">
-            <h3>I tuoi brand</h3>
+            <h3>{t("I tuoi brand")}</h3>
             <span className="tk-muted">{incluse} inclusi nel piano</span>
           </div>
 
@@ -67,13 +69,13 @@ export default function ContoAzioni({
                 <span>
                   <b>{p.name}</b>
                   <em className="tk-muted"> · {p.brand}</em>
-                  {p.principale && <span className="adm-pill good">principale</span>}
+                  {p.principale && <span className="adm-pill good">{t("principale")}</span>}
                 </span>
                 {p.status !== "active" && <span className="adm-pill bad">{p.status}</span>}
                 {proprietario && !p.principale && p.status === "active" && (
                   <button className="skl-ghost" disabled={busy === `p${p.brand}`}
                     onClick={() => invia({ azione: "posizione_rimuovi", brand: p.brand }, `p${p.brand}`, "Posizione chiusa")}>
-                    Chiudi
+                    {t("Chiudi")}
                   </button>
                 )}
               </div>
@@ -121,7 +123,7 @@ export default function ContoAzioni({
         {/* ── Le persone ── */}
         <div className="panel">
           <div className="panel-head">
-            <h3>Chi ci lavora</h3>
+            <h3>{t("Chi ci lavora")}</h3>
             <span className="tk-muted">{membri.length} su {maxUtenti}</span>
           </div>
 
@@ -130,13 +132,13 @@ export default function ContoAzioni({
               <div className="inv-riga" key={m.id}>
                 <span>
                   {m.email}
-                  {m.email.toLowerCase() === mioIndirizzo.toLowerCase() && <em className="tk-muted"> · tu</em>}
+                  {m.email.toLowerCase() === mioIndirizzo.toLowerCase() && <em className="tk-muted"> · {t("tu")}</em>}
                 </span>
                 <em className="tk-muted">{m.role}</em>
                 {proprietario && m.email.toLowerCase() !== mioIndirizzo.toLowerCase() && (
                   <button className="skl-ghost" disabled={busy === `m${m.id}`}
                     onClick={() => invia({ azione: "membro_rimuovi", id: m.id }, `m${m.id}`, "Persona rimossa")}>
-                    Togli
+                    {t("Togli")}
                   </button>
                 )}
               </div>
@@ -150,15 +152,15 @@ export default function ContoAzioni({
               invia({ azione: "membro_aggiungi", email: f.email, brand }, "mem", "Persona aggiunta")
                 .then((esito) => { if (esito) e.currentTarget?.reset?.(); });
             }}>
-              <b>Invita qualcuno</b>
+              <b>{t("Invita qualcuno")}</b>
               <p className="tk-muted">
                 {pieno
                   ? `Il piano arriva a ${maxUtenti} persone e ci sei già: per aggiungerne altre serve un piano superiore.`
-                  : "Vede lo stesso account e gli stessi brand. Non vede le chiavi in chiaro."}
+                  : t("Vede lo stesso account e gli stessi brand. Non vede le chiavi in chiaro.")}
               </p>
-              <label><span>Email</span><input name="email" type="email" required disabled={pieno} /></label>
+              <label><span>{t("Email")}</span><input name="email" type="email" required disabled={pieno} /></label>
               <button className="lp2-cta" type="submit" disabled={busy === "mem" || pieno}>
-                {busy === "mem" ? "…" : "Invita"}
+                {busy === "mem" ? "…" : t("Invita")}
               </button>
             </form>
           )}
@@ -168,14 +170,14 @@ export default function ContoAzioni({
       {/* ── Il nome ── */}
       {proprietario && (
         <div className="panel" style={{ marginTop: 18 }}>
-          <div className="panel-head"><h3>Nome dell&apos;account</h3></div>
+          <div className="panel-head"><h3>{t("Nome dell'account")}</h3></div>
           <form className="cnt-riga" onSubmit={(e) => {
             e.preventDefault();
             invia({ azione: "rinomina", brand, ...campi(e.currentTarget) }, "nome", "Nome aggiornato");
           }}>
             <input name="nome" defaultValue={nome} />
             <button className="lp2-cta" type="submit" disabled={busy === "nome"}>
-              {busy === "nome" ? "…" : "Salva"}
+              {busy === "nome" ? "…" : t("Salva")}
             </button>
           </form>
         </div>
