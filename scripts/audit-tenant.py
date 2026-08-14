@@ -18,25 +18,43 @@ su più righe. Vanno letti a mano — sono pochi e restano stabili.
 """
 import pathlib, re, sys, json
 
-TABELLE = set("""accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend audit_log
-bibbia_proposals bibbia_sections claude_keys cohort_config component_catalog cost_components
-cost_rules daily_overrides hermes_config hermes_conversations hermes_events hermes_knowledge
-hermes_messages hermes_plans hermes_runs hermes_tasks ingestion_runs integration_settings
-manual_costs margin_targets mcp_keys meta_entities meta_insights_daily orders product_shots
-products recurring_costs studio_assets studio_avatars studio_folders studio_jobs studio_projects
-studio_scenes tool_runs trackem_attribution trackem_events trackem_sessions trackem_visitors
-widrop_order_map v_admin_account v_admin_problemi v_ads_daily v_ads_window v_ai_budget_today
+# L'elenco viene dal database, non dalla memoria:
+#   select distinct table_name from information_schema.columns
+#   where table_schema='public' and column_name='brand';
+# Rigenerarlo dopo ogni migration e' l'unico modo perche' questo controllo
+# resti vero: una tabella nuova che non e' in elenco non viene mai segnalata,
+# e un audit che tace sembra un audit che passa.
+
+TABELLE = set("""accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend audit_log bibbia_proposals
+bibbia_sections billing_coupons claude_keys cohort_config component_catalog cost_components
+cost_rules credit_ledger credit_orders daily_overrides hermes_config hermes_conversations
+hermes_events hermes_knowledge hermes_messages hermes_plans hermes_runs hermes_tasks
+ingestion_runs integration_settings manual_costs margin_targets mcp_keys meta_entities
+meta_insights_daily orders premi_assegnati product_shots products recurring_costs referral_codes
+referrals studio_assets studio_avatars studio_folders studio_jobs studio_projects studio_scenes
+studio_static_batches studio_static_items studio_style_proposte studio_styles tool_runs
+trackem_attribution trackem_events trackem_sessions trackem_visitors widrop_order_map
+wheel_prizes wheel_spins wheel_tickets whop_eventi
+v_admin_account v_admin_problemi v_ads_daily v_ads_window v_ai_budget_today
 v_ai_model_spend_today v_cod_collection_rate v_cpa_sensitivity v_cpa_target v_cpd_cohort_daily
-v_cpd_cohort_monthly v_cpd_cohort_weekly v_daily_cod_status_value v_daily_incassato v_daily_pnl
-v_monthly_pnl v_order_economics v_orders v_recurring_daily v_source_freshness
-v_studio_project_spend v_today_pace v_trackem_accuracy v_trackem_campaign_performance
-v_trackem_daily v_trackem_source_daily v_unit_economics v_widrop_event_dates""".split())
+v_cpd_cohort_monthly v_cpd_cohort_weekly v_credit_saldo v_daily_cod_status_value
+v_daily_incassato v_daily_pnl v_monthly_pnl v_order_economics v_orders v_recurring_daily
+v_source_freshness v_studio_project_spend v_today_pace v_trackem_accuracy
+v_trackem_campaign_performance v_trackem_daily v_trackem_source_daily v_unit_economics
+v_widrop_event_dates""".split())
 
 # La plancia superadmin aggrega di proposito su tutti i tenant.
 ESENTI = ("app/admin/", "lib/superadmin.ts", "lib/mercato.ts", "app/api/admin/",
           "app/api/mercato/", "app/api/brand/route.ts", "app/api/auth/route.ts",
           "app/api/io/route.ts", "lib/audit.ts", "app/api/trackem/collect",
-          "app/api/trackem/script", "lib/graphify-map.ts")
+          "app/api/trackem/script", "lib/graphify-map.ts",
+          # La plancia della crescita e dei pagamenti aggrega tutti i tenant di
+          # proposito. Le letture del CLIENTE stanno in `lib/invito.ts` e in
+          # `lib/crediti.ts`, che restano sotto controllo.
+          "lib/crescita.ts", "lib/pagamenti.ts",
+          # Il webhook di Whop scrive l'evento PRIMA di sapere di chi e': il
+          # brand si ricava dal contenuto, e se non si ricava resta da abbinare.
+          "app/api/webhooks/whop/route.ts")
 
 sospette = []
 for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app").rglob("*.tsx"))
@@ -51,9 +69,22 @@ for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app
             t = m.group(1)
             if t not in TABELLE:
                 continue
-            # la query intera: fino al primo ';' entro 14 righe
-            blocco = "\n".join(righe[i:i+14])
-            blocco = blocco.split(";")[0]
+            # La query intera. Tagliare al primo ';' sembrava sufficiente, e
+            # invece nascondeva i casi che contano: in un INSERT che mappa piu'
+            # righe il primo ';' cade DENTRO la callback, e il `brand:` che sta
+            # due righe sotto non veniva mai visto. Risultato: quattro falsi
+            # positivi stabili, e la tentazione di ignorare tutta la lista.
+            #
+            # Si segue invece il bilancio delle parentesi: la query finisce
+            # dove si chiude quella aperta da `.from(`.
+            blocco, aperte, iniziato = "", 0, False
+            for r2 in righe[i:i + 20]:
+                blocco += r2 + "\n"
+                aperte += r2.count("(") - r2.count(")")
+                if aperte > 0:
+                    iniziato = True
+                elif iniziato and aperte <= 0 and ";" in r2:
+                    break
             if "brand" in blocco:
                 continue
             # filtro per chiave primaria: già ristretto a una riga specifica

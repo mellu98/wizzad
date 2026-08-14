@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 // l'executor di Hermes.
 
 const CAMPI_PIANO = ["nome", "descrizione", "prezzo_mese", "prezzo_anno", "prova_giorni",
-  "tetto_ai", "max_brand", "max_utenti", "pubblico", "attivo", "sort"] as const;
+  "tetto_ai", "max_brand", "max_utenti", "prezzo_brand_extra", "pubblico", "attivo", "sort"] as const;
 const CAMPI_PREMIO = ["nome", "descrizione", "tipo", "valore_eur", "sconto_pct",
   "sconto_periodi", "peso", "stock", "colore", "attivo", "sort"] as const;
 

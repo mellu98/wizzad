@@ -37,13 +37,22 @@ export async function leggiSkills(brand: string | null): Promise<Skills> {
     const supabase = getServerSupabase();
     const stili = await stiliEffettivi(brand);
 
+    // Tutto filtrato per brand, anche se la pagina è del superadmin: qui i
+    // numeri servono a decidere se cambiare uno stile, e conteggi che sommano
+    // i progetti di tutti i tenant sono numeri sbagliati, non «più completi».
+    const perBrand = <T extends { eq: (c: string, v: string) => T; is: (c: string, v: null) => T }>(q: T) =>
+      brand ? q.eq("brand", brand) : q.is("brand", null);
+
     const [propRes, verRes, progRes, jobRes] = await Promise.all([
-      supabase.from("studio_style_proposte").select("*").order("id", { ascending: false }).limit(60),
+      perBrand(supabase.from("studio_style_proposte").select("*").order("id", { ascending: false }).limit(60)),
       supabase.from("studio_style_versions")
         .select("id, style_id, versione, motivo, autore, creato_il")
         .order("versione", { ascending: false }).limit(300),
-      supabase.from("studio_projects").select("id, style"),
-      supabase.from("studio_jobs").select("status, studio_projects!inner(style)").limit(4000),
+      // Senza brand non si contano gli usi di nessuno: leggere i progetti di
+      // tutti i tenant per riempire una colonna non e' «piu' completo», e' un
+      // numero falso mostrato con sicurezza.
+      supabase.from("studio_projects").select("id, style").eq("brand", brand ?? "~nessuno~"),
+      supabase.from("studio_jobs").select("status, studio_projects!inner(style)").eq("brand", brand ?? "~nessuno~").limit(4000),
     ]);
 
     const versioni: Record<number, Versione[]> = {};

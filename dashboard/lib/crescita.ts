@@ -1,6 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
-import { quote, costoPerGiro, prezzoDelPeriodo, type Premio, type Quota } from "@/lib/ruota";
+import { quote, costoPerGiro, prezzoDelPeriodo, canone, type Premio, type Quota } from "@/lib/ruota";
 
 // Il quadro della crescita: abbonamenti, affiliati, ruota.
 //
@@ -16,6 +16,7 @@ export type Piano = {
   slug: string; nome: string; descrizione: string | null;
   prezzo_mese: number; prezzo_anno: number | null; prova_giorni: number;
   tetto_ai: number | null; max_brand: number; max_utenti: number;
+  prezzo_brand_extra: number;
   pubblico: boolean; attivo: boolean; sort: number;
 };
 
@@ -25,6 +26,8 @@ export type Abbonato = {
   rinnovo_il: string | null; pagamento_stato: string; referral_da: string | null;
   listino: number; prezzo: number; scontoAttivo: number | null;
   coupon: number;
+  /** quante posizioni brand tiene questo cliente, e quanto costano oltre l'incluso */
+  posizioni: number; extra: number;
   /** giorni alla fine della prova: negativo = scaduta */
   giorniProva: number | null;
 };
@@ -76,7 +79,7 @@ export async function leggiCrescita(): Promise<Crescita> {
     const supabase = getServerSupabase();
     const [pianiRes, accRes, coupRes, refRes, codRes, prizeRes, spinRes, premRes, tickRes] = await Promise.all([
       supabase.from("billing_plans").select("*").order("sort"),
-      supabase.from("accounts").select("brand, name, plan, status, prova_fino_al, prova_iniziata_il, rinnovo_il, pagamento_stato, referral_da, monthly_price").order("brand"),
+      supabase.from("accounts").select("brand, name, plan, status, prova_fino_al, prova_iniziata_il, rinnovo_il, pagamento_stato, referral_da, monthly_price, owner_brand").order("brand"),
       supabase.from("billing_coupons").select("*").is("usato_il", null).order("valido_dal"),
       supabase.from("referrals").select("*").order("id", { ascending: false }).limit(200),
       supabase.from("referral_codes").select("*").order("creato_il", { ascending: false }),
@@ -91,9 +94,10 @@ export async function leggiCrescita(): Promise<Crescita> {
       prezzo_mese: Number(p.prezzo_mese), prezzo_anno: p.prezzo_anno === null ? null : Number(p.prezzo_anno),
       prova_giorni: Number(p.prova_giorni), tetto_ai: p.tetto_ai === null ? null : Number(p.tetto_ai),
       max_brand: Number(p.max_brand), max_utenti: Number(p.max_utenti),
+      prezzo_brand_extra: Number(p.prezzo_brand_extra ?? 5.9),
       pubblico: !!p.pubblico, attivo: !!p.attivo, sort: Number(p.sort),
     }));
-    const listinoDi = Object.fromEntries(piani.map((p) => [p.slug, p.prezzo_mese]));
+    const pianoDi = Object.fromEntries(piani.map((p) => [p.slug, p]));
 
     // I coupon in coda per brand: il primo della fila è quello che sconta il
     // prossimo rinnovo. Gli altri aspettano il loro turno.
@@ -103,13 +107,25 @@ export async function leggiCrescita(): Promise<Crescita> {
     for (const c of coupon) (codaDi[c.brand] ??= []).push({ percentuale: c.percentuale });
     for (const b of Object.keys(codaDi)) codaDi[b].sort((a, z) => z.percentuale - a.percentuale);
 
-    const abbonati: Abbonato[] = ((accRes.data as Record<string, unknown>[]) ?? []).map((a) => {
+    // Le posizioni di ciascun proprietario. Una posizione non e' un abbonato:
+    // non ha un piano suo, e contarla come tale raddoppierebbe il ricorrente.
+    const tutti = ((accRes.data as Record<string, unknown>[]) ?? []);
+    const posizioniDi: Record<string, number> = {};
+    for (const a of tutti) {
+      const owner = String(a.owner_brand ?? a.brand);
+      posizioniDi[owner] = (posizioniDi[owner] ?? 0) + 1;
+    }
+
+    const abbonati: Abbonato[] = tutti.filter((a) => !a.owner_brand).map((a) => {
       const brand = String(a.brand);
       // Il listino viene dal PIANO, non dalla riga dell'account: un prezzo
-      // scritto due volte diverge alla prima modifica.
-      const listino = listinoDi[String(a.plan)] ?? Number(a.monthly_price ?? 0);
+      // scritto due volte diverge alla prima modifica. Le posizioni oltre
+      // quelle incluse si sommano al canone, non lo moltiplicano.
+      const p = pianoDi[String(a.plan)];
+      const posizioni = posizioniDi[brand] ?? 1;
+      const c = p ? canone(p, posizioni) : { base: Number(a.monthly_price ?? 0), extra: 0, oltre: 0, totale: Number(a.monthly_price ?? 0) };
       const coda = codaDi[brand] ?? [];
-      const { prezzo, applicato } = prezzoDelPeriodo(listino, coda);
+      const { prezzo, applicato } = prezzoDelPeriodo(c.totale, coda);
       return {
         brand, name: String(a.name), plan: String(a.plan), status: String(a.status),
         prova_fino_al: (a.prova_fino_al as string) ?? null,
@@ -117,7 +133,8 @@ export async function leggiCrescita(): Promise<Crescita> {
         rinnovo_il: (a.rinnovo_il as string) ?? null,
         pagamento_stato: String(a.pagamento_stato ?? "nessuno"),
         referral_da: (a.referral_da as string) ?? null,
-        listino, prezzo, scontoAttivo: applicato, coupon: coda.length,
+        listino: c.totale, prezzo, scontoAttivo: applicato, coupon: coda.length,
+        posizioni, extra: c.extra,
         giorniProva: giorniA((a.prova_fino_al as string) ?? null),
       };
     });
@@ -159,35 +176,4 @@ export async function leggiCrescita(): Promise<Crescita> {
   } catch (e) {
     return { ...vuoto, errore: (e as Error).message };
   }
-}
-
-/** Quello che vede il cliente: il suo link, i suoi inviti, i suoi giri. */
-export async function leggiInvito(brand: string) {
-  const supabase = getServerSupabase();
-  const [codRes, refRes, tickRes, premRes, spinRes, prizeRes] = await Promise.all([
-    supabase.from("referral_codes").select("codice, attivo").eq("brand", brand).eq("attivo", true).limit(1).maybeSingle(),
-    supabase.from("referrals").select("id, invitato_email, invitato_brand, stato, creato_il, convertito_il").eq("referrer_brand", brand).order("id", { ascending: false }).limit(50),
-    supabase.from("wheel_tickets").select("id, motivo, creato_il").eq("brand", brand).is("usato_il", null),
-    supabase.from("premi_assegnati").select("id, tipo, nome, descrizione, stato, creato_il").eq("brand", brand).order("id", { ascending: false }).limit(30),
-    supabase.from("wheel_spins").select("id, prize_nome, prize_tipo, creato_il").eq("brand", brand).order("id", { ascending: false }).limit(10),
-    // Al cliente si mostrano i premi e le loro probabilità reali: una ruota che
-    // non dichiara le probabilità è un gioco, non una promozione.
-    supabase.from("wheel_prizes").select("id, nome, descrizione, tipo, valore_eur, peso, stock, attivo, colore").order("sort"),
-  ]);
-
-  const premi = ((prizeRes.data as Record<string, unknown>[]) ?? []).map((p) => ({
-    id: Number(p.id), nome: String(p.nome), tipo: String(p.tipo),
-    valore_eur: Number(p.valore_eur), peso: Number(p.peso),
-    stock: p.stock === null ? null : Number(p.stock), attivo: !!p.attivo,
-    descrizione: (p.descrizione as string) ?? null, colore: (p.colore as string) ?? null,
-  }));
-
-  return {
-    codice: (codRes.data as { codice: string } | null)?.codice ?? null,
-    inviti: ((refRes.data as Record<string, unknown>[]) ?? []),
-    ticket: ((tickRes.data as { id: number; motivo: string }[]) ?? []).length,
-    premi: quote(premi).map((q, i) => ({ ...q, colore: premi[i].colore, descrizione: premi[i].descrizione })),
-    miei: ((premRes.data as Record<string, unknown>[]) ?? []),
-    giri: ((spinRes.data as Record<string, unknown>[]) ?? []),
-  };
 }

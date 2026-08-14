@@ -108,6 +108,21 @@ export const percento = (p: number): string =>
   p <= 0 ? "0%" : p < 0.001 ? "<0,1%" : `${(p * 100).toFixed(p < 0.1 ? 1 : 0).replace(".", ",")}%`;
 
 /**
+ * Il canone prima degli sconti: base più le posizioni brand oltre quelle
+ * incluse nel piano.
+ *
+ * Le posizioni si sommano al canone, non lo moltiplicano: un secondo brand
+ * costa 5,90 € — non un secondo abbonamento. È la differenza fra un cliente
+ * che ne apre tre e un cliente che ne apre uno solo e sta zitto.
+ */
+export function canone(piano: { prezzo_mese: number; max_brand: number; prezzo_brand_extra: number },
+                       posizioni: number): { base: number; extra: number; totale: number; oltre: number } {
+  const oltre = Math.max(0, posizioni - Math.max(piano.max_brand, 1));
+  const extra = Number((oltre * piano.prezzo_brand_extra).toFixed(2));
+  return { base: piano.prezzo_mese, extra, oltre, totale: Number((piano.prezzo_mese + extra).toFixed(2)) };
+}
+
+/**
  * Il prezzo dopo gli sconti in coda.
  *
  * Un coupon copre UN periodo. Due referral non fanno un mese gratis: fanno due

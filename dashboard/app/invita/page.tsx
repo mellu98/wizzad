@@ -1,7 +1,7 @@
 import Sidebar from "@/components/Sidebar";
 import Invita from "@/components/Invita";
 import { brandAttivo } from "@/lib/brand";
-import { leggiInvito } from "@/lib/crescita";
+import { leggiInvito } from "@/lib/invito";
 
 export const dynamic = "force-dynamic";
 

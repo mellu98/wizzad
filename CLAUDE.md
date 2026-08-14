@@ -896,6 +896,38 @@ Prima di aggiungere una migration:
 4. eseguire typecheck, lint e test;
 5. documentare istruzioni di applicazione e rollback.
 
+## Il confine fra tenant
+
+Due livelli, e nessuno dei due basta da solo.
+
+### Applicazione
+
+`scripts/audit-tenant.py` cerca ogni query su una tabella con la colonna `brand` che non la filtri. Deve restare a **zero**.
+
+L'elenco delle tabelle si rigenera dal database dopo ogni migration:
+
+```sql
+select distinct table_name from information_schema.columns
+where table_schema='public' and column_name='brand';
+```
+
+Una tabella nuova che non è in elenco non viene mai segnalata, e un audit che tace sembra un audit che passa.
+
+Le esenzioni sono dichiarate e sono tre famiglie: la plancia superadmin (aggrega tutti i tenant di proposito), le rotte di piattaforma (accesso, brand, audit, webhook Whop — che scrive prima di sapere di chi è l'evento) e le due rotte pubbliche di Track'em. Le letture del **cliente** non stanno mai in un file esente: per questo `leggiInvito` vive in `lib/invito.ts` e non in `lib/crescita.ts`.
+
+### Database
+
+La RLS attiva su tutte le tabelle **non chiude le viste**. Una vista viene eseguita con i diritti di chi l'ha creata, non di chi la interroga: la RLS sulle tabelle sottostanti non viene nemmeno guardata.
+
+È stato un buco reale, trovato provando e non ragionando: con la chiave `anon` — che è pubblica per costruzione — `orders` tornava `[]` e `v_monthly_pnl` tornava il P&L riga per riga.
+
+Le due regole ferme:
+
+- **`anon` e `authenticated` non hanno permessi** su niente in `public`, comprese le default privileges: senza quelle, la prossima vista creata rinasce leggibile;
+- **ogni vista ha `security_invoker = on`**, così se un permesso torna per sbaglio la RLS viene comunque applicata.
+
+`service_role` ha `BYPASSRLS` e continua a leggere tutto: è la chiave del server, e resta l'unica strada verso i dati.
+
 ## Segreti e codice server
 
 Le credenziali amministrative restano esclusivamente server-side:

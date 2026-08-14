@@ -130,7 +130,7 @@ export async function POST(req: Request) {
       // 1) Chiudere quelle in corso: il job ha già creato l'asset, qui si
       //    aggancia. Senza, un lotto finito resterebbe «in corso» per sempre.
       const { data: corso } = await supabase.from("studio_static_items")
-        .select("id, job_id").eq("batch_id", bid).eq("stato", "in_corso").not("job_id", "is", null);
+        .select("id, job_id").eq("brand", BRAND).eq("batch_id", bid).eq("stato", "in_corso").not("job_id", "is", null);
       for (const it of ((corso as { id: number; job_id: number }[]) ?? [])) {
         const { data: j } = await supabase.from("studio_jobs")
           .select("id, status, error").eq("id", it.job_id).maybeSingle();
@@ -151,7 +151,7 @@ export async function POST(req: Request) {
 
       // 2) Avviarne altre.
       const { data: attesa } = await supabase.from("studio_static_items")
-        .select("*").eq("batch_id", bid).eq("stato", "attesa").order("id").limit(PASSO);
+        .select("*").eq("brand", BRAND).eq("batch_id", bid).eq("stato", "attesa").order("id").limit(PASSO);
       const daFare = (attesa as Riga[]) ?? [];
 
       if (daFare.length) {
@@ -180,7 +180,7 @@ export async function POST(req: Request) {
             let struttura = it.struttura;
             if (!struttura) {
               const { data: gia } = await supabase.from("studio_static_items")
-                .select("struttura").eq("batch_id", bid).eq("ref_url", it.ref_url)
+                .select("struttura").eq("brand", BRAND).eq("batch_id", bid).eq("ref_url", it.ref_url)
                 .not("struttura", "is", null).limit(1).maybeSingle();
               struttura = (gia as { struttura: Struttura } | null)?.struttura ?? null;
             }
@@ -225,7 +225,7 @@ export async function POST(req: Request) {
 
       // 3) Il conto aggiornato.
       const { data: tutte } = await supabase.from("studio_static_items")
-        .select("stato").eq("batch_id", bid);
+        .select("stato").eq("brand", BRAND).eq("batch_id", bid);
       const stati = ((tutte as { stato: string }[]) ?? []).reduce<Record<string, number>>((a, r) => {
         a[r.stato] = (a[r.stato] ?? 0) + 1; return a;
       }, {});

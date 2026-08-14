@@ -42,8 +42,12 @@ export async function POST(req: Request) {
     if (!cod?.attivo) return NextResponse.json({ ok: true, riconosciuto: false });
 
     if (email) {
+      // Il filtro sul brand e' ridondante — il codice appartiene gia' a un
+      // brand solo — ed e' li' apposta: rende la query leggibile come sicura
+      // senza dover risalire a chi ha assegnato `cod.brand`.
       const { data: gia } = await supabase.from("referrals")
-        .select("id").eq("codice", codice).eq("invitato_email", email).maybeSingle();
+        .select("id").eq("codice", codice).eq("referrer_brand", cod.brand)
+        .eq("invitato_email", email).maybeSingle();
       if (!gia) {
         await supabase.from("referrals").insert({
           codice, referrer_brand: cod.brand, invitato_email: email, stato: "registrato",

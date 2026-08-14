@@ -9835,3 +9835,15 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .cred-bonus { font-size: 11px; color: var(--good); }
 .cred-pack .lp2-cta { margin-top: 8px; text-align: center; text-decoration: none; font-size: 12.5px; padding: 9px 14px; }
 .cred-manca { font-size: 11px; line-height: 1.5; margin-top: 8px; }
+
+/* ── Impostazioni account ─────────────────────────────────────────────────── */
+.cnt-due { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.cnt .panel .lp2-cta { border: none; cursor: pointer; font-family: inherit; font-size: 12.5px; padding: 10px 18px; }
+.cnt .panel .lp2-cta:disabled { opacity: .5; cursor: default; }
+.cnt-riga { display: flex; gap: 9px; }
+.cnt-riga input { flex: 1; padding: 10px 12px; border-radius: 10px; font-size: 13px;
+  background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink); font-family: inherit; }
+.cnt-riga input:focus { outline: none; border-color: var(--accent); }
+.cnt .inv-riga .adm-pill { margin-left: 6px; }
+.imp-link { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13px; }
+@media (max-width: 900px) { .cnt-due { grid-template-columns: 1fr; } }

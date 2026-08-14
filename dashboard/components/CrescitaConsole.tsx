@@ -16,13 +16,15 @@ import { percento, unaVoltaSu } from "@/lib/ruota";
 type Piano = {
   slug: string; nome: string; descrizione: string | null; prezzo_mese: number;
   prova_giorni: number; tetto_ai: number | null; max_brand: number; max_utenti: number;
-  pubblico: boolean; attivo: boolean;
+  prezzo_brand_extra: number; pubblico: boolean; attivo: boolean;
 };
 type Abbonato = {
   brand: string; name: string; plan: string; status: string;
   prova_fino_al: string | null; rinnovo_il: string | null; pagamento_stato: string;
   referral_da: string | null; listino: number; prezzo: number;
   scontoAttivo: number | null; coupon: number; giorniProva: number | null;
+  /** quanti brand tiene questo cliente, e quanto costano quelli oltre l'incluso */
+  posizioni: number; extra: number;
 };
 type Referral = {
   id: number; codice: string; referrer_brand: string; invitato_brand: string | null;
@@ -97,7 +99,8 @@ export default function CrescitaConsole({
                 <label><span>€ / mese</span><input name="prezzo_mese" type="number" step="1" defaultValue={p.prezzo_mese} /></label>
                 <label><span>Prova (giorni)</span><input name="prova_giorni" type="number" defaultValue={p.prova_giorni} /></label>
                 <label><span>Tetto AI € / g</span><input name="tetto_ai" type="number" step="1" defaultValue={p.tetto_ai ?? ""} /></label>
-                <label><span>Max brand</span><input name="max_brand" type="number" defaultValue={p.max_brand} /></label>
+                <label><span>Brand inclusi</span><input name="max_brand" type="number" defaultValue={p.max_brand} /></label>
+                <label><span>€ per brand extra</span><input name="prezzo_brand_extra" type="number" step="0.10" defaultValue={p.prezzo_brand_extra} /></label>
                 <label><span>Max utenti</span><input name="max_utenti" type="number" defaultValue={p.max_utenti} /></label>
                 <label><span>Nome</span><input name="nome" defaultValue={p.nome} /></label>
               </div>
@@ -131,6 +134,9 @@ export default function CrescitaConsole({
                   <td>
                     <b>{a.name}</b>
                     <span className="tk-muted"> · {a.brand}</span>
+                    {a.posizioni > 1 && (
+                      <em className="cre-da"> {a.posizioni} brand{a.extra > 0 ? ` (+${eur(a.extra)})` : ""}</em>
+                    )}
                     {a.referral_da && <em className="cre-da"> invitato da {a.referral_da}</em>}
                   </td>
                   <td>

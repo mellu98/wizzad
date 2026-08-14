@@ -1,0 +1,133 @@
+import Link from "next/link";
+import Sidebar from "@/components/Sidebar";
+import ContoAzioni from "@/components/ContoAzioni";
+import LinguaBrand from "@/components/LinguaBrand";
+import { brandAttivo } from "@/lib/brand";
+import { utenteCorrente } from "@/lib/auth";
+import { leggiConto } from "@/lib/account";
+import { linguaUI } from "@/lib/i18n/attiva";
+
+export const dynamic = "force-dynamic";
+
+export const metadata = { title: "Impostazioni — Jarvis" };
+
+// L'account visto da chi lo possiede.
+//
+// Una pagina sola per le tre cose che un cliente cambia davvero: come si
+// chiama, chi ci lavora, quanti brand tiene. Il canone sta in cima e si
+// aggiorna con loro, perché è la conseguenza di quelle scelte — e vederla dopo
+// averle fatte è come scoprire il prezzo alla cassa.
+
+const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const giorno = (v: string | null) =>
+  v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "—";
+
+export default async function ImpostazioniPage() {
+  const BRAND = await brandAttivo();
+  const [io, conto, linguaInterfaccia] = await Promise.all([
+    utenteCorrente(), leggiConto(BRAND), linguaUI(),
+  ]);
+
+  if (conto.errore) {
+    return (
+      <div className="shell">
+        <Sidebar active="Impostazioni" />
+        <main className="main"><div className="panel"><p className="sim-note">Errore: {conto.errore}</p></div></main>
+      </div>
+    );
+  }
+
+  const inProva = conto.giorniProva !== null && conto.giorniProva >= 0;
+  const proprietario = io?.ruolo === "owner" || io?.ruolo === "superadmin";
+
+  return (
+    <div className="shell">
+      <Sidebar active="Impostazioni" />
+      <main className="main">
+        <div className="topbar">
+          <div className="breadcrumb"><span>⌂</span><span className="cur">Impostazioni</span></div>
+        </div>
+
+        <div className="hero" style={{ marginBottom: 20 }}>
+          <div className="greet">{conto.piano?.nome ?? conto.plan}{inProva ? " · in prova" : ""}</div>
+          <h1 style={{ fontSize: 26 }}>{conto.name}</h1>
+          <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>
+            {inProva ? (
+              <>La prova finisce il <b>{giorno(conto.prova_fino_al)}</b> — fra {conto.giorniProva} giorni.
+                Fino ad allora non paghi niente e non serve una carta.</>
+            ) : conto.pagamento_stato === "attivo" ? (
+              <>Abbonamento attivo{conto.rinnovo_il ? `, si rinnova il ${giorno(conto.rinnovo_il)}` : ""}.</>
+            ) : (
+              <>Nessun pagamento attivo. Quando decidi di continuare, l&apos;abbonamento parte da qui.</>
+            )}
+          </p>
+        </div>
+
+        <section>
+          <div className="kpis">
+            <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
+              <div className="head"><span className="label">Canone</span></div>
+              <div className="value">{eur.format(conto.canone.base)}</div>
+              <div className="detail">{conto.piano?.nome ?? conto.plan} · al mese</div>
+            </div>
+            <div className="kpi" style={{ ["--kpi-accent" as string]: conto.canone.oltre ? "var(--series-3)" : "var(--series-4)" }}>
+              <div className="head"><span className="label">Brand</span></div>
+              <div className="value">{conto.posizioni.length}</div>
+              <div className="detail">
+                {conto.canone.oltre
+                  ? `${conto.piano?.max_brand ?? 1} inclusi, ${conto.canone.oltre} in più: ${eur.format(conto.canone.extra)}`
+                  : `${conto.piano?.max_brand ?? 1} inclusi nel piano`}
+              </div>
+            </div>
+            <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
+              <div className="head"><span className="label">Persone</span></div>
+              <div className="value">{conto.membri.length}</div>
+              <div className="detail">su {conto.piano?.max_utenti ?? 3} del piano</div>
+            </div>
+            <div className="kpi" style={{ ["--kpi-accent" as string]: conto.scontoAttivo ? "var(--good)" : "var(--series-1)" }}>
+              <div className="head"><span className="label">Prossimo addebito</span></div>
+              <div className="value">{eur.format(inProva ? 0 : conto.prossimo)}</div>
+              <div className="detail">
+                {inProva
+                  ? `poi ${eur.format(conto.canone.totale)}`
+                  : conto.scontoAttivo
+                    ? `−${conto.scontoAttivo}% su ${eur.format(conto.canone.totale)}${conto.couponInCoda > 1 ? ` · ${conto.couponInCoda - 1} sconti in coda` : ""}`
+                    : "nessuno sconto in corso"}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <ContoAzioni
+          brand={conto.brand}
+          nome={conto.name}
+          proprietario={proprietario}
+          posizioni={conto.posizioni}
+          membri={conto.membri}
+          prezzoPosizione={conto.piano?.prezzo_brand_extra ?? 5.9}
+          incluse={conto.piano?.max_brand ?? 1}
+          maxUtenti={conto.piano?.max_utenti ?? 3}
+          mioIndirizzo={io?.email ?? ""}
+        />
+
+        <div className="panel" style={{ marginTop: 18 }}>
+          <div className="panel-head">
+            <h3>Lingua</h3>
+            <span className="tk-muted">il pannello che usi tu, e quello che legge il pubblico</span>
+          </div>
+          <LinguaBrand interfaccia={linguaInterfaccia} contenuti={conto.lingua} nomeBrand={conto.name} />
+        </div>
+
+        <div className="panel" style={{ marginTop: 18 }}>
+          <div className="panel-head"><h3>Dove sta il resto</h3></div>
+          <div className="imp-link">
+            <Link className="day-link" href="/integrazioni">Integrazioni e chiavi</Link>
+            <Link className="day-link" href="/crediti">Crediti e ricariche</Link>
+            <Link className="day-link" href="/invita">Programma inviti</Link>
+            <Link className="day-link" href="/studio/motori">Motori e budget AI</Link>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
