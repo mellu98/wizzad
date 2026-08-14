@@ -5,6 +5,9 @@ import { rispondi } from "@/lib/domande";
 import { TOOLS, TOOL_CATEGORIES } from "@/lib/tools/registry";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { utenteCorrente } from "@/lib/auth";
+import { leggiConto } from "@/lib/account";
+import { PanoramicaStudio, datiPanoramicaStudio } from "./studio";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +90,33 @@ const GRUPPI: Gruppo[] = [
 export default async function Home() {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
+
+  // Chi saluta, e con quali stanze. Il nome viene dalla sessione — un saluto
+  // scolpito nel codice saluta il fondatore anche a casa d'altri.
+  const [io, conto] = await Promise.all([utenteCorrente(), leggiConto(BRAND)]);
+  const nome = (() => {
+    const base = io?.email?.split("@")[0] ?? "capo";
+    return base.charAt(0).toUpperCase() + base.slice(1);
+  })();
+
+  // Chi ha solo lo Studio riceve la SUA panoramica: stessa gerarchia (prima
+  // ciò che blocca, poi dove si lavora), caselle riempite con le domande di
+  // quell'area. CPA e verdetti a chi non ha il modulo numeri sono una home
+  // che parla d'altro.
+  if (!conto.moduli.includes("numeri")) {
+    const d = await datiPanoramicaStudio(BRAND);
+    return (
+      <div className="shell">
+        <Sidebar active="Panoramica" />
+        <main className="main">
+          <div className="topbar">
+            <div className="breadcrumb"><span>⌂</span><span className="cur">Panoramica</span></div>
+          </div>
+          <PanoramicaStudio d={d} saluto={saluto()} nome={nome} />
+        </main>
+      </div>
+    );
+  }
 
   const [dom, budRes, progRes] = await Promise.all([
     rispondi(),
@@ -173,7 +203,7 @@ export default async function Home() {
         </div>
 
         <div className="hm-hero">
-          <div className="hm-greet">{saluto()}, Lorenzo</div>
+          <div className="hm-greet">{saluto()}, {nome}</div>
           <h1 className="hm-titolo">Cosa apriamo?</h1>
           <p className="hm-sub">
             Jarvis è tante pagine. Questa ne mette davanti poche: quello che ti sta costando adesso,
