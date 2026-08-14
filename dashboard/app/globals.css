@@ -9923,3 +9923,16 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .sl-menu button:hover { background: var(--surface-2); }
 .sl-menu button.on { background: var(--accent-soft); }
 .sl.compatto .sl-menu { right: auto; left: 0; }
+
+/* ── Il muro dell'abbonamento ──────────────────────────────────────────────── */
+.blk { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center;
+  padding: 24px; background: rgba(8, 8, 12, .88); backdrop-filter: blur(6px); }
+.blk-card { max-width: 460px; padding: 34px 34px 28px; border-radius: 20px; text-align: center;
+  background: var(--surface); border: 1px solid var(--border-strong); }
+.blk-ic { font-size: 34px; }
+.blk-card h1 { font-size: 21px; margin: 12px 0 8px; }
+.blk-card p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.65; color: var(--ink-secondary); }
+.blk-azioni { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.blk-azioni .lp2-cta { text-decoration: none; font-size: 13px; padding: 11px 20px; }
+.blk-azioni .skl-ghost { text-decoration: none; font-size: 13px; padding: 11px 18px; display: inline-block; }
+.blk-card em { display: block; margin-top: 16px; font-style: normal; font-size: 11.5px; color: var(--ink-muted); }

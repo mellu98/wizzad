@@ -6,6 +6,10 @@ import AvvisoAccesso from "@/components/AvvisoAccesso";
 import { LinguaProvider } from "@/components/LinguaProvider";
 import { accessoNonConfigurato } from "@/lib/auth";
 import { linguaUI } from "@/lib/i18n/attiva";
+import BloccoAccesso from "@/components/BloccoAccesso";
+import { utenteCorrente } from "@/lib/auth";
+import { leggiConto } from "@/lib/account";
+import { brandAttivo } from "@/lib/brand";
 import { dizionario, tagHtml } from "@/lib/i18n";
 
 export const metadata: Metadata = {
@@ -23,6 +27,28 @@ export default async function RootLayout({
   // dice la verità agli screen reader e ai traduttori del browser.
   const lingua = await linguaUI();
 
+  // Il muro dell'abbonamento. Lo stato calcola `accesso`, e qui lo si fa
+  // rispettare: senza questo pezzo, «prova scaduta» era una scritta nella
+  // pagina Impostazioni e nient'altro — l'account continuava a funzionare
+  // uguale, e nessuno ha mai pagato per togliere una scritta.
+  //
+  // Il superadmin non viene mai murato: deve poter entrare proprio negli
+  // account fermi. Le porte (impostazioni, crediti, accesso, vetrina) le
+  // decide il componente, che conosce la rotta.
+  let blocco: { titolo: string; spiegazione: string } | null = null;
+  const io = await utenteCorrente();
+  if (io && io.ruolo !== "superadmin") {
+    try {
+      const conto = await leggiConto(await brandAttivo());
+      if (!conto.errore && !conto.quadro.accesso) {
+        blocco = { titolo: conto.quadro.titolo, spiegazione: conto.quadro.spiegazione };
+      }
+    } catch {
+      // Se il conto non si legge, non si mura: un errore nostro non deve
+      // chiudere fuori un cliente che paga.
+    }
+  }
+
   return (
     <html lang={tagHtml(lingua)}>
       <body>
@@ -32,6 +58,7 @@ export default async function RootLayout({
           <AvvisoAccesso aperto={accessoNonConfigurato()} />
           {/* Topbar globale: presente in ogni pagina, ancorata in alto a destra. */}
           <Topbar />
+          {blocco && <BloccoAccesso titolo={blocco.titolo} spiegazione={blocco.spiegazione} />}
           {children}
           <HermesDock />
         </LinguaProvider>
