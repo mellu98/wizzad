@@ -29,6 +29,8 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
   // Il compositore: scene e clip nuove per QUESTO avatar, da qui.
   const [idea, setIdea] = useState("");
   const [stileScelto, setStileScelto] = useState("ugc");
+  // Scena (il personaggio c'è, foto allegate) o immagine libera (solo stile).
+  const [modoGen, setModoGen] = useState<"scena" | "immagine">("scena");
   const [inGenerazione, setInGenerazione] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -62,16 +64,19 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
 
   async function generaScena() {
     const prompt = idea.trim();
-    if (!prompt || busy) { if (!prompt) setMsg(t("Scrivi cosa deve succedere nella scena.")); return; }
+    if (!prompt || busy) {
+      if (!prompt) setMsg(modoGen === "scena" ? t("Scrivi cosa deve succedere nella scena.") : t("Scrivi cosa si deve vedere nell'immagine."));
+      return;
+    }
     setBusy("scena"); setMsg(null);
     try {
       const r = await fetch("/api/studio/avatar", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "genera_scena", id: avatarId, prompt, stile: stileScelto }),
+        body: JSON.stringify({ azione: modoGen === "scena" ? "genera_scena" : "genera_immagine", id: avatarId, prompt, stile: stileScelto }),
       });
       const j = await r.json();
       if (j.ok) {
-        setMsg(`${t("Scena in generazione")} (${eur(j.stima)}): ${t("compare qui da sola.")}`);
+        setMsg(`${modoGen === "scena" ? t("Scena in generazione") : t("Immagine in generazione")} (${eur(j.stima)}): ${t("compare qui da sola.")}`);
         setIdea(""); avviaPolling();
       } else setMsg(`${t("Non parte:")} ${j.error}`);
     } finally { setBusy(null); }
@@ -111,13 +116,21 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
           Il volto lo mettono le foto di riferimento; qui si decide la scena. */}
       <div className="av-compose avl-compose">
         <textarea value={idea} onChange={(e) => setIdea(e.target.value)}
-          placeholder={t("Cosa succede: dove si trova, cosa fa, come è inquadrata. Il volto lo mettono le foto.")} />
+          placeholder={modoGen === "scena"
+            ? t("Cosa succede: dove si trova, cosa fa, come è inquadrata. Il volto lo mettono le foto.")
+            : t("Cosa si vede: il prodotto, un ambiente, un dettaglio. Il personaggio NON compare.")} />
         <div className="av-compose-go">
+          <select value={modoGen}
+            title={t("Scena: il personaggio c'è, le sue foto entrano come riferimento. Immagine: solo lo stile, lui non compare.")}
+            onChange={(e) => setModoGen(e.target.value as "scena" | "immagine")}>
+            <option value="scena">👤 {t("scena con il personaggio")}</option>
+            <option value="immagine">🖼 {t("immagine libera")}</option>
+          </select>
           <select value={stileScelto} onChange={(e) => setStileScelto(e.target.value)}>
             {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
           </select>
           <button className="sb-all" type="button" disabled={busy === "scena"} onClick={() => void generaScena()}>
-            {busy === "scena" ? "…" : `✨ ${t("Genera scena")}`}
+            {busy === "scena" ? "…" : `✨ ${modoGen === "scena" ? t("Genera scena") : t("Genera immagine")}`}
           </button>
         </div>
       </div>

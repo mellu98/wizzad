@@ -35,6 +35,9 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   // Il compositore di scene, uno per avatar: idea + stile.
   const [idea, setIdea] = useState<Record<number, string>>({});
   const [stile, setStile] = useState<Record<number, string>>({});
+  // Cosa genera il compositore: la SCENA (il personaggio, foto allegate) o
+  // un'IMMAGINE libera nello stile scelto (prodotto, ambiente — lui non c'è).
+  const [modo, setModo] = useState<Record<number, "scena" | "immagine">>({});
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Le voci ElevenLabs per il selettore «voce del personaggio»: la coerenza
@@ -143,11 +146,12 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   // libreria. È il modo per costruirsi un archivio riusabile del personaggio.
   async function generaScena(a: Avatar) {
     const prompt = (idea[a.id] ?? "").trim();
-    if (!prompt) { setMsg(`${a.name}: scrivi cosa deve succedere nella scena.`); return; }
+    const conLui = (modo[a.id] ?? "scena") === "scena";
+    if (!prompt) { setMsg(`${a.name}: scrivi cosa ${conLui ? "deve succedere nella scena" : "si deve vedere nell'immagine"}.`); return; }
     setBusy(`scena-${a.id}`); setMsg(null);
-    const j = await post({ azione: "genera_scena", id: a.id, prompt, stile: stile[a.id] ?? "ugc" });
+    const j = await post({ azione: conLui ? "genera_scena" : "genera_immagine", id: a.id, prompt, stile: stile[a.id] ?? "ugc" });
     if (j.ok) {
-      setMsg(`${a.name}: scena «${j.stile}» in generazione (${eur(j.stima)}). Entra nella sua libreria appena pronta.`);
+      setMsg(`${a.name}: ${conLui ? "scena" : "immagine"} «${j.stile}» in generazione (${eur(j.stima)}). Entra nella sua libreria appena pronta.`);
       setIdea((c) => ({ ...c, [a.id]: "" }));
       setInGen((g) => [...g, a.id]); avviaPolling();
     } else setMsg(`${a.name}: ${j.error}`);
@@ -248,21 +252,31 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                 </label>
               </div>
 
-              <div className="av-sez">Nuova scena con {a.name}</div>
+              <div className="av-sez">{(modo[a.id] ?? "scena") === "scena" ? `Nuova scena con ${a.name}` : "Nuova immagine — senza personaggio"}</div>
               <div className="av-compose">
                 <textarea
                   value={idea[a.id] ?? ""} onChange={(e) => setIdea((c) => ({ ...c, [a.id]: e.target.value }))}
-                  placeholder="Cosa succede: dove si trova, cosa fa, come è inquadrata. Il volto lo mettono le foto."
+                  placeholder={(modo[a.id] ?? "scena") === "scena"
+                    ? "Cosa succede: dove si trova, cosa fa, come è inquadrata. Il volto lo mettono le foto."
+                    : "Cosa si vede: il prodotto, un ambiente, un dettaglio. Il personaggio NON compare."}
                 />
                 <div className="av-compose-go">
+                  <select value={modo[a.id] ?? "scena"}
+                    title="Scena: il personaggio c'è, le sue foto entrano come riferimento. Immagine: solo lo stile, lui non compare."
+                    onChange={(e) => setModo((c) => ({ ...c, [a.id]: e.target.value as "scena" | "immagine" }))}>
+                    <option value="scena">👤 scena con {a.name}</option>
+                    <option value="immagine">🖼 immagine libera</option>
+                  </select>
                   <select value={stile[a.id] ?? "ugc"} onChange={(e) => setStile((c) => ({ ...c, [a.id]: e.target.value }))}>
                     {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
                   </select>
                   <button className="sb-all" type="button"
-                    disabled={busy === `scena-${a.id}` || senzaFoto}
-                    title={senzaFoto ? "Serve almeno una foto di riferimento" : "Genera un'immagine della stessa persona in questa scena"}
+                    disabled={busy === `scena-${a.id}` || (senzaFoto && (modo[a.id] ?? "scena") === "scena")}
+                    title={(modo[a.id] ?? "scena") === "immagine"
+                      ? "Genera un'immagine nello stile scelto: il personaggio non compare"
+                      : senzaFoto ? "Serve almeno una foto di riferimento" : "Genera un'immagine della stessa persona in questa scena"}
                     onClick={() => generaScena(a)}>
-                    {busy === `scena-${a.id}` ? "…" : "✨ Genera scena"}
+                    {busy === `scena-${a.id}` ? "…" : (modo[a.id] ?? "scena") === "scena" ? "✨ Genera scena" : "✨ Genera immagine"}
                   </button>
                 </div>
               </div>

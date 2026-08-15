@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { stileEffettivo } from "@/lib/studio/stili-db";
+import { promptImmagine } from "@/lib/studio/prompting";
+import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +34,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
-    azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto" | "genera_scena";
+    azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto" | "genera_scena" | "genera_immagine";
     id?: number; nome?: string; descrizione?: string; voce?: string; voce_kie?: string; url?: string; prompt?: string;
     stile?: string; formato?: string;
   };
@@ -116,9 +118,47 @@ export async function POST(req: Request) {
 
     const stile = await stileEffettivo(body.stile, BRAND);
     const formato = ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato! : "9:16";
-    const prompt = `${idea}\n\nThe person is the character in the reference images: same face, same age, same build. ${stile.immagine}\nNo text anywhere.`;
+    // Il prompt si monta come ovunque: stile in TESTA, poi la scena, le
+    // etichette dei riferimenti e chi è il personaggio. Prima lo stile stava
+    // in coda — la posizione che il modello tratta come nota a margine.
+    const fotoRefs = refs.slice(0, 5);
     const r = await avviaImmagine({
-      prompt, aspectRatio: formato, riferimenti: refs.slice(0, 5),
+      prompt: promptImmagine({
+        stile: stile.immagine,
+        scena: idea,
+        camera: stile.camera,
+        riferimenti: etichettaRiferimenti(fotoRefs.map(() => ({ url: "", cosa: "a reference photo of the character" }))),
+        personaggio: descriviPersonaggio(a.name, a.description ?? null),
+        fisicita: stile.fisicita,
+      }),
+      aspectRatio: formato, riferimenti: fotoRefs,
+      avatarId: a.id, ancora: false, stile: stile.id,
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, stile: stile.nome });
+  }
+
+  // Un'immagine LIBERA nello stile scelto: prodotto, ambiente, dettaglio —
+  // il personaggio NON c'è e le sue foto non vengono allegate. Resta nella
+  // libreria dell'avatar perché nasce dalla sua pagina, ma non tocca
+  // l'identità (niente `ancora`).
+  if (body.azione === "genera_immagine") {
+    const av = await supabase.from("studio_avatars").select("id, name").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
+    const a = av.data as { id: number; name: string } | null;
+    if (!a) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
+    const idea = (body.prompt ?? "").trim();
+    if (!idea) return NextResponse.json({ ok: false, error: "Scrivi cosa si deve vedere nell'immagine" }, { status: 400 });
+
+    const stile = await stileEffettivo(body.stile, BRAND);
+    const formato = ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato! : "9:16";
+    const r = await avviaImmagine({
+      prompt: promptImmagine({
+        stile: stile.immagine,
+        scena: idea,
+        camera: stile.camera,
+        fisicita: stile.fisicita,
+      }),
+      aspectRatio: formato, riferimenti: [],
       avatarId: a.id, ancora: false, stile: stile.id,
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
