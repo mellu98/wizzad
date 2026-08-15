@@ -709,7 +709,7 @@ export default function StudioBoard({
 
               <div className="sb-scene-body">
                 <div className="sb-frames">
-                  <div className={`sb-frame ${formato === "9:16" ? "tall" : ""} ${(busy[`${s.id}-immagine`] || busy[`${s.id}-video`] || jobAttivi.some((jb) => jb.scene_id === s.id)) ? "sb-frame-lavora" : ""}`}>
+                  <div className={`sb-frame ${formato === "9:16" ? "tall" : formato === "1:1" ? "square" : ""} ${(busy[`${s.id}-immagine`] || busy[`${s.id}-video`] || jobAttivi.some((jb) => jb.scene_id === s.id)) ? "sb-frame-lavora" : ""}`}>
                     {s.video_url ? (
                       <video src={s.video_url} controls playsInline />
                     ) : s.start_image_url ? (

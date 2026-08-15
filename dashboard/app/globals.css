@@ -8745,10 +8745,19 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 
 .sb-scelte { row-gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 
-.sb-frame { width: 172px; }
-.sb-frame.tall { width: 148px; }
-.sb-audio { width: 172px; }
+/* Il riquadro segue il formato scelto (9:16, 1:1, 16:9) e il visual si vede
+   TUTTO: object-fit contain, mai il ritaglio — un frame giudicato a pezzi è
+   un frame giudicato male. Se le proporzioni non combaciano restano bande,
+   che sono la verità, non un difetto. */
+.sb-frame { width: 200px; }
+.sb-frame.tall { width: 148px; aspect-ratio: 9 / 16; }
+.sb-frame.square { width: 172px; aspect-ratio: 1 / 1; }
+.sb-frame img, .sb-frame video { object-fit: contain; background: var(--bg); }
+.sb-audio { width: 200px; }
 .sb-frames:has(.tall) .sb-audio { width: 148px; }
+.sb-frames:has(.square) .sb-audio { width: 172px; }
+.sb-frames:has(.tall) .sb-frame-lib, .sb-frames:has(.tall) .sb-frame-pul { max-width: 148px; }
+.sb-frames:has(.square) .sb-frame-lib, .sb-frames:has(.square) .sb-frame-pul { max-width: 172px; }
 
 /* Il testo non si taglia: il campo cresce con quello che contiene.
    (`field-sizing` dove c'è; altrove resta il resize manuale di prima.) */
