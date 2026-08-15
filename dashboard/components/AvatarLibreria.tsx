@@ -6,10 +6,11 @@
 // elimina), ma con lo spazio di una pagina intera: la directory degli avatar
 // resta corta, e le novanta generazioni di un personaggio si sfogliano qui.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 import SchedaGenerazione from "@/components/SchedaGenerazione";
+import { STILI_AD } from "@/lib/studio/styles";
 import { useT } from "@/components/LinguaProvider";
 
 type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
@@ -25,10 +26,55 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
   const [daAnimare, setDaAnimare] = useState<Clip | null>(null);
   const [scheda, setScheda] = useState<number | null>(null);
   const [tipo, setTipo] = useState<"tutti" | "image" | "video">("tutti");
+  // Il compositore: scene e clip nuove per QUESTO avatar, da qui.
+  const [idea, setIdea] = useState("");
+  const [stileScelto, setStileScelto] = useState("ugc");
+  const [inGenerazione, setInGenerazione] = useState(false);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   async function postAsset(body: unknown) {
     const r = await fetch("/api/studio/assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     try { return JSON.parse(await r.text()); } catch { return { ok: false, error: "Risposta non valida" }; }
+  }
+
+  // Il polling: finché c'è un job in corsa per questo avatar, la libreria si
+  // aggiorna da sola — il risultato compare qui, non in un'altra pagina.
+  async function ricarica(): Promise<number> {
+    try {
+      const r = await fetch("/api/studio/avatar");
+      const j = await r.json();
+      if (!j.ok) return 0;
+      setClip(((j.clip as Clip[]) ?? []).filter((c) => c.avatar_id === avatarId));
+      const attivi = ((j.in_generazione as number[]) ?? []).filter((x) => x === avatarId).length;
+      setInGenerazione(attivi > 0);
+      return attivi;
+    } catch { return 0; }
+  }
+  function avviaPolling() {
+    setInGenerazione(true);
+    if (pollRef.current) return;
+    pollRef.current = setInterval(async () => {
+      const attivi = await ricarica();
+      if (attivi === 0 && pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+    }, 7000);
+  }
+  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
+
+  async function generaScena() {
+    const prompt = idea.trim();
+    if (!prompt || busy) { if (!prompt) setMsg(t("Scrivi cosa deve succedere nella scena.")); return; }
+    setBusy("scena"); setMsg(null);
+    try {
+      const r = await fetch("/api/studio/avatar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "genera_scena", id: avatarId, prompt, stile: stileScelto }),
+      });
+      const j = await r.json();
+      if (j.ok) {
+        setMsg(`${t("Scena in generazione")} (${eur(j.stima)}): ${t("compare qui da sola.")}`);
+        setIdea(""); avviaPolling();
+      } else setMsg(`${t("Non parte:")} ${j.error}`);
+    } finally { setBusy(null); }
   }
 
   async function anima(c: Clip, p: AnimaParametri) {
@@ -42,9 +88,9 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
       ...(p.lingua ? { lingua: p.lingua } : {}),
     });
     setMsg(j.ok
-      ? `${t("Clip avviata")} (${eur(j.stima)}): ${t("compare qui appena pronta — la pagina si può ricaricare.")}`
+      ? `${t("Clip avviata")} (${eur(j.stima)}): ${t("compare qui da sola.")}`
       : `${t("Non parte:")} ${j.error}`);
-    if (j.ok) { setDaAnimare(null); setTimeout(() => router.refresh(), 8000); }
+    if (j.ok) { setDaAnimare(null); avviaPolling(); }
     setBusy(null);
   }
 
@@ -60,6 +106,22 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
   return (
     <div>
       {msg && <div className="sb-msg">{msg}</div>}
+
+      {/* Il compositore: una scena o clip nuova, senza tornare alla directory.
+          Il volto lo mettono le foto di riferimento; qui si decide la scena. */}
+      <div className="av-compose avl-compose">
+        <textarea value={idea} onChange={(e) => setIdea(e.target.value)}
+          placeholder={t("Cosa succede: dove si trova, cosa fa, come è inquadrata. Il volto lo mettono le foto.")} />
+        <div className="av-compose-go">
+          <select value={stileScelto} onChange={(e) => setStileScelto(e.target.value)}>
+            {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
+          </select>
+          <button className="sb-all" type="button" disabled={busy === "scena"} onClick={() => void generaScena()}>
+            {busy === "scena" ? "…" : `✨ ${t("Genera scena")}`}
+          </button>
+        </div>
+      </div>
+      {inGenerazione && <p className="sb-note">{t("Generazione in corso: la libreria si aggiorna da sola.")}</p>}
 
       <div className="lib-tipi" role="tablist" style={{ marginBottom: 14 }}>
         {([["tutti", t("Tutto")], ["image", t("Immagini")], ["video", t("Clip")]] as const).map(([id, label]) => (

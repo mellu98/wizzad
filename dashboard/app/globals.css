@@ -8833,6 +8833,13 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 .av-peek-tutta:hover { border-color: var(--accent); color: var(--accent); }
 
+.avl-compose { margin-bottom: 14px; }
+.avl-compose textarea {
+  width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--border-strong);
+  border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 13px;
+  line-height: 1.55; resize: vertical; font-family: inherit; margin-bottom: 8px;
+}
+
 /* La pagina della libreria di un avatar entra con un fade. */
 .pagina-fade { animation: paginaFade .28s ease; }
 @keyframes paginaFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

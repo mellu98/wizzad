@@ -2,6 +2,7 @@ import AvatarManager from "@/components/AvatarManager";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
+import { linguaBrand } from "@/lib/lingua-attiva";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function StudioAvatarPage() {
   const avatars = (avRes.data as Avatar[]) ?? [];
   const clip = (clipRes.data as Clip[]) ?? [];
   const t = await tradutt();
+  const linguaContenuti = await linguaBrand(await brandAttivo());
 
   return (
     <>
@@ -36,7 +38,7 @@ export default async function StudioAvatarPage() {
             <h3>{t("I personaggi ricorrenti")}</h3>
             <span className="tk-muted">{clip.length} scene e clip in libreria</span>
           </div>
-          <AvatarManager avatars={avatars} clip={clip} />
+          <AvatarManager avatars={avatars} clip={clip} lingua={linguaContenuti} />
         </div>
       </section>
     </>

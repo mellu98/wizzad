@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { STILI_AD } from "@/lib/studio/styles";
+import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
+import SchedaGenerazione from "@/components/SchedaGenerazione";
 
 // La directory dei personaggi. Un avatar è due cose insieme:
 //
@@ -21,7 +23,7 @@ type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: 
 
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
 
-export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = [] }: { avatars: Avatar[]; clip?: Clip[] }) {
+export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = [], lingua }: { avatars: Avatar[]; clip?: Clip[]; lingua?: string }) {
   const router = useRouter();
   const [avatars, setAvatars] = useState<Avatar[]>(iniziali);
   const [clip, setClip] = useState<Clip[]>(clipIniziali);
@@ -65,6 +67,34 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   async function post(body: unknown) {
     const r = await fetch("/api/studio/avatar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     try { return JSON.parse(await r.text()); } catch { return { ok: false, error: "Risposta non valida" }; }
+  }
+  async function postAsset(body: unknown) {
+    const r = await fetch("/api/studio/assets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    try { return JSON.parse(await r.text()); } catch { return { ok: false, error: "Risposta non valida" }; }
+  }
+  // Le azioni sulle QUATTRO anteprime della card: le stesse della pagina
+  // dedicata — anima col popup-scena, scheda, cestino.
+  const [daAnimare, setDaAnimare] = useState<Clip | null>(null);
+  const [scheda, setScheda] = useState<number | null>(null);
+  async function anima(c: Clip, p: AnimaParametri) {
+    setBusy(`anima-${c.id}`); setMsg(null);
+    const j = await postAsset({
+      azione: "anima", id: c.id, durata: p.durata, formato: p.formato,
+      ...(p.regia ? { prompt: p.regia } : {}), ...(p.speech ? { speech: p.speech } : {}),
+      ...(p.mani !== "non_specificato" ? { mani: p.mani } : {}),
+      ...(p.emozione ? { emozione: p.emozione } : {}),
+      ...(p.voice_id ? { voice_id: p.voice_id } : {}),
+      ...(p.lingua ? { lingua: p.lingua } : {}),
+    });
+    setMsg(j.ok ? `Clip avviata (${eur(j.stima)}): compare nella libreria dell'avatar.` : `Non parte: ${j.error}`);
+    if (j.ok) { setDaAnimare(null); setInGen((g) => [...g, c.avatar_id]); avviaPolling(); }
+    setBusy(null);
+  }
+  async function eliminaClip(c: Clip) {
+    if (!confirm("Eliminare questo file? Sparisce anche dallo storage.")) return;
+    setClip((cur) => cur.filter((x) => x.id !== c.id));
+    const j = await postAsset({ azione: "elimina", id: c.id });
+    if (!j.ok) { setMsg(`Non eliminato: ${j.error}`); await ricarica(); }
   }
   async function ricarica() {
     const r = await fetch("/api/studio/avatar");
@@ -237,30 +267,61 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                 </div>
               </div>
 
-              {/* L'anteprima, non l'archivio: quattro tessere e la porta per
-                  la pagina dedicata. Con novanta generazioni la directory
-                  restava un pozzo da scorrere — ora resta una directory. */}
-              <div className="av-sez">Libreria di {a.name}</div>
+              {/* Le ULTIME QUATTRO, complete: info, stile e azioni come sempre.
+                  L'archivio intero sta nella pagina dedicata — la card resta
+                  corta anche con novanta generazioni. */}
+              <div className="av-sez">Ultime generazioni di {a.name}</div>
               {mie.length === 0 ? (
                 <p className="av-vuoto">Ancora niente. Le scene generate qui sopra finiscono in questa directory, pronte da animare.</p>
               ) : (
-                <div className="av-peek">
-                  {mie.slice(0, 4).map((c) => (
-                    <Link key={c.id} href={`/studio/avatar/${a.id}`} className="av-peek-item" title={c.prompt ?? ""}>
-                      {c.kind === "video"
-                        ? <><video src={c.url} muted preload="metadata" /><span className="av-peek-play">▶</span></>
-                        : <img src={c.url} alt="" loading="lazy" />}
+                <>
+                  <div className="av-dir">
+                    {mie.slice(0, 4).map((c) => (
+                      <figure key={c.id} className="av-dir-item">
+                        <button className="rf-del" type="button" title="Elimina" onClick={() => void eliminaClip(c)}>🗑</button>
+                        <button className="av-scheda" type="button"
+                          title="Scheda: input e impostazioni di questa generazione"
+                          onClick={() => setScheda(c.id)}>＋</button>
+                        {c.kind === "video"
+                          ? <video src={c.url} controls playsInline preload="metadata" />
+                          : <img src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
+                        <figcaption title={c.prompt ?? ""}>
+                          {c.kind === "video" ? "clip" : "scena"}{c.style ? ` · ${c.style}` : ""}
+                        </figcaption>
+                        <div className="av-dir-acts">
+                          {c.kind !== "video" && (
+                            <button className="tk-btn" type="button" disabled={busy === `anima-${c.id}`}
+                              title="Trasforma questa scena in una clip" onClick={() => setDaAnimare(c)}>
+                              {busy === `anima-${c.id}` ? "…" : "▶ Anima"}
+                            </button>
+                          )}
+                          <a className="sb-lib-dl" href={c.url} target="_blank" rel="noreferrer" download>Scarica</a>
+                        </div>
+                      </figure>
+                    ))}
+                  </div>
+                  {mie.length > 4 && (
+                    <Link className="av-peek-tutta" href={`/studio/avatar/${a.id}`}>
+                      ▤ Guarda tutte · {mie.length} →
                     </Link>
-                  ))}
-                  <Link className="av-peek-tutta" href={`/studio/avatar/${a.id}`}>
-                    ▤ Tutta la libreria · {mie.length} →
-                  </Link>
-                </div>
+                  )}
+                </>
               )}
             </div>
           );
         })}
       </div>
+
+      {scheda != null && <SchedaGenerazione assetId={scheda} onChiudi={() => setScheda(null)} />}
+      {daAnimare && (
+        <AnimaScena
+          url={daAnimare.url}
+          linguaCasa={lingua}
+          busy={busy === `anima-${daAnimare.id}`}
+          onGenera={(p) => void anima(daAnimare, p)}
+          onChiudi={() => setDaAnimare(null)}
+        />
+      )}
 
       <div className="av-new">
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (es. Laura, 45 anni)" />
