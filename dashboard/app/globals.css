@@ -8848,6 +8848,9 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .av-dir-item figcaption { margin-bottom: auto; }
 .av-dir-acts { margin-top: 4px; }
 
+.pres-sfondo { margin-top: 12px; }
+.pres-sfondo .an-campo textarea { width: 100%; }
+
 /* La partitura del presentatore: tempo → testo → tono → gesti, per blocco. */
 .prt { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; background: var(--surface); }
 .prt-toggle { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; }

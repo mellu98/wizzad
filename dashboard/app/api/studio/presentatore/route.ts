@@ -30,10 +30,29 @@ const SFONDO =
   "with no shadows cast on the background, no props, no set, no horizon line. " +
   "The background must stay pure uniform white for the entire clip: it will be keyed out in editing.";
 
+// Lo sfondo, nelle CLIP, non si descrive più: sta nella base. Qualunque cosa
+// ci sia dietro (bianco, green, un ambiente), la regola è una — non cambia.
+const SFONDO_CLIP =
+  "The background stays EXACTLY as in the start frame — static and unchanged for the entire clip.";
+
 const REGIA_PRESENTATORE =
   "The presenter stands waist-up, centered, facing the camera, speaking directly to the viewer " +
   "as a confident authority figure. Natural presenter gestures, calm and credible. Static camera, no camera movement. " +
-  SFONDO;
+  SFONDO_CLIP;
+
+const SFONDO_GREEN =
+  "The background is a pure, seamless, uniform chroma-key green backdrop (#00B140), evenly lit, " +
+  "with no shadows cast on the background, no props, no set. " +
+  "The background must stay pure uniform green for the entire shot: it will be keyed out in editing.";
+
+/** Il prompt libero dello sfondo, trasformato in regia: profondità
+ *  fotografica, fuoco morbido dietro il soggetto, luce coerente sul
+ *  presentatore. È il montaggio del prompt a fare la regia, non l'aggettivo. */
+const sfondoDaPrompt = (idea: string) =>
+  `The environment behind the presenter: ${idea.slice(0, 500)}. ` +
+  "Render the environment with photographic depth, softly out of focus behind the subject; " +
+  "the lighting on the presenter matches the environment's light direction and temperature. " +
+  "The environment stays static for the entire shot. No text anywhere in the frame.";
 
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
@@ -42,6 +61,9 @@ export async function POST(req: Request) {
     /** la partitura della presa lunga: un blocco per pezzo di copione, col
      *  suo tono (piatto | id emozione | vuoto = neutro) e l'energia dei gesti */
     partitura?: { testo?: string; tono?: string | null; energia?: string }[];
+    /** lo sfondo della base: bianco (default), green, un'immagine ambiente
+     *  caricata, oppure un prompt che diventa la regia dello sfondo */
+    sfondo?: { tipo?: string; url?: string; prompt?: string };
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
@@ -75,25 +97,50 @@ export async function POST(req: Request) {
     .order("id", { ascending: false }).limit(1).maybeSingle();
   const base = baseRes.data as { id: number; url: string } | null;
 
-  // ── 1. La base: il presentatore fermo, su bianco ──────────────────────────
+  // ── 1. La base: il presentatore fermo, sullo sfondo scelto ────────────────
+  // Lo sfondo si decide QUI e vive nella base: tutte le clip partono da
+  // quell'immagine, quindi lo portano con sé senza doverlo ridire.
   if (azione === "base") {
+    const sf = body.sfondo ?? {};
+    const tipo = ["bianco", "green", "immagine", "prompt"].includes(String(sf.tipo)) ? String(sf.tipo) : "bianco";
+    let sfondoTesto = SFONDO;
+    const rifSfondo: string[] = [];
+    if (tipo === "green") sfondoTesto = SFONDO_GREEN;
+    if (tipo === "immagine") {
+      const url = String(sf.url ?? "").trim();
+      if (!url) return NextResponse.json({ ok: false, error: "Carica prima l'immagine dell'ambiente" }, { status: 400 });
+      rifSfondo.push(url);
+      sfondoTesto =
+        "The presenter stands IN the environment shown in the attached background reference image: " +
+        "keep that exact environment as the backdrop, matching its perspective, and light the presenter " +
+        "consistently with the environment's light. The environment stays static.";
+    }
+    if (tipo === "prompt") {
+      const idea = String(sf.prompt ?? "").trim();
+      if (!idea) return NextResponse.json({ ok: false, error: "Scrivi com'è l'ambiente: il prompt dello sfondo è vuoto" }, { status: 400 });
+      sfondoTesto = sfondoDaPrompt(idea);
+    }
+
     const r = await avviaImmagine({
       prompt: promptImmagine({
         stile: stile.immagine,
-        scena: `Authority presenter portrait: the character stands waist-up, centered, facing the camera with a confident, trustworthy expression, hands free and relaxed. ${SFONDO}`,
+        scena: `Authority presenter portrait: the character stands waist-up, centered, facing the camera with a confident, trustworthy expression, hands free and relaxed. ${sfondoTesto}`,
         camera: null,
-        riferimenti: etichettaRiferimenti(refs.map(() => ({ url: "", cosa: "a reference photo of the character" }))),
+        riferimenti: etichettaRiferimenti([
+          ...refs.slice(0, 5).map(() => ({ url: "", cosa: "a reference photo of the character" })),
+          ...rifSfondo.map(() => ({ url: "", cosa: "the background environment of the shot — NOT a person" })),
+        ]),
         personaggio,
         fisicita: stile.fisicita,
       }),
       aspectRatio: prog.aspect_ratio,
-      riferimenti: refs.slice(0, 6),
+      riferimenti: [...refs.slice(0, 5), ...rifSfondo].slice(0, 6),
       projectId: pid, avatarId,
       ancora: false, stile: stile.id,
       op: "presentatore_base",
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
-    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, sfondo: tipo });
   }
 
   if (!base) return NextResponse.json({ ok: false, error: "Prima genera la base: è l'immagine da cui partono tutte le clip" }, { status: 400 });
@@ -104,7 +151,7 @@ export async function POST(req: Request) {
     mani: "libere",
     stileVideo: stile.video,
     personaggio,
-    riferimenti: etichettaRiferimenti([{ url: base.url, cosa: "the start frame of this clip: the presenter on the pure white backdrop" }]),
+    riferimenti: etichettaRiferimenti([{ url: base.url, cosa: "the start frame of this clip: the presenter on their backdrop" }]),
     // Niente tre-livelli: qui la camera è ferma e lo sfondo NON deve reagire.
     movimento: false,
   });
@@ -199,9 +246,9 @@ export async function POST(req: Request) {
       imageUrl: base.url,
       audioUrl: voce.url,
       prompt:
-        `${personaggio} The presenter stands waist-up, centered, facing the camera on a pure seamless white background. ` +
+        `${personaggio} The presenter stands waist-up, centered, facing the camera. ` +
         "The lips sync naturally to the audio, the hands gesture in rhythm with the speech. " +
-        "The body stays centered, the camera is locked and static, the framing never changes, and the background stays pure uniform white for the entire video (it will be keyed out in editing). No text on screen." +
+        `The body stays centered, the camera is locked and static, the framing never changes. ${SFONDO_CLIP} No text on screen.` +
         timeline,
       durataSecondi: durata,
       projectId: pid, avatarId, stile: stile.id,

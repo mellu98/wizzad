@@ -42,6 +42,33 @@ export default function StudioPresentatore({
   // emotivo dove serve emozione. Il tono parte dall'emozione della scena.
   const [partitura, setPartitura] = useState<Record<number, { tono: string; energia: string }>>({});
   const [apriPartitura, setApriPartitura] = useState(false);
+  // Lo sfondo della base: bianco da scontornare, green, un ambiente caricato,
+  // o un prompt che il sistema monta in regia. Vive nella base: tutte le clip
+  // partono da lì e se lo portano dietro.
+  const [sfondoTipo, setSfondoTipo] = useState<"bianco" | "green" | "immagine" | "prompt">("bianco");
+  const [sfondoUrl, setSfondoUrl] = useState("");
+  const [sfondoPrompt, setSfondoPrompt] = useState("");
+  const [caricandoSfondo, setCaricandoSfondo] = useState(false);
+  async function caricaSfondo(file: File) {
+    setCaricandoSfondo(true); setMsg(null);
+    try {
+      const firma = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "firma", nome: file.name, content_type: file.type }),
+      })).json();
+      if (!firma.ok) throw new Error(firma.error);
+      const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/jpeg" }, body: file });
+      if (!put.ok) throw new Error(`Upload fallito (${put.status})`);
+      const pub = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
+      })).json();
+      if (!pub.ok) throw new Error(pub.error);
+      setSfondoUrl(String(pub.url));
+    } catch (e) {
+      setMsg("Sfondo non caricato: " + (e instanceof Error ? e.message : String(e)));
+    } finally { setCaricandoSfondo(false); }
+  }
   const bloccoDi = (s: Scena) => partitura[s.id] ?? { tono: s.mood ?? "", energia: "naturale" };
   const toccaBlocco = (id: number, patch: Partial<{ tono: string; energia: string }>) =>
     setPartitura((cur) => {
@@ -69,6 +96,13 @@ export default function StudioPresentatore({
           progetto_id: progettoId, azione,
           ...(avatarSel ? { avatar_id: Number(avatarSel) } : {}),
           stile: stileSel,
+          ...(azione === "base" ? {
+            sfondo: {
+              tipo: sfondoTipo,
+              ...(sfondoTipo === "immagine" ? { url: sfondoUrl } : {}),
+              ...(sfondoTipo === "prompt" ? { prompt: sfondoPrompt.trim() } : {}),
+            },
+          } : {}),
           // La partitura entra solo nella presa lunga: blocchi in ordine di
           // scena, ognuno col suo testo, tono ed energia.
           ...(azione === "lungo" ? {
@@ -116,8 +150,10 @@ export default function StudioPresentatore({
           {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
         </select>
 
-        <button className="tk-btn" type="button" disabled={!!busy || !avatarSel} onClick={generaBase}
-          title="L'immagine del presentatore su bianco: è lo start di ogni clip, ed è ciò che tiene volto e inquadratura identici">
+        <button className="tk-btn" type="button"
+          disabled={!!busy || !avatarSel || (sfondoTipo === "immagine" && !sfondoUrl) || (sfondoTipo === "prompt" && !sfondoPrompt.trim())}
+          onClick={generaBase}
+          title="L'immagine del presentatore sullo sfondo scelto: è lo start di ogni clip, ed è ciò che tiene volto e inquadratura identici">
           {busy === "base" ? "…" : `1 · Base · ${eur(stimaImmagine)}`}
         </button>
         <button className="tk-btn" type="button" disabled={!!busy || !base} onClick={generaPreview}
@@ -132,6 +168,47 @@ export default function StudioPresentatore({
           title={conCopy.length === 0 ? "Nessuna scena con copy" : "In alternativa: una clip per scena, col suo pezzo di copione (voce nativa del modello video)"}>
           {busy === "tutte" ? "Avvio…" : `oppure ${conCopy.length} clip · ~${eur(conCopy.length * stimaVideo)}`}
         </button>
+      </div>
+
+      {/* ── Lo sfondo della base ────────────────────────────────────────────
+          Si sceglie PRIMA di generare la base, perché ci vive dentro: bianco
+          o green da scontornare, un ambiente caricato, o un prompt che il
+          sistema monta in regia (profondità, fuoco, luce coerente). */}
+      <div className="prt pres-sfondo">
+        <div className="an-scelte">
+          <label className="sb-scelta">
+            <span className="sb-scelta-l">Sfondo della base</span>
+            <select className="sb-mani" value={sfondoTipo} onChange={(e) => setSfondoTipo(e.target.value as typeof sfondoTipo)}>
+              <option value="bianco">⬜ bianco — si scontorna in montaggio</option>
+              <option value="green">🟩 greenscreen — chroma key</option>
+              <option value="immagine">🖼 immagine ambiente — la carichi tu</option>
+              <option value="prompt">✍ prompt — lo descrivi, diventa regia</option>
+            </select>
+          </label>
+          {sfondoTipo === "immagine" && (
+            <label className="tk-btn" style={{ alignSelf: "flex-end" }}>
+              {caricandoSfondo ? "Carico…" : sfondoUrl ? "↻ Cambia immagine" : "📤 Carica l'ambiente"}
+              <input type="file" accept="image/*" hidden
+                onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaSfondo(f); e.currentTarget.value = ""; }} />
+            </label>
+          )}
+          {sfondoTipo === "immagine" && sfondoUrl && (
+            <span className="av-peek-item" style={{ alignSelf: "flex-end" }}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={sfondoUrl} alt="ambiente" />
+            </span>
+          )}
+        </div>
+        {sfondoTipo === "prompt" && (
+          <div className="an-campo" style={{ marginTop: 8 }}>
+            <textarea value={sfondoPrompt} onChange={(e) => setSfondoPrompt(e.target.value)}
+              placeholder="Com'è l'ambiente: es. studio medico moderno, luce calda dalla finestra, scaffale sfocato dietro" />
+            <span className="lav-passo-nota" style={{ marginTop: 4 }}>
+              Il sistema lo monta in regia: profondità fotografica, ambiente sfocato dietro il soggetto,
+              luce coerente sul presentatore, niente testo. Tu descrivi il posto, la regia la fa lui.
+            </span>
+          </div>
+        )}
       </div>
 
       {/* ── La partitura ─────────────────────────────────────────────────────
@@ -226,12 +303,13 @@ export default function StudioPresentatore({
       )}
 
       <p className="mt-nota" style={{ marginTop: 8 }}>
-        Il fondo resta <b>bianco puro</b> apposta: in montaggio si scontorna e il presentatore si
-        appoggia sopra l&apos;ad, nell&apos;angolo che vuoi. La <b>presa unica</b> è la strada giusta
-        per il video lungo: prima si sintetizza la voce intera (ElevenLabs, con la voce del
-        progetto), poi InfiniteTalk anima l&apos;immagine base per tutta la durata dell&apos;audio —
-        solo bocca e braccia si muovono, camera ferma, un file solo lungo quanto il copione.
-        Le clip per scena restano l&apos;alternativa quando vuoi spezzare in montaggio.
+        Lo <b>sfondo vive nella base</b>: bianco o green si scontornano in montaggio e il presentatore
+        si appoggia sopra l&apos;ad nell&apos;angolo che vuoi; un ambiente (caricato o descritto) resta
+        nella clip così com&apos;è. La <b>presa unica</b> è la strada giusta per il video lungo: prima
+        si sintetizza la voce intera (ElevenLabs, con la voce dell&apos;avatar o del progetto), poi
+        InfiniteTalk anima l&apos;immagine base per tutta la durata dell&apos;audio — camera ferma, un
+        file solo lungo quanto il copione, recitato secondo la partitura. Le clip per scena restano
+        l&apos;alternativa quando vuoi spezzare in montaggio.
       </p>
     </div>
   );
