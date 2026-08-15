@@ -295,6 +295,13 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                               {busy === `anima-${c.id}` ? "…" : "▶ Anima"}
                             </button>
                           )}
+                          {/* Il recap della generazione: prompt intero, motore,
+                              costo, date — la scheda, in chiaro. */}
+                          <button className="tk-btn" type="button"
+                            title="Cosa è stato generato: prompt, motore, costo, date"
+                            onClick={() => setScheda(c.id)}>
+                            ⓘ Info
+                          </button>
                           <a className="sb-lib-dl" href={c.url} target="_blank" rel="noreferrer" download>Scarica</a>
                         </div>
                       </figure>

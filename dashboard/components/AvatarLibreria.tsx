@@ -154,6 +154,11 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
                     {busy === `anima-${c.id}` ? "…" : `▶ ${t("Anima")}`}
                   </button>
                 )}
+                <button className="tk-btn" type="button"
+                  title={t("Cosa è stato generato: prompt, motore, costo, date")}
+                  onClick={() => setScheda(c.id)}>
+                  ⓘ {t("Info")}
+                </button>
                 <a className="sb-lib-dl" href={c.url} target="_blank" rel="noreferrer" download>{t("Scarica")}</a>
               </div>
             </figure>
