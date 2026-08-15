@@ -232,8 +232,8 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                   del progetto — non è un personaggio, è chi racconta. */}
               <div className="av-sez">Voce di {a.name} — coerente in ogni clip</div>
               <div className="av-voci">
-                <label>
-                  <span>🎙 ElevenLabs · audio ♪ e voce guida</span>
+                <label title="ElevenLabs: l'audio ♪ delle scene e le clip guidate dalla voce">
+                  <span>🎙 ElevenLabs</span>
                   <select value={a.voice_id ?? ""} onChange={(e) => void salvaVoceAvatar(a, "voce", e.target.value)}>
                     <option value="">{vociEleven.length ? "— quella del progetto" : "Voci: configura ElevenLabs"}</option>
                     {vociEleven.map((v) => (
@@ -241,8 +241,8 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                     ))}
                   </select>
                 </label>
-                <label>
-                  <span>💋 KIE · voce in clip (lip-sync)</span>
+                <label title="KIE/Kling: la voce in clip usata da «Adatta lip-sync»">
+                  <span>💋 KIE · lip-sync</span>
                   <input defaultValue={a.kie_voice_id ?? ""} placeholder="id voce Kling"
                     onBlur={(e) => void salvaVoceAvatar(a, "voce_kie", e.target.value)} />
                 </label>

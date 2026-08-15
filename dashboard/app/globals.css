@@ -8798,14 +8798,16 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 .sb-motori-voce:focus { outline: none; border-color: var(--accent); }
 
-/* Le due voci del personaggio, sulla card avatar. Colonne che SANNO
-   stringersi (minmax(0,1fr) + min-width:0): un'etichetta lunga non deve
-   sfondare la card nel vicino. */
-.av-voci { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 4px; }
-@media (max-width: 720px) { .av-voci { grid-template-columns: minmax(0, 1fr); } }
-.av-voci label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* Le due voci del personaggio, sulla card avatar. UNA colonna: la card è
+   stretta e due colonne con etichette lunghe si accavallavano — impilate
+   restano allineate sempre, a qualunque larghezza. */
+.av-voci { display: flex; flex-direction: column; gap: 9px; margin-bottom: 4px; }
+.av-voci label {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr);
+  align-items: center; gap: 8px; min-width: 0;
+}
 .av-voci label span {
-  font-size: 10.5px; letter-spacing: .04em; color: var(--ink-muted);
+  font-size: 10.5px; letter-spacing: .03em; color: var(--ink-muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .av-voci select, .av-voci input {
@@ -8832,6 +8834,19 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
 }
 .av-peek-tutta:hover { border-color: var(--accent); color: var(--accent); }
+
+/* La directory degli avatar come muratura: ogni card alta quanto le serve,
+   la successiva attacca subito sotto — niente buchi dettati dalla card più
+   alta della riga. (Le card hanno altezze diverse per natura: descrizioni,
+   foto e librerie non sono mai uguali.) */
+.av-grid { display: block; columns: 330px; column-gap: 14px; }
+.av-card { break-inside: avoid; margin-bottom: 14px; }
+
+/* Dentro l'anteprima, le azioni si ancorano in basso: due tessere affiancate
+   chiudono allo stesso filo anche quando una ha il bottone Anima e l'altra
+   (una clip) no. */
+.av-dir-item figcaption { margin-bottom: auto; }
+.av-dir-acts { margin-top: 4px; }
 
 .avl-compose { margin-bottom: 14px; }
 .avl-compose textarea {
