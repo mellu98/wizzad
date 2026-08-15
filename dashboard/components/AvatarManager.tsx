@@ -16,7 +16,8 @@ import SchedaGenerazione from "@/components/SchedaGenerazione";
 //
 // Ogni cosa ha il suo cestino: se una generazione è venuta male, si butta.
 
-type Avatar = { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null };
+type Avatar = { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null; kie_voice_id?: string | null };
+type VoceEleven = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
 
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
@@ -107,6 +108,33 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   const [daAnimare, setDaAnimare] = useState<Clip | null>(null);
   // La scheda della generazione: input e impostazioni usate, dal job.
   const [scheda, setScheda] = useState<number | null>(null);
+
+  // Le voci ElevenLabs per il selettore «voce del personaggio»: la coerenza
+  // della voce passa da qui — la voce sta sull'AVATAR, non sparsa nelle scene.
+  const [vociEleven, setVociEleven] = useState<VoceEleven[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/studio/voci").then((r) => r.json())
+      .then((j) => { if (vivo && j.ok) setVociEleven(j.voci as VoceEleven[]); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const provinoRef = useRef<HTMLAudioElement | null>(null);
+  function provaVoceEleven(voiceId: string) {
+    const url = vociEleven.find((x) => x.voice_id === voiceId)?.preview_url;
+    if (!url) return;
+    if (provinoRef.current) provinoRef.current.pause();
+    provinoRef.current = new Audio(url);
+    provinoRef.current.play().catch(() => { /* autoplay negato */ });
+  }
+  useEffect(() => () => { provinoRef.current?.pause(); }, []);
+  async function salvaVoceAvatar(a: Avatar, campo: "voce" | "voce_kie", valore: string) {
+    await post({ azione: "salva", id: a.id, [campo]: valore });
+    setAvatars((cur) => cur.map((x) => (x.id === a.id
+      ? { ...x, ...(campo === "voce" ? { voice_id: valore || null } : { kie_voice_id: valore.trim() || null }) }
+      : x)));
+    if (campo === "voce" && valore) provaVoceEleven(valore);
+  }
   async function anima(c: Clip, p: AnimaParametri) {
     setBusy(`anima-${c.id}`); setMsg(null);
     const j = await postAsset({
@@ -202,6 +230,28 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                   Carica foto
                   <input type="file" accept="image/*" hidden
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) caricaFoto(a, f); }} />
+                </label>
+              </div>
+
+              {/* La voce come identità, al pari del volto: due ruoli distinti.
+                  ElevenLabs fa l'audio ♪ e le clip guidate dalla voce; la voce
+                  KIE parla IN clip col lip-sync. La narrante fuoricampo resta
+                  del progetto — non è un personaggio, è chi racconta. */}
+              <div className="av-sez">Voce di {a.name} — coerente in ogni clip</div>
+              <div className="av-voci">
+                <label>
+                  <span>🎙 ElevenLabs · audio ♪ e voce guida</span>
+                  <select value={a.voice_id ?? ""} onChange={(e) => void salvaVoceAvatar(a, "voce", e.target.value)}>
+                    <option value="">{vociEleven.length ? "— quella del progetto" : "Voci: configura ElevenLabs"}</option>
+                    {vociEleven.map((v) => (
+                      <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  <span>💋 KIE · voce in clip (lip-sync)</span>
+                  <input defaultValue={a.kie_voice_id ?? ""} placeholder="id voce Kling"
+                    onBlur={(e) => void salvaVoceAvatar(a, "voce_kie", e.target.value)} />
                 </label>
               </div>
 

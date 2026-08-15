@@ -65,10 +65,24 @@ export async function POST(req: Request) {
   // che tiene le sette scene nello stesso mondo visivo.
   const stile = await stileEffettivo(sc.studio_projects?.style, BRAND);
 
+  // La catena di coerenza della voce: scena (scelta esplicita) → AVATAR della
+  // scena → progetto. La voce è identità del personaggio quanto il volto:
+  // lo stesso avatar deve suonare uguale in ogni clip. La voce NARRANTE
+  // fuoricampo resta invece del progetto (voce unica): non è un personaggio.
+  async function vociAvatar(): Promise<{ voice_id: string | null; kie_voice_id: string | null }> {
+    const avId = (sc!.avatar_id as number | null) ?? sc!.studio_projects?.avatar_id ?? null;
+    if (!avId) return { voice_id: null, kie_voice_id: null };
+    const r = await supabase.from("studio_avatars")
+      .select("voice_id, kie_voice_id").eq("id", avId).eq("brand", BRAND).maybeSingle();
+    return (r.data as { voice_id: string | null; kie_voice_id: string | null } | null)
+      ?? { voice_id: null, kie_voice_id: null };
+  }
+
   if (body.tipo === "voce") {
+    const vAv = await vociAvatar();
     const r = await sintetizzaVoce({
       testo: String(sc.speech ?? ""),
-      voiceId: (sc.voice_id as string) ?? sc.studio_projects?.voice_id ?? null,
+      voiceId: (sc.voice_id as string | null) ?? vAv.voice_id ?? sc.studio_projects?.voice_id ?? null,
       sceneId: sid,
       lingua: await linguaProgetto(Number(sc.project_id), BRAND),
     });
@@ -84,7 +98,10 @@ export async function POST(req: Request) {
     const videoUrl = String(sc.video_url ?? "").trim();
     if (!videoUrl) return NextResponse.json({ ok: false, error: "La scena non ha ancora una clip: il lip-sync ridoppia una clip esistente." }, { status: 400 });
     const speechL = String(sc.speech ?? "").trim();
-    const voceKie = (sc.studio_projects?.kie_voice_id ?? "").trim();
+    // La voce KIE del personaggio vince su quella del progetto: coerenza
+    // prima di tutto — lo stesso avatar, la stessa voce, in ogni clip.
+    const vAvL = await vociAvatar();
+    const voceKie = (vAvL.kie_voice_id ?? sc.studio_projects?.kie_voice_id ?? "").trim();
     const audioScena = String(sc.audio_url ?? "").trim();
     if (voceKie && !speechL) {
       return NextResponse.json({ ok: false, error: "Con la voce KIE serve lo speech: è il testo che la voce legge." }, { status: 400 });
@@ -251,9 +268,10 @@ export async function POST(req: Request) {
       // dice cosa manca invece di ripiegare in silenzio sulla voce del modello.
       let audioUrl = String(sc.audio_url ?? "").trim();
       if (!audioUrl) {
+        const vAvV = await vociAvatar();
         const sv = await sintetizzaVoce({
           testo: speech,
-          voiceId: (sc.voice_id as string | null) ?? sc.studio_projects?.voice_id ?? null,
+          voiceId: (sc.voice_id as string | null) ?? vAvV.voice_id ?? sc.studio_projects?.voice_id ?? null,
           sceneId: sid,
           lingua: await linguaProgetto(Number(sc.project_id), BRAND),
         });

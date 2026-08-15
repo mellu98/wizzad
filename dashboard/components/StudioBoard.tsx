@@ -682,7 +682,9 @@ export default function StudioBoard({
                       post("/api/studio/scene", { azione: "salva", scena_id: s.id, voice_id: v });
                       if (v) provaVoce(v);
                     }}>
-                    <option value="">🎙 {t("voce del progetto")}</option>
+                    {/* Vuoto = la catena di coerenza: avatar della scena,
+                        altrimenti progetto. La voce sta sul personaggio. */}
+                    <option value="">🎙 {t("eredita · avatar → progetto")}</option>
                     {voci.map((v) => (
                       <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>
                     ))}

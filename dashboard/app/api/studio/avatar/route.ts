@@ -16,7 +16,7 @@ export async function GET() {
   await aggiornaJobInCorso(10);
   const supabase = getServerSupabase();
   const [avRes, jobRes, clipRes] = await Promise.all([
-    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, status").eq("brand", (await brandAttivo())).order("id"),
+    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, kie_voice_id, status").eq("brand", (await brandAttivo())).order("id"),
     supabase.from("studio_jobs").select("id, avatar_id, status").eq("brand", (await brandAttivo())).not("avatar_id", "is", null).in("status", ["queued", "running"]),
     supabase.from("studio_assets").select("id, avatar_id, kind, url, prompt, style, created_at")
       .eq("brand", (await brandAttivo())).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
     azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto" | "genera_scena";
-    id?: number; nome?: string; descrizione?: string; voce?: string; url?: string; prompt?: string;
+    id?: number; nome?: string; descrizione?: string; voce?: string; voce_kie?: string; url?: string; prompt?: string;
     stile?: string; formato?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -58,6 +58,8 @@ export async function POST(req: Request) {
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.descrizione !== undefined) patch.description = body.descrizione || null;
     if (body.voce !== undefined) patch.voice_id = body.voce || null;
+    // La voce KIE del personaggio: quella che parla IN clip col lip-sync.
+    if (body.voce_kie !== undefined) patch.kie_voice_id = String(body.voce_kie ?? "").trim() || null;
     const { error } = await supabase.from("studio_avatars").update(patch).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });

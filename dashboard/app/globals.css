@@ -8798,6 +8798,17 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 .sb-motori-voce:focus { outline: none; border-color: var(--accent); }
 
+/* Le due voci del personaggio, sulla card avatar. */
+.av-voci { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
+@media (max-width: 640px) { .av-voci { grid-template-columns: 1fr; } }
+.av-voci label { display: flex; flex-direction: column; gap: 4px; }
+.av-voci label span { font-size: 10.5px; letter-spacing: .04em; color: var(--ink-muted); }
+.av-voci select, .av-voci input {
+  padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 9px;
+  background: var(--bg); color: var(--ink); font-size: 12px; min-width: 0;
+}
+.av-voci select:focus, .av-voci input:focus { outline: none; border-color: var(--accent); }
+
 /* Il testo non si taglia: il campo cresce con quello che contiene.
    (`field-sizing` dove c'è; altrove resta il resize manuale di prima.) */
 .sb-fields textarea { field-sizing: content; min-height: 96px; max-height: 340px; }
