@@ -8798,16 +8798,44 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 .sb-motori-voce:focus { outline: none; border-color: var(--accent); }
 
-/* Le due voci del personaggio, sulla card avatar. */
-.av-voci { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
-@media (max-width: 640px) { .av-voci { grid-template-columns: 1fr; } }
-.av-voci label { display: flex; flex-direction: column; gap: 4px; }
-.av-voci label span { font-size: 10.5px; letter-spacing: .04em; color: var(--ink-muted); }
+/* Le due voci del personaggio, sulla card avatar. Colonne che SANNO
+   stringersi (minmax(0,1fr) + min-width:0): un'etichetta lunga non deve
+   sfondare la card nel vicino. */
+.av-voci { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 4px; }
+@media (max-width: 720px) { .av-voci { grid-template-columns: minmax(0, 1fr); } }
+.av-voci label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.av-voci label span {
+  font-size: 10.5px; letter-spacing: .04em; color: var(--ink-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .av-voci select, .av-voci input {
-  padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 9px;
+  width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: 9px;
   background: var(--bg); color: var(--ink); font-size: 12px; min-width: 0;
 }
 .av-voci select:focus, .av-voci input:focus { outline: none; border-color: var(--accent); }
+
+/* L'anteprima della libreria sulla card: quattro tessere e la porta per la
+   pagina dedicata — la card resta corta anche con novanta generazioni. */
+.av-peek { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.av-peek-item {
+  width: 64px; height: 64px; border-radius: 9px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--bg); flex: none; position: relative;
+}
+.av-peek-item img, .av-peek-item video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.av-peek-item .av-peek-play {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.6); pointer-events: none;
+}
+.av-peek-tutta {
+  padding: 8px 13px; border: 1px dashed var(--border-strong); border-radius: 9px;
+  background: none; color: var(--ink-secondary); font-size: 12px; cursor: pointer;
+  text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+}
+.av-peek-tutta:hover { border-color: var(--accent); color: var(--accent); }
+
+/* La pagina della libreria di un avatar entra con un fade. */
+.pagina-fade { animation: paginaFade .28s ease; }
+@keyframes paginaFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 /* Il testo non si taglia: il campo cresce con quello che contiene.
    (`field-sizing` dove c'è; altrove resta il resize manuale di prima.) */
