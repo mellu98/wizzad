@@ -8655,6 +8655,7 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   font-size: 13px; line-height: 1.55; resize: vertical; font-family: inherit;
 }
 .an-azioni { display: flex; gap: 10px; justify-content: flex-end; margin-top: 2px; }
+.an-voce { display: inline-flex; align-items: center; gap: 6px; }
 
 /* La scheda della generazione: righe etichetta→valore e il prompt intero. */
 .av-scheda {

@@ -120,7 +120,7 @@ export async function POST(req: Request) {
     id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string; istruzione?: string;
     progetto_id?: number; avatar_id?: number | null;
     prompt?: string; speech?: string; stile?: string; formato?: string; durata?: number;
-    mani?: string; emozione?: string; voice_id?: string;
+    mani?: string; emozione?: string; voice_id?: string; lingua?: string;
     /** false = la scena si rifà SENZA il prodotto: non tutte le scene lo mostrano */
     prodotto?: boolean;
   };
@@ -318,6 +318,10 @@ export async function POST(req: Request) {
   if (body.azione === "anima") {
     const idea = (body.prompt ?? "").trim();
     const speech = (body.speech ?? "").trim();
+    // La lingua di destinazione: quella scelta nel popup vince su quella del
+    // progetto — un'ad per il mercato tedesco non deve parlare la lingua di
+    // casa. `lingua()` valida: un id ignoto ricade sul default, mai su vuoto.
+    const linguaScelta = (body.lingua ?? "").trim() || LING;
     // Regia in inglese (i modelli la seguono meglio), battuta nella lingua del
     // progetto: è quella che il pubblico sente, e il lip-sync si aggancia alle
     // parole esatte — dirgli la lingua sbagliata produce una bocca che non
@@ -331,7 +335,7 @@ export async function POST(req: Request) {
       testoMani(body.mani as Mani | undefined),
       promptEmozione(body.emozione) ?? "",
       TRE_LIVELLI,
-      speech ? `The person in the scene speaks ${lingua(LING).nativo.toUpperCase()} and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
+      speech ? `The person in the scene speaks ${lingua(linguaScelta).nativo.toUpperCase()} and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
       stile.video,
     ].filter(Boolean).join("\n\n");
 
@@ -351,7 +355,7 @@ export async function POST(req: Request) {
     let voceErrore: string | null = null;
     const voiceId = String(body.voice_id ?? "").trim();
     if (voiceId && speech) {
-      const sv = await sintetizzaVoce({ testo: speech, voiceId, lingua: LING });
+      const sv = await sintetizzaVoce({ testo: speech, voiceId, lingua: linguaScelta });
       if (sv.ok) {
         await supabase.from("studio_assets").insert({
           brand: BRAND, project_id: progettoId, avatar_id: avatarId,

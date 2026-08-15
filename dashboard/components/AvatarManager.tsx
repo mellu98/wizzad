@@ -21,7 +21,7 @@ type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: 
 
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
 
-export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = [] }: { avatars: Avatar[]; clip?: Clip[] }) {
+export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = [], lingua }: { avatars: Avatar[]; clip?: Clip[]; lingua?: string }) {
   const router = useRouter();
   const [avatars, setAvatars] = useState<Avatar[]>(iniziali);
   const [clip, setClip] = useState<Clip[]>(clipIniziali);
@@ -115,6 +115,7 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
       ...(p.mani !== "non_specificato" ? { mani: p.mani } : {}),
       ...(p.emozione ? { emozione: p.emozione } : {}),
       ...(p.voice_id ? { voice_id: p.voice_id } : {}),
+      ...(p.lingua ? { lingua: p.lingua } : {}),
     });
     setMsg(j.ok
       ? `Clip avviata (${eur(j.stima)}): compare nella libreria dell'avatar.`
@@ -263,6 +264,7 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
       {daAnimare && (
         <AnimaScena
           url={daAnimare.url}
+          linguaCasa={lingua}
           busy={busy === `anima-${daAnimare.id}`}
           onGenera={(p) => void anima(daAnimare, p)}
           onChiudi={() => setDaAnimare(null)}

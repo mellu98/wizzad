@@ -12,22 +12,25 @@
 import { useEffect, useRef, useState } from "react";
 import { MANI_OPZIONI, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 import { EMOZIONI } from "@/lib/studio/emozioni";
+import { LINGUE, LINGUA_DEFAULT } from "@/lib/lingue";
 import { useT } from "@/components/LinguaProvider";
 
 export type AnimaParametri = {
   speech: string; regia: string; durata: number;
   mani: string; emozione: string | null; formato: string;
-  voice_id: string | null;
+  voice_id: string | null; lingua: string | null;
 };
 
 type Voce = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 
 export default function AnimaScena({
-  url, busy, onGenera, onChiudi,
+  url, busy, onGenera, onChiudi, linguaCasa,
 }: {
   url: string; busy: boolean;
   onGenera: (p: AnimaParametri) => void;
   onChiudi: () => void;
+  /** la lingua di partenza del selettore: quella del brand */
+  linguaCasa?: string;
 }) {
   const t = useT();
   const [speech, setSpeech] = useState("");
@@ -38,6 +41,9 @@ export default function AnimaScena({
   const [formato, setFormato] = useState("9:16");
   const [voce, setVoce] = useState("");
   const [voci, setVoci] = useState<Voce[]>([]);
+  // La lingua di destinazione: parte da quella del brand, si cambia per
+  // mercato. Corregge anche il budget parole — la densità cambia con la lingua.
+  const [linguaDest, setLinguaDest] = useState(linguaCasa ?? LINGUA_DEFAULT);
 
   // Le voci ElevenLabs, caricate al bisogno. Senza chiave la lista resta
   // vuota e il selettore lo dice, invece di sparire.
@@ -60,8 +66,8 @@ export default function AnimaScena({
   }
   useEffect(() => () => { provinoRef.current?.pause(); }, []);
 
-  const v = verificaSpeech(speech, durata);
-  const giusta = durataPerSpeech(speech);
+  const v = verificaSpeech(speech, durata, linguaDest);
+  const giusta = durataPerSpeech(speech, linguaDest);
 
   return (
     <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) onChiudi(); }}>
@@ -97,15 +103,29 @@ export default function AnimaScena({
                 </select>
               </label>
               <label className="sb-scelta">
-                <span className="sb-scelta-l">{t("Voce")}</span>
-                <select className="sb-mani" value={voce}
-                  title={t("Con una voce scelta, la traccia ElevenLabs arriva in libreria accanto alla clip, pronta per il montaggio.")}
-                  onChange={(e) => { setVoce(e.target.value); if (e.target.value) provaVoce(e.target.value); }}>
-                  <option value="">{voci.length ? t("— solo audio della clip") : t("Voci: configura ElevenLabs")}</option>
-                  {voci.map((x) => (
-                    <option key={x.voice_id} value={x.voice_id}>{x.name}{x.category === "cloned" ? " · clone" : ""}</option>
-                  ))}
+                <span className="sb-scelta-l">{t("Lingua")}</span>
+                <select className="sb-mani" value={linguaDest}
+                  title={t("La lingua in cui la persona parla: entra nel lip-sync, nella voce e nel budget parole.")}
+                  onChange={(e) => setLinguaDest(e.target.value)}>
+                  {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
                 </select>
+              </label>
+              <label className="sb-scelta">
+                <span className="sb-scelta-l">{t("Voce")}</span>
+                <span className="an-voce">
+                  <select className="sb-mani" value={voce}
+                    title={t("Con una voce scelta, la traccia ElevenLabs arriva in libreria accanto alla clip, pronta per il montaggio.")}
+                    onChange={(e) => { setVoce(e.target.value); if (e.target.value) provaVoce(e.target.value); }}>
+                    <option value="">{voci.length ? t("— solo audio della clip") : t("Voci: configura ElevenLabs")}</option>
+                    {voci.map((x) => (
+                      <option key={x.voice_id} value={x.voice_id}>{x.name}{x.category === "cloned" ? " · clone" : ""}</option>
+                    ))}
+                  </select>
+                  {voce && voci.find((x) => x.voice_id === voce)?.preview_url && (
+                    <button className="sb-voice-play" type="button" title={t("Risenti il provino di questa voce")}
+                      onClick={() => provaVoce(voce)}>▶</button>
+                  )}
+                </span>
               </label>
               <label className="sb-scelta">
                 <span className="sb-scelta-l">{t("Formato")}</span>
@@ -153,7 +173,7 @@ export default function AnimaScena({
             <div className="an-azioni">
               <button className="skl-ghost" type="button" onClick={onChiudi}>{t("Chiudi")}</button>
               <button className="sb-all" type="button" disabled={busy}
-                onClick={() => onGenera({ speech: speech.trim(), regia: regia.trim(), durata, mani, emozione: emozione || null, formato, voice_id: voce || null })}>
+                onClick={() => onGenera({ speech: speech.trim(), regia: regia.trim(), durata, mani, emozione: emozione || null, formato, voice_id: voce || null, lingua: linguaDest })}>
                 {busy ? t("In lavorazione…") : `▶ ${t("Genera clip")}`}
               </button>
             </div>
