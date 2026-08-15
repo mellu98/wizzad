@@ -6,6 +6,7 @@ import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti, TRE_LIVELLI } from "@/lib/studio/formati";
 import { promptImmagine, testoMani, type Mani } from "@/lib/studio/prompting";
 import { promptEmozione } from "@/lib/studio/emozioni";
+import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { brandAttivo } from "@/lib/brand";
 import { lingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
@@ -76,6 +77,29 @@ export async function GET(req: Request) {
   const supabase = getServerSupabase();
   const brand = await brandAttivo();
 
+  // ── La scheda di una generazione: input e impostazioni usate ─────────────
+  // L'asset porta il collegamento al job in meta.job_id: lì stanno prompt
+  // intero, modello, provider, costo stimato e reale, durata e date. Un
+  // risultato senza la sua scheda non si può giudicare né rifare uguale.
+  const schedaId = Number(url.searchParams.get("scheda")) || null;
+  if (schedaId) {
+    const sel = await supabase.from("studio_assets")
+      .select("id, url, kind, project_id, avatar_id, prompt, style, op, source, meta, created_at")
+      .eq("id", schedaId).eq("brand", brand).maybeSingle();
+    const a = sel.data as (Asset & { op: string | null; source: string; meta: { job_id?: number; voice_id?: string } | null; created_at: string; kind: string }) | null;
+    if (!a) return NextResponse.json({ ok: false, error: "Asset inesistente" }, { status: 404 });
+
+    let job: Record<string, unknown> | null = null;
+    const jobId = a.meta?.job_id;
+    if (jobId) {
+      const js = await supabase.from("studio_jobs")
+        .select("id, provider, model, kind, status, error, input, cost_estimate, cost_actual, created_at, finished_at")
+        .eq("id", jobId).eq("brand", brand).maybeSingle();
+      job = (js.data as Record<string, unknown> | null) ?? null;
+    }
+    return NextResponse.json({ ok: true, asset: a, job });
+  }
+
   const { data } = await supabase.from("studio_assets")
     .select("id, url, kind, project_id, prompt, style, op, created_at")
     .eq("brand", brand).in("kind", ["image", "frame", "video"])
@@ -96,7 +120,7 @@ export async function POST(req: Request) {
     id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string; istruzione?: string;
     progetto_id?: number; avatar_id?: number | null;
     prompt?: string; speech?: string; stile?: string; formato?: string; durata?: number;
-    mani?: string; emozione?: string;
+    mani?: string; emozione?: string; voice_id?: string;
     /** false = la scena si rifà SENZA il prodotto: non tutte le scene lo mostrano */
     prodotto?: boolean;
   };
@@ -318,7 +342,32 @@ export async function POST(req: Request) {
       stile: stile.id, parentId: radice, op: "anima",
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
-    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, durata });
+
+    // La voce scelta nel popup: traccia ElevenLabs generata insieme alla clip
+    // e registrata in libreria accanto (stesso parent), pronta per il
+    // montaggio. Se fallisce non blocca la clip — l'errore reale va in
+    // risposta, mai inghiottito.
+    let voceUrl: string | null = null;
+    let voceErrore: string | null = null;
+    const voiceId = String(body.voice_id ?? "").trim();
+    if (voiceId && speech) {
+      const sv = await sintetizzaVoce({ testo: speech, voiceId, lingua: LING });
+      if (sv.ok) {
+        await supabase.from("studio_assets").insert({
+          brand: BRAND, project_id: progettoId, avatar_id: avatarId,
+          kind: "audio", url: sv.url, source: "generated", prompt: speech,
+          parent_id: radice, meta: { voice_id: sv.voiceId, op: "anima-voce" },
+        });
+        voceUrl = sv.url;
+      } else {
+        voceErrore = sv.error;
+      }
+    }
+
+    return NextResponse.json({
+      ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, durata,
+      voce_url: voceUrl, voce_errore: voceErrore,
+    });
   }
 
   return NextResponse.json({ ok: false, error: "azione non valida (riordina | elimina | anima | rifai)" }, { status: 400 });

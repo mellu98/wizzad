@@ -9,7 +9,7 @@
 // durata), cosa succede, mani, emozione, formato, durata. Le leve sono quelle
 // vere della card scena: stessa API, stessi frammenti di prompt.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MANI_OPZIONI, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 import { EMOZIONI } from "@/lib/studio/emozioni";
 import { useT } from "@/components/LinguaProvider";
@@ -17,7 +17,10 @@ import { useT } from "@/components/LinguaProvider";
 export type AnimaParametri = {
   speech: string; regia: string; durata: number;
   mani: string; emozione: string | null; formato: string;
+  voice_id: string | null;
 };
+
+type Voce = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 
 export default function AnimaScena({
   url, busy, onGenera, onChiudi,
@@ -33,6 +36,29 @@ export default function AnimaScena({
   const [mani, setMani] = useState("non_specificato");
   const [emozione, setEmozione] = useState("");
   const [formato, setFormato] = useState("9:16");
+  const [voce, setVoce] = useState("");
+  const [voci, setVoci] = useState<Voce[]>([]);
+
+  // Le voci ElevenLabs, caricate al bisogno. Senza chiave la lista resta
+  // vuota e il selettore lo dice, invece di sparire.
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/studio/voci").then((r) => r.json())
+      .then((j) => { if (vivo && j.ok) setVoci(j.voci as Voce[]); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+
+  // Il provino: appena scegli la voce la senti, come nella card scena.
+  const provinoRef = useRef<HTMLAudioElement | null>(null);
+  function provaVoce(voiceId: string) {
+    const url = voci.find((x) => x.voice_id === voiceId)?.preview_url;
+    if (!url) return;
+    if (provinoRef.current) provinoRef.current.pause();
+    provinoRef.current = new Audio(url);
+    provinoRef.current.play().catch(() => { /* autoplay negato */ });
+  }
+  useEffect(() => () => { provinoRef.current?.pause(); }, []);
 
   const v = verificaSpeech(speech, durata);
   const giusta = durataPerSpeech(speech);
@@ -68,6 +94,17 @@ export default function AnimaScena({
                   <optgroup label={t("La soluzione addosso")}>
                     {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{t(e.label)}</option>)}
                   </optgroup>
+                </select>
+              </label>
+              <label className="sb-scelta">
+                <span className="sb-scelta-l">{t("Voce")}</span>
+                <select className="sb-mani" value={voce}
+                  title={t("Con una voce scelta, la traccia ElevenLabs arriva in libreria accanto alla clip, pronta per il montaggio.")}
+                  onChange={(e) => { setVoce(e.target.value); if (e.target.value) provaVoce(e.target.value); }}>
+                  <option value="">{voci.length ? t("— solo audio della clip") : t("Voci: configura ElevenLabs")}</option>
+                  {voci.map((x) => (
+                    <option key={x.voice_id} value={x.voice_id}>{x.name}{x.category === "cloned" ? " · clone" : ""}</option>
+                  ))}
                 </select>
               </label>
               <label className="sb-scelta">
@@ -110,10 +147,13 @@ export default function AnimaScena({
                 placeholder={t("Cosa succede nella clip: movimento, azione, camera. Vuoto = l'immagine prende vita con moto naturale.")} />
             </label>
 
+            {voce && !speech.trim() && (
+              <p className="lav-passo-blocco">{t("La voce legge lo speech: scrivilo qui sopra, o togli la voce.")}</p>
+            )}
             <div className="an-azioni">
               <button className="skl-ghost" type="button" onClick={onChiudi}>{t("Chiudi")}</button>
               <button className="sb-all" type="button" disabled={busy}
-                onClick={() => onGenera({ speech: speech.trim(), regia: regia.trim(), durata, mani, emozione: emozione || null, formato })}>
+                onClick={() => onGenera({ speech: speech.trim(), regia: regia.trim(), durata, mani, emozione: emozione || null, formato, voice_id: voce || null })}>
                 {busy ? t("In lavorazione…") : `▶ ${t("Genera clip")}`}
               </button>
             </div>

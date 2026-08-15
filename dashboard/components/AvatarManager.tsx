@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { STILI_AD } from "@/lib/studio/styles";
 import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
+import SchedaGenerazione from "@/components/SchedaGenerazione";
 
 // La directory dei personaggi. Un avatar è due cose insieme:
 //
@@ -104,6 +105,8 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   // miniatura (popup) montata su questa immagine, e la generazione parte da lì
   // con speech, regia, mani, emozione, formato e durata scelti.
   const [daAnimare, setDaAnimare] = useState<Clip | null>(null);
+  // La scheda della generazione: input e impostazioni usate, dal job.
+  const [scheda, setScheda] = useState<number | null>(null);
   async function anima(c: Clip, p: AnimaParametri) {
     setBusy(`anima-${c.id}`); setMsg(null);
     const j = await postAsset({
@@ -111,8 +114,13 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
       ...(p.regia ? { prompt: p.regia } : {}), ...(p.speech ? { speech: p.speech } : {}),
       ...(p.mani !== "non_specificato" ? { mani: p.mani } : {}),
       ...(p.emozione ? { emozione: p.emozione } : {}),
+      ...(p.voice_id ? { voice_id: p.voice_id } : {}),
     });
-    setMsg(j.ok ? `Clip avviata (${eur(j.stima)}): compare nella libreria dell'avatar.` : `Non parte: ${j.error}`);
+    setMsg(j.ok
+      ? `Clip avviata (${eur(j.stima)}): compare nella libreria dell'avatar.`
+        + (j.voce_url ? " La voce è già in libreria, accanto alla clip." : "")
+        + (j.voce_errore ? ` Voce non generata: ${j.voce_errore}` : "")
+      : `Non parte: ${j.error}`);
     if (j.ok) { setDaAnimare(null); setInGen((g) => [...g, c.avatar_id]); avviaPolling(); }
     setBusy(null);
   }
@@ -223,6 +231,9 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                   {mie.map((c) => (
                     <figure key={c.id} className="av-dir-item">
                       <button className="rf-del" type="button" title="Elimina" onClick={() => eliminaClip(c)}>🗑</button>
+                      <button className="av-scheda" type="button"
+                        title="Scheda: input e impostazioni di questa generazione"
+                        onClick={() => setScheda(c.id)}>＋</button>
                       {c.kind === "video"
                         ? <video src={c.url} controls playsInline preload="metadata" />
                         : <img src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
@@ -246,6 +257,8 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
           );
         })}
       </div>
+
+      {scheda != null && <SchedaGenerazione assetId={scheda} onChiudi={() => setScheda(null)} />}
 
       {daAnimare && (
         <AnimaScena
