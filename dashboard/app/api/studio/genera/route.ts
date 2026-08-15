@@ -191,7 +191,14 @@ export async function POST(req: Request) {
     const emozione = promptEmozione(sc.mood as string | null);
     const r = await avviaImmagine({
       prompt: promptImmagine({
-        stile: stile.immagine, scena: [prompt, emozione].filter(Boolean).join("\n"),
+        stile: stile.immagine,
+        // La regia è scritta per la CLIP e porta indicazioni di movimento
+        // («slow push-in», «talking to camera»): al modello immagine vanno
+        // dichiarate come il primo istante di quell'azione, non come rumore.
+        scena: [
+          prompt, emozione,
+          "This image is the START FRAME of a video shot: render the very first moment of the described action as one strong still composition. Any camera movement mentioned describes the shot, not this frame.",
+        ].filter(Boolean).join("\n"),
         camera: stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,
         fisicita: stile.fisicita,
       }),
@@ -252,6 +259,9 @@ export async function POST(req: Request) {
       personaggio: chiE,
       riferimenti: etichettaRiferimenti([{ url: "", cosa: "the start frame of this shot" }]),
       movimento: true,
+      // La lingua del parlato: quella del progetto, non un «ITALIAN» fisso —
+      // detta sbagliata, il modello storpia la pronuncia della battuta.
+      lingua: await linguaProgetto(Number(sc.project_id), BRAND),
     });
 
     // ── Voce standard + lip-sync (audio-driven) ─────────────────────────────

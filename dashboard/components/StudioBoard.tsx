@@ -988,7 +988,16 @@ export default function StudioBoard({
                 </div>
               </div>
 
-              {s.error && <div className="sb-err">{t("Errore:")} {s.error} — {t("la prenotazione è stata rilasciata, ritocca la regia e riprova.")}</div>}
+              {/* Il consiglio va con la causa vera: il blocco «public figure»
+                  è il filtro volti di Google sulle FOTO DI RIFERIMENTO, non
+                  sulla regia — «ritocca la regia» manderebbe fuori strada. */}
+              {s.error && (
+                <div className="sb-err">
+                  {t("Errore:")} {s.error} — {/public figure|flagged/i.test(s.error)
+                    ? t("è il filtro volti di Google, scattato sulle foto di riferimento (non sulla regia) — è probabilistico: riprova, lo stesso input di solito passa. Se continua, usa come volto dell'avatar un ritratto generato invece di una foto reale.")
+                    : t("la prenotazione è stata rilasciata, ritocca la regia e riprova.")}
+                </div>
+              )}
 
               <div className="sb-scene-actions">
                 {s.start_image_url && (

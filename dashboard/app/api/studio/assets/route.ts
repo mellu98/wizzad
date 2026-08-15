@@ -287,9 +287,11 @@ export async function POST(req: Request) {
     const fraseProdotto = conProdotto
       ? (idea ? "If a product appears, replace it with the ONYX anti-snoring mouthpiece." : "Replace the product with the ONYX anti-snoring mouthpiece.")
       : "Do NOT include any product in this scene: no mouthpiece, no box, no packaging — nothing in the mouth or in the hands. If the reference shot contains a product, omit it and reconstruct the scene naturally without it.";
+    // Lo stile NON si ripete qui: promptImmagine lo mette già in testa, e
+    // duplicato pesa il doppio confondendo la gerarchia del prompt.
     const prompt = idea
-      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto} ${stile.immagine}\nRemove every burned-in text, caption and subtitle.`
-      : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto} Remove every burned-in text, caption and subtitle. ${stile.immagine}`;
+      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto}\nRemove every burned-in text, caption and subtitle.`
+      : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto} Remove every burned-in text, caption and subtitle.`;
 
     // Il prodotto vero dalla Bibbia: «rifai» sostituisce il prodotto della
     // reference col nostro, e senza la foto reale il nostro è inventato.

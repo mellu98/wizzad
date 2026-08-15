@@ -199,6 +199,16 @@ export const MANI_OPZIONI: { id: Mani; label: string; nota: string }[] = [
   { id: "libere", label: "🖐 mani libere", nota: "Gesticola naturalmente, e nessun oggetto compare in mano." },
 ];
 
+// Il nome della lingua del parlato, in inglese e maiuscolo: è così che i
+// modelli video lo leggono meglio. «in ITALIAN» detto a una battuta in
+// portoghese fa uscire una pronuncia storpiata — la lingua va detta giusta.
+const NOME_LINGUA_PROMPT: Record<string, string> = {
+  it: "ITALIAN", en: "ENGLISH", pt: "EUROPEAN PORTUGUESE", "pt-BR": "BRAZILIAN PORTUGUESE",
+  fr: "FRENCH", es: "SPANISH", de: "GERMAN", nl: "DUTCH",
+};
+export const nomeLinguaPrompt = (id: string | null | undefined) =>
+  NOME_LINGUA_PROMPT[id ?? LINGUA_DEFAULT] ?? NOME_LINGUA_PROMPT[LINGUA_DEFAULT];
+
 // Le frasi vengono dal riferimento, in inglese: è la lingua che i modelli
 // seguono meglio, e cambiarla peggiora l'esecuzione.
 const SELFIE =
@@ -249,6 +259,9 @@ export function promptVideo(opts: {
   riferimenti?: string | null;
   /** i tre livelli di movimento: senza, il soggetto resta immobile a parlare */
   movimento?: boolean;
+  /** id lingua del parlato (lib/lingue.ts). Senza, italiano: dire al modello
+   *  la lingua SBAGLIATA gli fa storpiare la pronuncia della battuta. */
+  lingua?: string | null;
 }): string {
   // Lo stile apre anche qui: è la riga che decide come si muove tutto.
   const parti: string[] = [];
@@ -268,7 +281,7 @@ export function promptVideo(opts: {
   const speech = (opts.speech ?? "").trim();
   if (speech) {
     parti.push(
-      `Their mouth movements must perfectly sync to them saying the exact words, in ITALIAN: "${speech}".\n` +
+      `Their mouth movements must perfectly sync to them saying the exact words, in ${nomeLinguaPrompt(opts.lingua)}: "${speech}".\n` +
       `Dialogue / audio script: "${speech}".\n` +
       `No burned-in subtitles or captions.`
     );

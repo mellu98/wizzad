@@ -89,7 +89,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: true,
     motori: { video: "google/veo3-fast" },
     fisicita: "Shot on a phone by the person themselves — slightly off-centre framing, natural window light with visible falloff, real lived-in clutter in the background, sensor grain in the shadows. No colour grading, no rim light, no styled set.",
-    camera: "Braccio teso, appena sopra l'altezza degli occhi, mezzo busto. È l'angolo del selfie a dire «vero»: da altezza treppiede diventa uno spot.",
+    camera: "Arm's-length selfie camera held slightly above eye level, waist-up framing — a genuine handheld selfie angle, never a tripod-height studio shot.",
     moto: [
       { mossa: "Parla guardando in camera", come: "the person talks straight to the lens, subtle handheld micro-shake, spontaneous expression", resa: "buona" },
       { mossa: "Mostra il prodotto in mano", come: "the person raises the product into frame and holds it toward the lens", resa: "buona" },
@@ -111,7 +111,7 @@ export const STILI_AD: StileAd[] = [
     video: "Realistic hand gestures on the package and product, fixed propped-up camera, calm pacing.",
     serveAvatar: true,
     fisicita: "Real cardboard and real product, photographed on a phone propped against something — window light from one side, real table surface with its own marks, hands with real skin texture.",
-    camera: "Telefono appoggiato, inquadratura fissa dall'alto sul tavolo o frontale sul busto. Le mani entrano nel quadro, la camera no.",
+    camera: "Phone propped up and static: a fixed top-down framing on the table, or a fixed frontal framing on the torso. Hands enter the frame; the camera never moves.",
     moto: [
       { mossa: "Mani che aprono il pacco", come: "hands open the cardboard package, the flaps lifting, camera locked off", resa: "buona" },
       { mossa: "Prodotto sollevato verso l'obiettivo", come: "hands lift the product toward the lens and turn it slowly", resa: "buona" },
@@ -132,7 +132,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: true,
     motori: { video: "google/veo3-fast" },
     fisicita: "A real room with acoustic treatment and practical lights — the microphone is a real dynamic mic with its own weight and shadow, the background falls into darkness. Cinematic but not glossy.",
-    camera: "Fissa, frontale, mezzo busto, microfono in primo piano leggermente fuori fuoco. Una sola inquadratura per scena.",
+    camera: "Fixed frontal camera, waist-up, a podcast microphone in the foreground slightly out of focus. One single framing per scene.",
     moto: [
       { mossa: "Parla al microfono", come: "the subject talks into the microphone, minimal gesturing, camera locked off", resa: "buona" },
       { mossa: "Si sporge in avanti sulla frase forte", come: "the subject leans toward the microphone on the key line", resa: "buona" },
@@ -159,7 +159,7 @@ export const STILI_AD: StileAd[] = [
     video: "Clean sci-fi medical 3D animation: the affected area pulses and glows while the voiceover explains, slow push-in camera. Silent clip: the narration is laid over in the edit.",
     serveAvatar: false,
     fisicita: "The body is translucent and volumetric - light passes through it, the organs glow from within. Not a flat medical diagram, not an overlay on a photo. Large expressive cartoon eyes: emotive, lovable, never scary.",
-    camera: "Una inquadratura per beat, sulla zona che la riga di voce sta raccontando. Ambiente reale con bagliore x-ray, oppure fondale blu pulito.",
+    camera: "One framing per beat, tight on the body area the current line is describing. Real environment with an x-ray glow, or a clean blue backdrop.",
     moto: [
       { mossa: "La zona pulsa mentre la voce spiega", come: "the glowing area pulses in rhythm while everything else holds", resa: "buona" },
       { mossa: "Spinta lenta sulla zona", come: "slow push-in toward the glowing area", resa: "buona" },
@@ -181,7 +181,7 @@ export const STILI_AD: StileAd[] = [
     video: "Cinematic 3D animation, the skeleton acts out the beat with expressive body language, one camera move per beat. Silent clip: the narration is laid over in the edit.",
     serveAvatar: false,
     fisicita: "Ivory-cream bones with realistic detail — never toy-smooth, never chibi, never scary. The cartoon eyes with white sclera and dark pupils are what make it lovable: they ride in every prompt.",
-    camera: "Varia il taglio lungo la scala: campo largo che stabilisce → medio → due-shot con un umano che reagisce → primo piano sul prodotto → trionfo finale. Le comparse che reagiscono amplificano l'arco.",
+    camera: "Vary the shot along the arc: wide establishing shot → medium shot → two-shot with a human reacting → close-up on the product → final triumph. Reacting bystanders amplify the arc.",
     moto: [
       { mossa: "Vive la scena del gradino", come: "the skeleton performs the beat's action, one clear gesture, reacting extras behind", resa: "buona" },
       { mossa: "Comparse che reagiscono", come: "bystanders turn their heads and react to the skeleton", resa: "buona" },
@@ -203,7 +203,7 @@ export const STILI_AD: StileAd[] = [
     video: "Cinematic 3D animation, the dressed skeleton acts out the beat, one camera move per beat. Silent clip: the narration is laid over in the edit.",
     serveAvatar: false,
     fisicita: "Il guardaroba si dichiara per esteso nel blocco (es. «tailored suit / cowboy attire / varsity jacket and cap») e NON cambia fra i beat: è parte del character sheet.",
-    camera: "Come la corsia cinematografica: varia il taglio lungo la scala, comparse che reagiscono.",
+    camera: "Vary the shot along the arc as in a cinematic sequence, with bystanders reacting.",
     moto: [
       { mossa: "Vive la scena vestito a tema", come: "the dressed skeleton performs the beat's action", resa: "buona" },
     ],
@@ -222,7 +222,7 @@ export const STILI_AD: StileAd[] = [
     video: "Playful 3D animation, bouncy simple movement, one gesture per beat. Silent clip: the narration is laid over in the edit.",
     serveAvatar: false,
     fisicita: "Toy-like e lucido È il punto qui — l'unica corsia della famiglia dove «smooth» e «glossy» sono giusti.",
-    camera: "Fondali semplici pastello, luce piatta da studio: la mascotte è il 100% del quadro.",
+    camera: "Simple pastel backdrop, flat even studio light: the mascot fills the frame and is the only focus.",
     moto: [
       { mossa: "Saltella e gesticola", come: "the chibi skeleton bounces and gestures playfully", resa: "buona" },
     ],
@@ -241,7 +241,7 @@ export const STILI_AD: StileAd[] = [
     video: "Fluid 3D animation like an animated short, exaggerated expressions, camera following the action.",
     serveAvatar: true,
     fisicita: "Rendered 3D animation with subsurface-scattered skin, soft shadows and depth of field — a frame from an animated feature, not a game engine screenshot and not a plastic toy render.",
-    camera: "Inquadratura piena sul personaggio, all'altezza dei suoi occhi. Sui beat di spiegazione si passa al fondo a griglia blu con l'oggetto al centro.",
+    camera: "Full framing on the character, camera at the character's eye level. On explanation beats, a blue grid background with the object centered.",
     moto: [
       { mossa: "Espressione che cambia sulla battuta", come: "the character's expression shifts with the line, eyebrows and mouth leading", resa: "buona" },
       { mossa: "Camera che segue l'azione", come: "the camera follows the character's movement, keeping them centered", resa: "buona" },
@@ -263,7 +263,7 @@ export const STILI_AD: StileAd[] = [
     video: "Limited 2D animation: the character moves through key poses, background almost still.",
     serveAvatar: false,
     fisicita: "Flat 2D illustration with visible line work and paper-flat colour fills — no 3D shading, no gradients on the character, no photographic elements.",
-    camera: "Il 2D non ha camera: dichiara la composizione. Personaggio al centro, fondo tenuto quasi fermo.",
+    camera: "Flat 2D composition, stated explicitly: character centered, background held almost still.",
     moto: [
       { mossa: "Pose chiave, fondo fermo", come: "limited animation: the character moves through key poses, the background holds almost still", resa: "buona" },
       { mossa: "Freccia disegnata che compare", come: "a hand-drawn red arrow draws itself in, pointing at the subject", resa: "media" },
@@ -284,7 +284,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { video: "google/veo3-fast" },
     fisicita: "The product stays exactly the real product — same shape, same colour, same proportions. Only a mouth is added, cut into its surface, made of the same material. No eyes, no arms, no face: a mouth and nothing else.",
-    camera: "Camera fissa, ravvicinata sull'oggetto, all'altezza della sua «bocca». Se la camera si muove, il lip-sync si stacca.",
+    camera: "Static camera, close on the object, level with its mouth. The camera never moves.",
     moto: [
       { mossa: "Parla in lip-sync", come: "the mouth moves in accurate lip-sync with the line, the rest of the object still", resa: "buona" },
       { mossa: "Piccolo dondolio del corpo", come: "the object tilts and rocks slightly as it speaks, staying in place", resa: "media" },
@@ -320,7 +320,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real modeling clay, photographed - visible fingerprints and tool marks, real cast shadows, soft studio lighting, the clay scene filling the entire frame.",
-    camera: "Dentro il set in miniatura, angolo dichiarato. Qui macro e profondità di campo corta sono benvenute: leggono come set di stop-motion, non come vista esterna. Mai mostrare i bordi del set o il tavolo.",
+    camera: "The camera sits INSIDE the miniature set, close to the subject, with the angle explicitly stated. Macro lens and shallow depth of field welcome — they read as a stop-motion set. Never show the edges of the set, the table it stands on, or empty dead space around the world.",
     moto: [
       { mossa: "Un gesto per clip", come: "one motion action per clip: the character raises one arm / turns to camera, 12fps judder", resa: "buona" },
       { mossa: "Macro sulle impronte", come: "macro texture close-up, fingerprints and tool marks filling the frame", resa: "buona" },
@@ -346,7 +346,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real matte modeling clay, photographed - subtle tool marks, real cast shadows, soft studio lighting, the clay scene filling the entire frame.",
-    camera: "Dentro il set, composizioni ordinate. Il prodotto può essere l'oggetto più dettagliato del quadro: è la corsia che glielo permette.",
+    camera: "The camera sits INSIDE the clay set, close enough that the subject fills the frame — never show the set edges, the table, or empty dead space around the world. Tidy, ordered compositions; the product may be the most detailed object in frame.",
     moto: [
       { mossa: "Un gesto per clip", come: "one simple motion, 12fps stepped cadence", resa: "buona" },
       { mossa: "Trasformazione morbida", come: "the clay shape reshapes gently into the next form", resa: "buona" },
@@ -367,7 +367,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real modeling clay and real craft materials, photographed - visible thread, fabric weave and wire, real cast shadows, cinematic film lighting, the scene filling the entire frame.",
-    camera: "Luce da film: ombre teal profonde, praticali ambra caldi. Palette cinematografica, non brillante.",
+    camera: "Film lighting: deep teal shadows, warm amber practical lights. Cinematic palette, never bright or glossy.",
     moto: [
       { mossa: "Gesto del puppet", come: "the puppet performs one deliberate gesture, stepped cadence", resa: "buona" },
       { mossa: "Camera che scivola sul set", come: "slow cinematic dolly across the sculpted set", resa: "buona" },
@@ -388,7 +388,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is professionally sculpted matte plasticine, photographed - refined sculpting marks, real cast shadows, soft diffused studio lighting, the clay scene filling the entire frame.",
-    camera: "Macro con profondità di campo corta è il suo sguardo nativo (tilt-shift da tavolo). Palette ricche e armoniose: salvia, crema, terracotta.",
+    camera: "Macro with shallow depth of field is the native look (tabletop tilt-shift). Rich harmonious palette: sage, cream, terracotta.",
     moto: [
       { mossa: "Tilt-shift sul prodotto", come: "tilt-shift tabletop look, shallow depth of field on the product", resa: "buona" },
       { mossa: "Push-in da medio a macro", come: "slow push-in from mid shot to a macro on the product", resa: "buona" },
@@ -409,7 +409,7 @@ export const STILI_AD: StileAd[] = [
     video: "Stop-motion cadence, 12 fps judder, no motion blur. Soft squashy movement: the wool compresses where it touches and springs back.",
     serveAvatar: false,
     fisicita: "Everything in frame is real felted wool and fabric, photographed — visible individual fibres, fuzzy backlit edges, stitch and seam lines, real cast shadows, the felted scene filling the entire frame.",
-    camera: "Camera dentro la scena, all'altezza del personaggio di lana. La luce va di taglio o da dietro: sono i peli illuminati sul bordo a dire «lana» invece di «peluche 3D».",
+    camera: "Camera inside the scene, level with the wool character. Side light or backlight: rim-lit fibers on the edges must read as real wool, not 3D plush.",
     moto: [
       { mossa: "Personaggio che si muove morbido", come: "the felted character moves in stepped stop-motion, the wool compressing where it touches the surface", resa: "buona" },
       { mossa: "Coperta o tessuto che si stende", come: "the knitted fabric unfolds and settles, fibres catching the light", resa: "buona" },
@@ -431,7 +431,7 @@ export const STILI_AD: StileAd[] = [
     video: "Slight time-lapse cadence on the moving elements, the camera itself moving slowly and steadily. The shallow focus band stays fixed while things move through it.",
     serveAvatar: false,
     fisicita: "A real physical scale model, photographed — visible model-making materials, painted surfaces, tiny hand-placed details, the shallow tilt-shift focus band selling the miniature scale.",
-    camera: "Alto e in diagonale, come si guarda un plastico. È l'angolo, non l'effetto, a far leggere la miniatura: da altezza uomo il trucco svanisce.",
+    camera: "High diagonal angle, looking down as onto a scale model. Keep the elevated angle — at human eye level the miniature effect disappears.",
     moto: [
       { mossa: "Elementi che scorrono in time-lapse", come: "the miniature vehicles and figures move in slight time-lapse, the focus band holding still", resa: "buona" },
       { mossa: "Camera che scivola sul plastico", come: "slow steady camera glide across the model", resa: "buona" },
@@ -451,7 +451,7 @@ export const STILI_AD: StileAd[] = [
     video: "The words snap in on the beat of the voiceover — no easing, hard cuts between statements. Background almost still.",
     serveAvatar: false,
     fisicita: "Flat graphic design, not a photograph of a screen — solid colour fields, crisp type edges, no texture, no lighting.",
-    camera: "Nessuna camera: è grafica. Una sola idea per fotogramma.",
+    camera: "No camera: this is graphic design. One single idea per frame.",
     moto: [
       { mossa: "Parole che entrano a scatto sul beat", come: "the words snap in on the beat, no easing", resa: "buona" },
     ],
@@ -469,7 +469,7 @@ export const STILI_AD: StileAd[] = [
     video: "Extremely slow macro move across the surface, one continuous shot, no cuts. No speech: the sound is the material itself.",
     serveAvatar: false,
     fisicita: "Photoreal macro photography — real surface texture, real specular highlights, razor-thin focus. Not a 3D product render.",
-    camera: "Macro, distanza di pochi centimetri, un movimento solo per clip. Ogni taglio rompe l'effetto.",
+    camera: "Macro lens a few centimeters from the subject, one single slow camera move per clip, no cuts.",
     moto: [
       { mossa: "Scorrimento lentissimo sulla superficie", come: "extremely slow macro glide across the surface, one continuous shot", resa: "buona" },
       { mossa: "Mani che toccano il prodotto", come: "hands enter frame and slowly handle the product", resa: "media" },
@@ -489,7 +489,7 @@ export const STILI_AD: StileAd[] = [
     video: "Advertising b-roll: slow camera moves on the subject, hard cuts, no on-screen speech (voiceover only).",
     serveAvatar: false,
     fisicita: "Photographed objects under hard studio light — real specular highlights, real shadows with defined edges, tangible surfaces. Not a 3D product render, not a composite.",
-    camera: "Un movimento solo per clip, lento. Nessun volto che parla: il parlato sta tutto nella voce fuori campo.",
+    camera: "One slow camera move per clip. No talking faces on screen: all speech lives in the voiceover.",
     moto: [
       { mossa: "Spinta lenta sull'oggetto", come: "slow push-in on the object, everything else still", resa: "buona" },
       { mossa: "Carrello laterale", come: "slow lateral dolly across the subject", resa: "buona" },
@@ -510,7 +510,7 @@ export const STILI_AD: StileAd[] = [
     video: "The character sings on beat, camera moving with the rhythm, music-video energy.",
     serveAvatar: true,
     fisicita: "A real home transfigured by coloured practical lights — real light spill on the walls, real shadows, phone-camera grain. A music video shot at home, not a stage set.",
-    camera: "Frontale, mezzo busto, la camera si muove col ritmo. Il taglio va sul beat, non a metà frase.",
+    camera: "Frontal, waist-up, the camera moves with the rhythm; cuts land on the beat, never mid-sentence.",
     moto: [
       { mossa: "Canta a tempo", come: "the character sings on beat with accurate lip-sync, camera drifting with the rhythm", resa: "media" },
     ],
@@ -563,7 +563,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, cut edges showing paper thickness, real cast shadows, soft studio lighting, the paper scene filling the entire frame.",
-    camera: "Dichiara l'angolo dall'interno della scena: all'altezza del pupazzo, dal basso, dall'alto.",
+    camera: "State the camera angle from INSIDE the scene: at puppet eye level, from below, or from above.",
     moto: [
       { mossa: "Braccio snodato che si alza", come: "jointed paper puppet raises one arm, pivoting at the shoulder", resa: "media" },
       { mossa: "Elemento che scorre", come: "the paper element slides across the frame", resa: "buona" },
@@ -585,7 +585,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical paper, photographed — visible paper grain and fibers, torn edges showing paper thickness, real cast shadows, soft practical lighting, the paper scene filling the entire frame.",
-    camera: "Camera dentro la scena, angolo dichiarato in ogni prompt.",
+    camera: "Camera inside the scene, with the angle explicitly stated in every prompt.",
     moto: [
       { mossa: "Pezzi che entrano ed escono", come: "the paper pieces slide in and settle into place with their shadows", resa: "buona" },
     ],
@@ -605,7 +605,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical paper, photographed — visible paper grain, scissor-cut edges showing thickness, real cast shadows, the collage scene filling the entire frame.",
-    camera: "Camera dentro il mondo. Lo sfondo è scenario (cielo, strada, stanza), mai una tavola con sopra i pezzi incollati.",
+    camera: "Camera inside the world. The background is scenery (sky, street, room), never a flat board with pieces glued on top.",
     moto: [
       { mossa: "Ritaglio che scorre sul fondo", come: "the cutout slides across the collaged background", resa: "buona" },
     ],
@@ -626,7 +626,7 @@ export const STILI_AD: StileAd[] = [
     serveAvatar: false,
     motori: { image: "nano-banana-2" },
     fisicita: "Everything in frame is real physical folded paper, photographed — crisp crease lines, folded edges showing paper thickness, real cast shadows, soft diffused lighting, the scene filling the entire frame.",
-    camera: "Camera dentro la scena, angolo dichiarato.",
+    camera: "Camera inside the scene, with the angle stated.",
     moto: [
       { mossa: "Forma che si apre piegandosi", come: "the folded form unfolds and rises like a pop-up spread", resa: "buona" },
     ],

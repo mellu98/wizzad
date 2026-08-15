@@ -185,6 +185,7 @@ export async function POST(req: Request) {
 
   if (!base) return NextResponse.json({ ok: false, error: "Prima genera la base: è l'immagine da cui partono tutte le clip" }, { status: 400 });
 
+  const linguaClip = await linguaProgetto(prog.id);
   const promptClip = (speech: string) => promptVideo({
     regia: REGIA_PRESENTATORE,
     speech,
@@ -194,6 +195,7 @@ export async function POST(req: Request) {
     riferimenti: etichettaRiferimenti([{ url: base.url, cosa: "the start frame of this clip: the presenter on their backdrop" }]),
     // Niente tre-livelli: qui la camera è ferma e lo sfondo NON deve reagire.
     movimento: false,
+    lingua: linguaClip,
   });
 
   // ── 2. La preview: 5 secondi, si giudica prima di pagare tutta la corsa ──
