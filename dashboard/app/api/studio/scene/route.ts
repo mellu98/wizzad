@@ -12,7 +12,7 @@ export async function POST(req: Request) {
   let body: {
     azione?: "salva" | "aggiungi" | "duplica" | "elimina" | "salva_transcript" | "dividi" | "sposta";
     scena_id?: number; progetto_id?: number;
-    speech?: string; prompt?: string; beat?: string; durata?: number; shot?: string; section?: string;
+    speech?: string; prompt?: string; direttive?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; video_url?: string; audio_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
     avatar_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string; voice_id?: string | null;
@@ -83,6 +83,8 @@ export async function POST(req: Request) {
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.speech !== undefined) patch.speech = body.speech || null;
     if (body.prompt !== undefined) patch.prompt = body.prompt || null;
+    // Le direttive extra della clip: come svilupparla, oltre la regia.
+    if (body.direttive !== undefined) patch.direttive = String(body.direttive ?? "").trim() || null;
     if (body.beat !== undefined) patch.beat = body.beat || null;
     if (body.section !== undefined) patch.section = body.section || null;
     if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;

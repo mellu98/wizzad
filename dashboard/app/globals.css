@@ -8759,6 +8759,16 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .sb-frames:has(.tall) .sb-frame-lib, .sb-frames:has(.tall) .sb-frame-pul { max-width: 148px; }
 .sb-frames:has(.square) .sb-frame-lib, .sb-frames:has(.square) .sb-frame-pul { max-width: 172px; }
 
+/* Le direttive extra della clip: una riga sotto la regia. */
+.sb-dirett-eti { margin-top: 8px; }
+.sb-direttive {
+  width: 100%; padding: 8px 11px; border: 1px solid var(--border-strong);
+  border-radius: 9px; background: var(--bg); color: var(--ink);
+  font-size: 12.5px; font-family: inherit;
+}
+.sb-direttive::placeholder { color: var(--ink-muted); }
+.sb-direttive:focus { outline: none; border-color: var(--accent); }
+
 /* Il testo non si taglia: il campo cresce con quello che contiene.
    (`field-sizing` dove c'è; altrove resta il resize manuale di prima.) */
 .sb-fields textarea { field-sizing: content; min-height: 96px; max-height: 340px; }

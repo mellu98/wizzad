@@ -28,7 +28,7 @@ import { useT } from "@/components/LinguaProvider";
 // di una singola richiesta HTTP.
 
 type Scena = {
-  id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null;
+  id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null; direttive?: string | null;
   duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; voice_id?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
@@ -93,6 +93,7 @@ export default function StudioBoard({
       const patch: Partial<Scena> = {};
       if (inScrittura.current[`${n.id}:speech`]) patch.speech = vecchia.speech;
       if (inScrittura.current[`${n.id}:prompt`]) patch.prompt = vecchia.prompt;
+      if (inScrittura.current[`${n.id}:direttive`]) patch.direttive = vecchia.direttive;
       return Object.keys(patch).length ? { ...n, ...patch } : n;
     }), []);
 
@@ -164,10 +165,10 @@ export default function StudioBoard({
     setScene((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   }
 
-  async function salva(id: number, campo: "speech" | "prompt" | "durata", valore: string | number) {
+  async function salva(id: number, campo: "speech" | "prompt" | "durata" | "direttive", valore: string | number) {
     if (campo === "speech") setSpeechToccato((c) => ({ ...c, [id]: true }));
     // Il campo torna al server: da qui il polling può di nuovo sovrascriverlo.
-    if (campo === "speech" || campo === "prompt") delete inScrittura.current[`${id}:${campo}`];
+    if (campo === "speech" || campo === "prompt" || campo === "direttive") delete inScrittura.current[`${id}:${campo}`];
     await post("/api/studio/scene", { azione: "salva", scena_id: id, [campo]: valore });
   }
 
@@ -309,6 +310,43 @@ export default function StudioBoard({
       : `Non parte: ${j.error}`);
     setPicker(null);
     if (j.ok) avviaPolling();
+  }
+
+  // Riadattare il frame: si tiene QUESTO frame come base e lo si rifà
+  // adattato alla scena — stessa inquadratura, ma il visual segue la regia
+  // (e la regia, se manca, si scrive prima dal copy in automatico). Il
+  // risultato arriva nel tab Immagini come versione: si giudica, poi si
+  // mette in scena — mai una sovrascrittura.
+  async function riadattaFrame(s: Scena) {
+    if (!s.start_image_url || busy[`riad-${s.id}`]) return;
+    setBusy((b) => ({ ...b, [`riad-${s.id}`]: true })); setMsg(null);
+    try {
+      let regia = (s.prompt ?? "").trim();
+      if (!regia && (s.speech ?? "").trim()) {
+        setMsg(`Scena ${s.idx}: scrivo prima la regia dal copy…`);
+        const g = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", scena_id: s.id, forza: true });
+        if (!g.ok) { setMsg(`Regia non scritta: ${g.error}`); return; }
+        const fresco = await post("/api/studio/refresh", { progetto_id: progettoId });
+        if (fresco.ok) {
+          const mia = (fresco.scene as Scena[]).find((x) => x.id === s.id);
+          regia = (mia?.prompt ?? "").trim();
+          setScene((cur) => conservaEdit(fresco.scene as Scena[], cur));
+        }
+      }
+      // Se il frame è già in libreria si passa l'id: la versione resta
+      // agganciata alla sua famiglia. Altrimenti l'URL basta lo stesso.
+      const sorgente = assets.find((a) => a.url === s.start_image_url);
+      const j = await post("/api/studio/assets", {
+        azione: "rifai", progetto_id: progettoId,
+        ...(sorgente ? { id: sorgente.id } : { url: s.start_image_url }),
+        ...(stileId ? { stile: stileId } : {}),
+        ...(regia ? { prompt: regia } : {}),
+      });
+      setMsg(j.ok
+        ? `Scena ${s.idx}: riadattamento avviato (${eur(Number(j.stima))}). Arriva nel tab Immagini — poi «Cambia dalla libreria» per metterlo in scena.`
+        : `Non parte: ${j.error}`);
+      if (j.ok) avviaPolling();
+    } finally { setBusy((b) => ({ ...b, [`riad-${s.id}`]: false })); }
   }
 
   // Svuotare la scena: via frame e clip, si torna a «Genera start frame».
@@ -727,6 +765,13 @@ export default function StudioBoard({
                     title={t("Scegli il frame dalla libreria, o parti da un'immagine come riferimento")}>
                     🖼 {s.start_image_url ? t("Cambia dalla libreria") : t("Dalla libreria")}
                   </button>
+                  {s.start_image_url && (
+                    <button className="sb-frame-lib" type="button" disabled={busy[`riad-${s.id}`]}
+                      title={t("Rifai questo frame adattandolo alla scena: stessa base, il visual segue regia e copy. Il risultato arriva nel tab Immagini come versione.")}
+                      onClick={() => void riadattaFrame(s)}>
+                      {busy[`riad-${s.id}`] ? "…" : <>🔁 {t("Riadatta al copy")} · {eur(stimaImmagine)}</>}
+                    </button>
+                  )}
                   {(s.start_image_url || s.video_url) && (
                     <button className="sb-frame-lib" type="button" onClick={() => void svuotaVisual(s)}
                       title={t("Torna alla scena vuota: frame e clip restano in libreria")}>
@@ -827,6 +872,14 @@ export default function StudioBoard({
                           {busy[`regia-${s.id}`] ? t("adatto…") : `↻ ${t("adatta al nuovo speech")}`}
                         </button>
                       )}
+                      {/* Regia vuota + copy scritto: il bottone che la compila
+                          dal copy sta QUI, dove serve — non solo in cima. */}
+                      {!(s.prompt ?? "").trim() && (s.speech ?? "").trim() && !speechToccato[s.id] && (
+                        <button className="sb-adatta" type="button" disabled={busy[`regia-${s.id}`]}
+                          title={t("L'AI scrive la regia leggendo il copy di questa scena")} onClick={() => rigeneraRegia(s.id)}>
+                          {busy[`regia-${s.id}`] ? t("scrivo…") : `✦ ${t("Scrivila dal copy")}`}
+                        </button>
+                      )}
                     </span>
                     {/* Mentre l'AI riscrive, il posto dove arriverà è visibile:
                         skeleton al posto del testo, non una pagina muta. */}
@@ -844,9 +897,19 @@ export default function StudioBoard({
                       onBlur={(e) => salva(s.id, "prompt", e.target.value)}
                     />
                     )}
+                    {/* Le direttive extra della clip: come svilupparla, oltre
+                        la regia. Campo suo — rigenerare la regia non le tocca. */}
+                    <span className="sb-lab-riga sb-dirett-eti">{t("Direttive clip")} <em className="sb-lab-tec">{t("facoltative")}</em></span>
+                    <input
+                      className="sb-direttive"
+                      value={s.direttive ?? ""}
+                      placeholder={t("es. camera handheld, ritmo lento, chiudi col prodotto in primo piano")}
+                      onChange={(e) => { inScrittura.current[`${s.id}:direttive`] = true; patchScena(s.id, { direttive: e.target.value }); }}
+                      onBlur={(e) => salva(s.id, "direttive", e.target.value)}
+                    />
                     <span className="sb-refs">
-                      <span className="sb-refs-eti" title="Un logo, un pack, una grafica: l'elemento che il modello non può inventare va allegato, non descritto. Entra nella generazione dell'immagine di questa scena, esattamente com'è.">
-                        Riferimenti scena
+                      <span className="sb-refs-eti" title={t("Un logo, un pack, una grafica: l'elemento che il modello non può inventare va allegato, non descritto. Entra nella generazione dell'immagine di questa scena, esattamente com'è.")}>
+                        {t("Riferimenti scena")}
                       </span>
                       {(s.ref_urls ?? []).map((u) => (
                         <span className="sb-ref" key={u}>

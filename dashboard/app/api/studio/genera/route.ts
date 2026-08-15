@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, mood, audio_mode, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
@@ -188,8 +188,13 @@ export async function POST(req: Request) {
     const regiaMuta = muta
       ? "Silent clip: nobody speaks, the mouth stays closed and still — the voice-over is laid over in the edit."
       : null;
+    // Le direttive extra della scena: come sviluppare la clip, oltre la regia.
+    // Entrano DOPO la regia — sono un'aggiunta, non una sostituzione.
+    const direttiveV = String(sc.direttive ?? "").trim()
+      ? `Additional development directives for this clip: ${String(sc.direttive).trim()}`
+      : null;
     const testo = promptVideo({
-      regia: [prompt, emozioneV, regiaMuta].filter(Boolean).join("\n"),
+      regia: [prompt, emozioneV, direttiveV, regiaMuta].filter(Boolean).join("\n"),
       speech: muta ? null : speech,
       mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
       stileVideo: stile.video,
