@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { avviaImmagine, avviaVideo, avviaVideoParlante } from "@/lib/studio/jobs";
-import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
+import { sintetizzaVoce, vocePiena } from "@/lib/studio/elevenlabs";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
@@ -64,6 +64,10 @@ export async function POST(req: Request) {
     /** lo sfondo della base: bianco (default), green, un'immagine ambiente
      *  caricata, oppure un prompt che diventa la regia dello sfondo */
     sfondo?: { tipo?: string; url?: string; prompt?: string };
+    /** la voce ElevenLabs scelta a mano per QUESTA corsa: scavalca la catena
+     *  avatar → progetto. La qualità in italiano la fa la voce, non il codice:
+     *  qui si sceglie con le orecchie, dal provino. */
+    voice_id?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
@@ -77,6 +81,37 @@ export async function POST(req: Request) {
   const prog = pr.data as { id: number; aspect_ratio: string; style: string | null; avatar_id: number | null; voice_id: string | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
 
+  // ── 0. L'ambiente generato: la tavola di sfondo, SENZA persone ───────────
+  // Il flow per crearsi lo sfondo su misura: si descrive il posto, esce la
+  // tavola vuota (composta per lasciare spazio al presentatore al centro),
+  // se ne fanno quante servono e se ne sceglie una come sfondo della base.
+  // Non serve l'avatar: qui il personaggio NON deve esserci.
+  if (azione === "ambiente") {
+    const idea = String(body.sfondo?.prompt ?? "").trim();
+    if (!idea) return NextResponse.json({ ok: false, error: "Descrivi l'ambiente: com'è il posto, la luce, cosa c'è intorno" }, { status: 400 });
+    const stileA = await stileEffettivo(body.stile ?? prog.style, BRAND);
+    const r = await avviaImmagine({
+      prompt: promptImmagine({
+        stile: stileA.immagine,
+        scena:
+          `Empty environment plate — NO people, no characters, no hands, no faces anywhere: ${idea.slice(0, 500)}. ` +
+          "The composition leaves clean, uncluttered space in the center of the frame where a presenter will be placed later. " +
+          "Photographic depth, coherent light. No text anywhere.",
+        camera: null,
+        riferimenti: null,
+        personaggio: null,
+        fisicita: stileA.fisicita,
+      }),
+      aspectRatio: prog.aspect_ratio,
+      riferimenti: [],
+      projectId: pid,
+      stile: stileA.id,
+      op: "presentatore_ambiente",
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+  }
+
   const avatarId = Number(body.avatar_id ?? prog.avatar_id ?? 0) || null;
   if (!avatarId) return NextResponse.json({ ok: false, error: "Scegli un avatar: il presentatore è un personaggio, non una descrizione" }, { status: 400 });
   const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
@@ -87,6 +122,11 @@ export async function POST(req: Request) {
 
   const stile = await stileEffettivo(body.stile ?? prog.style, BRAND);
   const personaggio = descriviPersonaggio(avatar.name, avatar.description ?? null);
+
+  // La voce del presentatore: quella scelta a mano per questa corsa, poi la
+  // catena di coerenza (avatar → progetto). In italiano la differenza la fa
+  // la voce nativa: per questo si può scavalcare la catena dopo il provino.
+  const voceScelta = String(body.voice_id ?? "").trim() || avatar.voice_id || prog.voice_id;
 
   // La base più recente per questo progetto: l'immagine da cui partono tutte
   // le clip. Il rifiuto senza base non è pignoleria: è la regola image-to-video
@@ -157,6 +197,12 @@ export async function POST(req: Request) {
   });
 
   // ── 2. La preview: 5 secondi, si giudica prima di pagare tutta la corsa ──
+  //
+  // Con la STESSA voce e lo stesso motore della presa unica: prima si
+  // sintetizza l'inizio del copione (ElevenLabs), poi InfiniteTalk anima la
+  // base su quell'audio. Farla con la voce nativa del modello video — com'era
+  // — significava giudicare una voce che la presa unica non avrebbe mai usato,
+  // e in italiano quella voce è pessima.
   if (azione === "preview") {
     const scRes = await supabase.from("studio_scenes").select("speech").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
     const copione = (((scRes.data as { speech: string | null }[]) ?? [])
@@ -164,16 +210,23 @@ export async function POST(req: Request) {
     if (!copione) return NextResponse.json({ ok: false, error: "Nessun copy nelle scene: scrivilo (o adattalo) prima della preview" }, { status: 400 });
     const speech = copione.split(/\s+/).slice(0, parolePerDurata(5).max).join(" ");
 
-    const r = await avviaVideo({
-      prompt: promptClip(speech),
-      immagineIniziale: base.url,
-      aspectRatio: prog.aspect_ratio,
-      durata: 5,
+    const voce = await sintetizzaVoce({ testo: speech, voiceId: voceScelta, lingua: await linguaProgetto(prog.id) });
+    if (!voce.ok) return NextResponse.json({ ok: false, error: `Voce non generata: ${voce.error}` }, { status: 400 });
+    const durata = Math.max(3, Math.round(speech.split(/\s+/).length / 2.6));
+
+    const r = await avviaVideoParlante({
+      imageUrl: base.url,
+      audioUrl: voce.url,
+      prompt:
+        `${personaggio} The presenter stands waist-up, centered, facing the camera. ` +
+        "The lips sync naturally to the audio, the hands gesture in rhythm with the speech. " +
+        `The body stays centered, the camera is locked and static, the framing never changes. ${SFONDO_CLIP} No text on screen.`,
+      durataSecondi: durata,
       projectId: pid, avatarId, stile: stile.id,
       parentId: base.id, op: "presentatore_prova",
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
-    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });
+    return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, voce: voce.voiceId });
   }
 
   // ── La presa lunga: TUTTO il copione in un video solo, audio-driven ──────
@@ -201,9 +254,11 @@ export async function POST(req: Request) {
     }
     if (!copione) return NextResponse.json({ ok: false, error: "Nessun copy nelle scene: il video lungo dice il copione, e il copione non c'è" }, { status: 400 });
 
-    // La voce segue la catena di coerenza: quella dell'AVATAR che presenta,
-    // altrimenti quella del progetto. Lingua del progetto, sempre.
-    const voce = await sintetizzaVoce({ testo: copione, voiceId: avatar.voice_id ?? prog.voice_id, lingua: await linguaProgetto(prog.id) });
+    // La voce segue la catena di coerenza (scelta a mano → avatar → progetto),
+    // in un file SOLO e con le impostazioni configurate: vocePiena restituisce
+    // anche i tempi parola per parola, quindi la durata è quella vera
+    // dell'audio, non una stima.
+    const voce = await vocePiena({ copione, voiceId: voceScelta, progettoId: prog.id, lingua: await linguaProgetto(prog.id) });
     if (!voce.ok) return NextResponse.json({ ok: false, error: `Voce non generata: ${voce.error}` }, { status: 400 });
 
     // La durata vera viene dai tempi parola della sintesi; senza, si stima

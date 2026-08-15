@@ -118,18 +118,26 @@ export async function sintetizzaVoce(opts: {
   if (!testo) return { ok: false, error: "Testo vuoto: la scena non ha speech" };
 
   try {
-    const res = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}`, {
-      method: "POST",
-      headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
-      body: JSON.stringify({
-        text: testo,
-        model_id: cfg.modelTts,
-        ...codiceLingua(cfg.modelTts, opts.lingua),
-        // Assestamenti prudenti: voce stabile scena dopo scena, che è il
-        // punto — niente sbalzi di tono fra una clip e l'altra.
-        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
-      }),
-    });
+    const res = await fetch(
+      `${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${encodeURIComponent(cfg.formato)}`,
+      {
+        method: "POST",
+        headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
+        body: JSON.stringify({
+          text: testo,
+          model_id: cfg.modelTts,
+          ...codiceLingua(cfg.modelTts, opts.lingua),
+          // Le STESSE impostazioni della presa piena: la voce di una scena e
+          // quella dell'ad intera devono essere la stessa voce, non due rese
+          // diverse dello stesso timbro. Ignorare qui la configurazione era
+          // il motivo della lettura piatta «da telegiornale».
+          voice_settings: {
+            stability: cfg.stabilita, similarity_boost: cfg.somiglianza,
+            style: cfg.stile, use_speaker_boost: true, speed: cfg.velocita,
+          },
+        }),
+      }
+    );
     if (!res.ok) {
       const txt = await res.text();
       return { ok: false, error: `ElevenLabs HTTP ${res.status}: ${txt.slice(0, 160)}` };

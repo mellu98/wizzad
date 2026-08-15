@@ -97,7 +97,15 @@ export async function GET(req: Request) {
         .eq("id", jobId).eq("brand", brand).maybeSingle();
       job = (js.data as Record<string, unknown> | null) ?? null;
     }
-    return NextResponse.json({ ok: true, asset: a, job });
+    // Da dove si è partiti: il genitore in libreria (rifai/pulisci/anima
+    // lavorano su un asset) — l'immagine di partenza del job sta già in
+    // input (immagine_iniziale / image_url / video_url).
+    let parentUrl: string | null = null;
+    if (a.parent_id) {
+      const ps = await supabase.from("studio_assets").select("url").eq("id", a.parent_id).eq("brand", brand).maybeSingle();
+      parentUrl = (ps.data as { url: string } | null)?.url ?? null;
+    }
+    return NextResponse.json({ ok: true, asset: a, job, parent_url: parentUrl });
   }
 
   const { data } = await supabase.from("studio_assets")

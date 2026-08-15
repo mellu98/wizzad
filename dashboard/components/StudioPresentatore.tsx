@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AssetLite } from "@/components/AssetDialog";
 import { STILI_AD } from "@/lib/studio/styles";
 import { EMOZIONI } from "@/lib/studio/emozioni";
+
+type VoceEleven = { voice_id: string; name: string; labels?: Record<string, string>; preview_url?: string | null };
 
 // Il presentatore: la figura autorità che ripete il copy per tutta l'ad, su
 // fondo bianco, da sovrapporre in montaggio — il «personaggino» delle ads di
@@ -49,6 +51,30 @@ export default function StudioPresentatore({
   const [sfondoUrl, setSfondoUrl] = useState("");
   const [sfondoPrompt, setSfondoPrompt] = useState("");
   const [caricandoSfondo, setCaricandoSfondo] = useState(false);
+  // L'ambiente generato su misura: si descrive il posto, escono tavole VUOTE
+  // (spazio libero al centro per il presentatore) e se ne sceglie una.
+  const [ambApri, setAmbApri] = useState(false);
+  const [ambPrompt, setAmbPrompt] = useState("");
+  // La voce della preview e della presa unica. Vuoto = catena di coerenza
+  // (avatar → progetto). In italiano la qualità la fa la VOCE: qui si sceglie
+  // con le orecchie, dal provino, prima di pagare la clip.
+  const [voci, setVoci] = useState<VoceEleven[]>([]);
+  const [voceSel, setVoceSel] = useState("");
+  const provinoRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch("/api/studio/voci").then((r) => r.json())
+      .then((j) => { if (vivo && j.ok) setVoci((j.voci ?? []) as VoceEleven[]); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, []);
+  const provino = () => {
+    const v = voci.find((x) => x.voice_id === voceSel);
+    if (!v?.preview_url) return;
+    provinoRef.current?.pause();
+    provinoRef.current = new Audio(v.preview_url);
+    void provinoRef.current.play().catch(() => {});
+  };
   async function caricaSfondo(file: File) {
     setCaricandoSfondo(true); setMsg(null);
     try {
@@ -78,6 +104,7 @@ export default function StudioPresentatore({
     });
 
   const base = assets.find((a) => a.op === "presentatore_base" && a.kind !== "video") ?? null;
+  const ambienti = assets.filter((a) => a.op === "presentatore_ambiente" && a.kind !== "video");
   const prova = assets.find((a) => a.op === "presentatore_prova" && a.kind === "video") ?? null;
   const lunghi = assets.filter((a) => a.op === "presentatore_lungo" && a.kind === "video");
   const clips = assets.filter((a) => a.op === "presentatore" && a.kind === "video");
@@ -103,6 +130,10 @@ export default function StudioPresentatore({
               ...(sfondoTipo === "prompt" ? { prompt: sfondoPrompt.trim() } : {}),
             },
           } : {}),
+          // L'ambiente su misura: solo la descrizione, il personaggio NON c'è.
+          ...(azione === "ambiente" ? { sfondo: { prompt: ambPrompt.trim() } } : {}),
+          // La voce scelta a mano scavalca la catena avatar → progetto.
+          ...(voceSel && (azione === "preview" || azione === "lungo") ? { voice_id: voceSel } : {}),
           // La partitura entra solo nella presa lunga: blocchi in ordine di
           // scena, ognuno col suo testo, tono ed energia.
           ...(azione === "lungo" ? {
@@ -120,7 +151,8 @@ export default function StudioPresentatore({
   }
 
   const generaBase = () => chiama("base", (j) => `Base in generazione (${eur(Number(j.stima))}): compare qui sotto appena pronta.`);
-  const generaPreview = () => chiama("preview", (j) => `Preview di 5s avviata (${eur(Number(j.stima))}): giudica volto, stile e resa prima di lanciare la presa unica.`);
+  const generaAmbiente = () => chiama("ambiente", (j) => `Ambiente in generazione (${eur(Number(j.stima))}): compare qui sotto, poi lo scegli come sfondo. Puoi farne più d'uno.`);
+  const generaPreview = () => chiama("preview", (j) => `Preview avviata (${eur(Number(j.stima))}) con la voce vera${j.voce ? ` (${j.voce})` : ""}: giudica volto, stile E voce prima di lanciare la presa unica.`);
   const generaLungo = () => {
     if (!confirm(`Genero la PRESA UNICA: la voce dice tutto il copione (~${secondiStimati}s) e il presentatore lo recita in un video solo, su bianco. Solo bocca e braccia si muovono. Può impiegare parecchi minuti. Procedo?`)) return;
     void chiama("lungo", (j) => `Presa unica avviata: ~${j.durata}s di video (${eur(Number(j.stima))} prenotati, il reale dai crediti). È il job più lento dello Studio: lascialo lavorare, compare qui da solo.`);
@@ -157,8 +189,8 @@ export default function StudioPresentatore({
           {busy === "base" ? "…" : `1 · Base · ${eur(stimaImmagine)}`}
         </button>
         <button className="tk-btn" type="button" disabled={!!busy || !base} onClick={generaPreview}
-          title={base ? "Una clip di 5 secondi con l'inizio del copione: si giudica prima di pagare tutta la corsa" : "Prima serve la base"}>
-          {busy === "preview" ? "…" : `2 · Preview 5s · ~${eur(stimaVideo)}`}
+          title={base ? "Una clip di ~5 secondi con l'inizio del copione, la VOCE VERA (ElevenLabs) e lo stesso motore della presa unica: quello che senti qui è quello che avrai" : "Prima serve la base"}>
+          {busy === "preview" ? "…" : `2 · Preview 5s · ~${eur(0.30)}`}
         </button>
         <button className="sb-all" type="button" disabled={!!busy || !base || conCopy.length === 0} onClick={generaLungo}
           title={conCopy.length === 0 ? "Nessuna scena con copy" : "La voce dice tutto il copione e InfiniteTalk anima la base per l'intera durata: un video solo, solo bocca e braccia in movimento"}>
@@ -169,6 +201,37 @@ export default function StudioPresentatore({
           {busy === "tutte" ? "Avvio…" : `oppure ${conCopy.length} clip · ~${eur(conCopy.length * stimaVideo)}`}
         </button>
       </div>
+
+      {/* ── La voce ──────────────────────────────────────────────────────────
+          Preview e presa unica parlano con ElevenLabs: la qualità — in
+          italiano più che altrove — la fa la VOCE scelta, non il motore.
+          Si ascolta il provino PRIMA di pagare la clip. Vuoto = la voce
+          dell'avatar, o del progetto. */}
+      {voci.length > 0 && (
+        <div className="an-scelte pres-voce">
+          <label className="sb-scelta">
+            <span className="sb-scelta-l">Voce (preview e presa unica)</span>
+            <select className="sb-voice" value={voceSel} onChange={(e) => setVoceSel(e.target.value)}>
+              <option value="">— quella dell&apos;avatar / progetto —</option>
+              {voci.map((v) => (
+                <option key={v.voice_id} value={v.voice_id}>
+                  {v.name}{v.labels?.language ? ` · ${v.labels.language}` : ""}{v.labels?.accent ? ` · ${v.labels.accent}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="tk-btn" type="button" style={{ alignSelf: "flex-end" }}
+            disabled={!voci.find((v) => v.voice_id === voceSel)?.preview_url}
+            onClick={provino}
+            title="Il provino ufficiale della voce: una voce si sceglie con le orecchie, non dal nome">
+            ▶ Provino
+          </button>
+          <span className="lav-passo-nota" style={{ alignSelf: "flex-end", maxWidth: 380 }}>
+            Se l&apos;italiano suona male, il colpevole è quasi sempre una voce non nativa:
+            provane una italiana dal provino e scavalca qui la voce dell&apos;avatar.
+          </span>
+        </div>
+      )}
 
       {/* ── Lo sfondo della base ────────────────────────────────────────────
           Si sceglie PRIMA di generare la base, perché ci vive dentro: bianco
@@ -192,6 +255,13 @@ export default function StudioPresentatore({
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaSfondo(f); e.currentTarget.value = ""; }} />
             </label>
           )}
+          {sfondoTipo === "immagine" && (
+            <button className="tk-btn" type="button" style={{ alignSelf: "flex-end" }}
+              onClick={() => setAmbApri((a) => !a)}
+              title="Non hai una foto dell'ambiente? Descrivilo e generane quante versioni vuoi: sono tavole VUOTE, con lo spazio al centro per il presentatore">
+              {ambApri ? "▾" : "✨"} Crea l&apos;ambiente
+            </button>
+          )}
           {sfondoTipo === "immagine" && sfondoUrl && (
             <span className="av-peek-item" style={{ alignSelf: "flex-end" }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -199,6 +269,39 @@ export default function StudioPresentatore({
             </span>
           )}
         </div>
+
+        {/* Il flow per crearsi l'ambiente: descrizione → tavole vuote → si
+            sceglie quella giusta come sfondo della base. Ogni generazione è
+            un'immagine normale (centesimi): se ne fanno finché non convince. */}
+        {sfondoTipo === "immagine" && ambApri && (
+          <div className="an-campo" style={{ marginTop: 8 }}>
+            <textarea value={ambPrompt} onChange={(e) => setAmbPrompt(e.target.value)}
+              placeholder="Com'è il posto: es. studio medico moderno, scrivania in legno, luce calda dalla finestra, poster anatomici sfocati dietro" />
+            <div className="an-scelte" style={{ marginTop: 6 }}>
+              <button className="tk-btn" type="button" disabled={!!busy || !ambPrompt.trim()} onClick={generaAmbiente}>
+                {busy === "ambiente" ? "…" : `✨ Genera l'ambiente · ${eur(stimaImmagine)}`}
+              </button>
+              <span className="lav-passo-nota" style={{ alignSelf: "center" }}>
+                Esce una tavola SENZA persone, composta per lasciare il centro al presentatore.
+                Generane più versioni e scegli sotto quella giusta.
+              </span>
+            </div>
+          </div>
+        )}
+        {sfondoTipo === "immagine" && ambienti.length > 0 && (
+          <div className="pres-amb">
+            {ambienti.map((a) => (
+              <button key={a.id} type="button"
+                className={`pres-amb-item${sfondoUrl === a.url ? " sel" : ""}`}
+                onClick={() => setSfondoUrl(sfondoUrl === a.url ? "" : a.url)}
+                title={sfondoUrl === a.url ? "È lo sfondo scelto — clicca per toglierlo" : "Usa questo ambiente come sfondo della base"}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.url} alt="" loading="lazy" />
+                {sfondoUrl === a.url && <span className="pres-amb-sel">✓ sfondo</span>}
+              </button>
+            ))}
+          </div>
+        )}
         {sfondoTipo === "prompt" && (
           <div className="an-campo" style={{ marginTop: 8 }}>
             <textarea value={sfondoPrompt} onChange={(e) => setSfondoPrompt(e.target.value)}
@@ -304,8 +407,10 @@ export default function StudioPresentatore({
 
       <p className="mt-nota" style={{ marginTop: 8 }}>
         Lo <b>sfondo vive nella base</b>: bianco o green si scontornano in montaggio e il presentatore
-        si appoggia sopra l&apos;ad nell&apos;angolo che vuoi; un ambiente (caricato o descritto) resta
-        nella clip così com&apos;è. La <b>presa unica</b> è la strada giusta per il video lungo: prima
+        si appoggia sopra l&apos;ad nell&apos;angolo che vuoi; un ambiente (caricato o generato qui) resta
+        nella clip così com&apos;è. La <b>preview parla con la voce vera</b> (ElevenLabs + InfiniteTalk,
+        gli stessi della presa unica): se lì la voce non convince, cambiala dal selettore prima di
+        pagare la corsa intera. La <b>presa unica</b> è la strada giusta per il video lungo: prima
         si sintetizza la voce intera (ElevenLabs, con la voce dell&apos;avatar o del progetto), poi
         InfiniteTalk anima l&apos;immagine base per tutta la durata dell&apos;audio — camera ferma, un
         file solo lungo quanto il copione, recitato secondo la partitura. Le clip per scena restano

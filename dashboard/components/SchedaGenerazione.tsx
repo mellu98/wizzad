@@ -23,6 +23,7 @@ type Scheda = {
     cost_estimate: number | null; cost_actual: number | null;
     created_at: string; finished_at: string | null;
   } | null;
+  parent_url?: string | null;
 };
 
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
@@ -53,6 +54,17 @@ export default function SchedaGenerazione({ assetId, onChiudi }: { assetId: numb
   const prompt = String(input.prompt ?? a?.prompt ?? "");
   const durata = input.durata ?? input.duration ?? null;
   const voce = a?.meta?.voice_id ?? null;
+
+  // Da dove si è partiti: lo start frame del job (anima/clip), il video
+  // ridoppiato (lipsync), o il genitore in libreria (rifai/pulisci).
+  const partenza = String(input.immagine_iniziale ?? input.image_url ?? input.video_url ?? "").trim()
+    || (scheda?.parent_url ?? "");
+  const partenzaVideo = /\.(mp4|webm|mov)(\?|$)/i.test(partenza) || !!String(input.video_url ?? "").trim();
+  // Gli elementi allegati DI PROPOSITO: le immagini di riferimento entrate
+  // nella generazione (volto, prodotto, ambiente, elementi di scena).
+  const riferimenti = (Array.isArray(input.riferimenti) ? (input.riferimenti as string[]) : [])
+    .filter((u) => typeof u === "string" && u.startsWith("http") && u !== partenza);
+  const audioIn = String(input.audio_url ?? "").trim();
 
   const righe: { eti: string; val: string }[] = [];
   if (a) {
@@ -108,6 +120,44 @@ export default function SchedaGenerazione({ assetId, onChiudi }: { assetId: numb
               </div>
 
               {job?.error && <div className="mk-errore">{job.error}</div>}
+
+              {/* Da dove si è partiti e cosa è stato allegato di proposito:
+                  senza, un risultato non si può né giudicare né rifare. */}
+              {(partenza || riferimenti.length > 0 || audioIn) && (
+                <div className="sg-fonti">
+                  {partenza && (
+                    <div className="sg-fonte">
+                      <span className="sg-eti">{t("Partenza")}</span>
+                      <a href={partenza} target="_blank" rel="noreferrer" className="sg-thumb" title={t("L'immagine (o la clip) da cui questa generazione è partita")}>
+                        {partenzaVideo
+                          ? <video src={partenza} muted preload="metadata" />
+                          : /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={partenza} alt="" loading="lazy" />}
+                      </a>
+                    </div>
+                  )}
+                  {riferimenti.length > 0 && (
+                    <div className="sg-fonte">
+                      <span className="sg-eti">{t("Allegati")}</span>
+                      <div className="sg-thumbs">
+                        {riferimenti.slice(0, 8).map((u) => (
+                          <a key={u} href={u} target="_blank" rel="noreferrer" className="sg-thumb sg-thumb-s"
+                            title={t("Riferimento entrato di proposito nella generazione: volto, prodotto, ambiente o elemento di scena")}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={u} alt="" loading="lazy" />
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {audioIn && (
+                    <div className="sg-fonte">
+                      <span className="sg-eti">{t("Audio guida")}</span>
+                      <audio src={audioIn} controls preload="none" style={{ height: 30, maxWidth: "100%" }} />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {prompt && (
                 <div className="an-campo">
