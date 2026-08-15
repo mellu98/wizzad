@@ -958,6 +958,7 @@ export default function StudioBoard({
         <StudioLavagna
           progettoId={progettoId} flow={flow} angolo={angolo}
           scene={scene as never[]} angoliBibbia={angoliBibbia}
+          haRiferimento={!!(transcript ?? "").trim()}
         />
       )}
 

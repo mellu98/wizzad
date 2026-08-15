@@ -24,10 +24,12 @@ type Scena = {
 };
 
 export default function StudioLavagna({
-  progettoId, flow, angolo, scene, angoliBibbia,
+  progettoId, flow, angolo, scene, angoliBibbia, haRiferimento = false,
 }: {
   progettoId: number; flow: string | null; angolo: string | null;
   scene: Scena[]; angoliBibbia: string[];
+  /** c'è un transcript di riferimento: abilita la strada «dal riferimento» */
+  haRiferimento?: boolean;
 }) {
   const router = useRouter();
   const t = useT();
@@ -37,8 +39,11 @@ export default function StudioLavagna({
   const [apriSezioni, setApriSezioni] = useState<number | null>(null);
   const [varianti, setVarianti] = useState<number | null>(null);
   const [mioAngolo, setMioAngolo] = useState(angolo ?? "");
+  // La strada scelta per partire: riferimento, copy proprio, o framework.
+  // Su un progetto vergine si sceglie PRIMA, e l'automazione fa il resto.
+  const [via, setVia] = useState<"riferimento" | "copy" | "framework" | null>(null);
   // Il copione finale: intero, poi spezzato in scene sulla durata clip scelta.
-  const [apriCopione, setApriCopione] = useState(scene.length === 0);
+  const [apriCopione, setApriCopione] = useState(false);
   const [copione, setCopione] = useState("");
   const [secondiClip, setSecondiClip] = useState(8);
   const contaCopione = copione.trim() ? copione.trim().split(/\s+/).length : 0;
@@ -58,6 +63,52 @@ export default function StudioLavagna({
       const j = await postJson("/api/studio/adatta", { progetto_id: progettoId, azione: "riscrivi" });
       if (j.ok) { setCopione(String(j.testo)); setMsg("Copy rifatto: leggilo, correggilo dove serve, poi «Dividi e completa le scene»."); }
       else setMsg(`Fallito: ${j.error}`);
+    } finally { setBusy(null); }
+  }
+
+  // ── Le automazioni delle tre strade ────────────────────────────────────
+  //
+  // «Dal riferimento», tutto in fila: riscrivi il transcript come copy del
+  // brand → dividilo in scene parola per parola → scrivi le regie in
+  // sequenza. Il copy resta visibile nella colonna: si corregge anche dopo.
+  async function automazioneRiferimento() {
+    if (busy) return;
+    setVia("riferimento"); setApriCopione(true);
+    setBusy("riscrivi"); setMsg(t("Riscrivo il copy completo dal riferimento…"));
+    try {
+      const r = await postJson("/api/studio/adatta", { progetto_id: progettoId, azione: "riscrivi" });
+      if (!r.ok) { setMsg(`${t("Fallito:")} ${r.error}`); return; }
+      const testo = String(r.testo).trim();
+      setCopione(testo);
+      setBusy("dividi"); setMsg(t("Copy pronto. Lo divido in scene…"));
+      const d = await postJson("/api/studio/scene", { azione: "dividi", progetto_id: progettoId, testo, secondi: secondiClip });
+      if (!d.ok) { setMsg(`${t("Divisione fallita:")} ${d.error}`); return; }
+      setMsg(`${d.n} ${t("scene")}. ${t("Scrivo le regie…")}`);
+      const g = await postJson("/api/studio/adatta", { progetto_id: progettoId, azione: "regie" });
+      setMsg(g.ok
+        ? `${t("Fatto:")} ${d.n} ${t("scene con copy e regia. Leggile qui sotto, poi Storyboard.")}`
+        : `${d.n} ${t("scene divise, ma le regie non sono partite:")} ${g.error}`);
+      router.refresh();
+    } finally { setBusy(null); }
+  }
+
+  // «Framework», tutto in fila: applica il flow scelto → l'AI sviluppa ogni
+  // sezione sapendo il suo compito. Usata solo su progetto vergine: niente
+  // scene da sostituire, niente conferme da chiedere.
+  async function applicaFlowAuto(id: string) {
+    if (busy) return;
+    setApriFlow(false);
+    setBusy("flow"); setMsg(t("Applico il framework…"));
+    try {
+      const j = await post({ azione: "applica", progetto_id: progettoId, flow: id });
+      if (!j.ok) { setMsg(`${t("Fallito:")} ${j.error}`); return; }
+      router.refresh();
+      setBusy("sc-tutte"); setMsg(`${j.n} ${t("sezioni in fila. L'AI le sta sviluppando…")}`);
+      const s = await post({ azione: "scrivi", progetto_id: progettoId, varianti: 1, angolo: mioAngolo.trim() || undefined });
+      setMsg(s.ok
+        ? `${s.scritte} ${t("sezioni scritte. Leggile, correggi dove serve, poi Storyboard.")}`
+        : `${t("Sezioni create, ma lo sviluppo non è partito:")} ${s.error}`);
+      router.refresh();
     } finally { setBusy(null); }
   }
 
@@ -242,6 +293,9 @@ export default function StudioLavagna({
           per trasformarlo in scene, ognuna con la sua spiegazione scritta,
           non nascosta in un tooltip. Chi non ha mai montato un'ad deve poter
           leggere cosa succede prima di premere. */}
+      {/* Su progetto vergine il copione compare solo dopo la scelta della
+          strada: prima la domanda, poi lo strumento. */}
+      {(scene.length > 0 || via === "copy" || via === "riferimento" || !!copione.trim()) && (
       <div className="lav-copione">
         <div className="lav-cop-h">
           <span className="lav-eti">{t("Copione finale")}</span>
@@ -324,12 +378,13 @@ export default function StudioLavagna({
           </div>
         )}
       </div>
+      )}
 
       {apriFlow && (
         <div className="lav-flows">
           {FLOWS.map((x) => (
             <button key={x.id} className={`lav-flow-card ${flow === x.id ? "on" : ""}`} type="button"
-              onClick={() => applicaFlow(x.id)}>
+              onClick={() => (scene.length === 0 ? void applicaFlowAuto(x.id) : applicaFlow(x.id))}>
               <b>{t(x.nome)}</b>
               <em>{x.fonte}</em>
               <span className="lav-flow-q">{t(x.quando)}</span>
@@ -339,10 +394,36 @@ export default function StudioLavagna({
         </div>
       )}
 
-      {scene.length === 0 && !apriFlow && (
-        <p className="tk-muted lav-vuoto">
-          {t("Nessuna sezione. Scegli un flow vincente qui sopra: l'ad parte già con la sequenza giusta, e ogni sezione sa cosa deve ottenere.")}
-        </p>
+      {/* ── Le tre strade, su progetto vergine ─────────────────────────────
+          Prima si sceglie DA DOVE si parte, poi l'automazione fa il giro:
+          il riferimento si riscrive/divide/regia da solo, il framework si
+          applica e si sviluppa da solo, il copy proprio apre l'editor. */}
+      {scene.length === 0 && !apriFlow && !via && !busy && (
+        <div className="lav-vie">
+          <div className="lav-vie-t">{t("Da dove partiamo?")}</div>
+          <div className="lav-vie-grid">
+            <button type="button" className="lav-via-card" disabled={!haRiferimento}
+              onClick={() => void automazioneRiferimento()}>
+              <span className="lav-via-ic">🎞</span>
+              <b>{t("Dall'ad di riferimento")}</b>
+              <em>{haRiferimento
+                ? t("L'AI riscrive il transcript per il tuo brand, lo divide in scene e scrive le regie. Parte e finisce da sola.")
+                : t("Prima carica un'ad di riferimento nel tab Riferimento: da lì questa strada fa tutto da sola.")}</em>
+            </button>
+            <button type="button" className="lav-via-card"
+              onClick={() => { setVia("copy"); setApriCopione(true); }}>
+              <span className="lav-via-ic">✍</span>
+              <b>{t("Il tuo copy")}</b>
+              <em>{t("Scrivi o incolla il copione intero: si spezza in scene sulla durata che scegli, con le regie scritte in sequenza.")}</em>
+            </button>
+            <button type="button" className="lav-via-card"
+              onClick={() => { setVia("framework"); setApriFlow(true); }}>
+              <span className="lav-via-ic">⚑</span>
+              <b>{t("Un framework vincente")}</b>
+              <em>{t("La struttura di una campagna reale: le sezioni nascono in fila e l'AI le sviluppa tutte, ognuna col suo compito.")}</em>
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Mentre il copione si sta trasformando in scene, il posto dove

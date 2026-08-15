@@ -8606,6 +8606,21 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .lav-passo-nota { margin: 0 0 4px; font-size: 11.5px; line-height: 1.5; color: var(--ink-muted); }
 .lav-passo-blocco { margin: 2px 0 0; font-size: 11.5px; color: var(--ink-secondary); font-style: italic; }
 .lav-via { width: 100%; justify-content: center; text-align: center; }
+
+/* Le tre strade del progetto vergine: prima la domanda, poi lo strumento. */
+.lav-vie { margin: 18px 0; }
+.lav-vie-t { font-size: 14px; font-weight: 650; margin-bottom: 12px; }
+.lav-vie-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.lav-via-card {
+  display: flex; flex-direction: column; gap: 7px; align-items: flex-start;
+  padding: 16px; border: 1px solid var(--border-strong); border-radius: 12px;
+  background: var(--surface); color: var(--ink); text-align: left; cursor: pointer;
+}
+.lav-via-card:hover:not(:disabled) { border-color: var(--accent); }
+.lav-via-card:disabled { opacity: .55; cursor: default; }
+.lav-via-ic { font-size: 20px; }
+.lav-via-card b { font-size: 13.5px; }
+.lav-via-card em { font-size: 12px; line-height: 1.55; color: var(--ink-secondary); font-style: normal; }
 .lav-cop-durata {
   width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--ink); font-size: 12.5px;
