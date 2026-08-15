@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import BibbiaDaLanding from "@/components/BibbiaDaLanding";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 
@@ -55,6 +56,10 @@ export default async function BibbiaPage() {
               non la scrivono mai. Le sezioni 🔒 lock si modificano solo qui (approvazione umana).
               Compila le sezioni cliccando sul gruppo.
             </p>
+
+            {/* La strada corta: la landing del prodotto compila le sezioni. */}
+            <BibbiaDaLanding />
+
             <div className="kpis">
               {GROUPS.map((g) => {
                 const s = stat(g.slug);
