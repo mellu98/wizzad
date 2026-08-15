@@ -50,11 +50,11 @@ type ModelloLite = {
 const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
-  progettoId, nomeProgetto, formato, voceProgetto, scene: sceneIniziali, assets, budget: budgetIniziale,
+  progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
-  progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null;
+  progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number;
   videoRiferimento: string | null; transcript: string | null;
@@ -172,7 +172,7 @@ export default function StudioBoard({
     await post("/api/studio/scene", { azione: "salva", scena_id: id, [campo]: valore });
   }
 
-  async function genera(s: Scena, tipo: "immagine" | "video" | "voce") {
+  async function genera(s: Scena, tipo: "immagine" | "video" | "voce" | "lipsync") {
     const k = `${s.id}-${tipo}`;
     if (busy[k]) return;
     setBusy((b) => ({ ...b, [k]: true })); setMsg(null);
@@ -400,6 +400,21 @@ export default function StudioBoard({
     if (j.ok) router.refresh();
   }
 
+  // Le foto vere del prodotto (Bibbia → Prodotto), da allegare come
+  // riferimento di scena senza ricaricarle a mano: sono già nel backend.
+  // Si caricano una volta, alla prima apertura del selettore.
+  const [fotoProd, setFotoProd] = useState<{ id: number; url: string; shot_id: string }[] | null>(null);
+  const [prodottoAperto, setProdottoAperto] = useState<number | null>(null);
+  async function apriFotoProdotto(scenaId: number) {
+    setProdottoAperto((cur) => (cur === scenaId ? null : scenaId));
+    if (fotoProd !== null) return;
+    try {
+      const r = await fetch("/api/studio/prodotto");
+      const j = await r.json();
+      setFotoProd(j.ok ? (j.foto as { id: number; url: string; shot_id: string }[]) : []);
+    } catch { setFotoProd([]); }
+  }
+
   // I riferimenti della scena: un logo, un pack — l'elemento che il modello
   // non può inventare va ALLEGATO, non descritto nel prompt.
   async function salvaRefs(s: Scena, refs: string[]) {
@@ -609,6 +624,7 @@ export default function StudioBoard({
         progettoId={progettoId} modelli={modelli}
         immagine={imageModelId} video={videoModelId}
         avatars={avatars} avatarId={avatarId}
+        voceKie={voceKie}
       />
       <StileRegole stileId={stileId} />
       {msg && <div className="sb-msg">{msg}</div>}
@@ -924,11 +940,39 @@ export default function StudioBoard({
                         </span>
                       ))}
                       {(s.ref_urls ?? []).length < 4 && (
-                        <label className="sb-ref-add" title="Carica un'immagine (es. il logo di Shopify)">
+                        <label className="sb-ref-add" title={t("Carica un'immagine (es. il logo di Shopify)")}>
                           {busy[`ref-${s.id}`] ? "…" : "＋"}
                           <input type="file" accept="image/*" hidden
                             onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaRef(s, f); e.currentTarget.value = ""; }} />
                         </label>
+                      )}
+                      {/* Le foto del prodotto stanno già nel backend (Bibbia →
+                          Prodotto): da qui si allegano con un click, senza
+                          ricaricarle. */}
+                      {(s.ref_urls ?? []).length < 4 && (
+                        <button className={`sb-ref-add sb-ref-prod-btn ${prodottoAperto === s.id ? "on" : ""}`} type="button"
+                          title={t("Allega una foto vera del prodotto (da Bibbia → Prodotto)")}
+                          onClick={() => void apriFotoProdotto(s.id)}>🧴</button>
+                      )}
+                      {prodottoAperto === s.id && (
+                        <span className="sb-ref-prod">
+                          {fotoProd === null ? (
+                            <em className="tk-muted">…</em>
+                          ) : fotoProd.length === 0 ? (
+                            <em className="tk-muted">{t("Nessuna foto del prodotto: caricale in Bibbia → Prodotto.")}</em>
+                          ) : (
+                            fotoProd
+                              .filter((f) => !(s.ref_urls ?? []).includes(f.url))
+                              .slice(0, 8)
+                              .map((f) => (
+                                <button key={f.id} type="button" className="sb-ref-prod-pick" title={f.shot_id}
+                                  onClick={() => { void salvaRefs(s, [...(s.ref_urls ?? []), f.url].slice(0, 4)); setProdottoAperto(null); }}>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={f.url} alt={f.shot_id} loading="lazy" />
+                                </button>
+                              ))
+                          )}
+                        </span>
                       )}
                     </span>
                   </label>
@@ -955,6 +999,20 @@ export default function StudioBoard({
                   onClick={() => genera(s, "voce")}>
                   {s.audio_url ? `↻ ${t("Rigenera voce")}` : `♪ ${t("Genera voce")}`}
                 </button>
+                {/* La clip c'è ma la voce è quella inventata dal modello:
+                    Kling la ridoppia — labbra sull'audio nuovo, voce
+                    sostituita. Con la voce KIE del progetto, o sincronizzando
+                    sulla traccia della scena. */}
+                {s.video_url && (
+                  <button className="sb-btn" type="button"
+                    disabled={busy[`${s.id}-lipsync`] || s.status === "generating"}
+                    title={voceKie
+                      ? t("Ridoppia la clip con la voce KIE del progetto: labbra rifatte sull'audio nuovo")
+                      : t("Ridoppia la clip: imposta la voce KIE nella barra Motori, o genera prima la voce (♪) per sincronizzare su quella")}
+                    onClick={() => genera(s, "lipsync")}>
+                    💋 {t("Adatta lip-sync")} · {eur(modelli.find((m) => m.model_id === "kling/lip-sync")?.stima ?? 0.1)}
+                  </button>
+                )}
                 {/* Il perché di un bottone spento, scritto invece che nascosto
                     nell'hover: è la riga che rende la card usabile al primo
                     giro, senza esperienza. */}

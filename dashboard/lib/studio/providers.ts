@@ -326,6 +326,47 @@ export async function generaParlante(opts: {
   return t.ok ? { ...t, modelloId: m.id } : t;
 }
 
+/**
+ * Il lip-sync di Kling: ridoppia una clip ESISTENTE. Due modi:
+ *   - testo + voce KIE (voice_id del market Kling): la voce la fa KIE, più
+ *     naturale di una TTS piatta, e le labbra si rifanno su quella;
+ *   - audio: la traccia è già pronta (es. ElevenLabs) e si sincronizzano
+ *     solo le labbra.
+ * I nomi dei campi sono quelli del market KIE: se cambiano, l'errore del
+ * provider arriva verbatim e il model_id si corregge dal catalogo.
+ */
+export async function generaLipSync(opts: {
+  videoUrl: string;
+  testo?: string | null;
+  voiceId?: string | null;
+  linguaVoce?: string | null;
+  audioUrl?: string | null;
+}): Promise<Generazione> {
+  const r = await risolviModello({ kind: "video", richiesto: "kling/lip-sync" });
+  if (!r.ok) return { ok: false, error: r.error };
+  const m = r.modello;
+
+  const testo = (opts.testo ?? "").trim();
+  const voce = (opts.voiceId ?? "").trim();
+  const audio = (opts.audioUrl ?? "").trim();
+
+  let input: Record<string, unknown>;
+  if (voce && testo) {
+    input = {
+      video_url: opts.videoUrl, audio_type: "text",
+      text: testo.slice(0, 2000), voice_id: voce,
+      ...(opts.linguaVoce ? { voice_language: opts.linguaVoce } : {}),
+    };
+  } else if (audio) {
+    input = { video_url: opts.videoUrl, audio_type: "audio", audio_url: audio };
+  } else {
+    return { ok: false, error: "Serve una voce KIE (con lo speech) oppure una traccia audio già pronta." };
+  }
+
+  const t = await kieCreateTask(m.model_id, input);
+  return t.ok ? { ...t, modelloId: m.id } : t;
+}
+
 /** Video. Con `immagineIniziale` è image-to-video: la scena parte dal frame. */
 export async function generaVideo(opts: {
   prompt: string;

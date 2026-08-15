@@ -16,23 +16,27 @@ type Modello = {
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
 
 export default function StudioModelli({
-  progettoId, modelli, immagine, video, avatars = [], avatarId = null,
+  progettoId, modelli, immagine, video, avatars = [], avatarId = null, voceKie = null,
 }: {
   progettoId: number; modelli: Modello[]; immagine: number | null; video: number | null;
   avatars?: { id: number; name: string; conFoto: boolean }[];
   avatarId?: number | null;
+  voceKie?: string | null;
 }) {
   const router = useRouter();
   const t = useT();
   const [img, setImg] = useState(immagine ? String(immagine) : "");
   const [vid, setVid] = useState(video ? String(video) : "");
   const [av, setAv] = useState(avatarId ? String(avatarId) : "");
+  const [vKie, setVKie] = useState(voceKie ?? "");
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function salva(campo: "image_model_id" | "video_model_id" | "avatar_id", valore: string) {
+  async function salva(campo: "image_model_id" | "video_model_id" | "avatar_id" | "kie_voice_id", valore: string) {
+    // La voce KIE è un id testuale, gli altri sono id numerici del catalogo.
+    const corpo = campo === "kie_voice_id" ? (valore.trim() || null) : (valore ? Number(valore) : null);
     const r = await fetch("/api/studio/modelli", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ azione: "per_progetto", progetto_id: progettoId, [campo]: valore ? Number(valore) : null }),
+      body: JSON.stringify({ azione: "per_progetto", progetto_id: progettoId, [campo]: corpo }),
     });
     const j = await r.json().catch(() => ({ ok: false }));
     setMsg(j.ok ? "Motore aggiornato per questa ad." : `Non salvato: ${j.error ?? "errore"}`);
@@ -76,6 +80,15 @@ export default function StudioModelli({
             </option>
           ))}
         </select>
+      </label>
+
+      <label>
+        {t("voce KIE")}
+        <input className="sb-motori-voce" value={vKie}
+          placeholder={t("id voce Kling per il lip-sync")}
+          title={t("La voce del market Kling usata da «Adatta lip-sync» per ridoppiare le clip. La tieni tracciata qui, per progetto.")}
+          onChange={(e) => setVKie(e.target.value)}
+          onBlur={(e) => salva("kie_voice_id", e.target.value)} />
       </label>
 
       <Link className="day-link" href="/studio/motori">{t("catalogo")} →</Link>

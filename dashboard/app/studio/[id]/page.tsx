@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 type Progetto = {
   id: number; name: string; angle: string | null; brief: string | null;
-  aspect_ratio: string; avatar_id: number | null; voice_id: string | null; status: string;
+  aspect_ratio: string; avatar_id: number | null; voice_id: string | null; kie_voice_id?: string | null; status: string;
   style: string | null; reference_video_url: string | null; reference_transcript: string | null;
   reference_translation: string | null; reference_words: { testo: string; da: number; a: number }[] | null;
   image_model_id: number | null; video_model_id: number | null; flow: string | null;
@@ -165,6 +165,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         nomeProgetto={progetto.name}
         formato={progetto.aspect_ratio}
         voceProgetto={progetto.voice_id}
+        voceKie={progetto.kie_voice_id ?? null}
         scene={(sRes.data as never[]) ?? []}
         assets={(aRes.data as never[]) ?? []}
         budget={(bRes.data as never) ?? null}

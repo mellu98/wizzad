@@ -1,7 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { consolida, prenota, rilascia } from "./budget";
-import { generaImmagine, generaVideo, generaParlante, statoTask, stimaCosto, type Generazione } from "./providers";
+import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
 import { brandAttivo } from "@/lib/brand";
 
@@ -196,6 +196,69 @@ export async function avviaVideoParlante(opts: {
     started_at: new Date().toISOString(),
   }).select("id").single();
 
+  if (error) {
+    await rilascia(p.spendId, error.message);
+    return { ok: false, error: error.message };
+  }
+  await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
+  return {
+    ok: true, job_id: (data as { id: number }).id, external_id: task.externalId,
+    stima, residuo: p.residuoDopo, modello: m.label, provider: m.provider,
+  };
+}
+
+/**
+ * L'adatta lip-sync: la clip esistente si ridoppia con Kling — labbra rifatte
+ * sull'audio nuovo, voce sostituita. Il job porta la scena: al completamento
+ * la clip ridoppiata prende il posto della vecchia (che resta in libreria).
+ */
+export async function avviaLipSync(opts: {
+  videoUrl: string; testo?: string | null; voiceId?: string | null;
+  linguaVoce?: string | null; audioUrl?: string | null;
+  projectId?: number | null; sceneId?: number | null; avatarId?: number | null;
+  stile?: string | null;
+}): Promise<AvvioJob> {
+  const supabase = getServerSupabase();
+  const scelta = await risolviModello({ kind: "video", richiesto: "kling/lip-sync" });
+  if (!scelta.ok) return { ok: false, error: scelta.error };
+  const m = scelta.modello;
+  const stima = m.stima;
+
+  const p = await prenota(stima, {
+    provider: m.provider, kind: "video", note: "adatta lip-sync (kling)",
+    modelRef: m.id, projectId: opts.projectId ?? null,
+  });
+  if (!p.ok) return { ok: false, error: p.error };
+
+  const task = await generaLipSync({
+    videoUrl: opts.videoUrl, testo: opts.testo, voiceId: opts.voiceId,
+    linguaVoce: opts.linguaVoce, audioUrl: opts.audioUrl,
+  });
+  if (!task.ok) {
+    await rilascia(p.spendId, task.error);
+    return { ok: false, error: task.error };
+  }
+
+  const { data, error } = await supabase.from("studio_jobs").insert({
+    brand: (await brandAttivo()),
+    project_id: opts.projectId ?? null,
+    scene_id: opts.sceneId ?? null,
+    avatar_id: opts.avatarId ?? null,
+    provider: m.provider,
+    model_ref: m.id,
+    kind: "video",
+    model: task.model,
+    input: {
+      video_url: opts.videoUrl, prompt: (opts.testo ?? "").slice(0, 500),
+      voice_id: opts.voiceId ?? null, audio_url: opts.audioUrl ?? null,
+      style: opts.stile ?? null, op: "lipsync",
+    },
+    external_id: task.externalId,
+    status: "running",
+    cost_estimate: stima,
+    spend_id: p.spendId,
+    started_at: new Date().toISOString(),
+  }).select("id").single();
   if (error) {
     await rilascia(p.spendId, error.message);
     return { ok: false, error: error.message };

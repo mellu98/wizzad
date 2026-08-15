@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
-import { avviaImmagine, avviaVideo, avviaVideoParlante } from "@/lib/studio/jobs";
+import { avviaImmagine, avviaVideo, avviaVideoParlante, avviaLipSync } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
@@ -18,7 +18,7 @@ export const maxDuration = 120;
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
-    scena_id?: number; tipo?: "immagine" | "video" | "voce" | "ricrea";
+    scena_id?: number; tipo?: "immagine" | "video" | "voce" | "ricrea" | "lipsync";
     prompt?: string; slot?: "start" | "end";
     progetto_id?: number; frame_url?: string;
   };
@@ -55,10 +55,10 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, voice_id, shot, avatar_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style, kie_voice_id)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
-    studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null };
+    studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null; kie_voice_id: string | null };
   }) | null;
   if (!sc) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
   // Lo stile del progetto entra in OGNI generazione: è il pacchetto di regole
@@ -74,6 +74,39 @@ export async function POST(req: Request) {
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
     return NextResponse.json({ ok: true, audio_url: r.url, caratteri: r.caratteri });
+  }
+
+  // ── Adatta lip-sync: la clip esistente si ridoppia con Kling (KIE) ────────
+  // Le labbra si rifanno sull'audio nuovo e la voce si sostituisce. La voce
+  // preferita è quella KIE tracciata sul progetto (più naturale di una TTS
+  // piatta); in mancanza, si sincronizza sulla traccia ElevenLabs della scena.
+  if (body.tipo === "lipsync") {
+    const videoUrl = String(sc.video_url ?? "").trim();
+    if (!videoUrl) return NextResponse.json({ ok: false, error: "La scena non ha ancora una clip: il lip-sync ridoppia una clip esistente." }, { status: 400 });
+    const speechL = String(sc.speech ?? "").trim();
+    const voceKie = (sc.studio_projects?.kie_voice_id ?? "").trim();
+    const audioScena = String(sc.audio_url ?? "").trim();
+    if (voceKie && !speechL) {
+      return NextResponse.json({ ok: false, error: "Con la voce KIE serve lo speech: è il testo che la voce legge." }, { status: 400 });
+    }
+    if (!voceKie && !audioScena) {
+      return NextResponse.json({ ok: false, error: "Serve una voce: imposta l'id della voce KIE nella barra Motori, oppure genera prima la voce della scena (♪) per sincronizzare su quella." }, { status: 400 });
+    }
+    // La lingua della voce KIE: dal codice progetto ("pt-BR" → "pt").
+    const lingId = await linguaProgetto(Number(sc.project_id), BRAND);
+    const rl = await avviaLipSync({
+      videoUrl,
+      ...(voceKie ? { testo: speechL, voiceId: voceKie, linguaVoce: lingId.split("-")[0] } : { audioUrl: audioScena }),
+      projectId: Number(sc.project_id), sceneId: sid,
+      avatarId: (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null,
+      stile: stile.id,
+    });
+    if (!rl.ok) return NextResponse.json({ ok: false, error: rl.error }, { status: 400 });
+    await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
+    return NextResponse.json({
+      ok: true, job_id: rl.job_id, stima: rl.stima, residuo: rl.residuo,
+      modello: rl.modello, modo: voceKie ? "voce_kie" : "audio_scena",
+    });
   }
 
   const prompt = (body.prompt ?? String(sc.prompt ?? "")).trim();
@@ -267,5 +300,5 @@ export async function POST(req: Request) {
     });
   }
 
-  return NextResponse.json({ ok: false, error: "tipo non valido (immagine | video | voce)" }, { status: 400 });
+  return NextResponse.json({ ok: false, error: "tipo non valido (immagine | video | voce | lipsync)" }, { status: 400 });
 }

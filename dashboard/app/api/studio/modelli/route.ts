@@ -42,6 +42,9 @@ export async function POST(req: Request) {
     // generazione. Senza, ogni scena esce con una persona diversa e non c'e'
     // nessun errore che lo dica.
     if (body.avatar_id !== undefined) patch.avatar_id = body.avatar_id || null;
+    // La voce KIE tracciata sul progetto: l'id che l'adatta lip-sync usa per
+    // ridoppiare le clip con una voce naturale di Kling.
+    if (body.kie_voice_id !== undefined) patch.kie_voice_id = String(body.kie_voice_id ?? "").trim() || null;
     const { error } = await supabase.from("studio_projects").update(patch).eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
