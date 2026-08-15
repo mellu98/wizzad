@@ -45,6 +45,12 @@ export default function Topbar({ title }: { title?: string }) {
   const [switching, setSwitching] = useState(false);
   // Chi sei davvero: arriva dalla sessione, non da una stringa scritta a mano.
   const [io, setIo] = useState<{ email: string; ruolo: string } | null>(null);
+  // «Nuovo brand» dallo switcher: form inline, prezzo dichiarato PRIMA.
+  const [nuovoBrand, setNuovoBrand] = useState(false);
+  const [nomeNuovo, setNomeNuovo] = useState("");
+  const [creando, setCreando] = useState(false);
+  const [erroreNuovo, setErroreNuovo] = useState<string | null>(null);
+  const [contoNuovo, setContoNuovo] = useState<{ puo: boolean; costo_prossima: number } | null>(null);
 
   // Sulla vetrina la topbar non si disegna, ma gli effetti partivano lo
   // stesso: la home pubblica chiamava le API dell'app ogni trenta secondi e
@@ -169,6 +175,35 @@ export default function Topbar({ title }: { title?: string }) {
 
   const brand = accounts.find((a) => a.brand === attivo) ?? FALLBACK;
   const toggle = (p: "notif" | "brand" | "account") => setOpenPanel((cur) => (cur === p ? null : p));
+
+  // Il costo della prossima posizione, chiesto quando si apre il pannello
+  // account: il bottone «Nuovo brand» deve dire subito se e quanto costa.
+  useEffect(() => {
+    if (openPanel !== "account" || contoNuovo || inVetrina) return;
+    let vivo = true;
+    fetch("/api/account").then((r) => r.json())
+      .then((j) => { if (vivo && j.ok) setContoNuovo({ puo: !!j.puo, costo_prossima: Number(j.costo_prossima ?? 0) }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [openPanel, contoNuovo, inVetrina]);
+
+  async function creaBrand() {
+    const nome = nomeNuovo.trim();
+    if (!nome || creando) return;
+    setCreando(true); setErroreNuovo(null);
+    try {
+      const r = await fetch("/api/account", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "posizione_aggiungi", nome }),
+      });
+      const j = await r.json();
+      if (!j.ok) { setErroreNuovo(j.error ?? "Brand non creato"); return; }
+      // Il biglietto è già rifirmato dalla risposta: si entra direttamente
+      // nel brand nuovo, con la home del suo piano.
+      await cambiaBrand(j.brand);
+    } catch (e) { setErroreNuovo((e as Error).message); }
+    finally { setCreando(false); }
+  }
 
   // Cambiare brand è cambiare tenant: cookie e ricarica piena, così ogni
   // pagina server rilegge i SUOI dati e niente resta del brand precedente.
@@ -379,7 +414,7 @@ export default function Topbar({ title }: { title?: string }) {
                 {io?.ruolo === "superadmin" && (
                   <Link className="tb-acc-ws-row tb-acc-ws-admin" href="/admin" onClick={() => setOpenPanel(null)}>
                     <span className="tb-acc-ws-ic">◇</span>
-                    <span className="tb-acc-ws-name">{tr("Plancia superadmin")}</span>
+                    <span className="tb-acc-ws-name">{tr("Plancia")}</span>
                     <span className="tb-acc-ws-tag">{tr("tutta la piattaforma")}</span>
                   </Link>
                 )}
@@ -391,11 +426,40 @@ export default function Topbar({ title }: { title?: string }) {
                     {b.brand === attivo && <span className="tb-acc-ws-tag">{tr("Attivo")}</span>}
                   </button>
                 ))}
-                <div className="tb-acc-ws-row muted">
-                  <span className="tb-acc-ws-plus">+</span>
-                  <span className="tb-acc-ws-name">{tr("Nuovo brand")}</span>
-                  <span className="tb-acc-ws-soon">{tr("presto")}</span>
-                </div>
+                {/* Un brand in più, da qui: il prezzo sta sul bottone. I membri
+                    non lo vedono — non possono far crescere la fattura altrui. */}
+                {(contoNuovo?.puo ?? false) && (
+                  <>
+                    <button type="button" className="tb-acc-ws-row tb-pop-btn"
+                      onClick={() => { setNuovoBrand((v) => !v); setErroreNuovo(null); }}>
+                      <span className="tb-acc-ws-plus">+</span>
+                      <span className="tb-acc-ws-name">{tr("Nuovo brand")}</span>
+                      <span className="tb-acc-ws-tag">
+                        {contoNuovo!.costo_prossima > 0
+                          ? `+${contoNuovo!.costo_prossima.toFixed(2).replace(".", ",")} €/${tr("mese")}`
+                          : tr("incluso")}
+                      </span>
+                    </button>
+                    {nuovoBrand && (
+                      <div className="tb-nuovo">
+                        <input autoFocus value={nomeNuovo} onChange={(e) => setNomeNuovo(e.target.value)}
+                          placeholder={tr("Il nome del brand (es. Aurora Skincare)")}
+                          onKeyDown={(e) => { if (e.key === "Enter") void creaBrand(); if (e.key === "Escape") setNuovoBrand(false); }} />
+                        <button type="button" className="tb-nuovo-go" disabled={creando || !nomeNuovo.trim()}
+                          onClick={() => void creaBrand()}>
+                          {creando ? "…" : tr("Crea")}
+                        </button>
+                        <p className="tb-nuovo-nota">
+                          {tr("Ordini, creative, Bibbia e chiavi separati dagli altri brand.")}{" "}
+                          {contoNuovo!.costo_prossima > 0
+                            ? tr("Il costo entra dal prossimo rinnovo.")
+                            : tr("È compreso nel tuo piano: il canone non cambia.")}
+                        </p>
+                        {erroreNuovo && <p className="tb-nuovo-errore">{erroreNuovo}</p>}
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
 
               {/* voci */}

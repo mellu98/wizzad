@@ -23,6 +23,23 @@ const slugBrand = (s: string) =>
   s.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 
+// Quanto costerebbe la PROSSIMA posizione: lo chiede lo switcher del Topbar
+// prima di mostrare il bottone «Nuovo brand» — il prezzo si dichiara sul
+// bottone, non si scopre in fattura.
+export async function GET() {
+  const io = await utenteCorrente();
+  if (!io) return NextResponse.json({ ok: false, error: "Serve una sessione" }, { status: 401 });
+  const owner = await proprietarioDi(await brandAttivo());
+  const conto = await leggiConto(owner);
+  const incluse = Math.max(conto.piano?.max_brand ?? 1, 1);
+  const costo = conto.posizioni.length + 1 > incluse ? (conto.piano?.prezzo_brand_extra ?? 0) : 0;
+  return NextResponse.json({
+    ok: true,
+    puo: io.ruolo === "owner" || io.ruolo === "superadmin",
+    posizioni: conto.posizioni.length, incluse, costo_prossima: costo,
+  });
+}
+
 export async function POST(req: Request) {
   const io = await utenteCorrente();
   if (!io) return NextResponse.json({ ok: false, error: "Serve una sessione" }, { status: 401 });
