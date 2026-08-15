@@ -8716,6 +8716,49 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .tb-nuovo-nota { flex-basis: 100%; margin: 0; font-size: 11px; line-height: 1.5; color: var(--ink-muted); }
 .tb-nuovo-errore { flex-basis: 100%; margin: 0; font-size: 11.5px; color: var(--bad, #e5484d); }
 
+/* ── Card scena, rifinita ─────────────────────────────────────────────────
+   Tre sezioni con un ritmo leggibile (scelte / lavoro / azioni), lo stato a
+   pill, l'errore come avviso vero e non una riga rossa sperduta, i campi che
+   crescono col testo invece di tagliarlo, e l'azione primaria che si vede. */
+.sb-scene { padding: 16px 18px; }
+.sb-scene.err { background: color-mix(in srgb, #fb7185 4%, var(--surface)); }
+.sb-scene-head { margin-bottom: 10px; }
+.sb-st { padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; }
+.sb-st-generating { background: rgba(245, 158, 11, .1); border-color: rgba(245, 158, 11, .3); }
+.sb-st-done { background: rgba(52, 199, 123, .1); border-color: rgba(52, 199, 123, .3); }
+.sb-st-error { background: rgba(251, 113, 133, .12); border-color: rgba(251, 113, 133, .35); }
+
+.sb-scelte { row-gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+
+.sb-frame { width: 172px; }
+.sb-frame.tall { width: 148px; }
+.sb-audio { width: 172px; }
+.sb-frames:has(.tall) .sb-audio { width: 148px; }
+
+/* Il testo non si taglia: il campo cresce con quello che contiene.
+   (`field-sizing` dove c'è; altrove resta il resize manuale di prima.) */
+.sb-fields textarea { field-sizing: content; min-height: 96px; max-height: 340px; }
+
+.sb-err {
+  position: relative; margin-top: 12px; padding: 10px 14px 10px 38px;
+  border: 1px solid rgba(251, 113, 133, .35); border-radius: 10px;
+  background: rgba(251, 113, 133, .07); color: var(--bad);
+  font-size: 12px; line-height: 1.55;
+}
+.sb-err::before { content: "⚠"; position: absolute; left: 13px; top: 9px; font-size: 14px; }
+
+.sb-scene-actions { align-items: center; padding-top: 12px; margin-top: 14px; border-top: 1px solid var(--border); }
+.sb-btn { padding: 8px 16px; font-size: 12.5px; }
+.sb-btn-go:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.sb-btn-go:not(:disabled):hover { color: #fff; filter: brightness(1.08); }
+
+@media (max-width: 860px) {
+  .sb-scene-body { grid-template-columns: 1fr; }
+  .sb-frames { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  .sb-frames .sb-frame-lib { flex: 0 0 auto; }
+  .sb-fields { grid-template-columns: 1fr; }
+}
+
 /* La scheda della generazione: righe etichetta→valore e il prompt intero. */
 .av-scheda {
   position: absolute; top: 6px; left: 6px; z-index: 2;
