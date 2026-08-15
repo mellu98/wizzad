@@ -106,7 +106,7 @@ export async function POST(req: Request) {
     if (body.voice_id !== undefined) patch.voice_id = String(body.voice_id ?? "").trim() || null;
     // La clip parla o è muta: due protocolli di produzione diversi.
     if (body.audio_mode !== undefined) {
-      patch.audio_mode = ["auto", "parlata", "muta"].includes(String(body.audio_mode)) ? body.audio_mode : "auto";
+      patch.audio_mode = ["auto", "parlata", "muta", "voce"].includes(String(body.audio_mode)) ? body.audio_mode : "auto";
     }
     // I riferimenti della scena (un logo, un pack): max 4 URL http, entrano
     // etichettati nella generazione dell'immagine.

@@ -152,6 +152,8 @@ export async function avviaVideoParlante(opts: {
   imageUrl: string; audioUrl: string; prompt: string; durataSecondi: number;
   projectId?: number | null; avatarId?: number | null; stile?: string | null;
   parentId?: number | null; op?: string | null;
+  /** la scena a cui appartiene: al completamento la clip finisce lì */
+  sceneId?: number | null;
 }): Promise<AvvioJob> {
   const supabase = getServerSupabase();
   const scelta = await risolviModello({ kind: "video", richiesto: "infinitalk/from-audio" });
@@ -176,7 +178,7 @@ export async function avviaVideoParlante(opts: {
   const { data, error } = await supabase.from("studio_jobs").insert({
     brand: (await brandAttivo()),
     project_id: opts.projectId ?? null,
-    scene_id: null,
+    scene_id: opts.sceneId ?? null,
     avatar_id: opts.avatarId ?? null,
     provider: m.provider,
     model_ref: m.id,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
-import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
+import { avviaImmagine, avviaVideo, avviaVideoParlante } from "@/lib/studio/jobs";
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
@@ -203,6 +203,50 @@ export async function POST(req: Request) {
       riferimenti: etichettaRiferimenti([{ url: "", cosa: "the start frame of this shot" }]),
       movimento: true,
     });
+
+    // ── Voce standard + lip-sync (audio-driven) ─────────────────────────────
+    // I modelli video parlano con una voce loro, diversa a ogni clip: qui la
+    // clip nasce invece DALLA voce — ElevenLabs legge lo speech con la voce
+    // del progetto, e InfiniTalk anima il frame sincronizzando le labbra
+    // sull'audio vero. Stessa voce in tutte le scene, lip-sync incluso.
+    if (modoAudio === "voce") {
+      if (!speech) {
+        return NextResponse.json({ ok: false, error: "Con l'audio «voce standard» la clip nasce dallo speech: scrivilo prima." }, { status: 400 });
+      }
+      // L'audio della scena: quello già generato, altrimenti si fa adesso con
+      // la voce della scena (o del progetto). Se ElevenLabs non c'è, l'errore
+      // dice cosa manca invece di ripiegare in silenzio sulla voce del modello.
+      let audioUrl = String(sc.audio_url ?? "").trim();
+      if (!audioUrl) {
+        const sv = await sintetizzaVoce({
+          testo: speech,
+          voiceId: (sc.voice_id as string | null) ?? sc.studio_projects?.voice_id ?? null,
+          sceneId: sid,
+          lingua: await linguaProgetto(Number(sc.project_id), BRAND),
+        });
+        if (!sv.ok) return NextResponse.json({ ok: false, error: sv.error }, { status: 400 });
+        audioUrl = sv.url;
+      }
+      const testoVoce = promptVideo({
+        regia: [prompt, emozioneV, direttiveV].filter(Boolean).join("\n"),
+        speech: null, // il labiale lo guida l'audio, non il testo nel prompt
+        mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
+        stileVideo: stile.video,
+        selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
+        personaggio: chiE,
+        riferimenti: etichettaRiferimenti([{ url: "", cosa: "the start frame of this shot" }]),
+        movimento: true,
+      });
+      const rv = await avviaVideoParlante({
+        imageUrl: String(sc.start_image_url), audioUrl, prompt: testoVoce,
+        durataSecondi: durata,
+        projectId: Number(sc.project_id), sceneId: sid, avatarId: avId,
+        stile: stile.id, op: "clip_voce",
+      });
+      if (!rv.ok) return NextResponse.json({ ok: false, error: rv.error }, { status: 400 });
+      await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
+      return NextResponse.json({ ok: true, job_id: rv.job_id, stima: rv.stima, residuo: rv.residuo, modello: rv.modello, voce: true });
+    }
 
     // Il budget di parole e' un vincolo tecnico: oltre, il modello accelera il
     // parlato o taglia la frase. Meglio saperlo prima di pagare la clip.

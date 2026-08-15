@@ -686,6 +686,10 @@ export default function StudioBoard({
                     <option value="auto">🔊 {t("auto · dice lo speech")}</option>
                     <option value="parlata">🗣 {t("parlata · lip-sync")}</option>
                     <option value="muta">🔇 {t("muta · voce in montaggio")}</option>
+                    {/* La clip nasce DALLA voce: ElevenLabs legge lo speech con
+                        la voce del progetto, InfiniTalk sincronizza le labbra.
+                        Stessa voce in tutte le scene — mai quella del modello. */}
+                    <option value="voce">🎤 {t("voce standard · lip-sync vero")}</option>
                   </select>
                 </label>
                 {/* Lo stato emotivo: neutro di default. Scelto, entra nel prompt

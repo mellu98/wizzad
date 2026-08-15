@@ -8753,6 +8753,13 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .sb-frame.tall { width: 148px; aspect-ratio: 9 / 16; }
 .sb-frame.square { width: 172px; aspect-ratio: 1 / 1; }
 .sb-frame img, .sb-frame video { object-fit: contain; background: var(--bg); }
+/* Col media dentro il box smette di imporre la SUA proporzione: si adatta a
+   quella del file, e la clip si vede grande e intera invece che rimpicciolita
+   in un riquadro sbagliato. Il vuoto tratteggiato resta col formato progetto. */
+.sb-frame:has(img), .sb-frame:has(video) { aspect-ratio: auto; border-style: solid; }
+.sb-frame:has(img) img, .sb-frame:has(video) video {
+  width: 100%; height: auto; max-height: 340px; display: block;
+}
 .sb-audio { width: 200px; }
 .sb-frames:has(.tall) .sb-audio { width: 148px; }
 .sb-frames:has(.square) .sb-audio { width: 172px; }
