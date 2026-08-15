@@ -93,8 +93,8 @@ export default function Topbar({ title }: { title?: string }) {
           if (!first.current) {
             fresh.push({
               key, kind: "approve", proposalId: p.id,
-              title: "Un agente ha finito un lavoro",
-              body: `${p.title} — vuole scrivere in ${p.section_path}.`,
+              title: tr("Un agente ha finito un lavoro"),
+              body: `${p.title} — ${tr("vuole scrivere in")} ${p.section_path}.`,
               href: "/hermes/approvazioni",
             });
           }
@@ -105,7 +105,7 @@ export default function Topbar({ title }: { title?: string }) {
           announced.current.add(key);
           if (!first.current) {
             fresh.push({
-              key, kind: "done", title: "Task pronto da rivedere",
+              key, kind: "done", title: tr("Task pronto da rivedere"),
               body: `#${t.id} · ${t.title}`, href: "/hermes/tasks",
             });
           }
@@ -116,8 +116,8 @@ export default function Topbar({ title }: { title?: string }) {
           announced.current.add(key);
           if (!first.current) {
             fresh.push({
-              key, kind: "error", title: `${e.agent} si è fermato`,
-              body: (e.error ?? "Errore non registrato").slice(0, 130), href: "/hermes/runs",
+              key, kind: "error", title: `${e.agent} ${tr("si è fermato")}`,
+              body: (e.error ?? tr("Errore non registrato")).slice(0, 130), href: "/hermes/runs",
             });
           }
         }
@@ -149,8 +149,8 @@ export default function Topbar({ title }: { title?: string }) {
         if (toastKey) drop(toastKey);
         const confirmToast: Toast = {
           key: `ok-${id}-${action}`, kind: "done",
-          title: action === "approve" ? "Approvato e scritto" : "Proposta scartata",
-          body: action === "approve" ? "Il contenuto è stato scritto nella Bibbia." : "Nessuna modifica applicata.",
+          title: action === "approve" ? tr("Approvato e scritto") : tr("Proposta scartata"),
+          body: action === "approve" ? tr("Il contenuto è stato scritto nella Bibbia.") : tr("Nessuna modifica applicata."),
         };
         setToasts((cur) => [confirmToast, ...cur].slice(0, 4));
       }

@@ -4,6 +4,7 @@ import { kieConfig, higgsfieldConfig } from "./providers";
 import { elevenConfig } from "./elevenlabs";
 import { listaModelli } from "./models";
 import { brandAttivo } from "@/lib/brand";
+import { tradutt } from "@/lib/i18n/attiva";
 
 // Perché lo Studio non genera.
 //
@@ -33,6 +34,8 @@ const MODELLO_IGNOTO = /model name .* not supported|not supported.*model/i;
 export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare: boolean }> {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
+  // La diagnosi esce nella lingua dell'account: è una notifica, non un log.
+  const t = await tradutt();
   const [kie, higgs, eleven, modelli, erroriRes] = await Promise.all([
     kieConfig(),
     higgsfieldConfig(),
@@ -59,34 +62,34 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
 
   if (!kie) {
     blocchi.push({
-      gravita: "ferma", titolo: "KIE non collegato",
-      motivo: "Senza API key non parte nessuna immagine e nessuna clip.",
-      azione: "Incolla la API key di KIE.", href: "/integrazioni/kie",
+      gravita: "ferma", titolo: t("KIE non collegato"),
+      motivo: t("Senza API key non parte nessuna immagine e nessuna clip."),
+      azione: t("Incolla la API key di KIE."), href: "/integrazioni/kie",
     });
   } else {
     const senzaCrediti = motivi.find((m) => SENZA_CREDITI.test(m));
     if (senzaCrediti) {
       blocchi.push({
-        gravita: "ferma", titolo: "KIE è senza crediti",
-        motivo: `Il provider ha risposto: «${senzaCrediti.trim().slice(0, 160)}». La chiave è valida, il conto è a zero.`,
-        azione: "Ricarica i crediti su kie.ai. Finché è a secco ogni generazione fallisce subito — il budget viene rilasciato, quindi non stai perdendo soldi, ma non esce nulla.",
+        gravita: "ferma", titolo: t("KIE è senza crediti"),
+        motivo: `${t("Il provider ha risposto:")} «${senzaCrediti.trim().slice(0, 160)}». ${t("La chiave è valida, il conto è a zero.")}`,
+        azione: t("Ricarica i crediti su kie.ai. Finché è a secco ogni generazione fallisce subito — il budget viene rilasciato, quindi non stai perdendo soldi, ma non esce nulla."),
         href: "/integrazioni/kie",
       });
     }
     const modelloIgnoto = motivi.find((m) => MODELLO_IGNOTO.test(m));
     if (modelloIgnoto) {
       blocchi.push({
-        gravita: "ferma", titolo: "Un modello del catalogo non esiste su KIE",
-        motivo: `Il provider ha risposto: «${modelloIgnoto.trim().slice(0, 160)}». Gli id cambiano nel market di KIE: quello salvato non è più valido.`,
-        azione: "Apri il catalogo e correggi il model_id del motore che stai usando con quello esatto della pagina KIE.",
+        gravita: "ferma", titolo: t("Un modello del catalogo non esiste su KIE"),
+        motivo: `${t("Il provider ha risposto:")} «${modelloIgnoto.trim().slice(0, 160)}». ${t("Gli id cambiano nel market di KIE: quello salvato non è più valido.")}`,
+        azione: t("Apri il catalogo e correggi il model_id del motore che stai usando con quello esatto della pagina KIE."),
         href: "/studio/motori",
       });
     }
     if (!kie.eurPerCredito) {
       blocchi.push({
-        gravita: "limita", titolo: "Il costo reale non è in euro",
-        motivo: "KIE risponde in crediti, non in euro. Senza il tasso, il costo consolidato resta la stima e il tetto giornaliero non misura la spesa vera.",
-        azione: "Aggiungi `eur_per_credito` alla configurazione KIE (lo trovi sulla tua fattura: euro spesi ÷ crediti consumati).",
+        gravita: "limita", titolo: t("Il costo reale non è in euro"),
+        motivo: t("KIE risponde in crediti, non in euro. Senza il tasso, il costo consolidato resta la stima e il tetto giornaliero non misura la spesa vera."),
+        azione: t("Aggiungi `eur_per_credito` alla configurazione KIE (lo trovi sulla tua fattura: euro spesi ÷ crediti consumati)."),
         href: "/integrazioni/kie",
       });
     }
@@ -97,18 +100,18 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
   const orfani = modelli.filter((m) => m.enabled && m.provider === "higgsfield" && !higgs);
   if (orfani.length > 0) {
     blocchi.push({
-      gravita: "limita", titolo: `${orfani.length} motore/i abilitati senza provider collegato`,
-      motivo: `${orfani.map((m) => m.label).join(", ")}: Higgsfield non è configurato, quindi scegliendoli la generazione fallisce.`,
-      azione: "Collega Higgsfield oppure disabilita questi motori nel catalogo.",
+      gravita: "limita", titolo: `${orfani.length} ${t("motori abilitati senza provider collegato")}`,
+      motivo: `${orfani.map((m) => m.label).join(", ")}: ${t("Higgsfield non è configurato, quindi scegliendoli la generazione fallisce.")}`,
+      azione: t("Collega Higgsfield oppure disabilita questi motori nel catalogo."),
       href: "/studio/motori",
     });
   }
 
   if (!eleven) {
     blocchi.push({
-      gravita: "limita", titolo: "ElevenLabs non collegato",
-      motivo: "La voce unica e le voci di scena non possono partire. Le clip parlano comunque con l'audio nativo del modello video, ma i sottotitoli del montaggio restano approssimati sulla lunghezza delle parole invece di essere cronometrati sulle parole vere.",
-      azione: "Incolla la API key di ElevenLabs per abilitare la presa unica.",
+      gravita: "limita", titolo: t("ElevenLabs non collegato"),
+      motivo: t("La voce unica e le voci di scena non possono partire. Le clip parlano comunque con l'audio nativo del modello video, ma i sottotitoli del montaggio restano approssimati sulla lunghezza delle parole invece di essere cronometrati sulle parole vere."),
+      azione: t("Incolla la API key di ElevenLabs per abilitare la presa unica."),
       href: "/integrazioni",
     });
   }

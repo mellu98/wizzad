@@ -65,9 +65,7 @@ export default async function StudioPage() {
         <div className="hm-greet">{t("Dall'angolo alla clip montata, senza uscire da qui")}</div>
         <h1 className="hm-titolo">{t("Le tue ads")}</h1>
         <p className="hm-sub">
-          Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna,
-          si generano i frame e le clip, si fa una <b>voce unica</b> per tutta l&apos;ad e si esce
-          con un progetto di montaggio pronto.
+          {t("Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna, si generano i frame e le clip, si fa una voce unica per tutta l'ad e si esce con un progetto di montaggio pronto.")}
         </p>
       </div>
 
@@ -96,25 +94,25 @@ export default async function StudioPage() {
           <Link className="kpi kpi-link" href="/studio/motori"
             style={{ ["--kpi-accent" as string]: b.daily_cap > 0 ? "var(--series-1)" : "var(--series-3)" }}>
             <div className="head"><span className="label">{t("Budget AI di oggi")}</span></div>
-            <div className="value">{b.daily_cap > 0 ? eur.format(b.residuo) : "Fermo"}</div>
+            <div className="value">{b.daily_cap > 0 ? eur.format(b.residuo) : t("Fermo")}</div>
             <div className="detail">
               {b.daily_cap > 0
-                ? `residuo su ${eur.format(b.daily_cap)} · speso ${eur.format(b.speso)}`
-                : "tetto a zero: nessuna generazione può partire"}
+                ? `${t("residuo su")} ${eur.format(b.daily_cap)} · ${t("speso")} ${eur.format(b.speso)}`
+                : t("tetto a zero: nessuna generazione può partire")}
             </div>
           </Link>
           <Link className="kpi kpi-link" href="/studio/motori"
             style={{ ["--kpi-accent" as string]: prov.kie ? "var(--series-2)" : "var(--series-3)" }}>
             <div className="head"><span className="label">{t("Provider")}</span></div>
-            <div className="value">{prov.kie ? "KIE attivo" : "Da collegare"}</div>
-            <div className="detail">{prov.higgsfield ? "Higgsfield collegato" : "Higgsfield non configurato"}</div>
+            <div className="value">{prov.kie ? t("KIE attivo") : t("Da collegare")}</div>
+            <div className="detail">{prov.higgsfield ? t("Higgsfield collegato") : t("Higgsfield non configurato")}</div>
           </Link>
           <Link className="kpi kpi-link" href="/studio/avatar"
             style={{ ["--kpi-accent" as string]: conFoto > 0 ? "var(--series-4)" : "var(--series-3)" }}>
             <div className="head"><span className="label">{t("Avatar")}</span></div>
             <div className="value">{avatars.length}</div>
             <div className="detail">
-              {conFoto > 0 ? `${conFoto} con foto di riferimento` : "nessuno con foto: il volto cambierà a ogni clip"}
+              {conFoto > 0 ? `${conFoto} ${t("con foto di riferimento")}` : t("nessuno con foto: il volto cambierà a ogni clip")}
             </div>
           </Link>
           <Link className="kpi kpi-link" href="/studio/collegamenti"
@@ -137,27 +135,26 @@ export default async function StudioPage() {
           </div>
           {progetti.length === 0 ? (
             <p className="tk-muted">
-              Nessuna ad in lavorazione. Premi <b>＋ Nuova ad</b>: scegli il formato (UGC, Skeleton,
-              Claymation, Podcast…), l&apos;angolo, l&apos;avatar — e il progetto parte già con i suoi beat.
+              {t("Nessuna ad in lavorazione. Premi ＋ Nuova ad: scegli il formato (UGC, Skeleton, Claymation, Podcast…), l'angolo, l'avatar — e il progetto parte già con i suoi beat.")}
             </p>
           ) : (
             <>
               {gruppi.map((g) => (
                 <div className="crt-gruppo" key={g.cartella?.id ?? "senza"}>
                   <div className="crt-gruppo-h">
-                    <b>🗂 {g.cartella ? g.cartella.name : "Senza cartella"}</b>
-                    <span className="tk-muted">{g.progetti.length} progett{g.progetti.length === 1 ? "o" : "i"}</span>
+                    <b>🗂 {g.cartella ? g.cartella.name : t("Senza cartella")}</b>
+                    <span className="tk-muted">{g.progetti.length} {g.progetti.length === 1 ? t("progetto") : t("progetti")}</span>
                     {g.cartella && (
                       <>
                         <span className={`crt-bibbia ${g.cartella.bibbia_mode === "propria" ? "propria" : ""}`}>
-                          {g.cartella.bibbia_mode === "propria" ? "❖ Bibbia propria" : "❖ Bibbia del brand"}
+                          {g.cartella.bibbia_mode === "propria" ? t("❖ Bibbia propria") : t("❖ Bibbia del brand")}
                         </span>
                         <CartellaAzioni id={g.cartella.id} nome={g.cartella.name} bibbiaPropria={g.cartella.bibbia_mode === "propria"} />
                       </>
                     )}
                   </div>
                   {g.progetti.length === 0 ? (
-                    <p className="tk-muted" style={{ fontSize: 12 }}>Vuota: assegna un progetto dalla sua pagina, o creane uno nuovo qui dentro.</p>
+                    <p className="tk-muted" style={{ fontSize: 12 }}>{t("Vuota: assegna un progetto dalla sua pagina, o creane uno nuovo qui dentro.")}</p>
                   ) : (
                     <div className="st-grid">
                       {g.progetti.map((p) => {
@@ -204,13 +201,13 @@ export default async function StudioPage() {
                   {jobs.map((j) => (
                     <tr key={j.id}>
                       <td>#{j.id}</td>
-                      <td>{j.kind === "video" ? "Clip" : "Immagine"}</td>
+                      <td>{j.kind === "video" ? t("Clip") : t("Immagine")}</td>
                       <td className={j.status === "error" ? "tk-bad" : j.status === "done" ? "tk-good" : ""}>
                         {j.status}{j.error ? ` — ${j.error}` : ""}
                       </td>
                       <td style={{ textAlign: "right" }}>
                         {eur.format(Number(j.cost_actual ?? j.cost_estimate))}
-                        {j.cost_actual == null && <span className="tk-muted"> (stima)</span>}
+                        {j.cost_actual == null && <span className="tk-muted"> {t("(stima)")}</span>}
                       </td>
                       <td>{new Date(j.created_at).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
                     </tr>

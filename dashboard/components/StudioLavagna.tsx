@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { FLOWS, SEZIONI, flowById, sezioneById, sezioneDiScena, durataFlow } from "@/lib/studio/flows";
 import { verificaSpeech, parolePerDurata, durataPerSpeech } from "@/lib/studio/prompting";
+import { useT } from "@/components/LinguaProvider";
 
 // La lavagna dell'ad.
 //
@@ -29,6 +30,7 @@ export default function StudioLavagna({
   scene: Scena[]; angoliBibbia: string[];
 }) {
   const router = useRouter();
+  const t = useT();
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [apriFlow, setApriFlow] = useState(false);
@@ -207,89 +209,119 @@ export default function StudioLavagna({
 
       <div className="lav-top">
         <div className="lav-flow">
-          <span className="lav-eti">Flow</span>
+          <span className="lav-eti">{t("Flow")}</span>
           <button className="tk-btn" type="button" onClick={() => setApriFlow(!apriFlow)}>
-            {f ? `${f.nome} ▾` : "Scegli un flow vincente ▾"}
+            {f ? `${f.nome} ▾` : `${t("Scegli un flow vincente")} ▾`}
           </button>
           {f && <span className="lav-fonte">{f.fonte}</span>}
         </div>
         <div className="lav-stato">
-          <b>{scritte}/{scene.length}</b> scritte · <b>{conClip}/{scene.length}</b> girate ·{" "}
+          <b>{scritte}/{scene.length}</b> {t("scritte")} · <b>{conClip}/{scene.length}</b> {t("girate")} ·{" "}
           <b>{Math.floor(durataTot / 60)}:{String(durataTot % 60).padStart(2, "0")}</b>
         </div>
         <button className="sb-all" type="button" disabled={busy === "sc-tutte" || scene.length === 0}
           onClick={() => scrivi(undefined, 1)}>
-          {busy === "sc-tutte" ? "Scrivo…" : "✦ Sviluppa le sezioni vuote"}
+          {busy === "sc-tutte" ? t("Scrivo…") : `✦ ${t("Sviluppa le sezioni vuote")}`}
         </button>
       </div>
 
       <div className="lav-angolo">
-        <span className="lav-eti">Angolo</span>
+        <span className="lav-eti">{t("Angolo")}</span>
         <input value={mioAngolo} onChange={(e) => setMioAngolo(e.target.value)}
-          placeholder="Scrivi il tuo angolo, oppure lascia vuoto: lo prende dalla Bibbia" />
+          placeholder={t("Scrivi il tuo angolo, oppure lascia vuoto: lo prende dalla Bibbia")} />
         {angoliBibbia.length > 0 && (
           <select value="" onChange={(e) => { if (e.target.value) setMioAngolo(e.target.value); }}>
-            <option value="">↓ dalla Bibbia ({angoliBibbia.length})</option>
+            <option value="">↓ {t("dalla Bibbia")} ({angoliBibbia.length})</option>
             {angoliBibbia.map((a, i) => <option key={i} value={a}>{a.slice(0, 90)}</option>)}
           </select>
         )}
       </div>
 
-      {/* Il copione finale: si scrive (o si incolla) intero, si sceglie quanto
-          devono durare le clip, e si spezza in scene. Due strade: «dividi» lo
-          rispetta parola per parola; «adatta» lo riscrive per ONYX. Un pezzo
-          corto prende in automatico una scena più corta. */}
+      {/* Il copione finale, a due colonne: a sinistra IL TESTO (l'unica cosa
+          che conta), a destra i passi in ordine — durata e poi le tre strade
+          per trasformarlo in scene, ognuna con la sua spiegazione scritta,
+          non nascosta in un tooltip. Chi non ha mai montato un'ad deve poter
+          leggere cosa succede prima di premere. */}
       <div className="lav-copione">
         <div className="lav-cop-h">
-          <span className="lav-eti">Copione finale</span>
+          <span className="lav-eti">{t("Copione finale")}</span>
           <span className="lav-cop-hint">
-            scrivilo da zero o incollalo — poi si spezza in scene sulla durata clip che scegli
+            {t("scrivilo da zero o incollalo — poi si spezza in scene sulla durata clip che scegli")}
           </span>
           <button className="lav-cop-toggle" type="button" onClick={() => setApriCopione((a) => !a)}>
-            {apriCopione ? "▾ chiudi" : "▸ apri"}
+            {apriCopione ? `▾ ${t("chiudi")}` : `▸ ${t("apri")}`}
           </button>
         </div>
         {apriCopione && (
-          <>
-            <div className="lav-cop-fonte">
-              <button className="tk-btn" type="button" disabled={!!busy} onClick={rifaiDaRiferimento}
-                title="L'AI riscrive per intero il transcript dell'ad di riferimento come copy italiano per ONYX: un testo continuo che arriva qui, da leggere e correggere prima di dividere.">
-                {busy === "riscrivi" ? "Riscrivo…" : "↻ Il copy rifatto dal riferimento"}
-              </button>
-              <span className="lav-cop-hint">oppure scrivilo/incollalo tu qui sotto — il testo che approvi è quello che va in scena</span>
-            </div>
-            <textarea className="lav-cop-testo" value={copione} onChange={(e) => setCopione(e.target.value)}
-              placeholder="Il copione intero dell'ad, dall'hook alla CTA. Da zero, incollato, o rifatto dal riferimento col bottone qui sopra." />
-            <div className="lav-cop-bar">
-              <label className="lav-cop-dur">
-                Clip da
-                <select value={secondiClip} onChange={(e) => setSecondiClip(Number(e.target.value))}>
-                  <option value={3}>3 secondi · ritmo serrato</option>
-                  <option value={5}>5 secondi · veloce</option>
-                  <option value={8}>8 secondi · standard</option>
-                  <option value={10}>10 secondi · respirato</option>
-                </select>
-              </label>
+          <div className="lav-cop-due">
+            {/* ── Sinistra: il copy ── */}
+            <div className="lav-cop-sx">
+              <div className="lav-passo-h">
+                <span className="lav-passo-n">1</span>
+                <b>{t("Il copy dell'ad")}</b>
+                <span className="lav-cop-hint">{t("scrivilo, incollalo, o fattelo rifare dal riferimento")}</span>
+              </div>
+              <div className="lav-cop-fonte">
+                <button className="tk-btn" type="button" disabled={!!busy} onClick={rifaiDaRiferimento}
+                  title={t("L'AI riscrive per intero il transcript dell'ad di riferimento come copy per il tuo brand: un testo continuo che arriva qui, da leggere e correggere prima di dividere.")}>
+                  {busy === "riscrivi" ? t("Riscrivo…") : `↻ ${t("Il copy rifatto dal riferimento")}`}
+                </button>
+              </div>
+              <textarea className="lav-cop-testo" value={copione} onChange={(e) => setCopione(e.target.value)}
+                placeholder={t("Il copione intero dell'ad, dall'hook alla CTA. Da zero, incollato, o rifatto dal riferimento col bottone qui sopra.")} />
               <span className="lav-cop-conto">
-                {contaCopione > 0 && `${contaCopione} parole → ~${Math.max(1, Math.ceil(contaCopione / parolePerDurata(secondiClip).max))} scene`}
+                {contaCopione > 0
+                  ? `${contaCopione} ${t("parole")} → ~${Math.max(1, Math.ceil(contaCopione / parolePerDurata(secondiClip).max))} ${t("scene")}`
+                  : t("Il conteggio delle scene compare mentre scrivi.")}
               </span>
-              <button className="tk-btn" type="button" disabled={!!busy || !copione.trim()}
-                title="Per script GIÀ progettati, con tempi tipo (0-8), descrizioni di scena e battute: le battute restano parola per parola, le descrizioni diventano la regia, i timestamp le durate. L'AI smonta, non riscrive."
-                onClick={importaScript}>
-                {busy === "importa" ? "Smonto…" : "🎬 Importa script (con regia)"}
-              </button>
-              <button className="tk-btn" type="button" disabled={!!busy || !copione.trim()}
-                title="L'AI riscrive il testo per ONYX e lo divide in scene con regia, in una chiamata sola. Il testo NON resta parola per parola."
-                onClick={() => dividi(true)}>
-                {busy === "adatta" ? "…" : "🇮🇹 Adatta e dividi"}
-              </button>
-              <button className="sb-all" type="button" disabled={!!busy || !copione.trim()}
-                title="Il testo resta ESATTAMENTE questo: si divide sui confini di frase dentro il budget parole della durata scelta (un pezzo corto = scena più corta, automatico), e ogni scena riceve la sua regia scritta in sequenza."
-                onClick={dividiECompleta}>
-                {busy === "dividi" ? "Lavoro…" : "✂ Dividi e completa le scene"}
-              </button>
             </div>
-          </>
+
+            {/* ── Destra: i passi ── */}
+            <div className="lav-cop-dx">
+              <div className="lav-passo">
+                <div className="lav-passo-h">
+                  <span className="lav-passo-n">2</span>
+                  <b>{t("Quanto dura ogni clip")}</b>
+                </div>
+                <select className="lav-cop-durata" value={secondiClip} onChange={(e) => setSecondiClip(Number(e.target.value))}>
+                  <option value={3}>{t("3 secondi · ritmo serrato")}</option>
+                  <option value={5}>{t("5 secondi · veloce")}</option>
+                  <option value={8}>{t("8 secondi · standard")}</option>
+                  <option value={10}>{t("10 secondi · respirato")}</option>
+                </select>
+                <p className="lav-passo-nota">{t("Ogni durata regge un numero preciso di parole: il copy si spezza su questa misura.")}</p>
+              </div>
+
+              <div className="lav-passo">
+                <div className="lav-passo-h">
+                  <span className="lav-passo-n">3</span>
+                  <b>{t("Trasformalo in scene")}</b>
+                </div>
+
+                <button className="sb-all lav-via" type="button" disabled={!!busy || !copione.trim()}
+                  onClick={dividiECompleta}>
+                  {busy === "dividi" ? t("Lavoro…") : `✂ ${t("Dividi e completa le scene")}`}
+                </button>
+                <p className="lav-passo-nota">{t("La strada normale. Il testo resta parola per parola: si divide in scene e ognuna riceve la sua regia, scritta in sequenza.")}</p>
+
+                <button className="tk-btn lav-via" type="button" disabled={!!busy || !copione.trim()}
+                  onClick={() => dividi(true)}>
+                  {busy === "adatta" ? "…" : `✍ ${t("Adatta e dividi")}`}
+                </button>
+                <p className="lav-passo-nota">{t("L'AI riscrive il testo per il tuo brand e poi lo divide. Il testo NON resta uguale.")}</p>
+
+                <button className="tk-btn lav-via" type="button" disabled={!!busy || !copione.trim()}
+                  onClick={importaScript}>
+                  {busy === "importa" ? t("Smonto…") : `🎬 ${t("Importa script (con regia)")}`}
+                </button>
+                <p className="lav-passo-nota">{t("Per script già progettati, con tempi e descrizioni: battute intatte, descrizioni → regia, timestamp → durate.")}</p>
+
+                {!copione.trim() && (
+                  <p className="lav-passo-blocco">{t("I bottoni si accendono quando c'è il copy nella colonna di sinistra.")}</p>
+                )}
+              </div>
+            </div>
+          </div>
         )}
       </div>
 

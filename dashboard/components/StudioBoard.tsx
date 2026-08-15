@@ -16,6 +16,7 @@ import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 import SceneComposer from "@/components/SceneComposer";
 import SceneFramePicker from "@/components/SceneFramePicker";
 import type { LayoutScena } from "@/lib/studio/composizione";
+import { useT } from "@/components/LinguaProvider";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
 // speech, regia e i tre bottoni di generazione — immagine, clip, voce — col
@@ -65,6 +66,7 @@ export default function StudioBoard({
   spesa: SpesaProgetto | null;
 }) {
   const router = useRouter();
+  const t = useT();
   const [aperto, setAperto] = useState<number | null>(null);
   const [tab, setTab] = useState<"lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "finale">(
     // Si parte da dove c'è lavoro da fare: progetto vergine → riferimento
@@ -487,21 +489,23 @@ export default function StudioBoard({
   ];
 
   // La prossima azione: una sola, calcolata, col bottone che porta lì.
+  // Tradotta QUI, alla costruzione: i testi coi numeri dentro non possono
+  // essere chiavi di catalogo, quindi si compongono da pezzi tradotti.
   const prossimo = inCoda
-    ? { testo: "Generazioni in corso: i risultati arrivano da soli, non serve ripremere.", bottone: null as null | { label: string; vai: typeof tab } }
+    ? { testo: t("Generazioni in corso: i risultati arrivano da soli, non serve ripremere."), bottone: null as null | { label: string; vai: typeof tab } }
     : nScene === 0 || conCopy === 0
-      ? { testo: "Si parte dal copione: scegli le sezioni del flow e falle sviluppare all'AI. Il copy costa millesimi, una clip cinquanta centesimi — si gioca qui.", bottone: { label: "✎ Scrivi il copione", vai: "lavagna" as const } }
+      ? { testo: t("Si parte dal copione: scegli le sezioni del flow e falle sviluppare all'AI. Il copy costa millesimi, una clip cinquanta centesimi — si gioca qui."), bottone: { label: `✎ ${t("Scrivi il copione")}`, vai: "lavagna" as const } }
       : conCopy < nScene
-        ? { testo: `${nScene - conCopy} scene sono ancora senza battuta: si scrivono nella Lavagna prima di generare qualsiasi cosa.`, bottone: { label: "✎ Completa il copione", vai: "lavagna" as const } }
+        ? { testo: `${nScene - conCopy} ${t("scene sono ancora senza battuta: si scrivono nella Lavagna prima di generare qualsiasi cosa.")}`, bottone: { label: `✎ ${t("Completa il copione")}`, vai: "lavagna" as const } }
         : conRegia < nScene
-          ? { testo: `Il copione c'è. Ora la regia: ${nScene - conRegia} scene non dicono ancora cosa si vede. Ogni scena vuole il suo prompt.`, bottone: { label: "🎬 Scrivi la regia", vai: "storyboard" as const } }
+          ? { testo: `${t("Il copione c'è. Ora la regia:")} ${nScene - conRegia} ${t("scene non dicono ancora cosa si vede. Ogni scena vuole il suo prompt.")}`, bottone: { label: `🎬 ${t("Scrivi la regia")}`, vai: "storyboard" as const } }
           : conFrame < nScene
-            ? { testo: `Mancano ${nScene - conFrame} immagini di partenza: sono il frame che tiene fermo il personaggio. «Genera tutto» le fa in parallelo.`, bottone: { label: "🖼 Genera le immagini", vai: "storyboard" as const } }
+            ? { testo: `${t("Mancano")} ${nScene - conFrame} ${t("immagini di partenza: sono il frame che tiene fermo il personaggio. «Genera tutto» le fa in parallelo.")}`, bottone: { label: `🖼 ${t("Genera le immagini")}`, vai: "storyboard" as const } }
             : !voceUnica && conClip < nScene
-              ? { testo: "Prima delle clip, la voce unica: una presa sola fissa le durate vere delle scene e i sottotitoli al fotogramma. Farla dopo significa clip da rigenerare.", bottone: { label: "🎙 Fai la voce unica", vai: "finale" as const } }
+              ? { testo: t("Prima delle clip, la voce unica: una presa sola fissa le durate vere delle scene e i sottotitoli al fotogramma. Farla dopo significa clip da rigenerare."), bottone: { label: `🎙 ${t("Fai la voce unica")}`, vai: "finale" as const } }
               : conClip < nScene
-                ? { testo: `Le durate sono quelle vere. Mancano ${nScene - conClip} clip: «Genera tutto» fa partire quelle delle scene pronte.`, bottone: { label: "▶ Genera le clip", vai: "storyboard" as const } }
-                : { testo: "Tutte le clip ci sono: scarica il pacchetto di montaggio e chiudi in CapCut o con Remotion.", bottone: { label: "📦 Vai alla consegna", vai: "finale" as const } };
+                ? { testo: `${t("Le durate sono quelle vere. Mancano")} ${nScene - conClip} ${t("clip: «Genera tutto» fa partire quelle delle scene pronte.")}`, bottone: { label: `▶ ${t("Genera le clip")}`, vai: "storyboard" as const } }
+                : { testo: t("Tutte le clip ci sono: scarica il pacchetto di montaggio e chiudi in CapCut o con Remotion."), bottone: { label: `📦 ${t("Vai alla consegna")}`, vai: "finale" as const } };
 
   return (
     <div className="sb">
@@ -512,7 +516,7 @@ export default function StudioBoard({
               className={`sb-passo ${p.stato} ${tab === p.tab ? "on" : ""}`}
               onClick={() => setTab(p.tab)}>
               <span className="sb-passo-n">{p.stato === "fatto" ? "✓" : p.n}</span>
-              <span className="sb-passo-l">{p.label}</span>
+              <span className="sb-passo-l">{t(p.label)}</span>
               {p.conta && <span className="sb-passo-c">{p.conta}</span>}
             </button>
           ))}
@@ -527,7 +531,7 @@ export default function StudioBoard({
               onClick={() => provaVoce(voce)}>▶</button>
           )}
           <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
-            {busy.tutto ? "In lavorazione…" : "▶ Genera tutto"}
+            {busy.tutto ? t("In lavorazione…") : `▶ ${t("Genera tutto")}`}
           </button>
         </div>
       </div>
@@ -535,7 +539,7 @@ export default function StudioBoard({
       {/* La prossima azione, una sola. È la differenza fra un tool che si
           impara e un tool che si usa. */}
       <div className={`sb-next ${inCoda ? "coda" : ""}`}>
-        <span className="sb-next-eti">{inCoda ? "In corso" : "Prossimo passo"}</span>
+        <span className="sb-next-eti">{inCoda ? t("In corso") : t("Prossimo passo")}</span>
         <span className="sb-next-txt">{prossimo.testo}</span>
         {prossimo.bottone && tab !== prossimo.bottone.vai && (
           <button className="sb-next-btn" type="button" onClick={() => setTab(prossimo.bottone!.vai)}>
@@ -587,9 +591,9 @@ export default function StudioBoard({
           {scene.map((s) => (
             <div key={s.id} className={`sb-scene ${s.status === "error" ? "err" : ""}`}>
               <div className="sb-scene-head">
-                <span className="sb-n">Scena {s.idx}</span>
+                <span className="sb-n">{t("Scena")} {s.idx}</span>
                 {s.beat && <span className="sb-beat">{s.beat}</span>}
-                <span className="sb-durbox" title="Durata della clip in secondi">
+                <span className="sb-durbox" title={t("Durata della clip in secondi")}>
                   <input
                     className="sb-dur" type="number" min={2} max={30} value={s.duration_s}
                     onChange={(e) => patchScena(s.id, { duration_s: Number(e.target.value) })}
@@ -598,72 +602,90 @@ export default function StudioBoard({
                   <span className="sb-dur-s">s</span>
                 </span>
                 <span className={`sb-st sb-st-${s.status}`}>
-                  {s.status === "generating" ? "in generazione…" : s.status === "done" ? "clip pronta" : s.status === "error" ? "errore" : "bozza"}
+                  {s.status === "generating" ? t("in generazione…") : s.status === "done" ? t("clip pronta") : s.status === "error" ? t("errore") : t("bozza")}
                 </span>
               </div>
+              {/* Ogni selettore porta la sua etichetta scritta sopra: cinque
+                  select anonimi in fila si imparano, cinque etichettati si
+                  usano al primo giro. */}
               <div className="sb-scelte">
-                <select className="sb-mani" value={s.shot ?? "non_specificato"} title="Cosa fanno le mani nella clip"
-                  onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
-                  {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{m.label}</option>)}
-                </select>
+                <label className="sb-scelta">
+                  <span className="sb-scelta-l">{t("Mani")}</span>
+                  <select className="sb-mani" value={s.shot ?? "non_specificato"} title={t("Cosa fanno le mani nella clip")}
+                    onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
+                    {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{t(m.label)}</option>)}
+                  </select>
+                </label>
                 {/* La voce di QUESTA scena: vuoto = quella del progetto. In
                     un'ad con più personaggi ognuno ha la sua. */}
-                <select className="sb-mani" value={s.voice_id ?? ""}
-                  title="La voce di questa scena (ElevenLabs): vuoto = la voce del progetto"
-                  onChange={(e) => {
-                    const v = e.target.value || null;
-                    patchScena(s.id, { voice_id: v });
-                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, voice_id: v });
-                    if (v) provaVoce(v);
-                  }}>
-                  <option value="">🎙 voce del progetto</option>
-                  {voci.map((v) => (
-                    <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>
-                  ))}
-                </select>
+                <label className="sb-scelta">
+                  <span className="sb-scelta-l">{t("Voce")}</span>
+                  <select className="sb-mani" value={s.voice_id ?? ""}
+                    title={t("La voce di questa scena (ElevenLabs): vuoto = la voce del progetto")}
+                    onChange={(e) => {
+                      const v = e.target.value || null;
+                      patchScena(s.id, { voice_id: v });
+                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, voice_id: v });
+                      if (v) provaVoce(v);
+                    }}>
+                    <option value="">🎙 {t("voce del progetto")}</option>
+                    {voci.map((v) => (
+                      <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>
+                    ))}
+                  </select>
+                </label>
                 {/* La clip parla o è muta: due protocolli di produzione. Auto =
                     se c'è lo speech lo dice, com'è sempre stato. */}
-                <select className="sb-mani" value={s.audio_mode ?? "auto"}
-                  title="La clip segue lo speech (lip-sync) oppure nasce muta, con la voce sopra in montaggio"
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    patchScena(s.id, { audio_mode: v });
-                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, audio_mode: v });
-                  }}>
-                  <option value="auto">🔊 auto · dice lo speech</option>
-                  <option value="parlata">🗣 parlata · lip-sync</option>
-                  <option value="muta">🔇 muta · voce in montaggio</option>
-                </select>
+                <label className="sb-scelta">
+                  <span className="sb-scelta-l">{t("Audio")}</span>
+                  <select className="sb-mani" value={s.audio_mode ?? "auto"}
+                    title={t("La clip segue lo speech (lip-sync) oppure nasce muta, con la voce sopra in montaggio")}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      patchScena(s.id, { audio_mode: v });
+                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, audio_mode: v });
+                    }}>
+                    <option value="auto">🔊 {t("auto · dice lo speech")}</option>
+                    <option value="parlata">🗣 {t("parlata · lip-sync")}</option>
+                    <option value="muta">🔇 {t("muta · voce in montaggio")}</option>
+                  </select>
+                </label>
                 {/* Lo stato emotivo: neutro di default. Scelto, entra nel prompt
                     come espressione + linguaggio del corpo — «esausto» sono
                     palpebre pesanti e spalle crollate, non una didascalia. */}
-                <select className="sb-mani" value={s.mood ?? ""} title="Lo stato emotivo della scena: entra nella generazione come espressione e corpo"
-                  onChange={(e) => {
-                    const v = e.target.value || null;
-                    patchScena(s.id, { mood: v });
-                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, mood: v });
-                  }}>
-                  <option value="">😐 neutro</option>
-                  <optgroup label="Il problema addosso">
-                    {EMOZIONI.filter((e) => e.gruppo === "negativa").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
-                  </optgroup>
-                  <optgroup label="La soluzione addosso">
-                    {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
-                  </optgroup>
-                </select>
+                <label className="sb-scelta">
+                  <span className="sb-scelta-l">{t("Emozione")}</span>
+                  <select className="sb-mani" value={s.mood ?? ""} title={t("Lo stato emotivo della scena: entra nella generazione come espressione e corpo")}
+                    onChange={(e) => {
+                      const v = e.target.value || null;
+                      patchScena(s.id, { mood: v });
+                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, mood: v });
+                    }}>
+                    <option value="">😐 {t("neutro")}</option>
+                    <optgroup label={t("Il problema addosso")}>
+                      {EMOZIONI.filter((e) => e.gruppo === "negativa").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                    </optgroup>
+                    <optgroup label={t("La soluzione addosso")}>
+                      {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                    </optgroup>
+                  </select>
+                </label>
                 {/* Chi sta in scena: un'ad con due personaggi non ha un volto solo.
                     Vuoto = l'avatar del progetto, come per la voce. */}
-                <select className="sb-mani" value={s.avatar_id ?? ""} title="Chi compare in questa scena (le sue foto entrano nella generazione)"
-                  onChange={(e) => {
-                    const v = e.target.value ? Number(e.target.value) : null;
-                    patchScena(s.id, { avatar_id: v });
-                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
-                  }}>
-                  <option value="">👤 avatar del progetto</option>
-                  {avatars.map((a) => (
-                    <option key={a.id} value={a.id} disabled={!a.conFoto}>{a.name}{a.conFoto ? "" : " — senza foto"}</option>
-                  ))}
-                </select>
+                <label className="sb-scelta">
+                  <span className="sb-scelta-l">{t("Volto")}</span>
+                  <select className="sb-mani" value={s.avatar_id ?? ""} title={t("Chi compare in questa scena (le sue foto entrano nella generazione)")}
+                    onChange={(e) => {
+                      const v = e.target.value ? Number(e.target.value) : null;
+                      patchScena(s.id, { avatar_id: v });
+                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
+                    }}>
+                    <option value="">👤 {t("avatar del progetto")}</option>
+                    {avatars.map((a) => (
+                      <option key={a.id} value={a.id} disabled={!a.conFoto}>{a.name}{a.conFoto ? "" : ` — ${t("senza foto")}`}</option>
+                    ))}
+                  </select>
+                </label>
                 <span className="sb-tools">
                   <button onClick={() => setPicker(s.id)} type="button"
                     title="Scegli da quello che è già stato generato: immagini e clip">
@@ -695,20 +717,20 @@ export default function StudioBoard({
                     ) : (
                       <button className="sb-frame-gen" type="button" disabled={busy[`${s.id}-immagine`]}
                         onClick={() => genera(s, "immagine")}>
-                        {busy[`${s.id}-immagine`] ? "…" : <>Genera<br />start frame<br /><em>{eur(stimaImmagine)}</em></>}
+                        {busy[`${s.id}-immagine`] ? "…" : <>{t("Genera")}<br />start frame<br /><em>{eur(stimaImmagine)}</em></>}
                       </button>
                     )}
                   </div>
                   {/* Il frame può anche VENIRE dalla libreria: usato com'è, o
                       come riferimento da rifare nello stile. */}
                   <button className="sb-frame-lib" type="button" onClick={() => setPicker(s.id)}
-                    title="Scegli il frame dalla libreria, o parti da un'immagine come riferimento">
-                    🖼 {s.start_image_url ? "Cambia dalla libreria" : "Dalla libreria"}
+                    title={t("Scegli il frame dalla libreria, o parti da un'immagine come riferimento")}>
+                    🖼 {s.start_image_url ? t("Cambia dalla libreria") : t("Dalla libreria")}
                   </button>
                   {(s.start_image_url || s.video_url) && (
                     <button className="sb-frame-lib" type="button" onClick={() => void svuotaVisual(s)}
-                      title="Torna alla scena vuota: frame e clip restano in libreria">
-                      🧹 Svuota la scena
+                      title={t("Torna alla scena vuota: frame e clip restano in libreria")}>
+                      🧹 {t("Svuota la scena")}
                     </button>
                   )}
                   {s.start_image_url && (
@@ -780,9 +802,10 @@ export default function StudioBoard({
                 </div>
 
                 <div className="sb-fields">
-                  <label>Speech
+                  <label>
+                    <span className="sb-lab-riga">{t("Cosa dice")} <em className="sb-lab-tec">speech</em></span>
                     <textarea
-                      value={s.speech ?? ""} placeholder="Cosa dice la persona, come lo direbbe davvero…"
+                      value={s.speech ?? ""} placeholder={t("Cosa dice la persona, come lo direbbe davvero…")}
                       onChange={(e) => { inScrittura.current[`${s.id}:speech`] = true; patchScena(s.id, { speech: e.target.value }); }}
                       onBlur={(e) => salva(s.id, "speech", e.target.value)}
                     />
@@ -795,13 +818,13 @@ export default function StudioBoard({
                   </label>
                   <label>
                     <span className="sb-lab-riga">
-                      Regia
+                      {t("Cosa si vede")} <em className="sb-lab-tec">regia</em>
                       {/* Lo speech è cambiato: la regia vecchia racconta un'altra
                           battuta. Il bottone compare solo quando serve. */}
                       {speechToccato[s.id] && (s.speech ?? "").trim() && (
                         <button className="sb-adatta" type="button" disabled={busy[`regia-${s.id}`]}
-                          title="Adatta la regia al nuovo speech" onClick={() => rigeneraRegia(s.id)}>
-                          {busy[`regia-${s.id}`] ? "adatto…" : "↻ adatta al nuovo speech"}
+                          title={t("Adatta la regia al nuovo speech")} onClick={() => rigeneraRegia(s.id)}>
+                          {busy[`regia-${s.id}`] ? t("adatto…") : `↻ ${t("adatta al nuovo speech")}`}
                         </button>
                       )}
                     </span>
@@ -816,7 +839,7 @@ export default function StudioBoard({
                       </span>
                     ) : (
                     <textarea
-                      value={s.prompt ?? ""} placeholder="Inquadratura, ambiente, azione, luce. Il volto lo mette l'avatar."
+                      value={s.prompt ?? ""} placeholder={t("Inquadratura, ambiente, azione, luce. Il volto lo mette l'avatar.")}
                       onChange={(e) => { inScrittura.current[`${s.id}:prompt`] = true; patchScena(s.id, { prompt: e.target.value }); }}
                       onBlur={(e) => salva(s.id, "prompt", e.target.value)}
                     />
@@ -845,31 +868,39 @@ export default function StudioBoard({
                 </div>
               </div>
 
-              {s.error && <div className="sb-err">Errore: {s.error} — la prenotazione è stata rilasciata, ritocca la regia e riprova.</div>}
+              {s.error && <div className="sb-err">{t("Errore:")} {s.error} — {t("la prenotazione è stata rilasciata, ritocca la regia e riprova.")}</div>}
 
               <div className="sb-scene-actions">
                 {s.start_image_url && (
                   <button className="sb-btn" type="button" disabled={busy[`${s.id}-immagine`]}
                     onClick={() => genera(s, "immagine")}>
-                    ↻ Rigenera frame · {eur(stimaImmagine)}
+                    ↻ {t("Rigenera frame")} · {eur(stimaImmagine)}
                   </button>
                 )}
                 <button className="sb-btn sb-btn-go" type="button"
                   disabled={!s.start_image_url || busy[`${s.id}-video`] || s.status === "generating"}
-                  title={!s.start_image_url ? "Serve prima l'immagine iniziale" : ""}
+                  title={!s.start_image_url ? t("Serve prima l'immagine iniziale") : ""}
                   onClick={() => genera(s, "video")}>
-                  {s.video_url ? "↻ Rigenera clip" : "▶ Genera clip"} · {eur(stimaVideo)}
+                  {s.video_url ? `↻ ${t("Rigenera clip")}` : `▶ ${t("Genera clip")}`} · {eur(stimaVideo)}
                 </button>
                 <button className="sb-btn" type="button" disabled={busy[`${s.id}-voce`] || !(s.speech ?? "").trim()}
-                  title={!(s.speech ?? "").trim() ? "Scrivi prima lo speech" : "ElevenLabs: non tocca il budget AI"}
+                  title={!(s.speech ?? "").trim() ? t("Scrivi prima lo speech") : t("ElevenLabs: non tocca il budget AI")}
                   onClick={() => genera(s, "voce")}>
-                  {s.audio_url ? "↻ Rigenera voce" : "♪ Genera voce"}
+                  {s.audio_url ? `↻ ${t("Rigenera voce")}` : `♪ ${t("Genera voce")}`}
                 </button>
+                {/* Il perché di un bottone spento, scritto invece che nascosto
+                    nell'hover: è la riga che rende la card usabile al primo
+                    giro, senza esperienza. */}
+                {!s.start_image_url && !s.video_url && (
+                  <span className="sb-scene-guida">
+                    {t("La clip parte dall'immagine: genera prima lo start frame (o prendilo dalla libreria), poi il bottone si accende.")}
+                  </span>
+                )}
               </div>
             </div>
           ))}
-          <button className="sb-add" onClick={aggiungiScena} type="button">＋ Aggiungi scena</button>
-          {generando && <p className="sb-note">Generazioni in corso: la pagina si aggiorna da sola ogni pochi secondi.</p>}
+          <button className="sb-add" onClick={aggiungiScena} type="button">＋ {t("Aggiungi scena")}</button>
+          {generando && <p className="sb-note">{t("Generazioni in corso: la pagina si aggiorna da sola ogni pochi secondi.")}</p>}
         </div>
       )}
 

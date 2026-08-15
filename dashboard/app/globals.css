@@ -8579,6 +8579,51 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .lav-cop-conto { font-size: 11.5px; color: var(--ink-muted); margin-right: auto; }
 .lav-cop-fonte { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 
+/* Il copione a due colonne: a sinistra il testo, a destra i passi guidati.
+   Ogni azione porta la sua spiegazione scritta sotto — chi non ha esperienza
+   legge cosa succede prima di premere, senza cercare tooltip. */
+.lav-cop-due {
+  display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+  gap: 18px; margin-top: 12px; align-items: start;
+}
+@media (max-width: 900px) { .lav-cop-due { grid-template-columns: 1fr; } }
+.lav-cop-sx { display: flex; flex-direction: column; gap: 8px; }
+.lav-cop-sx .lav-cop-testo { min-height: 260px; margin-top: 0; }
+.lav-cop-sx .lav-cop-fonte { margin-top: 0; }
+.lav-cop-dx {
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--bg);
+}
+.lav-passo { display: flex; flex-direction: column; gap: 6px; }
+.lav-passo-h { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.lav-passo-n {
+  width: 20px; height: 20px; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent-soft, rgba(124,111,255,.16)); color: var(--accent);
+  font-size: 11.5px; font-weight: 700;
+}
+.lav-passo-nota { margin: 0 0 4px; font-size: 11.5px; line-height: 1.5; color: var(--ink-muted); }
+.lav-passo-blocco { margin: 2px 0 0; font-size: 11.5px; color: var(--ink-secondary); font-style: italic; }
+.lav-via { width: 100%; justify-content: center; text-align: center; }
+.lav-cop-durata {
+  width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--ink); font-size: 12.5px;
+}
+
+/* La card scena leggibile al primo giro: ogni selettore con la sua etichetta
+   scritta sopra, e il perché di un bottone spento scritto accanto. */
+.sb-scelta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sb-scelta-l {
+  font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-muted); padding-left: 2px;
+}
+.sb-lab-tec {
+  font-size: 10px; color: var(--ink-muted); font-style: normal;
+  border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; margin-left: 6px;
+}
+.sb-scene-guida { font-size: 11.5px; color: var(--ink-muted); align-self: center; }
+
 /* Lavagna in lavorazione: skeleton al posto della lista, shimmer sulle righe
    che l'AI sta scrivendo */
 .lav-nascosta { display: none; }

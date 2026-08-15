@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/LinguaProvider";
 
 // La barra delle cartelle: si crea, si rinomina, si butta. La scelta della
 // Bibbia si fa alla nascita (o si attiva dopo): «del brand» condivide la
@@ -10,6 +11,7 @@ import { useRouter } from "next/navigation";
 
 export default function StudioCartelle() {
   const router = useRouter();
+  const t = useT();
   const [aperto, setAperto] = useState(false);
   const [nome, setNome] = useState("");
   const [bibbia, setBibbia] = useState<"brand" | "propria">("brand");
@@ -53,7 +55,7 @@ export default function StudioCartelle() {
           <button className="tk-btn" type="button" onClick={() => setAperto(false)}>Annulla</button>
         </span>
       ) : (
-        <button className="tk-btn" type="button" onClick={() => setAperto(true)}>🗂 Nuova cartella</button>
+        <button className="tk-btn" type="button" onClick={() => setAperto(true)}>🗂 {t("Nuova cartella")}</button>
       )}
     </span>
   );

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/LinguaProvider";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { FLOWS, durataFlow } from "@/lib/studio/flows";
 
@@ -15,6 +16,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }
   cartelle?: { id: number; name: string }[];
 }) {
   const router = useRouter();
+  const t = useT();
   const [aperto, setAperto] = useState(false);
   const [stile, setStile] = useState(STILE_DEFAULT);
   const [nome, setNome] = useState("");
@@ -74,12 +76,12 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }
   // un angolo di testata.
   return (
     <>
-      <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ Nuova ad</button>
+      <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ {t("Nuova ad")}</button>
       {aperto && (
         <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) setAperto(false); }}>
           <div className="snp-dlg">
             <div className="fp-head">
-              <h3>Nuova ad</h3>
+              <h3>{t("Nuova ad")}</h3>
               <span className="fp-hint">prima il formato, poi nome e angolo</span>
               <button className="fp-x" onClick={() => setAperto(false)} type="button" aria-label="Chiudi">✕</button>
             </div>
