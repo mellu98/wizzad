@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useT } from "@/components/LinguaProvider";
 
 // Con quale motore lavora QUESTA ad. Vuoto = quello predefinito del catalogo:
 // così cambiare idea su un progetto non trascina gli altri.
@@ -22,6 +23,7 @@ export default function StudioModelli({
   avatarId?: number | null;
 }) {
   const router = useRouter();
+  const t = useT();
   const [img, setImg] = useState(immagine ? String(immagine) : "");
   const [vid, setVid] = useState(video ? String(video) : "");
   const [av, setAv] = useState(avatarId ? String(avatarId) : "");
@@ -41,42 +43,42 @@ export default function StudioModelli({
   const def = (k: string) => modelli.find((m) => m.kind === k && m.is_default);
 
   const etichetta = (m: Modello) =>
-    `${m.label} · ${m.provider} · ${eur(m.stima)}${m.ref_field ? "" : " · senza riferimenti"}`;
+    `${m.label} · ${m.provider} · ${eur(m.stima)}${m.ref_field ? "" : ` · ${t("senza riferimenti")}`}`;
 
   return (
     <div className="sb-motori">
-      <span className="sb-motori-t">Motori</span>
+      <span className="sb-motori-t">{t("Motori")}</span>
 
       <label>
-        immagini
+        {t("immagini")}
         <select value={img} onChange={(e) => { setImg(e.target.value); salva("image_model_id", e.target.value); }}>
-          <option value="">predefinito{def("image") ? ` · ${def("image")!.label}` : ""}</option>
+          <option value="">{t("predefinito")}{def("image") ? ` · ${def("image")!.label}` : ""}</option>
           {perTipo("image").map((m) => <option key={m.id} value={m.id}>{etichetta(m)}</option>)}
         </select>
       </label>
 
       <label>
-        clip
+        {t("clip")}
         <select value={vid} onChange={(e) => { setVid(e.target.value); salva("video_model_id", e.target.value); }}>
-          <option value="">predefinito{def("video") ? ` · ${def("video")!.label}` : ""}</option>
+          <option value="">{t("predefinito")}{def("video") ? ` · ${def("video")!.label}` : ""}</option>
           {perTipo("video").map((m) => <option key={m.id} value={m.id}>{etichetta(m)}</option>)}
         </select>
       </label>
 
       <label>
-        avatar
+        {t("avatar")}
         <select value={av} onChange={(e) => { setAv(e.target.value); salva("avatar_id", e.target.value); }}
-          title="Le sue foto vengono allegate a ogni generazione: è ciò che tiene lo stesso volto">
-          <option value="">nessuno — volto diverso a ogni scena</option>
+          title={t("Le sue foto vengono allegate a ogni generazione: è ciò che tiene lo stesso volto")}>
+          <option value="">{t("nessuno — volto diverso a ogni scena")}</option>
           {avatars.map((a) => (
             <option key={a.id} value={a.id} disabled={!a.conFoto}>
-              {a.name}{a.conFoto ? "" : " — senza foto"}
+              {a.name}{a.conFoto ? "" : ` — ${t("senza foto")}`}
             </option>
           ))}
         </select>
       </label>
 
-      <Link className="day-link" href="/studio/motori">catalogo →</Link>
+      <Link className="day-link" href="/studio/motori">{t("catalogo")} →</Link>
       {msg && <span className="sb-motori-msg">{msg}</span>}
     </div>
   );

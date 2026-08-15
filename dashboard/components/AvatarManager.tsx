@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { STILI_AD } from "@/lib/studio/styles";
+import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 
 // La directory dei personaggi. Un avatar è due cose insieme:
 //
@@ -99,11 +100,20 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
     setBusy(null);
   }
 
-  async function anima(c: Clip) {
+  // «Anima» non parte più alla cieca: il click apre una scena d'ad in
+  // miniatura (popup) montata su questa immagine, e la generazione parte da lì
+  // con speech, regia, mani, emozione, formato e durata scelti.
+  const [daAnimare, setDaAnimare] = useState<Clip | null>(null);
+  async function anima(c: Clip, p: AnimaParametri) {
     setBusy(`anima-${c.id}`); setMsg(null);
-    const j = await postAsset({ azione: "anima", id: c.id });
+    const j = await postAsset({
+      azione: "anima", id: c.id, durata: p.durata, formato: p.formato,
+      ...(p.regia ? { prompt: p.regia } : {}), ...(p.speech ? { speech: p.speech } : {}),
+      ...(p.mani !== "non_specificato" ? { mani: p.mani } : {}),
+      ...(p.emozione ? { emozione: p.emozione } : {}),
+    });
     setMsg(j.ok ? `Clip avviata (${eur(j.stima)}): compare nella libreria dell'avatar.` : `Non parte: ${j.error}`);
-    if (j.ok) { setInGen((g) => [...g, c.avatar_id]); avviaPolling(); }
+    if (j.ok) { setDaAnimare(null); setInGen((g) => [...g, c.avatar_id]); avviaPolling(); }
     setBusy(null);
   }
 
@@ -222,7 +232,7 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                       <div className="av-dir-acts">
                         {c.kind !== "video" && (
                           <button className="tk-btn" type="button" disabled={busy === `anima-${c.id}`}
-                            title="Trasforma questa scena in una clip" onClick={() => anima(c)}>
+                            title="Trasforma questa scena in una clip" onClick={() => setDaAnimare(c)}>
                             {busy === `anima-${c.id}` ? "…" : "▶ Anima"}
                           </button>
                         )}
@@ -236,6 +246,15 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
           );
         })}
       </div>
+
+      {daAnimare && (
+        <AnimaScena
+          url={daAnimare.url}
+          busy={busy === `anima-${daAnimare.id}`}
+          onGenera={(p) => void anima(daAnimare, p)}
+          onChiudi={() => setDaAnimare(null)}
+        />
+      )}
 
       <div className="av-new">
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (es. Laura, 45 anni)" />

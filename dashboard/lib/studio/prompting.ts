@@ -204,6 +204,12 @@ export const MANI_OPZIONI: { id: Mani; label: string; nota: string }[] = [
 const SELFIE =
   "The person holds the phone themselves with one hand, creating a realistic, slightly shaky vertical iPhone video look, filming themselves in a selfie UGC style shot.";
 
+/** Il frammento delle mani, per chi monta il prompt fuori da promptVideo
+ *  (es. «anima» dalla libreria): stessa fonte, niente copie divergenti. */
+export function testoMani(m: Mani | null | undefined): string {
+  return MANI_TESTO[(m ?? "non_specificato") as Mani] ?? "";
+}
+
 const MANI_TESTO: Record<Mani, string> = {
   prodotto:
     "Their other hand is holding the product shown in the provided image, naturally and authentically showing it off as they talk passionately to the camera.",

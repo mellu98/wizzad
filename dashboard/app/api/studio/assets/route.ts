@@ -4,7 +4,8 @@ import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo } from "@/lib/studio/jobs";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti, TRE_LIVELLI } from "@/lib/studio/formati";
-import { promptImmagine } from "@/lib/studio/prompting";
+import { promptImmagine, testoMani, type Mani } from "@/lib/studio/prompting";
+import { promptEmozione } from "@/lib/studio/emozioni";
 import { brandAttivo } from "@/lib/brand";
 import { lingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
@@ -95,6 +96,7 @@ export async function POST(req: Request) {
     id?: number; ids?: number[]; url?: string; scelto_id?: number | null; modo?: string; istruzione?: string;
     progetto_id?: number; avatar_id?: number | null;
     prompt?: string; speech?: string; stile?: string; formato?: string; durata?: number;
+    mani?: string; emozione?: string;
     /** false = la scena si rifà SENZA il prodotto: non tutte le scene lo mostrano */
     prodotto?: boolean;
   };
@@ -300,6 +302,10 @@ export async function POST(req: Request) {
       idea || "Bring this still image to life with natural, subtle motion. Keep the subject's identity, framing, lighting and background exactly as in the image.",
       etichettaRiferimenti([{ url: urlSorgente, cosa: "the start frame of this clip" }]),
       chiE || "",
+      // Le stesse leve della card scena: mani dichiarate ed emozione come
+      // espressione + corpo. Dal popup «Anima» arrivano da qui.
+      testoMani(body.mani as Mani | undefined),
+      promptEmozione(body.emozione) ?? "",
       TRE_LIVELLI,
       speech ? `The person in the scene speaks ${lingua(LING).nativo.toUpperCase()} and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
       stile.video,

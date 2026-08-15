@@ -144,11 +144,12 @@ export const VOCI: Record<string, Riga> = {
 
 import { VOCI_ACCOUNT } from "./voci-account";
 import { VOCI_STUDIO } from "./voci-studio";
+import { VOCI_CATALOGO } from "./voci-catalogo";
 
 // I cataloghi si fondono qui, per area: un file unico da tremila righe non lo
 // rilegge nessuno. Una chiave doppia fra cataloghi vince l'ultima — quindi
 // ogni stringa vive in UN catalogo solo.
-const TUTTE = { ...VOCI, ...VOCI_ACCOUNT, ...VOCI_STUDIO };
+const TUTTE = { ...VOCI, ...VOCI_ACCOUNT, ...VOCI_STUDIO, ...VOCI_CATALOGO };
 
 /** Il dizionario piatto di una lingua: solo le voci che esistono davvero. */
 export function dizionario(id: string): Record<string, string> {

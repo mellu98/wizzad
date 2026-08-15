@@ -211,7 +211,7 @@ export default function StudioLavagna({
         <div className="lav-flow">
           <span className="lav-eti">{t("Flow")}</span>
           <button className="tk-btn" type="button" onClick={() => setApriFlow(!apriFlow)}>
-            {f ? `${f.nome} ▾` : `${t("Scegli un flow vincente")} ▾`}
+            {f ? `${t(f.nome)} ▾` : `${t("Scegli un flow vincente")} ▾`}
           </button>
           {f && <span className="lav-fonte">{f.fonte}</span>}
         </div>
@@ -330,10 +330,10 @@ export default function StudioLavagna({
           {FLOWS.map((x) => (
             <button key={x.id} className={`lav-flow-card ${flow === x.id ? "on" : ""}`} type="button"
               onClick={() => applicaFlow(x.id)}>
-              <b>{x.nome}</b>
+              <b>{t(x.nome)}</b>
               <em>{x.fonte}</em>
-              <span className="lav-flow-q">{x.quando}</span>
-              <span className="lav-flow-n">{x.sezioni.length} sezioni · ~{durataFlow(x.id)}s</span>
+              <span className="lav-flow-q">{t(x.quando)}</span>
+              <span className="lav-flow-n">{x.sezioni.length} {t("sezioni")} · ~{durataFlow(x.id)}s</span>
             </button>
           ))}
         </div>
@@ -341,8 +341,7 @@ export default function StudioLavagna({
 
       {scene.length === 0 && !apriFlow && (
         <p className="tk-muted lav-vuoto">
-          Nessuna sezione. Scegli un <b>flow vincente</b> qui sopra: l&apos;ad parte già con la sequenza
-          giusta, e ogni sezione sa cosa deve ottenere.
+          {t("Nessuna sezione. Scegli un flow vincente qui sopra: l'ad parte già con la sequenza giusta, e ogni sezione sa cosa deve ottenere.")}
         </p>
       )}
 
@@ -379,14 +378,14 @@ export default function StudioLavagna({
 
               <div className="lav-corpo">
                 <div className="lav-head">
-                  <select className="lav-sez" value={sez?.id ?? ""} title="Che compito ha questo pezzo nella vendita (serve solo se fai sviluppare il copy all'AI)"
+                  <select className="lav-sez" value={sez?.id ?? ""} title={t("Che compito ha questo pezzo nella vendita (serve solo se fai sviluppare il copy all'AI)")}
                     onChange={(e) => cambiaSezione(s, e.target.value)} disabled={busy === `sez-${s.id}`}>
                     {/* Col copy già scritto la sezione è un'etichetta facoltativa;
                         l'avviso serve solo quando l'AI dovrà scrivere il pezzo. */}
-                    {!sez && <option value="">{(s.speech ?? "").trim() ? (s.beat || "— sezione (facoltativa)") : "— senza sezione: l'AI non sa che compito ha"}</option>}
-                    {SEZIONI.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                    {!sez && <option value="">{(s.speech ?? "").trim() ? (s.beat || t("— sezione (facoltativa)")) : t("— senza sezione: l'AI non sa che compito ha")}</option>}
+                    {SEZIONI.map((x) => <option key={x.id} value={x.id}>{t(x.label)}</option>)}
                   </select>
-                  <span className="lav-dur">{s.duration_s}s · {b.min}–{b.max} parole</span>
+                  <span className="lav-dur">{s.duration_s}s · {b.min}–{b.max} {t("parole")}</span>
                   {s.video_url && <span className="fin-tag ok">clip</span>}
                   {!s.video_url && s.start_image_url && <span className="fin-tag mid">frame</span>}
                   <span className="lav-acts">
@@ -411,17 +410,17 @@ export default function StudioLavagna({
 
                 {sez && (
                   <div className="lav-brief">
-                    <span title="Cosa deve ottenere questa sezione">🎯 {sez.obiettivo}</span>
-                    <span title="Il concetto chiave che deve passare">💡 {sez.concetto}</span>
-                    <span title="Che clip conviene girare qui">🎬 {sez.clip}</span>
+                    <span title={t("Cosa deve ottenere questa sezione")}>🎯 {t(sez.obiettivo)}</span>
+                    <span title={t("Il concetto chiave che deve passare")}>💡 {t(sez.concetto)}</span>
+                    <span title={t("Che clip conviene girare qui")}>🎬 {t(sez.clip)}</span>
                   </div>
                 )}
 
                 {(s.speech ?? "").trim()
                   ? <p className="lav-copy">{s.speech}</p>
                   : <p className="lav-copy vuoto">{sez
-                      ? <>Da sviluppare — premi ✦ e l&apos;AI la scrive sapendo che deve {sez.obiettivo.toLowerCase()}</>
-                      : <>Scegli prima la sezione qui sopra: senza, l&apos;AI non sa che compito ha questo pezzo.</>}</p>}
+                      ? <>{t("Da sviluppare — premi ✦ e l'AI la scrive sapendo che deve")} {t(sez.obiettivo).toLowerCase()}</>
+                      : <>{t("Scegli prima la sezione qui sopra: senza, l'AI non sa che compito ha questo pezzo.")}</>}</p>}
 
                 {(s.speech ?? "").trim() && (
                   <div className={`lav-parole ${v.stato}`}>{v.messaggio}</div>
@@ -430,7 +429,7 @@ export default function StudioLavagna({
                 {vars.length > 1 && (
                   <div className="lav-var">
                     <button className="tk-btn" type="button" onClick={() => setVarianti(varianti === s.id ? null : s.id)}>
-                      {varianti === s.id ? "Chiudi" : `⋮⋮ ${vars.length} varianti`}
+                      {varianti === s.id ? t("Chiudi") : `⋮⋮ ${vars.length} ${t("varianti")}`}
                     </button>
                     {varianti === s.id && (
                       <div className="lav-var-lista">
@@ -440,12 +439,12 @@ export default function StudioLavagna({
                             <div key={i} className={`lav-var-item ${x.speech === s.speech ? "on" : ""}`}>
                               <p>{x.speech}</p>
                               <div className="lav-var-go">
-                                <span className={`lav-parole ${vv.stato}`}>{vv.parole} parole</span>
+                                <span className={`lav-parole ${vv.stato}`}>{vv.parole} {t("parole")}</span>
                                 {x.speech === s.speech
-                                  ? <span className="lav-var-usata">in uso</span>
+                                  ? <span className="lav-var-usata">{t("in uso")}</span>
                                   : <button className="tk-btn" type="button"
                                       onClick={() => azione(`vs-${s.id}-${i}`, { azione: "variante_scegli", scena_id: s.id, indice: i }, () => "Variante scelta.")}>
-                                      Usa questa
+                                      {t("Usa questa")}
                                     </button>}
                               </div>
                             </div>
@@ -462,12 +461,12 @@ export default function StudioLavagna({
 
               {apriSezioni === s.idx && (
                 <div className="lav-catalogo">
-                  <div className="lav-cat-t">Aggiungi dopo la {s.idx}:</div>
+                  <div className="lav-cat-t">{t("Aggiungi dopo la")} {s.idx}:</div>
                   <div className="lav-cat-lista">
                     {SEZIONI.map((x) => (
-                      <button key={x.id} type="button" title={`${x.obiettivo}\n\n${x.regola}`}
+                      <button key={x.id} type="button" title={`${t(x.obiettivo)}\n\n${x.regola}`}
                         onClick={() => { setApriSezioni(null); azione(`add-${x.id}`, { azione: "aggiungi", progetto_id: progettoId, sezione: x.id, dopo: s.idx }, (j) => `Sezione «${j.sezione}» aggiunta: adesso sviluppala.`); }}>
-                        {x.label}
+                        {t(x.label)}
                       </button>
                     ))}
                   </div>
@@ -481,15 +480,15 @@ export default function StudioLavagna({
       {scene.length > 0 && (
         <div className="lav-fondo">
           <button className="tk-btn" type="button" onClick={() => setApriSezioni(apriSezioni === 0 ? null : 0)}>
-            ＋ Aggiungi una sezione in fondo
+            ＋ {t("Aggiungi una sezione in fondo")}
           </button>
           {apriSezioni === 0 && (
             <div className="lav-catalogo">
               <div className="lav-cat-lista">
                 {SEZIONI.map((x) => (
-                  <button key={x.id} type="button" title={`${x.obiettivo}\n\n${x.regola}`}
+                  <button key={x.id} type="button" title={`${t(x.obiettivo)}\n\n${x.regola}`}
                     onClick={() => { setApriSezioni(null); azione(`add-${x.id}`, { azione: "aggiungi", progetto_id: progettoId, sezione: x.id, dopo: scene.length }, (j) => `Sezione «${j.sezione}» aggiunta.`); }}>
-                    {x.label}
+                    {t(x.label)}
                   </button>
                 ))}
               </div>

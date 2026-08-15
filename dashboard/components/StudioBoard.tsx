@@ -663,10 +663,10 @@ export default function StudioBoard({
                     }}>
                     <option value="">😐 {t("neutro")}</option>
                     <optgroup label={t("Il problema addosso")}>
-                      {EMOZIONI.filter((e) => e.gruppo === "negativa").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                      {EMOZIONI.filter((e) => e.gruppo === "negativa").map((e) => <option key={e.id} value={e.id}>{t(e.label)}</option>)}
                     </optgroup>
                     <optgroup label={t("La soluzione addosso")}>
-                      {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                      {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{t(e.label)}</option>)}
                     </optgroup>
                   </select>
                 </label>

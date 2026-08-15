@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import { stileById, TRANSIZIONI_PAPER, TRANSIZIONI_CLAY } from "@/lib/studio/styles";
+import { useT } from "@/components/LinguaProvider";
 
 const RESA: Record<string, { label: string; cls: string }> = {
   buona: { label: "regge", cls: "ok" },
@@ -17,6 +18,7 @@ const RESA: Record<string, { label: string; cls: string }> = {
 };
 
 export default function StileRegole({ stileId }: { stileId: string | null }) {
+  const tr = useT();
   const [aperto, setAperto] = useState(false);
   const s = stileById(stileId);
 
@@ -26,39 +28,38 @@ export default function StileRegole({ stileId }: { stileId: string | null }) {
   return (
     <div className="sr">
       <button className="sr-toggle" type="button" onClick={() => setAperto((a) => !a)} aria-expanded={aperto}>
-        {aperto ? "▾" : "▸"} Regole di «{s.nome}»
-        <span className="sr-hint">cosa regge, cosa no, e come si rimedia</span>
+        {aperto ? "▾" : "▸"} {tr("Regole di")} «{s.nome}»
+        <span className="sr-hint">{tr("cosa regge, cosa no, e come si rimedia")}</span>
       </button>
 
       {aperto && (
         <div className="sr-corpo">
           {s.camera && (
             <div className="sr-blocco">
-              <b>Dove sta la camera</b>
+              <b>{tr("Dove sta la camera")}</b>
               <p>{s.camera}</p>
             </div>
           )}
 
           {s.fisicita && (
             <div className="sr-blocco">
-              <b>L&apos;assicurazione contro la deriva</b>
+              <b>{tr("L’assicurazione contro la deriva")}</b>
               <p>
-                Questa frase entra <b>in testa</b> a ogni prompt di questo stile. È il motivo per cui
-                la quinta scena assomiglia alla prima: <code className="sr-code">{s.fisicita}</code>
+                {tr("Questa frase entra in testa a ogni prompt di questo stile. È il motivo per cui la quinta scena assomiglia alla prima:")} <code className="sr-code">{s.fisicita}</code>
               </p>
             </div>
           )}
 
           {(s.moto?.length ?? 0) > 0 && (
             <div className="sr-blocco">
-              <b>I movimenti che regge</b>
+              <b>{tr("I movimenti che regge")}</b>
               <p className="sr-nota">
-                Chiedere un movimento «quasi mai» non è un rischio estetico: è una clip pagata e buttata.
+                {tr("Chiedere un movimento «quasi mai» non è un rischio estetico: è una clip pagata e buttata.")}
               </p>
               <ul className="sr-moto">
                 {s.moto!.map((m) => (
                   <li key={m.mossa}>
-                    <span className={`sr-resa ${RESA[m.resa].cls}`}>{RESA[m.resa].label}</span>
+                    <span className={`sr-resa ${RESA[m.resa].cls}`}>{tr(RESA[m.resa].label)}</span>
                     <span className="sr-mossa">{m.mossa}</span>
                     <code className="sr-code">{m.come}</code>
                   </li>
@@ -69,7 +70,7 @@ export default function StileRegole({ stileId }: { stileId: string | null }) {
 
           {(s.errori?.length ?? 0) > 0 && (
             <div className="sr-blocco">
-              <b>Quando esce storto</b>
+              <b>{tr("Quando esce storto")}</b>
               <ul className="sr-err">
                 {s.errori!.map((e) => (
                   <li key={e.sintomo}>
@@ -88,8 +89,8 @@ export default function StileRegole({ stileId }: { stileId: string | null }) {
               : "La plastilina è l'unico materiale dove la metamorfosi continua sembra nativa. Regola della coppia: UN oggetto àncora in entrambi i frame (di solito il prodotto), stesse reference, e il ponte è UNA azione fisica.";
             return (
               <div className="sr-blocco">
-                <b>Le transizioni della famiglia</b>
-                <p className="sr-nota">{nota}</p>
+                <b>{tr("Le transizioni della famiglia")}</b>
+                <p className="sr-nota">{tr(nota)}</p>
                 <ul className="sr-moto">
                   {transizioni.map((t) => (
                     <li key={t.nome}>
