@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { AssetLite } from "@/components/AssetDialog";
 import { STILI_AD } from "@/lib/studio/styles";
+import { EMOZIONI } from "@/lib/studio/emozioni";
 
 // Il presentatore: la figura autorità che ripete il copy per tutta l'ad, su
 // fondo bianco, da sovrapporre in montaggio — il «personaggino» delle ads di
@@ -13,7 +14,7 @@ import { STILI_AD } from "@/lib/studio/styles";
 // col suo pezzo di copione, voce nativa in lip-sync). Le clip NON toccano le
 // scene: arrivano qui e nel materiale sciolto del Finale.
 
-type Scena = { id: number; idx: number; speech: string | null; duration_s: number };
+type Scena = { id: number; idx: number; speech: string | null; duration_s: number; mood?: string | null };
 type Avatar = { id: number; name: string; conFoto: boolean };
 type Asset = AssetLite & { created_at?: string };
 
@@ -36,6 +37,18 @@ export default function StudioPresentatore({
   const [stileSel, setStileSel] = useState<string>(stileId ?? "ugc");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // La partitura della presa lunga: un blocco per scena con copy. Tono ed
+  // energia si decidono QUI, pezzo per pezzo — piatto dove serve piatto,
+  // emotivo dove serve emozione. Il tono parte dall'emozione della scena.
+  const [partitura, setPartitura] = useState<Record<number, { tono: string; energia: string }>>({});
+  const [apriPartitura, setApriPartitura] = useState(false);
+  const bloccoDi = (s: Scena) => partitura[s.id] ?? { tono: s.mood ?? "", energia: "naturale" };
+  const toccaBlocco = (id: number, patch: Partial<{ tono: string; energia: string }>) =>
+    setPartitura((cur) => {
+      const s = scene.find((x) => x.id === id);
+      const base = cur[id] ?? { tono: s?.mood ?? "", energia: "naturale" };
+      return { ...cur, [id]: { ...base, ...patch } };
+    });
 
   const base = assets.find((a) => a.op === "presentatore_base" && a.kind !== "video") ?? null;
   const prova = assets.find((a) => a.op === "presentatore_prova" && a.kind === "video") ?? null;
@@ -56,6 +69,14 @@ export default function StudioPresentatore({
           progetto_id: progettoId, azione,
           ...(avatarSel ? { avatar_id: Number(avatarSel) } : {}),
           stile: stileSel,
+          // La partitura entra solo nella presa lunga: blocchi in ordine di
+          // scena, ognuno col suo testo, tono ed energia.
+          ...(azione === "lungo" ? {
+            partitura: conCopy.map((s) => {
+              const b = bloccoDi(s);
+              return { testo: (s.speech ?? "").trim(), tono: b.tono || null, energia: b.energia };
+            }),
+          } : {}),
         }),
       });
       const j = await r.json().catch(() => ({ ok: false, error: "Risposta non valida" }));
@@ -112,6 +133,65 @@ export default function StudioPresentatore({
           {busy === "tutte" ? "Avvio…" : `oppure ${conCopy.length} clip · ~${eur(conCopy.length * stimaVideo)}`}
         </button>
       </div>
+
+      {/* ── La partitura ─────────────────────────────────────────────────────
+          Un blocco per pezzo di copione: dove enfatizzare e dove no si decide
+          QUI, prima di pagare la presa. «Piatto» è una scelta come le altre —
+          non un difetto del modello, non un default nascosto. */}
+      {conCopy.length > 0 && (
+        <div className="prt">
+          <button className="lav-cop-toggle prt-toggle" type="button" onClick={() => setApriPartitura((a) => !a)}>
+            {apriPartitura ? "▾" : "▸"} Partitura della presa unica
+            <span className="lav-cop-hint">tono ed energia dei gesti, blocco per blocco — cosa enfatizzare, cosa tenere piatto</span>
+          </button>
+          {apriPartitura && (
+            <div className="prt-blocchi">
+              {(() => {
+                const totParole = conCopy.reduce((n, s) => n + (s.speech ?? "").trim().split(/\s+/).length, 0) || 1;
+                let cursore = 0;
+                const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+                return conCopy.map((s) => {
+                  const b = bloccoDi(s);
+                  const parole = (s.speech ?? "").trim().split(/\s+/).length;
+                  const da = cursore;
+                  cursore += (parole / totParole) * secondiStimati;
+                  return (
+                    <div className="prt-blocco" key={s.id}>
+                      <span className="prt-tempo">{mmss(da)}–{mmss(cursore)}</span>
+                      <p className="prt-testo" title={s.speech ?? ""}>{(s.speech ?? "").trim()}</p>
+                      <label className="sb-scelta">
+                        <span className="sb-scelta-l">Tono</span>
+                        <select className="sb-mani" value={b.tono} onChange={(e) => toccaBlocco(s.id, { tono: e.target.value })}>
+                          <option value="">🎯 neutro naturale</option>
+                          <option value="piatto">🧊 piatto, volutamente</option>
+                          <optgroup label="Il problema addosso">
+                            {EMOZIONI.filter((e) => e.gruppo === "negativa").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                          </optgroup>
+                          <optgroup label="La soluzione addosso">
+                            {EMOZIONI.filter((e) => e.gruppo === "positiva").map((e) => <option key={e.id} value={e.id}>{e.label}</option>)}
+                          </optgroup>
+                        </select>
+                      </label>
+                      <label className="sb-scelta">
+                        <span className="sb-scelta-l">Gesti</span>
+                        <select className="sb-mani" value={b.energia} onChange={(e) => toccaBlocco(s.id, { energia: e.target.value })}>
+                          <option value="fermo">🧊 fermo</option>
+                          <option value="naturale">🙂 naturale</option>
+                          <option value="energico">⚡ energico</option>
+                        </select>
+                      </label>
+                    </div>
+                  );
+                });
+              })()}
+              <p className="mt-nota">
+                I tempi sono stimati sulle parole e si riallineano sulla durata vera dell&apos;audio. Il tono parte
+                dall&apos;emozione della scena, se c&apos;era: qui lo rifinisci per la recita del presentatore.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {msg && <p className="sb-msg" style={{ marginTop: 8 }}>{msg}</p>}
 

@@ -68,7 +68,7 @@ export default function StudioBoard({
   const router = useRouter();
   const t = useT();
   const [aperto, setAperto] = useState<number | null>(null);
-  const [tab, setTab] = useState<"lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "finale">(
+  const [tab, setTab] = useState<"lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "presentatore" | "finale">(
     // Si parte da dove c'è lavoro da fare: progetto vergine → riferimento
     // (è il primo gesto del flusso), scene senza copy → lavagna, poi storyboard.
     sceneIniziali.length === 0 && !videoRiferimento ? "riferimento"
@@ -538,7 +538,14 @@ export default function StudioBoard({
     { n: 4, tab: "immagini", label: "Immagini", stato: stato(conFrame, nScene), conta: nScene ? `${conFrame}/${nScene}` : undefined },
     { n: 5, tab: "finale", label: "Voce unica", stato: voceUnica ? "fatto" : "dafare" },
     { n: 6, tab: "video", label: "Clip", stato: stato(conClip, nScene), conta: nScene ? `${conClip}/${nScene}` : undefined },
-    { n: 7, tab: "finale", label: "Consegna", stato: conClip === nScene && nScene > 0 ? "corso" : "dafare" },
+    // Il presentatore è la RIFINITURA: si fa dopo clip e copy completi —
+    // l'omino che racconta l'ad dall'angolo, per tutta la durata.
+    {
+      n: 7, tab: "presentatore", label: "Presentatore",
+      stato: assets.some((a) => a.op === "presentatore_lungo" && a.kind === "video") ? "fatto"
+        : assets.some((a) => (a.op ?? "").startsWith("presentatore")) ? "corso" : "dafare",
+    },
+    { n: 8, tab: "finale", label: "Consegna", stato: conClip === nScene && nScene > 0 ? "corso" : "dafare" },
   ];
 
   // La prossima azione: una sola, calcolata, col bottone che porta lì.
@@ -1117,23 +1124,25 @@ export default function StudioBoard({
         );
       })()}
 
+      {/* La tab del presentatore: la rifinitura finale, con la sua partitura. */}
+      {tab === "presentatore" && (
+        <StudioPresentatore
+          progettoId={progettoId}
+          avatars={avatars}
+          avatarId={avatarId}
+          stileId={stileId}
+          scene={scene.map((s) => ({ id: s.id, idx: s.idx, speech: s.speech, duration_s: s.duration_s, mood: s.mood ?? null }))}
+          assets={assets}
+          stimaImmagine={stimaImmagine}
+          stimaVideo={stimaVideo}
+          onGenerazione={avviaPolling}
+        />
+      )}
+
       {tab === "finale" && (
-        <>
-          <StudioPresentatore
-            progettoId={progettoId}
-            avatars={avatars}
-            avatarId={avatarId}
-            stileId={stileId}
-            scene={scene.map((s) => ({ id: s.id, idx: s.idx, speech: s.speech, duration_s: s.duration_s }))}
-            assets={assets}
-            stimaImmagine={stimaImmagine}
-            stimaVideo={stimaVideo}
-            onGenerazione={avviaPolling}
-          />
-          <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets}
-            progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
-            voceUnica={voceUnica} spesa={spesa} />
-        </>
+        <StudioFinale nome={nomeProgetto} formato={formato} scene={scene} assets={assets}
+          progettoId={progettoId} stimaImmagine={stimaImmagine} stimaVideo={stimaVideo}
+          voceUnica={voceUnica} spesa={spesa} />
       )}
 
       {(tab === "immagini" || tab === "video") && (

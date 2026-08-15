@@ -8848,6 +8848,22 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .av-dir-item figcaption { margin-bottom: auto; }
 .av-dir-acts { margin-top: 4px; }
 
+/* La partitura del presentatore: tempo → testo → tono → gesti, per blocco. */
+.prt { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; background: var(--surface); }
+.prt-toggle { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; }
+.prt-blocchi { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.prt-blocco {
+  display: grid; grid-template-columns: 74px minmax(0, 1fr) 190px 150px;
+  gap: 10px; align-items: center; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+}
+@media (max-width: 900px) { .prt-blocco { grid-template-columns: minmax(0, 1fr) 1fr; } .prt-testo { grid-column: 1 / -1; } }
+.prt-tempo { font-size: 10.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.prt-testo {
+  margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-secondary);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
 .avl-compose { margin-bottom: 14px; }
 .avl-compose textarea {
   width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--border-strong);

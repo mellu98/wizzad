@@ -6,6 +6,7 @@ import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { promptImmagine, promptVideo, parolePerDurata } from "@/lib/studio/prompting";
+import { promptEmozione } from "@/lib/studio/emozioni";
 import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,12 @@ const REGIA_PRESENTATORE =
 
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
-  let body: { progetto_id?: number; azione?: string; avatar_id?: number; stile?: string };
+  let body: {
+    progetto_id?: number; azione?: string; avatar_id?: number; stile?: string;
+    /** la partitura della presa lunga: un blocco per pezzo di copione, col
+     *  suo tono (piatto | id emozione | vuoto = neutro) e l'energia dei gesti */
+    partitura?: { testo?: string; tono?: string | null; energia?: string }[];
+  };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
   const azione = String(body.azione ?? "");
@@ -51,8 +57,8 @@ export async function POST(req: Request) {
 
   const avatarId = Number(body.avatar_id ?? prog.avatar_id ?? 0) || null;
   if (!avatarId) return NextResponse.json({ ok: false, error: "Scegli un avatar: il presentatore è un personaggio, non una descrizione" }, { status: 400 });
-  const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
-  const avatar = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
+  const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
+  const avatar = av.data as { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null } | null;
   if (!avatar) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
   const refs = avatar.reference_urls ?? [];
   if (refs.length === 0) return NextResponse.json({ ok: false, error: `${avatar.name} non ha foto di riferimento: senza, il volto cambia a ogni clip` }, { status: 400 });
@@ -131,12 +137,26 @@ export async function POST(req: Request) {
   // Solo bocca e braccia si muovono; la voce è quella vera, non lip-sync
   // approssimato del modello video — è lei che comanda la durata.
   if (azione === "lungo") {
-    const scRes = await supabase.from("studio_scenes").select("speech").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
-    const copione = (((scRes.data as { speech: string | null }[]) ?? [])
-      .map((s) => (s.speech ?? "").trim()).filter(Boolean).join(" ")).trim();
+    // La partitura: se arriva dal client, i blocchi (testo + tono + energia)
+    // sono la fonte del copione E della timeline di recitazione. Senza,
+    // si legge il copione dalle scene, piatto uniforme come prima.
+    const blocchi = (body.partitura ?? [])
+      .map((b) => ({ testo: String(b.testo ?? "").trim(), tono: (b.tono ?? "").trim() || null, energia: String(b.energia ?? "naturale") }))
+      .filter((b) => b.testo);
+
+    let copione: string;
+    if (blocchi.length > 0) {
+      copione = blocchi.map((b) => b.testo).join(" ").trim();
+    } else {
+      const scRes = await supabase.from("studio_scenes").select("speech").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
+      copione = (((scRes.data as { speech: string | null }[]) ?? [])
+        .map((s) => (s.speech ?? "").trim()).filter(Boolean).join(" ")).trim();
+    }
     if (!copione) return NextResponse.json({ ok: false, error: "Nessun copy nelle scene: il video lungo dice il copione, e il copione non c'è" }, { status: 400 });
 
-    const voce = await sintetizzaVoce({ testo: copione, voiceId: prog.voice_id, lingua: await linguaProgetto(prog.id) });
+    // La voce segue la catena di coerenza: quella dell'AVATAR che presenta,
+    // altrimenti quella del progetto. Lingua del progetto, sempre.
+    const voce = await sintetizzaVoce({ testo: copione, voiceId: avatar.voice_id ?? prog.voice_id, lingua: await linguaProgetto(prog.id) });
     if (!voce.ok) return NextResponse.json({ ok: false, error: `Voce non generata: ${voce.error}` }, { status: 400 });
 
     // La durata vera viene dai tempi parola della sintesi; senza, si stima
@@ -146,13 +166,43 @@ export async function POST(req: Request) {
       ? parole[parole.length - 1].a + 0.6
       : Math.max(10, Math.round(copione.split(/\s+/).length / 2.6));
 
+    // ── La timeline di recitazione, dai blocchi ──────────────────────────
+    // Ogni blocco riceve il suo intervallo (stimato sulle parole, scalato
+    // sulla durata vera dell'audio) e le sue istruzioni: espressione dal
+    // catalogo emozioni — o volutamente piatta — ed energia dei gesti.
+    // «Non piatto» non è un default nascosto: è una partitura che si legge.
+    const GESTI: Record<string, string> = {
+      fermo: "the presenter stays almost still: hands quiet, only tiny natural micro-movements",
+      naturale: "calm natural presenter gestures, in rhythm with the speech",
+      energico: "animated, energetic hand gestures, slightly leaning in, higher delivery energy",
+    };
+    let timeline = "";
+    if (blocchi.length > 0) {
+      const paroleBlocco = blocchi.map((b) => b.testo.split(/\s+/).length);
+      const totParole = paroleBlocco.reduce((a, b) => a + b, 0) || 1;
+      const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+      let cursore = 0;
+      const righe = blocchi.map((b, i) => {
+        const da = cursore;
+        cursore += (paroleBlocco[i] / totParole) * durata;
+        const espressione = b.tono === "piatto"
+          ? "deliberately flat, even, deadpan delivery: neutral expression, no emotional coloring"
+          : (promptEmozione(b.tono) ?? "natural neutral expression");
+        return `From ${mmss(da)} to ${mmss(Math.min(cursore, durata))} — ${espressione}. Gestures: ${GESTI[b.energia] ?? GESTI.naturale}.`;
+      });
+      timeline =
+        "\n\nPerformance timeline (timestamps are approximate, follow the flow of the speech): " +
+        righe.join(" ");
+    }
+
     const r = await avviaVideoParlante({
       imageUrl: base.url,
       audioUrl: voce.url,
       prompt:
         `${personaggio} The presenter stands waist-up, centered, facing the camera on a pure seamless white background. ` +
-        "ONLY the mouth and the arms move: the lips sync naturally to the audio, the hands make calm presenter gestures in rhythm with the speech. " +
-        "The body stays centered, the camera is locked and static, the framing never changes, and the background stays pure uniform white for the entire video (it will be keyed out in editing). No text on screen.",
+        "The lips sync naturally to the audio, the hands gesture in rhythm with the speech. " +
+        "The body stays centered, the camera is locked and static, the framing never changes, and the background stays pure uniform white for the entire video (it will be keyed out in editing). No text on screen." +
+        timeline,
       durataSecondi: durata,
       projectId: pid, avatarId, stile: stile.id,
       parentId: base.id, op: "presentatore_lungo",

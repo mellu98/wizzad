@@ -176,6 +176,7 @@ export const VOCI_STUDIO: Record<string, Riga> = {
   "Storyboard": { en: "Storyboard", pt: "Storyboard", "pt-BR": "Storyboard", fr: "Storyboard", es: "Storyboard", de: "Storyboard", nl: "Storyboard" },
   "Voce unica": { en: "Single-take voice", pt: "Voz única", "pt-BR": "Voz única", fr: "Voix unique", es: "Voz única", de: "Eine Stimme", nl: "Eén stem" },
   "Consegna": { en: "Delivery", pt: "Entrega", "pt-BR": "Entrega", fr: "Livraison", es: "Entrega", de: "Übergabe", nl: "Oplevering" },
+  "Presentatore": { en: "Presenter", pt: "Apresentador", "pt-BR": "Apresentador", fr: "Présentateur", es: "Presentador", de: "Moderator", nl: "Presentator" },
   "In corso": { en: "In progress", pt: "Em curso", "pt-BR": "Em andamento", fr: "En cours", es: "En curso", de: "Läuft", nl: "Bezig" },
   "Prossimo passo": { en: "Next step", pt: "Próximo passo", "pt-BR": "Próximo passo", fr: "Prochaine étape", es: "Siguiente paso", de: "Nächster Schritt", nl: "Volgende stap" },
   "In lavorazione…": { en: "Working…", pt: "A trabalhar…", "pt-BR": "Trabalhando…", fr: "En cours…", es: "Trabajando…", de: "In Arbeit…", nl: "Bezig…" },
