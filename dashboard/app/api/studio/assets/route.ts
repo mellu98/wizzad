@@ -315,6 +315,7 @@ export async function POST(req: Request) {
       prompt: promptImmagine({
         stile: stile.immagine, scena: prompt, camera: stile.camera,
         riferimenti: etichette, personaggio: chiE || null, fisicita: stile.fisicita,
+        testoDiegetico: !!stile.testoInScena,
       }),
       aspectRatio: formato,
       riferimenti: [urlSorgente, ...avatarRefs, ...refProdotto].slice(0, 6),

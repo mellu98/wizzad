@@ -45,6 +45,18 @@ export type StileAd = {
    * non per completezza.
    */
   motori?: { image?: string; video?: string };
+  /**
+   * true se lo stile vive di testo DENTRO la scena (lavagnetta, cartello):
+   * la regola «niente testo nel girato» si rovescia — il testo dettato
+   * parola per parola nella regia va scritto in scena, tutto il resto no.
+   */
+  testoInScena?: boolean;
+  /**
+   * true se il personaggio è il PRODOTTO (oggetto parlante): l'identità la
+   * fanno le foto del prodotto dalla Bibbia, non i volti degli avatar —
+   * che per questo stile non vanno mai allegati.
+   */
+  prodottoComeVolto?: boolean;
 };
 
 /**
@@ -274,14 +286,49 @@ export const STILI_AD: StileAd[] = [
     ],
   },
   {
+    // La lavagnetta: l'unico stile che VIVE di testo in scena. La regola
+    // «niente testo nel girato» qui si rovescia (testoInScena), ma resta
+    // ferma su una cosa: si scrive SOLO ciò che la regia detta fra
+    // virgolette — il modello non inventa mai parole sue.
+    id: "lavagna",
+    nome: "Lavagnetta",
+    icon: "🖍",
+    famiglia: "spiegazione",
+    tagline: "Una mano scrive i numeri mentre la voce spiega.",
+    quando: "Spiegazioni con numeri e confronti («perdi 20 clienti al giorno»): la mano che scrive tiene l'occhio, il testo in scena è la prova. La voce è fuoricampo: audio «muta» sulle clip, la narrante fa il resto. Il testo da scrivere si detta nella regia, fra virgolette.",
+    immagine:
+      "Whiteboard explainer shot: a real hand holding a marker writes on a clean white board, camera straight on the board, bright even office light, shallow depth on the hand. " +
+      "The board shows ONLY the words and simple diagrams (arrows, circles, underlines) explicitly quoted in the direction, in clear handwritten marker lettering, spelled exactly character by character.",
+    video:
+      "The hand writes and underlines on the whiteboard in real time, in sync with the narration rhythm. Camera locked on the board, no camera movement. " +
+      "Only the quoted words appear, written progressively, letter by letter, in the same handwriting throughout.",
+    serveAvatar: false,
+    testoInScena: true,
+    fisicita:
+      "Real marker on a real whiteboard, photographed: slight marker sheen, faint smudges, natural hand shadow. The handwriting stays the SAME hand and style in every scene. No printed fonts, no digital overlays.",
+    camera: "Camera straight on the whiteboard, locked; the board fills the frame, the hand enters from the side. Never show faces.",
+    moto: [
+      { mossa: "Scrittura in tempo reale", come: "the hand writes the quoted words progressively, letter by letter", resa: "buona" },
+      { mossa: "Sottolineatura o cerchio sul beat", come: "the hand underlines or circles the key word as the narration hits it", resa: "buona" },
+      { mossa: "Cancellare e riscrivere", come: "the hand wipes one word and writes the correction", resa: "media" },
+    ],
+    errori: [
+      { sintomo: "Il testo esce storpiato o inventato", rimedio: "Si scrive SOLO ciò che la regia detta fra virgolette («the board reads: \"…\"»), lettera per lettera. Frasi corte: 3–5 parole per scena, i paragrafi non li regge nessun modello." },
+      { sintomo: "La calligrafia cambia fra le scene", rimedio: "«the same handwriting throughout» in ogni prompt, e ogni scena parte dal frame precedente della lavagna quando la scrittura si accumula." },
+      { sintomo: "Compare un volto o una persona intera", rimedio: "«camera locked on the board, never show faces»: la mano basta, il volto ruba l'attenzione al numero." },
+      { sintomo: "La clip parla con una bocca che non c'è", rimedio: "Audio «muta»: la voce è fuoricampo (narrante del progetto), la mano scrive a ritmo. Niente lip-sync in questo formato." },
+    ],
+  },
+  {
     id: "talking_object",
     nome: "Oggetto parlante",
     icon: "🗣",
     tagline: "Il prodotto ha una bocca e ti parla.",
-    quando: "Rottura del pattern: il bite stesso che si presenta. Struttura di script provata: «Io sono X. Faccio Y. Quindi a te succede Z» — in catalogo come flow `io_sono_x`.",
+    quando: "Rottura del pattern: il prodotto stesso che si presenta. Struttura di script provata: «Io sono X. Faccio Y. Quindi a te succede Z» — in catalogo come flow `io_sono_x`. L'audio giusto è il dialogo NATIVO del modello video: InfiniTalk e il lip-sync Kling animano volti umani, non oggetti.",
     immagine: "The product anthropomorphized with a realistic expressive mouth, in a real scene (nightstand, bathroom), natural light, photorealistic rendering faithful to the real product.",
     video: "The object speaks with lip-synced mouth, small 'body' movements, fixed camera.",
     serveAvatar: false,
+    prodottoComeVolto: true,
     motori: { video: "google/veo3-fast" },
     fisicita: "The product stays exactly the real product — same shape, same colour, same proportions. Only a mouth is added, cut into its surface, made of the same material. No eyes, no arms, no face: a mouth and nothing else.",
     camera: "Static camera, close on the object, level with its mouth. The camera never moves.",

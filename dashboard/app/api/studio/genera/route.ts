@@ -95,6 +95,11 @@ export async function POST(req: Request) {
   // preferita è quella KIE tracciata sul progetto (più naturale di una TTS
   // piatta); in mancanza, si sincronizza sulla traccia ElevenLabs della scena.
   if (body.tipo === "lipsync") {
+    // L'oggetto parlante non si ridoppia: Kling aggancia le labbra di un
+    // VOLTO UMANO, e sulla bocca di un oggetto fallisce o inventa una faccia.
+    if (stile.prodottoComeVolto) {
+      return NextResponse.json({ ok: false, error: "Con l'oggetto parlante il lip-sync Kling non funziona: lavora su volti umani. La bocca dell'oggetto la anima il dialogo nativo del modello video — audio «parlata»." }, { status: 400 });
+    }
     const videoUrl = String(sc.video_url ?? "").trim();
     if (!videoUrl) return NextResponse.json({ ok: false, error: "La scena non ha ancora una clip: il lip-sync ridoppia una clip esistente." }, { status: 400 });
     const speechL = String(sc.speech ?? "").trim();
@@ -168,7 +173,7 @@ export async function POST(req: Request) {
           url: "", cosa: `a reference photo of ${a?.name ?? "the character"} — the character in the ${latoNome}: same face, same age, same build`,
         }))];
       }
-    } else if (avatarId) {
+    } else if (avatarId && !stile.prodottoComeVolto) {
       const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).maybeSingle();
       const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
       riferimenti = a?.reference_urls ?? [];
@@ -178,12 +183,21 @@ export async function POST(req: Request) {
         chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null);
       }
     }
-    // Il prodotto vero, dalla Bibbia: quando la scena lo tiene in mano, le
-    // foto reali entrano come riferimenti etichettati. Senza, il modello
-    // inventa un bite che non è il tuo — e la creative è da buttare.
+    // L'oggetto parlante: il personaggio È il prodotto. I volti umani non
+    // entrano mai (mescolarli produce ibridi), e le foto del prodotto sono
+    // l'identità — obbligatorie come le foto dell'avatar altrove.
+    if (stile.prodottoComeVolto) {
+      chiE = "The character of this ad is the PRODUCT itself, anthropomorphized with a mouth and nothing else — no eyes, no arms, no human anywhere in the scene.";
+    }
+    // Il prodotto vero, dalla Bibbia: quando la scena lo tiene in mano — o
+    // quando il prodotto È il personaggio — le foto reali entrano come
+    // riferimenti etichettati. Senza, il modello inventa un prodotto non tuo.
     let refProdotto: string[] = [];
-    if ((sc.shot ?? "") === "prodotto") {
+    if ((sc.shot ?? "") === "prodotto" || stile.prodottoComeVolto) {
       refProdotto = await fotoProdotto(2);
+      if (stile.prodottoComeVolto && refProdotto.length === 0) {
+        return NextResponse.json({ ok: false, error: "L'oggetto parlante vive sulle foto REALI del prodotto e la Bibbia non ne ha: caricale in Prodotto, o l'oggetto in scena non sarà il tuo." }, { status: 400 });
+      }
     }
     // I riferimenti della SCENA (un logo, un pack, una grafica): elementi che
     // il modello non può inventare e che devono comparire come sono.
@@ -202,7 +216,12 @@ export async function POST(req: Request) {
         url: u,
         cosa: `the recurring LOCATION of this ad${luogoNome ? ` («${luogoNome}»)` : ""} — the scene takes place in this exact place: same room, same layout, same materials, same light`,
       })),
-      ...refProdotto.map((u) => ({ url: u, cosa: "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions" })),
+      ...refProdotto.map((u) => ({
+        url: u,
+        cosa: stile.prodottoComeVolto
+          ? "the REAL product that plays the talking character — keep its exact shape, colour and proportions; only a mouth is added, cut into its surface, made of the same material"
+          : "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions",
+      })),
       ...refScena.map((u) => ({ url: u, cosa: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),
     ].slice(0, 8);
     const etichette = etichettaRiferimenti(coppie.map(({ cosa }) => ({ url: "", cosa })));
@@ -219,6 +238,7 @@ export async function POST(req: Request) {
         ].filter(Boolean).join("\n"),
         camera: stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,
         fisicita: stile.fisicita,
+        testoDiegetico: !!stile.testoInScena,
       }),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
       riferimenti: coppie.map((c) => c.url), projectId: Number(sc.project_id), sceneId: sid,
@@ -288,6 +308,11 @@ export async function POST(req: Request) {
     // del progetto, e InfiniTalk anima il frame sincronizzando le labbra
     // sull'audio vero. Stessa voce in tutte le scene, lip-sync incluso.
     if (modoAudio === "voce") {
+      // InfiniTalk anima volti umani: su un oggetto con la bocca fallisce o
+      // gli disegna una faccia. La strada giusta è il dialogo nativo.
+      if (stile.prodottoComeVolto) {
+        return NextResponse.json({ ok: false, error: "Con l'oggetto parlante l'audio «voce standard» non funziona: InfiniTalk anima volti umani. Usa audio «parlata» — la bocca la anima il dialogo nativo del modello video (Veo)." }, { status: 400 });
+      }
       if (!speech) {
         return NextResponse.json({ ok: false, error: "Con l'audio «voce standard» la clip nasce dallo speech: scrivilo prima." }, { status: 400 });
       }

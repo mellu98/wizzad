@@ -130,6 +130,10 @@ export function promptImmagine(opts: {
   personaggio?: string | null;
   /** la frase anti-deriva dello stile */
   fisicita?: string | null;
+  /** true per gli stili che VIVONO di testo in scena (lavagnetta): si
+   *  scrive solo ciò che la regia detta fra virgolette, il resto resta
+   *  vietato come sempre */
+  testoDiegetico?: boolean;
 }): string {
   return [
     opts.stile.trim(),
@@ -138,7 +142,9 @@ export function promptImmagine(opts: {
     opts.riferimenti,
     opts.personaggio,
     opts.fisicita,
-    "No text, captions or watermarks anywhere in the image.",
+    opts.testoDiegetico
+      ? "The ONLY text in the image is what the direction explicitly quotes as written IN the scene (on the board or sign), spelled exactly character by character. No captions, subtitles, watermarks or any other text anywhere."
+      : "No text, captions or watermarks anywhere in the image.",
   ].filter((x) => x && String(x).trim()).join("\n\n");
 }
 

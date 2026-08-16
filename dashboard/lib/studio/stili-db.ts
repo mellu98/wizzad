@@ -37,14 +37,21 @@ type Riga = {
   note: string | null; updated_at: string;
 };
 
-const daRiga = (r: Riga): StileEffettivo => ({
-  id: r.slug, nome: r.nome, icon: r.icon, tagline: r.tagline ?? "", quando: r.quando ?? "",
-  immagine: r.immagine, video: r.video, serveAvatar: r.serve_avatar,
-  famiglia: r.famiglia ?? undefined, fisicita: r.fisicita ?? undefined, camera: r.camera ?? undefined,
-  moto: r.moto ?? [], errori: r.errori ?? [], motori: r.motori ?? {},
-  fonte: "database", rowId: r.id, versione: r.versione, attivo: r.attivo,
-  brand: r.brand, origine: r.origine, note: r.note, aggiornato: r.updated_at,
-});
+const daRiga = (r: Riga): StileEffettivo => {
+  // I flag STRUTTURALI (testo in scena, prodotto come volto) non stanno nel
+  // database: sono protocollo di produzione, e viaggiano col catalogo del
+  // codice anche quando una riga DB sostituisce i testi dello stile.
+  const cat = STILI_AD.find((s) => s.id === r.slug);
+  return {
+    id: r.slug, nome: r.nome, icon: r.icon, tagline: r.tagline ?? "", quando: r.quando ?? "",
+    immagine: r.immagine, video: r.video, serveAvatar: r.serve_avatar,
+    famiglia: r.famiglia ?? undefined, fisicita: r.fisicita ?? undefined, camera: r.camera ?? undefined,
+    moto: r.moto ?? [], errori: r.errori ?? [], motori: r.motori ?? {},
+    testoInScena: cat?.testoInScena, prodottoComeVolto: cat?.prodottoComeVolto,
+    fonte: "database", rowId: r.id, versione: r.versione, attivo: r.attivo,
+    brand: r.brand, origine: r.origine, note: r.note, aggiornato: r.updated_at,
+  };
+};
 
 /** Le righe che valgono per questo brand: le sue, più quelle di piattaforma. */
 async function righe(brand: string | null): Promise<Riga[]> {
