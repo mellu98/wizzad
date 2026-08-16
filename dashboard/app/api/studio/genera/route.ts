@@ -55,7 +55,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style, kie_voice_id)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style, kie_voice_id)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null; kie_voice_id: string | null };
@@ -136,9 +136,23 @@ export async function POST(req: Request) {
     // La composizione split porta DUE personaggi: le foto di entrambi entrano,
     // etichettate per lato — senza dire quale volto è di chi, il modello li fonde.
     const layout = sc.layout as { tipo?: string; sinistra?: { avatar_id?: number | null }; destra?: { avatar_id?: number | null } } | null;
+    // Il LUOGO della scena: le sue immagini ancorano il dove (il ristorante 1
+    // resta il ristorante 1), e il suo avatar «di casa» entra nella catena
+    // del volto. Catena: scena → luogo → progetto.
+    let luogoRefs: string[] = [];
+    let luogoNome = "";
+    let luogoAvatarId: number | null = null;
+    if (sc.luogo_id) {
+      const luR = await supabase.from("studio_luoghi").select("name, reference_urls, avatar_id")
+        .eq("id", Number(sc.luogo_id)).eq("brand", BRAND).maybeSingle();
+      const lu = luR.data as { name: string; reference_urls: string[]; avatar_id: number | null } | null;
+      luogoRefs = (lu?.reference_urls ?? []).slice(0, 2);
+      luogoNome = lu?.name ?? "";
+      luogoAvatarId = lu?.avatar_id ?? null;
+    }
     // L'avatar della scena vince su quello del progetto: un'ad con due
     // personaggi (Marco e Luca) non può avere un volto solo.
-    const avatarId = (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
+    const avatarId = (sc.avatar_id as number | null) ?? luogoAvatarId ?? sc.studio_projects?.avatar_id ?? null;
     const eComposta = layout?.tipo === "split" || layout?.tipo === "profondita";
     if (eComposta && (layout?.sinistra?.avatar_id || layout?.destra?.avatar_id)) {
       const nomiLati: [string, number | null | undefined][] = layout!.tipo === "profondita"
@@ -183,6 +197,10 @@ export async function POST(req: Request) {
       ...riferimenti.map((u, i) => ({
         url: u,
         cosa: etichetteVolti[i]?.cosa ?? "a reference photo of the character",
+      })),
+      ...luogoRefs.map((u) => ({
+        url: u,
+        cosa: `the recurring LOCATION of this ad${luogoNome ? ` («${luogoNome}»)` : ""} — the scene takes place in this exact place: same room, same layout, same materials, same light`,
       })),
       ...refProdotto.map((u) => ({ url: u, cosa: "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions" })),
       ...refScena.map((u) => ({ url: u, cosa: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),

@@ -15,6 +15,7 @@ import { EMOZIONI } from "@/lib/studio/emozioni";
 import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 import SceneComposer from "@/components/SceneComposer";
 import SceneFramePicker from "@/components/SceneFramePicker";
+import LuogoStudio from "@/components/LuogoStudio";
 import type { LayoutScena } from "@/lib/studio/composizione";
 import { useT } from "@/components/LinguaProvider";
 
@@ -29,7 +30,7 @@ import { useT } from "@/components/LinguaProvider";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null; direttive?: string | null;
-  duration_s: number; shot?: string | null; avatar_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; voice_id?: string | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; luogo_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; voice_id?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -160,6 +161,18 @@ export default function StudioBoard({
     })();
     return () => { vivo = false; };
   }, []);
+
+  // I luoghi ricorrenti: il «dove» della scena, come l'avatar è il «chi».
+  const [luoghi, setLuoghi] = useState<{ id: number; name: string }[]>([]);
+  const [luogoPopup, setLuogoPopup] = useState<number | null>(null);
+  const caricaLuoghi = useCallback(async () => {
+    try {
+      const r = await fetch("/api/studio/luoghi");
+      const j = await r.json();
+      if (j.ok) setLuoghi(((j.luoghi as { id: number; name: string }[]) ?? []).map((l) => ({ id: l.id, name: l.name })));
+    } catch { /* senza luoghi il selettore resta vuoto */ }
+  }, []);
+  useEffect(() => { void caricaLuoghi(); }, [caricaLuoghi]);
 
   function patchScena(id: number, patch: Partial<Scena>) {
     setScene((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
@@ -753,7 +766,28 @@ export default function StudioBoard({
                     ))}
                   </select>
                 </label>
+                {/* Il DOVE della scena, come l'avatar è il chi: il ristorante 1
+                    resta il ristorante 1. Il 📍 apre il popup per crearli e
+                    generarne le prove. */}
+                <label className="sb-scelta">
+                  <span className="sb-scelta-l">{t("Luogo")}</span>
+                  <select className="sb-mani" value={s.luogo_id ?? ""}
+                    title={t("Il posto ricorrente della scena: le sue immagini entrano nella generazione, e il suo avatar di casa porta il volto se la scena non ne ha uno")}
+                    onChange={(e) => {
+                      const v = e.target.value ? Number(e.target.value) : null;
+                      patchScena(s.id, { luogo_id: v });
+                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, luogo_id: v });
+                    }}>
+                    <option value="">📍 {t("nessun luogo")}</option>
+                    {luoghi.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                  </select>
+                </label>
                 <span className="sb-tools">
+                  <button onClick={() => setLuogoPopup(s.id)} type="button"
+                    className={s.luogo_id ? "sb-tool-on" : ""}
+                    title={t("Luoghi ricorrenti: creali, genera le prove nello stile dell'ad e scegli il riferimento")}>
+                    📍
+                  </button>
                   <button onClick={() => setPicker(s.id)} type="button"
                     title="Scegli da quello che è già stato generato: immagini e clip">
                     ⋯
@@ -1114,6 +1148,24 @@ export default function StudioBoard({
           onUsaClip={(url) => void clipDallaLibreria(picker, url)}
           onRifai={(id, stile, prodotto) => void rifaiDallaLibreria(id, stile, prodotto)}
           onChiudi={() => setPicker(null)}
+        />
+      )}
+
+      {/* Il popup dei luoghi: creare, provare, scegliere il riferimento, e
+          assegnare il luogo alla scena da cui è stato aperto. */}
+      {luogoPopup != null && (
+        <LuogoStudio
+          stileId={stileId} formato={formato} progettoId={progettoId}
+          avatars={avatars.map((a) => ({ id: a.id, name: a.name }))}
+          luogoAttivo={scene.find((x) => x.id === luogoPopup)?.luogo_id ?? null}
+          stimaImmagine={stimaImmagine}
+          onAssegna={(lid) => {
+            patchScena(luogoPopup, { luogo_id: lid });
+            void post("/api/studio/scene", { azione: "salva", scena_id: luogoPopup, luogo_id: lid });
+            setLuogoPopup(null);
+            void caricaLuoghi();
+          }}
+          onChiudi={() => { setLuogoPopup(null); void caricaLuoghi(); }}
         />
       )}
 
