@@ -41,7 +41,7 @@ export async function POST(req: Request) {
       avatarRefs = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
     }
     const scena = (body.prompt?.trim()) ||
-      "Faithfully recreate this exact shot: same composition, same layout, same lighting. Replace the product with the ONYX anti-snoring mouthpiece and the person with the character from the reference images. Remove every burned-in text, caption and subtitle.";
+      "Faithfully recreate this exact shot: same composition, same layout, same lighting. Replace the product with OUR product (the one in the product reference photo, when attached) and the person with the character from the reference images. Remove every burned-in text, caption and subtitle.";
     const r = await avviaImmagine({
       prompt: promptImmagine({ stile: stile.immagine, scena, camera: stile.camera, fisicita: stile.fisicita }),
       aspectRatio: prog.aspect_ratio ?? "9:16",

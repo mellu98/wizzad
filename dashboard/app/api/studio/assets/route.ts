@@ -284,20 +284,25 @@ export async function POST(req: Request) {
     // la scena di sonno no. Spento, va detto in negativo — il modello un
     // prodotto ce lo mette comunque, spesso uno che non è il nostro.
     const conProdotto = body.prodotto !== false;
-    const fraseProdotto = conProdotto
-      ? (idea ? "If a product appears, replace it with the ONYX anti-snoring mouthpiece." : "Replace the product with the ONYX anti-snoring mouthpiece.")
-      : "Do NOT include any product in this scene: no mouthpiece, no box, no packaging — nothing in the mouth or in the hands. If the reference shot contains a product, omit it and reconstruct the scene naturally without it.";
-    // Lo stile NON si ripete qui: promptImmagine lo mette già in testa, e
-    // duplicato pesa il doppio confondendo la gerarchia del prompt.
-    const prompt = idea
-      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto}\nRemove every burned-in text, caption and subtitle.`
-      : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto} Remove every burned-in text, caption and subtitle.`;
-
     // Il prodotto vero dalla Bibbia: «rifai» sostituisce il prodotto della
     // reference col nostro, e senza la foto reale il nostro è inventato.
     // A prodotto spento le foto NON si allegano: un riferimento allegato
     // finisce nell'immagine anche se il testo dice di no.
     const refProdotto = conProdotto ? await fotoProdotto(1) : [];
+    // Brand-neutro: il prodotto lo dice la FOTO allegata dalla Bibbia, non un
+    // nome cablato — questo codice lavora per ogni tenant. Senza foto, la
+    // frase non promette un allegato che non c'è.
+    const nostroProdotto = refProdotto.length
+      ? "OUR product — the one shown in the attached product reference photo"
+      : "OUR product";
+    const fraseProdotto = conProdotto
+      ? (idea ? `If a product appears, replace it with ${nostroProdotto}.` : `Replace the product with ${nostroProdotto}.`)
+      : "Do NOT include any product in this scene: no product, no box, no packaging — nothing in the mouth or in the hands. If the reference shot contains a product, omit it and reconstruct the scene naturally without it.";
+    // Lo stile NON si ripete qui: promptImmagine lo mette già in testa, e
+    // duplicato pesa il doppio confondendo la gerarchia del prompt.
+    const prompt = idea
+      ? `${idea}\n\nKeep the composition, framing and lighting of the reference image.${avatarRefs.length ? " The person must be the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto}\nRemove every burned-in text, caption and subtitle.`
+      : `Faithfully recreate this exact shot: same composition, same layout, same lighting.${avatarRefs.length ? " Replace the person with the character from the other reference images: same face, same age, same build." : ""} ${fraseProdotto} Remove every burned-in text, caption and subtitle.`;
 
     // Le etichette: image 1 è la composizione da tenere, poi il volto, poi il
     // prodotto. Senza dirlo, il modello le fonde e il risultato è un ibrido.

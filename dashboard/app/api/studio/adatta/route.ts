@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { stileById } from "@/lib/studio/styles";
-import { parolePerDurata } from "@/lib/studio/prompting";
+import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
@@ -101,9 +101,9 @@ export async function POST(req: Request) {
   if (body.azione === "regie") {
     const stileR = stileById(prog.style);
     const scRes = await supabase.from("studio_scenes")
-      .select("id, idx, speech, prompt, duration_s")
+      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
-    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number }[]) ?? [];
+    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null }[]) ?? [];
     const conCopy = tutte.filter((s) => (s.speech ?? "").trim());
     // Tre modi: default = solo le scene senza regia; forza = riscrive anche
     // quelle che ce l'hanno (il copy è cambiato); scena_id = una sola.
@@ -112,9 +112,20 @@ export async function POST(req: Request) {
       soloId ? s.id === soloId : (body.forza === true || !(s.prompt ?? "").trim()));
     if (daFare.length === 0) return NextResponse.json({ ok: true, n: 0, nota: "Tutte le scene con copy hanno già la regia" });
 
+    // Il cast e i set REALI del brand: l'AI sceglie da qui per nome (enum),
+    // così «Marco» diventa l'avatar Marco e «ristorante 1» il luogo vero —
+    // mai un nome inventato.
+    const brandR = await brandAttivo();
+    const [avResR, luResR] = await Promise.all([
+      supabase.from("studio_avatars").select("id, name, description").eq("brand", brandR),
+      supabase.from("studio_luoghi").select("id, name, description").eq("brand", brandR),
+    ]);
+    const avatars = (avResR.data as { id: number; name: string; description: string | null }[]) ?? [];
+    const luoghi = (luResR.data as { id: number; name: string; description: string | null }[]) ?? [];
+
     const toolRegie = {
       name: "regie",
-      description: "Una regia per ogni scena indicata.",
+      description: "Una regia per ogni scena indicata, con il suo assetto.",
       input_schema: {
         type: "object",
         properties: {
@@ -124,7 +135,10 @@ export async function POST(req: Request) {
               type: "object",
               properties: {
                 idx: { type: "number", description: "L'indice della scena, esattamente come fornito" },
-                regia: { type: "string", description: "IN ENGLISH, for the video model: shot, setting, action, light. Never describe the face (the avatar reference handles it). One camera move per scene." },
+                regia: { type: "string", description: "IN ENGLISH, for the video model, in THIS order: [SHOT] what we see → how it is framed → the action → the light. Never describe the face (the avatar reference handles it). One camera move per scene. Reuse the established setting when the copy stays in the same place." },
+                ...(avatars.length ? { personaggio: { type: "string", enum: avatars.map((a) => a.name), description: "Chi compare in scena, SOLO se il copy lo dice o lo implica chiaramente. Ometti se non c'è nessuno o è ambiguo." } } : {}),
+                ...(luoghi.length ? { luogo: { type: "string", enum: luoghi.map((l) => l.name), description: "Il luogo ricorrente dove la scena si svolge, SOLO se il copy lo dice o lo implica. Ometti se non è uno dei luoghi." } } : {}),
+                emozione: { type: "string", enum: EMOZIONI.map((e) => e.id), description: "Lo stato d'animo dominante della scena, se evidente dal copy. Ometti se neutro." },
                 split: SPLIT_SCHEMA,
               },
               required: ["idx", "regia"],
@@ -141,8 +155,11 @@ export async function POST(req: Request) {
         headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
         body: JSON.stringify({
           model, max_tokens: 4000,
+          // Brand-NEUTRO: questo regista lavora per ogni tenant. Il prodotto
+          // lo dicono progetto, angolo e copy — non un nome cablato nel codice.
           system:
-            "Sei il regista delle ads di ONYX (bite anti-russamento). Ricevi lo speech di ogni scena, in sequenza, e scrivi la REGIA di ognuna: in INGLESE, per i modelli video — inquadratura, ambiente, azione, luce. Mai descrivere il volto (lo tengono le foto di riferimento). Una mossa di camera per scena. Le regie devono LEGARSI: stessa ambientazione dove ha senso, progressione visiva che segue la vendita. " +
+            `Sei il regista di ads a risposta diretta. Progetto: «${prog.name}». Ricevi lo speech di ogni scena, in sequenza, e scrivi la REGIA di ognuna: in INGLESE, per i modelli video, in QUEST'ORDINE — cosa si vede, come è inquadrato, l'azione, la luce. Mai descrivere il volto (lo tengono le foto di riferimento). Una mossa di camera per scena. Le regie devono LEGARSI: stessa ambientazione finché il copy resta nello stesso posto, progressione visiva che segue la vendita, e ogni regia deve reggere come singolo fotogramma forte. ` +
+            "Oltre alla regia dichiari l'ASSETTO della scena: se il copy nomina o implica un personaggio o un luogo del cast disponibile, mettilo in `personaggio` e `luogo` (mai nomi fuori elenco); lo stato d'animo dominante in `emozione`. " +
             "Se una scena mostra DUE mondi o personaggi contemporaneamente (confronto, stacco fra due, prima/dopo) compila anche `split`: la scena verrà composta come split-screen in automatico. " +
             `Formato dell'ad: ${stileR.nome} — ${stileR.quando}` + (prog.angle ? ` Angolo: ${prog.angle}.` : ""),
           tools: [toolRegie], tool_choice: { type: "tool", name: "regie" },
@@ -150,7 +167,10 @@ export async function POST(req: Request) {
             role: "user",
             // Il modello vede TUTTA la sequenza (per legare le regie), ma
             // scrive solo per le scene marcate: le altre sono contesto.
-            content: "LA SEQUENZA COMPLETA (contesto):\n" +
+            content:
+              (avatars.length ? `PERSONAGGI DISPONIBILI: ${avatars.map((a) => `${a.name}${a.description ? ` — ${a.description.slice(0, 90)}` : ""}`).join("; ")}\n` : "") +
+              (luoghi.length ? `LUOGHI DISPONIBILI: ${luoghi.map((l) => `${l.name}${l.description ? ` — ${l.description.slice(0, 90)}` : ""}`).join("; ")}\n` : "") +
+              "\nLA SEQUENZA COMPLETA (contesto):\n" +
               conCopy.map((s) => {
                 const marca = daFare.some((d) => d.id === s.id) ? " [SCRIVI LA REGIA]" : "";
                 const regiaEsistente = (s.prompt ?? "").trim() && !marca ? ` — regia esistente: ${(s.prompt as string).slice(0, 120)}` : "";
@@ -166,15 +186,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
     const bloccoR = (jsonR.content ?? []).find((b) => b.type === "tool_use" && b.name === "regie");
-    const regie = ((bloccoR?.input?.regie ?? []) as { idx?: number; regia?: string; split?: SplitOut }[])
+    const regie = ((bloccoR?.input?.regie ?? []) as { idx?: number; regia?: string; personaggio?: string; luogo?: string; emozione?: string; split?: SplitOut }[])
       .filter((r) => typeof r.idx === "number" && (r.regia ?? "").trim());
 
-    // Gli avatar del brand: servono ad agganciare i personaggi nominati
-    // dall'AI («Marco») ai personaggi veri con le foto.
-    const avRes = await supabase.from("studio_avatars").select("id, name").eq("brand", (await brandAttivo()));
-    const avatars = (avRes.data as { id: number; name: string }[]) ?? [];
-
-    let scritte = 0; let splitAuto = 0;
+    // L'assetto si SISTEMA, non si prepotenzia: volto, luogo ed emozione
+    // vengono compilati solo dove sono vuoti — una scelta fatta a mano non
+    // si sovrascrive. I secondi invece si correggono quando il copy non ci
+    // sta (il caso dell'avviso rosso): la durata giusta è deterministica,
+    // dalla tabella parole→secondi, non un'opinione del modello.
+    let scritte = 0; let splitAuto = 0; let volti = 0; let luoghiSet = 0; let emozioni = 0; let durate = 0;
     for (const r of regie) {
       const scena = daFare.find((s) => s.idx === r.idx);
       if (!scena) continue;
@@ -188,13 +208,33 @@ export async function POST(req: Request) {
       } else {
         patch.prompt = (r.regia as string).trim(); patch.layout = null;
       }
+      if (!scena.avatar_id && r.personaggio) {
+        const hit = abbinaAvatar(r.personaggio, avatars);
+        if (hit) { patch.avatar_id = hit; volti += 1; }
+      }
+      if (!scena.luogo_id && r.luogo) {
+        const hit = luoghi.find((l) => l.name.toLowerCase() === r.luogo!.trim().toLowerCase())
+          ?? luoghi.find((l) => l.name.toLowerCase().includes(r.luogo!.trim().toLowerCase()));
+        if (hit) { patch.luogo_id = hit.id; luoghiSet += 1; }
+      }
+      if (!scena.mood && r.emozione && EMOZIONI.some((e) => e.id === r.emozione)) {
+        patch.mood = r.emozione; emozioni += 1;
+      }
+      const speechS = (scena.speech ?? "").trim();
+      if (speechS && verificaSpeech(speechS, scena.duration_s || 8, LING).stato === "lungo") {
+        patch.duration_s = Math.min(15, Math.max(2, durataPerSpeech(speechS, LING)));
+        durate += 1;
+      }
       const up = await supabase.from("studio_scenes").update(patch)
         .eq("id", scena.id).eq("brand", (await brandAttivo()));
       if (!up.error) scritte += 1;
     }
     const tokensR = (jsonR.usage?.input_tokens ?? 0) + (jsonR.usage?.output_tokens ?? 0);
     await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-regie", model, tokens: tokensR });
-    return NextResponse.json({ ok: true, n: scritte, split: splitAuto, tokens: tokensR });
+    return NextResponse.json({
+      ok: true, n: scritte, split: splitAuto, tokens: tokensR,
+      assetto: { volti, luoghi: luoghiSet, emozioni, durate },
+    });
   }
 
   if (!transcript) return NextResponse.json({ ok: false, error: "Nessun testo: carica il riferimento nel tab Riferimento, o scrivi il copione nella Lavagna" }, { status: 400 });
@@ -213,8 +253,8 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           model, max_tokens: 4000,
           system:
-            "Sei il direttore creativo di ONYX, bite anti-russamento venduto in contrassegno. " +
-            "Ricevi il transcript di un'ad vincente e lo RISCRIVI per intero per il tuo mercato: un testo continuo, parlato, dall'hook alla CTA. " +
+            `Sei il direttore creativo del brand (progetto: «${prog.name}»). ` +
+            "Ricevi il transcript di un'ad vincente e lo RISCRIVI per intero per il tuo prodotto e il tuo mercato: un testo continuo, parlato, dall'hook alla CTA. " +
             "Stessi beat che funzionano, ma NON tradurre — riscrivi come parlerebbe una persona di quel mercato. " +
             "Frasi corte (si spezzerà in clip), zero claim medici assoluti. " +
             istruzioneLingua(LING) + " " +
@@ -399,8 +439,8 @@ export async function POST(req: Request) {
   };
 
   const system =
-    "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno. " +
-    "Ricevi il transcript di un'ad vincente di un competitor e lo ADATTI per il tuo mercato: stessi beat che funzionano, ma NON tradurre letteralmente — riscrivi come parlerebbe una persona di quel mercato. " +
+    `Sei il direttore creativo del brand (progetto: «${prog.name}»). Il prodotto e il contesto sono quelli della Bibbia allegata. ` +
+    "Ricevi il transcript di un'ad vincente di un competitor e lo ADATTI per il tuo prodotto e il tuo mercato: stessi beat che funzionano, ma NON tradurre letteralmente — riscrivi come parlerebbe una persona di quel mercato. " +
     "Lo speech è quello che il pubblico SENTE: colloquiale, frasi corte, zero claim medici assoluti (niente 'cura', 'elimina per sempre'). " +
     istruzioneLingua(LING) + " " +
     "La regia è per i modelli video e va in INGLESE: inquadratura, ambiente, azione, luce. Mai descrivere il volto. " +
@@ -420,9 +460,9 @@ export async function POST(req: Request) {
         messages: [{
           role: "user",
           content:
-            (contesto ? `CONTESTO (await brandAttivo()) (dalla Bibbia):\n${contesto}\n\n` : "") +
+            (contesto ? `CONTESTO DEL BRAND (dalla Bibbia):\n${contesto}\n\n` : "") +
             `TRANSCRIPT DELL'AD DI RIFERIMENTO:\n${transcript.slice(0, 8000)}\n\n` +
-            "Adatta questo script per ONYX nello storyboard.",
+            "Adatta questo script per il nostro brand nello storyboard.",
         }],
       }),
     });

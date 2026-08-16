@@ -320,7 +320,9 @@ export default function StudioBoard({
     setBusy((b) => ({ ...b, [`regia-${id}`]: true }));
     try {
       const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", scena_id: id, forza: true });
-      setMsg(j.ok ? "Regia riscritta sul copy attuale." : `Regia non riscritta: ${j.error}`);
+      const a = (j.assetto ?? {}) as { volti?: number; luoghi?: number; emozioni?: number; durate?: number };
+      const extra = [a.volti ? t("volto") : null, a.luoghi ? t("luogo") : null, a.emozioni ? t("emozione") : null, a.durate ? t("secondi") : null].filter(Boolean).join(", ");
+      setMsg(j.ok ? `${t("Regia riscritta sul copy attuale.")}${extra ? ` ${t("Sistemati anche:")} ${extra}.` : ""}` : `${t("Regia non riscritta:")} ${j.error}`);
       if (j.ok) { setSpeechToccato((c) => ({ ...c, [id]: false })); router.refresh(); }
     } finally { setBusy((b) => ({ ...b, [`regia-${id}`]: false })); }
   }
@@ -330,16 +332,43 @@ export default function StudioBoard({
   }
 
   // La revisione totale: dopo un giro di modifiche, duplicazioni e spostamenti
-  // le regie raccontano un'ad che non c'è più. Una chiamata sola le riscrive
-  // tutte, in sequenza, sul copy attuale.
+  // le regie raccontano un'ad che non c'è più.
+  //
+  // UNA SCENA ALLA VOLTA, di proposito: la stessa strada della rigenerazione
+  // singola, che rende visibilmente meglio del blocco unico — e ogni scena
+  // successiva vede le regie appena scritte come contesto, quindi la
+  // coerenza cresce invece di degradare. Oltre alla regia, ogni passata
+  // sistema l'ASSETTO dove manca: volto, luogo, emozione, e i secondi
+  // quando il copy non ci sta.
   async function rivediTutteLeRegie() {
     if (busy.regieTutte) return;
-    if (!confirm("Riscrivo TUTTE le regie sul copy attuale, in sequenza. Quelle esistenti vengono sostituite. Procedo?")) return;
+    const daFare = scene.filter((s) => (s.speech ?? "").trim());
+    if (daFare.length === 0) return;
+    if (!confirm(t("Riscrivo le regie di ogni scena UNA ALLA VOLTA sul copy attuale (qualità migliore del blocco unico), sistemando anche volto, luogo, emozione e secondi dove mancano. Quelle esistenti vengono sostituite. Procedo?"))) return;
     setBusy((b) => ({ ...b, regieTutte: true }));
     try {
-      const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", forza: true });
-      setMsg(j.ok ? `${j.n} regie riscritte in sequenza sul copy attuale.` : `Revisione fallita: ${j.error}`);
-      if (j.ok) router.refresh();
+      let fatte = 0;
+      const assetto = { volti: 0, luoghi: 0, emozioni: 0, durate: 0 };
+      let errore: string | null = null;
+      for (const s of daFare) {
+        setMsg(`${t("Regia")} ${fatte + 1}/${daFare.length} — ${t("Scena")} ${s.idx}…`);
+        const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", scena_id: s.id, forza: true });
+        if (!j.ok) { errore = `${t("Scena")} ${s.idx}: ${j.error}`; break; }
+        fatte += 1;
+        const a = (j.assetto ?? {}) as Partial<typeof assetto>;
+        assetto.volti += a.volti ?? 0; assetto.luoghi += a.luoghi ?? 0;
+        assetto.emozioni += a.emozioni ?? 0; assetto.durate += a.durate ?? 0;
+      }
+      const sistemate = [
+        assetto.volti ? `${assetto.volti} ${t("volti")}` : null,
+        assetto.luoghi ? `${assetto.luoghi} ${t("luoghi")}` : null,
+        assetto.emozioni ? `${assetto.emozioni} ${t("emozioni")}` : null,
+        assetto.durate ? `${assetto.durate} ${t("durate")}` : null,
+      ].filter(Boolean).join(", ");
+      setMsg(errore
+        ? `${t("Riscritte")} ${fatte}, ${t("poi fermo:")} ${errore}`
+        : `${fatte} ${t("regie riscritte una alla volta.")}${sistemate ? ` ${t("Assetto sistemato:")} ${sistemate}.` : ""}`);
+      router.refresh();
     } finally { setBusy((b) => ({ ...b, regieTutte: false })); }
   }
 
@@ -707,7 +736,7 @@ export default function StudioBoard({
                 {busy.regieTutte ? "Riscrivo…" : "↻ Rivedi tutte le regie"}
               </button>
               <span className="tk-muted">
-                riscrive ogni regia sul copy attuale, in sequenza — il gesto da fare dopo un giro di modifiche
+                {t("una scena alla volta: riscrive la regia sul copy attuale e sistema volto, luogo, emozione e secondi dove mancano")}
               </span>
             </div>
           )}
