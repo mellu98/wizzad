@@ -4,6 +4,7 @@ import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
 import { paroleNellaFinestra, righeDaParole, testoDiParole, type ParolaTempo } from "@/lib/clipping/sottotitoli";
 import { TEMPLATE_DEFAULT } from "@/lib/clipping/template";
+import { montaggioDa } from "@/lib/clipping/stili-sottotitoli";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -51,6 +52,8 @@ export async function POST(req: Request) {
     azione?: "analizza" | "stato" | "salva" | "elimina" | "manuale";
     progetto_id?: number; id?: number; stato?: string; template?: string;
     titolo?: string; da?: number; a?: number; quanti?: number;
+    /** la configurazione dell'editor: stile sottotitoli, titolo, marchio */
+    editor?: unknown;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
@@ -66,6 +69,9 @@ export async function POST(req: Request) {
     }
     if (body.titolo !== undefined) patch.titolo = String(body.titolo).trim().slice(0, 200) || null;
     if (body.template !== undefined) patch.template = String(body.template) || null;
+    // Il montaggio si salva NORMALIZZATO: quello che torna dal client passa
+    // dal catalogo, così un valore fuori scala non arriva mai al render.
+    if (body.editor !== undefined) patch.editor = montaggioDa(body.editor);
     // Spostare i confini: i sottotitoli salvati diventano vecchi, si
     // ricalcolano alla prossima apertura invece di restare sfasati.
     if (body.da !== undefined && body.a !== undefined) {

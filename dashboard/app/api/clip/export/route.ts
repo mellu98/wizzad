@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
   const [pRes, mRes] = await Promise.all([
     supabase.from("clip_projects").select("name, source_url, parole").eq("id", pid).eq("brand", BRAND).maybeSingle(),
-    supabase.from("clip_moments").select("id, idx, da, a, titolo, template")
+    supabase.from("clip_moments").select("id, idx, da, a, titolo, template, editor")
       .eq("project_id", pid).eq("brand", BRAND).eq("stato", "approvato").order("idx"),
   ]);
 

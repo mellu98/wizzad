@@ -16,6 +16,7 @@ import "server-only";
 
 import { righeDaParole, paroleNellaFinestra, type ParolaTempo } from "./sottotitoli";
 import { templateById } from "./template";
+import { montaggioDa, stileSottotitoloById } from "./stili-sottotitoli";
 
 const FPS = 30;
 
@@ -26,6 +27,8 @@ export type MomentoExport = {
   a: number;
   titolo: string | null;
   template: string | null;
+  /** la configurazione dell'editor: stile, modo, titolo, marchio */
+  editor?: unknown;
 };
 
 export type PacchettoClip = {
@@ -55,6 +58,11 @@ export function costruisciPacchettoClip(opts: {
     const dentro = paroleNellaFinestra(opts.parole, m.da, m.a);
     if (dentro.length === 0) avvisi.push(`Clip ${m.idx}: nessuna parola nella finestra — uscirà senza sottotitoli.`);
     const t = templateById(m.template);
+    // Il montaggio deciso nell'editor: è lo STESSO oggetto che disegna
+    // l'anteprima. Se il render leggesse altro, l'anteprima mentirebbe — ed
+    // è il difetto che rende inutile un editor.
+    const mo = montaggioDa(m.editor);
+    const st = stileSottotitoloById(mo.stile);
     return {
       id: m.id,
       nome: nomeFile(m.titolo ?? "", i + 1),
@@ -64,9 +72,20 @@ export function costruisciPacchettoClip(opts: {
       inizioFrame: Math.round(m.da * FPS),
       durataFrame: Math.round(durata * FPS),
       durataSecondi: Math.round(durata * 10) / 10,
-      template: { id: t.id, parlato: t.parlato, sotto: t.sotto, sottotitoliY: t.sottotitoliY },
+      template: { id: t.id, parlato: t.parlato, sotto: t.sotto },
+      montaggio: {
+        y: mo.y, dimensione: mo.dimensione,
+        titolo: mo.titolo || (m.titolo ?? ""),
+        titoloFrame: Math.round(mo.titoloSecondi * FPS), titoloY: mo.titoloY,
+        marchio: mo.marchio, marchioPos: mo.marchioPos,
+        stile: {
+          colore: st.colore, evidenza: st.evidenza, modoEvidenza: st.modoEvidenza,
+          maiuscolo: st.maiuscolo, peso: st.peso, contorno: st.contorno,
+          ombra: st.ombra, sfondo: st.sfondo, spaziatura: st.spaziatura,
+        },
+      },
       // Le righe sono già rebasate sull'inizio della clip: qui diventano frame.
-      righe: righeDaParole(dentro).map((r) => ({
+      righe: righeDaParole(dentro, { perRiga: mo.modo === "parola" ? 1 : mo.perRiga }).map((r) => ({
         da: Math.max(0, Math.round(r.da * FPS)),
         durata: Math.max(4, Math.round((r.a - r.da) * FPS)),
         testo: r.testo,
@@ -116,30 +135,58 @@ export function costruisciPacchettoClip(opts: {
 
     "src/Clip.tsx":
       `import { AbsoluteFill, OffthreadVideo, useCurrentFrame } from "remotion";\n\n` +
-      `// Il karaoke: la riga sta a schermo, e la parola che stai sentendo si\n` +
+      `// Il karaoke: la riga sta a schermo e la parola che stai sentendo si\n` +
       `// accende. I tempi vengono dalla trascrizione, non da una stima: se una\n` +
-      `// parola si accende in anticipo, è la trascrizione da correggere in\n` +
+      `// parola si accende in anticipo e' la trascrizione da correggere in\n` +
       `// props.json, non una costante da spostare qui.\n` +
+      `//\n` +
+      `// Lo stile arriva dai dati (l'editor lo ha scelto), non da costanti in\n` +
+      `// questo file: cosi' l'anteprima nell'app e il render sono la stessa cosa.\n` +
       `type Parola = { testo: string; da: number; a: number };\n` +
       `type Riga = { da: number; durata: number; testo: string; parole: Parola[] };\n` +
-      `type ClipProps = {\n  clip: {\n    nome: string; titolo: string; inizioFrame: number; durataFrame: number;\n` +
-      `    template: { id: string; parlato: number; sotto: number; sottotitoliY: number };\n    righe: Riga[];\n  };\n  sorgente: string;\n};\n\n` +
+      `type Stile = {\n  colore: string; evidenza: string; modoEvidenza: "colore" | "barra";\n` +
+      `  maiuscolo: boolean; peso: number; contorno: number; ombra: string | null;\n  sfondo: string | null; spaziatura: number;\n};\n` +
+      `type Montaggio = {\n  y: number; dimensione: number; titolo: string; titoloFrame: number; titoloY: number;\n` +
+      `  marchio: string; marchioPos: string; stile: Stile;\n};\n` +
+      `type ClipProps = {\n  clip: {\n    nome: string; inizioFrame: number; durataFrame: number;\n` +
+      `    template: { id: string; parlato: number; sotto: number };\n    montaggio: Montaggio;\n    righe: Riga[];\n  };\n  sorgente: string;\n};\n\n` +
+      `const contorno = (px: number) =>\n` +
+      `  px ? [\`\${px}px \${px}px 0 #000\`, \`-\${px}px \${px}px 0 #000\`, \`\${px}px -\${px}px 0 #000\`, \`-\${px}px -\${px}px 0 #000\`].join(", ") : "";\n\n` +
       `export const Clip: React.FC<ClipProps> = ({ clip, sorgente }) => {\n` +
       `  const frame = useCurrentFrame();\n` +
+      `  const { montaggio: m, template } = clip;\n` +
+      `  const s = m.stile;\n` +
       `  const riga = clip.righe.find((r) => frame >= r.da && frame < r.da + r.durata);\n` +
-      `  const altezza = clip.template.sotto > 0 ? \`\${clip.template.parlato}%\` : "100%";\n\n` +
-      `  return (\n    <AbsoluteFill style={{ backgroundColor: "#000" }}>\n` +
+      `  const altezza = template.sotto > 0 ? template.parlato + "%" : "100%";\n` +
+      `  const alto = m.marchioPos.startsWith("alto");\n` +
+      `  const sinistra = m.marchioPos.endsWith("sx");\n\n` +
+      `  return (\n    <AbsoluteFill style={{ backgroundColor: "#000", fontFamily: "Inter, system-ui, sans-serif" }}>\n` +
       `      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: altezza, overflow: "hidden" }}>\n` +
       `        <OffthreadVideo src={sorgente} startFrom={clip.inizioFrame}\n` +
       `          style={{ width: "100%", height: "100%", objectFit: "cover" }} />\n      </div>\n\n` +
-      `      {clip.titolo ? (\n        <div style={{ position: "absolute", top: "6%", left: "6%", right: "6%", textAlign: "center",\n` +
-      `          fontFamily: "Inter, system-ui, sans-serif", fontWeight: 800, fontSize: 62, lineHeight: 1.1,\n` +
-      `          color: "#fff", textShadow: "0 4px 18px rgba(0,0,0,.55)" }}>{clip.titolo}</div>\n      ) : null}\n\n` +
-      `      {riga ? (\n        <div style={{ position: "absolute", top: \`\${clip.template.sottotitoliY}%\`, left: "7%", right: "7%",\n` +
-      `          textAlign: "center", fontFamily: "Inter, system-ui, sans-serif", fontWeight: 900, fontSize: 74,\n` +
-      `          lineHeight: 1.15, textTransform: "uppercase", textShadow: "0 6px 22px rgba(0,0,0,.6)" }}>\n` +
-      `          {riga.parole.map((p, i) => (\n            <span key={i} style={{ color: frame >= p.da && frame < p.a ? "#7BE38B" : "#fff", marginRight: 14 }}>\n` +
-      `              {p.testo}\n            </span>\n          ))}\n        </div>\n      ) : null}\n    </AbsoluteFill>\n  );\n};\n`,
+      `      {m.titolo && (m.titoloFrame === 0 || frame < m.titoloFrame) ? (\n` +
+      `        <div style={{ position: "absolute", top: m.titoloY + "%", left: "6%", right: "6%", textAlign: "center",\n` +
+      `          fontWeight: 800, fontSize: 62, lineHeight: 1.1, color: "#fff",\n` +
+      `          textShadow: "0 4px 18px rgba(0,0,0,.55)" }}>{m.titolo}</div>\n      ) : null}\n\n` +
+      `      {riga ? (\n        <div style={{ position: "absolute", top: m.y + "%", left: "6%", right: "6%", textAlign: "center" }}>\n` +
+      `          <span style={{ display: "inline-block", padding: s.sfondo ? "0.12em 0.4em" : 0,\n` +
+      `            background: s.sfondo ?? undefined, borderRadius: s.sfondo ? 12 : 0,\n` +
+      `            color: s.colore, fontWeight: s.peso, fontSize: m.dimensione + "vw",\n` +
+      `            letterSpacing: s.spaziatura + "em", lineHeight: 1.18,\n` +
+      `            textTransform: s.maiuscolo ? "uppercase" : "none",\n` +
+      `            textShadow: [contorno(s.contorno), s.ombra ?? ""].filter(Boolean).join(", ") || undefined }}>\n` +
+      `            {riga.parole.map((p, i) => {\n` +
+      `              const acceso = frame >= p.da && frame < p.a;\n` +
+      `              const evid = acceso\n` +
+      `                ? (s.modoEvidenza === "barra"\n` +
+      `                    ? { background: s.evidenza, color: "#0b0b10", padding: "0 0.16em", borderRadius: "0.08em" }\n` +
+      `                    : { color: s.evidenza })\n                : {};\n` +
+      `              return (\n                <span key={i} style={evid}>\n                  {p.testo}{i < riga.parole.length - 1 ? " " : ""}\n                </span>\n              );\n            })}\n` +
+      `          </span>\n        </div>\n      ) : null}\n\n` +
+      `      {m.marchio ? (\n        <div style={{ position: "absolute", [alto ? "top" : "bottom"]: "4%",\n` +
+      `          [sinistra ? "left" : "right"]: "5%", color: "rgba(255,255,255,.85)",\n` +
+      `          fontSize: 28, fontWeight: 700, textShadow: "0 2px 10px rgba(0,0,0,.6)" }}>{m.marchio}</div>\n      ) : null}\n` +
+      `    </AbsoluteFill>\n  );\n};\n`,
 
     "scarica-assets.mjs":
       `import { createWriteStream } from "node:fs";\nimport { mkdir } from "node:fs/promises";\nimport { readFile, writeFile } from "node:fs/promises";\nimport { Readable } from "node:stream";\nimport { pipeline } from "node:stream/promises";\n\n` +

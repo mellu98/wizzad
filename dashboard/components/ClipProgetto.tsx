@@ -8,6 +8,7 @@
 // esattamente ciò che finirà nella clip.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { TEMPLATE_CLIP, templateById } from "@/lib/clipping/template";
@@ -231,6 +232,10 @@ export default function ClipProgetto({ progetto, momenti: iniziali }: { progetto
 
                 <div className="cl-mom-azioni">
                   <button className="tk-btn" type="button" onClick={() => guarda(m)}>▶ {t("Guarda")}</button>
+                  <Link className="tk-btn" href={`/clipping/clip/${m.id}`}
+                    title={t("Sottotitoli, stile, titolo e marchio, con l'anteprima dal vivo")}>
+                    ✎ {t("Monta")}
+                  </Link>
                   <button className="tk-btn" type="button" onClick={() => void vediSottotitoli(m)}>
                     {sub ? "▾" : "▸"} {t("Sottotitoli")}
                   </button>
