@@ -852,6 +852,62 @@ Il prestito finisce lì. Shopify, Meta e WiDrop restano fuori per sempre: quelli
 
 Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
 
+## Clipping — da lungo a verticale
+
+Il quarto ramo, accanto a numeri, Track'em e Studio. Lo Studio **fabbrica**
+video dal nulla; il Clipping **taglia** video che esistono già: un long-form
+diventa dieci verticali con i sottotitoli, e gli account che si vogliono
+studiare vengono misurati nel tempo.
+
+Codice: `lib/clipping/`, rotte `app/api/clip/`, pagine `app/clipping/`.
+
+### Il percorso di una sorgente
+
+1. si carica il video (stesso storage dello Studio: un file è un file);
+2. `trascrivi` chiama Scribe **una volta per sorgente** e salva le parole con
+   i loro tempi. È il passo caro, e da lì escono sia i tagli sia i
+   sottotitoli — che sono le stesse parole, cronometrate;
+3. `analizza` dà a Claude il parlato con i timestamp e chiede i momenti che
+   **reggono da soli**: chi guarda la clip non ha visto il resto;
+4. si approva ciò che è buono, e l'export produce il **pacchetto Remotion** —
+   stessa regola dello Studio: Jarvis prepara il progetto, il render lo fa la
+   macchina che ce l'ha già.
+
+### Regole ferme
+
+- **I confini si agganciano alle parole.** Il modello propone secondi, il
+  codice li sposta sul bordo della prima e dell'ultima parola: un taglio a
+  metà di una sillaba si sente, e nessun punteggio lo compensa.
+- **I sottotitoli non si stimano.** Vengono dai tempi di Scribe: il karaoke è
+  preciso al fotogramma. Una parola che si accende storta è un errore di
+  trascrizione, non una costante da spostare.
+- **La finestra utile è 15–90 secondi.** Sotto non c'è spazio per un gancio e
+  una chiusura; sopra non è una clip.
+- **Il punteggio è un giudizio dichiarato, non una misura**: ordina la lista,
+  non decide da solo. Un video senza momenti forti produce pochi momenti con
+  punteggio basso, non cinque clip mediocri spacciate per virali.
+- Rianalizzare cancella solo i `proposto`: approvati e scartati sono decisioni
+  del CEO e restano.
+
+### Account seguiti
+
+Il valore non è il numero di follower, che si legge aprendo il profilo: è
+l'**outlier** — quale post ha fatto molte volte la **mediana** di quell'account
+(mediana e non media: la media di dieci post con un milione di views dentro è
+già l'outlier). Più crescita fra due fotografie e costanza di pubblicazione.
+
+**Non c'è nessuno scraping automatico, e non è una mancanza temporanea:** i
+numeri di un profilo altrui non hanno un'API pubblica, e i servizi che li
+prendono lo fanno violando i termini. Le fotografie si prendono a mano o si
+importano da CSV, e ogni riga dichiara la sua `fonte`. Il dossier esce in
+Markdown (per un modello) e CSV (per un foglio).
+
+Una fotografia non aggiorna un contatore: **aggiunge una riga**. La crescita
+esiste solo perché le vecchie restano.
+
+Tabelle: `clip_projects`, `clip_moments`, `clip_accounts`, `clip_snapshots`,
+`clip_posts`.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.

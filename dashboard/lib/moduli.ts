@@ -6,7 +6,7 @@
 // Studio non deve vederli — non «vederli spenti», proprio non vederli: una
 // stanza chiusa a chiave in casa d'altri fa venire domande, una parete no.
 
-export const TUTTI_I_MODULI = ["studio", "numeri", "hermes", "commerce"] as const;
+export const TUTTI_I_MODULI = ["studio", "clipping", "numeri", "hermes", "commerce"] as const;
 export type Modulo = (typeof TUTTI_I_MODULI)[number];
 
 /**
@@ -19,7 +19,9 @@ export type Modulo = (typeof TUTTI_I_MODULI)[number];
  */
 export function moduliDiPiano(slug: string, daCatalogo?: string[] | null): Set<string> {
   if (daCatalogo && daCatalogo.length) return new Set(daCatalogo);
-  if (slug === "ads_ai" || slug === "dev") return new Set(["studio"]);
+  // Chi ha la fabbrica creativa ha anche il tavolo di montaggio: fabbricare
+  // un'ad e tagliare un long-form sono lo stesso mestiere visto da due lati.
+  if (slug === "ads_ai" || slug === "dev") return new Set(["studio", "clipping"]);
   return new Set(TUTTI_I_MODULI);
 }
 
@@ -40,6 +42,8 @@ export function moduloDiRotta(pathname: string): Modulo | null {
        "/marketing", "/domande", "/analisi", "/graph", "/ordini", "/piano"].some(p)) return "numeri";
 
   if (["/integrazioni/shopify", "/integrazioni/meta", "/integrazioni/widrop"].some(p)) return "commerce";
+
+  if (["/clipping", "/api/clip"].some(p)) return "clipping";
 
   if (["/studio", "/tools", "/bibbia"].some(p)) return "studio";
 

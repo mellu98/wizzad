@@ -89,6 +89,15 @@ const NAV: { group: string; items: NavItem[] }[] = [
         ],
       },
       {
+        label: "Clipping",
+        ic: "✂",
+        href: "/clipping",
+        badge: "NUOVO",
+        children: [
+          { label: "Account seguiti", href: "/clipping/account" },
+        ],
+      },
+      {
         label: "Bibbia",
         ic: "❖",
         href: "/bibbia",

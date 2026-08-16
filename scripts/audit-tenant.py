@@ -26,6 +26,7 @@ import pathlib, re, sys, json
 # e un audit che tace sembra un audit che passa.
 
 TABELLE = set("""accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend audit_log bibbia_proposals
+clip_accounts clip_moments clip_posts clip_projects clip_snapshots
 bibbia_sections billing_coupons claude_keys cohort_config component_catalog cost_components
 cost_rules credit_ledger credit_orders daily_overrides hermes_config hermes_conversations
 hermes_events hermes_knowledge hermes_messages hermes_plans hermes_runs hermes_tasks
