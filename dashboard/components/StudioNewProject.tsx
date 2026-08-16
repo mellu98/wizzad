@@ -34,15 +34,18 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }
     if (busy || !nome.trim()) return;
     setBusy(true); setErr(null);
     try {
+      // Tre partenze: i 7 beat standard (scheletro), un flow del catalogo
+      // (le sue sezioni), oppure VUOTA — zero scene, si parte dalla Lavagna
+      // o si aggiungono a mano.
       const r = await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: !flow, folder_id: cartella ? Number(cartella) : undefined }),
+        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: flow === "", folder_id: cartella ? Number(cartella) : undefined }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "errore");
       // Con un flow scelto, le scene sono le sue sezioni: ognuna sa già cosa
       // deve ottenere, e l'AI non riceve "scrivi la scena 4".
-      if (flow) {
+      if (flow && flow !== "vuoto") {
         await fetch("/api/studio/flow", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "applica", progetto_id: j.id, flow }),
@@ -111,12 +114,19 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }
       <label className="snp-flow-eti">Flow di vendita — l&apos;ordine in cui le informazioni devono arrivare
         <select value={flow} onChange={(e) => setFlow(e.target.value)}>
           <option value="">7 beat standard (nessun flow)</option>
+          <option value="vuoto">Vuota — nessuna scena, parti da zero</option>
           {FLOWS.map((f) => (
             <option key={f.id} value={f.id}>{f.nome} — {f.sezioni.length} sezioni, ~{durataFlow(f.id)}s · {f.fonte}</option>
           ))}
         </select>
       </label>
-      {flow && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
+      {flow === "vuoto" && (
+        <p className="snp-quando">
+          Il progetto nasce senza scene: le costruisci dalla Lavagna (riferimento, copy o framework)
+          o le aggiungi a mano una per una.
+        </p>
+      )}
+      {flow && flow !== "vuoto" && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
 
       <div className="snp-fields">
         <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad (es. Skeleton — la via aerea che vibra)" autoFocus />
@@ -149,7 +159,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }
         {err && <span className="tk-bad" style={{ fontSize: 12 }}>{err}</span>}
         <button className="tk-btn" onClick={() => setAperto(false)} type="button">Annulla</button>
         <button className="sb-all" onClick={crea} disabled={busy || !nome.trim()} type="button">
-          {busy ? "Creo…" : flow ? "Crea con questo flow" : "Crea con i 7 beat"}
+          {busy ? "Creo…" : flow === "vuoto" ? "Crea vuota" : flow ? "Crea con questo flow" : "Crea con i 7 beat"}
         </button>
       </div>
             </div>
