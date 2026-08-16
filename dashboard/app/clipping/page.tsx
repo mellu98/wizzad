@@ -2,6 +2,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { resolveCreds } from "@/lib/integrations";
 import ClipHome from "@/components/ClipHome";
+import { avvisiClipping } from "@/lib/clipping/avvisi";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Clipping — Jarvis" };
@@ -12,12 +13,13 @@ const INIZIALI = ["D", "L", "M", "M", "G", "V", "S"];
 export default async function ClippingPage() {
   const supabase = getServerSupabase();
   const BRAND = await brandAttivo();
-  const [prRes, moRes, eleven, claude] = await Promise.all([
+  const [prRes, moRes, eleven, claude, avvisi] = await Promise.all([
     supabase.from("clip_projects").select("id, name, durata_s, status, parole")
       .eq("brand", BRAND).order("id", { ascending: false }).limit(30),
     supabase.from("clip_moments").select("project_id, stato, editor, updated_at").eq("brand", BRAND),
     resolveCreds("elevenlabs"),
     resolveCreds("claude"),
+    avvisiClipping(),
   ]);
 
   const momenti = (moRes.data ?? []) as { project_id: number; stato: string; editor: unknown; updated_at: string }[];
@@ -81,6 +83,7 @@ export default async function ClippingPage() {
     <ClipHome
       progetti={progetti} checklist={checklist} clipTotali={momenti.length}
       passi={passi} settimana={settimana} minutiTrascritti={minutiTrascritti}
+      avvisi={avvisi}
     />
   );
 }

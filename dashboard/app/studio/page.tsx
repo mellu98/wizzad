@@ -6,6 +6,7 @@ import { stileById } from "@/lib/studio/styles";
 import { getServerSupabase } from "@/lib/supabase";
 import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
+import { avvisiStudio } from "@/lib/studio/avvisi";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
 
@@ -18,6 +19,18 @@ type Progetto = { id: number; name: string; angle: string | null; status: string
 type Cartella = { id: number; name: string; bibbia_mode: string };
 type Avatar = { id: number; name: string };
 type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
+
+// «2 h fa» invece di una data intera: in una lista di avvisi conta la
+// distanza da adesso, non il giorno esatto.
+function quandoBreve(iso: string): string {
+  const min = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 60_000));
+  if (min < 1) return "ora";
+  if (min < 60) return `${min} min fa`;
+  const ore = Math.round(min / 60);
+  if (ore < 24) return `${ore} h fa`;
+  const g = Math.round(ore / 24);
+  return g === 1 ? "ieri" : `${g} g fa`;
+}
 
 // La prima schermata dello Studio: le ads in lavorazione. Budget, avatar e
 // collegamenti hanno la loro pagina — stavano tutti impilati qui e per
@@ -32,7 +45,7 @@ export default async function StudioPage() {
   lunedi.setHours(0, 0, 0, 0);
   lunedi.setDate(lunedi.getDate() - ((lunedi.getDay() + 6) % 7));
 
-  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, sceneRes, copRes, assetRes, settRes] = await Promise.all([
+  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, assetRes, settRes] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
@@ -42,6 +55,7 @@ export default async function StudioPage() {
     statoProvider(),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").is("folder_id", null).maybeSingle(),
     diagnosiStudio(),
+    avvisiStudio(),
     // I passi veri: c'è del copy scritto? un frame? una clip?
     supabase.from("studio_scenes").select("id", { count: "exact", head: true }).eq("brand", BRAND).not("speech", "is", null),
     // Il primo frame di ogni progetto: la copertina. Un titolo dice come si
@@ -99,6 +113,7 @@ export default async function StudioPage() {
   ];
   const fatti = passi.filter((p) => p.fatto).length;
   const mancano = passi.length - fatti;
+  const daFermare = avvisi.filter((a) => a.gravita === "ferma").length;
 
   const GIORNI = ["D", "L", "M", "M", "G", "V", "S"];
   const settJobs = (settRes.data as { created_at: string; status: string; kind: string }[]) ?? [];
@@ -174,24 +189,63 @@ export default async function StudioPage() {
 
       {/* ── Dove sei: i passi veri, e la settimana vera ────────────────── */}
       <div className="clh-stato">
-        <div className="clh-pannello">
-          <div className="clh-p-head">
-            <div>
-              <span className="clh-p-eti">{t("i primi passi")}</span>
-              <b>{mancano === 0 ? t("hai tutto: si produce") : `${mancano} ${mancano === 1 ? t("passo") : t("passi")} ${t("alla prima clip")}`}</b>
+        {/* Finiti i primi passi il pannello cambia mestiere: cinque spunte
+            tutte verdi non sono informazione, sono arredamento. Al loro posto
+            gli avvisi veri — cosa è fallito, cosa sta girando, cosa aspetta
+            te — in una lista che scorre dentro la stessa altezza. */}
+        {mancano > 0 ? (
+          <div className="clh-pannello">
+            <div className="clh-p-head">
+              <div>
+                <span className="clh-p-eti">{t("i primi passi")}</span>
+                <b>{`${mancano} ${mancano === 1 ? t("passo") : t("passi")} ${t("alla prima clip")}`}</b>
+              </div>
+              <span className="clh-p-conta">{fatti}<em> / {passi.length}</em></span>
             </div>
-            <span className="clh-p-conta">{fatti}<em> / {passi.length}</em></span>
+            <div className="clh-barra"><span style={{ width: `${(fatti / passi.length) * 100}%` }} /></div>
+            <div className="clh-passi">
+              {passi.map((p) => (
+                <Link key={p.id} className={`clh-passo ${p.fatto ? "fatto" : ""}`} href={p.href}>
+                  <span className="clh-passo-v">{p.fatto ? "✓" : "○"}</span>
+                  <span className="clh-passo-t"><b>{p.label}</b><em>{p.nota}</em></span>
+                </Link>
+              ))}
+            </div>
           </div>
-          <div className="clh-barra"><span style={{ width: `${(fatti / passi.length) * 100}%` }} /></div>
-          <div className="clh-passi">
-            {passi.map((p) => (
-              <Link key={p.id} className={`clh-passo ${p.fatto ? "fatto" : ""}`} href={p.href}>
-                <span className="clh-passo-v">{p.fatto ? "✓" : "○"}</span>
-                <span className="clh-passo-t"><b>{p.label}</b><em>{p.nota}</em></span>
-              </Link>
-            ))}
+        ) : (
+          <div className="clh-pannello">
+            <div className="clh-p-head">
+              <div>
+                <span className="clh-p-eti">{t("avvisi")}</span>
+                <b>{avvisi.length === 0
+                  ? t("niente da segnalare")
+                  : `${avvisi.length} ${avvisi.length === 1 ? t("cosa da sapere") : t("cose da sapere")}`}</b>
+              </div>
+              {daFermare > 0 && <span className="clh-p-conta clh-p-conta-ko">{daFermare}<em> {t("bloccanti")}</em></span>}
+            </div>
+            <div className="clh-avvisi">
+              {avvisi.length === 0 ? (
+                <p className="clh-avvisi-vuoto">
+                  {t("Nessun avviso: niente è fallito, niente è in coda, niente aspetta te. Qui compare solo ciò che è successo davvero.")}
+                </p>
+              ) : avvisi.map((a) => {
+                const riga = (
+                  <>
+                    <span className={`clh-av-ic ${a.gravita}`}>{a.gravita === "ferma" ? "✕" : a.gravita === "attenzione" ? "!" : "✓"}</span>
+                    <span className="clh-av-t">
+                      <b>{a.titolo}</b>
+                      <em>{a.testo}</em>
+                    </span>
+                    {a.quando && <span className="clh-av-q">{quandoBreve(a.quando)}</span>}
+                  </>
+                );
+                return a.href
+                  ? <Link key={a.id} className={`clh-av ${a.gravita}`} href={a.href}>{riga}</Link>
+                  : <div key={a.id} className={`clh-av ${a.gravita}`}>{riga}</div>;
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="clh-pannello clh-pannello-lat">
           <div className="clh-p-head">

@@ -22,6 +22,7 @@ type Progetto = { id: number; name: string; durata_s: number | null; status: str
 type Check = { label: string; ok: boolean; href: string; nota: string };
 type Passo = { id: string; label: string; nota: string; fatto: boolean; href: string };
 type Settimana = { giorno: string; iniziale: string; clip: number; oggi: boolean };
+type Avviso = { id: string; gravita: "ferma" | "attenzione" | "info"; titolo: string; testo: string; quando: string | null; href?: string };
 
 const mmss = (s: number | null) => {
   if (!s) return "—";
@@ -29,11 +30,25 @@ const mmss = (s: number | null) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
+// «2 h fa» invece di una data: in una lista di avvisi conta la distanza da
+// adesso, non il giorno esatto.
+function quandoBreve(iso: string): string {
+  const min = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 60_000));
+  if (min < 1) return "ora";
+  if (min < 60) return `${min} min fa`;
+  const ore = Math.round(min / 60);
+  if (ore < 24) return `${ore} h fa`;
+  const g = Math.round(ore / 24);
+  return g === 1 ? "ieri" : `${g} g fa`;
+}
+
 export default function ClipHome({
-  progetti, checklist = [], clipTotali, passi, settimana, minutiTrascritti,
+  progetti, checklist = [], clipTotali, passi, settimana, minutiTrascritti, avvisi = [],
 }: {
   progetti: Progetto[]; checklist?: Check[]; clipTotali: number;
   passi: Passo[]; settimana: Settimana[]; minutiTrascritti: number;
+  /** cosa è successo alle tue sorgenti: prende il posto dei passi quando sono finiti */
+  avvisi?: Avviso[];
 }) {
   const router = useRouter();
   const t = useT();
@@ -70,6 +85,7 @@ export default function ClipHome({
 
   const fatti = passi.filter((p) => p.fatto).length;
   const mancano = passi.length - fatti;
+  const daFermare = avvisi.filter((a) => a.gravita === "ferma").length;
   const clipSettimana = settimana.reduce((n, g) => n + g.clip, 0);
   const inCorso = progetti.filter((p) => p.status !== "analizzato" || p.approvate === 0).slice(0, 4);
 
@@ -109,26 +125,63 @@ export default function ClipHome({
 
       {/* ── Dove sei, e cosa hai fatto ─────────────────────────────────── */}
       <div className="clh-stato">
+        {/* Finiti i primi passi il pannello cambia mestiere: cinque spunte
+            verdi non sono informazione. Al loro posto gli avvisi veri, in una
+            lista che scorre dentro la stessa altezza. */}
         <div className="clh-pannello">
-          <div className="clh-p-head">
-            <div>
-              <span className="clh-p-eti">{t("i primi passi")}</span>
-              <b>{mancano === 0 ? t("tutto pronto") : `${mancano} ${mancano === 1 ? t("passo") : t("passi")} ${t("al primo montaggio")}`}</b>
-            </div>
-            <span className="clh-p-conta">{fatti}<em> / {passi.length}</em></span>
-          </div>
-          <div className="clh-barra"><span style={{ width: `${(fatti / Math.max(1, passi.length)) * 100}%` }} /></div>
-          <div className="clh-passi">
-            {passi.map((p) => (
-              <Link key={p.id} className={`clh-passo ${p.fatto ? "fatto" : ""}`} href={p.href}>
-                <span className="clh-passo-v">{p.fatto ? "✓" : "○"}</span>
-                <span className="clh-passo-t">
-                  <b>{t(p.label)}</b>
-                  <em>{t(p.nota)}</em>
-                </span>
-              </Link>
-            ))}
-          </div>
+          {mancano > 0 ? (
+            <>
+              <div className="clh-p-head">
+                <div>
+                  <span className="clh-p-eti">{t("i primi passi")}</span>
+                  <b>{`${mancano} ${mancano === 1 ? t("passo") : t("passi")} ${t("al primo montaggio")}`}</b>
+                </div>
+                <span className="clh-p-conta">{fatti}<em> / {passi.length}</em></span>
+              </div>
+              <div className="clh-barra"><span style={{ width: `${(fatti / Math.max(1, passi.length)) * 100}%` }} /></div>
+              <div className="clh-passi">
+                {passi.map((p) => (
+                  <Link key={p.id} className={`clh-passo ${p.fatto ? "fatto" : ""}`} href={p.href}>
+                    <span className="clh-passo-v">{p.fatto ? "✓" : "○"}</span>
+                    <span className="clh-passo-t">
+                      <b>{t(p.label)}</b>
+                      <em>{t(p.nota)}</em>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="clh-p-head">
+                <div>
+                  <span className="clh-p-eti">{t("avvisi")}</span>
+                  <b>{avvisi.length === 0
+                    ? t("niente da segnalare")
+                    : `${avvisi.length} ${avvisi.length === 1 ? t("cosa da sapere") : t("cose da sapere")}`}</b>
+                </div>
+                {daFermare > 0 && <span className="clh-p-conta clh-p-conta-ko">{daFermare}<em> {t("bloccanti")}</em></span>}
+              </div>
+              <div className="clh-avvisi">
+                {avvisi.length === 0 ? (
+                  <p className="clh-avvisi-vuoto">
+                    {t("Nessun avviso: niente è fermo, niente aspetta te. Qui compare solo ciò che è successo davvero.")}
+                  </p>
+                ) : avvisi.map((a) => {
+                  const riga = (
+                    <>
+                      <span className={`clh-av-ic ${a.gravita}`}>{a.gravita === "ferma" ? "✕" : a.gravita === "attenzione" ? "!" : "✓"}</span>
+                      <span className="clh-av-t"><b>{a.titolo}</b><em>{a.testo}</em></span>
+                      {a.quando && <span className="clh-av-q">{quandoBreve(a.quando)}</span>}
+                    </>
+                  );
+                  return a.href
+                    ? <Link key={a.id} className={`clh-av ${a.gravita}`} href={a.href}>{riga}</Link>
+                    : <div key={a.id} className={`clh-av ${a.gravita}`}>{riga}</div>;
+                })}
+              </div>
+            </>
+          )}
           {checklist.some((c) => !c.ok) && (
             <div className="clh-manca">
               {checklist.filter((c) => !c.ok).map((c) => (
