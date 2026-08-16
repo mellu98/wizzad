@@ -10445,3 +10445,8 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 }
 .lg-descr:focus { outline: none; border-color: var(--accent); }
 .lg-refs { display: flex; flex-direction: column; gap: 6px; }
+
+/* L'export del copione, in coda allo storyboard: un gesto discreto sotto
+   «aggiungi scena», non un'altra call-to-action. */
+.sb-export { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.sb-export .tk-muted { font-size: 12px; }

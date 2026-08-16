@@ -178,6 +178,39 @@ export default function StudioBoard({
     setScene((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   }
 
+  // L'export del copione: quello che c'è DAVVERO nelle scene, adesso — il
+  // copy accanto alla sua regia — in un .txt da girare al team. La review
+  // si fa sul testo che andrà in produzione, non su un riassunto.
+  function scaricaCopione() {
+    const righe: string[] = [];
+    const durTot = scene.reduce((n, s) => n + (Number(s.duration_s) || 0), 0);
+    righe.push(`${nomeProgetto} — copione per la review`);
+    righe.push(`${scene.length} scene · ~${durTot}s · ${formato}${stileNome ? ` · ${stileNome}` : ""}`);
+    if (angolo) righe.push(`Angolo: ${angolo}`);
+    righe.push(new Date().toLocaleString("it-IT", { day: "2-digit", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }));
+    for (const s of scene) {
+      righe.push("", "─".repeat(46));
+      righe.push(`SCENA ${s.idx}${s.beat ? ` · ${s.beat.toUpperCase()}` : ""} · ${s.duration_s}s${s.status === "done" ? " · clip pronta" : ""}`);
+      righe.push("", `DICE: ${(s.speech ?? "").trim() || "—"}`);
+      righe.push("", `SI VEDE: ${(s.prompt ?? "").trim() || "—"}`);
+      if ((s.direttive ?? "").trim()) righe.push(`DIRETTIVE: ${(s.direttive ?? "").trim()}`);
+      const extra: string[] = [];
+      if (s.avatar_id) extra.push(`volto: ${avatars.find((a) => a.id === s.avatar_id)?.name ?? s.avatar_id}`);
+      if (s.luogo_id) extra.push(`luogo: ${luoghi.find((l) => l.id === s.luogo_id)?.name ?? s.luogo_id}`);
+      if (s.shot && s.shot !== "non_specificato") extra.push(`mani: ${s.shot}`);
+      if (s.mood) extra.push(`emozione: ${s.mood}`);
+      if (extra.length) righe.push(extra.join(" · "));
+    }
+    righe.push("");
+    const blob = new Blob([righe.join("\n")], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `copione-${nomeProgetto.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "ad"}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function salva(id: number, campo: "speech" | "prompt" | "durata" | "direttive", valore: string | number) {
     if (campo === "speech") setSpeechToccato((c) => ({ ...c, [id]: true }));
     // Il campo torna al server: da qui il polling può di nuovo sovrascriverlo.
@@ -1077,6 +1110,16 @@ export default function StudioBoard({
             </div>
           ))}
           <button className="sb-add" onClick={aggiungiScena} type="button">＋ {t("Aggiungi scena")}</button>
+          {/* L'export per il team: il copione com'è DAVVERO — copy accanto
+              alla sua regia, scena per scena — in un .txt che si gira in
+              review senza dare accesso allo Studio. */}
+          <div className="sb-export">
+            <button className="tk-btn" type="button" onClick={scaricaCopione}
+              title={t("Scarica copy e regia di ogni scena in un file di testo, pronto da girare al team per la review")}>
+              ⬇ {t("Scarica il copione (copy + regia)")}
+            </button>
+            <span className="tk-muted">{t("un .txt con tutto il copione com'è adesso: per la review del team, fuori dallo Studio")}</span>
+          </div>
           {generando && <p className="sb-note">{t("Generazioni in corso: la pagina si aggiorna da sola ogni pochi secondi.")}</p>}
         </div>
       )}
