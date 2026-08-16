@@ -852,6 +852,49 @@ Il prestito finisce lì. Shopify, Meta e WiDrop restano fuori per sempre: quelli
 
 Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
 
+## Superadmin — le tre stanze dei soldi
+
+La divisione non è estetica: sono tre domande diverse e mescolarle produce un cruscotto che nessuno legge.
+
+- **Crescita** (`/admin/crescita`) — *quanto entra*: piani, abbonamenti, affiliati, ruota.
+- **Pagamenti** (`/admin/pagamenti`) — *come entra*: Whop, pool del fornitore, listino dei pacchetti.
+- **Utilizzo** (`/admin/utilizzo`) — *quanto esce e quanto resta*: consumo, ricarico, cassa dei crediti.
+
+### Lo stato di un abbonamento non è una colonna
+
+Lo calcola `statoAbbonamento()` (`lib/abbonamento.ts`, funzione pura) da quattro date e due bandierine. Uno stato scritto in tabella andrebbe aggiornato da qualcuno alla mezzanotte giusta: se quel qualcuno non gira, un cliente resta «attivo» un mese dopo aver smesso di pagare.
+
+L'ordine dei controlli conta: sospensione → gratuito → disdetta → pagamento → prova. Invertire prova e pagamento farebbe apparire «in prova» chi sta già pagando.
+
+`prova_estendi` **sposta** la data, non riavvia il conteggio: partire da oggi significherebbe che due estensioni da sette giorni regalano due prove intere.
+
+### Il ricarico si calcola, non si scrive
+
+Tre parole per tre soldi diversi, e confonderle è il modo più rapido per credere di guadagnare:
+
+- **valore** — euro di generazione consumati dal cliente. È l'unità del sistema;
+- **costo** — quanto quel valore è costato a noi, al prezzo unitario del pool;
+- **ricavo** — quanto il cliente l'ha pagato, al prezzo unitario dei *suoi* ordini.
+
+Il ricarico è ricavo − costo, e non diventerà mai una colonna: dipende da due prezzi che cambiano a ogni ricarica del pool e a ogni ritocco del listino.
+
+Le regole ferme di `lib/utilizzo-conti.ts` (**puro**: nessuna query, la data arriva come parametro) e `lib/utilizzo.ts`:
+
+- **un prezzo mancante è `null`, non 1 e non 0.** Un margine calcolato su un prezzo inventato è peggio di un margine assente: il primo lo credi;
+- **solo `settled` è spesa.** Le `reserved` sono prenotazioni, le `released` sono prenotazioni restituite da un job fallito. Di una riga consolidata vale `actual`; quando manca resta la stima di prenotazione, ma la pagina **dichiara quanta parte del totale è stima** — oggi quasi tutta, perché il fornitore non conferma quasi mai il costo reale;
+- **chi porta la propria chiave non ha ricarico.** In modo `kie_diretto` il fornitore lo paga il cliente, e un margine lì sarebbe inventato;
+- **ritmo zero ≠ saldo infinito.** «Fra quanti giorni finisce» è `null` quando non consuma: «mai» e «non lo so» non sono la stessa risposta.
+
+### Tetto e saldo limitano cose diverse
+
+Il **tetto** giornaliero limita la *velocità*, il **saldo** il *totale*. La colonna «picco sul tetto» dice se un cliente ha smesso di generare per il limite invece che per scelta — e «alza il tetto» a chi ha finito i crediti è un consiglio che non funziona.
+
+### La cassa
+
+Il saldo si somma dal libro mastro, sempre. Un accredito è una riga, e uno **storno è una riga negativa, non una cancellazione**: cancellare toglierebbe la prova che quei soldi sono passati, e la somma tornerebbe giusta senza che nessuno sappia perché.
+
+Codice: `lib/utilizzo.ts`, `lib/utilizzo-conti.ts`, `app/admin/utilizzo/`, `app/api/admin/utilizzo/`. `lib/utilizzo.ts` è dichiarato fra le esenzioni di `audit-tenant.py`: confronta i tenant fra loro di proposito, e un'esenzione scritta vale più di un audit che tace per caso.
+
 ## Clipping — da lungo a verticale
 
 Il quarto ramo, accanto a numeri, Track'em e Studio. Lo Studio **fabbrica**

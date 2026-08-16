@@ -53,6 +53,11 @@ ESENTI = ("app/admin/", "lib/superadmin.ts", "lib/mercato.ts", "app/api/admin/",
           # proposito. Le letture del CLIENTE stanno in `lib/invito.ts` e in
           # `lib/crediti.ts`, che restano sotto controllo.
           "lib/crescita.ts", "lib/pagamenti.ts",
+          # L'utilizzo confronta i tenant fra loro: e' il suo mestiere. Sta qui
+          # dichiarato e non passato per caso — le sue query nominano `brand`
+          # nella select e l'audit le lascerebbe passare comunque, il che e'
+          # peggio di un'esenzione scritta.
+          "lib/utilizzo.ts",
           # Il webhook di Whop scrive l'evento PRIMA di sapere di chi e': il
           # brand si ricava dal contenuto, e se non si ricava resta da abbinare.
           "app/api/webhooks/whop/route.ts")

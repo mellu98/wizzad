@@ -11197,3 +11197,62 @@ a.clh-av:hover { border-color: var(--accent); }
   background: rgba(8,8,12,.66); border: 1px solid rgba(255,255,255,.14);
 }
 .st-card-prev.con { border-color: var(--border-strong); }
+
+/* ── L'utilizzo: consumo, ricarico, crediti ────────────────────────────────
+   Il grafico è disegnato in CSS e non con una libreria per la stessa ragione
+   per cui le illustrazioni della home lo sono: trenta colonne impilate non
+   valgono 40 kB di JavaScript, e una barra fatta di div si stampa e si legge
+   anche quando lo script non parte. */
+.ut-periodo { display: flex; gap: 6px; margin-top: 12px; }
+.ut-periodo a {
+  padding: 5px 12px; border-radius: 999px; font-size: 11.5px; text-decoration: none;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
+}
+.ut-periodo a:hover { border-color: var(--accent); color: var(--ink); }
+.ut-periodo a.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+
+.ut-avvisi { display: flex; flex-direction: column; gap: 8px; }
+.ut-avvisi p {
+  margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-secondary);
+  padding-left: 11px; border-left: 2px solid var(--series-3);
+}
+
+.ut-grafico {
+  display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px;
+  align-items: end; height: 168px; margin-top: 4px;
+}
+.ut-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+/* Il minimo di 2px è dichiaratamente una bugia grafica: un giorno con mezzo
+   centesimo di consumo sarebbe invisibile, e «invisibile» si legge come
+   «zero». Due pixel dicono «c'è stato qualcosa», che è la verità. */
+.ut-barra {
+  width: 100%; min-height: 2px; border-radius: 4px 4px 2px 2px; overflow: hidden;
+  display: flex; flex-direction: column; background: var(--surface-2);
+}
+.ut-barra i { display: block; width: 100%; }
+.ut-col em { font-style: normal; font-size: 9px; color: var(--ink-muted); }
+.ut-legenda { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.ut-legenda span { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-muted); }
+.ut-legenda i { width: 9px; height: 9px; border-radius: 3px; display: block; }
+
+.ut-motori { display: flex; flex-direction: column; gap: 9px; }
+.ut-motore { display: grid; grid-template-columns: minmax(140px, 1.1fr) 2fr auto; gap: 12px; align-items: center; }
+.ut-motore-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ut-motore-t b { font-size: 12.5px; color: var(--ink); }
+.ut-motore-t em { font-style: normal; font-size: 10.5px; color: var(--ink-muted); }
+.ut-motore-b { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.ut-motore-b span { display: block; height: 100%; border-radius: 999px; background: var(--series-1); }
+.ut-motore-v { font-size: 12px; color: var(--ink); white-space: nowrap; text-align: right; }
+.ut-motore-v em { font-style: normal; font-size: 10.5px; color: var(--ink-muted); margin-left: 5px; }
+
+/* Il picco contro il tetto: quanto il giorno peggiore si è avvicinato al
+   limite. Pieno = quel giorno il cliente ha smesso di generare per il tetto,
+   non per scelta. */
+.ut-tetto { display: flex; align-items: center; gap: 7px; }
+.ut-tetto b {
+  display: block; width: 62px; flex: 0 0 62px; height: 7px;
+  border-radius: 999px; background: var(--surface-2); overflow: hidden;
+}
+.ut-tetto i { display: block; height: 100%; border-radius: 999px; background: var(--series-1); min-width: 3px; }
+.ut-tetto i.pieno { background: var(--bad); }
+.ut-tetto em { font-style: normal; font-size: 10.5px; color: var(--ink-muted); }

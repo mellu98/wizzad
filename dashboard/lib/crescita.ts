@@ -24,6 +24,9 @@ export type Abbonato = {
   brand: string; name: string; plan: string; status: string;
   prova_fino_al: string | null; prova_iniziata_il: string | null;
   rinnovo_il: string | null; pagamento_stato: string; referral_da: string | null;
+  /** i campi da cui `statoAbbonamento()` ricava lo stato: non è una colonna */
+  disdetta_il: string | null; attivo_fino_al: string | null;
+  piano_prossimo: string | null; chiuso_il: string | null; gratuito: boolean;
   listino: number; prezzo: number; scontoAttivo: number | null;
   coupon: number;
   /** quante posizioni brand tiene questo cliente, e quanto costano oltre l'incluso */
@@ -97,7 +100,7 @@ export async function leggiCrescita(): Promise<Crescita> {
     const supabase = getServerSupabase();
     const [pianiRes, accRes, coupRes, refRes, codRes, prizeRes, spinRes, premRes, tickRes, coupTuttiRes, valRes] = await Promise.all([
       supabase.from("billing_plans").select("*").order("sort"),
-      supabase.from("accounts").select("brand, name, plan, status, prova_fino_al, prova_iniziata_il, rinnovo_il, pagamento_stato, referral_da, monthly_price, owner_brand").order("brand"),
+      supabase.from("accounts").select("brand, name, plan, status, prova_fino_al, prova_iniziata_il, rinnovo_il, pagamento_stato, referral_da, monthly_price, owner_brand, disdetta_il, attivo_fino_al, piano_prossimo, chiuso_il").order("brand"),
       supabase.from("billing_coupons").select("*").is("usato_il", null).order("valido_dal"),
       supabase.from("referrals").select("*").order("id", { ascending: false }).limit(200),
       supabase.from("referral_codes").select("*").order("creato_il", { ascending: false }),
@@ -153,6 +156,13 @@ export async function leggiCrescita(): Promise<Crescita> {
         rinnovo_il: (a.rinnovo_il as string) ?? null,
         pagamento_stato: String(a.pagamento_stato ?? "nessuno"),
         referral_da: (a.referral_da as string) ?? null,
+        disdetta_il: (a.disdetta_il as string) ?? null,
+        attivo_fino_al: (a.attivo_fino_al as string) ?? null,
+        piano_prossimo: (a.piano_prossimo as string) ?? null,
+        chiuso_il: (a.chiuso_il as string) ?? null,
+        // Gratuito è una proprietà del PIANO, non dell'account: un piano senza
+        // prezzo non ha niente da pagare e quindi niente da disdire.
+        gratuito: !p || p.prezzo_mese === 0,
         listino: c.totale, prezzo, scontoAttivo: applicato, coupon: coda.length,
         posizioni, extra: c.extra,
         giorniProva: giorniA((a.prova_fino_al as string) ?? null),

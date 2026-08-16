@@ -1,8 +1,12 @@
 "use client";
 
-// La navigazione della plancia. Sette stanze, non una sola pagina lunga: i
+// La navigazione della plancia. Otto stanze, non una sola pagina lunga: i
 // tenant, cosa è rotto, cosa è successo, il mercato, le skill, la crescita,
-// i pagamenti.
+// i pagamenti, l'utilizzo.
+//
+// La divisione dei soldi è in tre e non è casuale: **Crescita** è quanto
+// entra (abbonamenti, affiliati, ruota), **Pagamenti** è come entra (Whop,
+// pool, listino), **Utilizzo** è quanto esce e quanto ci resta sopra.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +20,7 @@ const VOCI = [
   { href: "/admin/skills", label: "Skills" },
   { href: "/admin/crescita", label: "Crescita" },
   { href: "/admin/pagamenti", label: "Pagamenti" },
+  { href: "/admin/utilizzo", label: "Utilizzo" },
 ];
 
 export default function AdminNav({ problemi }: { problemi?: number }) {

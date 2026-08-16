@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { percento, unaVoltaSu } from "@/lib/ruota";
+import { statoAbbonamento } from "@/lib/abbonamento";
 
 type Piano = {
   slug: string; nome: string; descrizione: string | null; prezzo_mese: number;
@@ -25,6 +26,8 @@ type Abbonato = {
   scontoAttivo: number | null; coupon: number; giorniProva: number | null;
   /** quanti brand tiene questo cliente, e quanto costano quelli oltre l'incluso */
   posizioni: number; extra: number;
+  disdetta_il: string | null; attivo_fino_al: string | null;
+  piano_prossimo: string | null; chiuso_il: string | null; gratuito: boolean;
 };
 type Referral = {
   id: number; codice: string; referrer_brand: string; invitato_brand: string | null;
@@ -86,6 +89,9 @@ export default function CrescitaConsole({
 
   const campi = (f: HTMLFormElement) => Object.fromEntries(new FormData(f).entries()) as Record<string, string>;
   const pesoTot = premi.filter((p) => p.fuori === null).reduce((a, p) => a + p.peso, 0);
+  // La data di oggi entra in `statoAbbonamento()` come parametro: è ciò che
+  // rende quella funzione verificabile riproducendola.
+  const oggi = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="cre">
@@ -127,23 +133,35 @@ export default function CrescitaConsole({
         </div>
       </div>
 
-      {/* ── Gli abbonati ── */}
+      {/* ── Gli abbonati ──
+          Lo stato non è una colonna: lo calcola `statoAbbonamento()` da quattro
+          date e due bandierine. Uno stato scritto in tabella andrebbe
+          aggiornato da qualcuno alla mezzanotte giusta, e se quel qualcuno non
+          gira un cliente resta «attivo» un mese dopo aver smesso di pagare. */}
       <div className="panel" style={{ marginTop: 18 }}>
         <div className="panel-head">
           <h3>Abbonamenti</h3>
-          <span className="tk-muted">listino → prezzo del prossimo periodo</span>
+          <span className="tk-muted">stato calcolato dalle date · listino → prezzo del prossimo periodo</span>
         </div>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Account</th><th>Piano</th><th>Prova</th>
+                <th>Account</th><th>Piano</th><th>Stato</th><th>Scadenza</th>
                 <th style={{ textAlign: "right" }}>Prossimo periodo</th>
                 <th>Pagamento</th><th>Giri</th><th></th>
               </tr>
             </thead>
             <tbody>
-              {abbonati.map((a) => (
+              {abbonati.map((a) => {
+                const q = statoAbbonamento({
+                  status: a.status, pagamento_stato: a.pagamento_stato,
+                  prova_fino_al: a.prova_fino_al, rinnovo_il: a.rinnovo_il,
+                  disdetta_il: a.disdetta_il, attivo_fino_al: a.attivo_fino_al,
+                  piano_prossimo: a.piano_prossimo, chiuso_il: a.chiuso_il,
+                  gratuito: a.gratuito,
+                }, oggi);
+                return (
                 <tr key={a.brand}>
                   <td>
                     <b>{a.name}</b>
@@ -158,10 +176,16 @@ export default function CrescitaConsole({
                       onChange={(e) => invia({ azione: "abbonamento", brand: a.brand, plan: e.target.value }, `a${a.brand}`, "Piano aggiornato")}>
                       {piani.map((p) => <option key={p.slug} value={p.slug}>{p.nome}</option>)}
                     </select>
+                    {a.piano_prossimo && <em className="cre-da">→ {a.piano_prossimo} al rinnovo</em>}
                   </td>
-                  <td className={a.giorniProva !== null && a.giorniProva < 0 ? "tk-bad" : "tk-muted"}>
-                    {a.prova_fino_al
-                      ? a.giorniProva! >= 0 ? `${a.giorniProva} giorni` : `scaduta il ${giorno(a.prova_fino_al)}`
+                  <td>
+                    <span className={`adm-pill ${q.accesso ? (q.stato === "attivo" || q.stato === "gratuito" ? "good" : "") : "bad"}`}>
+                      {q.titolo}
+                    </span>
+                  </td>
+                  <td className={q.giorni !== null && q.giorni < 0 ? "tk-bad" : "tk-muted"}>
+                    {q.scadenza
+                      ? `${giorno(q.scadenza)}${q.giorni !== null ? ` · ${q.giorni >= 0 ? `${q.giorni} g` : "passata"}` : ""}`
                       : "—"}
                   </td>
                   <td style={{ textAlign: "right" }}>
@@ -173,12 +197,32 @@ export default function CrescitaConsole({
                       </>
                     ) : eur(a.listino)}
                   </td>
-                  <td className={a.pagamento_stato === "attivo" ? "tk-good" : "tk-muted"}>{a.pagamento_stato}</td>
+                  <td>
+                    <select defaultValue={a.pagamento_stato} disabled={busy === `a${a.brand}`}
+                      className={a.pagamento_stato === "attivo" ? "tk-good" : a.pagamento_stato === "insoluto" ? "tk-bad" : ""}
+                      onChange={(e) => invia({ azione: "abbonamento", brand: a.brand, pagamento_stato: e.target.value }, `a${a.brand}`, "Pagamento aggiornato")}>
+                      <option value="nessuno">non impostato</option>
+                      <option value="attivo">attivo</option>
+                      <option value="insoluto">insoluto</option>
+                      <option value="disdetto">disdetto</option>
+                    </select>
+                  </td>
                   <td>{ticketLiberi[a.brand] ?? 0}</td>
                   <td className="cre-az">
                     <button className="skl-ghost" disabled={busy === `a${a.brand}`}
                       onClick={() => invia({ azione: "prova_avvia", brand: a.brand, plan: a.plan }, `a${a.brand}`, "Prova avviata")}>
                       Avvia prova
+                    </button>
+                    <button className="skl-ghost" disabled={busy === `a${a.brand}`}
+                      onClick={() => invia({ azione: "prova_estendi", brand: a.brand, giorni: 7 }, `a${a.brand}`, "Prova estesa di 7 giorni")}>
+                      +7 g
+                    </button>
+                    <button className="skl-ghost" disabled={busy === `a${a.brand}`}
+                      onClick={() => invia(
+                        { azione: a.status === "active" ? "sospendi" : "riattiva", brand: a.brand },
+                        `a${a.brand}`, a.status === "active" ? "Account sospeso" : "Account riattivato",
+                      )}>
+                      {a.status === "active" ? "Sospendi" : "Riattiva"}
                     </button>
                     <button className="skl-ghost" disabled={busy === `a${a.brand}`}
                       onClick={() => invia({ azione: "coupon_crea", brand: a.brand, percentuale: 50, motivo: "assegnato a mano" }, `a${a.brand}`, "Sconto 50% in coda")}>
@@ -190,10 +234,16 @@ export default function CrescitaConsole({
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+        <p className="sim-note">
+          «Sospendi» ferma l&apos;accesso e batte tutto il resto: è una decisione nostra, e
+          resta finché non la togliamo. La prova estesa sposta solo la data — non riavvia il
+          conteggio, così due estensioni non regalano due prove intere.
+        </p>
       </div>
 
       {/* ── Affiliati ── */}

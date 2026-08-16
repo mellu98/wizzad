@@ -65,6 +65,31 @@ export async function accredita(args: {
 }
 
 /**
+ * Toglie valore dal conto di un cliente.
+ *
+ * È un accredito negativo, non una cancellazione: la riga di prima resta dove
+ * sta. Cancellarla toglierebbe la prova che quei soldi sono passati — e la
+ * somma tornerebbe uguale, ma nessuno saprebbe più perché.
+ *
+ * Non serve un motivo obbligatorio per legge, serve perché fra sei mesi
+ * l'unica spiegazione di un saldo più basso sarà quella nota.
+ */
+export async function storna(args: {
+  brand: string; importo: number; tipo: "acquisto" | "bonus" | "premio" | "rimborso" | "correzione";
+  nota?: string; attore?: string | null;
+}): Promise<{ ok: boolean; saldo: number; error?: string }> {
+  if (!(args.importo > 0)) return { ok: false, saldo: 0, error: "importo non positivo" };
+  const supabase = getServerSupabase();
+  const { error } = await supabase.from("credit_ledger").insert({
+    brand: args.brand, tipo: args.tipo, importo_eur: -Math.abs(args.importo),
+    nota: args.nota ?? "storno manuale", attore: args.attore ?? null,
+  });
+  if (error) return { ok: false, saldo: 0, error: error.message };
+  const s = await saldoCrediti(args.brand);
+  return { ok: true, saldo: s.saldo };
+}
+
+/**
  * Scala il saldo per una generazione.
  *
  * `spendId` è la chiave di idempotenza, garantita da un indice unico: il

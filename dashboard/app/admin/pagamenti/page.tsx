@@ -53,6 +53,8 @@ export default async function PagamentiPage() {
           Due leve separate, perché si muovono per ragioni diverse: lo <b>sconto in
           acquisto</b> lo alzi comprando più grosso, il <b>ricarico in vendita</b> cambiando
           il listino. Un unico numero «margine» nasconderebbe quale delle due sta reggendo.
+          {" "}Qui si decide il prezzo; quanto viene davvero consumato a quel prezzo sta in{" "}
+          <Link className="day-link" href="/admin/utilizzo">Utilizzo</Link>.
         </p>
       </div>
 

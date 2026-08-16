@@ -64,10 +64,69 @@ export async function POST(req: Request) {
       if (body.plan) patch.plan = String(body.plan);
       if (body.rinnovo_il !== undefined) patch.rinnovo_il = body.rinnovo_il || null;
       if (body.pagamento_stato) patch.pagamento_stato = String(body.pagamento_stato);
+      if (body.prova_fino_al !== undefined) patch.prova_fino_al = body.prova_fino_al || null;
+      if (body.disdetta_il !== undefined) patch.disdetta_il = body.disdetta_il || null;
+      if (body.attivo_fino_al !== undefined) patch.attivo_fino_al = body.attivo_fino_al || null;
+      if (body.piano_prossimo !== undefined) patch.piano_prossimo = body.piano_prossimo || null;
       const { error } = await supabase.from("accounts").update(patch).eq("brand", brand);
       if (error) throw error;
       await traccia(brand, patch);
       return NextResponse.json({ ok: true, verified: true });
+    }
+
+    // ── Estendere la prova ──────────────────────────────────────────────────
+    //
+    // Sposta la data, non riavvia il conteggio: partire da oggi significherebbe
+    // che due estensioni da sette giorni regalano due prove intere. Se la prova
+    // è già scaduta il conto riparte da oggi — estendere una data del mese
+    // scorso non darebbe accesso a nessuno.
+    if (azione === "prova_estendi") {
+      if (!brand) return NextResponse.json({ ok: false, error: "brand mancante" }, { status: 400 });
+      const giorni = Number(body.giorni) || 7;
+      const { data: a } = await supabase.from("accounts")
+        .select("prova_fino_al").eq("brand", brand).maybeSingle();
+      const attuale = (a as { prova_fino_al: string | null } | null)?.prova_fino_al;
+      const oggi = new Date().toISOString().slice(0, 10);
+      const base = attuale && attuale > oggi ? attuale : oggi;
+      const d = new Date(base + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() + giorni);
+      const fino = d.toISOString().slice(0, 10);
+      const { error } = await supabase.from("accounts")
+        .update({ prova_fino_al: fino, status: "active", sospeso_motivo: null, updated_at: new Date().toISOString() })
+        .eq("brand", brand);
+      if (error) throw error;
+      const { data: dopo } = await supabase.from("accounts").select("prova_fino_al").eq("brand", brand).maybeSingle();
+      await traccia(brand, { prova_estesa_di: giorni, da: attuale, a: fino });
+      return NextResponse.json({
+        ok: true, prova_fino_al: fino,
+        verified: (dopo as { prova_fino_al: string } | null)?.prova_fino_al === fino,
+      });
+    }
+
+    // ── Sospendere e riattivare ─────────────────────────────────────────────
+    //
+    // La sospensione batte ogni altro stato: l'abbiamo decisa noi e resta
+    // finché non la togliamo. I dati non si toccano — un account sospeso è un
+    // accesso chiuso, non un cliente cancellato.
+    if (azione === "sospendi" || azione === "riattiva") {
+      if (!brand) return NextResponse.json({ ok: false, error: "brand mancante" }, { status: 400 });
+      const sospeso = azione === "sospendi";
+      const { error } = await supabase.from("accounts").update({
+        status: sospeso ? "suspended" : "active",
+        sospeso_motivo: sospeso ? String(body.motivo ?? "sospeso dal superadmin") : null,
+        updated_at: new Date().toISOString(),
+      }).eq("brand", brand);
+      if (error) throw error;
+      const { data } = await supabase.from("accounts").select("status").eq("brand", brand).maybeSingle();
+      await registra({
+        brand, attore, ruolo: io?.ruolo ?? "superadmin",
+        azione: sospeso ? "account_sospeso" : "account_riattivato",
+        oggetto: brand, dettaglio: { motivo: body.motivo ?? null }, ip: ipDi(req),
+      });
+      return NextResponse.json({
+        ok: true,
+        verified: (data as { status: string } | null)?.status === (sospeso ? "suspended" : "active"),
+      });
     }
 
     // ── La prova: parte adesso e dura quanto dice il piano ───────────────────
