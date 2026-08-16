@@ -9539,8 +9539,11 @@ a.lp2-tool:hover { border-color: var(--accent); }
 .sb-frame.f1 { background: linear-gradient(150deg, #2a2140, #3d2a55 55%, #1a1626); }
 .sb-frame.f2 { background: linear-gradient(150deg, #142a33, #1f4a52 55%, #10202a); }
 .sb-frame.f3 { background: linear-gradient(150deg, #3a2033, #6d2a4d 55%, #241423); }
-.sb-dur { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 800;
-  padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; }
+/* Il badge di durata sulle anteprime: SCOPED al frame. Da globale rubava il
+   nome all'input dei secondi nella testata della scena e lo strappava fuori
+   dalla pillola con position:absolute — restava visibile solo la «s». */
+.sb-frame .sb-dur { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 800;
+  padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; border: 0; }
 .sb-copy { min-width: 0; flex: 1; }
 .sb-tag { font-size: 10px; letter-spacing: .14em; font-weight: 800; color: var(--accent); }
 .sb-copy p { margin: 6px 0 9px; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
