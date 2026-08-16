@@ -10412,3 +10412,13 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 .adm-nuovo-go { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .adm-nuovo-go .tk-muted { flex: 1; min-width: 240px; }
 .adm-cred .day-link { font-size: 13px; }
+
+/* La freccia d'uscita dello Studio: prima del logo, rotonda, si capisce
+   senza leggere. Il link testuale a destra resta per chi legge. */
+.sn-back {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 999px; flex: 0 0 auto;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--ink-muted); text-decoration: none; font-size: 17px; line-height: 1;
+}
+.sn-back:hover { border-color: var(--accent); color: var(--ink); }

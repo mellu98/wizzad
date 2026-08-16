@@ -34,6 +34,11 @@ export default function StudioNav() {
 
   return (
     <header className="sn">
+      {/* La porta d'uscita PRIMA del logo: una freccia che si capisce senza
+          leggere — il link testuale a destra resta, ma è questa che si vede. */}
+      <Link className="sn-back" href="/panoramica" title={t("Torna a Jarvis")} aria-label={t("Torna a Jarvis")}>
+        ←
+      </Link>
       <Link className="sn-brand" href="/studio">
         <span className="sn-logo">▶</span>
         <span className="sn-brand-copy">

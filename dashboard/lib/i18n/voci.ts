@@ -77,6 +77,7 @@ export const VOCI: Record<string, Riga> = {
   "Libreria":          { en: "Library", pt: "Biblioteca", "pt-BR": "Biblioteca", fr: "Bibliothèque", es: "Biblioteca", de: "Bibliothek", nl: "Bibliotheek" },
   "fabbrica creativa": { en: "creative factory", pt: "fábrica criativa", "pt-BR": "fábrica criativa", fr: "fabrique créative", es: "fábrica creativa", de: "Kreativfabrik", nl: "creatieve fabriek" },
   "← Torna a Jarvis":  { en: "← Back to Jarvis", pt: "← Voltar ao Jarvis", "pt-BR": "← Voltar ao Jarvis", fr: "← Retour à Jarvis", es: "← Volver a Jarvis", de: "← Zurück zu Jarvis", nl: "← Terug naar Jarvis" },
+  "Torna a Jarvis":  { en: "Back to Jarvis", pt: "Voltar ao Jarvis", "pt-BR": "Voltar ao Jarvis", fr: "Retour à Jarvis", es: "Volver a Jarvis", de: "Zurück zu Jarvis", nl: "Terug naar Jarvis" },
 
   // ── Superadmin ────────────────────────────────────────────────────────────
   "Tenant":    { en: "Tenants", pt: "Clientes", "pt-BR": "Clientes", fr: "Clients", es: "Clientes", de: "Mandanten", nl: "Klanten" },

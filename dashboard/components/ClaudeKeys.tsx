@@ -5,7 +5,10 @@ import { useEffect, useState } from "react";
 type Key = { id: number; name: string; model: string; is_active: boolean; key_tail: string };
 type Spend = { credential: string; runs: number; tokens: number; cost_eur: number };
 
-const MODELS = ["claude-opus-4-8", "claude-sonnet-5", "claude-haiku-4-5"];
+// I modelli offerti alle chiavi, dal più forte al più economico. Fable 5 è
+// il tier sopra Opus (caro: riservalo alle analisi che lo meritano); Opus 5
+// è il reasoning di punta; Sonnet 5 resta il tuttofare; Haiku il veloce.
+const MODELS = ["claude-fable-5", "claude-opus-5", "claude-opus-4-8", "claude-sonnet-5", "claude-haiku-4-5"];
 
 export default function ClaudeKeys({ compact = false }: { compact?: boolean }) {
   const [keys, setKeys] = useState<Key[]>([]);
