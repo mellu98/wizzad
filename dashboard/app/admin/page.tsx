@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
+import NuovoAccount from "@/components/NuovoAccount";
 import { leggiPlancia, NOME_PROBLEMA } from "@/lib/superadmin";
 
 export const dynamic = "force-dynamic";
@@ -79,6 +80,7 @@ export default async function AdminPage() {
       </section>
 
       <section style={{ marginTop: 18 }}>
+        <NuovoAccount />
         <div className="panel">
           <div className="panel-head">
             <h3>Tenant</h3>

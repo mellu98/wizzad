@@ -26,6 +26,9 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  // Le credenziali appena generate: si vedono QUI, una volta, e non vengono
+  // salvate da nessuna parte — si consegnano adesso o si rigenerano.
+  const [credenziali, setCredenziali] = useState<{ email: string; password: string } | null>(null);
 
   async function invia(corpo: Record<string, unknown>, chiave: string, messaggio: string) {
     setBusy(chiave); setErrore(null); setOk(null);
@@ -37,6 +40,7 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
       const j = await r.json();
       if (!j.ok) { setErrore(j.error ?? "Operazione non riuscita"); return false; }
       setOk(j.nota ? `${messaggio} — ${j.nota}` : messaggio);
+      if (j.password && j.email) setCredenziali({ email: String(j.email), password: String(j.password) });
       router.refresh();
       return true;
     } catch (e) { setErrore((e as Error).message); return false; }
@@ -189,11 +193,40 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
         <div className="adm-blocco-h"><b>Persone</b>
           <span className="tk-muted">{membri.length} di {account.max_utenti}</span>
         </div>
+
+        {/* Le credenziali generate: una volta sola, poi si consegnano. */}
+        {credenziali && (
+          <div className="adm-cred">
+            <b>Credenziali generate</b> — consegnale adesso, non vengono salvate.
+            <p><code>{credenziali.email}</code> · password <code>{credenziali.password}</code></p>
+            <button type="button" className="day-link" style={{ background: "none", border: 0, cursor: "pointer", padding: 0 }}
+              onClick={() => { void navigator.clipboard?.writeText(`${credenziali.email} / ${credenziali.password}`); }}>
+              ⧉ copia
+            </button>
+          </div>
+        )}
+
         <div className="adm-membri">
           {membri.map((m) => (
             <div className="adm-membro" key={m.id}>
               <span className="adm-membro-mail">{m.email}</span>
               <span className="adm-pill">{m.role}</span>
+              <button type="button" disabled={busy === `me${m.id}`}
+                title="Cambia l'email: aggiorna il posto E l'accesso, ovunque questa persona abbia un posto"
+                onClick={() => {
+                  const nuova = prompt(`Nuova email per ${m.email}:`, m.email)?.trim();
+                  if (nuova && nuova !== m.email) void invia({ azione: "membro_email", id: m.id, email_nuova: nuova }, `me${m.id}`, "Email aggiornata");
+                }}>
+                ✎ email
+              </button>
+              <button type="button" disabled={busy === `mp${m.id}`}
+                title="Genera una nuova password (crea l'identità se manca): si vede una volta sola"
+                onClick={() => {
+                  if (confirm(`Genero una NUOVA password per ${m.email}? Quella vecchia smette di funzionare.`))
+                    void invia({ azione: "membro_password", id: m.id }, `mp${m.id}`, "Password rigenerata");
+                }}>
+                🔑 password
+              </button>
               <button type="button" disabled={busy === `m${m.id}`}
                 onClick={() => invia({ azione: "membro_rimuovi", id: m.id }, `m${m.id}`, "Membro rimosso")}>
                 rimuovi
@@ -205,7 +238,8 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
         <form onSubmit={async (e) => {
           e.preventDefault();
           const f = e.currentTarget;
-          if (await invia({ azione: "membro_aggiungi", ...campi(f) }, "add", "Membro aggiunto")) f.reset();
+          const c = campi(f);
+          if (await invia({ azione: "membro_aggiungi", email: c.email, ruolo: c.ruolo, accesso: c.accesso === "on" }, "add", "Membro aggiunto")) f.reset();
         }}>
           <div className="mk-riga-campi">
             <label><span>Email</span><input name="email" type="email" required placeholder="persona@brand.it" /></label>
@@ -216,10 +250,14 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
               </select>
             </label>
           </div>
+          <label className="adm-check">
+            <input type="checkbox" name="accesso" defaultChecked />
+            <span>crea anche l&apos;accesso: identità e password generata, mostrata una volta sola</span>
+          </label>
           <button className="lp2-cta" disabled={busy === "add"}>{busy === "add" ? "…" : "Aggiungi"}</button>
           <p className="tk-muted">
-            Aggiungere il posto non crea la password: l&apos;identità va creata in Supabase Auth,
-            altrimenti la persona non entra.
+            «Rimuovi» toglie il posto su QUESTO account, non l&apos;identità: se la persona ha
+            posti altrove continua a entrare lì.
           </p>
         </form>
       </div>
