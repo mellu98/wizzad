@@ -5,33 +5,32 @@ import SitoChat from "@/components/SitoChat";
 
 export const dynamic = "force-static";
 
-// La home.
+// La home pubblica.
 //
-// Il prodotto è lo Studio: la fabbrica delle ads. Tutto il resto — analitica,
-// tracciamento, agenti — è quello che accendi quando vuoi sapere se le ads che
-// hai girato stanno pagando. La pagina segue quest'ordine e non un altro: chi
-// arriva qui vuole produrre creative, non leggere un conto economico.
+// Parla di UNA cosa: girare ads con l'IA tenendo lo stesso personaggio in
+// tutte le clip. Analitica, tracciamento, agenti e clipping esistono e si
+// accendono, ma stanno in una fascia sola in fondo — perché chi arriva qui
+// non sta cercando un conto economico: sta cercando di produrre creative
+// senza rigirarle ogni volta da capo.
 //
-// Regola ferma: niente loghi di clienti, niente testimonianze, niente numeri
-// di fatturato altrui. Al loro posto ci sono i numeri VERI del catalogo (25
-// stili, 33 flow, 72 sezioni, 16 stati d'animo) — verificabili aprendo il
-// prodotto — e le regole scritte nel codice.
+// Regola ferma: niente loghi di clienti, niente testimonianze, niente
+// fatturati altrui. Al loro posto ci sono i numeri VERI del catalogo (25
+// stili, 33 flow, 72 sezioni, 16 stati d'animo), verificabili aprendo il
+// prodotto, e i vincoli scritti nel codice.
 
 export const metadata = {
-  title: "Jarvis — la fabbrica delle ads, con la stessa faccia in tutte le clip",
+  title: "Jarvis — ads con l'IA, la stessa faccia in tutte le clip",
   description:
-    "Carichi l'ad da battere, la smonti, la riscrivi e la giri col tuo personaggio: copione, scene, clip, voce, montaggio. Poi accendi l'analitica e scopri quali stanno pagando.",
+    "La fabbrica di ads con l'intelligenza artificiale: carichi l'ad da battere, la riscrivi per il tuo mercato e la giri col tuo personaggio. Copione, scene, clip, voce, montaggio — senza cambiare strumento.",
 };
 
-// I 25 stili sono quelli veri del catalogo: la striscia scorre, ma non è
-// decorazione — è l'elenco che trovi dentro il selettore.
 const STILI = [
   "UGC reale", "Unboxing", "Podcast clip", "X-Ray con organi", "Scheletro cinematografico",
   "Scheletro vestito", "Mascotte tenera", "3D educativo", "2D animato", "Oggetto parlante",
   "Claymation goffa", "Clay pulita", "Puppet di stop-motion", "Plasticine da studio",
   "Feltro e lana", "Miniatura tilt-shift", "Tipografia cinetica", "ASMR macro", "VSL b-roll",
   "Jingle cantato", "Carta a strati", "Ritaglio piatto", "Carta fatta a mano",
-  "Collage editoriale", "Origami",
+  "Collage editoriale", "Origami", "Lavagnetta",
 ];
 
 export default function Home() {
@@ -42,7 +41,7 @@ export default function Home() {
       {/* ── Hero ─────────────────────────────────────────────────────── */}
       <header className="lp2-hero">
         <div className="lp2-hero-txt">
-          <span className="lp2-eyebrow">◈ LA FABBRICA CREATIVA</span>
+          <span className="lp2-eyebrow">◈ ADS CON L&apos;INTELLIGENZA ARTIFICIALE</span>
           <h1>
             Un&apos;ad al giorno.<br />
             <em>La stessa faccia</em><br />in tutte le clip.
@@ -58,68 +57,52 @@ export default function Home() {
             <Link className="lp2-cta ghost big" href="/prezzi">Prezzi — da 99 €/mese</Link>
           </div>
           <div className="lp2-proof">
-            <span><b>25</b> stili pronti</span>
+            <span><b>26</b> stili pronti</span>
             <span><b>33</b> flow di vendita</span>
             <span>Budget AI <b>prenotato prima</b> di spendere</span>
           </div>
         </div>
 
-        {/* Mockup: lo storyboard, cioè la schermata in cui si passa il tempo */}
+        {/* Il mockup: lo storyboard, cioè la schermata in cui si passa il
+            tempo. Disegnato in CSS — nessuna immagine da caricare, e resta
+            nitido a ogni densità di schermo. */}
         <div className="lp2-hero-mock">
           <div className="lp2-mock sb">
             <div className="lp2-mock-bar">
-              <span /><span /><span />
-              <em className="sb-titolo">Ad #12 · Claymation goffa · 8s</em>
+              <span className="lp2-mock-dot" /><span className="lp2-mock-dot" /><span className="lp2-mock-dot" />
+              <b>Anti-russamento · UGC reale</b>
             </div>
-
-            <div className="sb-scena">
-              <div className="sb-frame f1"><span className="sb-dur">8s</span></div>
-              <div className="sb-copy">
-                <span className="sb-tag">01 · GANCIO</span>
-                <p>«Se russi ogni notte, non è colpa della gola.»</p>
-                <div className="sb-meta">
-                  <span className="sb-chip">◉ Max</span>
-                  <span className="sb-chip">◔ frustrato</span>
-                  <span className="sb-chip ok">9/22 parole</span>
+            <div className="lp2-mock-body">
+              <div className="lp2-mock-scena">
+                <div className="sb-frame f1"><span className="sb-dur">8s</span></div>
+                <div className="lp2-mock-copy">
+                  <span className="lp2-mock-tag">HOOK</span>
+                  <p>«Se russi, non è il naso. È la mandibola che scivola indietro.»</p>
+                  <div className="lp2-mock-chips"><i /><i /><i /></div>
                 </div>
               </div>
-            </div>
-
-            <div className="sb-scena">
-              <div className="sb-frame f2"><span className="sb-dur">5s</span></div>
-              <div className="sb-copy">
-                <span className="sb-tag">02 · PROBLEMA</span>
-                <p>«Il naso si chiude, e il corpo cerca aria dalla bocca.»</p>
-                <div className="sb-meta">
-                  <span className="sb-chip">◫ split</span>
-                  <span className="sb-chip">✋ mani libere</span>
-                  <span className="sb-chip ko">13/13 parole</span>
+              <div className="lp2-mock-scena">
+                <div className="sb-frame f2"><span className="sb-dur">5s</span></div>
+                <div className="lp2-mock-copy">
+                  <span className="lp2-mock-tag">PROBLEMA</span>
+                  <p>«Le fascette non tengono la bocca chiusa: tengono il naso aperto.»</p>
+                  <div className="lp2-mock-chips"><i /><i /></div>
                 </div>
               </div>
-            </div>
-
-            <div className="sb-scena">
-              <div className="sb-frame f3"><span className="sb-dur">10s</span></div>
-              <div className="sb-copy">
-                <span className="sb-tag">03 · SOLUZIONE</span>
-                <p>«Lo apri, respiri dal naso, e la notte torna silenziosa.»</p>
-                <div className="sb-meta">
-                  <span className="sb-chip">◉ Max</span>
-                  <span className="sb-chip">▣ col prodotto</span>
-                  <span className="sb-chip ok">11/35 parole</span>
+              <div className="lp2-mock-scena">
+                <div className="sb-frame f3"><span className="sb-dur">10s</span></div>
+                <div className="lp2-mock-copy">
+                  <span className="lp2-mock-tag">DIMOSTRAZIONE</span>
+                  <p>«Il bite tiene la mandibola avanti. Le vie aeree restano aperte.»</p>
+                  <div className="lp2-mock-chips"><i /><i /><i /></div>
                 </div>
               </div>
-            </div>
-
-            <div className="sb-piede">
-              <span>▶ Genera le 3 clip</span>
-              <b>≈ 1,44 €</b>
             </div>
           </div>
         </div>
       </header>
 
-      {/* ── Striscia degli stili ─────────────────────────────────────── */}
+      {/* ── La striscia degli stili: è il catalogo vero ───────────────── */}
       <section className="lp2-striscia" aria-label="Gli stili del catalogo">
         <div className="lp2-marquee">
           <div className="lp2-marquee-riga">
@@ -130,172 +113,184 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Il flusso ────────────────────────────────────────────────── */}
+      {/* ── Come nasce un'ad ─────────────────────────────────────────── */}
       <section className="lp2-sez" id="flusso">
-        <p className="lp2-kicker">IL FLUSSO</p>
+        <p className="lp2-kicker">COME NASCE UN&apos;AD</p>
         <h2>Dall&apos;ad che funziona<br />alla tua, <em>senza cambiare strumento.</em></h2>
         <p className="lp2-sez-sub">
-          Il contesto non si perde per strada: il riferimento diventa copione, il copione
-          diventa scene, le scene diventano clip. Ogni passaggio sa cosa è successo prima —
-          ed è il motivo per cui non finisci a ridigitare l&apos;avatar in cinque chat diverse.
+          Cinque passi, tutti dentro la stessa schermata. Nessun rimbalzo fra sei strumenti,
+          nessun file che passa di mano.
         </p>
-
-        <ol className="lp2-rail">
-          <li>
-            <span className="lp2-rail-n">01</span>
-            <div>
-              <b>Il riferimento diventa materiale</b>
-              <p>
-                Carichi l&apos;ad da battere: si trascrive da sola, si traduce fedelmente se è
-                in un&apos;altra lingua, e i frame li marchi tu a schermo pieno. Ogni frame
-                porta il pezzo di copy che copre, tagliato sui tempi veri del parlato — e si
-                ripulisce da sottotitoli, watermark o dal presentatore incollato in un angolo.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span className="lp2-rail-n">02</span>
-            <div>
-              <b>Il copione nasce dentro un flow di vendita</b>
-              <p>
-                Non «scrivi la scena 4», ma il compito preciso di quella posizione nella
-                vendita: gancio, problema, prova, obiezione, chiusura. 33 flow ricavati
-                scomponendo campagne reali, 72 sezioni che dicono cosa devono ottenere.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span className="lp2-rail-n">03</span>
-            <div>
-              <b>Il testo si divide in scene, parola per parola</b>
-              <p>
-                Scegli quanto durano le clip — 3, 5, 8, 10 secondi — e il copy si spezza sui
-                confini di frase. Ogni durata regge un numero preciso di parole: sforare non
-                allunga la clip, accelera il parlato. Il contatore te lo dice prima di pagare.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span className="lp2-rail-n">04</span>
-            <div>
-              <b>Ogni scena ha le sue scelte</b>
-              <p>
-                Chi c&apos;è, con che stato d&apos;animo fra 16, con quale voce, mani libere o
-                col prodotto, parlata o muta. E la composizione avanzata quando serve: due
-                mondi affiancati o due piani in profondità, col divisorio e i personaggi che
-                trascini dove vuoi.
-              </p>
-            </div>
-          </li>
-          <li>
-            <span className="lp2-rail-n">05</span>
-            <div>
-              <b>Si esce col montaggio pronto</b>
-              <p>
-                La clip parte sempre dall&apos;immagine della scena — è ciò che tiene la
-                coerenza. Una voce unica fissa i tempi veri, e il pacchetto esce con clip,
-                sottotitoli già cronometrati e scaletta. Il render lo fa il tuo computer,
-                gratis.
-              </p>
-            </div>
-          </li>
-        </ol>
-
-        <p className="lp2-inline">
-          <Link href="/guide/prima-ad">La guida completa, passo per passo →</Link>
-        </p>
+        <div className="lp2-flusso">
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">01</span>
+            <div className="lp2-fl-fig lp2-fl-1"><i /><i /><i /></div>
+            <b>Porta dentro il riferimento</b>
+            <p>Un&apos;ad che gira già. Viene trascritta parola per parola e i suoi frame diventano riferimenti su cui lavorare.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">02</span>
+            <div className="lp2-fl-fig lp2-fl-2"><i /><i /><i /><i /></div>
+            <b>Riscrivi per il tuo mercato</b>
+            <p>Non una traduzione: stessi beat che funzionano, riscritti come parla il tuo pubblico. Oppure parti da uno dei 33 flow di vendita.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">03</span>
+            <div className="lp2-fl-fig lp2-fl-3"><i /><i /></div>
+            <b>Spezza in scene</b>
+            <p>Ogni scena ha il suo copy, la sua regia e il budget parole della sua durata: sforare non allunga la clip, la fa accelerare.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">04</span>
+            <div className="lp2-fl-fig lp2-fl-4"><i /><i /></div>
+            <b>Gira col tuo personaggio</b>
+            <p>Frame e clip con le foto dell&apos;avatar allegate a ogni generazione, la sua voce, e il lip-sync sulle parole esatte.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">05</span>
+            <div className="lp2-fl-fig lp2-fl-5"><i /><i /><i /></div>
+            <b>Esci col montaggio</b>
+            <p>Voce unica per tutta l&apos;ad, sottotitoli cronometrati sulle parole vere e un progetto pronto da renderizzare.</p>
+          </div>
+        </div>
       </section>
 
-      {/* ── Il differenziale ─────────────────────────────────────────── */}
+      {/* ── Il vero differenziale ────────────────────────────────────── */}
       <section className="lp2-sez lp2-scura" id="coerenza">
         <p className="lp2-kicker">PERCHÉ LA FACCIA NON CAMBIA</p>
         <h2>Tre vincoli tecnici,<br /><em>non tre promesse.</em></h2>
-        <div className="lp2-tre">
-          <div>
-            <b>L&apos;avatar è un record</b>
-            <p>
-              Non una descrizione: immagini di riferimento bloccate, allegate e{" "}
-              <b>etichettate</b> a ogni generazione. Con più immagini attaccate senza dire
-              quale è cosa, il modello le fonde — qui non succede.
-            </p>
-          </div>
-          <div>
-            <b>Il video parte dal frame</b>
-            <p>
-              Image-to-video, sempre. Generare una clip senza l&apos;immagine iniziale viene
-              <b> rifiutato</b>: è il passaggio che tiene insieme dieci clip girate a ore
-              diverse da modelli diversi.
-            </p>
-          </div>
-          <div>
-            <b>Il motore sbagliato viene fermato</b>
-            <p>
-              Se il modello scelto non accetta immagini di riferimento e c&apos;è un avatar, la
-              generazione <b>non parte</b>. Un modello senza riferimenti non tiene il volto, e
-              il danno si scopre dopo aver pagato tutte le clip.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Gli add-on ───────────────────────────────────────────────── */}
-      <section className="lp2-sez" id="addon">
-        <p className="lp2-kicker">GLI ADD-ON</p>
-        <h2>Le ads le giri comunque.<br /><em>Il resto dice se stanno pagando.</em></h2>
         <p className="lp2-sez-sub">
-          Si accendono quando servono e si spengono quando non servono più. Quello che non
-          cambia è il contesto: stesso prodotto, stesso avatar, stessi numeri.
+          È il problema che fa buttare le ads generate con l&apos;IA: alla terza clip il
+          personaggio è un&apos;altra persona. Qui è risolto per costruzione.
         </p>
-        <div className="lp2-tools">
-          <Link className="lp2-tool grande" href="/capacita/analitica">
-            <span className="lp2-tool-ic">◴</span>
-            <b>Analitica e Control Tower <i className="lp2-tool-p">+79 €</i></b>
+        <div className="lp2-tre">
+          <div className="lp2-t">
+            <span className="lp2-t-ic">◉</span>
+            <b>L&apos;avatar è un record, non un prompt</b>
             <p>
-              Il conto economico calcolato dalle view, mai scritto a mano, con il contrassegno
-              riconosciuto <b>alla consegna</b>. E la soglia che conta davvero: CPA target e
-              break-even per ordine acquisito, con la resa della consegna dentro il numero.
-              Cinque verdetti sulle inserzioni — attesa, scala, tieni, modifica, stacca — con
-              la probabilità di sbagliare scritta accanto, non nascosta.
+              Ha le sue foto di riferimento bloccate, e vengono allegate a <b>ogni</b>
+              generazione insieme alla descrizione riscritta. «Lo stesso personaggio di prima»
+              non significa niente per un modello che non ricorda nulla fra due chiamate.
             </p>
-            <span className="lp2-cap-vai">Apri la pagina →</span>
-          </Link>
-          <Link className="lp2-tool" href="/capacita/trackem">
-            <span className="lp2-tool-ic">◎</span>
-            <b>Track&apos;em <i className="lp2-tool-p">+49 €</i></b>
+          </div>
+          <div className="lp2-t">
+            <span className="lp2-t-ic">▶</span>
+            <b>La clip parte sempre da un frame</b>
             <p>
-              Tracking first-party servito dal tuo dominio: gli eventi non li mangia
-              l&apos;adblock, e ogni ordine reale torna alla campagna che l&apos;ha pagato.
-              Un match debole non viene mai presentato come certezza.
+              Prima l&apos;immagine, poi il video da quell&apos;immagine. Generare una clip
+              senza frame iniziale viene rifiutato: è il passaggio che tiene volto,
+              inquadratura e luce da una scena all&apos;altra.
             </p>
-            <span className="lp2-cap-vai">Apri la pagina →</span>
-          </Link>
-          <Link className="lp2-tool" href="/capacita/agenti">
-            <span className="lp2-tool-ic">◈</span>
-            <b>Agenti e Bibbia <i className="lp2-tool-p">+79 €</i></b>
+          </div>
+          <div className="lp2-t">
+            <span className="lp2-t-ic">♪</span>
+            <b>La voce è identità quanto il volto</b>
             <p>
-              La conoscenza che alimenta ogni generazione — posizionamento, prodotto, avatar,
-              angoli — e agenti che dichiarano «fatto» solo dopo aver riletto il database.
-              Da qui passa anche il tuo Claude, via MCP.
+              Una voce per avatar, coerente in ogni clip, e una presa unica per l&apos;ad
+              intera: generando la voce scena per scena il timbro cambia e in montaggio si
+              sentono i tagli.
             </p>
-            <span className="lp2-cap-vai">Apri la pagina →</span>
-          </Link>
+          </div>
         </div>
       </section>
 
-      {/* ── Il catalogo: i numeri veri del sistema ───────────────────── */}
+      {/* ── Il catalogo: i numeri veri ───────────────────────────────── */}
       <section className="lp2-sez" id="catalogo">
         <p className="lp2-kicker">CATALOGO</p>
         <h2>Non parti mai<br />da una <em>pagina bianca.</em></h2>
         <div className="lp2-numeri">
-          <div><b>25</b><span>stili di ad</span><i>claymation, skeleton, carta, UGC, podcast, tipografia — ognuno con le sue regole di movimento e la tabella «se esce storto»</i></div>
+          <div><b>26</b><span>stili di ad</span><i>claymation, skeleton, carta, UGC, podcast, lavagnetta — ognuno con le sue regole di movimento e la tabella «se esce storto»</i></div>
           <div><b>33</b><span>flow di vendita</span><i>l&apos;ordine in cui le informazioni devono arrivare, ricavato scomponendo campagne reali</i></div>
           <div><b>72</b><span>sezioni di copione</span><i>ogni mattone dice cosa deve ottenere, come si scrive e che ripresa conviene</i></div>
           <div><b>16</b><span>stati d&apos;animo</span><i>tradotti nei sintomi che i modelli rendono davvero: palpebre pesanti, spalle crollate</i></div>
         </div>
       </section>
 
+      {/* ── Dentro lo Studio: le stanze ──────────────────────────────── */}
+      <section className="lp2-sez" id="dentro">
+        <p className="lp2-kicker">DENTRO LO STUDIO</p>
+        <h2>Sei stanze,<br /><em>un mestiere solo.</em></h2>
+        <div className="lp2-stanze">
+          <Link className="lp2-stanza grande" href="/capacita/studio">
+            <div className="lp2-st-fig lp2-fig-lav"><i /><i /><i /><i /></div>
+            <b>La Lavagna</b>
+            <p>Il copy si scrive qui, sezione per sezione: ogni posizione dice cosa deve ottenere, non «scrivi la scena 4». Le varianti costano millesimi, una clip cinquanta centesimi — si gioca prima.</p>
+          </Link>
+          <Link className="lp2-stanza grande" href="/capacita/studio">
+            <div className="lp2-st-fig lp2-fig-story"><i /><i /><i /></div>
+            <b>Lo Storyboard</b>
+            <p>Scene con copy, regia, volto, luogo, emozione e secondi. Il contatore delle parole ti ferma prima che il modello acceleri il parlato.</p>
+          </Link>
+          <Link className="lp2-stanza" href="/capacita/studio">
+            <div className="lp2-st-fig lp2-fig-av"><i /><i /></div>
+            <b>Avatar</b>
+            <p>Personaggi ricorrenti con foto bloccate e voce propria.</p>
+          </Link>
+          <Link className="lp2-stanza" href="/capacita/studio">
+            <div className="lp2-st-fig lp2-fig-luo"><i /><i /></div>
+            <b>Luoghi</b>
+            <p>Il ristorante 1 resta il ristorante 1, in ogni scena.</p>
+          </Link>
+          <Link className="lp2-stanza" href="/capacita/studio">
+            <div className="lp2-st-fig lp2-fig-pres"><i /></div>
+            <b>Presentatore</b>
+            <p>La figura autorità che recita tutto il copione in una presa sola.</p>
+          </Link>
+          <Link className="lp2-stanza" href="/capacita/studio">
+            <div className="lp2-st-fig lp2-fig-sta"><i /><i /><i /><i /></div>
+            <b>Statiche in blocco</b>
+            <p>Riferimenti × lingue × varianti, col costo dichiarato prima.</p>
+          </Link>
+        </div>
+      </section>
+
+      {/* ── Gli add-on: esistono, e stanno qui ───────────────────────── */}
+      <section className="lp2-sez lp2-scura" id="addon">
+        <p className="lp2-kicker">SE POI TI SERVE ALTRO</p>
+        <h2>Le ads le giri comunque.<br /><em>Il resto si accende quando serve.</em></h2>
+        <p className="lp2-sez-sub">
+          Non sono moduli chiusi a chiave dentro il prodotto: chi non li prende non li vede
+          nemmeno. Si aggiungono il giorno in cui la domanda cambia da «cosa giro adesso» a
+          «quale di queste sta pagando».
+        </p>
+        <div className="lp2-addon">
+          <Link className="lp2-ad" href="/capacita/clipping">
+            <span className="lp2-ad-ic">✂</span>
+            <div>
+              <b>Clipping</b>
+              <p>Un long-form diventa dieci verticali coi sottotitoli cronometrati sulle parole vere.</p>
+            </div>
+            <i className="lp2-ad-p">incluso</i>
+          </Link>
+          <Link className="lp2-ad" href="/capacita/analitica">
+            <span className="lp2-ad-ic">◴</span>
+            <div>
+              <b>Analitica e Control Tower</b>
+              <p>P&amp;L dalle view, contrassegno riconosciuto alla consegna, soglie CPA e verdetti sulle inserzioni.</p>
+            </div>
+            <i className="lp2-ad-p">+79 €</i>
+          </Link>
+          <Link className="lp2-ad" href="/capacita/trackem">
+            <span className="lp2-ad-ic">◎</span>
+            <div>
+              <b>Track&apos;em</b>
+              <p>Tracciamento first-party: lega gli ordini veri alla campagna che li ha pagati, e dichiara l&apos;accuratezza.</p>
+            </div>
+            <i className="lp2-ad-p">+49 €</i>
+          </Link>
+          <Link className="lp2-ad" href="/capacita/agenti">
+            <span className="lp2-ad-ic">◈</span>
+            <div>
+              <b>Agenti e Bibbia</b>
+              <p>Task con esecuzione verificata, conoscenza del brand scritta una volta, accesso dal tuo Claude via MCP.</p>
+            </div>
+            <i className="lp2-ad-p">+79 €</i>
+          </Link>
+        </div>
+      </section>
+
       {/* ── Le regole ferme (al posto delle testimonianze) ───────────── */}
-      <section className="lp2-sez lp2-scura" id="regole">
+      <section className="lp2-sez" id="regole">
         <p className="lp2-kicker">REGOLE FERME</p>
         <h2>Quello che il sistema<br /><em>non farà mai.</em></h2>
         <p className="lp2-sez-sub">
@@ -303,10 +298,10 @@ export default function Home() {
         </p>
         <div className="lp2-regole">
           <div><b>Non spende senza dirtelo prima.</b> Ogni generazione prenota il budget sul tetto giornaliero; se il residuo non copre la stima, il lavoro non parte. Un errore rilascia la prenotazione: sbagliare non consuma tetto.</div>
+          <div><b>Non ti fa pagare due volte lo stesso lavoro.</b> Prima di eseguire, il sistema cerca un lavoro già fatto con lo stesso contenuto e ne restituisce l&apos;esito.</div>
+          <div><b>Non finge di aver fatto.</b> Un risultato è «eseguito» solo con una prova verificata: altrimenti dice «contenuto prodotto» o «fallito», col motivo tecnico vero.</div>
           <div><b>Non inventa un numero.</b> Dove un dato manca, la risposta è «manca questo, si abilita così». Un buco dichiarato vale più di una stima.</div>
-          <div><b>Non riconosce il COD all&apos;ordine.</b> Il fatturato entra alla consegna: giacenze e resi hanno i loro costi, presi da tabella con validità nel tempo.</div>
-          <div><b>Non scrive valori calcolati in tabella.</b> ROAS, CPA e accuratezza stanno nelle view: un numero salvato è un numero scaduto.</div>
-          <div><b>Non salva un verdetto.</b> Le decisioni sulle inserzioni si ricalcolano ogni volta, con una funzione pura verificabile riga per riga.</div>
+          <div><b>Non cambia stile da solo.</b> Uno stile che si auto-migliora sono venti clip diverse dal solito, scoperte dopo averle pagate: il sistema propone, non applica.</div>
           <div><b>Non mescola i brand.</b> Ogni account ha i suoi dati, le sue integrazioni e la sua Bibbia: si cambia brand e cambia tutto.</div>
         </div>
         <p className="lp2-inline">
@@ -320,16 +315,16 @@ export default function Home() {
         <h2>Se giri creative<br /><em>ogni settimana.</em></h2>
         <div className="lp2-perchi">
           <div>
-            <b>Store COD</b>
-            <p>Volume di creative alto e margine deciso sulla consegna. Lo Studio produce, l&apos;analitica dice quali ads reggono davvero il costo di un ordine consegnato.</p>
-          </div>
-          <div>
-            <b>E-commerce classico</b>
-            <p>Stessa fabbrica, stesso conto economico. Carta, resi e spedizioni cambiano gli stati da seguire, non il modo di produrre.</p>
+            <b>Chi vende un prodotto</b>
+            <p>Volume di creative alto e un&apos;offerta da spiegare: lo Studio produce le varianti, e il personaggio resta lo stesso in tutte.</p>
           </div>
           <div>
             <b>Infobusiness e brand personali</b>
-            <p>Solo la fabbrica: Studio, Bibbia e AI, senza tracking né commerce. È il caso in cui l&apos;avatar sei tu, e deve restare identico in ogni clip.</p>
+            <p>Il caso in cui l&apos;avatar sei tu, e deve restare identico in ogni clip — anche quando non sei tu a girarla.</p>
+          </div>
+          <div>
+            <b>Chi fa creative per altri</b>
+            <p>Ogni cliente è un brand a sé: dati, avatar, stili e Bibbia separati. Si cambia brand e cambia tutto.</p>
           </div>
         </div>
       </section>
@@ -337,7 +332,7 @@ export default function Home() {
       {/* ── Prezzi ────────────────────────────────────────────────────── */}
       <section className="lp2-sez" id="prezzi">
         <p className="lp2-kicker">PREZZI</p>
-        <h2>Lo Studio è la base.<br /><em>Il resto lo scegli tu.</em></h2>
+        <h2>La fabbrica è la base.<br /><em>Il resto lo scegli tu.</em></h2>
         <p className="lp2-sez-sub">
           Nessun contratto annuale, nessuna percentuale sul fatturato. Il costo dei motori
           generativi resta separato e visibile — è tuo, non nostro.
@@ -347,15 +342,16 @@ export default function Home() {
             <span className="lp2-p-tag">LA BASE</span>
             <b>99 €<i>/mese</i></b>
             <p>
-              <b>Studio</b> — la fabbrica creativa completa: avatar con foto bloccate, 25
-              stili, 33 flow, composizioni a due mondi, clip, voce e pacchetto di montaggio.
+              <b>Studio</b> — la fabbrica di ads completa: avatar con foto bloccate, 26 stili,
+              33 flow, luoghi ricorrenti, clip, voce e pacchetto di montaggio. Con il
+              <b> Clipping</b> incluso.
             </p>
             <ul>
               <li>Riferimento trascritto, tradotto e smontato in frame</li>
               <li>Copione diviso in scene col budget parole</li>
               <li>Immagini e clip con l&apos;avatar allegato</li>
-              <li>Composizioni split e in profondità, 16 stati d&apos;animo</li>
-              <li>Voce unica e progetto di montaggio</li>
+              <li>Luoghi ricorrenti e composizioni a due mondi</li>
+              <li>Voce unica e sottotitoli sui tempi veri</li>
               <li>Libreria di tutte le generazioni, con prompt e costo</li>
               <li>Tetto giornaliero sulla spesa AI, prenotato prima</li>
             </ul>
@@ -388,9 +384,9 @@ export default function Home() {
         <h2>Detto prima,<br /><em>non dopo.</em></h2>
         <div className="lp2-regole">
           <div><b>Il render finale.</b> Il montaggio non lo chiude il server: esce come progetto pronto, da finire sul tuo computer o in CapCut.</div>
-          <div><b>Magazzino.</b> Le quantità non ci sono: il sistema non sa quanto stock hai, e lo dice invece di stimarlo.</div>
-          <div><b>P&amp;L per prodotto.</b> Gli ordini non sono spezzati per riga: il conto è per brand e per giorno, non per SKU.</div>
-          <div><b>Login per utente.</b> Oggi l&apos;accesso è a livello di workspace; utenti separati e permessi arrivano con l&apos;autenticazione per-utente.</div>
+          <div><b>Il modello non guarda il video.</b> Legge il parlato cronometrato: è il modo onesto di farlo a questo costo, e va saputo prima.</div>
+          <div><b>Niente scraping dei profili altrui.</b> I numeri di un account che segui si inseriscono a mano o via CSV: inventarli sarebbe peggio che non averli.</div>
+          <div><b>P&amp;L per prodotto.</b> Con l&apos;analitica accesa, il conto è per brand e per giorno, non per singolo SKU.</div>
         </div>
         <p className="lp2-inline">
           <Link href="/trasparenza#limiti">L&apos;elenco completo dei limiti →</Link>

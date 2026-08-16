@@ -83,6 +83,56 @@ export const CAPACITA: Capacita[] = [
     chiusura: "La prossima ad\nla giri oggi.",
   },
   {
+    slug: "clipping",
+    nome: "Clipping",
+    icona: "✂",
+    tagline: "Un video lungo diventa dieci verticali, coi sottotitoli sui tempi veri",
+    menu: "Da long-form a clip verticali, e gli account che studi",
+    titolo: "Il materiale che hai già,\ntagliato dove regge.",
+    sottotitolo:
+      "Lo Studio fabbrica ads dal nulla; il Clipping taglia i video che esistono già. Carichi un long-form — intervista, podcast, live — e ne escono i momenti che reggono staccati dal resto, montati coi sottotitoli precisi al fotogramma.",
+    passi: [
+      {
+        titolo: "La sorgente si trascrive una volta",
+        testo:
+          "Parola per parola, coi tempi. È il passo caro e si paga una volta sola per sorgente: da quella trascrizione escono sia i tagli sia i sottotitoli, che sono le stesse parole cronometrate.",
+      },
+      {
+        titolo: "Il modello propone i momenti",
+        testo:
+          "Legge il parlato cronometrato e cerca i pezzi che funzionano da soli: gancio nei primi due secondi, chiusura su un punto. Ogni proposta porta il perché e un punteggio dichiarato — che ordina la lista, non decide al posto tuo.",
+      },
+      {
+        titolo: "Tu approvi, il codice taglia bene",
+        testo:
+          "I confini si agganciano ai bordi delle parole: il modello propone secondi, il codice li sposta sull'attacco della prima e sulla fine dell'ultima. Un taglio a metà di una sillaba si sente, e nessun punteggio lo compensa.",
+      },
+      {
+        titolo: "Il montaggio, con l'anteprima che non mente",
+        testo:
+          "Stile dei sottotitoli, una parola alla volta o a righe, titolo, marchio e inquadratura. L'anteprima riproduce la finestra vera e accende la parola giusta al millisecondo giusto: lo stesso oggetto che disegna l'anteprima finisce nel render.",
+      },
+    ],
+    regole: [
+      "I sottotitoli non si stimano: vengono dai tempi della trascrizione, quindi il karaoke è preciso al fotogramma.",
+      "La finestra utile è 15–90 secondi: sotto non c'è spazio per un gancio e una chiusura, sopra non è una clip.",
+      "Rianalizzare cancella solo le proposte: approvati e scartati sono decisioni tue e restano.",
+      "Sugli account seguiti non c'è scraping: i numeri si inseriscono a mano o via CSV, e ogni riga dichiara da dove viene.",
+    ],
+    serve: [
+      "ElevenLabs collegato, per la trascrizione parola per parola",
+      "Claude collegato, per la ricerca automatica dei momenti (i tagli a mano funzionano comunque)",
+      "Un video lungo con una traccia parlata",
+    ],
+    limiti: [
+      "Il modello non guarda il video: legge il parlato. È il modo onesto di farlo a questo costo, e va saputo prima.",
+      "Il render finale lo fa la tua macchina: esce un progetto di montaggio pronto, una composizione per clip.",
+      "I numeri dei profili altrui non hanno un'API pubblica: le fotografie degli account seguiti si prendono a mano o via CSV.",
+    ],
+    piano: "Incluso nella base",
+    chiusura: "Il materiale buono\nce l'hai già.",
+  },
+  {
     slug: "analitica",
     nome: "Analitica e Control Tower",
     icona: "◴",
