@@ -89,7 +89,43 @@ export function righeDaParole(parole: ParolaTempo[], opts: OpzioniSottotitoli = 
   }
   chiudi();
 
-  return righe;
+  return senzaOrfane(righe);
+}
+
+/**
+ * Niente righe di una parola sola.
+ *
+ * È il difetto che si vede solo guardando il risultato: tagliando a un numero
+ * fisso di parole, l'ultima riga prima di un respiro resta spesso orfana —
+ * «clienti» da solo a schermo per mezzo secondo. Non è un errore di tempi, è
+ * un errore di ritmo, e nel feed si nota.
+ *
+ * Il rimedio è ribilanciare la coppia, non incollare le righe: la precedente
+ * cede la sua ultima parola all'orfana, e da «quattro + una» si passa a
+ * «tre + due». I tempi restano quelli veri delle parole — si sposta dove
+ * cade il taglio, non quando.
+ */
+function senzaOrfane(righe: RigaSottotitolo[]): RigaSottotitolo[] {
+  const rifai = (parole: ParolaTempo[]): RigaSottotitolo => ({
+    da: parole[0].da,
+    a: parole[parole.length - 1].a,
+    testo: parole.map((p) => p.testo).join(" "),
+    parole,
+  });
+
+  const out = [...righe];
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].parole.length !== 1) continue;
+    const prima = out[i - 1];
+    // Solo se la precedente ha di che cedere: da due parole in giù,
+    // spostarne una creerebbe una seconda orfana.
+    if (prima.parole.length < 3) continue;
+    const cedute = prima.parole.slice(0, -1);
+    const nuove = [prima.parole[prima.parole.length - 1], ...out[i].parole];
+    out[i - 1] = rifai(cedute);
+    out[i] = rifai(nuove);
+  }
+  return out;
 }
 
 /** Il testo intero di una finestra: serve al titolo e all'anteprima. */

@@ -50,5 +50,29 @@ export function moduloDiRotta(pathname: string): Modulo | null {
   return null;
 }
 
+/**
+ * I moduli che un modulo posseduto porta con sé.
+ *
+ * Serve a una cosa concreta: i moduli viaggiano FIRMATI nel biglietto di
+ * sessione, e un biglietto emesso prima che un modulo esistesse non lo
+ * contiene. Senza questa mappa, il giorno in cui nasce un ramo nuovo ogni
+ * cliente già collegato lo trova chiuso finché non rifà l'accesso — e non
+ * capisce perché.
+ *
+ * Non è una scorciatoia: è la regola di prodotto scritta una volta sola.
+ * Fabbricare un'ad e tagliare un long-form sono lo stesso mestiere visto da
+ * due lati, e chi ha lo Studio ha il Clipping.
+ */
+const IMPLICA: Partial<Record<Modulo, Modulo[]>> = {
+  studio: ["clipping"],
+};
+
+/** Vero se questi moduli coprono la rotta, implicazioni comprese. */
+export function copreModulo(moduli: string[] | undefined, modulo: Modulo): boolean {
+  if (!Array.isArray(moduli)) return true; // biglietto vecchio senza il campo: passa
+  if (moduli.includes(modulo)) return true;
+  return moduli.some((m) => (IMPLICA[m as Modulo] ?? []).includes(modulo));
+}
+
 /** I connettori della pagina Integrazioni che appartengono al modulo commerce. */
 export const CONNETTORI_COMMERCE = new Set(["shopify", "meta", "widrop"]);

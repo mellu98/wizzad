@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
 import { COOKIE_SESSIONE, segretoSessione, verifica } from "@/lib/sessione";
-import { moduloDiRotta } from "@/lib/moduli";
+import { moduloDiRotta, copreModulo } from "@/lib/moduli";
 
 // Chi entra, e da dove.
 //
@@ -80,11 +80,11 @@ export async function middleware(req: NextRequest) {
     // vede il cliente. Un biglietto vecchio senza il campo passa: si aggiorna
     // al prossimo login o cambio brand.
     const modulo = moduloDiRotta(path);
-    if (modulo && Array.isArray(sessione.moduli) && !sessione.moduli.includes(modulo)) {
+    if (modulo && !copreModulo(sessione.moduli, modulo)) {
       if (path.startsWith("/api/")) {
         return NextResponse.json({ ok: false, error: `modulo non incluso nel piano: ${modulo}` }, { status: 403 });
       }
-      const casa = sessione.moduli.includes("studio") ? "/studio" : "/impostazioni";
+      const casa = sessione.moduli?.includes("studio") ? "/studio" : "/impostazioni";
       return NextResponse.redirect(new URL(casa, req.url));
     }
 

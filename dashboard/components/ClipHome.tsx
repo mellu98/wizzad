@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 
 type Progetto = { id: number; name: string; source_kind: string; durata_s: number | null; status: string; created_at: string };
+type Check = { label: string; ok: boolean; href: string; nota: string };
 
 const STATO: Record<string, string> = { nuovo: "da trascrivere", trascritto: "trascritto", analizzato: "momenti pronti" };
 const mmss = (s: number | null) => {
@@ -20,7 +21,7 @@ const mmss = (s: number | null) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-export default function ClipHome({ progetti }: { progetti: Progetto[] }) {
+export default function ClipHome({ progetti, checklist = [] }: { progetti: Progetto[]; checklist?: Check[] }) {
   const router = useRouter();
   const t = useT();
   const [nome, setNome] = useState("");
@@ -65,6 +66,18 @@ export default function ClipHome({ progetti }: { progetti: Progetto[] }) {
           {t("Carichi un video lungo, il sistema lo trascrive parola per parola e ti propone i momenti che reggono da soli. Tu approvi, e il montaggio esce già coi sottotitoli al fotogramma giusto.")}
         </p>
       </div>
+
+      {/* Cosa serve per lavorare qui: verificato, non promesso. Le chiavi
+          sono per brand, e una pagina muta su ciò che manca sembra rotta. */}
+      {checklist.length > 0 && (
+        <div className="sb-check">
+          {checklist.map((c) => (
+            <Link key={c.label} href={c.href} className={`sb-chip ${c.ok ? "ok" : "ko"}`} title={c.nota}>
+              {c.ok ? "✓" : "○"} {t(c.label)}
+            </Link>
+          ))}
+        </div>
+      )}
 
       <div className="panel">
         <div className="panel-head">
