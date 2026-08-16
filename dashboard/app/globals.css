@@ -7832,7 +7832,11 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 
 /* griglia progetti */
-.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+/* Colonne più strette da quando la copertina ha la forma vera del progetto:
+   a 210px un 9:16 diventava alto quasi 400px e in pagina ci stava un
+   progetto e mezzo. A ~175px la card è un poster, che è come si guardano
+   le ads. */
+.st-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; }
 .st-card {
   display: flex; flex-direction: column; gap: 4px;
   padding: 13px 15px; border: 1px solid var(--border); border-radius: 14px;
@@ -11174,13 +11178,19 @@ a.clh-av:hover { border-color: var(--accent); }
    Un titolo dice come si chiama, un fotogramma dice cos'è — e con dieci
    progetti aperti è la differenza fra riconoscerli e riaprirli uno per uno.
    Senza frame resta il segno dello stile: mai un'immagine finta al posto
-   di una che non c'è. */
+   di una che non c'è.
+   La forma è quella vera del progetto (--ar, dal suo aspect_ratio): un'ad
+   9:16 si vede verticale. Ritagliata in un rettangolo largo uguale per tutti
+   si perdeva proprio ciò che la rende riconoscibile. */
 .st-card-prev {
-  position: relative; width: 100%; aspect-ratio: 16 / 10; border-radius: 11px;
+  position: relative; width: 100%; aspect-ratio: var(--ar, 9 / 16); border-radius: 11px;
   overflow: hidden; background: var(--bg); border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center; margin-bottom: 2px;
 }
-.st-card-prev img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* contain e non cover: la cornice ha già la forma giusta, quindi un frame che
+   la rispetta riempie tutto; uno che non la rispetta si vede intero invece di
+   essere tagliato in silenzio. */
+.st-card-prev img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .st-card-vuoto { font-size: 26px; opacity: .5; }
 .st-card-prev .st-card-status {
   position: absolute; top: 7px; right: 7px; backdrop-filter: blur(6px);
