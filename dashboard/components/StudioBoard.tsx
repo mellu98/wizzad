@@ -178,6 +178,22 @@ export default function StudioBoard({
     setScene((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   }
 
+  // I tipi di blocco offerti nel selettore: i sette beat standard più quelli
+  // che il progetto usa già (i flow portano etichette loro, tipo «risultato»).
+  const beatOpzioni = [...new Set([
+    "hook", "problema", "agitazione", "dimostrazione", "prova", "offerta", "cta",
+    ...scene.map((x) => (x.beat ?? "").trim().toLowerCase()).filter(Boolean),
+  ])];
+
+  // La durata a click: −/+ un secondo, dentro i limiti veri (2–30s), salvata
+  // subito — il contatore delle parole si riallinea da solo.
+  function cambiaDurata(s: Scena, delta: number) {
+    const v = Math.min(30, Math.max(2, (Number(s.duration_s) || 8) + delta));
+    if (v === s.duration_s) return;
+    patchScena(s.id, { duration_s: v });
+    void salva(s.id, "durata", v);
+  }
+
   // L'export del copione: quello che c'è DAVVERO nelle scene, adesso — il
   // copy accanto alla sua regia — in un .txt da girare al team. La review
   // si fa sul testo che andrà in produzione, non su un riassunto.
@@ -699,14 +715,29 @@ export default function StudioBoard({
             <div key={s.id} className={`sb-scene ${s.status === "error" ? "err" : ""}`}>
               <div className="sb-scene-head">
                 <span className="sb-n">{t("Scena")} {s.idx}</span>
-                {s.beat && <span className="sb-beat">{s.beat}</span>}
+                {/* Il tipo di blocco si CAMBIA, non si subisce: la scena che
+                    era «risultato» può diventare «offerta» senza rifarla. */}
+                <select className="sb-beat sb-beat-sel" value={s.beat ?? ""}
+                  title={t("Che tipo di blocco è questa scena nell'ad: cambialo e la scena resta, cambia solo il ruolo")}
+                  onChange={(e) => {
+                    const v = e.target.value || null;
+                    patchScena(s.id, { beat: v });
+                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, beat: v ?? "" });
+                  }}>
+                  <option value="">— {t("blocco")}</option>
+                  {beatOpzioni.map((b) => <option key={b} value={b}>{b.toUpperCase()}</option>)}
+                </select>
                 <span className="sb-durbox" title={t("Durata della clip in secondi")}>
+                  <button type="button" className="sb-dur-step" aria-label={t("un secondo in meno")}
+                    onClick={() => cambiaDurata(s, -1)}>−</button>
                   <input
                     className="sb-dur" type="number" min={2} max={30} value={s.duration_s}
                     onChange={(e) => patchScena(s.id, { duration_s: Number(e.target.value) })}
                     onBlur={(e) => salva(s.id, "durata", Number(e.target.value))}
                   />
                   <span className="sb-dur-s">s</span>
+                  <button type="button" className="sb-dur-step" aria-label={t("un secondo in più")}
+                    onClick={() => cambiaDurata(s, +1)}>＋</button>
                 </span>
                 <span className={`sb-st sb-st-${s.status}`}>
                   {s.status === "generating" ? t("in generazione…") : s.status === "done" ? t("clip pronta") : s.status === "error" ? t("errore") : t("bozza")}

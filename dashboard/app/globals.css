@@ -10450,3 +10450,20 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
    «aggiungi scena», non un'altra call-to-action. */
 .sb-export { display: flex; align-items: center; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
 .sb-export .tk-muted { font-size: 12px; }
+
+/* Il tipo di blocco come selettore (stessa pelle della pillola beat) e i
+   passi −/+ della durata: si lavora a click, la tastiera resta un'opzione. */
+select.sb-beat-sel {
+  border: 1px solid transparent; background: none; font-family: inherit;
+  font-weight: 700; cursor: pointer; padding: 2px 4px; border-radius: 8px;
+}
+select.sb-beat-sel:hover, select.sb-beat-sel:focus { border-color: var(--border-strong); outline: none; }
+.sb-dur-step {
+  width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--ink-muted); font-size: 13px; line-height: 1;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+}
+.sb-dur-step:hover { border-color: var(--accent); color: var(--ink); }
+/* Coi passi accanto, le freccine native del number input sono rumore. */
+.sb-durbox .sb-dur::-webkit-outer-spin-button, .sb-durbox .sb-dur::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sb-durbox .sb-dur { -moz-appearance: textfield; appearance: textfield; }
