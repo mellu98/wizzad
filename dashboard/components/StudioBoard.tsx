@@ -37,7 +37,7 @@ type Asset = AssetLite & { created_at: string; scene_id: number | null };
 type Voce = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 type Budget = { daily_cap: number; residuo: number; speso: number } | null;
 type Check = { label: string; ok: boolean; href?: string; nota?: string };
-type Avatar = { id: number; name: string; conFoto: boolean };
+type Avatar = { id: number; name: string; conFoto: boolean; foto?: string | null };
 export type SpesaProgetto = {
   immagini: number; clip: number; falliti: number; speso: number; prenotato: number;
   speso_immagini: number; speso_clip: number;
@@ -165,6 +165,9 @@ export default function StudioBoard({
   // I luoghi ricorrenti: il «dove» della scena, come l'avatar è il «chi».
   const [luoghi, setLuoghi] = useState<{ id: number; name: string }[]>([]);
   const [luogoPopup, setLuogoPopup] = useState<number | null>(null);
+  // Il picker visivo del volto: gli avatar si scelgono guardando le facce,
+  // non da un elenco di nomi. Il select resta per chi va di tastiera.
+  const [voltoPicker, setVoltoPicker] = useState<number | null>(null);
   const caricaLuoghi = useCallback(async () => {
     try {
       const r = await fetch("/api/studio/luoghi");
@@ -847,17 +850,28 @@ export default function StudioBoard({
                     Vuoto = l'avatar del progetto, come per la voce. */}
                 <label className="sb-scelta">
                   <span className="sb-scelta-l">{t("Volto")}</span>
-                  <select className="sb-mani" value={s.avatar_id ?? ""} title={t("Chi compare in questa scena (le sue foto entrano nella generazione)")}
-                    onChange={(e) => {
-                      const v = e.target.value ? Number(e.target.value) : null;
-                      patchScena(s.id, { avatar_id: v });
-                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
-                    }}>
-                    <option value="">👤 {t("avatar del progetto")}</option>
-                    {avatars.map((a) => (
-                      <option key={a.id} value={a.id} disabled={!a.conFoto}>{a.name}{a.conFoto ? "" : ` — ${t("senza foto")}`}</option>
-                    ))}
-                  </select>
+                  <span className="sb-volto-riga">
+                    <select className="sb-mani" value={s.avatar_id ?? ""} title={t("Chi compare in questa scena (le sue foto entrano nella generazione)")}
+                      onChange={(e) => {
+                        const v = e.target.value ? Number(e.target.value) : null;
+                        patchScena(s.id, { avatar_id: v });
+                        post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
+                      }}>
+                      <option value="">👤 {t("avatar del progetto")}</option>
+                      {avatars.map((a) => (
+                        <option key={a.id} value={a.id} disabled={!a.conFoto}>{a.name}{a.conFoto ? "" : ` — ${t("senza foto")}`}</option>
+                      ))}
+                    </select>
+                    <button type="button" className="sb-volto-btn"
+                      title={t("Scegli il volto guardando le foto")}
+                      onClick={() => setVoltoPicker(s.id)}>
+                      {(() => {
+                        const av = avatars.find((a) => a.id === (s.avatar_id ?? avatarId));
+                        // eslint-disable-next-line @next/next/no-img-element
+                        return av?.foto ? <img src={av.foto} alt="" loading="lazy" /> : <>👤</>;
+                      })()}
+                    </button>
+                  </span>
                 </label>
                 {/* Il DOVE della scena, come l'avatar è il chi: il ristorante 1
                     resta il ristorante 1. Il 📍 apre il popup per crearli e
@@ -1253,6 +1267,51 @@ export default function StudioBoard({
           onChiudi={() => setPicker(null)}
         />
       )}
+
+      {/* Il picker visivo del volto: le facce, non i nomi. */}
+      {voltoPicker != null && (() => {
+        const s = scene.find((x) => x.id === voltoPicker);
+        if (!s) return null;
+        const scegli = (v: number | null) => {
+          patchScena(s.id, { avatar_id: v });
+          void post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
+          setVoltoPicker(null);
+        };
+        const progAv = avatars.find((a) => a.id === avatarId);
+        return (
+          <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) setVoltoPicker(null); }}>
+            <div className="an-dlg vp-dlg">
+              <div className="an-head">
+                <b>👤 {t("Chi sta in scena")} {s.idx}</b>
+                <span className="tk-muted">{t("il volto lo mettono le sue foto di riferimento")}</span>
+                <button className="an-x" type="button" onClick={() => setVoltoPicker(null)} aria-label={t("Chiudi")}>✕</button>
+              </div>
+              <div className="vp-grid">
+                <button type="button" className={`vp-item ${s.avatar_id == null ? "sel" : ""}`} onClick={() => scegli(null)}>
+                  {progAv?.foto
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={progAv.foto} alt="" loading="lazy" />
+                    : <span className="vp-vuoto">👤</span>}
+                  <b>{t("avatar del progetto")}</b>
+                  <em>{progAv?.name ?? t("nessuno")}</em>
+                </button>
+                {avatars.map((a) => (
+                  <button key={a.id} type="button" disabled={!a.conFoto}
+                    className={`vp-item ${s.avatar_id === a.id ? "sel" : ""}`}
+                    onClick={() => scegli(a.id)}>
+                    {a.foto
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={a.foto} alt="" loading="lazy" />
+                      : <span className="vp-vuoto">👤</span>}
+                    <b>{a.name}</b>
+                    <em>{a.conFoto ? "" : t("senza foto")}</em>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Il popup dei luoghi: creare, provare, scegliere il riferimento, e
           assegnare il luogo alla scena da cui è stato aperto. */}

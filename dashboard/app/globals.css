@@ -7497,9 +7497,11 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   border: 1px solid var(--border-strong); border-radius: 10px;
   background: var(--bg); color: var(--ink); font-size: 12px; line-height: 1.5; font-family: inherit;
 }
-.av-compose-go { display: flex; gap: 7px; align-items: center; }
+/* Con tre controlli (modo, stile, bottone) la riga DEVE andare a capo:
+   senza wrap il bottone sbordava fuori dalla card, sopra la vicina. */
+.av-compose-go { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
 .av-compose-go select {
-  flex: 1; padding: 6px 10px; border-radius: 9px; font-size: 11.5px;
+  flex: 1; min-width: 0; padding: 6px 10px; border-radius: 9px; font-size: 11.5px;
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-secondary);
 }
 .av-compose-go .sb-all { font-size: 11.5px; padding: 6px 12px; white-space: nowrap; }
@@ -10467,3 +10469,34 @@ select.sb-beat-sel:hover, select.sb-beat-sel:focus { border-color: var(--border-
 /* Coi passi accanto, le freccine native del number input sono rumore. */
 .sb-durbox .sb-dur::-webkit-outer-spin-button, .sb-durbox .sb-dur::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .sb-durbox .sb-dur { -moz-appearance: textfield; appearance: textfield; }
+
+/* ── Il picker visivo del volto ──────────────────────────────────────────
+   Le facce, non i nomi: card con la foto di riferimento, quella scelta si
+   marca. Il bottoncino accanto al select mostra il volto attivo. */
+.sb-volto-riga { display: flex; gap: 5px; align-items: center; }
+.sb-volto-riga .sb-mani { flex: 1; min-width: 0; }
+.sb-volto-btn {
+  width: 30px; height: 30px; border-radius: 999px; overflow: hidden; flex: 0 0 auto;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-muted);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  font-size: 14px; padding: 0; line-height: 1;
+}
+.sb-volto-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sb-volto-btn:hover { border-color: var(--accent); }
+.vp-dlg { max-width: 720px; width: min(720px, 94vw); }
+.vp-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px; margin-top: 12px;
+}
+.vp-item {
+  display: flex; flex-direction: column; gap: 4px; padding: 0 0 9px;
+  border: 2px solid var(--border-strong); border-radius: 12px; overflow: hidden;
+  background: var(--surface); cursor: pointer; text-align: center; font-family: inherit;
+}
+.vp-item img, .vp-vuoto { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; }
+.vp-vuoto { display: flex; align-items: center; justify-content: center; font-size: 34px; background: var(--surface-2); }
+.vp-item b { font-size: 12.5px; color: var(--ink); padding: 0 8px; }
+.vp-item em { font-size: 10.5px; color: var(--ink-muted); font-style: normal; padding: 0 8px; min-height: 13px; }
+.vp-item:hover { border-color: var(--accent); }
+.vp-item.sel { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+.vp-item:disabled { opacity: .45; cursor: default; }

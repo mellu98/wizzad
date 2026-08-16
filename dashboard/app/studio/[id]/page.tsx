@@ -179,7 +179,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         stileId={progetto.style}
         checklist={checklist}
         avatars={((avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [])
-          .map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0 }))}
+          .map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0, foto: a.reference_urls?.[0] ?? null }))}
         modelli={modelli}
         imageModelId={progetto.image_model_id}
         videoModelId={progetto.video_model_id}
