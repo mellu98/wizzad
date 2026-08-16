@@ -32,7 +32,7 @@ export default async function StudioPage() {
   lunedi.setHours(0, 0, 0, 0);
   lunedi.setDate(lunedi.getDate() - ((lunedi.getDay() + 6) % 7));
 
-  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, sceneRes, assetRes, settRes] = await Promise.all([
+  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, sceneRes, copRes, assetRes, settRes] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
@@ -44,6 +44,11 @@ export default async function StudioPage() {
     diagnosiStudio(),
     // I passi veri: c'è del copy scritto? un frame? una clip?
     supabase.from("studio_scenes").select("id", { count: "exact", head: true }).eq("brand", BRAND).not("speech", "is", null),
+    // Il primo frame di ogni progetto: la copertina. Un titolo dice come si
+    // chiama un'ad, un fotogramma dice cos'è — e con dieci progetti aperti è
+    // la differenza fra riconoscerli e riaprirli uno per uno.
+    supabase.from("studio_scenes").select("project_id, idx, start_image_url")
+      .eq("brand", BRAND).not("start_image_url", "is", null).order("idx"),
     supabase.from("studio_assets").select("kind").eq("brand", BRAND).eq("source", "generated").limit(500),
     // La settimana vera: le generazioni riuscite, giorno per giorno.
     supabase.from("studio_jobs").select("created_at, status, kind").eq("brand", BRAND).gte("created_at", lunedi.toISOString()),
@@ -65,6 +70,13 @@ export default async function StudioPage() {
     ...cartelle.map((c) => ({ cartella: c as Cartella | null, progetti: progetti.filter((p) => p.folder_id === c.id) })),
     { cartella: null, progetti: progetti.filter((p) => p.folder_id == null) },
   ].filter((g) => g.cartella !== null || g.progetti.length > 0 || cartelle.length === 0);
+  // La copertina di ogni progetto: il frame della sua PRIMA scena. Le righe
+  // arrivano ordinate per idx, quindi la prima che si incontra è quella
+  // giusta — e le successive non la sovrascrivono.
+  const copertine = new Map<number, string>();
+  for (const r of ((copRes.data as { project_id: number; start_image_url: string | null }[]) ?? [])) {
+    if (r.start_image_url && !copertine.has(r.project_id)) copertine.set(r.project_id, r.start_image_url);
+  }
   const avatarRows = (avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [];
   const avatars: Avatar[] = avatarRows.map((a) => ({ id: a.id, name: a.name }));
   const conFoto = avatarRows.filter((a) => (a.reference_urls?.length ?? 0) > 0).length;
@@ -265,13 +277,19 @@ export default async function StudioPage() {
                         return (
                           <div key={p.id} className="st-card-wrap">
                             <Link className="st-card" href={`/studio/${p.id}`}>
-                              <div className="st-card-top">
-                                <span className="st-card-ic">{st.icon}</span>
+                              {/* La copertina: il primo frame dell'ad. Senza,
+                                  resta il segno dello stile — mai un'immagine
+                                  finta al posto di una che non c'è. */}
+                              <div className={`st-card-prev ${copertine.has(p.id) ? "con" : ""}`}>
+                                {copertine.has(p.id)
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  ? <img src={copertine.get(p.id)} alt="" loading="lazy" />
+                                  : <span className="st-card-vuoto">{st.icon}</span>}
                                 <span className={`st-card-status st-${p.status}`}>{p.status}</span>
                               </div>
                               <b>{p.name}</b>
                               <em>{p.angle ?? st.nome}</em>
-                              <span className="st-card-stile">{st.nome}</span>
+                              <span className="st-card-stile">{st.icon} {st.nome}</span>
                             </Link>
                             <StudioProjectDelete id={p.id} nome={p.name} />
                           </div>
