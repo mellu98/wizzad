@@ -101,6 +101,7 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
               <select name="plan" defaultValue={account.plan}>
                 <option value="pro">pro — tutto</option>
                 <option value="ads_ai">ads_ai — solo fabbrica</option>
+                <option value="dev">dev — beta tester</option>
                 <option value="base">base</option>
               </select>
             </label>

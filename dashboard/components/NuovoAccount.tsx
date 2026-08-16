@@ -55,8 +55,9 @@ export default function NuovoAccount() {
     <div className="panel" style={{ marginBottom: 18 }}>
       <div className="panel-head">
         <h3>Nuovo account</h3>
-        <button className="day-link" type="button" onClick={() => setAperto((a) => !a)} style={{ background: "none", border: 0, cursor: "pointer" }}>
-          {aperto ? "chiudi ▴" : "＋ crea un tenant ▾"}
+        <span className="tk-muted">nasce completo: tetto dichiarato, catalogo seminato, titolare dentro</span>
+        <button className="tk-btn adm-nuovo-toggle" type="button" onClick={() => setAperto((a) => !a)}>
+          {aperto ? "chiudi ▴" : "＋ nuovo tenant"}
         </button>
       </div>
 
@@ -77,46 +78,49 @@ export default function NuovoAccount() {
       {errore && <div className="mk-errore">{errore}</div>}
 
       {aperto && (
-        <form onSubmit={crea} className="adm-azioni" style={{ marginTop: 10 }}>
-          <div className="mk-riga-campi">
-            <label><span>Nome</span>
-              <input value={nome} required placeholder="es. ONYX · Anti-russamento"
-                onChange={(e) => { setNome(e.target.value); if (!slugToccato) setSlug(slugDi(e.target.value)); }} /></label>
-            <label><span>Slug (brand)</span>
-              <input value={slug} required pattern="[a-z0-9][a-z0-9_-]{1,23}"
-                title="minuscole, numeri, - e _ (2–24 caratteri)"
-                onChange={(e) => { setSlugToccato(true); setSlug(e.target.value.toLowerCase()); }} /></label>
-            <label><span>Piano</span>
-              <select name="plan" defaultValue="pro">
-                <option value="pro">pro — tutto</option>
-                <option value="ads_ai">ads_ai — solo fabbrica</option>
-                <option value="dev">dev — beta tester</option>
-                <option value="base">base</option>
-              </select></label>
-            <label><span>Canone €/mese</span>
-              <input name="monthly_price" type="number" step="1" min={0} defaultValue={0} /></label>
-            <label><span>Tetto AI €/giorno</span>
-              <input name="tetto" type="number" step="1" min={0} defaultValue={0} /></label>
-            <label><span>Lingua contenuti</span>
-              <select name="lingua" defaultValue="it">
-                {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
-              </select></label>
-            <label><span>Email titolare</span>
-              <input name="email" type="email" placeholder="titolare@brand.it (facoltativa)" /></label>
-          </div>
-          <label className="adm-check">
-            <input type="checkbox" name="accesso" defaultChecked />
-            <span>crea anche l&apos;accesso: identità e password generata, mostrata una volta sola</span>
-          </label>
-          <button className="lp2-cta" disabled={busy || !slug || !nome}>
-            {busy ? "Creo…" : "Crea l'account"}
-          </button>
-          <p className="tk-muted">
-            Nasce completo: tetto AI dichiarato (zero = fermo, ma dichiarato), catalogo modelli
-            seminato, e il titolare può entrare subito. Tutto il resto — limiti, pagamento,
-            altre persone — si gestisce dalla sua scheda.
-          </p>
-        </form>
+        <div className="adm-blocco" style={{ marginTop: 4 }}>
+          <form onSubmit={crea}>
+            <div className="mk-riga-campi">
+              <label style={{ gridColumn: "span 2" }}><span>Nome</span>
+                <input value={nome} required placeholder="es. ONYX · Anti-russamento"
+                  onChange={(e) => { setNome(e.target.value); if (!slugToccato) setSlug(slugDi(e.target.value)); }} /></label>
+              <label><span>Slug (brand)</span>
+                <input value={slug} required pattern="[a-z0-9][a-z0-9_-]{1,23}"
+                  title="minuscole, numeri, - e _ (2–24 caratteri)"
+                  onChange={(e) => { setSlugToccato(true); setSlug(e.target.value.toLowerCase()); }} /></label>
+              <label><span>Piano</span>
+                <select name="plan" defaultValue="pro">
+                  <option value="pro">pro — tutto</option>
+                  <option value="ads_ai">ads_ai — solo fabbrica</option>
+                  <option value="dev">dev — beta tester</option>
+                  <option value="base">base</option>
+                </select></label>
+              <label><span>Canone €/mese</span>
+                <input name="monthly_price" type="number" step="1" min={0} defaultValue={0} /></label>
+              <label><span>Tetto AI €/giorno</span>
+                <input name="tetto" type="number" step="1" min={0} defaultValue={0} /></label>
+              <label><span>Lingua contenuti</span>
+                <select name="lingua" defaultValue="it">
+                  {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
+                </select></label>
+              <label style={{ gridColumn: "span 2" }}><span>Email titolare</span>
+                <input name="email" type="email" placeholder="titolare@brand.it (facoltativa)" /></label>
+            </div>
+            <label className="adm-check">
+              <input type="checkbox" name="accesso" defaultChecked />
+              <span>crea anche l&apos;accesso: identità e password generata, mostrata una volta sola</span>
+            </label>
+            <div className="adm-nuovo-go">
+              <button className="lp2-cta" disabled={busy || !slug || !nome}>
+                {busy ? "Creo…" : "Crea l'account"}
+              </button>
+              <p className="tk-muted">
+                Zero sul tetto = fermo, ma dichiarato. Limiti, pagamento e altre persone
+                si gestiscono poi dalla sua scheda.
+              </p>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );
