@@ -9536,8 +9536,14 @@ a.lp2-tool:hover { border-color: var(--accent); }
   text-transform: uppercase; color: var(--ink-muted); }
 .sb-scena { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
 .sb-scena:first-of-type { border-top: 0; padding-top: 4px; }
-.sb-frame { position: relative; width: 74px; height: 96px; flex-shrink: 0; border-radius: 12px;
-  border: 1px solid var(--border-strong); overflow: hidden; }
+/* I frame finti della landing (.f1/.f2/.f3): SCOPED al loro modificatore.
+   Definiti come .sb-frame nudo, imponevano width/height FISSI anche al
+   frame vero della scena — e un'immagine 9:16 usciva ritagliata invece
+   che intera nel suo box. */
+.sb-frame.f1, .sb-frame.f2, .sb-frame.f3 {
+  position: relative; width: 74px; height: 96px; flex-shrink: 0; border-radius: 12px;
+  border: 1px solid var(--border-strong); overflow: hidden;
+}
 .sb-frame.f1 { background: linear-gradient(150deg, #2a2140, #3d2a55 55%, #1a1626); }
 .sb-frame.f2 { background: linear-gradient(150deg, #142a33, #1f4a52 55%, #10202a); }
 .sb-frame.f3 { background: linear-gradient(150deg, #3a2033, #6d2a4d 55%, #241423); }
