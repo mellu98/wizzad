@@ -25,16 +25,28 @@ type Job = { id: number; kind: string; status: string; error: string | null; cos
 export default async function StudioPage() {
   const t = await tradutt();
   const supabase = getServerSupabase();
-  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag] = await Promise.all([
-    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
-    supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id").eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(48),
-    supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", (await brandAttivo())).order("created_at"),
-    supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", (await brandAttivo())).order("id"),
-    supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(10),
-    supabase.from("mcp_keys").select("id, revoked").eq("brand", (await brandAttivo())),
+  const BRAND = await brandAttivo();
+  // La settimana parte da lunedì: è la settimana di chi lavora, non sette
+  // giorni all'indietro da adesso.
+  const lunedi = new Date();
+  lunedi.setHours(0, 0, 0, 0);
+  lunedi.setDate(lunedi.getDate() - ((lunedi.getDay() + 6) % 7));
+
+  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, sceneRes, assetRes, settRes] = await Promise.all([
+    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
+    supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
+    supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
+    supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
+    supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
+    supabase.from("mcp_keys").select("id, revoked").eq("brand", BRAND),
     statoProvider(),
-    supabase.from("bibbia_sections").select("content").eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle").is("folder_id", null).maybeSingle(),
+    supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").is("folder_id", null).maybeSingle(),
     diagnosiStudio(),
+    // I passi veri: c'è del copy scritto? un frame? una clip?
+    supabase.from("studio_scenes").select("id", { count: "exact", head: true }).eq("brand", BRAND).not("speech", "is", null),
+    supabase.from("studio_assets").select("kind").eq("brand", BRAND).eq("source", "generated").limit(500),
+    // La settimana vera: le generazioni riuscite, giorno per giorno.
+    supabase.from("studio_jobs").select("created_at, status, kind").eq("brand", BRAND).gte("created_at", lunedi.toISOString()),
   ]);
 
   // Gli angoli della Bibbia: si sceglie da lì quando non se ne scrive uno nuovo.
@@ -59,6 +71,40 @@ export default async function StudioPage() {
   const jobs = (jobRes.data as Job[]) ?? [];
   const chiaviAttive = ((keyRes.data as { revoked: boolean }[]) ?? []).filter((k) => !k.revoked).length;
 
+  // ── I passi veri, letti dai fatti ────────────────────────────────────────
+  // Non punti esperienza: la distanza fra dove sei e un'ad montata. Quando
+  // dice «fatto» è successo davvero, perché viene dai dati.
+  const assets = (assetRes.data as { kind: string }[]) ?? [];
+  const conImmagini = assets.filter((a) => a.kind !== "video" && a.kind !== "audio").length;
+  const conClip = assets.filter((a) => a.kind === "video").length;
+  const conCopy = sceneRes.count ?? 0;
+  const passi = [
+    { id: "avatar", label: t("Crea un avatar"), nota: t("Il volto ricorrente: senza foto cambia a ogni clip"), fatto: conFoto > 0, href: "/studio/avatar" },
+    { id: "progetto", label: t("Apri un'ad"), nota: t("Formato, angolo, flow di vendita"), fatto: progetti.length > 0, href: "/studio" },
+    { id: "copy", label: t("Scrivi il copy"), nota: t("Nella Lavagna: da un riferimento, dal tuo testo o da un framework"), fatto: conCopy > 0, href: "/studio/framework" },
+    { id: "frame", label: t("Genera un frame"), nota: t("È lo start della clip: tiene volto e inquadratura"), fatto: conImmagini > 0, href: "/studio" },
+    { id: "clip", label: t("Genera una clip"), nota: t("Dall'immagine al video, con la voce coerente"), fatto: conClip > 0, href: "/studio/libreria" },
+  ];
+  const fatti = passi.filter((p) => p.fatto).length;
+  const mancano = passi.length - fatti;
+
+  const GIORNI = ["D", "L", "M", "M", "G", "V", "S"];
+  const settJobs = (settRes.data as { created_at: string; status: string; kind: string }[]) ?? [];
+  const settimana = Array.from({ length: 7 }, (_, i) => {
+    const g = new Date(lunedi); g.setDate(lunedi.getDate() + i);
+    const dopo = new Date(g); dopo.setDate(g.getDate() + 1);
+    return {
+      iniziale: GIORNI[g.getDay()],
+      n: settJobs.filter((j) => {
+        const q = new Date(j.created_at);
+        return j.status === "done" && q >= g && q < dopo;
+      }).length,
+      oggi: g.toDateString() === new Date().toDateString(),
+    };
+  });
+  const generateSettimana = settimana.reduce((n, g) => n + g.n, 0);
+  const clipSettimana = settJobs.filter((j) => j.status === "done" && j.kind === "video").length;
+
   return (
     <>
       <div className="hm-hero">
@@ -67,6 +113,31 @@ export default async function StudioPage() {
         <p className="hm-sub">
           {t("Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna, si generano i frame e le clip, si fa una voce unica per tutta l'ad e si esce con un progetto di montaggio pronto.")}
         </p>
+      </div>
+
+      {/* ── I tre ingressi ─────────────────────────────────────────────── */}
+      <div className="clh-ingressi" style={{ marginBottom: 14 }}>
+        <StudioNewProject
+          avatars={avatars} angoli={angoliBibbia}
+          cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))}
+          ingresso
+        />
+        <Link className="clh-ing clh-ing-acceso" href="/studio/framework">
+          <span className="clh-ing-ic">◫</span>
+          <span className="clh-ing-t">
+            <b>{t("Parti da un framework")}</b>
+            <em>{t("31 ad che hanno funzionato, scomposte sezione per sezione")}</em>
+          </span>
+          <span className="clh-ing-f">›</span>
+        </Link>
+        <Link className="clh-ing clh-ing-chiaro" href="/studio/libreria">
+          <span className="clh-ing-ic">▤</span>
+          <span className="clh-ing-t">
+            <b>{t("La libreria")}</b>
+            <em>{t("Tutto il materiale generato, attraverso i progetti")}</em>
+          </span>
+          <span className="clh-ing-f">›</span>
+        </Link>
       </div>
 
       {/* Perché non esce niente. Prima si scopriva solo dopo aver pagato
@@ -89,40 +160,72 @@ export default async function StudioPage() {
         </section>
       )}
 
-      <section>
-        <div className="kpis">
-          <Link className="kpi kpi-link" href="/studio/motori"
-            style={{ ["--kpi-accent" as string]: b.daily_cap > 0 ? "var(--series-1)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">{t("Budget AI di oggi")}</span></div>
-            <div className="value">{b.daily_cap > 0 ? eur.format(b.residuo) : t("Fermo")}</div>
-            <div className="detail">
-              {b.daily_cap > 0
-                ? `${t("residuo su")} ${eur.format(b.daily_cap)} · ${t("speso")} ${eur.format(b.speso)}`
-                : t("tetto a zero: nessuna generazione può partire")}
+      {/* ── Dove sei: i passi veri, e la settimana vera ────────────────── */}
+      <div className="clh-stato">
+        <div className="clh-pannello">
+          <div className="clh-p-head">
+            <div>
+              <span className="clh-p-eti">{t("i primi passi")}</span>
+              <b>{mancano === 0 ? t("hai tutto: si produce") : `${mancano} ${mancano === 1 ? t("passo") : t("passi")} ${t("alla prima clip")}`}</b>
             </div>
-          </Link>
-          <Link className="kpi kpi-link" href="/studio/motori"
-            style={{ ["--kpi-accent" as string]: prov.kie ? "var(--series-2)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">{t("Provider")}</span></div>
-            <div className="value">{prov.kie ? t("KIE attivo") : t("Da collegare")}</div>
-            <div className="detail">{prov.higgsfield ? t("Higgsfield collegato") : t("Higgsfield non configurato")}</div>
-          </Link>
-          <Link className="kpi kpi-link" href="/studio/avatar"
-            style={{ ["--kpi-accent" as string]: conFoto > 0 ? "var(--series-4)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">{t("Avatar")}</span></div>
-            <div className="value">{avatars.length}</div>
-            <div className="detail">
-              {conFoto > 0 ? `${conFoto} ${t("con foto di riferimento")}` : t("nessuno con foto: il volto cambierà a ogni clip")}
-            </div>
-          </Link>
-          <Link className="kpi kpi-link" href="/studio/collegamenti"
-            style={{ ["--kpi-accent" as string]: chiaviAttive > 0 ? "var(--series-2)" : "var(--series-3)" }}>
-            <div className="head"><span className="label">{t("Accesso MCP")}</span></div>
-            <div className="value">{chiaviAttive}</div>
-            <div className="detail">{t("chiavi attive per il tuo Claude")}</div>
-          </Link>
+            <span className="clh-p-conta">{fatti}<em> / {passi.length}</em></span>
+          </div>
+          <div className="clh-barra"><span style={{ width: `${(fatti / passi.length) * 100}%` }} /></div>
+          <div className="clh-passi">
+            {passi.map((p) => (
+              <Link key={p.id} className={`clh-passo ${p.fatto ? "fatto" : ""}`} href={p.href}>
+                <span className="clh-passo-v">{p.fatto ? "✓" : "○"}</span>
+                <span className="clh-passo-t"><b>{p.label}</b><em>{p.nota}</em></span>
+              </Link>
+            ))}
+          </div>
         </div>
-      </section>
+
+        <div className="clh-pannello clh-pannello-lat">
+          <div className="clh-p-head">
+            <div>
+              <span className="clh-p-eti">{t("questa settimana")}</span>
+              <b>{generateSettimana} {generateSettimana === 1 ? t("generazione") : t("generazioni")}</b>
+            </div>
+          </div>
+          <div className="clh-sett">
+            {settimana.map((g, i) => (
+              <span key={i} className={`clh-g ${g.n > 0 ? "pieno" : ""} ${g.oggi ? "oggi" : ""}`}>
+                <b>{g.n > 0 ? g.n : ""}</b>
+                <em>{g.iniziale}</em>
+              </span>
+            ))}
+          </div>
+          <div className="clh-nota-lat">
+            <b>{clipSettimana} {clipSettimana === 1 ? t("clip") : t("clip")} · {eur.format(b.speso)} {t("oggi")}</b>
+            <p>
+              {b.daily_cap > 0
+                ? `${t("Restano")} ${eur.format(b.residuo)} ${t("sul tetto di")} ${eur.format(b.daily_cap)}.`
+                : t("Tetto a zero: nessuna generazione può partire finché non lo alzi.")}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Lo stato degli strumenti: si guarda, non si legge ──────────── */}
+      <div className="st-stato">
+        <Link className={`st-stato-c ${b.daily_cap > 0 ? "" : "ko"}`} href="/studio/motori">
+          <b>{b.daily_cap > 0 ? eur.format(b.residuo) : t("Fermo")}</b>
+          <em>{t("Budget di oggi")}</em>
+        </Link>
+        <Link className={`st-stato-c ${prov.kie ? "" : "ko"}`} href="/studio/motori">
+          <b>{prov.kie ? t("KIE attivo") : t("Da collegare")}</b>
+          <em>{prov.higgsfield ? t("Higgsfield collegato") : t("Motori")}</em>
+        </Link>
+        <Link className={`st-stato-c ${conFoto > 0 ? "" : "ko"}`} href="/studio/avatar">
+          <b>{avatars.length} {t("avatar")}</b>
+          <em>{conFoto > 0 ? `${conFoto} ${t("con foto")}` : t("nessuno con foto")}</em>
+        </Link>
+        <Link className={`st-stato-c ${chiaviAttive > 0 ? "" : "ko"}`} href="/studio/collegamenti">
+          <b>{chiaviAttive} {t("chiavi MCP")}</b>
+          <em>{t("per il tuo Claude")}</em>
+        </Link>
+      </div>
 
       <section style={{ marginTop: 18 }}>
         <div className="panel">
@@ -182,6 +285,51 @@ export default async function StudioPage() {
           )}
         </div>
       </section>
+
+      {/* ── Le due strade grandi, e le tre stanze ──────────────────────── */}
+      <div className="clh-due" style={{ marginTop: 18 }}>
+        <Link className="clh-grande" href="/studio/framework">
+          <div className="clh-fig clh-fig-fw">
+            <span className="clh-fw-col"><i /><i /><i /><i /></span>
+            <span className="clh-frecce">→</span>
+            <span className="clh-quadro"><i className="clh-q-tit" /><i className="clh-q-sub" /></span>
+          </div>
+          <div className="clh-grande-t">
+            <b>{t("Framework di vendita")}</b>
+            <p>{t("31 ad che hanno funzionato, scomposte in sezioni: ogni posizione dice cosa deve ottenere, non «scrivi la scena 4»")}</p>
+          </div>
+          <span className="clh-prova">{t("Sfogliali")} ›</span>
+        </Link>
+
+        <Link className="clh-grande" href="/studio/statiche">
+          <div className="clh-fig clh-fig-st">
+            <span className="clh-st-g"><i /><i /><i /><i /><i /><i /></span>
+          </div>
+          <div className="clh-grande-t">
+            <b>{t("Statiche in blocco")}</b>
+            <p>{t("Riferimenti × lingue × varianti: la struttura si legge una volta, il copy si riscrive per ogni lingua")}</p>
+          </div>
+          <span className="clh-prova">{t("Provale")} ›</span>
+        </Link>
+      </div>
+
+      <div className="clh-tre" style={{ marginTop: 12 }}>
+        <Link className="clh-media" href="/studio/avatar">
+          <div className="clh-fig-m clh-m-av"><i /><i /><i /></div>
+          <b>{t("Avatar")}</b>
+          <p>{avatars.length} {t("personaggi")} · {conFoto} {t("con foto di riferimento")}</p>
+        </Link>
+        <Link className="clh-media" href="/studio/motori">
+          <div className="clh-fig-m clh-m-mot"><i /><i /></div>
+          <b>{t("Motori e budget")}</b>
+          <p>{t("Quale modello genera cosa, e il tetto di spesa giornaliero")}</p>
+        </Link>
+        <Link className="clh-media" href="/studio/collegamenti">
+          <div className="clh-fig-m clh-m-mcp"><i /><i /><i /></div>
+          <b>{t("Claude via MCP")}</b>
+          <p>{t("Il tuo Claude comanda lo Studio: il ragionamento lo paga il tuo abbonamento")}</p>
+        </Link>
+      </div>
 
       <section style={{ marginTop: 18, marginBottom: 24 }}>
         <div className="panel">

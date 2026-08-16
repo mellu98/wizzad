@@ -10983,3 +10983,47 @@ select.sb-beat-sel:hover, select.sb-beat-sel:focus { border-color: var(--border-
 .clh-m-track i { width: 14px; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--series-2) 60%, transparent); height: 22px; display: block; }
 .clh-m-track i:nth-child(2) { height: 34px; }
 .clh-m-track i:nth-child(3) { height: 46px; background: color-mix(in srgb, var(--good) 65%, transparent); }
+
+/* ══ STUDIO · la home, stessa forma del Clipping ════════════════════════ */
+
+/* La riga di stato: quattro numeri che si guardano, non si leggono. Erano
+   quattro KPI grandi come una dashboard finanziaria — ma qui non sono la
+   notizia, sono il presupposto: se qualcosa è rosso lo vedi, altrimenti
+   scorri ai progetti, che è la ragione per cui sei entrato. */
+.st-stato { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 12px; }
+.st-stato-c {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
+  border: 1px solid var(--border-strong); border-radius: 13px;
+  background: var(--surface); text-decoration: none;
+}
+.st-stato-c:hover { border-color: var(--accent); }
+.st-stato-c b { font-size: 15px; color: var(--ink); }
+.st-stato-c em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+.st-stato-c.ko { border-color: color-mix(in srgb, var(--series-3) 55%, transparent); }
+.st-stato-c.ko b { color: var(--series-3); }
+
+/* Le illustrazioni delle card dello Studio */
+.clh-fw-col { display: grid; gap: 5px; }
+.clh-fw-col i {
+  width: 74px; height: 11px; border-radius: 3px; display: block;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+}
+.clh-fw-col i:nth-child(1) { background: color-mix(in srgb, var(--accent) 45%, var(--surface-2)); }
+.clh-fw-col i:nth-child(3) { background: color-mix(in srgb, var(--good) 35%, var(--surface-2)); }
+.clh-st-g { display: grid; grid-template-columns: repeat(3, 40px); gap: 7px; }
+.clh-st-g i {
+  height: 52px; border-radius: 6px; display: block;
+  background: linear-gradient(160deg, #221c33, #14121c); border: 1px solid var(--border-strong);
+  position: relative;
+}
+.clh-st-g i:nth-child(2) { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 40%, #221c33), #14121c); }
+.clh-st-g i:nth-child(5) { background: linear-gradient(160deg, color-mix(in srgb, var(--good) 30%, #221c33), #14121c); }
+.clh-m-av i {
+  width: 26px; height: 34px; border-radius: 999px 999px 8px 8px; display: block;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+}
+.clh-m-av i:nth-child(2) { background: color-mix(in srgb, var(--accent) 35%, var(--surface-2)); }
+.clh-m-mot i { width: 34px; height: 34px; border-radius: 9px; display: block; background: var(--surface-2); border: 1px solid var(--border-strong); }
+.clh-m-mot i:nth-child(2) { background: color-mix(in srgb, var(--good) 30%, var(--surface-2)); }
+.clh-m-mcp i { width: 12px; height: 12px; border-radius: 999px; display: block; background: color-mix(in srgb, var(--accent) 60%, transparent); }
+.clh-m-mcp i:nth-child(2) { width: 30px; height: 3px; border-radius: 2px; background: var(--border-strong); }

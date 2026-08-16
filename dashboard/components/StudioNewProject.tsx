@@ -9,11 +9,13 @@ import { FLOWS, durataFlow } from "@/lib/studio/flows";
 // Nuova ad in due passi: PRIMA scegli il formato (i nove che funzionano nel
 // feed, dal catalogo di esempi reali), POI nome/angolo/avatar. Il preset entra
 // in ogni generazione del progetto: è quello che tiene le scene coerenti.
-export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }: {
+export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false }: {
   avatars: { id: number; name: string }[];
   /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
   angoli?: string[];
   cartelle?: { id: number; name: string }[];
+  /** true per la card d'ingresso della home: stesso dialog, altro vestito */
+  ingresso?: boolean;
 }) {
   const router = useRouter();
   const t = useT();
@@ -79,7 +81,18 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [] }
   // un angolo di testata.
   return (
     <>
-      <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ {t("Nuova ad")}</button>
+      {ingresso ? (
+        <button className="clh-ing clh-ing-scuro" onClick={() => setAperto(true)} type="button">
+          <span className="clh-ing-ic">✦</span>
+          <span className="clh-ing-t">
+            <b>{t("Nuova ad")}</b>
+            <em>{t("Formato, angolo, avatar: parte già coi suoi beat")}</em>
+          </span>
+          <span className="clh-ing-f">›</span>
+        </button>
+      ) : (
+        <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ {t("Nuova ad")}</button>
+      )}
       {aperto && (
         <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) setAperto(false); }}>
           <div className="snp-dlg">
