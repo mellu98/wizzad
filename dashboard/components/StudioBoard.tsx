@@ -323,8 +323,8 @@ export default function StudioBoard({
     setBusy((b) => ({ ...b, [`regia-${id}`]: true }));
     try {
       const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", scena_id: id, forza: true });
-      const a = (j.assetto ?? {}) as { volti?: number; luoghi?: number; emozioni?: number; durate?: number };
-      const extra = [a.volti ? t("volto") : null, a.luoghi ? t("luogo") : null, a.emozioni ? t("emozione") : null, a.durate ? t("secondi") : null].filter(Boolean).join(", ");
+      const a = (j.assetto ?? {}) as { volti?: number; luoghi?: number; emozioni?: number; durate?: number; blocchi?: number };
+      const extra = [a.blocchi ? t("blocco") : null, a.volti ? t("volto") : null, a.luoghi ? t("luogo") : null, a.emozioni ? t("emozione") : null, a.durate ? t("secondi") : null].filter(Boolean).join(", ");
       setMsg(j.ok ? `${t("Regia riscritta sul copy attuale.")}${extra ? ` ${t("Sistemati anche:")} ${extra}.` : ""}` : `${t("Regia non riscritta:")} ${j.error}`);
       if (j.ok) { setSpeechToccato((c) => ({ ...c, [id]: false })); router.refresh(); }
     } finally { setBusy((b) => ({ ...b, [`regia-${id}`]: false })); }
@@ -351,7 +351,7 @@ export default function StudioBoard({
     setBusy((b) => ({ ...b, regieTutte: true }));
     try {
       let fatte = 0;
-      const assetto = { volti: 0, luoghi: 0, emozioni: 0, durate: 0 };
+      const assetto = { volti: 0, luoghi: 0, emozioni: 0, durate: 0, blocchi: 0 };
       let errore: string | null = null;
       for (const s of daFare) {
         setMsg(`${t("Regia")} ${fatte + 1}/${daFare.length} — ${t("Scena")} ${s.idx}…`);
@@ -361,8 +361,10 @@ export default function StudioBoard({
         const a = (j.assetto ?? {}) as Partial<typeof assetto>;
         assetto.volti += a.volti ?? 0; assetto.luoghi += a.luoghi ?? 0;
         assetto.emozioni += a.emozioni ?? 0; assetto.durate += a.durate ?? 0;
+        assetto.blocchi += a.blocchi ?? 0;
       }
       const sistemate = [
+        assetto.blocchi ? `${assetto.blocchi} ${t("blocchi")}` : null,
         assetto.volti ? `${assetto.volti} ${t("volti")}` : null,
         assetto.luoghi ? `${assetto.luoghi} ${t("luoghi")}` : null,
         assetto.emozioni ? `${assetto.emozioni} ${t("emozioni")}` : null,

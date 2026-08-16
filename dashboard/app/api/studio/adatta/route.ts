@@ -101,9 +101,9 @@ export async function POST(req: Request) {
   if (body.azione === "regie") {
     const stileR = stileById(prog.style);
     const scRes = await supabase.from("studio_scenes")
-      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood")
+      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood, beat")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
-    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null }[]) ?? [];
+    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null; beat: string | null }[]) ?? [];
     const conCopy = tutte.filter((s) => (s.speech ?? "").trim());
     // Tre modi: default = solo le scene senza regia; forza = riscrive anche
     // quelle che ce l'hanno (il copy è cambiato); scena_id = una sola.
@@ -139,6 +139,7 @@ export async function POST(req: Request) {
                 ...(avatars.length ? { personaggio: { type: "string", enum: avatars.map((a) => a.name), description: "Chi compare in scena, SOLO se il copy lo dice o lo implica chiaramente. Ometti se non c'è nessuno o è ambiguo." } } : {}),
                 ...(luoghi.length ? { luogo: { type: "string", enum: luoghi.map((l) => l.name), description: "Il luogo ricorrente dove la scena si svolge, SOLO se il copy lo dice o lo implica. Ometti se non è uno dei luoghi." } } : {}),
                 emozione: { type: "string", enum: EMOZIONI.map((e) => e.id), description: "Lo stato d'animo dominante della scena, se evidente dal copy. Ometti se neutro." },
+                beat: { type: "string", enum: ["hook", "problema", "agitazione", "dimostrazione", "prova", "offerta", "cta"], description: "Il ruolo di questa scena nella vendita, dedotto dal copy." },
                 split: SPLIT_SCHEMA,
               },
               required: ["idx", "regia"],
@@ -186,7 +187,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
     const bloccoR = (jsonR.content ?? []).find((b) => b.type === "tool_use" && b.name === "regie");
-    const regie = ((bloccoR?.input?.regie ?? []) as { idx?: number; regia?: string; personaggio?: string; luogo?: string; emozione?: string; split?: SplitOut }[])
+    const regie = ((bloccoR?.input?.regie ?? []) as { idx?: number; regia?: string; personaggio?: string; luogo?: string; emozione?: string; beat?: string; split?: SplitOut }[])
       .filter((r) => typeof r.idx === "number" && (r.regia ?? "").trim());
 
     // L'assetto si SISTEMA, non si prepotenzia: volto, luogo ed emozione
@@ -194,7 +195,7 @@ export async function POST(req: Request) {
     // si sovrascrive. I secondi invece si correggono quando il copy non ci
     // sta (il caso dell'avviso rosso): la durata giusta è deterministica,
     // dalla tabella parole→secondi, non un'opinione del modello.
-    let scritte = 0; let splitAuto = 0; let volti = 0; let luoghiSet = 0; let emozioni = 0; let durate = 0;
+    let scritte = 0; let splitAuto = 0; let volti = 0; let luoghiSet = 0; let emozioni = 0; let durate = 0; let blocchi = 0;
     for (const r of regie) {
       const scena = daFare.find((s) => s.idx === r.idx);
       if (!scena) continue;
@@ -220,6 +221,11 @@ export async function POST(req: Request) {
       if (!scena.mood && r.emozione && EMOZIONI.some((e) => e.id === r.emozione)) {
         patch.mood = r.emozione; emozioni += 1;
       }
+      // Il tipo di blocco: la scena senza etichetta prende il suo ruolo
+      // nella vendita, dedotto dal copy. Un'etichetta gia' scelta resta.
+      if (!(scena.beat ?? "").trim() && (r.beat ?? "").trim()) {
+        patch.beat = String(r.beat).trim().toLowerCase(); blocchi += 1;
+      }
       const speechS = (scena.speech ?? "").trim();
       if (speechS && verificaSpeech(speechS, scena.duration_s || 8, LING).stato === "lungo") {
         patch.duration_s = Math.min(15, Math.max(2, durataPerSpeech(speechS, LING)));
@@ -233,7 +239,7 @@ export async function POST(req: Request) {
     await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-regie", model, tokens: tokensR });
     return NextResponse.json({
       ok: true, n: scritte, split: splitAuto, tokens: tokensR,
-      assetto: { volti, luoghi: luoghiSet, emozioni, durate },
+      assetto: { volti, luoghi: luoghiSet, emozioni, durate, blocchi },
     });
   }
 
