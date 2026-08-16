@@ -12,7 +12,10 @@ import { useT } from "@/components/LinguaProvider";
 
 const VOCI = [
   { label: "Le tue clip", href: "/clipping", esatta: true },
+  { label: "Sorgenti", href: "/clipping/sorgenti" },
+  { label: "Libreria", href: "/clipping/libreria" },
   { label: "Account seguiti", href: "/clipping/account" },
+  { label: "Strumenti", href: "/clipping/strumenti" },
 ];
 
 export default function ClipNav() {
@@ -20,7 +23,9 @@ export default function ClipNav() {
   const t = useT();
   const attiva = (href: string, esatta?: boolean) =>
     esatta ? pathname === href : pathname === href || pathname.startsWith(href + "/");
-  const dentroProgetto = /^\/clipping\/\d+/.test(pathname);
+  // Dentro una sorgente o dentro l'editor si è un livello più in giù:
+  // accendere una voce racconterebbe il falso.
+  const dentroProgetto = /^\/clipping\/(\d+|clip\/)/.test(pathname);
 
   return (
     <header className="sn">

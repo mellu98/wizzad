@@ -8,18 +8,25 @@ export const metadata = { title: "Clipping — Jarvis" };
 
 export default async function ClippingPage() {
   const supabase = getServerSupabase();
-  const [progetti, eleven, claude] = await Promise.all([
-    supabase.from("clip_projects")
-      .select("id, name, source_kind, durata_s, status, created_at")
-      .eq("brand", (await brandAttivo()))
-      .order("id", { ascending: false }).limit(60),
+  const BRAND = await brandAttivo();
+  const [prRes, moRes, eleven, claude] = await Promise.all([
+    supabase.from("clip_projects").select("id, name, durata_s, status")
+      .eq("brand", BRAND).order("id", { ascending: false }).limit(30),
+    supabase.from("clip_moments").select("project_id, stato").eq("brand", BRAND),
     resolveCreds("elevenlabs"),
     resolveCreds("claude"),
   ]);
 
-  // Cosa serve DAVVERO per lavorare qui, verificato sui fatti del brand
-  // attivo: le credenziali sono per tenant, e una pagina che non dice cosa
-  // manca lascia credere che sia rotta.
+  // Quante clip ha ogni sorgente e quante ne hai approvate: è il dato che
+  // dice cosa è finito e cosa no, e non merita una view — si conta qui.
+  const momenti = (moRes.data ?? []) as { project_id: number; stato: string }[];
+  const progetti = ((prRes.data ?? []) as { id: number; name: string; durata_s: number | null; status: string }[])
+    .map((p) => ({
+      ...p,
+      clip: momenti.filter((m) => m.project_id === p.id).length,
+      approvate: momenti.filter((m) => m.project_id === p.id && m.stato === "approvato").length,
+    }));
+
   const checklist = [
     {
       label: "ElevenLabs collegato",
@@ -39,5 +46,5 @@ export default async function ClippingPage() {
     },
   ];
 
-  return <ClipHome progetti={(progetti.data ?? []) as never[]} checklist={checklist} />;
+  return <ClipHome progetti={progetti} checklist={checklist} clipTotali={momenti.length} />;
 }
