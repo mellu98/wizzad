@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo, brandConsentiti, BRAND_COOKIE, BRAND_DEFAULT } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
-import { moduliDiPiano } from "@/lib/moduli";
+import { moduliEffettivi } from "@/lib/moduli";
 import { COOKIE_SESSIONE, firma, segretoSessione } from "@/lib/sessione";
 import { registra, ipDi } from "@/lib/audit";
 
@@ -60,7 +60,7 @@ export async function POST(req: Request) {
   }
 
   const supabase = getServerSupabase();
-  const { data } = await supabase.from("accounts").select("brand, name, plan").eq("brand", brand).eq("status", "active").maybeSingle();
+  const { data } = await supabase.from("accounts").select("brand, name, plan, moduli").eq("brand", brand).eq("status", "active").maybeSingle();
   const acc = data as Account | null;
   if (!acc) return NextResponse.json({ ok: false, error: "Account inesistente o non attivo" }, { status: 404 });
 
@@ -75,7 +75,13 @@ export async function POST(req: Request) {
   if (io) {
     const { data: bp } = await supabase.from("billing_plans")
       .select("moduli").eq("slug", String(acc.plan)).maybeSingle();
-    const moduli = [...moduliDiPiano(String(acc.plan), (bp as { moduli: string[] } | null)?.moduli)];
+    // Lo sblocco per account vince sul piano anche qui: entrando in un brand
+    // si prendono i SUOI confini, non quelli del suo listino.
+    const moduli = [...moduliEffettivi(
+      String(acc.plan),
+      (bp as { moduli: string[] } | null)?.moduli,
+      (acc as unknown as { moduli?: string[] }).moduli,
+    )];
     const biglietto = await firma({ ...io, brand, moduli }, segretoSessione());
     res.cookies.set(COOKIE_SESSIONE, biglietto, {
       path: "/", httpOnly: true, sameSite: "lax",

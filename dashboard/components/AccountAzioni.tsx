@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
 
 type Account = {
   brand: string; name: string; plan: string; status: string;
-  monthly_price: number | null; note: string | null; sospeso_motivo: string | null;
+  monthly_price: number | null; note: string | null; sospeso_motivo: string | null; moduli?: string[] | null;
   prova_fino_al: string | null; attivato_il: string | null;
   max_brand: number; max_utenti: number; tetto_ai: number | null;
   fatturazione_email: string | null; piva: string | null;
@@ -21,7 +21,21 @@ type Account = {
 };
 type Membro = { id: number; email: string; role: string };
 
-export default function AccountAzioni({ account, membri }: { account: Account; membri: Membro[] }) {
+// I rami dell'app, con cosa contengono: le caselle vanno capite senza
+// andare a leggere il codice.
+const RAMI: { id: string; nome: string; ic: string; cosa: string }[] = [
+  { id: "numeri", nome: "Numeri", ic: "▤", cosa: "P&L, ordini, COD, Track'em e le soglie CPA" },
+  { id: "studio", nome: "Studio", ic: "▶", cosa: "la fabbrica creativa: ads, avatar, statiche, Bibbia" },
+  { id: "clipping", nome: "Clipping", ic: "✂", cosa: "da video lungo a verticali, e gli account seguiti" },
+  { id: "hermes", nome: "Hermes", ic: "✧", cosa: "orchestratore, agenti, task e approvazioni" },
+  { id: "commerce", nome: "Commerce", ic: "⇄", cosa: "i connettori Shopify, Meta e WiDrop" },
+];
+
+export default function AccountAzioni({ account, membri, moduliPiano }: {
+  account: Account; membri: Membro[];
+  /** cosa comprende il PIANO: serve a mostrare da cosa ci si sta scostando */
+  moduliPiano: string[];
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -49,6 +63,15 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
 
   const campi = (f: HTMLFormElement) => Object.fromEntries(new FormData(f).entries()) as Record<string, string>;
   const sospeso = account.status !== "active";
+
+  // I rami: se l'account ha un elenco suo quello comanda, altrimenti sono
+  // quelli del piano. Lo stato parte da ciò che è VERO adesso.
+  const suoi = (account.moduli ?? []).filter(Boolean);
+  const [rami, setRami] = useState<string[]>(suoi.length ? suoi : moduliPiano);
+  const override = suoi.length > 0;
+  const cambiati = JSON.stringify([...rami].sort()) !== JSON.stringify([...(override ? suoi : moduliPiano)].sort());
+  const toccaRamo = (id: string) =>
+    setRami((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
 
   return (
     <div className="adm-azioni">
@@ -86,6 +109,55 @@ export default function AccountAzioni({ account, membri }: { account: Account; m
             </p>
           </form>
         )}
+      </div>
+
+      {/* ── I rami dell'app, per QUESTO account ──
+          Il piano dice cosa comprende il listino; qui si decide cosa può
+          fare questo cliente. È la leva per far provare un ramo nuovo a uno
+          solo, senza toccare il piano di tutti. */}
+      <div className="adm-blocco">
+        <div className="adm-blocco-h">
+          <b>Rami sbloccati</b>
+          <span className={override ? "adm-pill" : "tk-muted"}>
+            {override ? "su misura per questo account" : `segue il piano ${account.plan}`}
+          </span>
+        </div>
+        <div className="adm-rami">
+          {RAMI.map((r) => {
+            const acceso = rami.includes(r.id);
+            const nelPiano = moduliPiano.includes(r.id);
+            return (
+              <label key={r.id} className={`adm-ramo ${acceso ? "on" : ""}`} title={r.cosa}>
+                <input type="checkbox" checked={acceso} onChange={() => toccaRamo(r.id)} />
+                <span className="adm-ramo-t">
+                  <b>{r.ic} {r.nome}</b>
+                  <em>{r.cosa}</em>
+                </span>
+                {acceso !== nelPiano && (
+                  <span className="adm-pill">{acceso ? "in più" : "tolto"}</span>
+                )}
+              </label>
+            );
+          })}
+        </div>
+        <div className="adm-rami-go">
+          <button className="lp2-cta" disabled={busy === "rami" || !cambiati}
+            onClick={() => invia({ azione: "moduli", moduli: rami }, "rami", "Rami aggiornati")}>
+            {busy === "rami" ? "Salvo…" : "Salva i rami"}
+          </button>
+          {override && (
+            <button className="tk-btn" type="button" disabled={busy === "rami"}
+              onClick={() => { setRami(moduliPiano); void invia({ azione: "moduli", moduli: [] }, "rami", "Torna a seguire il piano"); }}>
+              ↩ Torna al piano
+            </button>
+          )}
+        </div>
+        <p className="tk-muted">
+          Un elenco su misura <b>sostituisce</b> quello del piano: serve sia a far provare un ramo
+          in anteprima a un cliente solo, sia a chiuderne uno senza cambiargli il listino. I moduli
+          viaggiano firmati nella sessione, quindi la modifica vale <b>dal prossimo accesso</b> del
+          cliente o dal suo prossimo cambio brand.
+        </p>
       </div>
 
       {/* ── Piano e limiti ── */}

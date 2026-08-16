@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { soloSuperadmin } from "@/lib/auth";
 import { registra, ipDi, type Azione } from "@/lib/audit";
+import { TUTTI_I_MODULI } from "@/lib/moduli";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +143,29 @@ export async function POST(req: Request) {
         ok: true, verified: !!riletto, brand: slug,
         email: emailOwner || undefined, password,
         nota: note.length ? note.join(" · ") : undefined,
+      });
+    }
+
+    // ── I rami sbloccati per questo account ────────────────────────────
+    // Il piano dice cosa comprende il listino; questo dice cosa può fare
+    // QUESTO cliente. Elenco vuoto = torna a seguire il piano, e il default
+    // è quello: un override esiste solo se qualcuno l'ha voluto.
+    if (azione === "moduli") {
+      const chiesti = Array.isArray(body.moduli) ? (body.moduli as unknown[]).map(String) : [];
+      const validi = chiesti.filter((m) => (TUTTI_I_MODULI as readonly string[]).includes(m));
+      if (chiesti.length !== validi.length) {
+        return NextResponse.json({ ok: false, error: "modulo sconosciuto nell'elenco" }, { status: 400 });
+      }
+      const { error } = await supabase.from("accounts")
+        .update({ moduli: validi, updated_at: new Date().toISOString() }).eq("brand", brand);
+      if (error) throw error;
+      const { data: riletto } = await supabase.from("accounts").select("moduli").eq("brand", brand).maybeSingle();
+      await traccia("account_modificato", brand, { moduli: validi });
+      return NextResponse.json({
+        ok: true, verified: !!riletto, moduli: (riletto as { moduli: string[] } | null)?.moduli ?? [],
+        nota: validi.length
+          ? "Vale dal prossimo accesso del cliente (o dal suo prossimo cambio brand): i moduli viaggiano firmati nella sessione."
+          : "Torna a seguire il piano, dal prossimo accesso del cliente.",
       });
     }
 

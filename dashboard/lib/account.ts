@@ -2,7 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { canone, prezzoDelPeriodo } from "@/lib/ruota";
 import { statoAbbonamento, fineDelPeriodo, type Quadro } from "@/lib/abbonamento";
-import { moduliDiPiano, TUTTI_I_MODULI } from "@/lib/moduli";
+import { moduliEffettivi, TUTTI_I_MODULI } from "@/lib/moduli";
 
 // L'account visto da chi lo possiede, non dal superadmin.
 //
@@ -131,7 +131,7 @@ export async function leggiConto(brand: string): Promise<Conto> {
       disdettaIl: (a.disdetta_il as string) ?? null,
       valuta: String(a.valuta ?? "EUR"),
       tipoAttivita: (a.tipo_attivita as string) ?? null,
-      moduli: [...moduliDiPiano(String(a.plan), (piano as unknown as { moduli?: string[] } | null)?.moduli)],
+      moduli: [...moduliEffettivi(String(a.plan), (piano as unknown as { moduli?: string[] } | null)?.moduli, (a.moduli as string[] | null) ?? null)],
       tasso: await (async () => {
         const v = String(a.valuta ?? "EUR");
         if (v === "EUR") return 1;

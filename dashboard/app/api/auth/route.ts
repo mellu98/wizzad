@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { COOKIE_SESSIONE, DURATA_GIORNI, firma, segretoSessione } from "@/lib/sessione";
-import { moduliDiPiano } from "@/lib/moduli";
+import { moduliEffettivi } from "@/lib/moduli";
 import { utenteCorrente } from "@/lib/auth";
 import { registra, ipDi } from "@/lib/audit";
 
@@ -107,9 +107,18 @@ export async function POST(req: Request) {
   // quello che il middleware controllera' a ogni richiesta, senza database.
   const moduli = await (async () => {
     const piano = account?.plan ?? "pro";
-    const { data: bp } = await supabase.from("billing_plans")
-      .select("moduli").eq("slug", piano).maybeSingle();
-    return [...moduliDiPiano(piano, (bp as { moduli: string[] } | null)?.moduli)];
+    const [bp, acc] = await Promise.all([
+      supabase.from("billing_plans").select("moduli").eq("slug", piano).maybeSingle(),
+      // Lo sblocco per singolo account, deciso dal superadmin: vince sul piano.
+      account?.brand
+        ? supabase.from("accounts").select("moduli").eq("brand", account.brand).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+    return [...moduliEffettivi(
+      piano,
+      (bp.data as { moduli: string[] } | null)?.moduli,
+      (acc.data as { moduli: string[] } | null)?.moduli,
+    )];
   })();
 
   const exp = Math.floor(Date.now() / 1000) + DURATA_GIORNI * 86400;

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
 import AccountAzioni from "@/components/AccountAzioni";
 import { leggiAccount, NOME_AZIONE, NOME_PROBLEMA } from "@/lib/superadmin";
+import { getServerSupabase } from "@/lib/supabase";
+import { moduliDiPiano } from "@/lib/moduli";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +26,22 @@ const quando = (v: string | null) =>
 export default async function AccountPage({ params }: { params: Promise<{ brand: string }> }) {
   const { brand } = await params;
   const { account, membri, registro, problemi, spesa, attivita, errore } = await leggiAccount(brand);
+
+  // I rami: quelli su misura di questo account e quelli del suo piano. La
+  // view della plancia non li porta — sono una leva di configurazione, non
+  // una metrica, e si leggono dalla tabella.
+  const supabase = getServerSupabase();
+  const [accRes, pianoRes] = await Promise.all([
+    supabase.from("accounts").select("moduli").eq("brand", brand).maybeSingle(),
+    account?.plan
+      ? supabase.from("billing_plans").select("moduli").eq("slug", account.plan).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const moduliAccount = ((accRes.data as { moduli: string[] } | null)?.moduli ?? []) as string[];
+  const moduliPiano = [...moduliDiPiano(
+    String(account?.plan ?? "pro"),
+    (pianoRes.data as { moduli: string[] } | null)?.moduli,
+  )];
 
   if (errore) {
     return (
@@ -175,9 +193,10 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
                 fatturazione_email: account.fatturazione_email, piva: account.piva,
                 pagamento_metodo: account.pagamento_metodo, pagamento_rif: account.pagamento_rif,
                 pagamento_stato: account.pagamento_stato, ultimo_pagamento: account.ultimo_pagamento,
-                rinnovo_il: account.rinnovo_il,
+                rinnovo_il: account.rinnovo_il, moduli: moduliAccount,
               }}
               membri={membri.map((m) => ({ id: m.id, email: m.email, role: m.role }))}
+              moduliPiano={moduliPiano}
             />
           </div>
         </div>

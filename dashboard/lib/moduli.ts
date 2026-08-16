@@ -51,6 +51,26 @@ export function moduloDiRotta(pathname: string): Modulo | null {
 }
 
 /**
+ * I moduli VERI di un account: il piano, salvo quando il superadmin ha
+ * deciso diversamente per quel cliente.
+ *
+ * `accounts.moduli` non è un elenco di aggiunte: quando è pieno è la verità
+ * completa per quell'account. Additivo sembrava più gentile e invece toglie
+ * una leva — con l'aggiunta non si può CHIUDERE un ramo a un cliente senza
+ * cambiargli il piano, e «tutto sotto controllo» vuol dire poter fare
+ * entrambe le cose. Vuoto significa «segui il piano», ed è il default.
+ */
+export function moduliEffettivi(
+  slug: string,
+  daCatalogo?: string[] | null,
+  perAccount?: string[] | null,
+): Set<string> {
+  const suoi = (perAccount ?? []).filter((m) => (TUTTI_I_MODULI as readonly string[]).includes(m));
+  if (suoi.length) return new Set(suoi);
+  return moduliDiPiano(slug, daCatalogo);
+}
+
+/**
  * I moduli che un modulo posseduto porta con sé.
  *
  * Serve a una cosa concreta: i moduli viaggiano FIRMATI nel biglietto di
