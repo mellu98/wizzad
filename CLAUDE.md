@@ -924,6 +924,8 @@ Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `wh
 
 ## Portare ads, avatar e Bibbie da un account all'altro
 
+Si guarda con le **miniature**, non con una tabella: la copertina di un'ad è il frame della sua prima scena e prende la forma vera del progetto (9:16, 1:1, 16:9), l'avatar mostra la sua prima foto di riferimento — quella che entra in ogni generazione. Con quindici ads di cinque clienti diversi, un nome come «infobusiness ad 1 test — variante — variante» non dice niente e un fotogramma dice tutto. La card è la stessa nei due posti (`components/CreativoCard.tsx`): un solo modo di guardare e di spostare.
+
 Due porte sulla stessa macchina: la plancia **`/admin/creativi`** vede *tutto di tutti* — ogni ad, ogni avatar, ogni Bibbia, con filtro per account e ricerca — e la scheda di un singolo account (`/admin/account/<brand>`) mostra solo il suo. È la sola lettura del sistema che attraversa il confine fra tenant di proposito, e per questo vive solo nel superadmin: le stesse righe, lette da un cliente, sarebbero i dati di un altro.
 
 ### Copia e spostamento non sono due sfumature

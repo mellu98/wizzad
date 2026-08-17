@@ -39,12 +39,20 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
       : Promise.resolve({ data: null }),
     // Le ads di QUESTO account, con quanto materiale portano dietro: è il
     // numero che dice se una copia costa zero o va rigenerata.
-    supabase.from("studio_projects").select("id, name, style").eq("brand", brand).order("id", { ascending: false }).limit(60),
+    supabase.from("studio_projects").select("id, name, style, angle, aspect_ratio").eq("brand", brand).order("id", { ascending: false }).limit(60),
     supabase.from("studio_avatars").select("id, name, reference_urls, voice_id").eq("brand", brand).order("id"),
-    supabase.from("studio_scenes").select("project_id, start_image_url, video_url").eq("brand", brand),
+    // `idx` per la copertina (la PRIMA scena col frame) e `avatar_id`/`layout`
+    // per sapere quali avatar sono usati: la guardia dello spostamento.
+    supabase.from("studio_scenes").select("project_id, idx, start_image_url, video_url, avatar_id, layout").eq("brand", brand).order("idx"),
     // Gli altri account: le destinazioni possibili.
     supabase.from("accounts").select("brand, name").order("name"),
   ]);
+  type ScenaAdmin = {
+    project_id: number; idx: number; start_image_url: string | null; video_url: string | null;
+    avatar_id: number | null;
+    layout: { sinistra?: { avatar_id?: number }; destra?: { avatar_id?: number } } | null;
+  };
+  const scene = ((sceneRes.data as ScenaAdmin[]) ?? []);
   const moduliAccount = ((accRes.data as { moduli: string[] } | null)?.moduli ?? []) as string[];
   const moduliPiano = [...moduliDiPiano(
     String(account?.plan ?? "pro"),
@@ -116,18 +124,28 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
           si sta già guardando il cliente. */}
       <AdminStudioTrasferisci
         brand={brand}
-        ads={((adsRes.data as { id: number; name: string; style: string | null }[]) ?? []).map((p) => {
-          const sue = ((sceneRes.data as { project_id: number; start_image_url: string | null; video_url: string | null }[]) ?? [])
-            .filter((s) => s.project_id === p.id);
+        ads={((adsRes.data as { id: number; name: string; style: string | null; angle: string | null; aspect_ratio: string | null }[]) ?? []).map((p) => {
+          const sue = scene.filter((s) => s.project_id === p.id);
           return {
-            id: p.id, name: p.name, style: p.style,
+            id: p.id, name: p.name, style: p.style, angolo: p.angle,
+            formato: p.aspect_ratio ?? "9:16",
+            // Le scene arrivano per idx: la prima col frame è la copertina.
+            copertina: sue.find((s) => s.start_image_url)?.start_image_url ?? null,
             scene: sue.length,
             frame: sue.filter((s) => s.start_image_url).length,
             clip: sue.filter((s) => s.video_url).length,
           };
         })}
         avatars={((avRes2.data as { id: number; name: string; reference_urls: string[]; voice_id: string | null }[]) ?? [])
-          .map((a) => ({ id: a.id, name: a.name, foto: a.reference_urls?.length ?? 0, conVoce: !!a.voice_id }))}
+          .map((a) => ({
+            id: a.id, name: a.name,
+            foto: a.reference_urls?.length ?? 0,
+            anteprima: a.reference_urls?.[0] ?? null,
+            conVoce: !!a.voice_id,
+            usato: scene.filter((s) => s.avatar_id === a.id
+              || s.layout?.sinistra?.avatar_id === a.id
+              || s.layout?.destra?.avatar_id === a.id).length,
+          }))}
         conti={((contiRes.data as { brand: string; name: string }[]) ?? [])}
       />
 

@@ -13,9 +13,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import CreativoCard from "@/components/CreativoCard";
 
-type Ad = { id: number; name: string; style: string | null; scene: number; clip: number; frame: number };
-type Avatar = { id: number; name: string; foto: number; conVoce: boolean };
+type Ad = {
+  id: number; name: string; style: string | null; scene: number; clip: number; frame: number;
+  copertina: string | null; formato: string; angolo: string | null;
+};
+type Avatar = { id: number; name: string; foto: number; conVoce: boolean; anteprima: string | null; usato: number };
 type Conto = { brand: string; name: string };
 
 export default function AdminStudioTrasferisci({
@@ -25,7 +29,6 @@ export default function AdminStudioTrasferisci({
 }) {
   const router = useRouter();
   const altri = conti.filter((c) => c.brand !== brand);
-  const [dove, setDove] = useState<Record<string, string>>({});
   const [materiale, setMateriale] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -85,69 +88,48 @@ export default function AdminStudioTrasferisci({
       {ads.length === 0 ? (
         <p className="tk-muted" style={{ fontSize: 12 }}>Questo account non ha ancora ads nello Studio.</p>
       ) : (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Ad</th><th>Stile</th><th style={{ textAlign: "right" }}>Materiale</th><th>Dove</th><th></th></tr>
-            </thead>
-            <tbody>
-              {ads.map((p) => (
-                <tr key={p.id}>
-                  <td><b>{p.name}</b> <span className="tk-muted">#{p.id}</span></td>
-                  <td className="tk-muted">{p.style ?? "—"}</td>
-                  <td style={{ textAlign: "right" }} className="tk-muted">
-                    {p.scene} scene · {p.frame} frame · {p.clip} clip
-                  </td>
-                  <td>
-                    <select value={dove[`p${p.id}`] ?? ""} onChange={(e) => setDove((d) => ({ ...d, [`p${p.id}`]: e.target.value }))}>
-                      <option value="">scegli l&apos;account…</option>
-                      {altri.map((c) => <option key={c.brand} value={c.brand}>{c.name}</option>)}
-                    </select>
-                  </td>
-                  <td className="cre-az">
-                    <button className="skl-ghost" type="button"
-                      disabled={busy === `p${p.id}` || !dove[`p${p.id}`]}
-                      onClick={() => invia({ azione: "progetto", progetto_id: p.id, a: dove[`p${p.id}`], con_materiale: materiale }, `p${p.id}`)}>
-                      {busy === `p${p.id}` ? "Copio…" : "Copia →"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="crv-griglia">
+          {ads.map((p) => (
+            <CreativoCard key={p.id}
+              titolo={p.name} sotto={p.angolo} badge={p.style ?? "senza stile"}
+              anteprima={p.copertina} formato={p.formato}
+              righe={[
+                { eti: "scene", val: String(p.scene) },
+                { eti: "frame", val: String(p.frame) },
+                { eti: "clip", val: String(p.clip), forte: p.clip > 0, brutto: p.clip === 0 },
+              ]}
+              avviso={p.clip === 0 ? "Nessuna clip generata: chi la riceve dovrà generarla sul suo budget." : null}
+              destinazioni={altri} occupato={busy === `p${p.id}`}
+              pericolo={`L'ad «${p.name}» esce da questo account con le sue ${p.scene} scene e ${p.clip} clip.`}
+              onCopia={(a) => invia({ azione: "progetto", progetto_id: p.id, a, modo: "copia", con_materiale: materiale }, `p${p.id}`)}
+              onSposta={(a) => invia({ azione: "progetto", progetto_id: p.id, a, modo: "sposta" }, `p${p.id}`)}
+            />
+          ))}
         </div>
       )}
 
       {avatars.length > 0 && (
-        <div className="table-wrap" style={{ marginTop: 12 }}>
-          <table>
-            <thead>
-              <tr><th>Avatar</th><th style={{ textAlign: "right" }}>Volto</th><th>Dove</th><th></th></tr>
-            </thead>
-            <tbody>
-              {avatars.map((a) => (
-                <tr key={a.id}>
-                  <td><b>{a.name}</b></td>
-                  <td style={{ textAlign: "right" }} className={a.foto > 0 ? "tk-muted" : "tk-bad"}>
-                    {a.foto > 0 ? `${a.foto} foto` : "senza foto"}{a.conVoce ? " · con voce" : ""}
-                  </td>
-                  <td>
-                    <select value={dove[`a${a.id}`] ?? ""} onChange={(e) => setDove((d) => ({ ...d, [`a${a.id}`]: e.target.value }))}>
-                      <option value="">scegli l&apos;account…</option>
-                      {altri.map((c) => <option key={c.brand} value={c.brand}>{c.name}</option>)}
-                    </select>
-                  </td>
-                  <td className="cre-az">
-                    <button className="skl-ghost" type="button"
-                      disabled={busy === `a${a.id}` || !dove[`a${a.id}`]}
-                      onClick={() => invia({ azione: "avatar", avatar_id: a.id, a: dove[`a${a.id}`] }, `a${a.id}`)}>
-                      {busy === `a${a.id}` ? "Copio…" : "Copia →"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="crv-griglia crv-griglia-av">
+          {avatars.map((a) => (
+            <CreativoCard key={a.id}
+              titolo={a.name}
+              sotto={a.usato > 0 ? `in ${a.usato} scene` : "mai usato in un'ad"}
+              badge="avatar" anteprima={a.anteprima} formato="1:1"
+              righe={[
+                { eti: "foto", val: String(a.foto), forte: a.foto > 0, brutto: a.foto === 0 },
+                { eti: "voce", val: a.conVoce ? "sì" : "no" },
+              ]}
+              avviso={a.foto === 0
+                ? "Senza foto di riferimento il volto cambia a ogni clip."
+                : a.usato > 0 ? "Usato da ads di questo account: lo spostamento verrà rifiutato, usa la copia." : null}
+              destinazioni={altri} occupato={busy === `a${a.id}`}
+              pericolo={a.usato > 0
+                ? `Attenzione: è usato in ${a.usato} scene di questo account. Lo spostamento verrà rifiutato per non lasciarle senza volto.`
+                : `L'avatar «${a.name}» esce da questo account con le sue ${a.foto} foto. Nessuna ad lo usa.`}
+              onCopia={(dest) => invia({ azione: "avatar", avatar_id: a.id, a: dest, modo: "copia" }, `a${a.id}`)}
+              onSposta={(dest) => invia({ azione: "avatar", avatar_id: a.id, a: dest, modo: "sposta" }, `a${a.id}`)}
+            />
+          ))}
         </div>
       )}
 

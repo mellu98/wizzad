@@ -16,12 +16,17 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import CreativoCard from "@/components/CreativoCard";
 
 type Conto = { brand: string; name: string };
-type Avatar = { id: number; brand: string; name: string; foto: number; conVoce: boolean; usato: number; libreria: number };
+type Avatar = {
+  id: number; brand: string; name: string; foto: number; conVoce: boolean;
+  usato: number; libreria: number; anteprima: string | null;
+};
 type Ad = {
   id: number; brand: string; name: string; style: string | null; angolo: string | null;
   stato: string; scene: number; frame: number; clip: number; copy: number; libreria: number;
+  copertina: string | null; formato: string;
 };
 type Bibbia = { brand: string; sezioni: number; compilate: number; caratteri: number; aggiornata: string | null };
 
@@ -65,40 +70,6 @@ export default function CreativiConsole({
     .filter((a) => (!filtro || a.brand === filtro) && (!q || a.name.toLowerCase().includes(q))), [avatars, filtro, q]);
 
   const destinazioni = (brandOrigine: string) => conti.filter((c) => c.brand !== brandOrigine);
-
-  /** Il selettore + i due bottoni, uguali per ads e avatar. */
-  function Azioni({ chiave, brand, corpo, pericolo }: {
-    chiave: string; brand: string;
-    corpo: (a: string, modo: "copia" | "sposta") => Record<string, unknown>;
-    /** cosa perde l'account di origine, detto prima di chiedere conferma */
-    pericolo: string;
-  }) {
-    const a = dove[chiave] ?? "";
-    return (
-      <>
-        <td>
-          <select value={a} onChange={(e) => setDove((d) => ({ ...d, [chiave]: e.target.value }))}>
-            <option value="">dove…</option>
-            {destinazioni(brand).map((c) => <option key={c.brand} value={c.brand}>{c.name}</option>)}
-          </select>
-        </td>
-        <td className="cre-az">
-          <button className="skl-ghost" type="button" disabled={busy === chiave || !a}
-            onClick={() => invia(corpo(a, "copia"), chiave)}>
-            {busy === chiave ? "…" : "Copia"}
-          </button>
-          <button className="skl-ghost crv-sposta" type="button" disabled={busy === chiave || !a}
-            title="Cambia padrone: nell'account di origine non ci sarà più"
-            onClick={() => {
-              if (!confirm(`Spostare su «${NOME[a] ?? a}»?\n\n${pericolo}\n\nLa copia invece lascia tutto dov'è.`)) return;
-              invia(corpo(a, "sposta"), chiave);
-            }}>
-            Sposta
-          </button>
-        </td>
-      </>
-    );
-  }
 
   return (
     <div className="cre crv">
@@ -145,36 +116,30 @@ export default function CreativiConsole({
               </em>
             </span>
           </label>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Ad</th><th>Account</th><th>Stile</th>
-                  <th style={{ textAlign: "right" }}>Materiale</th>
-                  <th>Dove</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {adsViste.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <b>{p.name}</b> <span className="tk-muted">#{p.id}</span>
-                      {p.angolo && <em className="cre-da">{p.angolo.slice(0, 70)}</em>}
-                    </td>
-                    <td><span className="adm-plan">{NOME[p.brand] ?? p.brand}</span></td>
-                    <td className="tk-muted">{p.style ?? "—"}</td>
-                    <td style={{ textAlign: "right" }} className={p.clip > 0 ? "tk-good" : "tk-muted"}>
-                      {p.scene} scene · {p.frame} frame · {p.clip} clip
-                      <em className="cre-da">{p.libreria} file in libreria</em>
-                    </td>
-                    <Azioni chiave={`p${p.id}`} brand={p.brand}
-                      pericolo={`L'ad «${p.name}» esce da «${NOME[p.brand] ?? p.brand}» con le sue ${p.scene} scene e ${p.clip} clip.`}
-                      corpo={(a, modo) => ({ azione: "progetto", progetto_id: p.id, a, modo, con_materiale: materiale })} />
-                  </tr>
-                ))}
-                {adsViste.length === 0 && <tr><td colSpan={6} className="tk-muted">Nessuna ad con questi filtri.</td></tr>}
-              </tbody>
-            </table>
+          {/* Griglia e non tabella: qui si riconosce guardando, non leggendo. */}
+          <div className="crv-griglia">
+            {adsViste.map((p) => (
+              <CreativoCard key={p.id}
+                titolo={p.name}
+                sotto={p.angolo}
+                badge={NOME[p.brand] ?? p.brand}
+                anteprima={p.copertina}
+                formato={p.formato}
+                righe={[
+                  { eti: "scene", val: String(p.scene) },
+                  { eti: "frame", val: String(p.frame) },
+                  { eti: "clip", val: String(p.clip), forte: p.clip > 0, brutto: p.clip === 0 },
+                  { eti: "stile", val: p.style ?? "—" },
+                ]}
+                avviso={p.clip === 0 ? "Nessuna clip generata: chi la riceve dovrà generarla sul suo budget." : null}
+                destinazioni={destinazioni(p.brand)}
+                occupato={busy === `p${p.id}`}
+                pericolo={`L'ad «${p.name}» esce da «${NOME[p.brand] ?? p.brand}» con le sue ${p.scene} scene e ${p.clip} clip.`}
+                onCopia={(a) => invia({ azione: "progetto", progetto_id: p.id, a, modo: "copia", con_materiale: materiale }, `p${p.id}`)}
+                onSposta={(a) => invia({ azione: "progetto", progetto_id: p.id, a, modo: "sposta" }, `p${p.id}`)}
+              />
+            ))}
+            {adsViste.length === 0 && <p className="tk-muted" style={{ fontSize: 12 }}>Nessuna ad con questi filtri.</p>}
           </div>
           <p className="sim-note">
             Gli <b>avatar e i luoghi</b> usati dall&apos;ad viaggiano con lei: se la destinazione ha
@@ -191,38 +156,32 @@ export default function CreativiConsole({
             <h3>Ogni avatar di ogni account</h3>
             <span className="tk-muted">{avViste.length} su {avatars.length}</span>
           </div>
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Avatar</th><th>Account</th>
-                  <th style={{ textAlign: "right" }}>Volto</th>
-                  <th style={{ textAlign: "right" }}>Usato</th>
-                  <th>Dove</th><th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {avViste.map((a) => (
-                  <tr key={a.id}>
-                    <td><b>{a.name}</b> <span className="tk-muted">#{a.id}</span></td>
-                    <td><span className="adm-plan">{NOME[a.brand] ?? a.brand}</span></td>
-                    <td style={{ textAlign: "right" }} className={a.foto > 0 ? "tk-muted" : "tk-bad"}>
-                      {a.foto > 0 ? `${a.foto} foto` : "senza foto"}{a.conVoce ? " · voce" : ""}
-                      <em className="cre-da">{a.libreria} file in libreria</em>
-                    </td>
-                    <td style={{ textAlign: "right" }} className={a.usato > 0 ? "" : "tk-muted"}>
-                      {a.usato > 0 ? `${a.usato} scene` : "mai"}
-                    </td>
-                    <Azioni chiave={`a${a.id}`} brand={a.brand}
-                      pericolo={a.usato > 0
-                        ? `Attenzione: è usato in ${a.usato} scene di «${NOME[a.brand] ?? a.brand}». Lo spostamento verrà rifiutato per non lasciarle senza volto.`
-                        : `L'avatar «${a.name}» esce da «${NOME[a.brand] ?? a.brand}» con le sue ${a.foto} foto. Nessuna ad lo usa.`}
-                      corpo={(dest, modo) => ({ azione: "avatar", avatar_id: a.id, a: dest, modo })} />
-                  </tr>
-                ))}
-                {avViste.length === 0 && <tr><td colSpan={6} className="tk-muted">Nessun avatar con questi filtri.</td></tr>}
-              </tbody>
-            </table>
+          <div className="crv-griglia crv-griglia-av">
+            {avViste.map((a) => (
+              <CreativoCard key={a.id}
+                titolo={a.name}
+                sotto={a.usato > 0 ? `in ${a.usato} scene` : "mai usato in un'ad"}
+                badge={NOME[a.brand] ?? a.brand}
+                anteprima={a.anteprima}
+                formato="1:1"
+                righe={[
+                  { eti: "foto", val: String(a.foto), forte: a.foto > 0, brutto: a.foto === 0 },
+                  { eti: "voce", val: a.conVoce ? "sì" : "no" },
+                  { eti: "libreria", val: String(a.libreria) },
+                ]}
+                avviso={a.foto === 0
+                  ? "Senza foto di riferimento il volto cambia a ogni clip: copiarlo non porta un volto."
+                  : a.usato > 0 ? "Usato da ads di questo account: lo spostamento verrà rifiutato, usa la copia." : null}
+                destinazioni={destinazioni(a.brand)}
+                occupato={busy === `a${a.id}`}
+                pericolo={a.usato > 0
+                  ? `Attenzione: è usato in ${a.usato} scene di «${NOME[a.brand] ?? a.brand}». Lo spostamento verrà rifiutato per non lasciarle senza volto.`
+                  : `L'avatar «${a.name}» esce da «${NOME[a.brand] ?? a.brand}» con le sue ${a.foto} foto. Nessuna ad lo usa.`}
+                onCopia={(dest) => invia({ azione: "avatar", avatar_id: a.id, a: dest, modo: "copia" }, `a${a.id}`)}
+                onSposta={(dest) => invia({ azione: "avatar", avatar_id: a.id, a: dest, modo: "sposta" }, `a${a.id}`)}
+              />
+            ))}
+            {avViste.length === 0 && <p className="tk-muted" style={{ fontSize: 12 }}>Nessun avatar con questi filtri.</p>}
           </div>
           <p className="sim-note">
             La colonna <b>usato</b> è quella che conta per lo spostamento: un avatar usato da ads che
@@ -259,9 +218,31 @@ export default function CreativiConsole({
                     <td style={{ textAlign: "right" }} className="tk-muted">
                       {b.caratteri > 0 ? `${(b.caratteri / 1000).toFixed(1)}k caratteri` : "vuota"}
                     </td>
-                    <Azioni chiave={`b${b.brand}`} brand={b.brand}
-                      pericolo={`Le ${b.compilate} sezioni compilate di «${NOME[b.brand] ?? b.brand}» verranno svuotate. Il contenuto resta nello storico e si recupera.`}
-                      corpo={(dest, modo) => ({ azione: "bibbia", da: b.brand, a: dest, modo })} />
+                    <td>
+                      <select value={dove[`b${b.brand}`] ?? ""} disabled={busy === `b${b.brand}`}
+                        onChange={(e) => setDove((d) => ({ ...d, [`b${b.brand}`]: e.target.value }))}>
+                        <option value="">dove…</option>
+                        {destinazioni(b.brand).map((c) => <option key={c.brand} value={c.brand}>{c.name}</option>)}
+                      </select>
+                    </td>
+                    <td className="cre-az">
+                      <button className="skl-ghost" type="button"
+                        disabled={busy === `b${b.brand}` || !dove[`b${b.brand}`]}
+                        onClick={() => invia({ azione: "bibbia", da: b.brand, a: dove[`b${b.brand}`], modo: "copia" }, `b${b.brand}`)}>
+                        {busy === `b${b.brand}` ? "…" : "Copia"}
+                      </button>
+                      <button className="skl-ghost crv-sposta" type="button"
+                        disabled={busy === `b${b.brand}` || !dove[`b${b.brand}`]}
+                        title="Le sezioni di origine vengono svuotate: il contenuto resta nello storico"
+                        onClick={() => {
+                          const dest = dove[`b${b.brand}`];
+                          const nome = conti.find((c) => c.brand === dest)?.name ?? dest;
+                          if (!confirm(`Spostare la Bibbia su «${nome}»?\n\nLe ${b.compilate} sezioni compilate di «${NOME[b.brand] ?? b.brand}» verranno svuotate. Il contenuto resta nello storico e si recupera.\n\nLa copia invece lascia tutto dov'è.`)) return;
+                          invia({ azione: "bibbia", da: b.brand, a: dest, modo: "sposta" }, `b${b.brand}`);
+                        }}>
+                        Sposta
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

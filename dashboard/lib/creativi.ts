@@ -15,6 +15,8 @@ import { getServerSupabase } from "@/lib/supabase";
 export type AvatarRiga = {
   id: number; brand: string; name: string;
   foto: number; conVoce: boolean;
+  /** la prima foto di riferimento: è il volto, e si riconosce guardandolo */
+  anteprima: string | null;
   /** in quante ads del suo brand compare: se è usato, spostarlo le romperebbe */
   usato: number;
   /** quanti file di libreria porta con sé */
@@ -25,6 +27,10 @@ export type AvatarRiga = {
 export type AdRiga = {
   id: number; brand: string; name: string; style: string | null;
   angolo: string | null; stato: string;
+  /** il frame della PRIMA scena: un titolo dice come si chiama, un fotogramma dice cos'è */
+  copertina: string | null;
+  /** e la sua forma vera, perché una 9:16 si riconosce anche dalla sagoma */
+  formato: string;
   scene: number; frame: number; clip: number; copy: number;
   /** i file della sua libreria */
   libreria: number;
@@ -55,14 +61,15 @@ export async function leggiCreativi(): Promise<Creativi> {
     const [accRes, avRes, adRes, scRes, asRes, bibRes] = await Promise.all([
       supabase.from("accounts").select("brand, name").order("name"),
       supabase.from("studio_avatars").select("id, brand, name, reference_urls, voice_id, created_at").order("brand").order("id"),
-      supabase.from("studio_projects").select("id, brand, name, style, angle, status, created_at").order("id", { ascending: false }),
-      supabase.from("studio_scenes").select("project_id, avatar_id, layout, speech, start_image_url, video_url"),
+      supabase.from("studio_projects").select("id, brand, name, style, angle, status, aspect_ratio, created_at").order("id", { ascending: false }),
+      // `idx` serve a prendere la copertina giusta: la prima scena, non una qualsiasi.
+      supabase.from("studio_scenes").select("project_id, idx, avatar_id, layout, speech, start_image_url, video_url").order("idx"),
       supabase.from("studio_assets").select("project_id, avatar_id"),
       supabase.from("bibbia_sections").select("brand, content, updated_at").is("folder_id", null),
     ]);
 
     type Scena = {
-      project_id: number; avatar_id: number | null;
+      project_id: number; idx: number; avatar_id: number | null;
       layout: { sinistra?: { avatar_id?: number }; destra?: { avatar_id?: number } } | null;
       speech: string | null; start_image_url: string | null; video_url: string | null;
     };
@@ -94,18 +101,22 @@ export async function leggiCreativi(): Promise<Creativi> {
       .map((a) => ({
         id: a.id, brand: a.brand, name: a.name,
         foto: a.reference_urls?.length ?? 0,
+        anteprima: a.reference_urls?.[0] ?? null,
         conVoce: !!a.voice_id,
         usato: usoAvatar.get(a.id) ?? 0,
         libreria: libreriaAvatar.get(a.id) ?? 0,
         creato: a.created_at,
       }));
 
-    const ads: AdRiga[] = ((adRes.data as { id: number; brand: string; name: string; style: string | null; angle: string | null; status: string; created_at: string }[]) ?? [])
+    const ads: AdRiga[] = ((adRes.data as { id: number; brand: string; name: string; style: string | null; angle: string | null; status: string; aspect_ratio: string | null; created_at: string }[]) ?? [])
       .map((p) => {
         const sue = scene.filter((s) => s.project_id === p.id);
         return {
           id: p.id, brand: p.brand, name: p.name, style: p.style,
           angolo: p.angle, stato: p.status,
+          // Le scene arrivano ordinate per idx: la prima col frame è la copertina.
+          copertina: sue.find((s) => s.start_image_url)?.start_image_url ?? null,
+          formato: p.aspect_ratio ?? "9:16",
           scene: sue.length,
           copy: sue.filter((s) => (s.speech ?? "").trim()).length,
           frame: sue.filter((s) => s.start_image_url).length,
