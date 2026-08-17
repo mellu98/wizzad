@@ -39,7 +39,8 @@ type Scena = {
   audio_url: string | null; voice_id: string | null; model: string | null;
   shot: string | null; mood: string | null; audio_mode: string | null;
   direttive: string | null; luogo_id: number | null; avatar_id: number | null;
-  ref_urls: string[] | null; layout: string | null;
+  /** jsonb, e NOT NULL con default `[]`: scriverci null fa fallire l'insert */
+  ref_urls: unknown; layout: string | null;
   vo_start: number | null; vo_end: number | null; vo_words: unknown;
 };
 
@@ -161,31 +162,26 @@ export async function POST(req: Request) {
       const o = perIdx.get(p.originale.idx);
       if (!o) { i--; return null; }
       riuso.push({ idx: i, da: o });
-      return clonaIntera(o, nid, BRAND, i);
+      return clona(o, nid, BRAND, i);
     }
     if (p.tipo === "uguale") {
       const o = perIdx.get(p.originale.idx);
       if (!o) { i--; return null; }
       riuso.push({ idx: i, da: o });
-      return clonaIntera(o, nid, BRAND, i);
+      return clona(o, nid, BRAND, i);
     }
-    // Cambiata: resta lo SLOT (sezione, inquadratura, luogo, umore) ma il
-    // materiale no. Un frame vecchio sotto una battuta nuova è un'ad in cui il
-    // visivo non c'entra con quello che si sente — e la regia si riscrive per
-    // lo stesso motivo, perché è la traduzione visiva di quella frase.
+    // Cambiata o aggiunta: resta lo SLOT (sezione, inquadratura, luogo, umore)
+    // ma il materiale no. Un frame vecchio sotto una battuta nuova è un'ad in
+    // cui il visivo non c'entra con quello che si sente — e la regia si
+    // riscrive per lo stesso motivo, perché è la traduzione visiva della frase.
     const o = "originale" in p ? perIdx.get(p.originale.idx) ?? null : null;
     daRegia.push({ idx: i, regiaPrima: o?.prompt ?? null });
     return {
-      brand: BRAND, project_id: nid, idx: i,
-      beat: o?.beat ?? "nuova", section: o?.section ?? null,
+      ...(o ? clona(o, nid, BRAND, i) : { brand: BRAND, project_id: nid, idx: i, beat: "nuova" }),
       speech: p.nuovo.testo,
       duration_s: durataPerSpeech(p.nuovo.testo, LING),
       prompt: null, start_image_url: null, end_image_url: null, video_url: null,
-      audio_url: null, voice_id: o?.voice_id ?? null, model: o?.model ?? null,
-      shot: o?.shot ?? null, mood: o?.mood ?? null, audio_mode: o?.audio_mode ?? null,
-      direttive: o?.direttive ?? null, luogo_id: o?.luogo_id ?? null,
-      avatar_id: o?.avatar_id ?? null, layout: o?.layout ?? null,
-      status: "draft",
+      audio_url: null, status: "draft",
     };
   };
 
@@ -267,20 +263,29 @@ export async function POST(req: Request) {
   });
 }
 
-/** Una scena riusata arriva intera: battuta, regia e materiale già pagato. */
-function clonaIntera(o: Scena, nid: number, brand: string, idx: number): Record<string, unknown> {
-  return {
-    brand, project_id: nid, idx,
-    beat: o.beat, section: o.section, speech: o.speech, prompt: o.prompt,
-    duration_s: o.duration_s, model: o.model,
-    start_image_url: o.start_image_url, end_image_url: o.end_image_url,
-    video_url: o.video_url, audio_url: o.audio_url, voice_id: o.voice_id,
-    shot: o.shot, mood: o.mood, audio_mode: o.audio_mode, direttive: o.direttive,
-    luogo_id: o.luogo_id, avatar_id: o.avatar_id, layout: o.layout,
-    ref_urls: o.ref_urls ?? null,
-    // I tempi della voce unica NON si copiano: erano cronometrati sulla presa
-    // del progetto di prima, e la variante ne farà una sua.
-    vo_start: null, vo_end: null, vo_words: null,
-    status: o.video_url ? "done" : "draft",
-  };
+/**
+ * Una scena riusata arriva intera: battuta, regia e materiale già pagato.
+ *
+ * Si parte dalla RIGA VERA e si toglie solo ciò che deve cambiare, invece di
+ * elencare le colonne una per una. Elencandole ne sono sfuggite due alla prima
+ * versione — `ref_urls` e `audio_mode` sono NOT NULL con default, e scriverci
+ * `null` faceva fallire l'insert intero: la variante non nasceva affatto.
+ *
+ * Copiando la riga il problema non c'è più per costruzione, ed è una garanzia e
+ * non una speranza: la riga di partenza rispetta già ogni vincolo della
+ * tabella, quindi la copia lo fa per definizione. Una colonna aggiunta domani
+ * viaggia da sola, e nessun default viene azzerato per distrazione.
+ */
+function clona(o: Scena, nid: number, brand: string, idx: number): Record<string, unknown> {
+  const r = { ...(o as unknown as Record<string, unknown>) };
+  // L'identità della riga nuova.
+  delete r.id; delete r.created_at; delete r.updated_at;
+  r.brand = brand; r.project_id = nid; r.idx = idx;
+  // I tempi della voce unica NON si copiano: erano cronometrati sulla presa del
+  // progetto di prima, e la variante ne farà una sua.
+  r.vo_start = null; r.vo_end = null; r.vo_words = null;
+  // Un errore vecchio non è un errore della variante.
+  r.error = null;
+  r.status = o.video_url ? "done" : "draft";
+  return r;
 }
