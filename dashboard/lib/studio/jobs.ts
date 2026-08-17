@@ -60,6 +60,32 @@ async function avvia(
   const task = await lancia();
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
+    // Il fallimento va SCRITTO, non solo restituito.
+    //
+    // Prima qui non restava niente: la prenotazione si rilasciava e la riga in
+    // `studio_jobs` non nasceva mai, perché nasceva solo dopo il provider.
+    // Risultato: la pagina non mostrava nessun errore, la scena restava in
+    // bozza, e da fuori sembrava che il sistema si fosse bloccato. L'unica
+    // traccia era la nota su `ai_spend` in stato `released`, che nessuno
+    // guarda.
+    //
+    // È lo stesso principio dell'audit dei tenant: un errore che tace sembra
+    // un errore che non c'è. Ora la riga esiste con `status = 'error'` e
+    // l'errore vero del provider dentro — così compare nel pannello del
+    // progetto, negli avvisi dello Studio e nella diagnosi.
+    await supabase.from("studio_jobs").insert({
+      brand: (await brandAttivo()),
+      project_id: ctx.projectId ?? null,
+      scene_id: ctx.sceneId ?? null,
+      avatar_id: ctx.avatarId ?? null,
+      provider: m.provider, model_ref: m.id, kind, model: m.model_id,
+      input, status: "error", error: task.error,
+      // Costo reale zero: il provider ha rifiutato prima di lavorare, e la
+      // prenotazione è stata restituita.
+      cost_estimate: stima, cost_actual: 0, spend_id: p.spendId,
+      started_at: new Date().toISOString(),
+      finished_at: new Date().toISOString(),
+    });
     return { ok: false, error: task.error };
   }
 

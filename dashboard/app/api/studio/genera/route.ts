@@ -5,7 +5,8 @@ import { avviaImmagine, avviaVideo, avviaVideoParlante, avviaLipSync } from "@/l
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
-import { promptImmagine, promptVideo, verificaSpeech } from "@/lib/studio/prompting";
+import { risolviModello } from "@/lib/studio/models";
+import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
 import { promptEmozione } from "@/lib/studio/emozioni";
@@ -277,6 +278,13 @@ export async function POST(req: Request) {
       if (a) chiE = descriviPersonaggio(a.name, a.description, "frame");
     }
 
+    // Il limite del prompt è del MODELLO, e va conosciuto prima di montarlo:
+    // KIE rifiuta oltre 2500 caratteri, e il rifiuto arriva senza job e senza
+    // niente da guardare. Meglio comprimere in modo dichiarato che farsi dire
+    // no dal provider.
+    const mVid = await risolviModello({ kind: "video", progettoId: Number(sc.project_id) });
+    const maxPrompt = mVid.ok ? mVid.modello.prompt_max : null;
+
     const emozioneV = promptEmozione(sc.mood as string | null);
     // Parla o è muta: due protocolli diversi. Muta significa che la battuta
     // NON entra nel prompt (niente lip-sync) e va detto esplicitamente, o il
@@ -291,7 +299,8 @@ export async function POST(req: Request) {
     const direttiveV = String(sc.direttive ?? "").trim()
       ? `Additional development directives for this clip: ${String(sc.direttive).trim()}`
       : null;
-    const testo = promptVideo({
+    const montato = promptVideoDettaglio({
+      max: maxPrompt,
       regia: [prompt, emozioneV, direttiveV, regiaMuta].filter(Boolean).join("\n"),
       speech: muta ? null : speech,
       mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
@@ -304,6 +313,7 @@ export async function POST(req: Request) {
       // detta sbagliata, il modello storpia la pronuncia della battuta.
       lingua: await linguaProgetto(Number(sc.project_id), BRAND),
     });
+    const testo = montato.testo;
 
     // ── Voce standard + lip-sync (audio-driven) ─────────────────────────────
     // I modelli video parlano con una voce loro, diversa a ogni clip: qui la
@@ -370,7 +380,17 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo,
       modello: r.modello, parole: parole.parole, max_parole: parole.max,
-      avviso: parole.stato === "lungo" ? parole.messaggio : null,
+      avviso: [
+        parole.stato === "lungo" ? parole.messaggio : null,
+        // Se il prompt è stato compresso va detto: una clip generata con la
+        // regia accorciata non è la clip che hai scritto, e tacerlo fa cercare
+        // per mezz'ora un errore che non c'è.
+        montato.troncato
+          ? `La regia superava il limite di ${maxPrompt} caratteri del modello: è stata accorciata all'ultima frase intera. Accorciala tu per decidere cosa tenere.`
+          : montato.tolti.length
+            ? `Prompt oltre il limite di ${maxPrompt} caratteri: ho compattato ${montato.tolti.join(", ")}. La battuta e la regia sono intere.`
+            : null,
+      ].filter(Boolean).join(" ") || null,
     });
   }
 

@@ -24,6 +24,8 @@ export type Modello = {
   duration_as_text: boolean;
   duration_min: number | null;
   duration_max: number | null;
+  /** caratteri massimi nel prompt: oltre, il provider rifiuta tutto (null = nessun limite noto) */
+  prompt_max: number | null;
   extra: Record<string, unknown>;
   stima: number;
   enabled: boolean;

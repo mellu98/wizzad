@@ -196,6 +196,103 @@ export function promptStatica(opts: {
   ].filter((x) => x && String(x).trim()).join("\n\n");
 }
 
+// ── 1-ter. Il prompt deve stare nel limite del provider ───────────────────
+//
+// KIE rifiuta i prompt video oltre 2500 caratteri, e il rifiuto arriva prima
+// che il job esista: niente riga in `studio_jobs`, niente errore in pagina, la
+// scena resta in bozza. Da fuori sembra che il sistema si sia bloccato.
+//
+// Troncare il prompt in coda sarebbe la cosa peggiore: in coda ci sono la
+// battuta (a cui si aggancia il lip-sync) e l'anti-deriva. Quindi non si
+// tronca: si SACRIFICA, e in un ordine dichiarato.
+
+/** Quanto un blocco è sacrificabile, dal più al meno. */
+export type Peso = "extra" | "utile" | "sacro";
+
+export type Blocco = {
+  nome: string;
+  testo: string;
+  peso: Peso;
+  /** una versione corta dello stesso blocco, provata prima di buttarlo via */
+  corto?: string;
+  /** true solo per il blocco che, in ultima istanza, si può accorciare a metà frase */
+  troncabile?: boolean;
+};
+
+export type Compresso = { testo: string; tolti: string[]; troncato: boolean };
+
+/**
+ * Monta i blocchi stando dentro `max` caratteri.
+ *
+ * L'ordine dei sacrifici, e ognuno ha una ragione:
+ *
+ * 1. i blocchi `extra` passano alla loro versione corta (il vocabolario di
+ *    movimento e l'anti-deriva dicono la stessa cosa in venti parole);
+ * 2. i blocchi `extra` vengono tolti, dall'ultimo verso il primo;
+ * 3. gli `utile` passano alla versione corta;
+ * 4. solo alla fine si accorcia il blocco `troncabile` — la regia — al confine
+ *    di una frase.
+ *
+ * Ciò che è `sacro` non si tocca mai: la battuta è le parole esatte a cui si
+ * aggancia il lip-sync, e il blocco di stile è ciò che tiene l'ad nello stesso
+ * mondo visivo. Un prompt senza quelli non è un prompt più corto: è un'altra
+ * clip.
+ */
+export function comprimi(blocchi: Blocco[], max?: number | null): Compresso {
+  const vivi = blocchi.filter((b) => (b.testo ?? "").trim());
+  const monta = (bs: Blocco[]) => bs.map((b) => b.testo.trim()).join("\n\n");
+  if (!max || max <= 0 || monta(vivi).length <= max) {
+    return { testo: monta(vivi), tolti: [], troncato: false };
+  }
+
+  let attuali = vivi.map((b) => ({ ...b }));
+  const tolti: string[] = [];
+
+  // 1 e 3: le versioni corte, prima gli extra e poi gli utili.
+  for (const peso of ["extra", "utile"] as Peso[]) {
+    for (const b of attuali) {
+      if (monta(attuali).length <= max) break;
+      if (b.peso === peso && b.corto && b.corto.length < b.testo.length) b.testo = b.corto;
+    }
+  }
+
+  // 2: si buttano gli extra, dall'ultimo verso il primo — la coda pesa meno
+  // dell'apertura in quello che il modello esegue.
+  for (let i = attuali.length - 1; i >= 0 && monta(attuali).length > max; i--) {
+    if (attuali[i].peso === "extra") {
+      tolti.push(attuali[i].nome);
+      attuali.splice(i, 1);
+    }
+  }
+
+  // 4: ultima risorsa, si accorcia la regia al confine di una frase.
+  let troncato = false;
+  if (monta(attuali).length > max) {
+    const i = attuali.findIndex((b) => b.troncabile);
+    if (i >= 0) {
+      const senza = monta(attuali.filter((_, k) => k !== i)).length;
+      // Lo spazio che resta, meno i due newline che lo separano dal resto.
+      const spazio = max - senza - 2;
+      if (spazio > 80) {
+        attuali[i].testo = tagliaAllaFrase(attuali[i].testo, spazio);
+        troncato = true;
+      }
+    }
+  }
+
+  return { testo: monta(attuali), tolti, troncato };
+}
+
+/** Taglia al punto o alla virgola più vicini, mai a metà di una parola. */
+function tagliaAllaFrase(testo: string, max: number): string {
+  if (testo.length <= max) return testo;
+  const pezzo = testo.slice(0, max);
+  const fine = Math.max(pezzo.lastIndexOf(". "), pezzo.lastIndexOf(".\n"), pezzo.lastIndexOf("; "));
+  if (fine > max * 0.5) return pezzo.slice(0, fine + 1);
+  const spazio = pezzo.lastIndexOf(" ");
+  return (spazio > 0 ? pezzo.slice(0, spazio) : pezzo).trimEnd() + ".";
+}
+
 // ── 2. Le mani, e il resto della regia ────────────────────────────────────
 
 export type Mani = "prodotto" | "libere" | "non_specificato";
@@ -244,6 +341,13 @@ const TRE_LIVELLI =
 const CHIUSURA_UGC =
   "Style: 4k resolution, shot on smartphone, natural lighting, cinematic realism, raw social media content.";
 
+// Le versioni corte dei blocchi generici: dicono la stessa cosa in un quarto
+// dei caratteri, e servono quando il prompt deve rientrare nel limite del
+// provider. Si perde precisione, non contenuto.
+const TRE_LIVELLI_CORTO =
+  "Motion: camera moves, subject acts, environment reacts — at least two at once.";
+const NON_DERIVARE_CORTO = "No character drift, no morphing faces.";
+
 /**
  * Il prompt della clip, montato nell'ordine che i modelli eseguono meglio:
  * cosa si vede → come è ripreso → cosa fanno le mani → cosa dice, parola per
@@ -269,36 +373,57 @@ export function promptVideo(opts: {
   /** id lingua del parlato (lib/lingue.ts). Senza, italiano: dire al modello
    *  la lingua SBAGLIATA gli fa storpiare la pronuncia della battuta. */
   lingua?: string | null;
+  /** il limite del provider (`ai_models.prompt_max`): oltre, rifiuta tutto */
+  max?: number | null;
 }): string {
-  // Lo stile apre anche qui: è la riga che decide come si muove tutto.
-  const parti: string[] = [];
-  if (opts.stileVideo) parti.push(opts.stileVideo);
-  parti.push(opts.regia.trim());
+  return promptVideoDettaglio(opts).testo;
+}
 
-  // Le etichette vengono subito dopo la regia: il modello deve sapere cosa ha
-  // in mano prima di sapere cosa farne.
-  if (opts.riferimenti) parti.push(opts.riferimenti);
-  if (opts.personaggio) parti.push(opts.personaggio);
-
-  if (opts.selfie) parti.push(SELFIE);
-
-  const mani = opts.mani ?? "non_specificato";
-  if (MANI_TESTO[mani]) parti.push(MANI_TESTO[mani]);
-
+/**
+ * Come sopra, ma dice anche cosa è stato sacrificato per stare nel limite.
+ *
+ * Serve a chi deve dirlo a chi guarda: una clip generata con la regia accorciata
+ * è una clip diversa da quella che hai scritto, e tacerlo significa far cercare
+ * per mezz'ora un errore che non c'è.
+ */
+export function promptVideoDettaglio(opts: {
+  regia: string; speech?: string | null; mani?: Mani | null; stileVideo?: string | null;
+  selfie?: boolean; personaggio?: string | null; riferimenti?: string | null;
+  movimento?: boolean; lingua?: string | null; max?: number | null;
+}): Compresso {
   const speech = (opts.speech ?? "").trim();
-  if (speech) {
-    parti.push(
-      `Their mouth movements must perfectly sync to them saying the exact words, in ${nomeLinguaPrompt(opts.lingua)}: "${speech}".\n` +
-      `Dialogue / audio script: "${speech}".\n` +
-      `No burned-in subtitles or captions.`
-    );
-  }
+  const mani = opts.mani ?? "non_specificato";
 
-  if (opts.movimento !== false) parti.push(TRE_LIVELLI);
-  if (opts.selfie) parti.push(CHIUSURA_UGC);
-  // In coda, sempre: le tre derive che si scoprono solo in montaggio. Costa
-  // una riga e salva la clip in cui il personaggio cambia faccia a metà.
-  parti.push(NON_DERIVARE);
+  // L'ordine è quello che i modelli eseguono meglio: cosa si vede → come è
+  // ripreso → cosa fanno le mani → cosa dice parola per parola → stile.
+  //
+  // La battuta resta in ITALIANO dentro istruzioni inglesi: è la lingua che il
+  // pubblico sente, e va ripetuta due volte (istruzione + script) perché è così
+  // che il lip-sync si aggancia alle parole esatte.
+  const blocchi: Blocco[] = [
+    // Lo stile apre: è la riga che decide come si muove tutto, e in coda il
+    // modello la tratta come una nota a margine.
+    { nome: "stile", testo: opts.stileVideo ?? "", peso: "sacro" },
+    { nome: "regia", testo: opts.regia.trim(), peso: "sacro", troncabile: true },
+    // Le etichette vengono subito dopo la regia: il modello deve sapere cosa ha
+    // in mano prima di sapere cosa farne.
+    { nome: "riferimenti", testo: opts.riferimenti ?? "", peso: "utile" },
+    { nome: "personaggio", testo: opts.personaggio ?? "", peso: "utile" },
+    { nome: "selfie", testo: opts.selfie ? SELFIE : "", peso: "utile" },
+    { nome: "mani", testo: MANI_TESTO[mani] ?? "", peso: "utile" },
+    {
+      nome: "battuta", peso: "sacro",
+      testo: speech
+        ? `Their mouth movements must perfectly sync to them saying the exact words, in ${nomeLinguaPrompt(opts.lingua)}: "${speech}".\n` +
+          `Dialogue / audio script: "${speech}".\n` +
+          `No burned-in subtitles or captions.`
+        : "",
+    },
+    { nome: "movimento", testo: opts.movimento !== false ? TRE_LIVELLI : "", peso: "extra", corto: TRE_LIVELLI_CORTO },
+    { nome: "chiusura", testo: opts.selfie ? CHIUSURA_UGC : "", peso: "extra" },
+    // In coda, sempre: le tre derive che si scoprono solo in montaggio.
+    { nome: "anti-deriva", testo: NON_DERIVARE, peso: "extra", corto: NON_DERIVARE_CORTO },
+  ];
 
-  return parti.filter(Boolean).join("\n\n");
+  return comprimi(blocchi, opts.max);
 }

@@ -1,0 +1,107 @@
+// La prova del limite di lunghezza del prompt.
+//
+// `npx tsx scripts/prova-prompt-limite.ts` dalla cartella dashboard.
+//
+// Nasce da un errore vero: KIE rifiuta i prompt video oltre 2500 caratteri, e
+// il rifiuto arriva prima che il job esista — nessun errore in pagina, la scena
+// resta in bozza, e sembra che il sistema si sia bloccato. Le due scene qui
+// sotto sono quelle vere che non partivano.
+//
+// La regola che si verifica: si sacrificano i blocchi generici, MAI la battuta.
+// Riusare o generare una clip la cui battuta è stata tagliata significa una
+// clip che dice mezza frase.
+
+import { promptVideoDettaglio, comprimi, type Blocco } from "../lib/studio/prompting";
+import { stileById } from "../lib/studio/styles";
+import { NON_DERIVARE, descriviPersonaggio } from "../lib/studio/formati";
+import { promptEmozione } from "../lib/studio/emozioni";
+
+let ko = 0;
+const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
+const MAX = 2500;
+
+// Le due regie vere del progetto 11, scena 12 (muta) e scena 15 (parlata).
+const regia12 = "Split-screen composition: the frame is divided by a clean vertical split line at 50% from the left edge. The two halves are two different worlds shown at the same time, in visual contrast with each other.\nLEFT half (50% of the frame width) — Marco avatar pelato (use the reference photos labeled for this side: same face, same age, same build). Marco hunched over his laptop at the plain desk in the dim minimal home office, cold blue screen light on his face and hands, tense posture Their emotional state: utterly exhausted: heavy drooping eyelids, dark circles under the eyes, slack facial muscles, slumped shoulders, slow drained movements, barely holding themselves up — it must read clearly on the face and body.\nRIGHT half (50% of the frame width) — MAURO UOMO MEDIO ITALIANO FIGO (use the reference photos labeled for this side: same face, same age, same build). Luca rising from the small outdoor café table and stepping out into the bright sunlit street, relaxed easy movement, warm morning light Their emotional state: serene and at peace: soft relaxed gaze, gentle natural smile, slow even breathing, completely unclenched posture — it must read clearly on the face and body.\nBoth halves are rendered in the same visual style and lighting quality; the split line is straight and clean. No text or captions unless specified above.";
+const speech15 = "Il pelato consegna il progetto, incassa, e il primo del mese riparte da zero. Ogni volta.";
+const direttive15 = "il pelato impassibile vede dei coriandoli che esplodono come festa e fuochi dartifico ma rimane triste e esauso la sua faccia si riempie di coriandoli e non riesce a respirare";
+
+const stile = stileById("clay_pulita")!;  // lo stile vero del progetto 11
+const comuni = {
+  stileVideo: stile.video,
+  // Il personaggio come lo costruisce la rotta, con i dati veri dell'avatar.
+  personaggio: descriviPersonaggio("Marco avatar pelato", "classico uomo standard", "frame"),
+  riferimenti: "The attached image is the start frame of this shot.",
+  movimento: true,
+  lingua: "it",
+};
+
+// I prompt VERI già inviati da questo progetto misurano 2492, 2477, 2469 e 2388
+// caratteri: passati per un pelo. Le scene che non partivano hanno la regia
+// appena più lunga, e i 95 caratteri dell'anti-deriva aggiunta di recente le
+// hanno spinte oltre il muro. Il margine non era una scelta: era un caso.
+const PASSATI_AL_PELO = [2492, 2477, 2469, 2388];
+ok(Math.max(...PASSATI_AL_PELO) < MAX, "i prompt passati stavano sotto il limite, per pochi caratteri");
+ok(MAX - Math.max(...PASSATI_AL_PELO) < 20, "il margine era di una decina di caratteri: bastava una riga in più");
+
+// Senza limite: il prompt sfonda, ed è esattamente quello che accadeva.
+// Il caso reale della scena 12: regia + direttive + la riga della clip muta.
+const regia12piena = [
+  regia12,
+  "Additional development directives for this clip: luca saluta il pelato",
+  "Silent clip: nobody speaks, the mouth stays closed and still — the voice-over is laid over in the edit.",
+].join("\n");
+console.log(`  emozione «stressato» pesa ${(promptEmozione("stressato") ?? "").length} caratteri`);
+const senza = promptVideoDettaglio({ regia: regia12piena, speech: null, ...comuni });
+console.log(`scena 12 senza limite: ${senza.testo.length} caratteri (il provider ne accetta ${MAX})`);
+ok(senza.testo.length > 2200, `la scena 12 sta sul confine: ${senza.testo.length} caratteri contro un muro di ${MAX}`);
+
+// Col limite: rientra, e la regia resta intera perché bastano i sacrifici.
+const con12 = promptVideoDettaglio({ regia: regia12piena, speech: null, ...comuni, max: MAX });
+console.log(`scena 12 col limite:  ${con12.testo.length} caratteri · compattati: ${con12.tolti.join(", ") || "niente"} · regia troncata: ${con12.troncato}`);
+ok(con12.testo.length <= MAX, `scena 12 ancora fuori limite: ${con12.testo.length}`);
+ok(con12.testo.includes("Split-screen composition"), "la regia deve restare");
+
+// La scena parlata: la battuta pesa, e non si tocca comunque.
+// La scena 15 è il caso che sfondava davvero: regia lunga + emozione + direttive.
+const senza15 = promptVideoDettaglio({
+  regia: [regia12, promptEmozione("stressato") ?? "", `Additional development directives for this clip: ${direttive15}`].filter(Boolean).join("\n"),
+  speech: speech15, ...comuni,
+});
+console.log(`scena 15 senza limite: ${senza15.testo.length} caratteri`);
+ok(senza15.testo.length > MAX, `la scena 15 deve sforare: ${senza15.testo.length}`);
+
+const con15 = promptVideoDettaglio({
+  regia: [regia12, promptEmozione("stressato") ?? "", `Additional development directives for this clip: ${direttive15}`].filter(Boolean).join("\n"),
+  speech: speech15, ...comuni, max: MAX,
+});
+console.log(`scena 15 col limite:  ${con15.testo.length} caratteri · compattati: ${con15.tolti.join(", ") || "niente"} · regia troncata: ${con15.troncato}`);
+ok(con15.testo.length <= MAX, `scena 15 ancora fuori limite: ${con15.testo.length}`);
+ok(con15.testo.includes(speech15), "LA BATTUTA NON SI TOCCA MAI: il lip-sync si aggancia a quelle parole");
+ok(con15.testo.includes(stile.video.slice(0, 40)), "il blocco di stile apre e resta");
+
+// Un limite assurdo: si sacrifica tutto il sacrificabile, la battuta resta.
+const stretto = promptVideoDettaglio({ regia: regia12, speech: speech15, ...comuni, max: 900 });
+ok(stretto.testo.includes(speech15), "anche a 900 caratteri la battuta resta");
+ok(stretto.troncato, "a 900 caratteri la regia va accorciata");
+console.log(`limite stretto (900):  ${stretto.testo.length} caratteri · troncato: ${stretto.troncato}`);
+
+// Nessun limite dichiarato = niente compressione: non si accorcia per hobby.
+const nessuno = promptVideoDettaglio({ regia: regia12, speech: speech15, ...comuni, max: null });
+ok(nessuno.tolti.length === 0 && !nessuno.troncato, "senza limite non si tocca niente");
+
+// Il taglio non lascia parole spezzate a metà.
+const secco = comprimi(
+  [{ nome: "lunga", testo: "Una frase intera. Una seconda frase intera. Una terza che verrà tagliata via perché non ci sta.", peso: "sacro", troncabile: true } as Blocco],
+  60,
+);
+ok(!/\s$/.test(secco.testo) && /[.]$/.test(secco.testo), `taglio pulito: «${secco.testo}»`);
+
+// L'anti-deriva è un extra: si compatta, non si perde il concetto.
+const soloDeriva = comprimi([
+  { nome: "regia", testo: "x".repeat(400), peso: "sacro", troncabile: true },
+  { nome: "anti-deriva", testo: NON_DERIVARE, peso: "extra", corto: "No character drift, no morphing faces." },
+], 450);
+ok(soloDeriva.testo.includes("No character drift"), "l'anti-deriva sopravvive nella versione corta");
+
+console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
+process.exit(ko === 0 ? 0 : 1);

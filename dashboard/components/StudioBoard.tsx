@@ -52,11 +52,13 @@ type ModelloLite = {
 const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
-  progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, scene: sceneIniziali, assets, budget: budgetIniziale,
+  progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, maxPrompt = null, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
+  /** `ai_models.prompt_max` del motore video di questa ad: il muro del provider */
+  maxPrompt?: number | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number;
   videoRiferimento: string | null; transcript: string | null;
@@ -1075,6 +1077,29 @@ export default function StudioBoard({
                       onBlur={(e) => salva(s.id, "prompt", e.target.value)}
                     />
                     )}
+                    {/* Il muro del provider, mostrato prima di premere.
+                        KIE rifiuta il prompt intero oltre `prompt_max`, e il
+                        prompt intero è regia + stile + battuta + il resto: la
+                        regia è la parte che decidi tu, quindi è qui che si
+                        guarda. Oltre la soglia il sistema compatta da solo i
+                        blocchi generici e, se non basta, accorcia la regia —
+                        ma sceglierlo tu è meglio che scoprirlo dopo. */}
+                    {(() => {
+                      const car = (s.prompt ?? "").length;
+                      if (!maxPrompt || car === 0) return null;
+                      // Quanto lascia libero il resto del prompt: stile,
+                      // personaggio, battuta, etichette, movimento, anti-deriva.
+                      const soglia = Math.round(maxPrompt * 0.55);
+                      if (car <= soglia) {
+                        return <em className="sb-parole ok">{car} caratteri di regia · il prompt intero sta sotto i {maxPrompt} del modello</em>;
+                      }
+                      return (
+                        <em className="sb-parole lungo">
+                          {car} caratteri di regia: col resto del prompt si supera il limite di {maxPrompt} caratteri del
+                          modello. Verrà compattato da solo — accorciala tu di ~{car - soglia} per decidere cosa tenere.
+                        </em>
+                      );
+                    })()}
                     {/* Le direttive extra della clip: come svilupparla, oltre
                         la regia. Campo suo — rigenerare la regia non le tocca. */}
                     <span className="sb-lab-riga sb-dirett-eti">{t("Direttive clip")} <em className="sb-lab-tec">{t("facoltative")}</em></span>

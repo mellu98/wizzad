@@ -260,7 +260,16 @@ export type Generazione = CreaTask & { modelloId?: number; riferimentiIgnorati?:
 async function generaCon(m: Modello, opts: {
   prompt: string; aspectRatio?: string; riferimenti?: string[]; durata?: number; callbackUrl?: string;
 }): Promise<Generazione> {
-  const { input, riferimentiIgnorati } = costruisciInput(m, opts);
+  // L'ultima rete sul limite del provider (`ai_models.prompt_max`).
+  //
+  // Chi monta il prompt lo comprime già in modo intelligente (`comprimi()` in
+  // prompting.ts, che sacrifica i blocchi generici prima della battuta). Questo
+  // taglio secco esiste per i percorsi che non passano da lì: meglio una clip
+  // col prompt accorciato che un rifiuto secco del provider senza job, senza
+  // errore in pagina e senza niente da guardare.
+  const max = m.prompt_max ?? null;
+  const prompt = max && opts.prompt.length > max ? opts.prompt.slice(0, max) : opts.prompt;
+  const { input, riferimentiIgnorati } = costruisciInput(m, { ...opts, prompt });
   const r = m.provider === "higgsfield"
     ? await hfCreateTask(m.model_id, input)
     : await kieCreateTask(m.model_id, input, opts.callbackUrl);

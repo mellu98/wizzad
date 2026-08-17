@@ -171,6 +171,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         budget={(bRes.data as never) ?? null}
         stimaImmagine={motoreImg?.stima ?? cfg?.stimaImage ?? 0.05}
         stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
+        maxPrompt={motoreVid?.prompt_max ?? null}
         videoRiferimento={progetto.reference_video_url}
         transcript={progetto.reference_transcript}
         traduzione={progetto.reference_translation}
