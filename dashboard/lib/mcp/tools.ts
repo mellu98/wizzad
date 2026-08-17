@@ -523,6 +523,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
         duration_s: Math.min(Math.max(Number(s.durata) || 8, 2), 30),
         status: "draft",
       }));
+      // audit-tenant: ok — `righe` porta `brand: BRAND` (map qui sopra).
       const { error } = await sb.from("studio_scenes").insert(righe);
       if (error) return `Errore: ${error.message}`;
       await sb.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", BRAND);

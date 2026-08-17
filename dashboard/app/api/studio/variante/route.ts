@@ -252,6 +252,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "La variante sarebbe vuota: nessuna scena da creare." }, { status: 400 });
   }
 
+  // audit-tenant: ok — le righe nascono da `clona()`, che scrive `r.brand = brand`.
   const insS = await supabase.from("studio_scenes").insert(normalizza(righeScene)).select("id, idx");
   if (insS.error) {
     await supabase.from("studio_projects").delete().eq("id", nid).eq("brand", BRAND);
@@ -292,6 +293,18 @@ export async function POST(req: Request) {
       const r = riuso.find((x) => x.da.id === Number(a.scene_id));
       return {
         ...a,
+        // Il brand, che qui MANCAVA — e non lasciava un buco, lasciava una riga
+        // nel tenant sbagliato. `studio_assets.brand` è NOT NULL con default
+        // `'onyx'`: nessuna riga dichiarava la colonna, quindi PostgREST la
+        // ometteva e il default si applicava a tutte. Con l'unico tenant che ha
+        // fatto varianti fin qui — onyx — il default indovinava la risposta
+        // giusta e il bug non si vedeva; la prima variante di un altro cliente
+        // avrebbe messo la sua libreria dentro quella di onyx.
+        //
+        // È il rovescio della trappola del NULL: lì il default non arrivava
+        // dove serviva, qui arriva dove non deve. In entrambi i casi la cura è
+        // la stessa — la colonna si dichiara, non si spera.
+        brand: BRAND,
         project_id: nid,
         scene_id: r ? idPerIdx.get(r.idx) ?? null : null,
         meta: { ...(a.meta as Record<string, unknown> ?? {}), riuso_da: pid },

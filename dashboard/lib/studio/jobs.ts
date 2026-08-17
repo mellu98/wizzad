@@ -528,6 +528,8 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
  */
 export async function concludiPerExternalId(externalId: string): Promise<{ esito: EsitoConclusione; jobId: number | null }> {
   const supabase = getServerSupabase();
+  // audit-tenant: ok — il collettore cerca per id del FORNITORE e non ha un brand
+  // da cui filtrare: un webhook non porta cookie, ed è il job a dire di chi è.
   const { data } = await supabase.from("studio_jobs")
     .select("id").eq("external_id", externalId)
     .order("id", { ascending: false }).limit(1).maybeSingle();

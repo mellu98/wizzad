@@ -12,13 +12,15 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string };
+  let body: { azione?: "crea" | "elimina" | "da_libreria"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[] };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
   // Il cestino del progetto: scene, asset e job se ne vanno con lui (cascade).
   // Le righe di `ai_spend` restano: quella spesa è stata fatta davvero, e il
   // budget di oggi non si azzera cancellando un progetto.
+  if (body.azione === "da_libreria") return daLibreria(body);
+
   if (body.azione === "elimina") {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
     const { error } = await supabase.from("studio_projects").delete().eq("id", body.id).eq("brand", (await brandAttivo()));
@@ -53,4 +55,105 @@ export async function POST(req: Request) {
     })));
   }
   return NextResponse.json({ ok: true, id });
+}
+
+/**
+ * Un'ad dalle clip già in libreria.
+ *
+ * È il contrario della variante, ed esiste per un modo d'uso vero: su un brand,
+ * **trentaquattro generazioni su trentaquattro sono state fatte fuori da un
+ * progetto** — prove dalla libreria dell'avatar, singoli frame animati — e il
+ * suo unico progetto ha due battute e nient'altro. Ha speso e non ha un'ad,
+ * perché dalla libreria non c'era nessuna strada verso un montaggio: si potevano
+ * animare i frame uno per uno e poi restavano lì.
+ *
+ * Una scena per asset, nell'ordine in cui li hai scelti. Le clip diventano
+ * `video_url`, le immagini `start_image_url`: la scena di una clip è già girata,
+ * quella di un'immagine è pronta da animare.
+ *
+ * Cosa NON fa, e conta più di cosa fa: non inventa il copione. Le battute
+ * restano vuote perché una clip generata in libreria non ha un testo — chiederlo
+ * a un modello vorrebbe dire mettere parole sotto un visivo scelto per altro. Lo
+ * scrivi tu nella Lavagna, guardando le clip che hai già.
+ */
+async function daLibreria(body: { asset_ids?: number[]; nome?: string; stile?: string; formato?: string }) {
+  const supabase = getServerSupabase();
+  const BRAND = await brandAttivo();
+  const ids = (body.asset_ids ?? []).map(Number).filter((n) => Number.isFinite(n) && n > 0);
+  if (ids.length === 0) {
+    return NextResponse.json({ ok: false, error: "Nessun asset scelto: seleziona le clip da montare." }, { status: 400 });
+  }
+
+  const { data: aData, error: aErr } = await supabase.from("studio_assets")
+    .select("id, kind, url, prompt, style, avatar_id")
+    .eq("brand", BRAND).in("id", ids);
+  if (aErr) return NextResponse.json({ ok: false, error: aErr.message }, { status: 500 });
+  type A = { id: number; kind: string; url: string; prompt: string | null; style: string | null; avatar_id: number | null };
+  const trovati = (aData as A[]) ?? [];
+  // L'ordine è quello della SCELTA, non quello del database: la sequenza in cui
+  // li hai marcati è la scaletta, ed è l'unica informazione che stai dando.
+  const asset = ids.map((id) => trovati.find((a) => a.id === id)).filter((a): a is A => !!a);
+  const utili = asset.filter((a) => a.kind === "video" || a.kind === "image");
+  if (utili.length === 0) {
+    return NextResponse.json({ ok: false, error: "Fra gli asset scelti non ci sono clip né immagini: una voce da sola non fa una scena." }, { status: 400 });
+  }
+
+  // Stile e avatar si deducono da ciò che hai scelto, invece di chiederteli: le
+  // clip li portano già addosso, e il primo valore che compare è quello giusto
+  // nella grande maggioranza dei casi.
+  const stile = STILI_AD.some((x) => x.id === body.stile) ? body.stile
+    : utili.find((a) => a.style)?.style ?? STILE_DEFAULT;
+  const avatarId = utili.find((a) => a.avatar_id)?.avatar_id ?? null;
+
+  const ins = await supabase.from("studio_projects").insert({
+    brand: BRAND,
+    name: (body.nome ?? "").trim() || `Montaggio da libreria · ${utili.length} clip`,
+    aspect_ratio: ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato : "9:16",
+    style: stile, avatar_id: avatarId,
+    lingua: await linguaBrand(),
+    status: "draft",
+  }).select("id").single();
+  if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+  const nid = (ins.data as { id: number }).id;
+
+  const scene = utili.map((a, i) => ({
+    brand: BRAND, project_id: nid, idx: i + 1,
+    beat: null, speech: null, duration_s: 8,
+    // La regia di partenza è il prompt che ha generato quell'asset: non è la
+    // regia dell'ad, ma è meglio di un campo vuoto — dice cosa si vede.
+    prompt: a.prompt ?? null,
+    start_image_url: a.kind === "image" ? a.url : null,
+    video_url: a.kind === "video" ? a.url : null,
+    avatar_id: a.avatar_id ?? null,
+    status: a.kind === "video" ? "done" : "draft",
+  }));
+  const insS = await supabase.from("studio_scenes").insert(scene).select("id, idx");
+  if (insS.error) {
+    await supabase.from("studio_projects").delete().eq("id", nid).eq("brand", BRAND);
+    return NextResponse.json({ ok: false, error: insS.error.message }, { status: 500 });
+  }
+  const nuove = ((insS.data as { id: number; idx: number }[]) ?? []);
+  const idPerIdx = new Map(nuove.map((s) => [s.idx, s.id]));
+
+  // Gli asset entrano anche nella libreria del progetto nuovo, con `riuso_da`
+  // sul vecchio: il file è lo stesso e non va duplicato, ma chi lo elimina da
+  // qui non deve portarsi via l'originale. Stessa regola della variante.
+  const righe = utili.map((a, i) => ({
+    brand: BRAND, project_id: nid, scene_id: idPerIdx.get(i + 1) ?? null,
+    avatar_id: a.avatar_id ?? null, kind: a.kind, url: a.url, source: "generated",
+    prompt: a.prompt ?? null, style: a.style ?? null, idx: i,
+    meta: { riuso_da_asset: a.id },
+  }));
+  await supabase.from("studio_assets").insert(righe);
+
+  // Rilettura: una scrittura non verificata è una speranza.
+  const back = await supabase.from("studio_scenes").select("id")
+    .eq("project_id", nid).eq("brand", BRAND);
+  return NextResponse.json({
+    ok: true, verified: ((back.data as unknown[]) ?? []).length === utili.length,
+    id: nid, scene: utili.length,
+    clip: utili.filter((a) => a.kind === "video").length,
+    immagini: utili.filter((a) => a.kind === "image").length,
+    scartati: asset.length - utili.length,
+  });
 }

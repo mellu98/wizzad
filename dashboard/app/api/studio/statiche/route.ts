@@ -108,6 +108,7 @@ export async function POST(req: Request) {
           }
         }
       }
+      // audit-tenant: ok — ogni riga di `righe` porta `brand: BRAND` (push qui sopra).
       const { error: e2 } = await supabase.from("studio_static_items").insert(righe);
       if (e2) throw e2;
 

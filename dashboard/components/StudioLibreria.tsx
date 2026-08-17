@@ -103,6 +103,11 @@ export default function StudioLibreria({
   const [caricando, setCaricando] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [dettaglio, setDettaglio] = useState<Asset | null>(null);
+  // La scelta per montare un'ad: un array e non un Set, perché **l'ordine è
+  // l'informazione**. La sequenza in cui marchi le clip diventa la scaletta del
+  // progetto, e un Set la perderebbe.
+  const [scelti, setScelti] = useState<number[]>([]);
+  const [montando, setMontando] = useState(false);
   const t = useT();
 
   // Finché ci sono generazioni in corso la pagina si aggiorna da sola: il
@@ -234,6 +239,31 @@ export default function StudioLibreria({
           onClick={() => fileRef.current?.click()}>
           {caricando ? t("Carico…") : t("+ Dal computer")}
         </button>
+        {/* Da qui parte l'unica strada che mancava: la libreria era un vicolo
+            chiuso — si animava un frame, e poi restava lì. */}
+        {scelti.length > 0 && (
+          <button type="button" className="lib-monta" disabled={montando}
+            onClick={async () => {
+              setMontando(true); setMsg(null);
+              try {
+                const r = await fetch("/api/studio/progetto", {
+                  method: "POST", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ azione: "da_libreria", asset_ids: scelti }),
+                });
+                const j = await r.json();
+                if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
+                router.push(`/studio/${j.id}`);
+              } catch (e) { setMsg((e as Error).message); }
+              finally { setMontando(false); }
+            }}>
+            {montando ? t("Creo…") : `🎬 ${t("Fai un'ad da queste")} (${scelti.length})`}
+          </button>
+        )}
+        {scelti.length > 0 && (
+          <button type="button" className="lib-monta-x" onClick={() => setScelti([])}>
+            {t("annulla scelta")}
+          </button>
+        )}
         <div className="lib-tipi" role="tablist" aria-label="Filtra per tipo">
           {TIPI.map((tt) => (
             <button
@@ -280,8 +310,18 @@ export default function StudioLibreria({
 
           {visibili.map((a) => {
             const da = provenienza(a);
+            const pos = scelti.indexOf(a.id);
+            const scegliibile = a.kind === "video" || a.kind === "image";
             return (
-              <figure className="sb-lib-item" key={a.id}>
+              <figure className={`sb-lib-item ${pos >= 0 ? "scelto" : ""}`} key={a.id}>
+                {scegliibile && (
+                  <button type="button" className={`lib-pick ${pos >= 0 ? "on" : ""}`}
+                    title={pos >= 0 ? t("Togli dalla scaletta") : t("Aggiungi alla scaletta di una nuova ad")}
+                    aria-pressed={pos >= 0}
+                    onClick={() => setScelti((s) => pos >= 0 ? s.filter((x) => x !== a.id) : [...s, a.id])}>
+                    {pos >= 0 ? pos + 1 : "+"}
+                  </button>
+                )}
                 {a.kind === "video" ? (
                   <video src={a.url} controls preload="metadata" />
                 ) : a.kind === "audio" ? (

@@ -13,8 +13,16 @@ aggrega tutti i tenant di proposito), le rotte di piattaforma (accesso, brand,
 audit) e le due rotte pubbliche di Track'em, dove il brand arriva dal dominio
 registrato perché una sessione non esiste.
 
-Falsi positivi noti: gli INSERT che portano `brand` dentro l'oggetto mappato
-su più righe. Vanno letti a mano — sono pochi e restano stabili.
+Il risultato deve restare **zero**. Se diventa un numero da leggere a mano
+smette di essere letto, e allora tanto valeva non averlo: per questo un INSERT
+che costruisce le righe in una variabile viene risolto invece di essere elencato
+come falso positivo, e per questo esiste l'esenzione dichiarata sulla riga —
+
+    // audit-tenant: ok — <il motivo, per iscritto>
+
+che spegne il controllo su QUELLA riga e obbliga a scrivere perché. Un file
+intero fra gli ESENTI spegne il controllo su tutto: si usa solo quando è il
+mestiere del file ad attraversare il confine.
 """
 import pathlib, re, sys, json
 
@@ -63,6 +71,13 @@ ESENTI = ("app/admin/", "lib/superadmin.ts", "lib/mercato.ts", "app/api/admin/",
           # qui perche' le sue query nominano `brand` nella select e l'audit le
           # lascerebbe passare comunque — che e' peggio di un'esenzione scritta.
           "lib/creativi.ts",
+          # Il trasferimento fra tenant attraversa il confine per MESTIERE: la
+          # sua ragione d'essere e' spostare un'ad dal cliente A al cliente B, e
+          # per farlo deve leggere le righe di A stando in B. Le scritture di
+          # questo file impongono il brand di destinazione dentro la riga
+          # dell'insert (`brand: opts.a`, due volte) proprio perche' qui l'audit
+          # non guarda.
+          "lib/studio/trasferisci.ts",
           # Il webhook di Whop scrive l'evento PRIMA di sapere di chi e': il
           # brand si ricava dal contenuto, e se non si ricava resta da abbinare.
           "app/api/webhooks/whop/route.ts")
@@ -88,18 +103,62 @@ for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app
             #
             # Si segue invece il bilancio delle parentesi: la query finisce
             # dove si chiude quella aperta da `.from(`.
-            blocco, aperte, iniziato = "", 0, False
+            #
+            # Il bilancio da solo non bastava, e taceva sul caso piu' comune:
+            # una query che sta TUTTA su una riga ha le parentesi gia' pari, il
+            # flag `iniziato` non si accendeva mai e il blocco si allungava per
+            # venti righe — pescando il `brand` di una query successiva e
+            # dichiarando sicura una riga che non lo era. Un `insert(righe)` con
+            # l'oggetto costruito sopra passava cosi', per caso.
+            #
+            # Si segue il primo `(`: da lì la query e' cominciata, e finisce dove
+            # le parentesi si richiudono su un `;`.
+            blocco, aperte, visto = "", 0, False
             for r2 in righe[i:i + 20]:
                 blocco += r2 + "\n"
+                if "(" in r2:
+                    visto = True
                 aperte += r2.count("(") - r2.count(")")
-                if aperte > 0:
-                    iniziato = True
-                elif iniziato and aperte <= 0 and ";" in r2:
+                if visto and aperte <= 0 and ";" in r2:
                     break
+            # Le righe che si scrivono altrove.
+            #
+            # `insert(righe)` non dice niente da solo: le colonne stanno nella
+            # variabile, costruita venti righe sopra. Era la famiglia di falsi
+            # positivi «da leggere a mano», ed erano nove — cioe' abbastanza per
+            # smettere di leggerli, che e' il modo in cui un audit muore. Qui la
+            # variabile viene RISOLTA: si cerca dove e' definita e si guarda se
+            # quel corpo porta il brand.
+            for arg in re.findall(r'\.(?:insert|upsert)\(\s*(?:\w+\(\s*)?([A-Za-z_$][\w$]*)', blocco):
+                # Si guarda INDIETRO fino alla definizione, e si prende tutto
+                # quello che sta in mezzo. Fermarsi al primo ';' non bastava: in
+                # `const rows = tizio.map((a) => { const r = ...; return {...} })`
+                # il primo ';' cade dentro la callback, prima del `brand:` che si
+                # cerca — lo stesso inganno del bilancio delle parentesi, un
+                # piano piu' sotto.
+                dove = None
+                for k in range(i, max(-1, i - 60), -1):
+                    if re.search(r'(?:const|let|var)\s+' + re.escape(arg) + r'\b', righe[k]):
+                        dove = k
+                        break
+                if dove is not None:
+                    blocco += "\n".join(righe[dove:i])
+
             if "brand" in blocco:
                 continue
             # filtro per chiave primaria: già ristretto a una riga specifica
             if re.search(r'\.eq\("id",', blocco):
+                continue
+            # Un'esenzione DICHIARATA sulla riga, col suo perche'.
+            #
+            # Esiste perche' un caso legittimo c'e' davvero: il collettore del
+            # fornitore cerca un job per l'id del provider e non ha un brand da
+            # cui filtrare — un webhook non porta cookie, ed e' il job a dire di
+            # chi e'. Metterlo fra i file esenti avrebbe spento il controllo su
+            # tutto il file; un commento sulla riga lo spegne su quella riga e
+            # obbliga a scrivere il motivo. Una regola scritta vale piu' di un
+            # audit che tace per caso.
+            if re.search(r'audit-tenant:\s*ok\s*—\s*\S', "\n".join(righe[max(0, i - 3):i + 2])):
                 continue
             sospette.append((rel, i + 1, t, r.strip()[:80]))
 

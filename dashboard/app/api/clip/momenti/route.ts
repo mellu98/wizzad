@@ -220,6 +220,7 @@ export async function POST(req: Request) {
   // I proposti di un giro precedente se ne vanno; approvati e scartati sono
   // decisioni tue e restano.
   await supabase.from("clip_moments").delete().eq("project_id", pid).eq("brand", BRAND).eq("stato", "proposto");
+  // audit-tenant: ok — le righe di `finali` portano `brand: BRAND` (vedi la map sopra).
   const ins = await supabase.from("clip_moments").insert(finali);
   if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
   await supabase.from("clip_projects").update({ status: "analizzato", updated_at: new Date().toISOString() }).eq("id", pid);

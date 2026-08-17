@@ -57,6 +57,8 @@ const daRiga = (r: Riga): StileEffettivo => {
 async function righe(brand: string | null): Promise<Riga[]> {
   try {
     const supabase = getServerSupabase();
+    // audit-tenant: ok — il filtro è nella riga sotto (`.or(brand.is.null,brand.eq…)`):
+    // qui la query è ancora un pezzo, non una lettura.
     const q = supabase.from("studio_styles").select("*").order("slug");
     const { data } = brand ? await q.or(`brand.is.null,brand.eq.${brand}`) : await q.is("brand", null);
     const tutte = (data as Riga[]) ?? [];
