@@ -305,7 +305,10 @@ export default async function Analisi({
               </p>
             </section>
 
-            <section>
+            {/* L'ancora è il bersaglio dell'avviso sulle soglie CPA («i costi
+                fissi mancano, si aggiungono qui»): senza, il link atterra in
+                cima a una pagina lunga e i costi non si trovano. */}
+            <section id="costi">
               <h2>Costi{spanMonths ? ` · ${costMonth}` : " del mese"}</h2>
               {spanMonths && (
                 <p className="sim-note" style={{ marginTop: -4, marginBottom: 10 }}>

@@ -30,7 +30,8 @@ type InsightRow = { spend?: string; date_start: string };
 
 async function main() {
   const { from, to, brand } = parseArgs();
-  const { secrets, config } = await getCreds("meta");
+  // Le credenziali del brand che si sta ribaltando, non le prime che capitano.
+  const { secrets, config } = await getCreds("meta", brand);
   const token = secrets.access_token;
   let account = config.account_id;
   if (!token) throw new Error("Meta access token mancante (salvalo in Integrazioni o META_ACCESS_TOKEN)");

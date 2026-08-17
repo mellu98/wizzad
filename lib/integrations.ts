@@ -2,13 +2,21 @@ import { db } from "./db.js";
 
 // Legge le credenziali di un connettore da integration_settings (gestite dalla
 // pagina Integrazioni), con fallback sulle variabili d'ambiente.
-export async function getCreds(connector: string): Promise<{
+//
+// Il brand è obbligatorio, e non è formalità: `integration_settings` ha una
+// riga per brand per connettore. Senza il filtro, `maybeSingle()` prendeva la
+// prima riga qualsiasi — cioè le credenziali di un altro cliente — e appena due
+// brand configurano lo stesso connettore smetteva di funzionare del tutto,
+// perché due righe non sono un singolo risultato. Il backfill di un brand deve
+// leggere l'account pubblicitario di QUEL brand.
+export async function getCreds(connector: string, brand: string): Promise<{
   secrets: Record<string, string>;
   config: Record<string, string>;
 }> {
   const { data } = await db
     .from("integration_settings")
     .select("secrets, config")
+    .eq("brand", brand)
     .eq("connector", connector)
     .maybeSingle();
 

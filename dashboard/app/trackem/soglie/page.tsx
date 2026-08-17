@@ -146,7 +146,7 @@ export default async function SogliePage() {
               <p className="sim-note sg-warn">
                 <b>Attenzione:</b> nessun costo ricorrente configurato, quindi questa soglia è
                 ottimista. Abbonamenti, tool e fee vanno aggiunti in{" "}
-                <Link className="day-link" href="/finance">Finance → Costi ricorrenti →</Link>
+                <Link className="day-link" href="/finance/pnl#costi">Finance → Costi ricorrenti →</Link>
               </p>
             )}
           </div>
