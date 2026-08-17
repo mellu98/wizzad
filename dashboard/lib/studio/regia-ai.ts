@@ -1,0 +1,193 @@
+import "server-only";
+import { getServerSupabase } from "@/lib/supabase";
+import { resolveCreds } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
+import { stileEffettivo } from "@/lib/studio/stili-db";
+import { flowById, sezioneDiScena } from "@/lib/studio/flows";
+import { linguaProgetto } from "@/lib/lingua-attiva";
+import { nomeLingua } from "@/lib/lingue";
+
+// La regia di scene che hanno già la loro battuta.
+//
+// Serve a un caso preciso: le scene di una variante. La battuta l'hai scritta
+// tu e non si tocca — il testo del CEO è il testo dell'ad, non un suggerimento
+// da riscrivere. Quello che manca è la traduzione visiva di quella frase, e
+// quella si può chiedere.
+//
+// Due scelte che fanno la differenza fra una regia utilizzabile e una generica:
+//
+// 1. **Il contesto è l'ad intera**, comprese le regie delle scene RIUSATE. Una
+//    variante monta insieme clip vecchie e clip nuove: se la regia nuova non
+//    nasce nello stesso mondo visivo, lo stacco si vede. Le regie esistenti
+//    sono la descrizione più precisa di quel mondo che abbiamo.
+//
+// 2. **Per una battuta cambiata si passa la regia di prima.** Non per
+//    ricopiarla — la frase è diversa, quindi il visivo deve essere diverso —
+//    ma perché ambiente, luce e palette restano quelli, e ripartire da zero
+//    significa ottenere un'altra ad in mezzo alla stessa ad.
+//
+// Costa millesimi: è testo. Le immagini e le clip NON si generano qui, e non è
+// una mancanza — si revisiona la regia prima di pagare i frame.
+
+export type EsitoRegia = {
+  ok: boolean;
+  scritte: number;
+  tokens: number;
+  error?: string;
+};
+
+export type Richiesta = {
+  id: number;
+  /**
+   * La regia che stava sulla battuta di PRIMA, per una scena sostituita.
+   *
+   * Arriva da fuori e non dalla riga della scena, perché nella variante quella
+   * riga nasce senza regia di proposito: una regia vecchia salvata su una
+   * battuta nuova sembrerebbe già fatta, e nessuno la riguarderebbe. Qui serve
+   * solo come contesto — ambiente, luce e palette restano quelli.
+   */
+  regiaPrima?: string | null;
+};
+
+export async function scriviRegie(progettoId: number, richieste: Richiesta[]): Promise<EsitoRegia> {
+  if (richieste.length === 0) return { ok: true, scritte: 0, tokens: 0 };
+  const sceneIds = richieste.map((r) => r.id);
+  const primaDi = new Map(richieste.map((r) => [r.id, (r.regiaPrima ?? "").trim()]));
+  const BRAND = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const { secrets, config } = await resolveCreds("claude");
+  const apiKey = secrets.api_key;
+  if (!apiKey) {
+    return { ok: false, scritte: 0, tokens: 0, error: "Claude non è collegato: la regia va scritta a mano nello Storyboard." };
+  }
+  const model = config.model || "claude-sonnet-5";
+
+  const [pRes, sRes] = await Promise.all([
+    supabase.from("studio_projects").select("id, name, angle, brief, style, flow")
+      .eq("id", progettoId).eq("brand", BRAND).maybeSingle(),
+    supabase.from("studio_scenes").select("id, idx, beat, section, speech, prompt, duration_s, shot, mood")
+      .eq("project_id", progettoId).eq("brand", BRAND).order("idx"),
+  ]);
+  const prog = pRes.data as { id: number; name: string; angle: string | null; brief: string | null; style: string | null; flow: string | null } | null;
+  if (!prog) return { ok: false, scritte: 0, tokens: 0, error: "Progetto inesistente" };
+
+  type S = { id: number; idx: number; beat: string | null; section: string | null; speech: string | null; prompt: string | null; duration_s: number; shot: string | null; mood: string | null };
+  const scene = ((sRes.data as S[]) ?? []);
+  const daScrivere = scene.filter((s) => sceneIds.includes(s.id));
+  if (daScrivere.length === 0) return { ok: true, scritte: 0, tokens: 0 };
+
+  const LING = await linguaProgetto(progettoId);
+  const stile = await stileEffettivo(prog.style, BRAND);
+  const flow = flowById(prog.flow);
+
+  // L'ad intera con le regie che ci sono già: è il mondo visivo in cui la
+  // regia nuova deve stare, e la fonte più precisa che abbiamo.
+  const contesto = scene.map((s) => {
+    const sez = sezioneDiScena(s.section, s.beat);
+    const riga = `${s.idx}. [${sez?.label ?? s.beat ?? "scena"}] «${(s.speech ?? "").trim()}»`;
+    const nuova = sceneIds.includes(s.id);
+    const prima = primaDi.get(s.id) ?? "";
+    return nuova
+      ? `${riga}\n   → REGIA DA SCRIVERE (id ${s.id}, ${s.duration_s}s)${prima ? `\n   regia che stava sulla battuta di prima (l'ambiente resta, il visivo cambia con la frase): ${prima}` : ""}`
+      : `${riga}${(s.prompt ?? "").trim() ? `\n   regia (già girata, non si tocca): ${s.prompt!.trim()}` : ""}`;
+  }).join("\n");
+
+  const briefing = daScrivere.map((s) => {
+    const sez = sezioneDiScena(s.section, s.beat);
+    return [
+      `— id ${s.id} · scena ${s.idx} · ${s.duration_s}s`,
+      sez ? `  cosa deve ottenere: ${sez.obiettivo}` : "",
+      sez ? `  clip consigliata: ${sez.clip}` : "",
+      s.shot ? `  mani: ${s.shot === "prodotto" ? "tiene il prodotto e lo mostra" : "libere, nessun oggetto in mano"}` : "",
+      s.mood ? `  umore: ${s.mood}` : "",
+      `  battuta (non modificabile): «${(s.speech ?? "").trim()}»`,
+    ].filter(Boolean).join("\n");
+  }).join("\n\n");
+
+  const tool = {
+    name: "regie",
+    description: "La regia delle scene richieste.",
+    input_schema: {
+      type: "object",
+      properties: {
+        scene: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "number", description: "L'id della scena, come nel briefing" },
+              regia: {
+                type: "string",
+                description: "IN ENGLISH, for the video model: what is seen, camera, subject action, what the environment does. Never describe the face.",
+              },
+            },
+            required: ["id", "regia"],
+          },
+        },
+      },
+      required: ["scene"],
+    },
+  };
+
+  const system = [
+    "Scrivi la REGIA di singole scene di un'ad che esiste già: le altre scene sono state girate e non si rifanno.",
+    "La regia è per un modello video e va in INGLESE: cosa si vede, dove sta la camera, cosa fa il soggetto, come reagisce l'ambiente.",
+    "La battuta NON si tocca: è già scritta e approvata. La regia è la traduzione VISIVA di quella frase — leggila e chiediti: se lo potessi vedere, cosa vedrei?",
+    "Mai descrivere il volto: ci pensano le foto dell'avatar o il blocco di stile.",
+    "Mai chiedere testo, sottotitoli o scritte dentro l'immagine: sono un livello del montaggio.",
+    "Le scene nuove devono montare con quelle già girate: stesso ambiente, stessa luce, stessa palette. Un'inquadratura che nasce in un altro mondo visivo si vede nello stacco.",
+    `Formato dell'ad: ${stile.nome} — ${stile.quando}`,
+    stile.camera ? `Camera di questo stile: ${stile.camera}` : "",
+    flow ? `Flow di vendita: ${flow.nome}.` : "",
+    prog.angle ? `Angolo dell'ad: ${prog.angle}` : "",
+    `La battuta è in ${nomeLingua(LING)}: non tradurla e non citarla nella regia.`,
+  ].filter(Boolean).join(" ");
+
+  let json: {
+    content?: { type: string; name?: string; input?: { scene?: { id: number; regia: string }[] } }[];
+    usage?: { input_tokens?: number; output_tokens?: number };
+    error?: { message?: string };
+  };
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      body: JSON.stringify({
+        model, max_tokens: 3000, system,
+        tools: [tool], tool_choice: { type: "tool", name: "regie" },
+        messages: [{
+          role: "user",
+          content: `L'AD INTERA, per far montare le scene nuove con quelle già girate:\n${contesto}\n\nSCENE DI CUI SCRIVERE LA REGIA:\n${briefing}`,
+        }],
+      }),
+    });
+    json = await res.json();
+    if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+  } catch (e) {
+    return { ok: false, scritte: 0, tokens: 0, error: e instanceof Error ? e.message : String(e) };
+  }
+
+  const blocco = (json.content ?? []).find((b) => b.type === "tool_use" && b.name === "regie");
+  const out = blocco?.input?.scene ?? [];
+  let scritte = 0;
+  for (const r of out) {
+    const s = daScrivere.find((x) => x.id === Number(r.id));
+    const regia = (r.regia ?? "").trim();
+    if (!s || !regia) continue;
+    const { error } = await supabase.from("studio_scenes")
+      .update({ prompt: regia, updated_at: new Date().toISOString() })
+      .eq("id", s.id).eq("brand", BRAND);
+    if (!error) scritte++;
+  }
+
+  const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
+  await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-variante-regia", model, tokens });
+
+  // Rilettura: si conta quante scene hanno DAVVERO una regia adesso.
+  const back = await supabase.from("studio_scenes").select("id, prompt")
+    .eq("project_id", progettoId).eq("brand", BRAND).in("id", sceneIds);
+  const conRegia = ((back.data as { prompt: string | null }[]) ?? []).filter((s) => (s.prompt ?? "").trim()).length;
+
+  return { ok: true, scritte: conRegia, tokens };
+}

@@ -675,6 +675,10 @@ Quattro regole, e due sono nate da un errore vero scoperto provando la funzione 
 3. **Una battuta cambiata perde il materiale.** Resta lo slot (sezione, inquadratura, luogo, umore), ma frame, clip e regia si rifanno: un frame vecchio sotto una battuta nuova è un'ad in cui il visivo non c'entra con quello che si sente, e la regia è la traduzione visiva di quella frase.
 4. **La voce unica non si copia.** Era cronometrata sul copione di prima; con una battuta cambiata i tempi non tornano.
 
+Alla creazione la **regia** delle scene nuove viene scritta subito (`lib/studio/regia-ai.ts`): la battuta è la tua e non si tocca — il testo del CEO è il testo dell'ad — quello che manca è la sua traduzione visiva. Il contesto è l'ad intera **comprese le regie delle scene riusate**, perché una variante monta insieme clip vecchie e nuove e uno stacco fra due mondi visivi si vede; per una battuta sostituita si passa anche la regia di prima, non per ricopiarla ma perché ambiente, luce e palette restano quelli. Costa millesimi: è testo.
+
+**Immagini e clip non partono.** Si revisiona la regia prima di pagare i frame: è l'unico passo del flusso in cui una revisione costa zero e salta un conto. E se Claude non è collegato la variante resta comunque — un passo di testo non si porta via un progetto già creato: lo dichiara e la regia si scrive a mano nello Storyboard.
+
 `confronta` non scrive niente e non chiama nessun modello, quindi il piano si guarda a costo zero quante volte si vuole; `crea` **ricalcola** lo stesso allineamento dagli stessi input invece di fidarsi del piano rimandato dal browser. Il numero da leggere è il risparmio: se una variante non riusa nessuna clip non è una variante, è un'altra ad — meglio saperlo prima di premere.
 
 Le righe di `studio_assets` delle scene riusate vengono clonate con `meta.riuso_da`, così la variante è completa da sola. Da qui una correzione al cestino della libreria: lo sgancio delle scene è **limitato al progetto dell'asset** (era su tutto il brand) e il file dello storage si rimuove **solo se nessun'altra riga o scena lo usa** — senza, eliminare un'immagine dalla variante avrebbe bucato l'ad originale.

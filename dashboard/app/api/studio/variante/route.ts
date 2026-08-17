@@ -5,8 +5,13 @@ import { risolviModello } from "@/lib/studio/models";
 import { durataPerSpeech } from "@/lib/studio/prompting";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { allinea, battute, stima, type Passo } from "@/lib/studio/variante";
+import { scriviRegie, type Richiesta } from "@/lib/studio/regia-ai";
 
 export const dynamic = "force-dynamic";
+// La regia delle scene nuove è una chiamata di testo: costa millesimi ma non è
+// istantanea. Senza questo margine la variante nascerebbe e il passo della
+// regia morirebbe a metà, lasciando scene vuote senza dire perché.
+export const maxDuration = 120;
 
 // La variante di un'ad che esiste già.
 //
@@ -142,6 +147,11 @@ export async function POST(req: Request) {
   // Le scene riusate: da quale scena originale arriva ognuna, per portarsi
   // dietro anche le righe della libreria.
   const riuso: { idx: number; da: Scena }[] = [];
+  // Le scene con una battuta nuova: sono quelle di cui va scritta la regia.
+  // La regia di prima viaggia qui e non nella riga della scena — salvarla
+  // sulla battuta nuova la farebbe sembrare già fatta, e nessuno la
+  // riguarderebbe.
+  const daRegia: { idx: number; regiaPrima: string | null }[] = [];
   let i = 0;
 
   const nuovaDa = (p: Passo): Record<string, unknown> | null => {
@@ -164,6 +174,7 @@ export async function POST(req: Request) {
     // visivo non c'entra con quello che si sente — e la regia si riscrive per
     // lo stesso motivo, perché è la traduzione visiva di quella frase.
     const o = "originale" in p ? perIdx.get(p.originale.idx) ?? null : null;
+    daRegia.push({ idx: i, regiaPrima: o?.prompt ?? null });
     return {
       brand: BRAND, project_id: nid, idx: i,
       beat: o?.beat ?? "nuova", section: o?.section ?? null,
@@ -195,6 +206,24 @@ export async function POST(req: Request) {
   }
   const nuoveScene = ((insS.data as { id: number; idx: number }[]) ?? []);
   const idPerIdx = new Map(nuoveScene.map((s) => [s.idx, s.id]));
+
+  // ── La regia delle scene nuove, scritta subito ───────────────────────────
+  //
+  // Il copy l'hai scritto tu e non si tocca; la regia è la traduzione visiva di
+  // quella frase e la scrive l'AI, col contesto dell'ad intera — comprese le
+  // regie delle scene riusate, perché una variante monta insieme clip vecchie e
+  // nuove e uno stacco fra due mondi visivi si vede.
+  //
+  // Immagini e clip NON partono: le riguardi prima. È l'unico passo del flusso
+  // in cui una revisione costa zero e salta un conto.
+  //
+  // Se Claude non è collegato o la chiamata fallisce, la variante resta: un
+  // passo di testo non deve portarsi via un progetto già creato. Lo si dice, e
+  // la regia si scrive a mano nello Storyboard.
+  const richieste: Richiesta[] = daRegia
+    .map((r) => ({ id: idPerIdx.get(r.idx) ?? 0, regiaPrima: r.regiaPrima }))
+    .filter((r) => r.id > 0);
+  const regia = await scriviRegie(nid, richieste);
 
   // La libreria della variante: le righe delle scene riusate vengono clonate
   // così la variante è completa da sola (le tab Immagini, Clip e Consegna
@@ -233,6 +262,8 @@ export async function POST(req: Request) {
     uguali: piano.uguali, cambiate: piano.cambiate, aggiunte: piano.aggiunte,
     fuori: taglia ? piano.fuori : 0, tenute: taglia ? 0 : piano.fuori,
     stima: conti, asset: assetClonati,
+    // La regia: quante scene nuove ce l'hanno adesso, e su quante servivano.
+    regia: { scritte: regia.scritte, richieste: richieste.length, errore: regia.error ?? null },
   });
 }
 

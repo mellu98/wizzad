@@ -51,6 +51,10 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
   const [taglia, setTaglia] = useState(false);
   const [nomeNuovo, setNomeNuovo] = useState("");
   const [piano, setPiano] = useState<Piano | null>(null);
+  // Quando la variante nasce ma la regia non si è scritta (Claude non
+  // collegato, chiamata fallita) il progetto c'è comunque: non si porta via un
+  // progetto creato per un passo di testo. Si dice, e si apre.
+  const [creata, setCreata] = useState<{ id: number; avviso: string } | null>(null);
   const [busy, setBusy] = useState<"" | "confronta" | "crea">("");
   const [err, setErr] = useState<string | null>(null);
 
@@ -68,6 +72,14 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
         setPiano(j as Piano);
         if (!nomeNuovo) setNomeNuovo(j.nome);
       } else {
+        const r = j.regia as { scritte: number; richieste: number; errore: string | null } | undefined;
+        if (r?.errore) {
+          setCreata({
+            id: j.id,
+            avviso: `La variante è stata creata con ${j.scene} scene, ma la regia delle ${r.richieste} scene nuove non è stata scritta: ${r.errore}`,
+          });
+          return;
+        }
         router.push(`/studio/${j.id}`);
       }
     } catch (e) {
@@ -118,6 +130,14 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
               </label>
 
               {err && <div className="mk-errore">{err}</div>}
+              {creata && (
+                <div className="sb-var-creata">
+                  <p>{creata.avviso}</p>
+                  <button className="sb-all" type="button" onClick={() => router.push(`/studio/${creata.id}`)}>
+                    Apri la variante
+                  </button>
+                </div>
+              )}
 
               {piano && (
                 <>
@@ -167,6 +187,14 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
                   </div>
 
                   <p className="sb-var-nota">
+                    Alla creazione: la <b>regia</b> delle {piano.cambiate + piano.aggiunte} scene nuove
+                    viene scritta subito dall&apos;AI, col contesto dell&apos;ad intera — comprese le
+                    regie delle scene riusate, perché una variante monta insieme clip vecchie e nuove
+                    e uno stacco fra due mondi visivi si vede. Costa millesimi.
+                    <b> Immagini e clip non partono</b>: le riguardi prima. È l&apos;unico passo in cui
+                    una revisione costa zero e salta un conto.
+                  </p>
+                  <p className="sb-var-nota">
                     La <b>voce unica</b> non si copia: era cronometrata sul copione di prima e con una
                     battuta cambiata i tempi non tornano. Va rifatta nella variante — è una presa
                     sola, e da lì escono anche i sottotitoli.
@@ -188,7 +216,7 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
               {piano && (
                 <button className="sb-all" type="button" disabled={busy !== ""}
                   onClick={() => chiama("crea")}>
-                  {busy === "crea" ? "Creo…" : "Crea la variante"}
+                  {busy === "crea" ? "Creo e scrivo la regia…" : "Crea la variante"}
                 </button>
               )}
             </div>
