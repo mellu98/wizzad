@@ -662,6 +662,31 @@ Nella **Lavagna** (tab del progetto) si aggiungono sezioni dal catalogo, si chie
 
 L'**angolo** lo scrivi tu, altrimenti viene preso dalla Bibbia (`04-strategia/angle`). Mai inventato.
 
+### Il monologo del cattivo — l'architettura dell'animazione
+
+L'architettura di copy più forte del formato animato, e la ragione per cui animazione e vendita vanno d'accordo: la spina dorsale è quella di sempre — problema → meccanismo → soluzioni fallite → soluzione → prova → offerta — ma **recitata da personaggi** invece che raccontata. L'animazione è ciò che rende visibile ogni voce.
+
+La parte che la rende più redditizia di un'ad in UGC è proprio la **spiegazione del meccanismo**: nel parlato di una persona è il pezzo noioso che si attraversa di corsa, qui è la parte più guardabile.
+
+Le quattro sezioni che completano l'architettura (`lib/studio/flows.ts`):
+
+- `difese_nemico` — il cattivo si vanta delle difese che ha costruito. Devono essere strutture **fisiche e vedibili**, perché più avanti le vedremo cedere. È il momento in cui chi guarda smette di sentirsi stupido: non ha fallito, è stato ostacolato;
+- `confessione` — ogni alternativa già provata **ammette il proprio limite** in prima persona, non il proprio male: un limite tecnico e verificabile, mai un insulto. Da due a quattro voci;
+- `squadra_ingredienti` — un ingrediente per volta, **un compito ciascuno**, e il compito risponde a una difesa nominata prima. Da tre a cinque, poi si fermano;
+- `contenitore` — il prodotto **non parla e non si presenta**: arriva e i personaggi entrano dentro di lui. Se parla come gli altri diventa un personaggio fra tanti; se li contiene, diventa l'unico modo di averli tutti.
+
+Due flow li usano: `monologo_cattivo` (9 sezioni, ~65s — serve un prodotto con più ingredienti e un pubblico che ha già provato altro) e `processo_confessioni` (7 sezioni, ~54s — la sezione «soluzioni fallite» portata a fare da spina dorsale, recitata come un'aula di tribunale; più corto e più facile da girare, perché le voci si somigliano e le clip si riusano).
+
+### La rotazione degli stili
+
+Il vantaggio di questi formati non è che sembrino veri: è che sembrino **diversi**. Un'ad che si vede benissimo non essere stata girata da una persona è un vantaggio, non un difetto — nel feed è contrasto, e il contrasto è ciò che ferma il pollice.
+
+Da qui la regola: **si ruota, non si ripete finché muore**. Ogni template decade, e la rotazione è come si corre più veloce del decadimento. Il selettore della nuova ad conta gli stili degli **ultimi otto progetti** del brand e lo dice: badge sul singolo stile, e un avviso in testa dalla terza volta (due possono essere una serie voluta, tre sono un'abitudine). Otto e non tutti: quello che hai fatto sei mesi fa non conta più.
+
+La famiglia `animazione` copre i due stili che mancavano al giro: `anime` (energia alta, under 30, regge male le spiegazioni lente) e `cartoon_retro` (nostalgia anni '50, pubblico sopra i 45, e l'unico in cui il cattivo risulta simpatico invece che minaccioso).
+
+Lo stile `cgi_meccanismo` è a parte perché il suo vantaggio non è estetico ma di **accesso**: la camera entra dove una telecamera non entra — intestino, articolazione, follicolo. È l'unico modo di far vedere un problema invisibile, e va chiesto esplicitamente *dentro e in movimento*: senza, il modello consegna un diagramma da libro di scuola, e un diagramma non tiene nessuno.
+
 ### I tre livelli: fondamentali, formato, stile
 
 Studiando come lavorano gli strumenti dedicati (Starpop e le sue skill) è emerso il livello che mancava. Non sono due strati ma tre, e confonderli è ciò che produce clip incoerenti:
@@ -671,6 +696,7 @@ Studiando come lavorano gli strumenti dedicati (Starpop e le sue skill) è emers
    - *i riferimenti vanno etichettati*: con più immagini allegate, senza dire quale è cosa il modello le **fonde**;
    - *le battute si scrivono*, fra virgolette, con l'emozione dichiarata;
    - *formato e durata sono impostazioni*, mai testo del prompt;
+   - *la metafora è la controfigura della promessa*: il dramma lo porta il visivo (il palloncino che si sgonfia, il parabrezza che si pulisce), il copy resta sobrio e verificabile. Visivo estremo + copy sobrio è un'ad forte che resta in aria; copy che promette su visivo tiepido è un'ad debole che viene anche bloccata — ed è la tentazione naturale del formato, perché una promessa scritta costa niente e la metafora costa una clip;
    - *il girato resta pulito da testo*: le scritte sono un livello del montaggio.
 
 2. **Formato** = protocollo di produzione, non estetica. `personaggio_parlante` (dialogo nativo, personaggio bloccato) e `progressione` (voce narrante unica, clip mute). Sbagliare protocollo non dà un video brutto: dà un video che non si monta.
@@ -685,6 +711,10 @@ Da `lib/studio/prompting.ts`, e nessuna delle due si intuisce guardando il risul
 
 1. **Ogni durata regge un numero preciso di parole** (5s→13, 8s→22, 10s→35, 15s→70). Sforare non allunga la clip: il modello accelera il parlato o taglia la frase. Il contatore è sotto ogni speech, nello storyboard e nella lavagna.
 2. **Le mani vanno dichiarate.** `studio_scenes.shot`: `prodotto` (lo tiene e lo mostra) o `libere` (gesticola, e *nessun oggetto compare in mano*). Se non lo dichiari, il modello ci mette qualcosa — spesso un prodotto che non è il nostro.
+3. **L'anti-deriva chiude ogni prompt video** (`NON_DERIVARE`): tre parole per tre derive diverse — il personaggio che cambia design, la faccia che si deforma dentro la clip, il set e i vestiti che cambiano fra un'inquadratura e l'altra. Sono i tre modi in cui un'animazione si scopre generata, e si scoprono in montaggio, cioè dopo aver pagato tutte le clip.
+4. **L'identità di un personaggio ha tre fonti diverse**, e la frase di chiusura cambia con la fonte (`descriviPersonaggio(nome, descrizione, fonte)`): `foto` quando sono allegate le foto dell'avatar, `frame` in image-to-video dove l'unica immagine allegata è il fotogramma di partenza, `testo` quando non c'è nessuna immagine — il caso dell'animazione. Dire «come nelle immagini di riferimento» quando non ci sono immagini allegate insegna al modello a immaginarsele.
+
+Un cattivo di plastilina non ha foto: la sua identità **è** il blocco di testo. `schedaPersonaggio()` si ferma a **tre tratti** di proposito — una scheda lunga viene compressa dal modello, e ogni generazione ne comprime una parte diversa, che è esattamente come si ottiene un personaggio che cambia faccia. Il blocco si ricopia parola per parola in ogni prompt: due parafrasi dello stesso personaggio sono due personaggi.
 
 Il prompt si monta nell'ordine che i modelli eseguono meglio: cosa si vede → come è ripreso → cosa fanno le mani → cosa dice parola per parola → stile. La battuta va ripetuta due volte (istruzione + script) perché è così che il lip-sync si aggancia alle parole esatte.
 

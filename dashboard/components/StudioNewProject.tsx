@@ -9,13 +9,23 @@ import { FLOWS, durataFlow } from "@/lib/studio/flows";
 // Nuova ad in due passi: PRIMA scegli il formato (i nove che funzionano nel
 // feed, dal catalogo di esempi reali), POI nome/angolo/avatar. Il preset entra
 // in ogni generazione del progetto: è quello che tiene le scene coerenti.
-export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false }: {
+export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, recenti = {} }: {
   avatars: { id: number; name: string }[];
   /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
   angoli?: string[];
   cartelle?: { id: number; name: string }[];
   /** true per la card d'ingresso della home: stesso dialog, altro vestito */
   ingresso?: boolean;
+  /**
+   * Quante volte ogni stile è stato usato negli ultimi progetti.
+   *
+   * Serve a una cosa sola: far vedere che ti stai ripetendo. Il vantaggio di
+   * questi formati è il CONTRASTO nel feed — un'ad che non somiglia a niente
+   * ferma il pollice — e nel momento in cui il feed impara il tuo stile quel
+   * vantaggio è finito. Ogni template decade; la rotazione è come si corre più
+   * veloce del decadimento.
+   */
+  recenti?: Record<string, number>;
 }) {
   const router = useRouter();
   const t = useT();
@@ -31,6 +41,9 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const [err, setErr] = useState<string | null>(null);
 
   const scelto = STILI_AD.find((s) => s.id === stile) ?? STILI_AD[0];
+  // Tre volte sullo stesso stile negli ultimi progetti è il punto in cui vale
+  // dirlo: due possono essere una serie voluta, tre sono un'abitudine.
+  const ripetuto = STILI_AD.find((s) => (recenti[s.id] ?? 0) >= 3) ?? null;
 
   async function crea() {
     if (busy || !nome.trim()) return;
@@ -65,11 +78,13 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const gruppo = (s: (typeof STILI_AD)[number]) =>
     s.famiglia === "paper" ? "Carta"
       : s.famiglia === "artigianale" ? "Artigianale"
-        : s.famiglia === "spiegazione" ? "Spiegazione"
-          : s.serveAvatar ? "Con il tuo avatar" : "Senza attori";
+        : s.famiglia === "animazione" ? "Animazione"
+          : s.famiglia === "spiegazione" ? "Spiegazione"
+            : s.serveAvatar ? "Con il tuo avatar" : "Senza attori";
   const GRUPPI: { nome: string; sub: string }[] = [
     { nome: "Con il tuo avatar", sub: "Una persona ricorrente che parla: prova sociale. Vive sulle foto di riferimento." },
-    { nome: "Spiegazione", sub: "Si vede il perché: il corpo, la storia animata, le frecce." },
+    { nome: "Spiegazione", sub: "Si vede il perché: dentro il corpo, la storia animata, le frecce." },
+    { nome: "Animazione", sub: "Si vede benissimo che non l'ha girata una persona, ed è il vantaggio: nel feed è contrasto." },
     { nome: "Senza attori", sub: "Niente volti da tenere coerenti: i più economici e veloci da iterare." },
     { nome: "Carta", sub: "Il materiale è il personaggio. Le transizioni le porta la carta stessa." },
     { nome: "Artigianale", sub: "Stop-motion: plastilina, lana, miniature. Si ferma il pollice." },
@@ -102,6 +117,14 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
               <button className="fp-x" onClick={() => setAperto(false)} type="button" aria-label="Chiudi">✕</button>
             </div>
             <div className="snp snp-dlg-body">
+              {ripetuto && (
+                <p className="snp-ruota">
+                  <b>Stai ripetendo lo stile.</b> {ripetuto.nome} è {recenti[ripetuto.id]} degli
+                  ultimi progetti. Il vantaggio di questi formati è che non somigliano a niente
+                  nel feed: appena il feed impara il tuo stile, quel vantaggio è finito. Prova un
+                  altro gruppo per questa ad.
+                </p>
+              )}
               {GRUPPI.map((g) => {
         const stili = STILI_AD.filter((s) => gruppo(s) === g.nome);
         if (stili.length === 0) return null;
@@ -116,6 +139,12 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                   <span className="snp-stile-ic">{s.icon}</span>
                   <b>{s.nome}</b>
                   <em>{s.tagline}</em>
+                  {!!recenti[s.id] && (
+                    <span className="snp-stile-usato"
+                      title={`Usato in ${recenti[s.id]} degli ultimi progetti: ruotare tiene il vantaggio`}>
+                      ×{recenti[s.id]}
+                    </span>
+                  )}
                 </button>
               ))}
             </div>

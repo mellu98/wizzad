@@ -286,6 +286,46 @@ export const STILI_AD: StileAd[] = [
     ],
   },
   {
+    // Il meccanismo in CGI: la ripresa che nessun creator può girare.
+    //
+    // Il vantaggio di questo stile non è la bellezza, è l'ACCESSO: la camera
+    // entra dove una telecamera non entra — nell'intestino, nell'articolazione,
+    // nel follicolo. È l'unico modo di far vedere un problema invisibile, e
+    // trasforma la spiegazione del meccanismo — la parte noiosa che ogni ad in
+    // UGC attraversa di corsa — nella parte più guardabile.
+    //
+    // La regola di conformità vale qui più che altrove: la metafora visiva
+    // porta il dramma, così il copy non deve esagerare. Un palloncino che si
+    // sgonfia dice quello che una promessa sul peso non può dire.
+    id: "cgi_meccanismo",
+    nome: "Meccanismo in CGI",
+    icon: "🔬",
+    famiglia: "spiegazione",
+    tagline: "La camera entra nel corpo: il problema invisibile si vede.",
+    quando: "Quando il problema è dentro e non si può filmare: intestino, articolazione, follicolo, cuoio capelluto, sottopelle. È la ripresa che nessun creator può girare, e regge da sola tutta la spiegazione del meccanismo.",
+    immagine:
+      "Hyperreal medical CGI cutaway: photoreal anatomical cross-section rendered like a broadcast science documentary, wet subsurface-scattered tissue with real translucency, volumetric light shafts through the interior, shallow macro depth of field, dark background falling off around a single lit structure.",
+    video:
+      "Slow continuous endoscopic camera travel through the interior, the tissue reacting as the camera passes. One clear structure in focus at a time. No cuts inside the shot, no strobing, no text overlays.",
+    serveAvatar: false,
+    fisicita:
+      "Photoreal 3D medical render with wet translucent tissue, subsurface scattering and real volumetric lighting — not a flat medical diagram, not a plastic anatomy model, not a cartoon.",
+    camera:
+      "The camera is INSIDE the body, endoscopic: it travels forward slowly along the structure at close range. State the structure it travels through. Never a full-body view from outside — that is a diagram, and a diagram does not hold anyone.",
+    moto: [
+      { mossa: "Viaggio endoscopico in avanti", come: "slow forward endoscopic travel along the interior, tissue passing close to the lens", resa: "buona" },
+      { mossa: "Il danno che avanza", come: "the damage spreads visibly across the tissue as the camera holds on it", resa: "buona" },
+      { mossa: "Il rimedio che si diffonde", come: "a warm glow spreads through the tissue from one point outward, the inflamed red receding as it passes", resa: "buona" },
+      { mossa: "Sezione che si apre", come: "the outer layer opens away like a cutaway, revealing the interior beneath", resa: "media" },
+    ],
+    errori: [
+      { sintomo: "Esce un diagramma piatto invece di una ripresa", rimedio: "Dichiara che la camera è DENTRO e in movimento: «inside the [structure], endoscopic, travelling forward». Senza, il modello consegna un'illustrazione da libro di scuola." },
+      { sintomo: "Sembra un modellino di plastica", rimedio: "«wet, translucent, subsurface scattering, volumetric light» in ogni prompt, e togli qualunque parola tipo «diagram», «model» o «illustration»." },
+      { sintomo: "Troppa roba nell'inquadratura e non si capisce niente", rimedio: "Una struttura illuminata per clip, il resto in caduta di luce. La profondità macro è ciò che dice a chi guarda dove guardare." },
+      { sintomo: "Il visivo promette più di quanto il copy possa dire", rimedio: "È il verso giusto: la metafora porta il dramma, il copy resta sobrio. Il contrario — copy che esagera su un visivo tiepido — è quello che fa cadere l'ad." },
+    ],
+  },
+  {
     // La lavagnetta: l'unico stile che VIVE di testo in scena. La regola
     // «niente testo nel girato» qui si rovescia (testoInScena), ma resta
     // ferma su una cosa: si scrive SOLO ciò che la regia detta fra
@@ -485,6 +525,67 @@ export const STILI_AD: StileAd[] = [
     ],
     errori: [
       { sintomo: "Sembra una foto vera sfocata, non una miniatura", rimedio: "Dichiara l'angolo dall'alto e i materiali del modellino: senza quelli il tilt-shift è solo sfocatura." },
+    ],
+  },
+  // ── Animazione disegnata: i due stili della rotazione che mancavano ──────
+  //
+  // Il vantaggio di questa famiglia non è che sembri vera: è che sembri
+  // DIVERSA. Un'ad che si vede benissimo non essere stata girata da una
+  // persona oggi è un vantaggio, non un difetto — nel feed è contrasto, ed è
+  // il contrasto che ferma il pollice. Per questo si RUOTA: nel momento in cui
+  // il feed impara il tuo stile, il vantaggio è finito.
+  {
+    id: "anime",
+    nome: "Anime",
+    icon: "🌀",
+    famiglia: "animazione",
+    tagline: "Energia alta, tagli secchi, pubblico giovane.",
+    quando: "Pubblico under 30 e beat ad alta intensità: la reazione esagerata, il momento di svolta, la sfida. Regge male le spiegazioni lente — per quelle serve un altro stile.",
+    immagine:
+      "Anime cel-animation frame: hand-inked line work with flat cel shading and hard-edged shadows, saturated palette, dramatic sky or speed-line background, expressive oversized eyes with a single bright highlight, subject filling the frame from a low dramatic angle.",
+    video:
+      "Anime motion: limited frame-rate animation with held key poses and sudden snaps between them, speed lines and impact frames on the accents, the background sliding while the subject holds. Hard cuts, never dissolves.",
+    serveAvatar: false,
+    fisicita:
+      "Traditional 2D anime cel animation with visible ink lines and flat cel shading — not 3D, not a digital painting with soft airbrushed gradients, not a Western cartoon.",
+    camera:
+      "Low dramatic angle on the subject, or a hard profile. State the angle: this style dies in a neutral front-on medium shot, which is exactly what the model defaults to.",
+    moto: [
+      { mossa: "Snap fra due pose", come: "the subject holds a key pose, then snaps hard into the next one with a single impact frame between", resa: "buona" },
+      { mossa: "Linee di velocità", come: "radial speed lines burst behind the subject on the accent", resa: "buona" },
+      { mossa: "Fondo che scorre, soggetto fermo", come: "the background pans fast while the subject holds still in frame", resa: "buona" },
+      { mossa: "Zoom secco sull'occhio", come: "hard cut into an extreme close-up of one eye, the highlight flaring", resa: "media" },
+    ],
+    errori: [
+      { sintomo: "Esce un disegno digitale morbido, non anime", rimedio: "«hand-inked line work, flat cel shading, hard-edged shadows» verbatim, e nessuna parola tipo «painterly», «soft» o «gradient»." },
+      { sintomo: "Il personaggio cambia faccia fra le clip", rimedio: "Questo stile non vive su foto: l'identità è un blocco di testo. Due o tre dettagli fisici scritti una volta, ricopiati parola per parola in ogni prompt — mai riscritti con altre parole." },
+      { sintomo: "Il movimento è fluido e sembra un 3D", rimedio: "«limited frame-rate, held key poses, sudden snaps»: l'animazione a scatti è il linguaggio, non un limite del modello." },
+    ],
+  },
+  {
+    id: "cartoon_retro",
+    nome: "Cartone anni '50",
+    icon: "📺",
+    famiglia: "animazione",
+    tagline: "Nostalgia stampata: il pubblico sopra i 45 si ferma.",
+    quando: "Pubblico maturo: la nostalgia è il gancio prima ancora del messaggio. Ottimo su prodotti che vogliono sembrare «di una volta» — e sui beat in cui il cattivo deve risultare simpatico invece di spaventoso.",
+    immagine:
+      "1950s rubber-hose cartoon frame: thick uneven ink outlines, limited flat palette of cream, mustard, brick red and teal, halftone dot texture and visible film grain over the whole image, characters with round pie-cut eyes and bendy limbs, simple painted background.",
+    video:
+      "Vintage cartoon motion: bouncy rubber-hose limbs, squash and stretch on every accent, the whole frame breathing slightly as if printed on film. Frame jitter and dust specks welcome. Hard cuts.",
+    serveAvatar: false,
+    fisicita:
+      "Hand-drawn vintage animation photographed off film — thick ink lines, halftone print texture, grain and slight frame jitter. Not a modern flat vector cartoon, not 3D, not clean digital line art.",
+    camera:
+      "Flat theatrical staging: the camera sits square on the scene like a stage, subject centred, painted background behind. Depth comes from the drawing, never from a lens — a shallow depth of field breaks the whole illusion.",
+    moto: [
+      { mossa: "Squash and stretch sull'accento", come: "the character squashes and stretches on the accent, limbs bending like rubber hose", resa: "buona" },
+      { mossa: "Ciclo di camminata laterale", come: "side-on bouncy walk cycle across the flat painted background", resa: "buona" },
+      { mossa: "Pellicola che salta", come: "slight frame jitter and dust specks, as if projected from old film", resa: "media" },
+    ],
+    errori: [
+      { sintomo: "Esce un cartone moderno pulito", rimedio: "La texture è tutto: «halftone dot texture, film grain, thick uneven ink outlines». Senza quelle tre, il modello consegna vettoriale piatto." },
+      { sintomo: "La palette è troppo accesa", rimedio: "Nomina i colori uno per uno («cream, mustard, brick red, teal»): «retro palette» non basta, il modello la interpreta come saturata." },
     ],
   },
   // ── Testo e sensoriale ───────────────────────────────────────────────────

@@ -83,6 +83,12 @@ export const FONDAMENTALI: Regola[] = [
     perche: "Scritti nel prompt il modello prova a disegnarli — compaiono bordi neri, scritte «9:16», cornici.",
   },
   {
+    id: "metafora",
+    titolo: "La metafora è la controfigura della promessa",
+    regola: "Il dramma lo porta il visivo, non le parole: un palloncino che si sgonfia, un parabrezza appannato che si pulisce, una parete che cede. Il copy resta sobrio e verificabile, e su tutto ciò che si ingerisce va il disclaimer.",
+    perche: "Un visivo estremo con un copy sobrio è un'ad forte che resta in aria. Un copy che promette su un visivo tiepido è un'ad debole che viene anche bloccata — ed è la tentazione naturale di questo formato, perché scrivere una promessa costa niente e girare la metafora costa una clip.",
+  },
+  {
     id: "testo",
     titolo: "Il girato resta pulito da testo",
     regola: "Nessun sottotitolo, nessuna scritta dentro le immagini e le clip generate. Il testo è un livello del montaggio.",
@@ -227,16 +233,77 @@ export function etichettaRiferimenti(rif: { url: string; cosa: string }[]): stri
 }
 
 /**
+ * Da dove viene l'identità di un personaggio in QUESTA generazione.
+ *
+ * Non è un dettaglio: la frase di chiusura cambia, e dire «come nelle immagini
+ * di riferimento» quando non ci sono immagini allegate insegna al modello a
+ * inventarsele.
+ *
+ *   foto  → sono allegate le foto del personaggio (avatar): l'identità è lì;
+ *   frame → è allegato solo il frame di partenza (una clip image-to-video):
+ *           la continuità si chiede su quel fotogramma, non su foto assenti;
+ *   testo → non c'è nessuna immagine. È il caso dell'animazione: un cattivo di
+ *           plastilina non ha foto, la sua identità È il blocco di testo. Va
+ *           ricopiato parola per parola in ogni prompt, mai riformulato — due
+ *           parafrasi dello stesso personaggio sono due personaggi.
+ */
+export type FonteIdentita = "foto" | "frame" | "testo";
+
+/**
  * La descrizione del personaggio da ripetere in ogni generazione, che è il
  * fondamentale n.1. Allegare le foto non basta: vanno anche descritte, perché
- * il modello non sa quale parte dell'immagine deve tenere.
+ * il modello non sa quale parte dell'immagine deve tenere. E quando le foto non
+ * ci sono affatto, la descrizione non è un aiuto: è tutta l'identità.
  */
-export function descriviPersonaggio(nome: string, descrizione: string | null): string {
+export function descriviPersonaggio(
+  nome: string,
+  descrizione: string | null,
+  fonte: FonteIdentita = "foto",
+): string {
   const d = (descrizione ?? "").trim();
+  if (fonte === "testo") {
+    return d
+      ? `The character is ${nome}: ${d}. This description IS the character's identity — reproduce every detail of it exactly as written. Do not reinterpret it, do not add features, do not simplify it.`
+      : `The character is ${nome}. No physical description was given, so keep the character as plain and neutral as possible instead of inventing features.`;
+  }
+  if (fonte === "frame") {
+    return d
+      ? `The character is ${nome}: ${d}. Keep the exact same character as in the starting frame — same face, same build, same hair, same clothing.`
+      : `Keep the exact same character as in the starting frame: same face, same build, same hair, same clothing.`;
+  }
   return d
     ? `The character is ${nome}: ${d}. Keep the exact same face, age, build and hair as in the reference images.`
     : `Keep the exact same person as in the reference images: same face, same age, same build, same hair.`;
 }
+
+/**
+ * La scheda di un personaggio animato, da scrivere UNA volta e ricopiare.
+ *
+ * Due o tre dettagli fisici, non dieci: una scheda lunga viene compressa dal
+ * modello e ogni generazione ne comprime una parte diversa — che è
+ * esattamente come si ottiene un personaggio che cambia faccia. Tre dettagli
+ * scelti bene tengono meglio di dieci elencati.
+ *
+ * Il nome del personaggio entra nella scheda di proposito: dà al modello un
+ * appiglio unico, e a chi scrive un modo di parlarne senza ridescriverlo.
+ */
+export function schedaPersonaggio(nome: string, tratti: string[]): string {
+  const t = tratti.map((x) => x.trim()).filter(Boolean).slice(0, 3);
+  if (t.length === 0) return "";
+  return `${nome}: ${t.join(", ")} — same design in every shot.`;
+}
+
+/**
+ * L'assicurazione contro la deriva, in coda a ogni prompt video.
+ *
+ * Tre parole per tre derive diverse, e vanno chieste tutte e tre: il
+ * personaggio che cambia design, la faccia che si deforma dentro la clip, il
+ * set e i vestiti che cambiano fra un'inquadratura e l'altra. Sono i tre modi
+ * in cui un'animazione si scopre generata — e si scoprono in montaggio, cioè
+ * dopo aver pagato tutte le clip.
+ */
+export const NON_DERIVARE =
+  "No character drift, no morphing faces, consistent set and clothing throughout the shot.";
 
 /** I tre livelli di movimento: almeno due, sempre. */
 export const TRE_LIVELLI =

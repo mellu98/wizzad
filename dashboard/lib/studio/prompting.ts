@@ -14,6 +14,7 @@
 // Solo dati e funzioni pure: questo file attraversa il confine client/server.
 
 import { lingua, LINGUA_DEFAULT } from "@/lib/lingue";
+import { NON_DERIVARE } from "@/lib/studio/formati";
 
 // ── 1. Il budget di parole ────────────────────────────────────────────────
 // Tabella dal riferimento. Non è lineare: le clip lunghe reggono un parlato
@@ -295,6 +296,9 @@ export function promptVideo(opts: {
 
   if (opts.movimento !== false) parti.push(TRE_LIVELLI);
   if (opts.selfie) parti.push(CHIUSURA_UGC);
+  // In coda, sempre: le tre derive che si scoprono solo in montaggio. Costa
+  // una riga e salva la clip in cui il personaggio cambia faccia a metà.
+  parti.push(NON_DERIVARE);
 
   return parti.filter(Boolean).join("\n\n");
 }

@@ -550,6 +550,45 @@ export const SEZIONI: Sezione[] = [
     concetto: "Il ponte meccanismo → vita di chi guarda.",
     clip: "Lo stacco sul mondo di chi guarda: la scena di vita che il meccanismo rende possibile.",
   },
+  // ── Il monologo del cattivo, completato ──────────────────────────────────
+  //
+  // Le quattro sezioni che mancavano per costruire l'architettura intera. È la
+  // stessa spina dorsale di sempre — problema, meccanismo, soluzioni fallite,
+  // soluzione, prova, offerta — ma recitata da personaggi invece che
+  // raccontata. Ed è per questo che va d'accordo con l'animazione meglio di
+  // qualsiasi altro formato: qui ogni voce ha un corpo da far vedere.
+  //
+  // La parte che rende questa architettura più redditizia di un'ad in UGC è
+  // proprio la spiegazione del meccanismo: nel parlato di una persona è il
+  // pezzo noioso che si attraversa di corsa, qui è la parte più guardabile.
+  {
+    id: "difese_nemico", label: "Le difese del nemico", durata: 8,
+    obiettivo: "Spiegare, in bocca al cattivo, perché finora non ha funzionato niente — e togliere la colpa a chi guarda.",
+    regola: "Il cattivo si vanta delle sue difese in prima persona: «ho costruito queste pareti perché il tuo sistema immunitario non mi veda». La difesa deve essere una struttura FISICA e vedibile, non un concetto: è la cosa che la soluzione dovrà rompere più avanti.",
+    concetto: "Se il nemico si è difeso, chi guarda non ha fallito: è stato ostacolato. È il momento in cui smette di sentirsi stupido e comincia ad ascoltare.",
+    clip: "Il cattivo mostra la sua difesa e la accarezza: la parete, il velo, lo strato. Si vede da cosa è fatta, perché dopo la vedremo cedere.",
+  },
+  {
+    id: "confessione", label: "La confessione delle alternative", durata: 9,
+    obiettivo: "Bruciare ogni soluzione che chi guarda ha già provato, senza attaccare nessuno: la fa confessare da sola.",
+    regola: "Ogni alternativa parla in prima persona e AMMETTE il proprio limite — non il proprio male: il limite. «Sono la capsula: l'acido dello stomaco mi scioglie prima che io arrivi.» «Sono la caramella gommosa: sono soprattutto zucchero.» Un limite tecnico e verificabile per ciascuna, mai un insulto. Da due a quattro voci, non di più.",
+    concetto: "Chi guarda ha già speso soldi altrove. Finché non capisce PERCHÉ quei soldi non hanno funzionato, la tua soluzione è la prossima della lista — non la risposta.",
+    clip: "Ogni alternativa entra in scena, dice la sua riga e si ritira o cede fisicamente (si scioglie, si sgonfia, si spezza). Una per clip, stessa inquadratura per tutte: è il ritmo che fa la sequenza.",
+  },
+  {
+    id: "squadra_ingredienti", label: "La squadra si presenta", durata: 10,
+    obiettivo: "Trasformare la lista degli ingredienti nella squadra che risolve: ognuno con un compito solo.",
+    regola: "Un ingrediente per volta, «io sono X, io faccio Y» — UN compito ciascuno, mai due. Il compito deve rispondere a una difesa nominata prima. Da tre a cinque, poi si fermano: oltre, chi guarda smette di contare.",
+    concetto: "Un ingrediente da solo è un nome. Una squadra che si assembla è una storia, e ogni membro è la risposta a un problema che hai già visto in faccia.",
+    clip: "Gli ingredienti entrano uno per uno da una direzione dichiarata e si mettono in fila: la formazione si compone sotto gli occhi. Riallega la scheda di ognuno.",
+  },
+  {
+    id: "contenitore", label: "Il prodotto è il contenitore", durata: 7,
+    obiettivo: "Far entrare il prodotto come la cosa che TIENE la squadra, non come un nuovo personaggio.",
+    regola: "Il prodotto non si presenta e non parla: arriva e i personaggi entrano dentro di lui. Il nome del prodotto si dice una volta sola, qui. L'etichetta deve corrispondere alla foto del prodotto vero, allegata a questa clip.",
+    concetto: "Se il prodotto parla come gli altri diventa un personaggio fra tanti. Se li contiene, diventa l'unico modo di averli tutti.",
+    clip: "Il prodotto entra in scena e gli ingredienti-personaggi vengono risucchiati o salgono dentro; l'etichetta resta nitida e leggibile. Foto del prodotto allegata.",
+  },
 ];
 
 export const sezioneById = (id: string | null | undefined): Sezione | null =>
@@ -783,6 +822,18 @@ export const FLOWS: Flow[] = [
     fonte: "Formato Starpop talking-object — struttura «I am X. I do Y. So Z.»",
     quando: "Quando il prodotto/ingrediente può diventare un personaggio. Modulare: uno o più personaggi, ognuno col suo giro io sono → faccio → quindi. Variante «cattivo→eroe»: si apre con hook_villain. Stili: oggetto parlante, 3D educativo, famiglia clay.",
     sezioni: ["hook_villain", "io_sono", "io_faccio", "quindi_tu", "prodotto", "cta_urgenza"],
+  },
+  {
+    id: "monologo_cattivo", nome: "Il monologo del cattivo (completo)",
+    fonte: "Parassiti («siamo i tuoi parassiti, viviamo qui da anni») — 93 giorni in aria, pagina con 193 ad attive",
+    quando: "L'architettura più forte dell'animazione, e la più lunga: il problema si presenta in prima persona, spiega come fa il danno, si vanta delle difese che ha costruito, poi ogni soluzione già provata confessa il proprio limite, gli ingredienti si presentano come squadra e il prodotto li contiene. Serve un prodotto con più ingredienti e un pubblico che ha già provato altro. Stili: famiglia clay, meccanismo in CGI, animazione.",
+    sezioni: ["hook_villain", "io_faccio", "quindi_tu", "difese_nemico", "confessione", "squadra_ingredienti", "contenitore", "garanzia", "urgenza"],
+  },
+  {
+    id: "processo_confessioni", nome: "Il processo alle alternative",
+    fonte: "Mullein («ho messo sotto processo ogni prodotto: ecco cosa hanno confessato») — 107 giorni in aria",
+    quando: "Mercato affollato in cui chi guarda ha già comprato due o tre alternative e nessuna ha funzionato. È la sezione «soluzioni fallite» portata a fare da spina dorsale di tutta l'ad, recitata come un'aula di tribunale. Più corto del monologo e più facile da girare: le voci si somigliano, quindi le clip si riusano.",
+    sezioni: ["hook_vs_competizione", "confessione", "confessione", "meccanismo_unico", "contenitore", "prova_sociale", "cta_urgenza"],
   },
 ];
 

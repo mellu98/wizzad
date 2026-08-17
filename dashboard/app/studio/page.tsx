@@ -91,6 +91,14 @@ export default async function StudioPage() {
   for (const r of ((copRes.data as { project_id: number; start_image_url: string | null }[]) ?? [])) {
     if (r.start_image_url && !copertine.has(r.project_id)) copertine.set(r.project_id, r.start_image_url);
   }
+  // Gli stili degli ultimi otto progetti: serve a far vedere che ti stai
+  // ripetendo. Il vantaggio di questi formati è il contrasto nel feed, e nel
+  // momento in cui il feed impara il tuo stile quel vantaggio è finito. Otto
+  // e non tutti: quello che hai fatto sei mesi fa non conta più.
+  const recenti: Record<string, number> = {};
+  for (const p of progetti.slice(0, 8)) {
+    if (p.style) recenti[p.style] = (recenti[p.style] ?? 0) + 1;
+  }
   const avatarRows = (avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [];
   const avatars: Avatar[] = avatarRows.map((a) => ({ id: a.id, name: a.name }));
   const conFoto = avatarRows.filter((a) => (a.reference_urls?.length ?? 0) > 0).length;
@@ -147,6 +155,7 @@ export default async function StudioPage() {
         <StudioNewProject
           avatars={avatars} angoli={angoliBibbia}
           cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))}
+          recenti={recenti}
           ingresso
         />
         <Link className="clh-ing clh-ing-acceso" href="/studio/framework">
@@ -299,7 +308,7 @@ export default async function StudioPage() {
             <h3>{t("Progetti")}</h3>
             <span className="crt-head-destra">
               <StudioCartelle />
-              <StudioNewProject avatars={avatars} angoli={angoliBibbia} cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))} />
+              <StudioNewProject avatars={avatars} angoli={angoliBibbia} cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))} recenti={recenti} />
             </span>
           </div>
           {progetti.length === 0 ? (

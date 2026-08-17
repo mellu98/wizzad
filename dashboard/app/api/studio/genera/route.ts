@@ -271,7 +271,10 @@ export async function POST(req: Request) {
     if (avId) {
       const av = await supabase.from("studio_avatars").select("name, description").eq("id", avId).maybeSingle();
       const a = av.data as { name: string; description: string | null } | null;
-      if (a) chiE = descriviPersonaggio(a.name, a.description);
+      // «frame» e non «foto»: in image-to-video l'unica immagine allegata è il
+      // fotogramma di partenza. Chiedere continuità con foto che non sono
+      // allegate insegna al modello a immaginarsele.
+      if (a) chiE = descriviPersonaggio(a.name, a.description, "frame");
     }
 
     const emozioneV = promptEmozione(sc.mood as string | null);
