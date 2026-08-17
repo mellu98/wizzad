@@ -9,6 +9,7 @@ import StudioLavagna from "@/components/StudioLavagna";
 import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
 import StudioVariante from "@/components/StudioVariante";
+import RegiaIdea from "@/components/RegiaIdea";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
 import { STILI_AD } from "@/lib/studio/styles";
@@ -1059,6 +1060,13 @@ export default function StudioBoard({
                           title={t("L'AI scrive la regia leggendo il copy di questa scena")} onClick={() => rigeneraRegia(s.id)}>
                           {busy[`regia-${s.id}`] ? t("scrivo…") : `✦ ${t("Scrivila dal copy")}`}
                         </button>
+                      )}
+                      {/* In alto a destra: l'idea creativa. Entra nella regia
+                          che c'è già invece di essere appesa al prompt, così il
+                          risultato è testo da rileggere — non una sorpresa che
+                          si scopre nel frame. */}
+                      {(s.prompt ?? "").trim() && (
+                        <RegiaIdea progettoId={progettoId} scenaId={s.id} scena={s.idx} regia={s.prompt ?? ""} />
                       )}
                     </span>
                     {/* Mentre l'AI riscrive, il posto dove arriverà è visibile:

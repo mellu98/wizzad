@@ -68,7 +68,19 @@ function layoutDaSplit(split: SplitOut, avatars: { id: number; name: string }[])
 }
 
 export async function POST(req: Request) {
-  let body: { progetto_id?: number; azione?: string; testo?: string; secondi?: number; scena_id?: number; forza?: boolean };
+  let body: {
+    progetto_id?: number; azione?: string; testo?: string; secondi?: number;
+    scena_id?: number; forza?: boolean;
+    /**
+     * L'idea creativa da INTEGRARE nella regia esistente.
+     *
+     * Non sostituisce la regia e non è una direttiva appesa al prompt: viene
+     * tradotta nel linguaggio visivo di quella scena, e il risultato è testo
+     * che puoi rileggere e correggere prima di pagare un frame. È la
+     * differenza fra dirigere e sperare.
+     */
+    idea?: string;
+  };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
   if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
@@ -101,13 +113,16 @@ export async function POST(req: Request) {
   if (body.azione === "regie") {
     const stileR = stileById(prog.style);
     const scRes = await supabase.from("studio_scenes")
-      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood, beat")
+      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood, beat, layout")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
-    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null; beat: string | null }[]) ?? [];
+    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null; beat: string | null; layout: unknown }[]) ?? [];
     const conCopy = tutte.filter((s) => (s.speech ?? "").trim());
     // Tre modi: default = solo le scene senza regia; forza = riscrive anche
     // quelle che ce l'hanno (il copy è cambiato); scena_id = una sola.
     const soloId = Number(body.scena_id) || null;
+    // L'idea creativa vale su UNA scena: integrarla in tutte significherebbe
+    // la stessa trovata ripetuta otto volte, che è il contrario di un'idea.
+    const idea = soloId ? String(body.idea ?? "").trim().slice(0, 600) : "";
     const daFare = conCopy.filter((s) =>
       soloId ? s.id === soloId : (body.forza === true || !(s.prompt ?? "").trim()));
     if (daFare.length === 0) return NextResponse.json({ ok: true, n: 0, nota: "Tutte le scene con copy hanno già la regia" });
@@ -162,6 +177,9 @@ export async function POST(req: Request) {
             `Sei il regista di ads a risposta diretta. Progetto: «${prog.name}». Ricevi lo speech di ogni scena, in sequenza, e scrivi la REGIA di ognuna: in INGLESE, per i modelli video, in QUEST'ORDINE — cosa si vede, come è inquadrato, l'azione, la luce. Mai descrivere il volto (lo tengono le foto di riferimento). Una mossa di camera per scena. Le regie devono LEGARSI: stessa ambientazione finché il copy resta nello stesso posto, progressione visiva che segue la vendita, e ogni regia deve reggere come singolo fotogramma forte. ` +
             "Oltre alla regia dichiari l'ASSETTO della scena: se il copy nomina o implica un personaggio o un luogo del cast disponibile, mettilo in `personaggio` e `luogo` (mai nomi fuori elenco); lo stato d'animo dominante in `emozione`. " +
             "Se una scena mostra DUE mondi o personaggi contemporaneamente (confronto, stacco fra due, prima/dopo) compila anche `split`: la scena verrà composta come split-screen in automatico. " +
+            (idea
+              ? "Per la scena marcata riceverai la REGIA ATTUALE e un'IDEA CREATIVA del regista: il tuo lavoro è integrare l'idea in quella regia, non riscriverla da zero. Conserva ambiente, luce, palette, inquadratura e personaggi; cambia solo ciò che l'idea richiede, e traducila in cose che si vedono. "
+              : "") +
             `Formato dell'ad: ${stileR.nome} — ${stileR.quando}` + (prog.angle ? ` Angolo: ${prog.angle}.` : ""),
           tools: [toolRegie], tool_choice: { type: "tool", name: "regie" },
           messages: [{
@@ -173,11 +191,27 @@ export async function POST(req: Request) {
               (luoghi.length ? `LUOGHI DISPONIBILI: ${luoghi.map((l) => `${l.name}${l.description ? ` — ${l.description.slice(0, 90)}` : ""}`).join("; ")}\n` : "") +
               "\nLA SEQUENZA COMPLETA (contesto):\n" +
               conCopy.map((s) => {
-                const marca = daFare.some((d) => d.id === s.id) ? " [SCRIVI LA REGIA]" : "";
-                const regiaEsistente = (s.prompt ?? "").trim() && !marca ? ` — regia esistente: ${(s.prompt as string).slice(0, 120)}` : "";
+                const daScrivere = daFare.some((d) => d.id === s.id);
+                const marca = daScrivere ? " [SCRIVI LA REGIA]" : "";
+                // Con un'idea creativa la regia della scena target si passa
+                // INTERA: è la base da integrare, non un contesto da evitare.
+                // Senza idea resta nascosta, così il modello la riscrive da
+                // capo sul copy invece di ricopiarla.
+                const regiaEsistente = (s.prompt ?? "").trim()
+                  ? (daScrivere && idea
+                      ? `\n   REGIA ATTUALE, da conservare e integrare:\n   ${(s.prompt as string).trim()}`
+                      : !daScrivere ? ` — regia esistente: ${(s.prompt as string).slice(0, 120)}` : "")
+                  : "";
                 return `Scena ${s.idx} · ${s.duration_s}s${marca} — SPEECH: "${(s.speech as string).trim()}"${regiaEsistente}`;
               }).join("\n") +
-              `\n\nScrivi la regia SOLO per le scene marcate [SCRIVI LA REGIA] (${daFare.map((d) => d.idx).join(", ")}), coerente con le regie esistenti attorno.`,
+              `\n\nScrivi la regia SOLO per le scene marcate [SCRIVI LA REGIA] (${daFare.map((d) => d.idx).join(", ")}), coerente con le regie esistenti attorno.` +
+              (idea
+                ? `\n\nIDEA CREATIVA DEL REGISTA, da integrare nella regia attuale: «${idea}»\n` +
+                  "Parti dalla REGIA ATTUALE e tienila: ambiente, luce, palette, inquadratura e personaggi restano quelli. " +
+                  "Aggiungi o modifica SOLO ciò che serve per realizzare l'idea, tradotta in cose che si vedono — un'azione, un oggetto, un movimento di camera, un cambio di luce. " +
+                  "Se l'idea contraddice il copy della scena, vince il copy: l'idea si realizza nel modo che non lo smentisce. " +
+                  "Non aggiungere testo o scritte in scena, e non descrivere il volto."
+                : ""),
           }],
         }),
       });
@@ -206,6 +240,13 @@ export async function POST(req: Request) {
       if (r.split?.sinistra && r.split?.destra) {
         const { layout, regia } = layoutDaSplit(r.split, avatars);
         patch.layout = layout; patch.prompt = regia; splitAuto += 1;
+      } else if (idea && scena.layout) {
+        // Integrando un'idea in una scena GIÀ composta, il layout non si
+        // tocca. Azzerarlo staccherebbe in silenzio le foto del secondo
+        // personaggio (è il layout che le allega etichettate per lato), e la
+        // regia split-screen verrebbe generata con un volto solo — un danno
+        // che si scopre guardando il frame.
+        patch.prompt = (r.regia as string).trim();
       } else {
         patch.prompt = (r.regia as string).trim(); patch.layout = null;
       }

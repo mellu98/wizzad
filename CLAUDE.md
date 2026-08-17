@@ -685,6 +685,18 @@ Le righe di `studio_assets` delle scene riusate vengono clonate con `meta.riuso_
 
 Le prove stanno in `dashboard/scripts/prova-variante.ts` e comprendono il copione vero di un'ad da 18 scene: cambiando l'apertura devono risultare 17 clip riusate e una da rifare.
 
+### L'idea creativa dentro la regia
+
+In alto a destra della regia, in ogni scena dello Storyboard, c'è **✦ idea creativa**: si scrive cosa si vuole vedere in più («il pelato resta impassibile mentre intorno esplodono coriandoli») e l'AI la **integra nella regia che c'è già** — ambiente, luce, palette, inquadratura e personaggi restano quelli, cambia solo ciò che l'idea richiede.
+
+Perché non è il campo «Direttive clip»: quello attacca il tuo testo in coda al prompt così com'è, e il modello ne fa quello che vuole. Qui l'idea viene **tradotta nel linguaggio visivo della scena** e il risultato è la regia riscritta: testo che rileggi e correggi prima di pagare un frame. È la differenza fra dirigere e sperare, e costa millesimi contro i cinquanta centesimi di una clip sbagliata.
+
+Tre regole ferme (`app/api/studio/adatta/`, azione `regie` con `idea`):
+
+- **vale su una scena sola.** La stessa trovata integrata in otto scene non è un'idea, è un tic;
+- **se l'idea contraddice la battuta, vince la battuta.** L'idea si realizza nel modo che non la smentisce: il copy è già approvato, l'idea è un'aggiunta visiva;
+- **una scena composta non perde il layout.** Integrando un'idea in uno split-screen, il layout resta anche se il modello non ridichiara lo split: azzerarlo staccherebbe in silenzio le foto del secondo personaggio — è il layout che le allega etichettate per lato — e la scena verrebbe generata con un volto solo.
+
 ### Il monologo del cattivo — l'architettura dell'animazione
 
 L'architettura di copy più forte del formato animato, e la ragione per cui animazione e vendita vanno d'accordo: la spina dorsale è quella di sempre — problema → meccanismo → soluzioni fallite → soluzione → prova → offerta — ma **recitata da personaggi** invece che raccontata. L'animazione è ciò che rende visibile ogni voce.

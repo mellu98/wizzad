@@ -11352,3 +11352,40 @@ a.clh-av:hover { border-color: var(--accent); }
   color: var(--ink-secondary);
 }
 .sb-var-creata p { margin: 0; }
+
+/* ── L'idea creativa dentro la regia ───────────────────────────────────────
+   Il bottone sta in alto a destra dell'etichetta «Cosa si vede»: è lì che si
+   guarda quando si ha un'idea, non in un menu altrove. */
+.sb-idea-apri { margin-left: auto; }
+.sb-idea-dlg { max-width: 620px; }
+.sb-idea { display: flex; flex-direction: column; gap: 13px; padding: 16px 20px 18px; }
+.sb-idea-eti {
+  display: block; font-size: 10px; letter-spacing: .07em; text-transform: uppercase;
+  color: var(--ink-muted); margin-bottom: 5px;
+}
+/* La regia attuale resta sotto gli occhi: un'idea si scrive guardando cosa
+   c'è già, non a memoria. Scorre, perché una regia composta è lunga. */
+.sb-idea-ora {
+  padding: 11px 13px; border-radius: 12px; background: var(--bg);
+  border: 1px solid var(--border);
+}
+.sb-idea-ora p {
+  margin: 0; font-size: 11.5px; line-height: 1.65; color: var(--ink-secondary);
+  max-height: 132px; overflow-y: auto; white-space: pre-wrap;
+}
+.sb-idea-campo textarea {
+  width: 100%; resize: vertical; padding: 11px 13px; border-radius: 12px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+  font-size: 13px; line-height: 1.6; font-family: inherit;
+}
+.sb-idea-campo textarea:focus { outline: none; border-color: var(--accent); }
+.sb-idea-esempi { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-idea-esempi .sb-idea-eti { width: 100%; margin-bottom: 1px; }
+.sb-idea-esempio {
+  padding: 5px 10px; border-radius: 999px; font-size: 11px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink-muted);
+  text-align: left;
+}
+.sb-idea-esempio:hover { border-color: var(--accent); color: var(--ink); }
+.sb-idea-nota { margin: 0; font-size: 11px; line-height: 1.6; color: var(--ink-muted); }
+.sb-idea-nota b { color: var(--ink-secondary); }
