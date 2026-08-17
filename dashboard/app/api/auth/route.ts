@@ -132,7 +132,12 @@ export async function POST(req: Request) {
                    dettaglio: { brands }, ip: ipDi(req) });
 
   // Il superadmin entra dalla plancia: è la sua schermata, non un di più.
-  const destinazione = ruolo === "superadmin" ? "/admin" : "/panoramica";
+  // Chi ha un posto su più account passa da `/scegli`, che serve esattamente a
+  // questo: prima nessuno ci arrivava, e la scelta veniva fatta al posto suo
+  // prendendo il primo account dell'elenco.
+  const destinazione = ruolo === "superadmin" ? "/admin"
+    : brands.length > 1 ? "/scegli"
+    : "/panoramica";
   const risposta = NextResponse.json({ ok: true, ruolo, brand: account?.brand ?? null, destinazione });
   risposta.cookies.set(COOKIE_SESSIONE, biglietto, {
     httpOnly: true,

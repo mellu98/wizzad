@@ -9346,10 +9346,15 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .sc-tit { font-size: 30px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 8px; }
 .sc-sub { font-size: 14px; color: var(--ink-secondary); margin: 0 0 22px; }
 .sc-lista { display: flex; flex-direction: column; gap: 10px; }
+/* Vale sia per il link (il superadmin) sia per il bottone (scegliere un account
+   è una scrittura, non una navigazione): senza `width` e `font` un bottone in
+   una colonna flex si stringe sul contenuto e cambia carattere. */
 .sc-card { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 16px;
   background: var(--surface); border: 1px solid var(--border-strong); text-decoration: none;
+  width: 100%; text-align: left; font-family: inherit; font-size: inherit; cursor: pointer;
   transition: border-color .15s ease, transform .15s ease; }
-.sc-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.sc-card:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
+.sc-card:disabled { opacity: .6; cursor: default; }
 .sc-card.super { border-color: var(--series-2); }
 .sc-ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
   background: var(--surface-hover); font-size: 17px; }

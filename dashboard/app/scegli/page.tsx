@@ -1,4 +1,5 @@
 import Link from "next/link";
+import ScegliConto from "@/components/ScegliConto";
 import { getServerSupabase } from "@/lib/supabase";
 import { accessoNonConfigurato, utenteCorrente } from "@/lib/auth";
 
@@ -19,6 +20,10 @@ export const dynamic = "force-dynamic";
 // Finché l'ambiente è aperto (nessun `ACCESSO_UTENTE`, nessuna password) non
 // c'è nessuna sessione da cui filtrare: si mostra tutto e lo si DICHIARA,
 // invece di far credere che ci sia un confine dove non c'è.
+//
+// Ci si arriva dall'accesso quando hai un posto su più account: prima non ci
+// arrivava nessuno — l'accesso mandava tutti su `/panoramica` col primo account
+// dell'elenco — e la pagina esisteva senza che niente la nominasse.
 
 type Account = { id: number; brand: string; name: string; plan: string; status: string };
 
@@ -59,14 +64,8 @@ export default async function ScegliPage() {
             </Link>
           )}
           {miei.map((a) => (
-            <Link className="sc-card" key={a.id} href="/panoramica">
-              <span className="sc-ic">▣</span>
-              <span className="sc-txt">
-                <b>{a.name}</b>
-                <em>piano {a.plan} · {a.status === "active" ? "attivo" : a.status}</em>
-              </span>
-              <span className="sc-vai">→</span>
-            </Link>
+            <ScegliConto key={a.id} brand={a.brand} nome={a.name}
+              sotto={`piano ${a.plan} · ${a.status === "active" ? "attivo" : a.status}`} />
           ))}
         </div>
 
