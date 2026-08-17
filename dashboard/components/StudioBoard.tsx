@@ -538,15 +538,55 @@ export default function StudioBoard({
   }
 
   // Le due ondate. Ogni riga del log è un fatto avvenuto, non una promessa.
+  /**
+   * Un batch si ferma al SECONDO errore identico.
+   *
+   * Prima si fermava solo sugli errori che contengono «Budget», e su qualunque
+   * altro guasto sistemico — il conto del fornitore a zero, un modello che non
+   * esiste, il prompt oltre il tetto — continuava a sparare tutte le richieste
+   * rimaste. È così che un problema solo diventava ventotto righe di errore
+   * identiche: sui dati veri i fallimenti arrivano in grappoli di 20, 7, 6, 26.
+   *
+   * Il confronto è sulla PRIMA riga normalizzata dell'errore, senza numeri: due
+   * messaggi che differiscono solo per «scena 4» o per un id sono lo stesso
+   * guasto.
+   */
+  function guasto(msg: string): string {
+    return (msg ?? "").toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 90);
+  }
+
   async function generaTutto() {
     if (busy.tutto) return;
     setBusy((b) => ({ ...b, tutto: true }));
     const log: string[] = [];
     const scrivi = (r: string) => { log.push(r); setTuttoLog(log.join("\n")); };
+    const visti = new Map<string, number>();
+    /** true = fermati. Il secondo errore identico è un guasto sistemico, non sfortuna. */
+    const ripetuto = (err: string): boolean => {
+      const k = guasto(err);
+      const n = (visti.get(k) ?? 0) + 1;
+      visti.set(k, n);
+      if (n < 2) return false;
+      scrivi(`⏹ Lo stesso errore due volte: mi fermo. Non è la scena, è il sistema — «${err.slice(0, 120)}»`);
+      return true;
+    };
     try {
       const senzaImmagine = scene.filter((s) => !s.start_image_url && (s.prompt ?? "").trim());
       const senzaPrompt = scene.filter((s) => !(s.prompt ?? "").trim());
       if (senzaPrompt.length) scrivi(`⚠ ${senzaPrompt.length} scene senza regia: le salto (scrivi il prompt).`);
+
+      // Il conto del FORNITORE, prima di partire. Il tetto di Jarvis limita la
+      // velocità di spesa; questo dice se ne uscirà qualcosa.
+      const daFare = Math.max(senzaImmagine.length, scene.filter((s) => !s.video_url && (s.prompt ?? "").trim()).length);
+      if (daFare > 0) {
+        const c = await post("/api/studio/genera", {
+          tipo: "capienza", per: senzaImmagine.length ? "immagine" : "video",
+          quante: daFare, progetto_id: progettoId,
+        });
+        const cap = c.ok ? (c.capienza as { parte: boolean; avviso: string | null }) : null;
+        if (cap?.avviso) scrivi(`⚠ ${cap.avviso}`);
+        if (cap && !cap.parte) { scrivi("⏹ Non parto: dal fornitore non uscirebbe niente."); return; }
+      }
 
       if (senzaImmagine.length) {
         scrivi(`① Immagini: ${senzaImmagine.length} da generare…`);
@@ -554,6 +594,7 @@ export default function StudioBoard({
           const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "immagine" });
           scrivi(j.ok ? `  scena ${s.idx}: immagine avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
           if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
+          if (!j.ok && ripetuto(j.error ?? "")) return;
         }
         // attesa onesta: interrogo finché le immagini non sono arrivate
         for (let i = 0; i < 40; i++) {
@@ -574,6 +615,7 @@ export default function StudioBoard({
         const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "video" });
         scrivi(j.ok ? `  scena ${s.idx}: clip avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
         if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
+        if (!j.ok && ripetuto(j.error ?? "")) return;
       }
       scrivi("I video richiedono minuti: lo stato si aggiorna da solo qui sotto.");
       avviaPolling();

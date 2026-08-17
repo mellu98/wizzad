@@ -10,6 +10,7 @@ import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech } fro
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
 import { promptEmozione } from "@/lib/studio/emozioni";
+import { capienzaFornitore } from "@/lib/studio/saldo";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -19,12 +20,31 @@ export const maxDuration = 120;
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
-    scena_id?: number; tipo?: "immagine" | "video" | "voce" | "ricrea" | "lipsync";
+    scena_id?: number; tipo?: "immagine" | "video" | "voce" | "ricrea" | "lipsync" | "capienza";
     prompt?: string; slot?: "start" | "end";
     progetto_id?: number; frame_url?: string;
+    /** solo per `capienza`: cosa e quante generazioni sta per chiedere il batch */
+    quante?: number; per?: "immagine" | "video";
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
+
+  // ── Capienza del fornitore, PRIMA del batch ───────────────────────────────
+  // Non genera niente: legge il saldo in crediti di KIE e il consumo tipico
+  // misurato sulla storia di questo brand, e dice quante generazioni copre. È
+  // il controllo che «Genera tutto» fa prima di partire, così un conto a secco
+  // si scopre una volta invece di ventotto.
+  if (body.tipo === "capienza") {
+    const quale: "image" | "video" = body.per === "immagine" ? "image" : "video";
+    const pid = Number(body.progetto_id) || null;
+    const m = await risolviModello({ kind: quale, progettoId: pid });
+    const cap = await capienzaFornitore({
+      kind: quale,
+      model: m.ok ? m.modello.model_id : null,
+      chieste: Math.max(1, Number(body.quante) || 1),
+    });
+    return NextResponse.json({ ok: true, capienza: cap });
+  }
 
   // "Ricrea con AI": il Banana Clone. Un frame del riferimento viene rigenerato
   // con la stessa composizione, nello stile del progetto e col nostro prodotto.

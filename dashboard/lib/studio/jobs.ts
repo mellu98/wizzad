@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { consolida, prenota, rilascia } from "./budget";
+import { capienzaFornitore, segnaFornitoreASecco, SENZA_CREDITI } from "./saldo";
 import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
 import { brandAttivo } from "@/lib/brand";
@@ -49,7 +50,19 @@ async function avvia(
   const m = scelta.modello;
   const stima = await stimaCosto(kind, m.id, ctx.projectId);
 
-  // 1) Prima i soldi. Se non c'è capienza il provider non viene nemmeno chiamato.
+  // 0) Il portafoglio del FORNITORE, che è un terzo numero.
+  //
+  // Il tetto giornaliero limita la velocità, il saldo comprato limita il totale,
+  // e nessuno dei due sa se dal fornitore uscirà qualcosa. Si blocca solo sulla
+  // certezza — conto a zero, o saldo che non copre nemmeno una generazione —
+  // perché fermarsi su una stima ferma anche i batch che passerebbero. La
+  // lettura è in cache 45 secondi: un batch da ventotto fa una chiamata sola.
+  if (m.provider === "kie") {
+    const cap = await capienzaFornitore({ kind, model: m.model_id, chieste: 1 });
+    if (!cap.parte) return { ok: false, error: cap.avviso ?? "Il conto del fornitore non copre questa generazione." };
+  }
+
+  // 1) Poi i soldi nostri. Se non c'è capienza il provider non viene chiamato.
   const p = await prenota(stima, {
     provider: m.provider, kind, note: `studio ${kind} ${m.model_id}`,
     modelRef: m.id, projectId: ctx.projectId ?? null,
@@ -60,6 +73,11 @@ async function avvia(
   const task = await lancia();
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
+    // Se il rifiuto è «crediti insufficienti», la parola del fornitore vale più
+    // del saldo che abbiamo letto un minuto fa: si azzera la cache e la
+    // generazione successiva del batch si ferma da sola, dal server. È così che
+    // un problema solo non diventa più ventotto righe di errore identiche.
+    if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(await brandAttivo());
     // Il fallimento va SCRITTO, non solo restituito.
     //
     // Prima qui non restava niente: la prenotazione si rilasciava e la riga in
@@ -186,6 +204,9 @@ export async function avviaVideoParlante(opts: {
   if (!scelta.ok) return { ok: false, error: scelta.error };
   const m = scelta.modello;
 
+  const capP = await capienzaFornitore({ kind: "video", model: m.model_id, chieste: 1 });
+  if (!capP.parte) return { ok: false, error: capP.avviso ?? "Il conto del fornitore non copre questa generazione." };
+
   const blocchi = Math.max(1, Math.ceil(opts.durataSecondi / 10));
   const stima = Number((m.stima * blocchi).toFixed(2));
   const p = await prenota(stima, {
@@ -198,6 +219,7 @@ export async function avviaVideoParlante(opts: {
   const task = await generaParlante({ imageUrl: opts.imageUrl, audioUrl: opts.audioUrl, prompt: opts.prompt });
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
+    if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(await brandAttivo());
     return { ok: false, error: task.error };
   }
 
@@ -250,6 +272,9 @@ export async function avviaLipSync(opts: {
   const m = scelta.modello;
   const stima = m.stima;
 
+  const capL = await capienzaFornitore({ kind: "video", model: m.model_id, chieste: 1 });
+  if (!capL.parte) return { ok: false, error: capL.avviso ?? "Il conto del fornitore non copre questa generazione." };
+
   const p = await prenota(stima, {
     provider: m.provider, kind: "video", note: "adatta lip-sync (kling)",
     modelRef: m.id, projectId: opts.projectId ?? null,
@@ -262,6 +287,7 @@ export async function avviaLipSync(opts: {
   });
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
+    if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(await brandAttivo());
     return { ok: false, error: task.error };
   }
 

@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig, higgsfieldConfig } from "./providers";
 import { elevenConfig } from "./elevenlabs";
 import { listaModelli } from "./models";
+import { saldoKie, creditiPerGenerazione } from "./saldo";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
 
@@ -100,6 +101,32 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
         href: "/studio/motori",
       });
     }
+    // Il saldo VERO del fornitore, letto adesso e non dedotto dai fallimenti.
+    // È la differenza fra «hai sbattuto contro il muro venti volte» e «il muro
+    // è là»: il primo si scopre dopo aver speso l'attesa, il secondo prima.
+    const saldo = await saldoKie(BRAND);
+    if (saldo.crediti != null && saldo.crediti <= 0) {
+      blocchi.push({
+        gravita: "ferma", titolo: t("Il conto KIE è a zero"),
+        motivo: t("Il fornitore ha zero crediti: nessuna immagine e nessuna clip può uscire, qualunque sia il tetto di Jarvis."),
+        azione: t("Ricarica i crediti su kie.ai. Il budget prenotato viene rilasciato, quindi non stai perdendo soldi — semplicemente non esce niente."),
+        href: "/integrazioni/kie",
+      });
+    } else if (saldo.crediti != null) {
+      // «Poco» si misura in generazioni, non in crediti: 400 crediti sono
+      // cinquanta immagini o due clip, e il numero da solo non lo dice.
+      const perClip = await creditiPerGenerazione("video", null, BRAND);
+      const clipCoperte = perClip ? Math.floor(saldo.crediti / perClip) : null;
+      if (clipCoperte != null && clipCoperte < 5) {
+        blocchi.push({
+          gravita: "limita", titolo: `${t("Crediti KIE quasi finiti")}: ${clipCoperte} ${t("clip")}`,
+          motivo: `${saldo.crediti.toLocaleString("it-IT")} ${t("crediti residui e circa")} ${perClip} ${t("per clip: un'ad intera non ci sta.")}`,
+          azione: t("Ricarica su kie.ai prima di lanciare «Genera tutto», o le ultime scene falliranno."),
+          href: "/integrazioni/kie",
+        });
+      }
+    }
+
     if (!kie.eurPerCredito) {
       blocchi.push({
         gravita: "limita", titolo: t("Il costo reale non è in euro"),
