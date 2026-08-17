@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { statoAd, contaScene } from "@/lib/studio/stato-ad";
 
 // Tutto il creativo di tutti i tenant, in una schermata sola.
 //
@@ -26,7 +27,11 @@ export type AvatarRiga = {
 
 export type AdRiga = {
   id: number; brand: string; name: string; style: string | null;
-  angolo: string | null; stato: string;
+  angolo: string | null;
+  /** a che punto è, CALCOLATO dalle scene: `studio_projects.status` non si muove */
+  stato: string;
+  /** da 0 a 100, per leggere una lista con gli occhi invece che parola per parola */
+  avanzamento: number;
   /** il frame della PRIMA scena: un titolo dice come si chiama, un fotogramma dice cos'è */
   copertina: string | null;
   /** e la sua forma vera, perché una 9:16 si riconosce anche dalla sagoma */
@@ -63,7 +68,7 @@ export async function leggiCreativi(): Promise<Creativi> {
       supabase.from("studio_avatars").select("id, brand, name, reference_urls, voice_id, created_at").order("brand").order("id"),
       supabase.from("studio_projects").select("id, brand, name, style, angle, status, aspect_ratio, created_at").order("id", { ascending: false }),
       // `idx` serve a prendere la copertina giusta: la prima scena, non una qualsiasi.
-      supabase.from("studio_scenes").select("project_id, idx, avatar_id, layout, speech, start_image_url, video_url").order("idx"),
+      supabase.from("studio_scenes").select("project_id, idx, avatar_id, layout, speech, prompt, start_image_url, video_url, status").order("idx"),
       supabase.from("studio_assets").select("project_id, avatar_id"),
       supabase.from("bibbia_sections").select("brand, content, updated_at").is("folder_id", null),
     ]);
@@ -71,7 +76,8 @@ export async function leggiCreativi(): Promise<Creativi> {
     type Scena = {
       project_id: number; idx: number; avatar_id: number | null;
       layout: { sinistra?: { avatar_id?: number }; destra?: { avatar_id?: number } } | null;
-      speech: string | null; start_image_url: string | null; video_url: string | null;
+      speech: string | null; prompt: string | null; status: string | null;
+      start_image_url: string | null; video_url: string | null;
     };
     const scene = ((scRes.data as Scena[]) ?? []);
     const assets = ((asRes.data as { project_id: number | null; avatar_id: number | null }[]) ?? []);
@@ -113,7 +119,11 @@ export async function leggiCreativi(): Promise<Creativi> {
         const sue = scene.filter((s) => s.project_id === p.id);
         return {
           id: p.id, brand: p.brand, name: p.name, style: p.style,
-          angolo: p.angle, stato: p.status,
+          angolo: p.angle,
+          // Non `p.status`: quella colonna dice «producing» per un'ad completa e
+          // per una abbandonata alla prima scena. Qui si guarda cosa esiste.
+          stato: statoAd(contaScene(sue)).label,
+          avanzamento: statoAd(contaScene(sue)).avanzamento,
           // Le scene arrivano ordinate per idx: la prima col frame è la copertina.
           copertina: sue.find((s) => s.start_image_url)?.start_image_url ?? null,
           formato: p.aspect_ratio ?? "9:16",

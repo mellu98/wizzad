@@ -25,7 +25,8 @@ type Avatar = {
 };
 type Ad = {
   id: number; brand: string; name: string; style: string | null; angolo: string | null;
-  stato: string; scene: number; frame: number; clip: number; copy: number; libreria: number;
+  stato: string; avanzamento: number;
+  scene: number; frame: number; clip: number; copy: number; libreria: number;
   copertina: string | null; formato: string;
 };
 type Bibbia = { brand: string; sezioni: number; compilate: number; caratteri: number; aggiornata: string | null };
@@ -126,8 +127,11 @@ export default function CreativiConsole({
                 anteprima={p.copertina}
                 formato={p.formato}
                 righe={[
+                  // Lo stato prima dei numeri: con quindici ad di cinque clienti
+                  // «completa» o «da girare · 6» dice in una parola quello che
+                  // tre conteggi fanno dedurre.
+                  { eti: "stato", val: p.stato, forte: p.stato === "completa", brutto: p.stato === "vuota" },
                   { eti: "scene", val: String(p.scene) },
-                  { eti: "frame", val: String(p.frame) },
                   { eti: "clip", val: String(p.clip), forte: p.clip > 0, brutto: p.clip === 0 },
                   { eti: "stile", val: p.style ?? "—" },
                 ]}

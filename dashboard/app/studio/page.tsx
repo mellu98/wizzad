@@ -7,6 +7,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { avvisiStudio } from "@/lib/studio/avvisi";
+import { statoAd, contaScene } from "@/lib/studio/stato-ad";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
 
@@ -45,7 +46,7 @@ export default async function StudioPage() {
   lunedi.setHours(0, 0, 0, 0);
   lunedi.setDate(lunedi.getDate() - ((lunedi.getDay() + 6) % 7));
 
-  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, assetRes, settRes] = await Promise.all([
+  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, statoRes, assetRes, settRes] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
@@ -63,6 +64,12 @@ export default async function StudioPage() {
     // la differenza fra riconoscerli e riaprirli uno per uno.
     supabase.from("studio_scenes").select("project_id, idx, start_image_url")
       .eq("brand", BRAND).not("start_image_url", "is", null).order("idx"),
+    // A che punto è ogni ad: lo stato si CALCOLA dai conteggi delle scene, non
+    // si legge da `studio_projects.status` — quella colonna passa a `producing`
+    // alla prima modifica e non si muove più, quindi un'ad completa e una
+    // abbandonata alla scena 1 avevano la stessa etichetta.
+    supabase.from("studio_scenes").select("project_id, speech, prompt, start_image_url, video_url, status")
+      .eq("brand", BRAND),
     supabase.from("studio_assets").select("kind").eq("brand", BRAND).eq("source", "generated").limit(500),
     // La settimana vera: le generazioni riuscite, giorno per giorno.
     supabase.from("studio_jobs").select("created_at, status, kind").eq("brand", BRAND).gte("created_at", lunedi.toISOString()),
@@ -87,6 +94,15 @@ export default async function StudioPage() {
   // La copertina di ogni progetto: il frame della sua PRIMA scena. Le righe
   // arrivano ordinate per idx, quindi la prima che si incontra è quella
   // giusta — e le successive non la sovrascrivono.
+  // Lo stato di ogni ad, calcolato dalle sue scene.
+  const perProgetto = new Map<number, Parameters<typeof contaScene>[0]>();
+  for (const s of ((statoRes.data as ({ project_id: number } & Parameters<typeof contaScene>[0][number])[]) ?? [])) {
+    const arr = perProgetto.get(s.project_id) ?? [];
+    arr.push(s);
+    perProgetto.set(s.project_id, arr);
+  }
+  const statoDi = (id: number) => statoAd(contaScene(perProgetto.get(id) ?? []));
+
   const copertine = new Map<number, string>();
   for (const r of ((copRes.data as { project_id: number; start_image_url: string | null }[]) ?? [])) {
     if (r.start_image_url && !copertine.has(r.project_id)) copertine.set(r.project_id, r.start_image_url);
@@ -355,7 +371,15 @@ export default async function StudioPage() {
                                   // eslint-disable-next-line @next/next/no-img-element
                                   ? <img src={copertine.get(p.id)} alt="" loading="lazy" />
                                   : <span className="st-card-vuoto">{st.icon}</span>}
-                                <span className={`st-card-status st-${p.status}`}>{p.status}</span>
+                                {(() => {
+                                  const sa = statoDi(p.id);
+                                  return (
+                                    <span className={`st-card-status st-${sa.peso}`}
+                                      title={sa.mancano > 0 ? `${sa.mancano} scene al passo successivo · ${sa.avanzamento}% fatto` : `${sa.avanzamento}% fatto`}>
+                                      {sa.label}{sa.mancano > 0 ? ` · ${sa.mancano}` : ""}
+                                    </span>
+                                  );
+                                })()}
                               </div>
                               <b>{p.name}</b>
                               <em>{p.angle ?? st.nome}</em>

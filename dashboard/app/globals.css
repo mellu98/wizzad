@@ -7860,8 +7860,12 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .st-card-top { display: flex; justify-content: space-between; align-items: center; }
 .st-card-ic { font-size: 19px; }
 .st-card-status { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
-.st-card-status.st-producing { color: var(--series-3); }
-.st-card-status.st-ready { color: var(--good); }
+/* Lo stato è calcolato, quindi le classi sono tre pesi e non sei nomi: quello
+   che serve al colpo d'occhio è «finita / a metà / non partita», il dettaglio
+   («da girare · 6») lo dice l'etichetta. */
+.st-card-status.st-ok { color: var(--good); }
+.st-card-status.st-corso { color: var(--series-3); }
+.st-card-status.st-vuoto { color: var(--ink-muted); }
 .st-card b { font-size: 13px; }
 .st-card em { font-style: normal; font-size: 11.5px; color: var(--ink-secondary); }
 .st-card-stile { margin-top: 4px; font-size: 10.5px; color: var(--accent); }
