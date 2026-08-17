@@ -6,6 +6,8 @@ import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { utenteCorrente } from "@/lib/auth";
+import { urlCallback } from "@/lib/studio/callback";
 import { tradutt } from "@/lib/i18n/attiva";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +31,9 @@ export default async function StudioMotoriPage() {
   const b = (budRes.data as Budget | null) ?? { daily_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni_oggi: 0 };
   const senzaRif = modelli.filter((m) => m.kind === "image" && m.is_default && !m.ref_field);
   const t = await tradutt();
+  const io = await utenteCorrente();
+  const collettore = await urlCallback();
+  const riconciliatore = collettore?.replace("/callback/kie/", "/callback/riconcilia/") ?? null;
 
   return (
     <>
@@ -94,6 +99,32 @@ export default async function StudioMotoriPage() {
         <div className="panel-head" style={{ marginBottom: 10 }}><h3>Catalogo modelli</h3></div>
         <ModelliCatalogo modelli={modelli as Modello[]} />
       </section>
+
+      {/* Il collettore è infrastruttura di piattaforma, non configurazione di un
+          cliente: il token è uno per l'installazione, quindi lo vede solo chi la
+          amministra. Serve a incollare il cron da qualche parte una volta sola. */}
+      {io?.ruolo === "superadmin" && collettore && (
+        <section style={{ marginTop: 18 }}>
+          <div className="panel">
+            <div className="panel-head">
+              <h3>Collettore dei risultati</h3>
+              <span className="tk-muted">solo superadmin</span>
+            </div>
+            <p className="sim-note">
+              KIE viene richiamato a lavoro finito su questo indirizzo, quindi chiudere la scheda
+              non perde più una clip già pagata. Il polling della pagina resta come rete, non come
+              unico meccanismo. Il corpo della chiamata <b>non viene creduto</b>: da lì si prende
+              solo l&apos;id del task e poi si chiede al fornitore com&apos;è andata.
+            </p>
+            <p className="mk-token-u" style={{ marginTop: 8 }}>{collettore}</p>
+            <p className="sim-note" style={{ marginTop: 10 }}>
+              E questa va chiamata da uno scheduler, una volta l&apos;ora: riconcilia i job di
+              <b> tutti</b> i brand, compresi quelli di chi ha chiuso il browser e non tornerà.
+            </p>
+            <p className="mk-token-u" style={{ marginTop: 8 }}>{riconciliatore}</p>
+          </div>
+        </section>
+      )}
 
       <section style={{ marginTop: 18, marginBottom: 24 }}>
         <div className="panel">

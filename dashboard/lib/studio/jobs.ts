@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { consolida, prenota, rilascia } from "./budget";
 import { capienzaFornitore, segnaFornitoreASecco, SENZA_CREDITI } from "./saldo";
+import { urlCallback } from "./callback";
 import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
 import { brandAttivo } from "@/lib/brand";
@@ -157,9 +158,12 @@ export async function avviaImmagine(opts: {
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
     { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello },
-    () => generaImmagine({
+    async () => generaImmagine({
       prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti,
       modello: opts.modello, progettoId: opts.projectId,
+      // L'indirizzo a cui farsi richiamare a lavoro finito: senza, l'unico modo
+      // di sapere com'è andata è che qualcuno tenga la pagina aperta.
+      callbackUrl: (await urlCallback()) ?? undefined,
     })
   );
 }
@@ -178,10 +182,11 @@ export async function avviaVideo(opts: {
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
     { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello },
-    () => generaVideo({
+    async () => generaVideo({
       prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
       aspectRatio: opts.aspectRatio, durata: opts.durata,
       modello: opts.modello, progettoId: opts.projectId,
+      callbackUrl: (await urlCallback()) ?? undefined,
     })
   );
 }
@@ -216,7 +221,10 @@ export async function avviaVideoParlante(opts: {
   });
   if (!p.ok) return { ok: false, error: p.error };
 
-  const task = await generaParlante({ imageUrl: opts.imageUrl, audioUrl: opts.audioUrl, prompt: opts.prompt });
+  const task = await generaParlante({
+    imageUrl: opts.imageUrl, audioUrl: opts.audioUrl, prompt: opts.prompt,
+    callbackUrl: (await urlCallback()) ?? undefined,
+  });
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
     if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(await brandAttivo());
@@ -284,6 +292,7 @@ export async function avviaLipSync(opts: {
   const task = await generaLipSync({
     videoUrl: opts.videoUrl, testo: opts.testo, voiceId: opts.voiceId,
     linguaVoce: opts.linguaVoce, audioUrl: opts.audioUrl,
+    callbackUrl: (await urlCallback()) ?? undefined,
   });
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
@@ -341,20 +350,51 @@ const SCADENZA_MIN = 20;
  */
 const SCADENZA_LUNGA_MIN = 90;
 
-/** Chiude i job dimenticati e restituisce il loro budget. */
-async function chiudiJobScaduti(): Promise<number> {
+/**
+ * Chiude i job dimenticati e restituisce il loro budget.
+ *
+ * **Chiede al provider prima di dichiarare morto un job.** Prima li uccideva a
+ * orologio: passati venti minuti, errore, budget rilasciato e scena in errore —
+ * anche se il task stava girando e sarebbe arrivato. Uccidere un job vivo non
+ * annulla la spesa (il fornitore lavora comunque) e butta il risultato: la clip
+ * la paghi e non la vedi. Una lettura di stato costa una chiamata, una clip
+ * buttata costa sessanta centesimi e mezz'ora.
+ *
+ * Se il provider dice «sta girando», si lascia stare e si guarda al giro dopo.
+ * Se non risponde affatto, la si chiude: da qualche parte bisogna smettere.
+ */
+async function chiudiJobScaduti(brand?: string): Promise<number> {
   const supabase = getServerSupabase();
   const limite = new Date(Date.now() - SCADENZA_MIN * 60_000).toISOString();
   const limiteLungo = new Date(Date.now() - SCADENZA_LUNGA_MIN * 60_000).toISOString();
-  const { data } = await supabase.from("studio_jobs")
-    .select("id, scene_id, spend_id, created_at, input")
-    .eq("brand", (await brandAttivo())).in("status", ["queued", "running"])
+  let q = supabase.from("studio_jobs")
+    .select("id, brand, scene_id, spend_id, created_at, input, external_id, provider")
+    .in("status", ["queued", "running"])
     .lt("created_at", limite).limit(50);
+  if (brand) q = q.eq("brand", brand);
+  const { data } = await q;
 
-  const candidati = (data as { id: number; scene_id: number | null; spend_id: number | null; created_at: string; input: { op?: string } | null }[] | null) ?? [];
+  type Scaduto = {
+    id: number; brand: string; scene_id: number | null; spend_id: number | null;
+    created_at: string; input: { op?: string } | null; external_id: string | null; provider: string | null;
+  };
+  const candidati = (data as Scaduto[] | null) ?? [];
   const scaduti = candidati.filter((j) =>
     j.input?.op === "presentatore_lungo" ? j.created_at < limiteLungo : true);
+  let chiusi = 0;
   for (const j of scaduti) {
+    // L'ultima parola è del provider, non dell'orologio.
+    if (j.external_id) {
+      const st = await statoTask(j.provider ?? "kie", j.external_id);
+      if (st.stato === "in_corso") continue;
+      if (st.stato === "completato" || st.stato === "fallito") {
+        // È finito davvero: lo si conclude come si concluderebbe normalmente,
+        // risultato compreso. Un job in ritardo non è un job perso.
+        await concludiJob(j.id);
+        chiusi += st.stato === "fallito" ? 1 : 0;
+        continue;
+      }
+    }
     const minuti = j.input?.op === "presentatore_lungo" ? SCADENZA_LUNGA_MIN : SCADENZA_MIN;
     const motivo = `nessuna risposta dal provider dopo ${minuti} minuti`;
     if (j.spend_id) await rilascia(j.spend_id, motivo);
@@ -364,8 +404,136 @@ async function chiudiJobScaduti(): Promise<number> {
     if (j.scene_id) {
       await supabase.from("studio_scenes").update({ status: "error", error: motivo }).eq("id", j.scene_id);
     }
+    chiusi += 1;
   }
-  return scaduti.length;
+  return chiusi;
+}
+
+export type EsitoConclusione = "in_corso" | "completato" | "fallito" | "ignoto" | "già_chiuso";
+
+/**
+ * Conclude UN job: interroga il provider, consolida o rilascia il budget,
+ * deposita il risultato in libreria e sulla scena.
+ *
+ * Vive da sola e non da dentro un ciclo, perché ha tre chiamanti diversi e uno
+ * di loro non ha una sessione: il polling della pagina, la riconciliazione
+ * notturna di tutti i brand, e la rotta che il fornitore chiama a lavoro finito.
+ *
+ * **Il brand arriva dalla RIGA, non da `brandAttivo()`.** Un webhook non porta
+ * cookie, e leggere il brand dal cookie avrebbe scritto l'asset nel tenant di
+ * chiunque stesse guardando lo schermo in quel momento — o in nessuno.
+ *
+ * Idempotente: si aggancia solo ai job ancora in coda, quindi chiamarla due
+ * volte sullo stesso job non riconsolida il budget e non duplica l'asset.
+ */
+export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("studio_jobs")
+    .select("id, brand, external_id, kind, model, scene_id, project_id, avatar_id, spend_id, input, status, provider, cost_estimate")
+    .eq("id", jobId).maybeSingle();
+  const job = data as (JobRow & {
+    brand: string; input: Record<string, unknown>; avatar_id: number | null;
+  }) | null;
+  if (!job) return "ignoto";
+  if (job.status !== "queued" && job.status !== "running") return "già_chiuso";
+  if (!job.external_id) return "ignoto";
+
+  // Ogni job sa da quale app viene: si interroga quella, non «il provider».
+  const st = await statoTask(job.provider ?? "kie", job.external_id);
+
+  if (st.stato === "in_corso") {
+    await supabase.from("studio_jobs").update({ progress: st.progresso ?? 0 }).eq("id", job.id);
+    return "in_corso";
+  }
+
+  if (st.stato === "fallito") {
+    if (job.spend_id) await rilascia(job.spend_id, st.error);
+    await supabase.from("studio_jobs").update({
+      status: "error", error: st.error ?? "fallito", finished_at: new Date().toISOString(), cost_actual: 0,
+    }).eq("id", job.id);
+    if (job.scene_id) {
+      await supabase.from("studio_scenes").update({ status: "error", error: st.error ?? "fallito" }).eq("id", job.scene_id);
+    }
+    if (st.error && SENZA_CREDITI.test(st.error)) segnaFornitoreASecco(job.brand);
+    return "fallito";
+  }
+
+  const urls = st.urls ?? [];
+
+  // Il costo reale in euro esiste solo se il provider lo dice in euro, o se
+  // il tasso crediti→euro è configurato. Altrimenti si consolida la STIMA e
+  // si scrive perché: un numero in crediti spacciato per euro svuota il tetto
+  // giornaliero in dieci generazioni e non se ne capisce il motivo.
+  const costoEuro = st.costo ?? job.cost_estimate;
+  const stimato = st.costo == null;
+  if (job.spend_id) {
+    await consolida(job.spend_id, costoEuro, stimato
+      ? `costo reale non in euro${st.crediti != null ? `: ${st.crediti} crediti` : ""} — consolidata la stima. Imposta eur_per_credito su KIE per il costo vero.`
+      : null);
+  }
+  await supabase.from("studio_jobs").update({
+    status: "done", progress: 100,
+    output: { urls, crediti: st.crediti ?? null, costo_stimato: stimato },
+    cost_actual: costoEuro, finished_at: new Date().toISOString(),
+  }).eq("id", job.id);
+
+  const input = (job.input as Record<string, unknown>) ?? {};
+
+  // Solo i RITRATTI diventano riferimenti bloccati: sono le foto che tengono
+  // il volto. Una scena generata con lo stesso avatar entra invece nella sua
+  // libreria — altrimenti ogni clip inquinerebbe l'identità del personaggio.
+  if (urls[0] && job.avatar_id && input.ancora === true) {
+    const av = await supabase.from("studio_avatars").select("reference_urls")
+      .eq("id", job.avatar_id).eq("brand", job.brand).maybeSingle();
+    const refs = [...(((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? []), urls[0]].slice(0, 6);
+    await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() })
+      .eq("id", job.avatar_id).eq("brand", job.brand);
+  }
+
+  // L'asset entra in libreria con prompt e modello: senza, una cosa venuta
+  // bene non si può rifare.
+  if (urls[0]) {
+    await supabase.from("studio_assets").insert({
+      brand: job.brand, project_id: job.project_id, scene_id: job.scene_id,
+      avatar_id: job.avatar_id, style: (input.style as string) ?? null,
+      parent_id: (input.parent_id as number) ?? null, op: (input.op as string) ?? null,
+      kind: job.kind === "video" ? "video" : "image",
+      url: urls[0], source: "generated",
+      prompt: String(input.prompt ?? ""),
+      // Il modello che l'ha prodotta, non `null`: il commento sopra lo
+      // prometteva e la colonna restava vuota su tutte e 409 le generazioni.
+      // Col catalogo a otto motori che vogliono l'input a modo loro, il prompt
+      // da solo non rifà niente — «venuta bene» senza sapere con cosa è una
+      // cosa che non si ripete.
+      model: job.model ?? null, meta: { job_id: job.id, urls },
+    });
+
+    if (job.scene_id) {
+      const slot = String(input.slot ?? "start");
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      if (job.kind === "video") { patch.video_url = urls[0]; patch.status = "done"; }
+      else if (slot === "end") patch.end_image_url = urls[0];
+      else patch.start_image_url = urls[0];
+      await supabase.from("studio_scenes").update(patch).eq("id", job.scene_id).eq("brand", job.brand);
+    }
+  }
+  return "completato";
+}
+
+/**
+ * Conclude il job che porta questo id del fornitore.
+ *
+ * È la porta del collettore: il webhook conosce il suo `taskId`, non il nostro.
+ * Non filtra per brand di proposito — è il job a dire di chi è.
+ */
+export async function concludiPerExternalId(externalId: string): Promise<{ esito: EsitoConclusione; jobId: number | null }> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("studio_jobs")
+    .select("id").eq("external_id", externalId)
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  const id = (data as { id: number } | null)?.id ?? null;
+  if (!id) return { esito: "ignoto", jobId: null };
+  return { esito: await concludiJob(id), jobId: id };
 }
 
 /**
@@ -374,100 +542,43 @@ async function chiudiJobScaduti(): Promise<number> {
  * prima. La chiama sia l'interfaccia sia l'MCP quando si chiede lo stato.
  */
 export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: number; completati: number; falliti: number }> {
+  return riconcilia(limite, await brandAttivo());
+}
+
+/**
+ * La stessa riconciliazione, su TUTTI i brand.
+ *
+ * `aggiornaJobInCorso` filtra per il brand attivo, che è giusto quando la chiama
+ * una pagina: sei dentro un cliente e guardi il suo lavoro. Ma allora i job di
+ * un altro cliente restano `running` finché qualcuno non apre *quel* brand — e
+ * se quel cliente ha chiuso la scheda, per sempre. Questa è la versione che
+ * chiama la Routine notturna, dove non esiste un brand attivo perché non esiste
+ * nessuno che guarda.
+ */
+export async function riconciliaTuttiIBrand(limite = 60): Promise<{ aggiornati: number; completati: number; falliti: number }> {
+  return riconcilia(limite, null);
+}
+
+async function riconcilia(limite: number, brand: string | null): Promise<{ aggiornati: number; completati: number; falliti: number }> {
   const supabase = getServerSupabase();
-  const scaduti = await chiudiJobScaduti();
-  const { data } = await supabase.from("studio_jobs")
-    .select("id, external_id, kind, scene_id, project_id, avatar_id, spend_id, input, status, provider")
-    .eq("brand", (await brandAttivo())).in("status", ["queued", "running"])
+  const scaduti = await chiudiJobScaduti(brand ?? undefined);
+  let q = supabase.from("studio_jobs")
+    .select("id, brand").in("status", ["queued", "running"])
     .not("external_id", "is", null)
     .order("created_at", { ascending: true }).limit(limite);
+  if (brand) q = q.eq("brand", brand);
+  const { data } = await q;
 
-  const jobs = (data as (JobRow & { input: Record<string, unknown>; avatar_id: number | null })[] | null) ?? [];
+  const jobs = (data as { id: number; brand: string }[] | null) ?? [];
   let completati = 0, aggiornati = 0;
   // I job scaduti contano come falliti: lo sono, e il budget è già stato reso.
   let falliti = scaduti;
 
   for (const job of jobs) {
-    // Ogni job sa da quale app viene: si interroga quella, non "il provider".
-    const st = await statoTask(job.provider ?? "kie", job.external_id as string);
+    const esito = await concludiJob(job.id);
     aggiornati += 1;
-
-    if (st.stato === "in_corso") {
-      await supabase.from("studio_jobs").update({ progress: st.progresso ?? 0 }).eq("id", job.id);
-      continue;
-    }
-
-    if (st.stato === "fallito") {
-      falliti += 1;
-      if (job.spend_id) await rilascia(job.spend_id, st.error);
-      await supabase.from("studio_jobs").update({
-        status: "error", error: st.error ?? "fallito", finished_at: new Date().toISOString(), cost_actual: 0,
-      }).eq("id", job.id);
-      if (job.scene_id) {
-        await supabase.from("studio_scenes").update({ status: "error", error: st.error ?? "fallito" }).eq("id", job.scene_id);
-      }
-      continue;
-    }
-
-    // completato
-    completati += 1;
-    const urls = st.urls ?? [];
-
-    // Il costo reale in euro esiste solo se il provider lo dice in euro, o se
-    // il tasso crediti→euro è configurato. Altrimenti si consolida la STIMA e
-    // si scrive perché: un numero in crediti spacciato per euro svuota il tetto
-    // giornaliero in dieci generazioni e non se ne capisce il motivo.
-    const costoEuro = st.costo ?? job.cost_estimate;
-    const stimato = st.costo == null;
-    if (job.spend_id) {
-      await consolida(job.spend_id, costoEuro, stimato
-        ? `costo reale non in euro${st.crediti != null ? `: ${st.crediti} crediti` : ""} — consolidata la stima. Imposta eur_per_credito su KIE per il costo vero.`
-        : null);
-    }
-    await supabase.from("studio_jobs").update({
-      status: "done", progress: 100,
-      output: { urls, crediti: st.crediti ?? null, costo_stimato: stimato },
-      cost_actual: costoEuro, finished_at: new Date().toISOString(),
-    }).eq("id", job.id);
-
-    const input = (job.input as Record<string, unknown>) ?? {};
-
-    // Solo i RITRATTI diventano riferimenti bloccati: sono le foto che tengono
-    // il volto. Una scena generata con lo stesso avatar entra invece nella sua
-    // libreria — altrimenti ogni clip inquinerebbe l'identità del personaggio.
-    if (urls[0] && job.avatar_id && input.ancora === true) {
-      const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", job.avatar_id).maybeSingle();
-      const refs = [...(((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? []), urls[0]].slice(0, 6);
-      await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() }).eq("id", job.avatar_id);
-    }
-
-    // L'asset entra in libreria con prompt e modello: senza, una cosa venuta
-    // bene non si può rifare.
-    if (urls[0]) {
-      await supabase.from("studio_assets").insert({
-        brand: (await brandAttivo()), project_id: job.project_id, scene_id: job.scene_id,
-        avatar_id: job.avatar_id, style: (input.style as string) ?? null,
-        parent_id: (input.parent_id as number) ?? null, op: (input.op as string) ?? null,
-        kind: job.kind === "video" ? "video" : "image",
-        url: urls[0], source: "generated",
-        prompt: String(input.prompt ?? ""),
-        // Il modello che l'ha prodotta, non `null`: il commento sopra lo
-        // prometteva e la colonna restava vuota su tutte e 409 le generazioni.
-        // Col catalogo a otto motori che vogliono l'input a modo loro, il prompt
-        // da solo non rifà niente — «venuta bene» senza sapere con cosa è una
-        // cosa che non si ripete.
-        model: job.model ?? null, meta: { job_id: job.id, urls },
-      });
-
-      if (job.scene_id) {
-        const slot = String(input.slot ?? "start");
-        const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-        if (job.kind === "video") { patch.video_url = urls[0]; patch.status = "done"; }
-        else if (slot === "end") patch.end_image_url = urls[0];
-        else patch.start_image_url = urls[0];
-        await supabase.from("studio_scenes").update(patch).eq("id", job.scene_id);
-      }
-    }
+    if (esito === "completato") completati += 1;
+    if (esito === "fallito") falliti += 1;
   }
 
   return { aggiornati, completati, falliti };

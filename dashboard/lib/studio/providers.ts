@@ -320,6 +320,7 @@ export async function generaParlante(opts: {
   prompt: string;
   risoluzione?: "480p" | "720p";
   modello?: string | number | null;
+  callbackUrl?: string;
 }): Promise<Generazione> {
   const r = await risolviModello({ kind: "video", richiesto: opts.modello ?? "infinitalk/from-audio" });
   if (!r.ok) return { ok: false, error: r.error };
@@ -331,7 +332,7 @@ export async function generaParlante(opts: {
     prompt: opts.prompt.slice(0, 5000),
     resolution: opts.risoluzione ?? (typeof extra.resolution === "string" ? extra.resolution : "720p"),
   };
-  const t = await kieCreateTask(m.model_id, input);
+  const t = await kieCreateTask(m.model_id, input, opts.callbackUrl);
   return t.ok ? { ...t, modelloId: m.id } : t;
 }
 
@@ -350,6 +351,7 @@ export async function generaLipSync(opts: {
   voiceId?: string | null;
   linguaVoce?: string | null;
   audioUrl?: string | null;
+  callbackUrl?: string;
 }): Promise<Generazione> {
   const r = await risolviModello({ kind: "video", richiesto: "kling/lip-sync" });
   if (!r.ok) return { ok: false, error: r.error };
@@ -372,7 +374,7 @@ export async function generaLipSync(opts: {
     return { ok: false, error: "Serve una voce KIE (con lo speech) oppure una traccia audio già pronta." };
   }
 
-  const t = await kieCreateTask(m.model_id, input);
+  const t = await kieCreateTask(m.model_id, input, opts.callbackUrl);
   return t.ok ? { ...t, modelloId: m.id } : t;
 }
 

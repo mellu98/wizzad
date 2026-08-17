@@ -22,7 +22,11 @@ const FIRMATI = ["/api/webhooks/whop"];
 // Le sue rotte stanno in un elenco solo (`lib/sito/rotte`), condiviso con
 // topbar e dock: una pagina nuova non può essere pubblica qui e coperta
 // dall'interfaccia dell'app di là.
-const PREFISSI_PUBBLICI = ["/api/mcp", "/api/auth", ...PREFISSI_SITO];
+// Il collettore dello Studio: lo chiama KIE a generazione finita, e KIE non ha
+// né cookie né password del browser. Ha la sua autenticazione nel path — un
+// token derivato dal segreto di firma — e non restituisce dati: accetta un
+// `taskId` e va a chiedere al fornitore com'è andata.
+const PREFISSI_PUBBLICI = ["/api/mcp", "/api/auth", "/api/studio/callback", ...PREFISSI_SITO];
 
 // La radice è la vetrina: pubblica per costruzione.
 const PAGINE_PUBBLICHE = ["/"];
