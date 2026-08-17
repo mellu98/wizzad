@@ -662,6 +662,25 @@ Nella **Lavagna** (tab del progetto) si aggiungono sezioni dal catalogo, si chie
 
 L'**angolo** lo scrivi tu, altrimenti viene preso dalla Bibbia (`04-strategia/angle`). Mai inventato.
 
+### Le varianti — cambiare l'apertura senza ripagare l'ad
+
+Il bottone **Crea variante** sta nella barra del progetto, accanto a «Genera tutto»: si incolla il copy nuovo, una battuta per riga, e il sistema dice cosa cambia e cosa no. Codice: `lib/studio/variante.ts` (puro) e `app/api/studio/variante/`.
+
+Perché non lo fa un modello: allineare due copioni è confronto di testo, non creatività. Un modello darebbe una risposta diversa a ogni chiamata, e «questa scena è la stessa di prima?» non ammette una risposta che cambia. L'allineamento è una **programmazione dinamica** su somiglianza di token (Dice) — non un confronto riga per riga, che con una scena inserita in testa direbbe che sono cambiate tutte.
+
+Quattro regole, e due sono nate da un errore vero scoperto provando la funzione sul copione di un'ad esistente:
+
+1. **«uguale» significa battuta identica**, non simile all'88%. Riusare una clip significa riusare il suo **audio**: una parola cambiata fa dire alla clip una cosa e al copione un'altra, e lo scopri guardando l'ad montata. La normalizzazione toglie solo ciò che non si sente — maiuscole, accenti, punteggiatura, numerazione incollata.
+2. **Una scena vecchia e una nuova adiacenti sono una sostituzione**, non una cancellazione più un'aggiunta. Senza questa lettura, cambiare l'apertura produceva una variante con **due** aperture: la vecchia tenuta e la nuova aggiunta sopra. Non adiacenti restano separate.
+3. **Una battuta cambiata perde il materiale.** Resta lo slot (sezione, inquadratura, luogo, umore), ma frame, clip e regia si rifanno: un frame vecchio sotto una battuta nuova è un'ad in cui il visivo non c'entra con quello che si sente, e la regia è la traduzione visiva di quella frase.
+4. **La voce unica non si copia.** Era cronometrata sul copione di prima; con una battuta cambiata i tempi non tornano.
+
+`confronta` non scrive niente e non chiama nessun modello, quindi il piano si guarda a costo zero quante volte si vuole; `crea` **ricalcola** lo stesso allineamento dagli stessi input invece di fidarsi del piano rimandato dal browser. Il numero da leggere è il risparmio: se una variante non riusa nessuna clip non è una variante, è un'altra ad — meglio saperlo prima di premere.
+
+Le righe di `studio_assets` delle scene riusate vengono clonate con `meta.riuso_da`, così la variante è completa da sola. Da qui una correzione al cestino della libreria: lo sgancio delle scene è **limitato al progetto dell'asset** (era su tutto il brand) e il file dello storage si rimuove **solo se nessun'altra riga o scena lo usa** — senza, eliminare un'immagine dalla variante avrebbe bucato l'ad originale.
+
+Le prove stanno in `dashboard/scripts/prova-variante.ts` e comprendono il copione vero di un'ad da 18 scene: cambiando l'apertura devono risultare 17 clip riusate e una da rifare.
+
 ### Il monologo del cattivo — l'architettura dell'animazione
 
 L'architettura di copy più forte del formato animato, e la ragione per cui animazione e vendita vanno d'accordo: la spina dorsale è quella di sempre — problema → meccanismo → soluzioni fallite → soluzione → prova → offerta — ma **recitata da personaggi** invece che raccontata. L'animazione è ciò che rende visibile ogni voce.

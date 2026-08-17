@@ -1,0 +1,255 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
+import { risolviModello } from "@/lib/studio/models";
+import { durataPerSpeech } from "@/lib/studio/prompting";
+import { linguaProgetto } from "@/lib/lingua-attiva";
+import { allinea, battute, stima, type Passo } from "@/lib/studio/variante";
+
+export const dynamic = "force-dynamic";
+
+// La variante di un'ad che esiste già.
+//
+// Il gesto è: incolli il copy nuovo e il sistema capisce **cosa cambia e cosa
+// no**. Le scene con la stessa battuta arrivano nella variante col loro
+// materiale — frame e clip già generati, già pagati; quelle con una battuta
+// nuova arrivano vuote, da rigenerare.
+//
+// Il numero che conta è il risparmio, e va detto PRIMA: se cambi solo
+// l'apertura, una variante costa una clip invece di nove. Se invece rigenera
+// tutto, non è una variante — è un'altra ad col nome simile, e tanto vale
+// saperlo prima di premere.
+//
+// Due azioni, e la separazione è il punto: `confronta` non scrive niente e non
+// chiama nessun modello (l'allineamento è deterministico, `lib/studio/
+// variante.ts`), quindi si può guardare il piano quante volte si vuole a costo
+// zero. `crea` ricalcola lo stesso allineamento dagli stessi input invece di
+// fidarsi del piano rimandato dal browser: un client può mentire, una funzione
+// pura no.
+
+type Scena = {
+  id: number; idx: number; beat: string | null; section: string | null;
+  speech: string | null; prompt: string | null; duration_s: number;
+  start_image_url: string | null; end_image_url: string | null; video_url: string | null;
+  audio_url: string | null; voice_id: string | null; model: string | null;
+  shot: string | null; mood: string | null; audio_mode: string | null;
+  direttive: string | null; luogo_id: number | null; avatar_id: number | null;
+  ref_urls: string[] | null; layout: string | null;
+  vo_start: number | null; vo_end: number | null; vo_words: unknown;
+};
+
+type Progetto = {
+  id: number; name: string; angle: string | null; brief: string | null;
+  aspect_ratio: string; avatar_id: number | null; voice_id: string | null;
+  kie_voice_id: string | null; style: string | null; flow: string | null;
+  image_model_id: number | null; video_model_id: number | null;
+  folder_id: number | null; lingua: string | null;
+  reference_video_url: string | null; reference_transcript: string | null;
+  reference_translation: string | null; reference_words: unknown;
+};
+
+export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  let body: { azione?: "confronta" | "crea"; progetto_id?: number; copy?: string; taglia?: boolean; nome?: string };
+  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+
+  const pid = Number(body.progetto_id);
+  const azione = body.azione ?? "confronta";
+  const taglia = body.taglia === true;
+  if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
+
+  const nuove = battute(String(body.copy ?? ""));
+  if (nuove.length === 0) {
+    return NextResponse.json({ ok: false, error: "Il copy è vuoto: incolla le battute della variante, una per riga." }, { status: 400 });
+  }
+
+  const [pRes, sRes] = await Promise.all([
+    supabase.from("studio_projects").select("*").eq("id", pid).eq("brand", BRAND).maybeSingle(),
+    supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", BRAND).order("idx"),
+  ]);
+  const prog = pRes.data as Progetto | null;
+  if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
+  const scene = ((sRes.data as Scena[]) ?? []);
+  const perIdx = new Map(scene.map((s) => [s.idx, s]));
+
+  const piano = allinea(scene.map((s) => s.speech ?? ""), nuove);
+
+  // Le stime del motore VERO di questo progetto: un risparmio calcolato su una
+  // media non è il suo risparmio.
+  const [mImg, mVid] = await Promise.all([
+    risolviModello({ kind: "image", progettoId: pid }),
+    risolviModello({ kind: "video", progettoId: pid }),
+  ]);
+  const stimaFrame = mImg.ok ? mImg.modello.stima : 0.05;
+  const stimaClip = mVid.ok ? mVid.modello.stima : 0.5;
+  const conti = stima(
+    piano.passi,
+    scene.map((s) => ({ idx: s.idx, conFrame: !!s.start_image_url, conClip: !!s.video_url })),
+    stimaFrame, stimaClip, taglia,
+  );
+
+  // Il piano leggibile: una riga per scena, con cosa succede e perché.
+  const righe = piano.passi.map((p) => {
+    const orig = "originale" in p ? perIdx.get(p.originale.idx) ?? null : null;
+    return {
+      tipo: p.tipo,
+      da: "originale" in p ? p.originale.idx : null,
+      testo: p.tipo === "fuori" ? p.originale.testo : p.nuovo.testo,
+      testoPrima: p.tipo === "cambiata" ? p.originale.testo : null,
+      sezione: orig?.beat ?? null,
+      sim: "sim" in p ? Math.round(p.sim * 100) : null,
+      conClip: !!orig?.video_url,
+      conFrame: !!orig?.start_image_url,
+    };
+  });
+
+  if (azione === "confronta") {
+    return NextResponse.json({
+      ok: true, piano: righe,
+      uguali: piano.uguali, cambiate: piano.cambiate, aggiunte: piano.aggiunte, fuori: piano.fuori,
+      stima: conti, stimaFrame, stimaClip,
+      nome: `${prog.name} — variante`,
+      scene: scene.length,
+    });
+  }
+
+  // ── Crea ────────────────────────────────────────────────────────────────
+  const nome = (body.nome ?? "").trim() || `${prog.name} — variante`;
+  const ins = await supabase.from("studio_projects").insert({
+    brand: BRAND, name: nome,
+    // Tutto ciò che definisce il mondo visivo dell'ad viene copiato: una
+    // variante che cambia stile o avatar non è una variante.
+    angle: prog.angle, brief: prog.brief, aspect_ratio: prog.aspect_ratio,
+    avatar_id: prog.avatar_id, voice_id: prog.voice_id, kie_voice_id: prog.kie_voice_id,
+    style: prog.style, flow: prog.flow,
+    image_model_id: prog.image_model_id, video_model_id: prog.video_model_id,
+    folder_id: prog.folder_id, lingua: prog.lingua,
+    reference_video_url: prog.reference_video_url,
+    reference_transcript: prog.reference_transcript,
+    reference_translation: prog.reference_translation,
+    reference_words: prog.reference_words ?? null,
+    status: "draft",
+    // La voce unica NON si copia: è cronometrata sul copione di prima, e con
+    // una battuta cambiata i tempi non tornano più. Va rifatta.
+  }).select("id").single();
+  if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+  const nid = (ins.data as { id: number }).id;
+
+  const LING = await linguaProgetto(pid);
+  const righeScene: Record<string, unknown>[] = [];
+  // Le scene riusate: da quale scena originale arriva ognuna, per portarsi
+  // dietro anche le righe della libreria.
+  const riuso: { idx: number; da: Scena }[] = [];
+  let i = 0;
+
+  const nuovaDa = (p: Passo): Record<string, unknown> | null => {
+    i++;
+    if (p.tipo === "fuori") {
+      if (taglia) { i--; return null; }
+      const o = perIdx.get(p.originale.idx);
+      if (!o) { i--; return null; }
+      riuso.push({ idx: i, da: o });
+      return clonaIntera(o, nid, BRAND, i);
+    }
+    if (p.tipo === "uguale") {
+      const o = perIdx.get(p.originale.idx);
+      if (!o) { i--; return null; }
+      riuso.push({ idx: i, da: o });
+      return clonaIntera(o, nid, BRAND, i);
+    }
+    // Cambiata: resta lo SLOT (sezione, inquadratura, luogo, umore) ma il
+    // materiale no. Un frame vecchio sotto una battuta nuova è un'ad in cui il
+    // visivo non c'entra con quello che si sente — e la regia si riscrive per
+    // lo stesso motivo, perché è la traduzione visiva di quella frase.
+    const o = "originale" in p ? perIdx.get(p.originale.idx) ?? null : null;
+    return {
+      brand: BRAND, project_id: nid, idx: i,
+      beat: o?.beat ?? "nuova", section: o?.section ?? null,
+      speech: p.nuovo.testo,
+      duration_s: durataPerSpeech(p.nuovo.testo, LING),
+      prompt: null, start_image_url: null, end_image_url: null, video_url: null,
+      audio_url: null, voice_id: o?.voice_id ?? null, model: o?.model ?? null,
+      shot: o?.shot ?? null, mood: o?.mood ?? null, audio_mode: o?.audio_mode ?? null,
+      direttive: o?.direttive ?? null, luogo_id: o?.luogo_id ?? null,
+      avatar_id: o?.avatar_id ?? null, layout: o?.layout ?? null,
+      status: "draft",
+    };
+  };
+
+  for (const p of piano.passi) {
+    const r = nuovaDa(p);
+    if (r) righeScene.push(r);
+  }
+
+  if (righeScene.length === 0) {
+    await supabase.from("studio_projects").delete().eq("id", nid).eq("brand", BRAND);
+    return NextResponse.json({ ok: false, error: "La variante sarebbe vuota: nessuna scena da creare." }, { status: 400 });
+  }
+
+  const insS = await supabase.from("studio_scenes").insert(righeScene).select("id, idx");
+  if (insS.error) {
+    await supabase.from("studio_projects").delete().eq("id", nid).eq("brand", BRAND);
+    return NextResponse.json({ ok: false, error: insS.error.message }, { status: 500 });
+  }
+  const nuoveScene = ((insS.data as { id: number; idx: number }[]) ?? []);
+  const idPerIdx = new Map(nuoveScene.map((s) => [s.idx, s.id]));
+
+  // La libreria della variante: le righe delle scene riusate vengono clonate
+  // così la variante è completa da sola (le tab Immagini, Clip e Consegna
+  // leggono da qui). `meta.riuso_da` dice che il file NON è suo: chi lo
+  // elimina non deve portarsi via il file dell'ad originale.
+  let assetClonati = 0;
+  if (riuso.length > 0) {
+    const daClonare = await supabase.from("studio_assets")
+      .select("scene_id, kind, url, source, prompt, model, meta, idx, style, avatar_id, op")
+      .eq("brand", BRAND).eq("project_id", pid)
+      .in("scene_id", riuso.map((r) => r.da.id));
+    const rows = ((daClonare.data as Record<string, unknown>[]) ?? []).map((a) => {
+      const r = riuso.find((x) => x.da.id === Number(a.scene_id));
+      return {
+        ...a,
+        project_id: nid,
+        scene_id: r ? idPerIdx.get(r.idx) ?? null : null,
+        meta: { ...(a.meta as Record<string, unknown> ?? {}), riuso_da: pid },
+      };
+    });
+    if (rows.length > 0) {
+      const insA = await supabase.from("studio_assets").insert(rows);
+      if (!insA.error) assetClonati = rows.length;
+    }
+  }
+
+  // Rilettura: una scrittura non verificata è una speranza.
+  const back = await supabase.from("studio_scenes")
+    .select("id, speech, video_url").eq("project_id", nid).eq("brand", BRAND);
+  const create = ((back.data as { id: number; speech: string | null; video_url: string | null }[]) ?? []);
+
+  return NextResponse.json({
+    ok: true, verified: create.length === righeScene.length,
+    id: nid, nome, scene: create.length,
+    clipRiusate: create.filter((s) => s.video_url).length,
+    uguali: piano.uguali, cambiate: piano.cambiate, aggiunte: piano.aggiunte,
+    fuori: taglia ? piano.fuori : 0, tenute: taglia ? 0 : piano.fuori,
+    stima: conti, asset: assetClonati,
+  });
+}
+
+/** Una scena riusata arriva intera: battuta, regia e materiale già pagato. */
+function clonaIntera(o: Scena, nid: number, brand: string, idx: number): Record<string, unknown> {
+  return {
+    brand, project_id: nid, idx,
+    beat: o.beat, section: o.section, speech: o.speech, prompt: o.prompt,
+    duration_s: o.duration_s, model: o.model,
+    start_image_url: o.start_image_url, end_image_url: o.end_image_url,
+    video_url: o.video_url, audio_url: o.audio_url, voice_id: o.voice_id,
+    shot: o.shot, mood: o.mood, audio_mode: o.audio_mode, direttive: o.direttive,
+    luogo_id: o.luogo_id, avatar_id: o.avatar_id, layout: o.layout,
+    ref_urls: o.ref_urls ?? null,
+    // I tempi della voce unica NON si copiano: erano cronometrati sulla presa
+    // del progetto di prima, e la variante ne farà una sua.
+    vo_start: null, vo_end: null, vo_words: null,
+    status: o.video_url ? "done" : "draft",
+  };
+}

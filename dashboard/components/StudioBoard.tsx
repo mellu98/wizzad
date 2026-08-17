@@ -8,6 +8,7 @@ import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
 import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
+import StudioVariante from "@/components/StudioVariante";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
 import { STILI_AD } from "@/lib/studio/styles";
@@ -685,6 +686,11 @@ export default function StudioBoard({
           {voce && voci.find((x) => x.voice_id === voce)?.preview_url && (
             <button className="sb-voice-play" type="button" title="Risenti il provino di questa voce"
               onClick={() => provaVoce(voce)}>▶</button>
+          )}
+          {/* La variante vive qui, accanto a «Genera tutto»: si decide di
+              farla guardando un'ad finita, non da un menu altrove. */}
+          {scene.some((s) => (s.speech ?? "").trim()) && (
+            <StudioVariante progettoId={progettoId} nome={nomeProgetto} />
           )}
           <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
             {busy.tutto ? t("In lavorazione…") : `▶ ${t("Genera tutto")}`}

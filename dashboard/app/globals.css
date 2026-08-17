@@ -11276,3 +11276,71 @@ a.clh-av:hover { border-color: var(--accent); }
   border: 1px solid color-mix(in srgb, var(--series-3) 34%, transparent);
 }
 .snp-ruota b { color: var(--ink); }
+
+/* ── Crea variante: cosa cambia e cosa no ──────────────────────────────────
+   Il pannello esiste per far vedere il piano PRIMA di spendere. I tre colori
+   sono i tre esiti: verde si riusa (soldi non rispesi), ambra si rifà, grigio
+   resta fuori dal copy nuovo. */
+.sb-var-apri { white-space: nowrap; }
+.sb-var { display: flex; flex-direction: column; gap: 12px; }
+.sb-var-nota { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--ink-muted); }
+.sb-var-nota b { color: var(--ink-secondary); }
+.sb-var-copy {
+  width: 100%; resize: vertical; padding: 11px 13px; border-radius: 12px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+  font-size: 12.5px; line-height: 1.7; font-family: inherit;
+}
+.sb-var-copy:focus { outline: none; border-color: var(--accent); }
+.sb-var-check { display: flex; gap: 9px; align-items: flex-start; font-size: 12px; cursor: pointer; }
+.sb-var-check input { margin-top: 2px; flex: 0 0 auto; }
+.sb-var-check span { display: flex; flex-direction: column; gap: 2px; }
+.sb-var-check b { font-size: 12px; color: var(--ink); }
+.sb-var-check em { font-style: normal; font-size: 11px; line-height: 1.55; color: var(--ink-muted); }
+
+.sb-var-conti { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.sb-var-conto {
+  display: flex; flex-direction: column; gap: 1px; align-items: center;
+  padding: 9px 6px; border-radius: 11px; background: var(--bg); border: 1px solid var(--border);
+}
+.sb-var-conto b { font-size: 18px; font-weight: 800; color: var(--ink); }
+.sb-var-conto em { font-style: normal; font-size: 10px; color: var(--ink-muted); text-align: center; }
+.sb-var-conto.ok { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.sb-var-conto.ok b { color: var(--good); }
+.sb-var-conto.att { border-color: color-mix(in srgb, var(--series-3) 45%, transparent); }
+
+.sb-var-soldi {
+  margin: 0; padding: 11px 13px; border-radius: 12px; font-size: 12px; line-height: 1.6;
+  background: var(--surface); border: 1px solid var(--border); color: var(--ink-secondary);
+}
+.sb-var-soldi.buono { border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+.sb-var-soldi.caro { border-color: color-mix(in srgb, var(--series-3) 45%, transparent); }
+.sb-var-soldi b { color: var(--ink); }
+
+.sb-var-piano {
+  display: flex; flex-direction: column; gap: 5px;
+  max-height: 300px; overflow-y: auto; padding-right: 4px;
+}
+.sb-var-riga {
+  display: flex; gap: 9px; align-items: flex-start; padding: 8px 11px;
+  border-radius: 10px; background: var(--bg); border: 1px solid var(--border);
+  border-left-width: 3px;
+}
+.sb-var-riga.uguale { border-left-color: var(--good); }
+.sb-var-riga.cambiata { border-left-color: var(--series-3); }
+.sb-var-riga.aggiunta { border-left-color: var(--accent); }
+.sb-var-riga.fuori { opacity: .62; }
+.sb-var-segno {
+  width: 18px; flex: 0 0 18px; text-align: center; font-weight: 800; font-size: 12px;
+  color: var(--ink-muted);
+}
+.sb-var-riga.uguale .sb-var-segno { color: var(--good); }
+.sb-var-riga.cambiata .sb-var-segno { color: var(--series-3); }
+.sb-var-riga.aggiunta .sb-var-segno { color: var(--accent); }
+.sb-var-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sb-var-txt b { font-size: 12px; font-weight: 600; color: var(--ink); line-height: 1.5; }
+.sb-var-txt em { font-style: normal; font-size: 10.5px; color: var(--ink-muted); }
+.sb-var-prima { text-decoration: line-through; opacity: .8; }
+.sb-var-nome {
+  margin-right: auto; padding: 7px 11px; border-radius: 10px; font-size: 12px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); min-width: 220px;
+}

@@ -172,24 +172,47 @@ export async function POST(req: Request) {
   // ── Cestino ───────────────────────────────────────────────────────────────
   if (body.azione === "elimina") {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
-    const sel = await supabase.from("studio_assets").select("id, url").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
-    const a = sel.data as { id: number; url: string } | null;
+    const sel = await supabase.from("studio_assets").select("id, url, project_id").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
+    const a = sel.data as { id: number; url: string; project_id: number | null } | null;
     if (!a) return NextResponse.json({ ok: false, error: "Asset inesistente" }, { status: 404 });
 
     // Se una scena usa questo file, va sganciata prima: un riferimento morto
     // fa fallire la generazione della clip con un errore incomprensibile.
-    await supabase.from("studio_scenes").update({ start_image_url: null }).eq("brand", (await brandAttivo())).eq("start_image_url", a.url);
-    await supabase.from("studio_scenes").update({ end_image_url: null }).eq("brand", (await brandAttivo())).eq("end_image_url", a.url);
-    await supabase.from("studio_scenes").update({ video_url: null }).eq("brand", (await brandAttivo())).eq("video_url", a.url);
+    //
+    // Sganciata SOLO nel suo progetto. Da quando esistono le varianti lo stesso
+    // URL vive in due progetti — la variante riusa il materiale già pagato — e
+    // uno sgancio su tutto il brand svuoterebbe le scene dell'ad originale
+    // eliminando un'immagine dalla variante.
+    for (const campo of ["start_image_url", "end_image_url", "video_url"] as const) {
+      let q = supabase.from("studio_scenes").update({ [campo]: null })
+        .eq("brand", (await brandAttivo())).eq(campo, a.url);
+      q = a.project_id ? q.eq("project_id", a.project_id) : q;
+      await q;
+    }
 
     const { error } = await supabase.from("studio_assets").delete().eq("id", a.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
-    // Il file dello storage si cancella solo se è nostro: gli URL dei provider
-    // scadono da soli e non ci appartengono.
+    // Il file dello storage si cancella solo se è nostro E se nessun altro lo
+    // usa: gli URL dei provider scadono da soli e non ci appartengono, e un
+    // file ancora referenziato da un'altra riga o da una scena di un altro
+    // progetto va lasciato dov'è. Cancellarlo lascerebbe la variante con dei
+    // buchi neri al posto delle clip, scoperti in montaggio.
     const path = pathNelBucket(a.url);
-    if (path) await supabase.storage.from("studio").remove([path]);
-    return NextResponse.json({ ok: true, file_rimosso: !!path });
+    let altri = 0;
+    if (path) {
+      // Tre conteggi separati e non un `.or()`: un URL contiene virgole e
+      // parentesi, e il parser dei filtri le leggerebbe come sintassi.
+      const b = await brandAttivo();
+      const [righe, frame, clip] = await Promise.all([
+        supabase.from("studio_assets").select("id", { count: "exact", head: true }).eq("brand", b).eq("url", a.url),
+        supabase.from("studio_scenes").select("id", { count: "exact", head: true }).eq("brand", b).eq("start_image_url", a.url),
+        supabase.from("studio_scenes").select("id", { count: "exact", head: true }).eq("brand", b).eq("video_url", a.url),
+      ]);
+      altri = (righe.count ?? 0) + (frame.count ?? 0) + (clip.count ?? 0);
+      if (altri === 0) await supabase.storage.from("studio").remove([path]);
+    }
+    return NextResponse.json({ ok: true, file_rimosso: !!path && altri === 0, ancora_in_uso: altri });
   }
 
   // Le due azioni generative partono da un'immagine: id in libreria oppure URL.
