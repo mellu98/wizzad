@@ -25,14 +25,14 @@ import pathlib, re, sys, json
 # resti vero: una tabella nuova che non e' in elenco non viene mai segnalata,
 # e un audit che tace sembra un audit che passa.
 
-TABELLE = set("""accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend audit_log bibbia_proposals
+TABELLE = set("""account_members accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend audit_log bibbia_proposals
 clip_accounts clip_moments clip_posts clip_projects clip_snapshots
 bibbia_sections billing_coupons claude_keys cohort_config component_catalog cost_components
 bibbia_versions cost_rules credit_ledger credit_orders daily_overrides hermes_config hermes_conversations
 hermes_events hermes_knowledge hermes_messages hermes_plans hermes_runs hermes_tasks
 ingestion_runs integration_settings manual_costs margin_targets mcp_keys meta_entities
 meta_insights_daily orders premi_assegnati product_shots products recurring_costs referral_codes
-referrals studio_assets studio_avatars studio_folders studio_jobs studio_luoghi studio_projects studio_scenes
+studio_assets studio_avatars studio_folders studio_jobs studio_luoghi studio_projects studio_scenes
 studio_static_batches studio_static_items studio_style_proposte studio_styles tool_runs
 trackem_attribution trackem_events trackem_sessions trackem_visitors widrop_order_map
 wheel_prizes wheel_spins wheel_tickets whop_eventi

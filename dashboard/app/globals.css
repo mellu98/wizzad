@@ -5307,10 +5307,16 @@ a.btn {
   .hd { right: 10px; bottom: 10px; width: calc(100vw - 20px); }
 }
 
-/* ============ Officina Agenti (Agent Factory) ============ */
+/* ============ Officina Agenti (Agent Factory) ============
+   Questo e' lo strato di BASE: il ridisegno («PAGINA AGENTI unificata») sta
+   piu' sotto e vince su quasi tutto. Qui restano solo i pezzi che il ridisegno
+   non ridichiara — bordi, campi, sfondi delle card.
+   I margini sono stati tolti: il ridisegno spazia con `gap`, e un margine
+   sopravvissuto qui si SOMMAVA al gap invece di sostituirlo (l'hero staccava
+   34px dove tutto il resto ne stacca 18). Non rimetterli. */
 .af { display: flex; flex-direction: column; gap: 0; }
 .af-hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;
-  border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px; margin-bottom: 16px;
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 24px;
   background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--surface); }
 .af-eyebrow { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
 .af-hero h1 { margin: 6px 0 8px; font-size: 26px; color: var(--ink); }
@@ -5320,14 +5326,14 @@ a.btn {
 .af-hero-stats strong { display: block; font-size: 26px; color: var(--ink); }
 .af-hero-stats span { font-size: 11px; color: var(--ink-muted); }
 
-.af-banner { border-radius: 12px; padding: 10px 14px; font-size: 13px; margin-bottom: 14px; }
+.af-banner { border-radius: 12px; padding: 10px 14px; font-size: 13px; }
 .af-banner.ok { background: var(--good-soft); color: var(--good); border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); }
 .af-banner.err { background: var(--bad-soft); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent); }
 
 .af-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 @media (max-width: 900px) { .af-cols { grid-template-columns: 1fr; } }
 .af-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; background: var(--surface); }
-.af-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.af-panel-head { display: flex; align-items: center; justify-content: space-between; }
 .af-panel-head h3 { margin: 0; font-size: 15px; color: var(--ink); }
 .af-smith { font-size: 12px; color: var(--accent); background: var(--accent-soft); padding: 3px 9px; border-radius: 999px; }
 .af-hint { font-size: 12.5px; color: var(--ink-muted); margin: 0 0 10px; line-height: 1.5; }
@@ -5338,13 +5344,13 @@ a.btn {
 .af-textarea:focus, .af-editor textarea:focus, .af-select:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .af-select { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; color: var(--ink); font-size: 13px; outline: none; }
 .af-select.sm { width: auto; font-size: 12px; padding: 6px 10px; }
-.af-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-secondary); margin: 10px 0; }
+.af-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-secondary); }
 .af-btn { border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink); border-radius: 10px; padding: 9px 16px;
-  font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 10px; }
+  font-size: 13px; font-weight: 600; cursor: pointer; }
 .af-btn:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .af-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: #fff; }
 .af-btn:disabled { opacity: .5; cursor: default; }
-.af-route-out { margin-top: 12px; font-size: 12.5px; color: var(--ink-secondary); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }
+.af-route-out { font-size: 12.5px; color: var(--ink-secondary); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }
 
 .af-roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .af-empty { color: var(--ink-muted); font-size: 13px; padding: 20px; text-align: center; }
@@ -5371,8 +5377,8 @@ a.btn {
 .af-link.danger { color: var(--bad); }
 .af-link:disabled { opacity: .5; cursor: default; }
 .af-editor { margin-top: 12px; }
-.af-memory { font-size: 12px; color: var(--ink-secondary); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; margin-top: 8px; line-height: 1.5; }
-.af-editor-actions { display: flex; gap: 10px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+.af-memory { font-size: 12px; color: var(--ink-secondary); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px; line-height: 1.5; }
+.af-editor-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* ============ Autopilot ============ */
 .ap { display: flex; flex-direction: column; }
@@ -7252,12 +7258,19 @@ a.tk-btn { text-decoration: none; display: inline-block; }
    Studio — storyboard in stile MaxFusion.
    ───────────────────────────────────────────────────────────── */
 
-.sb-meta { display: flex; align-items: center; gap: 8px; }
+.sb-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sb-meta-angle { font-size: 12px; color: var(--ink-secondary); max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-meta-chip {
   padding: 3px 10px; border-radius: 999px; font-size: 11px;
   border: 1px solid var(--border-strong); color: var(--ink-secondary);
 }
+/* La stessa pillola, usata anche dal Clipping (libreria e home): sta qui e
+   non nel blocco della vetrina, dove viveva per caso. */
+.sb-chip { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 3px 9px;
+  border-radius: 999px; text-decoration: none;
+  background: var(--surface-hover); color: var(--ink-secondary); border: 1px solid var(--border); }
+.sb-chip.ok { background: var(--good-soft); color: var(--good); border-color: transparent; }
+.sb-chip.ko { background: rgba(245,158,11,.16); color: var(--series-3); border-color: transparent; }
 
 .sb-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .sb-tabs { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
@@ -8645,6 +8658,18 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 }
 .sb-scene-guida { font-size: 11.5px; color: var(--ink-muted); align-self: center; }
 
+/* Il contatore sotto la regia. Senza stile le due versioni erano identiche:
+   l'avviso «si supera il limite del modello» si leggeva come la conferma che
+   sta dentro — cioe' l'unica informazione che il contatore esiste per dare. */
+.sb-parole {
+  display: block; margin: -2px 0 2px; font-size: 11px; font-style: normal; line-height: 1.45;
+}
+.sb-parole.ok { color: var(--ink-muted); }
+.sb-parole.lungo {
+  color: var(--series-3); background: rgba(245,158,11,.1);
+  border: 1px solid rgba(245,158,11,.28); border-radius: 8px; padding: 5px 8px;
+}
+
 /* Il popup di «Anima»: una scena d'ad in miniatura, montata sull'immagine
    cliccata. Stesse classi dei controlli della card scena (sb-scelta, sb-mani,
    sb-durbox): due comportamenti uguali non si scrivono due volte. */
@@ -9533,41 +9558,45 @@ a.lp2-tool:hover { border-color: var(--accent); }
 .lp2-cta:hover { transform: translateY(-2px); }
 .lp2-cta.ghost { box-shadow: none; }
 
-/* ── Il mockup dello storyboard: è la schermata in cui si lavora ── */
+/* ── Il mockup dello storyboard: è la schermata in cui si lavora ──
+   Tutto sotto `lp2-mock-*`, e non è pedanteria: questo blocco era scritto
+   coi nomi `sb-*` dello Studio vero. Due effetti, entrambi invisibili
+   leggendo il codice: il mockup della home era senza stile (il markup usa
+   `lp2-mock-*`), e le due regole generiche `.sb-meta`/`.sb-chip` finivano
+   sulle pagine vere — `.sb-meta` sovrascriveva quella dello Studio (riga
+   7255) togliendole l'allineamento. La vetrina non prende in prestito i
+   nomi dell'applicazione. */
 .lp2-mock.sb { padding: 14px; }
 .lp2-mock.sb .lp2-mock-bar { align-items: center; margin-bottom: 14px; }
-.sb-titolo { margin-left: 10px; font-style: normal; font-size: 11px; letter-spacing: .1em;
-  text-transform: uppercase; color: var(--ink-muted); }
-.sb-scena { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
-.sb-scena:first-of-type { border-top: 0; padding-top: 4px; }
-/* I frame finti della landing (.f1/.f2/.f3): SCOPED al loro modificatore.
-   Definiti come .sb-frame nudo, imponevano width/height FISSI anche al
-   frame vero della scena — e un'immagine 9:16 usciva ritagliata invece
-   che intera nel suo box. */
-.sb-frame.f1, .sb-frame.f2, .sb-frame.f3 {
+.lp2-mock-bar b { margin-left: 10px; font-size: 11px; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--ink-muted); font-weight: 700; }
+.lp2-mock-scena { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.lp2-mock-scena:first-child { border-top: 0; padding-top: 4px; }
+/* I frame finti (.f1/.f2/.f3) sono scoped al loro contenitore: da `.sb-frame`
+   nudo imponevano width/height FISSI anche al frame vero dello Studio, e
+   un'immagine 9:16 usciva ritagliata invece che intera nel suo box. */
+.lp2-mock-frame {
   position: relative; width: 74px; height: 96px; flex-shrink: 0; border-radius: 12px;
   border: 1px solid var(--border-strong); overflow: hidden;
 }
-.sb-frame.f1 { background: linear-gradient(150deg, #2a2140, #3d2a55 55%, #1a1626); }
-.sb-frame.f2 { background: linear-gradient(150deg, #142a33, #1f4a52 55%, #10202a); }
-.sb-frame.f3 { background: linear-gradient(150deg, #3a2033, #6d2a4d 55%, #241423); }
-/* Il badge di durata sulle anteprime: SCOPED al frame. Da globale rubava il
-   nome all'input dei secondi nella testata della scena e lo strappava fuori
-   dalla pillola con position:absolute — restava visibile solo la «s». */
-.sb-frame .sb-dur { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 800;
-  padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; border: 0; }
-.sb-copy { min-width: 0; flex: 1; }
-.sb-tag { font-size: 10px; letter-spacing: .14em; font-weight: 800; color: var(--accent); }
-.sb-copy p { margin: 6px 0 9px; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
-.sb-meta { display: flex; gap: 6px; flex-wrap: wrap; }
-.sb-chip { font-size: 10.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
-  background: var(--surface-hover); color: var(--ink-secondary); border: 1px solid var(--border); }
-.sb-chip.ok { background: var(--good-soft); color: var(--good); border-color: transparent; }
-.sb-chip.ko { background: rgba(245,158,11,.16); color: var(--series-3); border-color: transparent; }
-.sb-piede { display: flex; align-items: center; justify-content: space-between; margin-top: 12px;
-  padding: 11px 14px; border-radius: 13px; background: var(--accent); color: #fff;
-  font-size: 13px; font-weight: 700; }
-.sb-piede b { font-variant-numeric: tabular-nums; }
+.lp2-mock-frame.f1 { background: linear-gradient(150deg, #2a2140, #3d2a55 55%, #1a1626); }
+.lp2-mock-frame.f2 { background: linear-gradient(150deg, #142a33, #1f4a52 55%, #10202a); }
+.lp2-mock-frame.f3 { background: linear-gradient(150deg, #3a2033, #6d2a4d 55%, #241423); }
+/* Il badge di durata: scoped al frame. Da globale rubava il nome all'input
+   dei secondi nella testata della scena e lo strappava fuori dalla pillola
+   con position:absolute — restava visibile solo la «s». */
+.lp2-mock-frame .lp2-mock-dur { position: absolute; left: 6px; bottom: 6px; font-size: 10px;
+  font-weight: 800; padding: 2px 7px; border-radius: 999px;
+  background: rgba(0,0,0,.55); color: #fff; border: 0; }
+.lp2-mock-copy { min-width: 0; flex: 1; }
+.lp2-mock-tag { font-size: 10px; letter-spacing: .14em; font-weight: 800; color: var(--accent); }
+.lp2-mock-copy p { margin: 6px 0 9px; font-size: 13.5px; line-height: 1.45; color: var(--ink); }
+/* Le chips sono `<i>` vuoti: senza una misura esplicita non occuperebbero
+   niente e la riga sparirebbe. */
+.lp2-mock-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.lp2-mock-chips i { display: block; width: 26px; height: 6px; border-radius: 999px;
+  background: var(--surface-hover); border: 1px solid var(--border); }
+.lp2-mock-chips i:first-child { width: 38px; background: var(--accent-soft); border-color: transparent; }
 
 /* ── Striscia degli stili: scorre, si ferma al passaggio del mouse ── */
 .lp2-striscia { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
@@ -10857,6 +10886,12 @@ select.sb-beat-sel:hover, select.sb-beat-sel:focus { border-color: var(--border-
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 72%, #2a1f66));
   border-color: transparent;
 }
+/* Il terzo gradino della fila (acceso → scuro → chiaro): mancava, e l'ingresso
+   piu' secondario si presentava come quello neutro. Tre pesi diversi servono a
+   dire da dove si comincia. */
+.clh-ing-chiaro {
+  background: var(--surface-hover); border-color: var(--border);
+}
 .clh-ing-acceso .clh-ing-t b, .clh-ing-acceso .clh-ing-f { color: #fff; }
 .clh-ing-acceso .clh-ing-t em { color: rgba(255,255,255,.78); }
 .clh-ing-acceso .clh-ing-ic { background: rgba(255,255,255,.18); border-color: transparent; color: #fff; }
@@ -11481,3 +11516,11 @@ a.clh-av:hover { border-color: var(--accent); }
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
 }
 .crc-azioni button { padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+
+/* Il caso «nessun account»: non è un dettaglio estetico, è la spiegazione di
+   una pagina vuota. Senza, chi entra vede il nulla e non sa perché. */
+.sc-nota-ko {
+  border: 1px solid color-mix(in srgb, var(--series-3) 40%, transparent);
+  background: color-mix(in srgb, var(--series-3) 9%, transparent);
+  border-radius: 12px; padding: 11px 13px;
+}

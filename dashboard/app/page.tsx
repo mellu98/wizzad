@@ -74,7 +74,7 @@ export default function Home() {
             </div>
             <div className="lp2-mock-body">
               <div className="lp2-mock-scena">
-                <div className="sb-frame f1"><span className="sb-dur">8s</span></div>
+                <div className="lp2-mock-frame f1"><span className="lp2-mock-dur">8s</span></div>
                 <div className="lp2-mock-copy">
                   <span className="lp2-mock-tag">HOOK</span>
                   <p>«Se russi, non è il naso. È la mandibola che scivola indietro.»</p>
@@ -82,7 +82,7 @@ export default function Home() {
                 </div>
               </div>
               <div className="lp2-mock-scena">
-                <div className="sb-frame f2"><span className="sb-dur">5s</span></div>
+                <div className="lp2-mock-frame f2"><span className="lp2-mock-dur">5s</span></div>
                 <div className="lp2-mock-copy">
                   <span className="lp2-mock-tag">PROBLEMA</span>
                   <p>«Le fascette non tengono la bocca chiusa: tengono il naso aperto.»</p>
@@ -90,7 +90,7 @@ export default function Home() {
                 </div>
               </div>
               <div className="lp2-mock-scena">
-                <div className="sb-frame f3"><span className="sb-dur">10s</span></div>
+                <div className="lp2-mock-frame f3"><span className="lp2-mock-dur">10s</span></div>
                 <div className="lp2-mock-copy">
                   <span className="lp2-mock-tag">DIMOSTRAZIONE</span>
                   <p>«Il bite tiene la mandibola avanti. Le vie aeree restano aperte.»</p>
