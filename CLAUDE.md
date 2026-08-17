@@ -681,6 +681,8 @@ Alla creazione la **regia** delle scene nuove viene scritta subito (`lib/studio/
 
 `confronta` non scrive niente e non chiama nessun modello, quindi il piano si guarda a costo zero quante volte si vuole; `crea` **ricalcola** lo stesso allineamento dagli stessi input invece di fidarsi del piano rimandato dal browser. Il numero da leggere è il risparmio: se una variante non riusa nessuna clip non è una variante, è un'altra ad — meglio saperlo prima di premere.
 
+Le scene della variante si inseriscono in **un batch sole colonne uguali**, e non è un dettaglio di stile: PostgREST costruisce un unico INSERT con l'unione delle colonne di tutte le righe, e una riga che non dichiara una chiave riceve **NULL, non il default della tabella**. Le righe clonate portano trenta colonne, una scena aggiunta ne porterebbe quattro — e si prenderebbe NULL su `variants`, `ref_urls`, `audio_mode`. Per questo una scena aggiunta nasce da una scena esistente **svuotata**: la forma viene da una riga che i vincoli li rispetta già.
+
 Le righe di `studio_assets` delle scene riusate vengono clonate con `meta.riuso_da`, così la variante è completa da sola. Da qui una correzione al cestino della libreria: lo sgancio delle scene è **limitato al progetto dell'asset** (era su tutto il brand) e il file dello storage si rimuove **solo se nessun'altra riga o scena lo usa** — senza, eliminare un'immagine dalla variante avrebbe bucato l'ad originale.
 
 Le prove stanno in `dashboard/scripts/prova-variante.ts` e comprendono il copione vero di un'ad da 18 scene: cambiando l'apertura devono risultare 17 clip riusate e una da rifare.

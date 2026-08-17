@@ -153,6 +153,10 @@ export async function POST(req: Request) {
   // sulla battuta nuova la farebbe sembrare già fatta, e nessuno la
   // riguarderebbe.
   const daRegia: { idx: number; regiaPrima: string | null }[] = [];
+  // La scena da cui prendere la FORMA (non il contenuto) per le scene aggiunte.
+  // Se il progetto non ha scene siamo nel caso «tutto nuovo», e allora tutte le
+  // righe hanno la stessa forma minima: il problema dell'unione non esiste.
+  const modello: Scena | null = scene[0] ?? null;
   let i = 0;
 
   const nuovaDa = (p: Passo): Record<string, unknown> | null => {
@@ -176,12 +180,23 @@ export async function POST(req: Request) {
     // riscrive per lo stesso motivo, perché è la traduzione visiva della frase.
     const o = "originale" in p ? perIdx.get(p.originale.idx) ?? null : null;
     daRegia.push({ idx: i, regiaPrima: o?.prompt ?? null });
+    // Una scena AGGIUNTA non ha un originale da cui nascere, ma la sua riga
+    // deve avere le stesse colonne delle altre (vedi `normalizza` più sotto):
+    // si parte da una scena qualsiasi del progetto, svuotata. Una riga vera
+    // rispetta già ogni vincolo della tabella, quindi la sua copia vuota lo fa
+    // per definizione — e nessun default va indovinato a mano.
+    const base = o ?? modello;
     return {
-      ...(o ? clona(o, nid, BRAND, i) : { brand: BRAND, project_id: nid, idx: i, beat: "nuova" }),
+      ...(base ? svuota(clona(base, nid, BRAND, i)) : { brand: BRAND, project_id: nid, idx: i, beat: "nuova" }),
+      ...(o ? { beat: o.beat, section: o.section, shot: o.shot, mood: o.mood, luogo_id: o.luogo_id, avatar_id: o.avatar_id } : {}),
       speech: p.nuovo.testo,
       duration_s: durataPerSpeech(p.nuovo.testo, LING),
       prompt: null, start_image_url: null, end_image_url: null, video_url: null,
       audio_url: null, status: "draft",
+      // Le varianti di copy erano le alternative della battuta VECCHIA: sotto
+      // una battuta nuova sarebbero suggerimenti per un'altra ad. `[]` e non
+      // null: la colonna è NOT NULL con default.
+      variants: [],
     };
   };
 
@@ -195,7 +210,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "La variante sarebbe vuota: nessuna scena da creare." }, { status: 400 });
   }
 
-  const insS = await supabase.from("studio_scenes").insert(righeScene).select("id, idx");
+  const insS = await supabase.from("studio_scenes").insert(normalizza(righeScene)).select("id, idx");
   if (insS.error) {
     await supabase.from("studio_projects").delete().eq("id", nid).eq("brand", BRAND);
     return NextResponse.json({ ok: false, error: insS.error.message }, { status: 500 });
@@ -260,6 +275,58 @@ export async function POST(req: Request) {
     stima: conti, asset: assetClonati,
     // La regia: quante scene nuove ce l'hanno adesso, e su quante servivano.
     regia: { scritte: regia.scritte, richieste: richieste.length, errore: regia.error ?? null },
+  });
+}
+
+/**
+ * La stessa riga, svuotata di tutto ciò che è contenuto.
+ *
+ * Serve alle scene AGGIUNTE, che non hanno un originale: la forma la prendono
+ * da una scena esistente, i valori no. Le chiavi strutturali (brand,
+ * project_id, idx) le ha già messe `clona`.
+ */
+function svuota(r: Record<string, unknown>): Record<string, unknown> {
+  const fuori = ["speech", "prompt", "beat", "section", "start_image_url", "end_image_url",
+    "video_url", "audio_url", "direttive", "layout", "mood", "shot", "luogo_id",
+    "avatar_id", "voice_id", "model", "error"];
+  const out = { ...r };
+  for (const k of fuori) if (k in out) out[k] = null;
+  out.beat = "nuova";
+  return out;
+}
+
+/**
+ * Tutte le righe con le STESSE colonne, o l'insert fallisce.
+ *
+ * PostgREST costruisce un solo INSERT con l'unione delle colonne di tutte le
+ * righe, e una riga che non dichiara una chiave riceve **NULL — non il default
+ * della tabella**. È la causa vera di due errori di fila su questa funzione
+ * (`ref_urls`, poi `variants`): le righe clonate portavano trenta colonne, le
+ * righe aggiunte quattro, e le aggiunte si prendevano NULL su tutto il resto.
+ *
+ * Correggere le due colonne una alla volta era rincorrere i sintomi. Qui si
+ * chiude la classe: si allineano le chiavi, e il valore che riempie un buco
+ * viene da un'altra riga che quella colonna ce l'ha — quindi è un valore che la
+ * tabella accetta già.
+ */
+function normalizza(righe: Record<string, unknown>[]): Record<string, unknown>[] {
+  const chiavi = [...new Set(righe.flatMap((r) => Object.keys(r)))];
+  // Per ogni colonna, un valore di riempimento preso da chi la dichiara: se
+  // nessuno la dichiara con un valore non nullo resta null, ed è corretto —
+  // significa che la colonna è nullable oppure ha un default che nessuno tocca.
+  const tappo: Record<string, unknown> = {};
+  for (const k of chiavi) {
+    const con = righe.find((r) => k in r && r[k] !== null && r[k] !== undefined);
+    // Solo per i contenitori (array e oggetti) il riempimento è la loro forma
+    // vuota: copiare il valore di un'altra scena metterebbe il suo contenuto
+    // in una riga a cui non appartiene.
+    const v = con?.[k];
+    tappo[k] = Array.isArray(v) ? [] : typeof v === "object" && v !== null ? null : v ?? null;
+  }
+  return righe.map((r) => {
+    const out: Record<string, unknown> = {};
+    for (const k of chiavi) out[k] = k in r ? r[k] : tappo[k];
+    return out;
   });
 }
 
