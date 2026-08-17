@@ -50,9 +50,20 @@ ok(b.uguali === 5, `inserimento in testa: uguali=${b.uguali}, atteso 5`);
 ok(b.aggiunte === 1, `inserimento: aggiunte=${b.aggiunte}, atteso 1`);
 ok(b.fuori === 0, "nessuna scena persa per un inserimento");
 
-// Una riga riformulata sullo stesso concetto resta nello STESSO slot.
+// Una riga riformulata sullo stesso concetto resta nello STESSO slot, e da
+// quando esistono tre bande finisce nel RITOCCO: somiglianza 0,875, cioè la
+// stessa inquadratura con qualche parola in più.
+//
+// Prima questa asserzione diceva `cambiata`, e non era un errore: con due sole
+// bande la scelta era fra riusare l'audio sbagliato e rifare tutto, e rifare
+// tutto era l'unica risposta onesta. La regola che l'ha motivata resta intatta —
+// «uguale» significa ancora battuta identica parola per parola, perché riusare
+// una clip significa riusare il suo audio. Il ritocco non riusa l'audio: lo
+// RIFÀ col lip-sync, e riusa soltanto il fotogramma. È il caso che prima non
+// aveva un nome.
 const c = allinea(["Il bite la tiene aperta mentre dormi."], ["Il bite tiene aperta la via aerea mentre dormi."]);
-ok(c.passi.length === 1 && c.passi[0].tipo === "cambiata", `riformulazione: ${c.passi[0]?.tipo}`);
+ok(c.passi.length === 1 && c.passi[0].tipo === "ritocco", `riformulazione: ${c.passi[0]?.tipo}`);
+ok(c.uguali === 0 && c.ritocchi === 1, `la riformulazione non è «uguale»: uguali=${c.uguali}`);
 
 // Due righe senza coppia nello STESSO punto sono una sostituzione, non una
 // cancellazione più un'aggiunta: è il caso del hook riscritto da zero, e senza
@@ -141,5 +152,44 @@ ok(ar.uguali === 17, `copione vero: uguali=${ar.uguali}, atteso 17`);
 ok(ar.cambiate === 1 && ar.aggiunte === 0 && ar.fuori === 0, "copione vero: una sola scena da rifare");
 ok(sr.clipRiusate === 17 && sr.clipDaFare === 1, `copione vero: riusate=${sr.clipRiusate} daFare=${sr.clipDaFare}`);
 
-console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
+// ── Il secondo caso vero: l'ad riscritta per un ALTRO PUBBLICO ─────────────
+//
+// È il caso che ha fatto nascere la terza banda, e va tenuto sotto prova perché
+// è quello che il CEO fa davvero: non «cambio l'apertura», ma «riscrivo l'ad per
+// un altro pubblico tenendo la struttura». Copione reale del progetto 3 (28
+// scene, un dropshipper) contro quello del progetto 11 (lo stesso schema per un
+// freelance con partita IVA).
+//
+// Con due bande il verdetto era 5 uguali e 23 cambiate: corretto e inutile,
+// perché fra quelle 23 ce n'erano sei in cui cambiava solo il nome del
+// personaggio. Il numero da guardare è il riuso complessivo: 5 su 28 (18%) non
+// vale la pena di premere il bottone, 11 su 28 (39%) sì.
+const p3 = ["Questo è un pelato. E ha un negozio online.","sono 3 anni che prova a fare ecommerce","Come tutte le sere, il pelato sta cercando il prodotto vincente del mese su AliExpress.","Il pelato scrolla, apre schede, chiude schede. E ha già cambiato tre prodotti quest'anno. Il pelato sta ancora cercando.","Il pelato ha lanciato 3 store quest'anno con 0 risultati seguendo il corso da 1000 ore del guru di turno.","Il pelato è rimasto con migliaia di euro spesi in pubblicità e quasi nessuna vendita.","Il pelato crede che l'ecommerce non funzioni e sta per mollare tutto, è esausto.","Luca invece è al bar, una bella colazione, caffè, ha il telefono appoggiato sul tavolo. Questo è Luca","Luca ha un vero brand ecommerce. Luca non ha nessun pensiero per la testa.","Luca guarda il telefono due secondi, lo gira a faccia in giù, riprende il caffè.","Stamattina i clienti del brand di Luca hanno ricomprato. Da soli. Luca non ha fatto niente.","Pelato al pc. Luca che esce dal bar.","Il pelato vende un prodotto che ha trovato. Luca vende un prodotto che ha costruito. il pelato compete sul prezzo.","Luca ha margini oltre il quaranta per cento.","Il prodotto del pelato si satura in due settimane e deve ricominciare da capo.","I clienti di Luca finiscono il prodotto e tornano a comprare.","Il negozio del pelato non lo compra nessuno. Il brand di Luca, un giorno, glielo comprano.","il pelato non lavora meno di Luca.","il pelato lavora molto di più. È solo che sta costruendo la cosa sbagliata.","Il pelato non ce la fa più, vuole mollare l'ecommerce e tornare alla sua triste vita di tutti i giorni.","fermo qui! aspetta!","Io sono Max Schipilliti, sono nel settore dell'ecommerce dal 2019","l'anno scorso ho venduto il mio brand ecommerce in america a 177.000€ ad un fondo d'investimento.","Dopo averlo scalato da 0 a più di 650.000$ di vendite in 8 mesi.","Non sono un mago, ho semplicemente lavorato come un imprenditore, ho creato un brand al posto di un negozietto che vende cinesate.","Dal 2022 aiuto persone proprio come quel pelato a lanciare dei brand ecommerce profittevoli con margini superiori al 40%","Se anche tu stai facendo come il pelato, ho registrato una lezione gratuita dove ti spiego come si costruisce un brand da dieci a quaranta mila euro al mese, con margini veri e clienti che ricomprano.","Clicca il link qui sotto."];
+const p11 = ["Questo è un pelato. E ha la partita IVA.","Sono tre anni che lavora in proprio.","Come tutte le sere, sta sistemando le modifiche di un cliente. Sono le undici e mezza.","Apre il messaggio, risponde, richiude. Quest'anno ha già perso due clienti. E ne sta ancora cercando.","Ha mandato quaranta preventivi quest'anno. Gliene hanno accettati sei. E ha comprato il corso da mille ore del guru di turno per trovarne altri.","Gli restano centinaia di ore lavorate e le fatture ancora da incassare.","Crede che mettersi in proprio sia una fregatura, sta per tornare dipendente. È esausto.","Lui invece è al bar. Colazione, caffè, telefono appoggiato sul tavolo. Questo è Luca.","Ha un vero brand ecommerce. Stamattina non deve consegnare niente a nessuno.","Guarda il telefono due secondi, lo gira a faccia in giù, riprende il caffè.","Stamattina i suoi clienti hanno comprato. Da soli. Lui non ha fatto niente.","Uno al pc. L'altro che esce dal bar.","Uno vende le sue ore. L'altro vende un prodotto. E chi vende ore compete sul prezzo con uno che fa la stessa cosa dall'altra parte del mondo, a metà.","Quaranta per cento di margine. E non lo fa lavorando.","Il pelato consegna il progetto, incassa, e il primo del mese riparte da zero. Ogni volta.","I clienti dell'altro finiscono il prodotto e tornano a comprare.","Il suo lavoro non lo può comprare nessuno: se si ferma lui, si ferma tutto. Il brand di Luca, un giorno, glielo comprano.","E non è che lavori di meno.","Lavora molto di più. È solo che, dopo tre anni, non ha costruito niente di suo.","Non ce la fa più. Vuole chiudere la partita IVA e tornare a fare il cameriere al bar di paese","fermo qui! aspetta!","Io sono Max Schipilliti, sono nel settore dell'ecommerce dal 2019","l'anno scorso ho venduto il mio brand ecommerce in america a 177.000€ ad un fondo d'investimento.","Dopo averlo scalato da 0 a più di 650.000$ di vendite in 8 mesi.","Non sono un mago. Ho semplicemente smesso di vendere il mio tempo e ho costruito una cosa che vende anche quando non ci sono io.","Dal 2022 aiuto persone in quella situazione a lanciare brand ecommerce profittevoli, con margini superiori al 40%.","Se anche tu stai vendendo le tue ore come quel pelato, ho registrato una lezione gratuita dove ti spiego come si costruisce un brand da dieci a quaranta mila euro al mese, con margini veri e clienti che ricomprano.","Clicca il link qui sotto."];
+
+const ap = allinea(p3, p11);
+const mediaP = p3.map((_, i) => ({ idx: i + 1, conFrame: true, conClip: true }));
+const sp = stima(ap.passi, mediaP, 0.05, 0.6, false, 0.1);
+console.log(`\naltro pubblico: ${p3.length} scene → ${p11.length}`);
+console.log(`uguali ${ap.uguali} · ritocchi ${ap.ritocchi} · cambiate ${ap.cambiate} · aggiunte ${ap.aggiunte} · fuori ${ap.fuori}`);
+console.log(`riusa ${sp.clipRiusate} clip intere, ridoppia ${sp.ridoppi}, rifà ${sp.clipDaFare}`);
+console.log(`costo ${sp.costo.toFixed(2)} € · non rispesi ${sp.risparmio.toFixed(2)} €`);
+for (const p of ap.passi) {
+  if (p.tipo === "uguale" || p.tipo === "cambiata") continue;
+  if (p.tipo === "ritocco") console.log(`  ~ ${p.sim.toFixed(2)} ${p.nuovo.testo.slice(0, 58)}`);
+}
+// L'accoppiamento resta perfetto: ogni scena col suo posto, niente derive.
+ok(ap.passi.every((p) => p.tipo !== "aggiunta" && p.tipo !== "fuori"),
+  "altro pubblico: nessuna scena senza coppia, l'allineamento tiene");
+ok(ap.uguali === 5, `altro pubblico: uguali=${ap.uguali}, atteso 5`);
+ok(ap.ritocchi === 6, `altro pubblico: ritocchi=${ap.ritocchi}, atteso 6`);
+ok(ap.cambiate === 17, `altro pubblico: cambiate=${ap.cambiate}, atteso 17`);
+// Il numero che decide se la variante vale la pena: 11 scene su 28 non si
+// rigenerano da zero, contro 5 di prima.
+ok(sp.clipRiusate + sp.ridoppi === 11, `riuso complessivo=${sp.clipRiusate + sp.ridoppi}, atteso 11`);
+ok(sp.frameRiusati === 11, `frame riusati=${sp.frameRiusati}, atteso 11`);
+// Sei ridoppi a 0,10 € invece di sei clip a 0,60 € più sei frame a 0,05 €.
+ok(Math.abs(sp.costo - (17 * 0.65 + 6 * 0.1)) < 0.01, `costo=${sp.costo.toFixed(2)}`);
+
+console.log(ko === 0 ? "\ntutto ok" : `\n${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

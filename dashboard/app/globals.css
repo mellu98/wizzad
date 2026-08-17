@@ -7326,6 +7326,7 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .sb-st-generating { color: var(--series-3); }
 .sb-st-done { color: var(--good); }
 .sb-st-error { color: var(--bad); }
+.sb-st-ritocco { color: var(--series-2); }
 .sb-tools { display: flex; gap: 5px; }
 .sb-tools button {
   width: 25px; height: 25px; border-radius: 7px; border: 1px solid var(--border-strong);
@@ -8773,6 +8774,17 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .sb-st-generating { background: rgba(245, 158, 11, .1); border-color: rgba(245, 158, 11, .3); }
 .sb-st-done { background: rgba(52, 199, 123, .1); border-color: rgba(52, 199, 123, .3); }
 .sb-st-error { background: rgba(251, 113, 133, .12); border-color: rgba(251, 113, 133, .35); }
+/* Da ridoppiare: il materiale c'è, la voce no. Non verde (non è pronta) e non
+   rosso (non è un errore): l'ambra di una cosa a metà, come «in generazione». */
+.sb-st-ritocco { background: rgba(96, 165, 250, .12); border-color: rgba(96, 165, 250, .35); }
+
+/* L'avviso del ridoppio: azzurro come il suo stato, e non rosso — non è un
+   errore, è un passo che manca. */
+.sb-ritocco {
+  color: var(--series-2) !important; background: rgba(96, 165, 250, .1);
+  border: 1px solid rgba(96, 165, 250, .3); border-radius: 9px;
+  padding: 8px 11px; line-height: 1.5; margin: 0 0 8px !important;
+}
 
 .sb-scelte { row-gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
 
@@ -11366,6 +11378,7 @@ a.clh-av:hover { border-color: var(--accent); }
   border-left-width: 3px;
 }
 .sb-var-riga.uguale { border-left-color: var(--good); }
+.sb-var-riga.ritocco { border-left-color: var(--series-2); }
 .sb-var-riga.cambiata { border-left-color: var(--series-3); }
 .sb-var-riga.aggiunta { border-left-color: var(--accent); }
 .sb-var-riga.fuori { opacity: .62; }
@@ -11374,6 +11387,7 @@ a.clh-av:hover { border-color: var(--accent); }
   color: var(--ink-muted);
 }
 .sb-var-riga.uguale .sb-var-segno { color: var(--good); }
+.sb-var-riga.ritocco .sb-var-segno { color: var(--series-2); }
 .sb-var-riga.cambiata .sb-var-segno { color: var(--series-3); }
 .sb-var-riga.aggiunta .sb-var-segno { color: var(--accent); }
 .sb-var-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

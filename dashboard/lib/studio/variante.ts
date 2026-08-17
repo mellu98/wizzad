@@ -66,6 +66,32 @@ export function stessaBattuta(a: string, b: string): boolean {
  * sostituirla con una che non c'entra.
  */
 export const SOGLIA_SLOT = 0.28;
+
+/**
+ * Sopra questa somiglianza la battuta è stata RITOCCATA, non riscritta: il
+ * visivo è lo stesso e cambiano le parole.
+ *
+ * Serve la terza banda perché con due sole — identica o cambiata — il caso d'uso
+ * vero non veniva servito. Sul copione reale di un'ad da 28 scene riscritta per
+ * un altro pubblico l'allineamento è perfetto (1→1 fino a 28→28) e il verdetto è
+ * 5 uguali e 23 cambiate: corretto, e inutile. Perché fra quelle 23 ce ne sono
+ * sei in cui è cambiato solo il nome —
+ *
+ *   «Luca guarda il telefono due secondi, lo gira a faccia in giù, riprende il caffè»
+ *   «Guarda il telefono due secondi, lo gira a faccia in giù, riprende il caffè»
+ *
+ * — e rigenerare quel frame è pagare due volte lo stesso fotogramma.
+ *
+ * **La soglia è alta di proposito.** Il ridoppio rifà la bocca, non il gesto: se
+ * la nuova battuta descrive un'azione diversa, il labiale torna e il gesto no.
+ * Meglio mandare una scena dubbia nella banda che rifà tutto — costa 65
+ * centesimi — che consegnare un'ad in cui il visivo non c'entra con l'audio.
+ *
+ * 0,72 sui dati veri prende sei scene su ventitré: 0.96, 0.90, 0.81, 0.76, 0.75,
+ * 0.75. Lascia fuori 0.69 e 0.63, dove il soggetto della frase cambia davvero.
+ */
+export const SOGLIA_RITOCCO = 0.72;
+
 /** Il costo di lasciare una battuta senza coppia: basso, ma non zero. */
 const COSTO_BUCO = 0.05;
 
@@ -73,15 +99,33 @@ export type Riga = { idx: number; testo: string };
 
 export type Passo =
   | { tipo: "uguale"; originale: Riga; nuovo: Riga; sim: number }
+  /** parole ritoccate, stesso visivo: frame e regia restano, l'audio si ridoppia */
+  | { tipo: "ritocco"; originale: Riga; nuovo: Riga; sim: number }
   | { tipo: "cambiata"; originale: Riga; nuovo: Riga; sim: number }
   | { tipo: "aggiunta"; nuovo: Riga }
   /** l'originale non compare nel copy nuovo: si tiene o si taglia, lo decidi tu */
   | { tipo: "fuori"; originale: Riga };
 
+/**
+ * La banda di una coppia accoppiata, in un posto solo.
+ *
+ * Tre livelli e non due, in ordine di quanto costano:
+ *   - `uguale`   — battuta identica parola per parola: si riusa la clip, audio
+ *                  compreso, e non si paga niente;
+ *   - `ritocco`  — parole ritoccate, visivo intatto: frame e regia restano, la
+ *                  clip esistente si ridoppia col lip-sync;
+ *   - `cambiata` — battuta diversa: frame, clip e regia si rifanno.
+ */
+export function banda(a: string, b: string, sim: number): "uguale" | "ritocco" | "cambiata" {
+  if (stessaBattuta(a, b)) return "uguale";
+  return sim >= SOGLIA_RITOCCO ? "ritocco" : "cambiata";
+}
+
 export type Allineamento = {
   /** in ordine di lettura del copy NUOVO, con le scene fuori al loro posto d'origine */
   passi: Passo[];
   uguali: number;
+  ritocchi: number;
   cambiate: number;
   aggiunte: number;
   fuori: number;
@@ -126,9 +170,7 @@ export function allinea(originali: string[], nuove: string[]): Allineamento {
     if (i > 0 && j > 0 && best[i][j] === accoppia) {
       const originale = { idx: i, testo: originali[i - 1] };
       const nuovo = { idx: j, testo: nuove[j - 1] };
-      rovescio.push(stessaBattuta(originale.testo, nuovo.testo)
-        ? { tipo: "uguale", originale, nuovo, sim: s }
-        : { tipo: "cambiata", originale, nuovo, sim: s });
+      rovescio.push({ tipo: banda(originale.testo, nuovo.testo, s), originale, nuovo, sim: s });
       i--; j--;
     } else if (i > 0 && best[i][j] === best[i - 1][j] - COSTO_BUCO) {
       rovescio.push({ tipo: "fuori", originale: { idx: i, testo: originali[i - 1] } });
@@ -143,6 +185,7 @@ export function allinea(originali: string[], nuove: string[]): Allineamento {
   return {
     passi,
     uguali: passi.filter((p) => p.tipo === "uguale").length,
+    ritocchi: passi.filter((p) => p.tipo === "ritocco").length,
     cambiate: passi.filter((p) => p.tipo === "cambiata").length,
     aggiunte: passi.filter((p) => p.tipo === "aggiunta").length,
     fuori: passi.filter((p) => p.tipo === "fuori").length,
@@ -223,7 +266,9 @@ export type Stima = {
   /** clip già esistenti che la variante riusa: soldi non rispesi */
   clipRiusate: number;
   frameRiusati: number;
-  /** clip e frame da rifare */
+  /** clip esistenti da ridoppiare: il frame resta, l'audio si rifà */
+  ridoppi: number;
+  /** clip e frame da rifare da zero */
   clipDaFare: number;
   frameDaFare: number;
   risparmio: number;
@@ -243,9 +288,11 @@ export function stima(
   stimaFrame: number,
   stimaClip: number,
   taglia: boolean,
+  /** quanto costa ridoppiare una clip esistente col lip-sync */
+  stimaRidoppio = 0,
 ): Stima {
   const mediaDi = new Map(media.map((x) => [x.idx, x]));
-  let clipRiusate = 0, frameRiusati = 0, clipDaFare = 0, frameDaFare = 0;
+  let clipRiusate = 0, frameRiusati = 0, ridoppi = 0, clipDaFare = 0, frameDaFare = 0;
   for (const p of passi) {
     if (p.tipo === "fuori") {
       // Una scena tenuta così com'è porta dentro il suo materiale; una tagliata
@@ -263,14 +310,26 @@ export function stima(
       if (m?.conFrame) frameRiusati++; else frameDaFare++;
       continue;
     }
+    if (p.tipo === "ritocco") {
+      // Il visivo è lo stesso: il frame si riusa, la clip esistente si ridoppia.
+      // Se la clip non c'era non si può ridoppiare niente e si torna al caso
+      // normale — un ridoppio senza una clip da ridoppiare non esiste.
+      const m = mediaDi.get(p.originale.idx);
+      if (m?.conFrame) frameRiusati++; else frameDaFare++;
+      if (m?.conClip) ridoppi++; else clipDaFare++;
+      continue;
+    }
     // Cambiata o aggiunta: la battuta è nuova, quindi frame e clip si rifanno.
     // Tenere il vecchio frame su una battuta nuova è il modo più rapido di
     // avere un'ad in cui il visivo non c'entra con quello che si sente.
     clipDaFare++; frameDaFare++;
   }
   return {
-    clipRiusate, frameRiusati, clipDaFare, frameDaFare,
-    risparmio: clipRiusate * stimaClip + frameRiusati * stimaFrame,
-    costo: clipDaFare * stimaClip + frameDaFare * stimaFrame,
+    clipRiusate, frameRiusati, ridoppi, clipDaFare, frameDaFare,
+    // Il risparmio di un ridoppio è la differenza fra rifare la clip e ridoppiarla:
+    // non è gratis, costa meno.
+    risparmio: clipRiusate * stimaClip + frameRiusati * stimaFrame
+      + ridoppi * Math.max(0, stimaClip - stimaRidoppio),
+    costo: clipDaFare * stimaClip + frameDaFare * stimaFrame + ridoppi * stimaRidoppio,
   };
 }

@@ -16,7 +16,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 type Riga = {
-  tipo: "uguale" | "cambiata" | "aggiunta" | "fuori";
+  tipo: "uguale" | "ritocco" | "cambiata" | "aggiunta" | "fuori";
   da: number | null;
   testo: string;
   testoPrima: string | null;
@@ -26,19 +26,21 @@ type Riga = {
   conFrame: boolean;
 };
 type Stima = {
-  clipRiusate: number; frameRiusati: number;
+  clipRiusate: number; frameRiusati: number; ridoppi: number;
   clipDaFare: number; frameDaFare: number;
   risparmio: number; costo: number;
 };
 type Piano = {
-  piano: Riga[]; uguali: number; cambiate: number; aggiunte: number; fuori: number;
-  stima: Stima; nome: string; scene: number;
+  piano: Riga[]; uguali: number; ritocchi: number; cambiate: number; aggiunte: number; fuori: number;
+  stima: Stima; nome: string; scene: number; stimaRidoppio?: number;
 };
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
 
 const ETICHETTA: Record<Riga["tipo"], { segno: string; label: string }> = {
   uguale: { segno: "=", label: "riusata" },
+  // Il segno è un'onda: cambia il suono, non l'immagine.
+  ritocco: { segno: "~", label: "parole ritoccate · si ridoppia" },
   cambiata: { segno: "≠", label: "battuta nuova" },
   aggiunta: { segno: "+", label: "scena in più" },
   fuori: { segno: "·", label: "non nel copy" },
@@ -107,9 +109,11 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
               <p className="sb-var-nota">
                 Una battuta per riga, nell&apos;ordine dell&apos;ad. La numerazione e le etichette
                 («1.», «SCENA 2 —») si possono lasciare: vengono via da sole. Il confronto guarda
-                le <b>parole</b>: dove la battuta è identica la scena arriva col frame e la clip
-                già fatti, dove è cambiata arriva vuota — un frame vecchio sotto una battuta nuova
-                è un&apos;ad in cui il visivo non c&apos;entra con quello che si sente.
+                le <b>parole</b>, e le divide in tre: battuta <b>identica</b> → la scena arriva col
+                frame e la clip già pagati; parole <b>ritoccate</b> sullo stesso visivo → il frame
+                resta e la clip si <b>ridoppia</b>; battuta <b>diversa</b> → si rifà tutto, perché
+                un frame vecchio sotto una battuta nuova è un&apos;ad in cui il visivo non
+                c&apos;entra con quello che si sente.
               </p>
 
               <textarea className="sb-var-copy" value={copy} rows={10}
@@ -145,6 +149,9 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
                     <span className="sb-var-conto ok">
                       <b>{piano.uguali}</b><em>identiche · si riusano</em>
                     </span>
+                    <span className="sb-var-conto ok">
+                      <b>{piano.ritocchi}</b><em>da ridoppiare · frame tenuto</em>
+                    </span>
                     <span className="sb-var-conto att">
                       <b>{piano.cambiate}</b><em>battuta cambiata</em>
                     </span>
@@ -159,9 +166,12 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
                   <p className={`sb-var-soldi ${piano.stima.risparmio > piano.stima.costo ? "buono" : "caro"}`}>
                     Da rifare: <b>{piano.stima.clipDaFare} clip</b> e {piano.stima.frameDaFare} immagini,
                     circa <b>{eur(piano.stima.costo)}</b>.
-                    {piano.stima.clipRiusate > 0
-                      ? <> Riusi {piano.stima.clipRiusate} clip e {piano.stima.frameRiusati} immagini
-                        già pagate: <b>{eur(piano.stima.risparmio)}</b> che non rispendi.</>
+                    {piano.stima.ridoppi > 0 && <>
+                      {" "}<b>{piano.stima.ridoppi}</b> clip si ridoppiano invece di rifarle
+                      ({eur((piano.stimaRidoppio ?? 0.1) * piano.stima.ridoppi)} in tutto).</>}
+                    {piano.stima.clipRiusate + piano.stima.ridoppi > 0
+                      ? <> Fra clip riusate e ridoppiate ne salvi <b>{piano.stima.clipRiusate + piano.stima.ridoppi}</b> su
+                        {" "}{piano.scene}: <b>{eur(piano.stima.risparmio)}</b> che non rispendi.</>
                       : <> Nessuna clip da riusare: questa non è una variante, è un&apos;altra ad — il
                         costo è quello di un progetto nuovo.</>}
                   </p>
@@ -176,7 +186,7 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
                           <em>
                             {r.sezione ? `${r.sezione} · ` : ""}
                             {ETICHETTA[r.tipo].label}
-                            {r.tipo === "cambiata" && r.sim !== null ? ` · ${r.sim}% in comune` : ""}
+                            {(r.tipo === "cambiata" || r.tipo === "ritocco") && r.sim !== null ? ` · ${r.sim}% in comune` : ""}
                             {(r.tipo === "uguale" || r.tipo === "fuori") && (
                               r.conClip ? " · porta la clip" : r.conFrame ? " · porta l'immagine" : " · niente materiale"
                             )}
@@ -186,6 +196,13 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
                     ))}
                   </div>
 
+                  <p className="sb-var-nota">
+                    Le scene <b>da ridoppiare</b> arrivano con la clip di prima e lo stato
+                    «ritocco»: quella clip pronuncia ancora le parole vecchie, quindi la variante
+                    non è pronta finché non premi <b>Ridoppia</b> su ognuna. Il lip-sync rifà la
+                    bocca, non il gesto — per questo la soglia è alta, e una scena dubbia finisce
+                    fra quelle da rifare invece che qui.
+                  </p>
                   <p className="sb-var-nota">
                     Alla creazione: la <b>regia</b> delle {piano.cambiate + piano.aggiunte} scene nuove
                     viene scritta subito dall&apos;AI, col contesto dell&apos;ad intera — comprese le

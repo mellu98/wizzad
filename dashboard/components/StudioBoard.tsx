@@ -608,15 +608,34 @@ export default function StudioBoard({
       const j2 = await post("/api/studio/refresh", { progetto_id: progettoId });
       const fresche = (j2.ok ? j2.scene : scene) as Scena[];
       const pronte = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim());
-      if (pronte.length === 0) { scrivi("② Clip: nessuna scena pronta (serve l'immagine iniziale)."); return; }
-
-      scrivi(`② Clip: ${pronte.length} da generare…`);
-      for (const s of pronte) {
-        const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "video" });
-        scrivi(j.ok ? `  scena ${s.idx}: clip avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
-        if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
-        if (!j.ok && ripetuto(j.error ?? "")) return;
+      // Nessuna clip da fare non è una ragione per fermarsi: i ridoppi vengono
+      // dopo, e uscire qui li saltava — una variante con sole scene da
+      // ridoppiare non avrebbe fatto niente premendo «Genera tutto».
+      if (pronte.length === 0) {
+        scrivi("② Clip: nessuna scena pronta (serve l'immagine iniziale).");
+      } else {
+        scrivi(`② Clip: ${pronte.length} da generare…`);
+        for (const s of pronte) {
+          const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "video" });
+          scrivi(j.ok ? `  scena ${s.idx}: clip avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
+          if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
+          if (!j.ok && ripetuto(j.error ?? "")) return;
+        }
       }
+      // ③ I ridoppi delle scene arrivate da una variante: la clip c'è già e dice
+      //    le parole di prima. Vanno in fondo perché costano un sesto di una
+      //    clip nuova, quindi il budget deve arrivarci.
+      const daRid = fresche.filter((s) => s.status === "ritocco");
+      if (daRid.length > 0) {
+        scrivi(`③ Ridoppi: ${daRid.length} clip da riportare sulla battuta nuova…`);
+        for (const s of daRid) {
+          const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "lipsync" });
+          scrivi(j.ok ? `  scena ${s.idx}: ridoppio avviato (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
+          if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
+          if (!j.ok && ripetuto(j.error ?? "")) return;
+        }
+      }
+
       scrivi("I video richiedono minuti: lo stato si aggiorna da solo qui sotto.");
       avviaPolling();
     } finally { setBusy((b) => ({ ...b, tutto: false })); }
@@ -661,6 +680,9 @@ export default function StudioBoard({
   const conClip = scene.filter((s) => s.video_url).length;
   const nScene = scene.length;
   const inCoda = scene.some((s) => s.status === "generating");
+  // Le scene arrivate da una variante nella banda del «ritocco»: hanno la clip,
+  // ma quella clip pronuncia la battuta di prima. Il materiale c'è, la voce no.
+  const daRidoppiare = scene.filter((s) => s.status === "ritocco");
 
   type Passo = { n: number; tab: typeof tab; label: string; stato: "fatto" | "corso" | "dafare"; conta?: string };
   const stato = (fatti: number, tot: number): Passo["stato"] =>
@@ -687,7 +709,7 @@ export default function StudioBoard({
       stato: assets.some((a) => a.op === "presentatore_lungo" && a.kind === "video") ? "fatto"
         : assets.some((a) => (a.op ?? "").startsWith("presentatore")) ? "corso" : "dafare",
     },
-    { n: 8, tab: "finale", label: "Consegna", stato: conClip === nScene && nScene > 0 ? "corso" : "dafare" },
+    { n: 8, tab: "finale", label: "Consegna", stato: conClip === nScene && nScene > 0 && daRidoppiare.length === 0 ? "corso" : "dafare" },
   ];
 
   // La prossima azione: una sola, calcolata, col bottone che porta lì.
@@ -707,7 +729,9 @@ export default function StudioBoard({
               ? { testo: t("Prima delle clip, la voce unica: una presa sola fissa le durate vere delle scene e i sottotitoli al fotogramma. Farla dopo significa clip da rigenerare."), bottone: { label: `🎙 ${t("Fai la voce unica")}`, vai: "finale" as const } }
               : conClip < nScene
                 ? { testo: `${t("Le durate sono quelle vere. Mancano")} ${nScene - conClip} ${t("clip: «Genera tutto» fa partire quelle delle scene pronte.")}`, bottone: { label: `▶ ${t("Genera le clip")}`, vai: "storyboard" as const } }
-                : { testo: t("Tutte le clip ci sono: scarica il pacchetto di montaggio e chiudi in CapCut o con Remotion."), bottone: { label: `📦 ${t("Vai alla consegna")}`, vai: "finale" as const } };
+                : daRidoppiare.length > 0
+                  ? { testo: `${daRidoppiare.length} ${t("clip arrivate dalla variante dicono ancora le parole di prima: si ridoppiano col lip-sync, dieci centesimi l'una invece di sessanta.")}`, bottone: { label: `💋 ${t("Ridoppia le clip")}`, vai: "storyboard" as const } }
+                  : { testo: t("Tutte le clip ci sono: scarica il pacchetto di montaggio e chiudi in CapCut o con Remotion."), bottone: { label: `📦 ${t("Vai alla consegna")}`, vai: "finale" as const } };
 
   return (
     <div className="sb">
@@ -825,7 +849,11 @@ export default function StudioBoard({
                     onClick={() => cambiaDurata(s, +1)}>＋</button>
                 </span>
                 <span className={`sb-st sb-st-${s.status}`}>
-                  {s.status === "generating" ? t("in generazione…") : s.status === "done" ? t("clip pronta") : s.status === "error" ? t("errore") : t("bozza")}
+                  {s.status === "generating" ? t("in generazione…")
+                    : s.status === "done" ? t("clip pronta")
+                      : s.status === "error" ? t("errore")
+                        : s.status === "ritocco" ? t("da ridoppiare")
+                          : t("bozza")}
                 </span>
               </div>
               {/* Ogni selettore porta la sua etichetta scritta sopra: cinque
@@ -1241,6 +1269,15 @@ export default function StudioBoard({
                   onClick={() => genera(s, "voce")}>
                   {s.audio_url ? `↻ ${t("Rigenera voce")}` : `♪ ${t("Genera voce")}`}
                 </button>
+                {/* La scena arrivata da una variante nella banda del ritocco.
+                    L'avviso sta scritto e non nascosto in un hover, perché è
+                    l'unico modo di accorgersene prima del montaggio: la clip
+                    sembra pronta e dice un'altra frase. */}
+                {s.status === "ritocco" && (
+                  <p className="sb-err sb-ritocco">
+                    {t("Questa clip è stata girata sulla battuta di prima: il visivo va bene, l'audio no. Ridoppiala col lip-sync qui sotto — dieci centesimi invece di sessanta, e il frame non si tocca.")}
+                  </p>
+                )}
                 {/* La clip c'è ma la voce è quella inventata dal modello:
                     Kling la ridoppia — labbra sull'audio nuovo, voce
                     sostituita. Con la voce KIE del progetto, o sincronizzando

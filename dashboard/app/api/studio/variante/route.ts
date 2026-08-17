@@ -90,10 +90,14 @@ export async function POST(req: Request) {
   ]);
   const stimaFrame = mImg.ok ? mImg.modello.stima : 0.05;
   const stimaClip = mVid.ok ? mVid.modello.stima : 0.5;
+  // Il prezzo del ridoppio è quello del lip-sync vero, non una media: è il
+  // numero che rende il ritocco conveniente e va preso dal catalogo.
+  const mLip = await risolviModello({ kind: "video", richiesto: "kling/lip-sync" });
+  const stimaRidoppio = mLip.ok ? mLip.modello.stima : 0.1;
   const conti = stima(
     piano.passi,
     scene.map((s) => ({ idx: s.idx, conFrame: !!s.start_image_url, conClip: !!s.video_url })),
-    stimaFrame, stimaClip, taglia,
+    stimaFrame, stimaClip, taglia, stimaRidoppio,
   );
 
   // Il piano leggibile: una riga per scena, con cosa succede e perché.
@@ -103,7 +107,7 @@ export async function POST(req: Request) {
       tipo: p.tipo,
       da: "originale" in p ? p.originale.idx : null,
       testo: p.tipo === "fuori" ? p.originale.testo : p.nuovo.testo,
-      testoPrima: p.tipo === "cambiata" ? p.originale.testo : null,
+      testoPrima: p.tipo === "cambiata" || p.tipo === "ritocco" ? p.originale.testo : null,
       sezione: orig?.beat ?? null,
       sim: "sim" in p ? Math.round(p.sim * 100) : null,
       conClip: !!orig?.video_url,
@@ -114,8 +118,9 @@ export async function POST(req: Request) {
   if (azione === "confronta") {
     return NextResponse.json({
       ok: true, piano: righe,
-      uguali: piano.uguali, cambiate: piano.cambiate, aggiunte: piano.aggiunte, fuori: piano.fuori,
-      stima: conti, stimaFrame, stimaClip,
+      uguali: piano.uguali, ritocchi: piano.ritocchi,
+      cambiate: piano.cambiate, aggiunte: piano.aggiunte, fuori: piano.fuori,
+      stima: conti, stimaFrame, stimaClip, stimaRidoppio,
       nome: `${prog.name} — variante`,
       scene: scene.length,
     });
@@ -173,6 +178,43 @@ export async function POST(req: Request) {
       if (!o) { i--; return null; }
       riuso.push({ idx: i, da: o });
       return clona(o, nid, BRAND, i);
+    }
+    // ── Ritocco: il visivo è lo stesso, cambiano le parole ──────────────────
+    //
+    // Frame, regia e clip restano; l'audio no. La clip esistente pronuncia la
+    // battuta di prima, quindi va RIDOPPIATA col lip-sync — dieci centesimi
+    // invece dei sessanta di una clip nuova, e senza rivedere un frame.
+    //
+    // Lo stato è `ritocco` e non `done`, ed è la cosa più importante di questo
+    // ramo: una scena che sembra finita con una clip che dice un'altra frase è
+    // un'ad in cui l'audio non c'entra col copione, e te ne accorgi in
+    // montaggio. `ritocco` significa «il materiale c'è, la voce va rifatta».
+    if (p.tipo === "ritocco") {
+      const o = perIdx.get(p.originale.idx);
+      if (!o) { i--; return null; }
+      // Senza clip da ridoppiare non c'è nessun ritocco da fare: si ricade nel
+      // caso normale, e la scena si rigenera come una cambiata.
+      if (!o.video_url) {
+        daRegia.push({ idx: i, regiaPrima: o.prompt });
+        return {
+          ...svuota(clona(o, nid, BRAND, i)),
+          beat: o.beat, section: o.section, shot: o.shot, mood: o.mood,
+          luogo_id: o.luogo_id, avatar_id: o.avatar_id,
+          speech: p.nuovo.testo, duration_s: durataPerSpeech(p.nuovo.testo, LING),
+          status: "draft", variants: [],
+        };
+      }
+      riuso.push({ idx: i, da: o });
+      return {
+        ...clona(o, nid, BRAND, i),
+        speech: p.nuovo.testo,
+        duration_s: durataPerSpeech(p.nuovo.testo, LING),
+        // La traccia audio di prima legge la battuta di prima: si butta.
+        audio_url: null,
+        // Le varianti di copy erano alternative della battuta vecchia.
+        variants: [],
+        status: "ritocco",
+      };
     }
     // Cambiata o aggiunta: resta lo SLOT (sezione, inquadratura, luogo, umore)
     // ma il materiale no. Un frame vecchio sotto una battuta nuova è un'ad in
@@ -263,15 +305,19 @@ export async function POST(req: Request) {
 
   // Rilettura: una scrittura non verificata è una speranza.
   const back = await supabase.from("studio_scenes")
-    .select("id, speech, video_url").eq("project_id", nid).eq("brand", BRAND);
-  const create = ((back.data as { id: number; speech: string | null; video_url: string | null }[]) ?? []);
+    .select("id, speech, video_url, status").eq("project_id", nid).eq("brand", BRAND);
+  const create = ((back.data as { id: number; speech: string | null; video_url: string | null; status: string }[]) ?? []);
 
   return NextResponse.json({
     ok: true, verified: create.length === righeScene.length,
     id: nid, nome, scene: create.length,
     clipRiusate: create.filter((s) => s.video_url).length,
-    uguali: piano.uguali, cambiate: piano.cambiate, aggiunte: piano.aggiunte,
+    uguali: piano.uguali, ritocchi: piano.ritocchi,
+    cambiate: piano.cambiate, aggiunte: piano.aggiunte,
     fuori: taglia ? piano.fuori : 0, tenute: taglia ? 0 : piano.fuori,
+    // Le scene che aspettano un ridoppio: la variante NON è pronta finché
+    // pronunciano le parole di prima.
+    daRidoppiare: create.filter((s) => s.status === "ritocco").length,
     stima: conti, asset: assetClonati,
     // La regia: quante scene nuove ce l'hanno adesso, e su quante servivano.
     regia: { scritte: regia.scritte, richieste: richieste.length, errore: regia.error ?? null },

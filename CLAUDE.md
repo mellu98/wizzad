@@ -668,9 +668,23 @@ Il bottone **Crea variante** sta nella barra del progetto, accanto a «Genera tu
 
 Perché non lo fa un modello: allineare due copioni è confronto di testo, non creatività. Un modello darebbe una risposta diversa a ogni chiamata, e «questa scena è la stessa di prima?» non ammette una risposta che cambia. L'allineamento è una **programmazione dinamica** su somiglianza di token (Dice) — non un confronto riga per riga, che con una scena inserita in testa direbbe che sono cambiate tutte.
 
+### Le tre bande
+
+Una coppia accoppiata finisce in una di tre bande (`banda()`), in ordine di quanto costa:
+
+- **`uguale`** — battuta identica parola per parola: si riusa la clip, **audio compreso**. Non si paga niente.
+- **`ritocco`** — somiglianza ≥ `SOGLIA_RITOCCO` (0,72), stesso visivo: **frame e regia restano**, e la clip esistente si **ridoppia** col lip-sync di Kling — 0,10 € invece dei 0,60 € di una clip nuova.
+- **`cambiata`** — somiglianza bassa: frame, clip e regia si rifanno.
+
+La banda di mezzo è nata da un caso vero, e il caso vero è quello che il CEO fa davvero: non «cambio l'apertura», ma **riscrivo l'ad per un altro pubblico tenendo la struttura**. Su un'ad da 28 scene riscritta da dropshipper a freelance l'allineamento è perfetto (1→1 fino a 28→28) e con due sole bande il verdetto era 5 uguali e 23 cambiate: corretto, e inutile — perché fra quelle 23 ce n'erano sei in cui cambiava solo il nome del personaggio («Luca guarda il telefono due secondi…» → «Guarda il telefono due secondi…», somiglianza 0,96), e rigenerare quel frame è pagare due volte lo stesso fotogramma. Riuso complessivo: da 5 su 28 (18%) a 11 su 28 (39%), che è la differenza fra una funzione che non conviene premere e una che conviene.
+
+**La soglia è alta di proposito.** Il ridoppio rifà la bocca, non il gesto: se la battuta nuova descrive un'azione diversa, il labiale torna e il gesto no. Meglio mandare una scena dubbia fra quelle che rifanno tutto — costa 65 centesimi — che consegnare un'ad in cui il visivo non c'entra con l'audio.
+
+**Una scena ritoccata non è «pronta».** Nasce con `status = 'ritocco'` (migration 0088): il materiale c'è e l'audio dice ancora le parole di prima. Se sembrasse `done`, l'ad si scoprirebbe sbagliata in montaggio. La consegna resta chiusa finché ci sono ritocchi aperti, e la terza ondata di «Genera tutto» li manda in lip-sync.
+
 Quattro regole, e due sono nate da un errore vero scoperto provando la funzione sul copione di un'ad esistente:
 
-1. **«uguale» significa battuta identica**, non simile all'88%. Riusare una clip significa riusare il suo **audio**: una parola cambiata fa dire alla clip una cosa e al copione un'altra, e lo scopri guardando l'ad montata. La normalizzazione toglie solo ciò che non si sente — maiuscole, accenti, punteggiatura, numerazione incollata.
+1. **«uguale» significa battuta identica**, non simile all'88%. Riusare una clip significa riusare il suo **audio**: una parola cambiata fa dire alla clip una cosa e al copione un'altra, e lo scopri guardando l'ad montata. La normalizzazione toglie solo ciò che non si sente — maiuscole, accenti, punteggiatura, numerazione incollata. La banda `ritocco` **non viola questa regola**: non riusa l'audio, lo rifà — riusa soltanto il fotogramma.
 2. **Una scena vecchia e una nuova adiacenti sono una sostituzione**, non una cancellazione più un'aggiunta. Senza questa lettura, cambiare l'apertura produceva una variante con **due** aperture: la vecchia tenuta e la nuova aggiunta sopra. Non adiacenti restano separate.
 3. **Una battuta cambiata perde il materiale.** Resta lo slot (sezione, inquadratura, luogo, umore), ma frame, clip e regia si rifanno: un frame vecchio sotto una battuta nuova è un'ad in cui il visivo non c'entra con quello che si sente, e la regia è la traduzione visiva di quella frase.
 4. **La voce unica non si copia.** Era cronometrata sul copione di prima; con una battuta cambiata i tempi non tornano.
@@ -685,7 +699,7 @@ Le scene della variante si inseriscono in **un batch sole colonne uguali**, e no
 
 Le righe di `studio_assets` delle scene riusate vengono clonate con `meta.riuso_da`, così la variante è completa da sola. Da qui una correzione al cestino della libreria: lo sgancio delle scene è **limitato al progetto dell'asset** (era su tutto il brand) e il file dello storage si rimuove **solo se nessun'altra riga o scena lo usa** — senza, eliminare un'immagine dalla variante avrebbe bucato l'ad originale.
 
-Le prove stanno in `dashboard/scripts/prova-variante.ts` e comprendono il copione vero di un'ad da 18 scene: cambiando l'apertura devono risultare 17 clip riusate e una da rifare.
+Le prove stanno in `dashboard/scripts/prova-variante.ts` e comprendono **due** copioni veri: un'ad da 18 scene con l'apertura cambiata (17 clip riusate, una da rifare) e un'ad da 28 scene riscritta per un altro pubblico (5 uguali, 6 ritocchi, 17 cambiate). Il secondo è quello che tiene onesta la soglia del ritocco: se qualcuno la alza o la abbassa, quel conto cambia e la prova lo dice.
 
 ### L'idea creativa dentro la regia
 
