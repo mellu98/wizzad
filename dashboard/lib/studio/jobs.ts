@@ -425,7 +425,12 @@ export async function aggiornaJobInCorso(limite = 20): Promise<{ aggiornati: num
         kind: job.kind === "video" ? "video" : "image",
         url: urls[0], source: "generated",
         prompt: String(input.prompt ?? ""),
-        model: null, meta: { job_id: job.id, urls },
+        // Il modello che l'ha prodotta, non `null`: il commento sopra lo
+        // prometteva e la colonna restava vuota su tutte e 409 le generazioni.
+        // Col catalogo a otto motori che vogliono l'input a modo loro, il prompt
+        // da solo non rifà niente — «venuta bene» senza sapere con cosa è una
+        // cosa che non si ripete.
+        model: job.model ?? null, meta: { job_id: job.id, urls },
       });
 
       if (job.scene_id) {

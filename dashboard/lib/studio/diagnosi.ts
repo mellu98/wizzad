@@ -53,9 +53,24 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
     .select("note, created_at").eq("brand", BRAND).eq("status", "released")
     .order("id", { ascending: false }).limit(20);
 
+  // Una generazione riuscita CHIUDE i guasti che la precedono.
+  //
+  // Senza questo taglio la diagnosi non guariva mai: bastava un «KIE è senza
+  // crediti» di dieci giorni fa per tenere un blocco `ferma` in cima allo
+  // Studio anche dopo la ricarica e dopo trentasette clip andate a buon fine —
+  // finché venti errori nuovi non lo spingevano fuori dalla finestra. Un avviso
+  // che non si spegne quando il problema è risolto insegna a ignorarlo, e allora
+  // non serve più a niente.
+  const ultimoOk = await supabase.from("ai_spend")
+    .select("created_at").eq("brand", BRAND).eq("status", "settled")
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  const soglia = (ultimoOk.data as { created_at: string } | null)?.created_at ?? "";
+
   const motivi = [
-    ...(((erroriRes.data as { error: string | null }[]) ?? []).map((r) => r.error ?? "")),
-    ...(((rilasci.data as { note: string | null }[]) ?? []).map((r) => r.note ?? "")),
+    ...(((erroriRes.data as { error: string | null; created_at: string }[]) ?? [])
+      .filter((r) => r.created_at > soglia).map((r) => r.error ?? "")),
+    ...(((rilasci.data as { note: string | null; created_at: string }[]) ?? [])
+      .filter((r) => r.created_at > soglia).map((r) => r.note ?? "")),
   ].filter(Boolean);
 
   const blocchi: Blocco[] = [];
