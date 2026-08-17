@@ -28,7 +28,7 @@ import pathlib, re, sys, json
 TABELLE = set("""accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend audit_log bibbia_proposals
 clip_accounts clip_moments clip_posts clip_projects clip_snapshots
 bibbia_sections billing_coupons claude_keys cohort_config component_catalog cost_components
-cost_rules credit_ledger credit_orders daily_overrides hermes_config hermes_conversations
+bibbia_versions cost_rules credit_ledger credit_orders daily_overrides hermes_config hermes_conversations
 hermes_events hermes_knowledge hermes_messages hermes_plans hermes_runs hermes_tasks
 ingestion_runs integration_settings manual_costs margin_targets mcp_keys meta_entities
 meta_insights_daily orders premi_assegnati product_shots products recurring_costs referral_codes
@@ -58,6 +58,11 @@ ESENTI = ("app/admin/", "lib/superadmin.ts", "lib/mercato.ts", "app/api/admin/",
           # nella select e l'audit le lascerebbe passare comunque, il che e'
           # peggio di un'esenzione scritta.
           "lib/utilizzo.ts",
+          # La plancia creativa mostra ads, avatar e bibbie di TUTTI i tenant:
+          # e' la sua ragione d'essere, e vive solo nel superadmin. Dichiarata
+          # qui perche' le sue query nominano `brand` nella select e l'audit le
+          # lascerebbe passare comunque — che e' peggio di un'esenzione scritta.
+          "lib/creativi.ts",
           # Il webhook di Whop scrive l'evento PRIMA di sapere di chi e': il
           # brand si ricava dal contenuto, e se non si ricava resta da abbinare.
           "app/api/webhooks/whop/route.ts")

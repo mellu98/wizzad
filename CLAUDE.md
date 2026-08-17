@@ -922,7 +922,24 @@ Il prestito finisce lì. Shopify, Meta e WiDrop restano fuori per sempre: quelli
 
 Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
 
-## Portare ads e avatar da un account all'altro
+## Portare ads, avatar e Bibbie da un account all'altro
+
+Due porte sulla stessa macchina: la plancia **`/admin/creativi`** vede *tutto di tutti* — ogni ad, ogni avatar, ogni Bibbia, con filtro per account e ricerca — e la scheda di un singolo account (`/admin/account/<brand>`) mostra solo il suo. È la sola lettura del sistema che attraversa il confine fra tenant di proposito, e per questo vive solo nel superadmin: le stesse righe, lette da un cliente, sarebbero i dati di un altro.
+
+### Copia e spostamento non sono due sfumature
+
+- **Copia** — l'originale resta dov'è. È quella che si usa per condividere, e riusa gli stessi file: un frame generato è già stato pagato.
+- **Sposta** — la riga cambia padrone. Dopo, nell'account di origine quella roba **non c'è più**. Serve quando è nata nel tenant sbagliato, non per condividerla. Chiede conferma, e il bottone è rosso perché è l'unico dei due che toglie qualcosa a qualcuno.
+
+**Un avatar usato non si sposta.** Se un'ad che resta indietro lo usa, portarlo via la lascerebbe a puntare al volto di un altro cliente — la stessa fuga che la rimappatura serve a evitare, causata dall'operazione che dovrebbe mettere ordine. Lo spostamento viene rifiutato dicendo *chi* lo usa, e la copia resta la risposta giusta. Sui dati reali questo salva sei avatar su dieci: «Marco avatar pelato» è in 33 scene e 24 split.
+
+### La Bibbia
+
+Viaggiano solo le **sezioni compilate**: copiare il vuoto sopra il pieno è il modo più rapido di cancellare una Bibbia credendo di riempirla. Ogni contenuto sostituito finisce in **`bibbia_versions`** (migration 0086) prima di essere rimpiazzato — la regola del backup era già dichiarata ma non esisteva il posto dove metterlo, e sovrascrivere il posizionamento di un cliente senza poter tornare indietro non è un'operazione che si offre. Anche lo svuotamento di uno spostamento passa dallo storico, o sarebbe una cancellazione.
+
+Nota tecnica: `bibbia_sections` si scrive con update-o-insert e **non** con upsert — il suo indice unico è su `(brand, path, coalesce(folder_id, 0))`, un'espressione che `onConflict` non sa agganciare.
+
+### Dal pannello di un account
 
 Dalla scheda di un account (`/admin/account/<brand>`), pannello **Ads e avatar**: si scegli la destinazione e si copia. Codice: `lib/studio/trasferisci.ts`, rotta `app/api/admin/studio/`.
 

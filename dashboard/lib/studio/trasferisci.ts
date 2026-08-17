@@ -286,3 +286,233 @@ export async function duplicaProgetto(opts: {
 
   return { ok: true, id: nid, note };
 }
+
+/**
+ * Spostare un'ad: la stessa riga cambia padrone.
+ *
+ * La differenza con la copia non è tecnica, è di proprietà: dopo uno
+ * spostamento nell'account di origine quell'ad **non c'è più**. Serve quando è
+ * nata nel tenant sbagliato — non per condividerla.
+ *
+ * I riferimenti brand-scoped si rimappano come nella copia: un progetto
+ * spostato che continuasse a puntare agli avatar del vecchio brand allegherebbe
+ * il volto di un altro cliente, ed è la stessa fuga di sempre vista al
+ * contrario.
+ *
+ * Lo STORICO non si sposta. `studio_jobs` e `ai_spend` dicono «questo brand ha
+ * pagato queste generazioni», e resta vero anche dopo: portarli via riscriverebbe
+ * il conto di due clienti insieme.
+ */
+export async function spostaProgetto(opts: { progettoId: number; a: string }): Promise<Esito> {
+  const supabase = getServerSupabase();
+  const note: string[] = [];
+
+  const [pRes, sRes, accRes] = await Promise.all([
+    supabase.from("studio_projects").select("*").eq("id", opts.progettoId).maybeSingle(),
+    supabase.from("studio_scenes").select("id, avatar_id, luogo_id, layout").eq("project_id", opts.progettoId),
+    supabase.from("accounts").select("brand").eq("brand", opts.a).maybeSingle(),
+  ]);
+  const prog = pRes.data as Record<string, unknown> | null;
+  if (!prog) return { ok: false, note, error: "Progetto inesistente" };
+  if (!accRes.data) return { ok: false, note, error: `L'account «${opts.a}» non esiste` };
+  const da = String(prog.brand);
+  if (da === opts.a) return { ok: false, note, error: "Origine e destinazione sono lo stesso account" };
+
+  // I riferimenti, risolti PRIMA di muovere: se qualcosa non si risolve è
+  // meglio saperlo con il progetto ancora al suo posto.
+  const avatarProgetto = prog.avatar_id ? await copiaAvatar(Number(prog.avatar_id), opts.a, note) : null;
+  const [imgModel, vidModel, cartella] = await Promise.all([
+    stessoModello(prog.image_model_id as number | null, opts.a),
+    stessoModello(prog.video_model_id as number | null, opts.a),
+    stessaCartella(prog.folder_id as number | null, opts.a),
+  ]);
+
+  const mappa = new Map<number, number | null>();
+  const risolvi = async (id: number | null): Promise<number | null> => {
+    if (!id) return null;
+    if (!mappa.has(id)) mappa.set(id, await copiaAvatar(id, opts.a, note));
+    return mappa.get(id) ?? null;
+  };
+
+  const scene = ((sRes.data as { id: number; avatar_id: number | null; luogo_id: number | null; layout: Record<string, unknown> | null }[]) ?? []);
+  for (const s of scene) {
+    const lay = s.layout as { sinistra?: { avatar_id?: number | null }; destra?: { avatar_id?: number | null } } | null;
+    const patch: Record<string, unknown> = { brand: opts.a };
+    patch.avatar_id = await risolvi(s.avatar_id);
+    if (s.luogo_id) patch.luogo_id = await copiaLuogo(s.luogo_id, opts.a, note);
+    if (lay && (lay.sinistra?.avatar_id || lay.destra?.avatar_id)) {
+      patch.layout = {
+        ...lay,
+        sinistra: { ...lay.sinistra, avatar_id: await risolvi(lay.sinistra?.avatar_id ?? null) },
+        destra: { ...lay.destra, avatar_id: await risolvi(lay.destra?.avatar_id ?? null) },
+      };
+    }
+    const up = await supabase.from("studio_scenes").update(patch).eq("id", s.id).eq("brand", da);
+    if (up.error) return { ok: false, note, error: `Scena ${s.id} non spostata: ${up.error.message}` };
+  }
+
+  const upA = await supabase.from("studio_assets")
+    .update({ brand: opts.a }).eq("project_id", opts.progettoId).eq("brand", da);
+  if (upA.error) note.push(`Libreria non spostata: ${upA.error.message}`);
+
+  const upP = await supabase.from("studio_projects").update({
+    brand: opts.a, avatar_id: avatarProgetto,
+    image_model_id: imgModel, video_model_id: vidModel, folder_id: cartella,
+    // La voce unica era la voce del vecchio brand: resta il file, ma va rifatta
+    // se il destinatario ha una voce sua.
+    updated_at: new Date().toISOString(),
+  }).eq("id", opts.progettoId).eq("brand", da);
+  if (upP.error) return { ok: false, note, error: upP.error.message };
+
+  note.push(`${scene.length} ${scene.length === 1 ? "scena" : "scene"} spostate: nell'account di origine questa ad non c'è più.`);
+  note.push("Lo storico della spesa resta a chi ha pagato: è un fatto, non una proprietà.");
+  return { ok: true, id: opts.progettoId, note };
+}
+
+/**
+ * Spostare un avatar.
+ *
+ * Qui la guardia non è un dettaglio: se un'ad che RESTA nell'account di origine
+ * usa questo avatar, spostarlo la lascerebbe a puntare al volto di un altro
+ * tenant — la stessa fuga che la rimappatura serve a evitare, causata proprio
+ * dall'operazione che dovrebbe metterla in ordine.
+ *
+ * Quando succede lo spostamento si rifiuta e dice chi lo usa. La copia resta
+ * disponibile, e in quel caso è la risposta giusta.
+ */
+export async function spostaAvatar(opts: { avatarId: number; a: string }): Promise<Esito> {
+  const supabase = getServerSupabase();
+  const note: string[] = [];
+  const src = await supabase.from("studio_avatars").select("*").eq("id", opts.avatarId).maybeSingle();
+  const av = src.data as Record<string, unknown> | null;
+  if (!av) return { ok: false, note, error: "Avatar inesistente" };
+  const da = String(av.brand);
+  if (da === opts.a) return { ok: false, note, error: "Origine e destinazione sono lo stesso account" };
+  const acc = await supabase.from("accounts").select("brand").eq("brand", opts.a).maybeSingle();
+  if (!acc.data) return { ok: false, note, error: `L'account «${opts.a}» non esiste` };
+
+  // Chi lo usa nel brand di origine: progetti, scene, e i due lati di uno split.
+  const [pUso, sUso, lUso] = await Promise.all([
+    supabase.from("studio_projects").select("id, name").eq("brand", da).eq("avatar_id", opts.avatarId),
+    supabase.from("studio_scenes").select("id").eq("brand", da).eq("avatar_id", opts.avatarId),
+    supabase.from("studio_scenes").select("id, layout").eq("brand", da).not("layout", "is", null),
+  ]);
+  const progetti = ((pUso.data as { id: number; name: string }[]) ?? []);
+  const scene = ((sUso.data as { id: number }[]) ?? []).length;
+  const negliSplit = ((lUso.data as { id: number; layout: { sinistra?: { avatar_id?: number }; destra?: { avatar_id?: number } } }[]) ?? [])
+    .filter((s) => s.layout?.sinistra?.avatar_id === opts.avatarId || s.layout?.destra?.avatar_id === opts.avatarId).length;
+
+  if (progetti.length > 0 || scene > 0 || negliSplit > 0) {
+    const dove = [
+      progetti.length ? `${progetti.length} ad (${progetti.slice(0, 3).map((p) => `«${p.name}»`).join(", ")})` : "",
+      scene ? `${scene} scene` : "",
+      negliSplit ? `${negliSplit} scene composte` : "",
+    ].filter(Boolean).join(", ");
+    return {
+      ok: false, note,
+      error: `Non lo sposto: nell'account di origine è usato da ${dove}, e restando indietro punterebbero al volto di un altro cliente. Usa «copia» — l'avatar arriva a destinazione con le sue foto e qui continua a funzionare.`,
+    };
+  }
+
+  const up = await supabase.from("studio_avatars")
+    .update({ brand: opts.a, updated_at: new Date().toISOString() })
+    .eq("id", opts.avatarId).eq("brand", da);
+  if (up.error) return { ok: false, note, error: up.error.message };
+  // La libreria dell'avatar lo segue: sono le sue scene e le sue clip.
+  const upA = await supabase.from("studio_assets")
+    .update({ brand: opts.a }).eq("avatar_id", opts.avatarId).eq("brand", da);
+  if (upA.error) note.push(`Libreria dell'avatar non spostata: ${upA.error.message}`);
+  note.push(`Avatar «${String(av.name)}» spostato: nell'account di origine non c'è più. Nessuna ad lo usava.`);
+  return { ok: true, id: opts.avatarId, note };
+}
+
+export type EsitoBibbia = Esito & { sovrascritte: number; scritte: number };
+
+/**
+ * La Bibbia da un tenant all'altro, sezione per sezione.
+ *
+ * Due cose la rendono diversa da una copia qualsiasi:
+ *
+ * 1. **il contenuto sostituito si conserva.** Sovrascrivere il posizionamento
+ *    di un cliente senza poter tornare indietro non è un'operazione che si
+ *    offre: ogni sezione non vuota finisce in `bibbia_versions` prima di essere
+ *    rimpiazzata;
+ * 2. **le sezioni vuote non viaggiano.** Copiare il vuoto sopra il pieno è il
+ *    modo più rapido di cancellare una Bibbia credendo di riempirla.
+ *
+ * Con `modo: "sposta"` la sezione di origine viene svuotata dopo la copia — e
+ * anche il suo contenuto finisce nello storico, perché anche quella è una
+ * sostituzione.
+ */
+export async function trasferisciBibbia(opts: {
+  da: string; a: string; modo: "copia" | "sposta";
+  /** i path da portare; vuoto = tutte le sezioni compilate */
+  paths?: string[];
+  attore?: string | null;
+}): Promise<EsitoBibbia> {
+  const supabase = getServerSupabase();
+  const note: string[] = [];
+  if (opts.da === opts.a) return { ok: false, note, error: "Origine e destinazione sono lo stesso account", sovrascritte: 0, scritte: 0 };
+  const acc = await supabase.from("accounts").select("brand").eq("brand", opts.a).maybeSingle();
+  if (!acc.data) return { ok: false, note, error: `L'account «${opts.a}» non esiste`, sovrascritte: 0, scritte: 0 };
+
+  let q = supabase.from("bibbia_sections")
+    .select("path, section_group, title, hint, locked, content, folder_id")
+    .eq("brand", opts.da).is("folder_id", null);
+  if (opts.paths?.length) q = q.in("path", opts.paths);
+  const src = await q;
+  type Sez = { path: string; section_group: string; title: string; hint: string | null; locked: boolean; content: string; folder_id: number | null };
+  const sezioni = ((src.data as Sez[]) ?? []).filter((s) => (s.content ?? "").trim());
+  if (sezioni.length === 0) {
+    return { ok: false, note, error: "Nessuna sezione compilata da portare: una Bibbia vuota copiata sopra una piena la cancella.", sovrascritte: 0, scritte: 0 };
+  }
+
+  const dest = await supabase.from("bibbia_sections")
+    .select("id, path, content, title").eq("brand", opts.a).is("folder_id", null);
+  const gia = new Map(((dest.data as { id: number; path: string; content: string; title: string }[]) ?? []).map((s) => [s.path, s]));
+
+  let scritte = 0, sovrascritte = 0;
+  for (const s of sezioni) {
+    const esistente = gia.get(s.path);
+    // Il backup prima della sostituzione, e solo se c'era davvero qualcosa.
+    if (esistente && (esistente.content ?? "").trim()) {
+      await supabase.from("bibbia_versions").insert({
+        brand: opts.a, path: s.path, folder_id: null, title: esistente.title,
+        content: esistente.content, motivo: `bibbia ricevuta da ${opts.da}`, attore: opts.attore ?? null,
+      });
+      sovrascritte++;
+    }
+    // Update se la sezione c'è, insert se manca — e NON upsert: l'indice unico
+    // di `bibbia_sections` è su `(brand, path, coalesce(folder_id, 0))`, cioè
+    // un'espressione, e `onConflict` non sa agganciarla. Un upsert qui
+    // fallirebbe con «no unique or exclusion constraint matching».
+    const up = esistente
+      ? await supabase.from("bibbia_sections").update({
+          title: s.title, hint: s.hint, locked: s.locked, content: s.content,
+          updated_at: new Date().toISOString(),
+        }).eq("id", esistente.id).eq("brand", opts.a)
+      : await supabase.from("bibbia_sections").insert({
+          brand: opts.a, path: s.path, section_group: s.section_group,
+          title: s.title, hint: s.hint, locked: s.locked, content: s.content,
+          folder_id: null,
+        });
+    if (up.error) { note.push(`«${s.path}» non scritta: ${up.error.message}`); continue; }
+    scritte++;
+
+    if (opts.modo === "sposta") {
+      // Anche svuotare è una sostituzione: il contenuto di origine va nello
+      // storico, o uno spostamento sarebbe una cancellazione.
+      await supabase.from("bibbia_versions").insert({
+        brand: opts.da, path: s.path, folder_id: null, title: s.title,
+        content: s.content, motivo: `bibbia spostata su ${opts.a}`, attore: opts.attore ?? null,
+      });
+      await supabase.from("bibbia_sections").update({ content: "", updated_at: new Date().toISOString() })
+        .eq("brand", opts.da).eq("path", s.path).is("folder_id", null);
+    }
+  }
+
+  note.push(`${scritte} ${scritte === 1 ? "sezione scritta" : "sezioni scritte"} su «${opts.a}».`);
+  if (sovrascritte > 0) note.push(`${sovrascritte} contenuti sostituiti: la versione precedente è conservata e si recupera.`);
+  if (opts.modo === "sposta") note.push(`Le sezioni di «${opts.da}» sono state svuotate: il contenuto resta nello storico.`);
+  return { ok: scritte > 0, note, sovrascritte, scritte };
+}

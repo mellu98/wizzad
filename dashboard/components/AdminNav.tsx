@@ -1,8 +1,8 @@
 "use client";
 
-// La navigazione della plancia. Otto stanze, non una sola pagina lunga: i
+// La navigazione della plancia. Nove stanze, non una sola pagina lunga: i
 // tenant, cosa è rotto, cosa è successo, il mercato, le skill, la crescita,
-// i pagamenti, l'utilizzo.
+// i pagamenti, l'utilizzo, i creativi.
 //
 // La divisione dei soldi è in tre e non è casuale: **Crescita** è quanto
 // entra (abbonamenti, affiliati, ruota), **Pagamenti** è come entra (Whop,
@@ -21,6 +21,7 @@ const VOCI = [
   { href: "/admin/crescita", label: "Crescita" },
   { href: "/admin/pagamenti", label: "Pagamenti" },
   { href: "/admin/utilizzo", label: "Utilizzo" },
+  { href: "/admin/creativi", label: "Creativi" },
 ];
 
 export default function AdminNav({ problemi }: { problemi?: number }) {
