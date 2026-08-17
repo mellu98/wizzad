@@ -11389,3 +11389,15 @@ a.clh-av:hover { border-color: var(--accent); }
 .sb-idea-esempio:hover { border-color: var(--accent); color: var(--ink); }
 .sb-idea-nota { margin: 0; font-size: 11px; line-height: 1.6; color: var(--ink-muted); }
 .sb-idea-nota b { color: var(--ink-secondary); }
+
+/* ── Portare ads e avatar da un account all'altro (superadmin) ─────────────
+   La scelta «con o senza materiale» sta in cima perché è una scelta di soldi,
+   non un'opzione: con il materiale la copia costa zero, senza si rigenera. */
+.adm-tra { display: flex; flex-direction: column; gap: 12px; }
+.adm-tra-mat { display: flex; gap: 9px; align-items: flex-start; font-size: 12px; cursor: pointer; }
+.adm-tra-mat input { margin-top: 2px; flex: 0 0 auto; }
+.adm-tra-mat span { display: flex; flex-direction: column; gap: 2px; }
+.adm-tra-mat b { color: var(--ink); }
+.adm-tra-mat em { font-style: normal; font-size: 11px; line-height: 1.55; color: var(--ink-muted); }
+.adm-tra-note { display: flex; flex-direction: column; gap: 3px; }
+.adm-tra-note p { margin: 0; font-size: 11.5px; line-height: 1.5; }

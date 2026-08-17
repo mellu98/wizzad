@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
 import AccountAzioni from "@/components/AccountAzioni";
+import AdminStudioTrasferisci from "@/components/AdminStudioTrasferisci";
 import { leggiAccount, NOME_AZIONE, NOME_PROBLEMA } from "@/lib/superadmin";
 import { getServerSupabase } from "@/lib/supabase";
 import { moduliDiPiano } from "@/lib/moduli";
@@ -31,11 +32,18 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
   // view della plancia non li porta — sono una leva di configurazione, non
   // una metrica, e si leggono dalla tabella.
   const supabase = getServerSupabase();
-  const [accRes, pianoRes] = await Promise.all([
+  const [accRes, pianoRes, adsRes, avRes2, sceneRes, contiRes] = await Promise.all([
     supabase.from("accounts").select("moduli").eq("brand", brand).maybeSingle(),
     account?.plan
       ? supabase.from("billing_plans").select("moduli").eq("slug", account.plan).maybeSingle()
       : Promise.resolve({ data: null }),
+    // Le ads di QUESTO account, con quanto materiale portano dietro: è il
+    // numero che dice se una copia costa zero o va rigenerata.
+    supabase.from("studio_projects").select("id, name, style").eq("brand", brand).order("id", { ascending: false }).limit(60),
+    supabase.from("studio_avatars").select("id, name, reference_urls, voice_id").eq("brand", brand).order("id"),
+    supabase.from("studio_scenes").select("project_id, start_image_url, video_url").eq("brand", brand),
+    // Gli altri account: le destinazioni possibili.
+    supabase.from("accounts").select("brand, name").order("name"),
   ]);
   const moduliAccount = ((accRes.data as { moduli: string[] } | null)?.moduli ?? []) as string[];
   const moduliPiano = [...moduliDiPiano(
@@ -103,6 +111,25 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
           </div>
         </div>
       </section>
+
+      {/* Le ads e gli avatar: si portano da un account all'altro da qui, dove
+          si sta già guardando il cliente. */}
+      <AdminStudioTrasferisci
+        brand={brand}
+        ads={((adsRes.data as { id: number; name: string; style: string | null }[]) ?? []).map((p) => {
+          const sue = ((sceneRes.data as { project_id: number; start_image_url: string | null; video_url: string | null }[]) ?? [])
+            .filter((s) => s.project_id === p.id);
+          return {
+            id: p.id, name: p.name, style: p.style,
+            scene: sue.length,
+            frame: sue.filter((s) => s.start_image_url).length,
+            clip: sue.filter((s) => s.video_url).length,
+          };
+        })}
+        avatars={((avRes2.data as { id: number; name: string; reference_urls: string[]; voice_id: string | null }[]) ?? [])
+          .map((a) => ({ id: a.id, name: a.name, foto: a.reference_urls?.length ?? 0, conVoce: !!a.voice_id }))}
+        conti={((contiRes.data as { brand: string; name: string }[]) ?? [])}
+      />
 
       <div className="adm-due">
         {/* ── colonna sinistra: si guarda ── */}

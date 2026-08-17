@@ -922,6 +922,24 @@ Il prestito finisce lì. Shopify, Meta e WiDrop restano fuori per sempre: quelli
 
 Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
 
+## Portare ads e avatar da un account all'altro
+
+Dalla scheda di un account (`/admin/account/<brand>`), pannello **Ads e avatar**: si scegli la destinazione e si copia. Codice: `lib/studio/trasferisci.ts`, rotta `app/api/admin/studio/`.
+
+«Condiviso» qui significa una cosa precisa: **le righe sono del destinatario, i file sono gli stessi**. Non esiste una riga che appartiene a due tenant — ogni lettura dello Studio filtra per brand, e una riga a metà non la vedrebbe nessuno dei due — ma non si duplica un byte: un frame già generato è già stato pagato. La guardia sul cestino della libreria (un file si rimuove solo se nessun'altra riga o scena lo usa) è ciò che rende sicura la condivisione.
+
+La scelta **con o senza materiale** è una scelta di soldi: con, il destinatario ha l'ad montabile subito e non spende niente; senza, riceve copione, regia e assetto e genera sul suo budget — serve quando il volto o il prodotto devono cambiare.
+
+### La rimappatura è il punto dove si sbaglia in silenzio
+
+`avatar_id`, `luogo_id`, `folder_id` e i due `*_model_id` sono id di righe **brand-scoped**. Copiati così com'è, il progetto del brand B punterebbe agli avatar del brand A, e la generazione allegherebbe il volto di un altro cliente. Ogni riferimento si risolve **per nome** nel brand destinatario: esiste → si riusa, non esiste → l'avatar si copia coi suoi materiali (foto di riferimento e voce), o il riferimento si azzera. Il report lo dichiara sempre, riga per riga.
+
+Gli avatar vanno risolti in **tre posti**, non uno: il progetto, ogni scena, e i due lati dentro `layout` di una scena composta. Dimenticarne uno lascia una scena split-screen che allega il volto del tenant di origine.
+
+Non si copiano: la **voce unica** (è un file cronometrato su quel copione), lo **storico della spesa** (`studio_jobs`, `ai_spend` restano a chi ha pagato) e `parent_id`/`chosen_id` degli asset (sono id della libreria di origine).
+
+Ogni trasferimento lascia una riga nel registro di **entrambi** i brand: il registro di un account deve raccontare anche ciò che è uscito, non solo ciò che è entrato.
+
 ## Superadmin — le tre stanze dei soldi
 
 La divisione non è estetica: sono tre domande diverse e mescolarle produce un cruscotto che nessuno legge.
@@ -1020,6 +1038,14 @@ esiste solo perché le vecchie restano.
 
 Tabelle: `clip_projects`, `clip_moments`, `clip_accounts`, `clip_snapshots`,
 `clip_posts`.
+
+## Un account nuovo esiste anche in `brands`
+
+Venti tabelle hanno una FK verso `brands(id)` — fra cui `bibbia_sections`, `hermes_tasks`, `cost_rules`, `orders` e `studio_folders` — ma gli account si creavano solo in `accounts`. Tre tenant su cinque non potevano creare una cartella nello Studio, scrivere nella Bibbia o aprire un task, e l'errore che vedevano era «violates foreign key constraint studio_folders_brand_fkey».
+
+La garanzia sta nel **database** (trigger `trg_brands_da_account`, migration 0085) e non nella rotta che crea l'account, per la stessa ragione dell'indice unico su `credit_ledger.spend_id`: qualunque strada crei un tenant — la console, uno script, un webhook — il brand esiste da subito. Una regola scritta solo nel codice vale finché tutti passano da quel codice.
+
+`brands` resta l'anagrafica (dominio Shopify, account Meta), `accounts` è il tenant: non si duplicano, si allineano.
 
 ## Regole P&L
 
