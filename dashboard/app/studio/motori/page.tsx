@@ -1,7 +1,7 @@
 import Link from "next/link";
 import BudgetAI from "@/components/BudgetAI";
 import ModelliCatalogo, { type Modello } from "@/components/ModelliCatalogo";
-import { listaModelli } from "@/lib/studio/models";
+import { listaModelli, resaModelli } from "@/lib/studio/models";
 import { statoProvider } from "@/lib/studio/providers";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { getServerSupabase } from "@/lib/supabase";
@@ -21,11 +21,12 @@ type Budget = { daily_cap: number; autonomous: boolean; prenotato: number; speso
 // «perché questa generazione non parte» ha la risposta sempre in uno dei due.
 export default async function StudioMotoriPage() {
   const supabase = getServerSupabase();
-  const [budRes, modelli, prov, diag] = await Promise.all([
+  const [budRes, modelli, prov, diag, resa] = await Promise.all([
     supabase.from("v_ai_budget_today").select("*").eq("brand", (await brandAttivo())).maybeSingle(),
     listaModelli(),
     statoProvider(),
     diagnosiStudio(),
+    resaModelli(),
   ]);
 
   const b = (budRes.data as Budget | null) ?? { daily_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni_oggi: 0 };
@@ -97,7 +98,7 @@ export default async function StudioMotoriPage() {
 
       <section style={{ marginTop: 18 }}>
         <div className="panel-head" style={{ marginBottom: 10 }}><h3>Catalogo modelli</h3></div>
-        <ModelliCatalogo modelli={modelli as Modello[]} />
+        <ModelliCatalogo modelli={modelli as Modello[]} resa={Object.fromEntries(resa)} />
       </section>
 
       {/* Il collettore è infrastruttura di piattaforma, non configurazione di un

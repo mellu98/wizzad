@@ -33,6 +33,59 @@ export type Modello = {
   sort: number;
 };
 
+/**
+ * La resa vera di ogni motore: quante volte è stato usato, quante ha funzionato,
+ * quanto è costato davvero.
+ *
+ * Il catalogo dichiarava il prezzo e taceva sul resto, e il resto era il numero
+ * che serviva: sui dati veri **Sora 2 image-to-video è stato scelto 19 volte e
+ * ha fallito 19 volte** — sempre con «this interface is temporarily paused» — ed
+ * era ancora abilitato e ancora nel menu, pronto a fregare il prossimo. Nello
+ * stesso catalogo Veo 3 Fast, il video più economico, era spento su tutti i
+ * brand.
+ *
+ * Nessuna query nuova sul piano dei dati: il conto è già in `ai_spend`, che porta
+ * `model_ref` da quando la prenotazione esiste. Bastava guardarlo.
+ */
+export type Resa = {
+  usi: number;
+  riusciti: number;
+  falliti: number;
+  /** costo reale medio in euro, quando il fornitore l'ha confermato almeno una volta */
+  costoReale: number | null;
+};
+
+export async function resaModelli(): Promise<Map<number, Resa>> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("ai_spend")
+    .select("model_ref, status, actual")
+    .eq("brand", (await brandAttivo()))
+    .not("model_ref", "is", null)
+    .limit(4000);
+  const out = new Map<number, Resa>();
+  const reali = new Map<number, number[]>();
+  for (const r of ((data as { model_ref: number; status: string; actual: number | null }[]) ?? [])) {
+    const v = out.get(r.model_ref) ?? { usi: 0, riusciti: 0, falliti: 0, costoReale: null };
+    v.usi += 1;
+    // `released` è una prenotazione restituita: il fornitore ha rifiutato o il
+    // job è morto. `reserved` è ancora in volo e non conta né da una parte né
+    // dall'altra — dichiararla riuscita sarebbe contare i polli non nati.
+    if (r.status === "released") v.falliti += 1;
+    else if (r.status === "settled") v.riusciti += 1;
+    out.set(r.model_ref, v);
+    // Solo un costo CONFERMATO dal fornitore entra nella media: `actual` a zero
+    // è un rilascio, e un `settled` senza actual è la stima consolidata.
+    if (r.status === "settled" && r.actual != null && r.actual > 0) {
+      reali.set(r.model_ref, [...(reali.get(r.model_ref) ?? []), Number(r.actual)]);
+    }
+  }
+  for (const [id, v] of reali) {
+    const r = out.get(id);
+    if (r && v.length > 0) r.costoReale = v.reduce((a, b) => a + b, 0) / v.length;
+  }
+  return out;
+}
+
 export async function listaModelli(kind?: "image" | "video"): Promise<Modello[]> {
   const supabase = getServerSupabase();
   let q = supabase.from("ai_models").select("*").eq("brand", (await brandAttivo())).order("kind").order("sort");

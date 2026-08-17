@@ -607,7 +607,15 @@ export default function StudioBoard({
 
       const j2 = await post("/api/studio/refresh", { progetto_id: progettoId });
       const fresche = (j2.ok ? j2.scene : scene) as Scena[];
-      const pronte = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim());
+      // Le mani dichiarate sono una condizione della clip, non della scena: si
+      // salta come si salta una scena senza regia, invece di far fallire il
+      // batch scena per scena sullo stesso errore.
+      const manine = (s: Scena) => !!s.shot && s.shot !== "non_specificato";
+      const senzaMani = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim() && !manine(s));
+      if (senzaMani.length) {
+        scrivi(`⚠ ${senzaMani.length} scene senza mani dichiarate: le salto. Scegli «prodotto in mano» o «mani libere» — senza, il modello ci mette qualcosa da solo.`);
+      }
+      const pronte = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim() && manine(s));
       // Nessuna clip da fare non è una ragione per fermarsi: i ridoppi vengono
       // dopo, e uscire qui li saltava — una variante con sole scene da
       // ridoppiare non avrebbe fatto niente premendo «Genera tutto».
@@ -683,6 +691,11 @@ export default function StudioBoard({
   // Le scene arrivate da una variante nella banda del «ritocco»: hanno la clip,
   // ma quella clip pronuncia la battuta di prima. Il materiale c'è, la voce no.
   const daRidoppiare = scene.filter((s) => s.status === "ritocco");
+  // Le mani dichiarate sono la condizione della clip: `CLAUDE.md` la chiama
+  // regola ferma e in 162 clip su 163 era disattesa, perché l'opzione neutra
+  // stava in cima al menu e nessuno la cambiava.
+  const maniDette = (s: Scena) => !!s.shot && s.shot !== "non_specificato";
+  const senzaManiTot = scene.filter((s) => (s.start_image_url || s.video_url) && !maniDette(s)).length;
 
   type Passo = { n: number; tab: typeof tab; label: string; stato: "fatto" | "corso" | "dafare"; conta?: string };
   const stato = (fatti: number, tot: number): Passo["stato"] =>
@@ -727,6 +740,8 @@ export default function StudioBoard({
             ? { testo: `${t("Mancano")} ${nScene - conFrame} ${t("immagini di partenza: sono il frame che tiene fermo il personaggio. «Genera tutto» le fa in parallelo.")}`, bottone: { label: `🖼 ${t("Genera le immagini")}`, vai: "storyboard" as const } }
             : !voceUnica && conClip < nScene
               ? { testo: t("Prima delle clip, la voce unica: una presa sola fissa le durate vere delle scene e i sottotitoli al fotogramma. Farla dopo significa clip da rigenerare."), bottone: { label: `🎙 ${t("Fai la voce unica")}`, vai: "finale" as const } }
+              : conClip < nScene && senzaManiTot > 0
+                ? { testo: `${senzaManiTot} ${t("scene non dicono cosa fanno le mani, e la clip non parte senza: scegli «prodotto in mano» o «mani libere». Un clic contro una clip da rifare.")}`, bottone: { label: `🖐 ${t("Dichiara le mani")}`, vai: "storyboard" as const } }
               : conClip < nScene
                 ? { testo: `${t("Le durate sono quelle vere. Mancano")} ${nScene - conClip} ${t("clip: «Genera tutto» fa partire quelle delle scene pronte.")}`, bottone: { label: `▶ ${t("Genera le clip")}`, vai: "storyboard" as const } }
                 : daRidoppiare.length > 0
@@ -862,7 +877,8 @@ export default function StudioBoard({
               <div className="sb-scelte">
                 <label className="sb-scelta">
                   <span className="sb-scelta-l">{t("Mani")}</span>
-                  <select className="sb-mani" value={s.shot ?? "non_specificato"} title={t("Cosa fanno le mani nella clip")}
+                  <select className={`sb-mani ${maniDette(s) ? "" : "sb-mani-manca"}`}
+                    value={s.shot ?? "non_specificato"} title={t("Cosa fanno le mani nella clip")}
                     onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
                     {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{t(m.label)}</option>)}
                   </select>
@@ -1259,8 +1275,10 @@ export default function StudioBoard({
                   </button>
                 )}
                 <button className="sb-btn sb-btn-go" type="button"
-                  disabled={!s.start_image_url || busy[`${s.id}-video`] || s.status === "generating"}
-                  title={!s.start_image_url ? t("Serve prima l'immagine iniziale") : ""}
+                  disabled={!s.start_image_url || !maniDette(s) || busy[`${s.id}-video`] || s.status === "generating"}
+                  title={!s.start_image_url
+                    ? t("Serve prima l'immagine iniziale")
+                    : !maniDette(s) ? t("Scegli cosa fanno le mani: senza, il modello ci mette qualcosa da solo") : ""}
                   onClick={() => genera(s, "video")}>
                   {s.video_url ? `↻ ${t("Rigenera clip")}` : `▶ ${t("Genera clip")}`} · {eur(stimaVideo)}
                 </button>
@@ -1295,6 +1313,11 @@ export default function StudioBoard({
                 {/* Il perché di un bottone spento, scritto invece che nascosto
                     nell'hover: è la riga che rende la card usabile al primo
                     giro, senza esperienza. */}
+                {s.start_image_url && !maniDette(s) && (
+                  <span className="sb-scene-guida">
+                    ← {t("scegli le Mani qui sopra: è l'unica cosa che manca alla clip")}
+                  </span>
+                )}
                 {!s.start_image_url && !s.video_url && (
                   <span className="sb-scene-guida">
                     {t("La clip parte dall'immagine: genera prima lo start frame (o prendilo dalla libreria), poi il bottone si accende.")}

@@ -278,6 +278,20 @@ export async function POST(req: Request) {
     if (!sc.start_image_url) {
       return NextResponse.json({ ok: false, error: "Manca l'immagine iniziale: è il frame che tiene la coerenza del personaggio. Genera prima quella." }, { status: 400 });
     }
+    // Le mani vanno dichiarate, ed è una regola ferma disattesa in 162 clip su
+    // 163: con l'opzione neutra in cima al menu, nessuno la cambiava e il
+    // modello decideva da solo — spesso mettendo in mano un prodotto che non è
+    // il nostro. Un clic contro una clip da rifare.
+    //
+    // L'oggetto parlante è l'eccezione vera: il personaggio È il prodotto e non
+    // ha mani di cui parlare.
+    const mani = String(sc.shot ?? "non_specificato");
+    if (!stile.prodottoComeVolto && (mani === "non_specificato" || !mani)) {
+      return NextResponse.json({
+        ok: false,
+        error: "Dichiara cosa fanno le mani prima della clip: «prodotto in mano» o «mani libere». Senza, il modello ci mette qualcosa da solo — spesso un prodotto che non è il tuo, e lo scopri dopo aver pagato la clip.",
+      }, { status: 400 });
+    }
     // Il prompt segue la struttura che i modelli eseguono meglio: cosa si vede,
     // come e' ripreso, cosa fanno le mani, cosa dice parola per parola, stile.
     // Le mani vanno dichiarate: se non lo fai, il modello ci mette un oggetto

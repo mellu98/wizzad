@@ -298,7 +298,10 @@ function tagliaAllaFrase(testo: string, max: number): string {
 export type Mani = "prodotto" | "libere" | "non_specificato";
 
 export const MANI_OPZIONI: { id: Mani; label: string; nota: string }[] = [
-  { id: "non_specificato", label: "— mani non specificate", nota: "Il modello decide: spesso ci mette un oggetto che non esiste." },
+  // Prima diceva «— mani non specificate», e in 162 clip su 163 è rimasta
+  // questa: un'opzione neutra in cima a un menu è la scelta che nessuno fa. Ora
+  // dichiara la conseguenza, e la clip non parte finché resta selezionata.
+  { id: "non_specificato", label: "— scegli: la clip non parte", nota: "Senza dirlo, il modello ci mette qualcosa in mano — spesso un prodotto che non è il tuo." },
   { id: "prodotto", label: "🧴 prodotto in mano", nota: "Tiene il prodotto della foto e lo mostra mentre parla." },
   { id: "libere", label: "🖐 mani libere", nota: "Gesticola naturalmente, e nessun oggetto compare in mano." },
 ];

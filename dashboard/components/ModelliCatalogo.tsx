@@ -17,10 +17,15 @@ export type Modello = {
   daily_cap?: number | null;
 };
 
+/** La storia vera di un motore su questo brand. */
+export type Resa = { usi: number; riusciti: number; falliti: number; costoReale: number | null };
+
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
 const APP: Record<string, string> = { kie: "KIE", higgsfield: "Higgsfield" };
 
-export default function ModelliCatalogo({ modelli: iniziali }: { modelli: Modello[] }) {
+export default function ModelliCatalogo(
+  { modelli: iniziali, resa }: { modelli: Modello[]; resa?: Record<number, Resa> },
+) {
   const router = useRouter();
   const [modelli, setModelli] = useState<Modello[]>(iniziali);
   const [msg, setMsg] = useState<string | null>(null);
@@ -72,6 +77,24 @@ export default function ModelliCatalogo({ modelli: iniziali }: { modelli: Modell
                     {m.is_default && <span className="mdl-def">predefinito</span>}
                   </div>
                   <code className="mdl-id">{m.model_id}</code>
+                  {/* La resa misurata, accanto al prezzo dichiarato. Un motore
+                      che non ha mai funzionato lo dice da solo invece di
+                      restare nel menu ad aspettare il prossimo. */}
+                  {(() => {
+                    const r = resa?.[m.id];
+                    if (!r || r.usi === 0) return <span className="mdl-resa vuota">mai usato</span>;
+                    const perc = Math.round((r.riusciti / Math.max(1, r.riusciti + r.falliti)) * 100);
+                    const mai = r.riusciti === 0 && r.falliti >= 3;
+                    return (
+                      <span className={`mdl-resa ${mai ? "mai" : perc >= 80 ? "ok" : perc >= 50 ? "medio" : "brutto"}`}
+                        title={`${r.riusciti} riuscite, ${r.falliti} fallite su ${r.usi} tentativi`}>
+                        {mai
+                          ? `✕ ${r.falliti} tentativi, mai una riuscita`
+                          : `${perc}% riuscite · ${r.riusciti}/${r.riusciti + r.falliti}`}
+                        {r.costoReale != null && ` · reale ${eur(r.costoReale)}`}
+                      </span>
+                    );
+                  })()}
                   <div className="mdl-caps">
                     <span className={m.ref_field ? "ok" : "ko"}>
                       {m.ref_field ? `↩ riferimenti ×${m.ref_max} (${m.ref_field})` : "✗ nessun riferimento: il volto non è garantito"}

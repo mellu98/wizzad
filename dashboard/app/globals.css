@@ -7778,6 +7778,26 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .mdl-caps { display: flex; gap: 10px; flex-wrap: wrap; font-size: 10.5px; color: var(--ink-muted); }
 .mdl-caps .ok { color: var(--good); }
 .mdl-caps .ko { color: var(--bad); }
+/* La resa misurata di un motore, accanto al prezzo dichiarato. `mai` è la
+   diagnosi che conta: un motore con tre tentativi e zero riuscite non è
+   sfortunato, è rotto — e resta nel menu solo perché nessuno lo ha guardato. */
+.mdl-resa {
+  display: inline-block; margin-top: 6px; font-size: 10.5px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px; border: 1px solid transparent;
+}
+.mdl-resa.ok { color: var(--good); background: var(--good-soft); }
+.mdl-resa.medio { color: var(--series-3); background: rgba(245, 158, 11, .12); }
+.mdl-resa.brutto { color: var(--bad); background: var(--bad-soft); }
+.mdl-resa.mai { color: #fff; background: var(--bad); border-color: transparent; }
+.mdl-resa.vuota { color: var(--ink-muted); background: var(--surface-2); font-weight: 500; }
+
+/* La scelta che manca alla clip, segnata dove si fa. Il bordo e non un avviso a
+   parte: la decisione si prende in questo select, e l'avviso lontano dal
+   controllo si legge e non si esegue. */
+.sb-mani-manca {
+  border-color: var(--series-3) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--series-3) 35%, transparent);
+}
 .mdl-note { margin: 6px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-secondary); }
 .mdl-acts { display: flex; gap: 6px; align-items: center; margin-top: 9px; flex-wrap: wrap; }
 .mdl-acts .tk-btn { font-size: 11px; padding: 4px 10px; cursor: pointer; }
