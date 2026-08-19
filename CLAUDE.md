@@ -786,6 +786,18 @@ Tre scelte con un perché:
 
 Il pacchetto porta anche il proprio `CLAUDE.md`: chi lo apre con Claude Code trova le regole per estenderlo (props è il dato, `Ad.tsx` è la forma) invece di ricostruirlo.
 
+### L'editor di montaggio
+
+`/studio/<id>/editor` decide il montaggio senza renderizzarlo: ordine dei segmenti, tagli dentro le clip, card di testo, scritte sopra il video, sottotitoli on/off. La decisione è UN documento (`studio_projects.montaggio`, jsonb, migration 0089) che l'anteprima nel browser e il pacchetto Remotion leggono con le stesse regole (`lib/studio/montaggio.ts`, puro, con le prove in `scripts/prova-montaggio.ts`): un'anteprima che usa regole sue mentirebbe sul render.
+
+Il clock dell'anteprima è il playhead, non il video: un interval avanza il tempo e il `<video>` viene risincronizzato quando deriva — così clip, immagini e card scorrono con lo stesso orologio e lo scrubbing è un'assegnazione sola. L'anteprima suona l'audio nativo delle clip; voce unica e tracce separate si sentono nel render.
+
+**Il montatore AI propone, non applica** (`lib/studio/montaggio-ai.ts`): riceve copione, durate e materiale più l'istruzione del CEO, restituisce un montaggio intero come BOZZA — si guarda nell'anteprima, la versione di prima resta a un clic. Non riscrive mai le battute: taglia e dispone, lo stesso confine della variante. La proposta passa da `normalizzaMontaggio` come qualunque cosa arrivi dal browser: id inesistenti scartati, tagli riportati dentro la clip — il modello non ha più autorità del client.
+
+### Genera — il freeform
+
+`/studio/genera` è il tavolo da disegno: immagini singole da zero, prompt e basta. È l'unico punto dello Studio dove il prompt NON viene montato — nessuno stile anteposto, nessun blocco aggiunto. Ciò che un playground esterno non dà: spesa prenotata sul tetto prima di partire, risultato in libreria con prompt e modello, riferimenti del brand a un clic (avatar, prodotto, upload). Rotta `/api/studio/libera`; il feed sono gli asset fuori progetto e fuori avatar, nati qui per costruzione. Da ogni risultato: anima (stessa rotta della libreria avatar), riusa come riferimento, riprendi il prompt.
+
 ### Budget AI
 
 `ai_budget.daily_cap` è un tetto giornaliero in euro **separato dalla spesa pubblicitaria**. Il meccanismo non conta a posteriori: **prenota prima di spendere**.

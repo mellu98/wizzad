@@ -313,7 +313,7 @@ export default function StudioGenera({
       {/* La lightbox: l'immagine intera col suo prompt — che è il pezzo che
           serve per rifarla o per variarla. */}
       {grande && (
-        <div className="fp-velo" onClick={() => setGrande(null)}>
+        <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) setGrande(null); }}>
           <div className="fg-grande" onClick={(e) => e.stopPropagation()}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={grande.url} alt="" />

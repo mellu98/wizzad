@@ -11702,3 +11702,83 @@ a.clh-av:hover { border-color: var(--accent); }
   .fg-grande { flex-direction: column; overflow-y: auto; }
   .fg-grande > img { max-width: 100%; }
 }
+
+/* ═══════════ L'editor di montaggio ═══════════
+   Il player a sinistra, gli strumenti a destra, la timeline sotto: la forma
+   di ogni editor video, perché è quella che le mani conoscono. */
+.ve { display: flex; flex-direction: column; gap: 14px; padding-bottom: 30px; }
+.ve-testa { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ve-testa h2 { margin: 0 0 4px; font-size: 20px; }
+.ve-testa .tk-muted { font-size: 12.5px; max-width: 640px; line-height: 1.5; }
+.ve-testa-azioni { display: flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.ve-ai-nota { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px;
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 11px; padding: 9px 12px; color: var(--ink); }
+
+.ve-corpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 16px; align-items: start; }
+@media (max-width: 980px) { .ve-corpo { grid-template-columns: 1fr; } }
+
+.ve-player { display: flex; flex-direction: column; gap: 8px; }
+.ve-schermo {
+  position: relative; aspect-ratio: var(--ar, 9 / 16); max-height: 62vh; margin: 0 auto;
+  background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong);
+}
+.ve-schermo video, .ve-schermo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ve-card-testo { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  padding: 10%; background: #0b0b12; }
+.ve-card-testo span { font-size: clamp(16px, 2.4vw, 26px); font-weight: 800; color: #fff;
+  text-align: center; line-height: 1.25; }
+.ve-scritta { position: absolute; left: 8%; right: 8%; text-align: center; font-weight: 800;
+  font-size: clamp(13px, 1.8vw, 20px); color: #fff;
+  text-shadow: 0 3px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9); pointer-events: none; }
+.ve-scritta.alto { top: 9%; }
+.ve-scritta.centro { top: 50%; transform: translateY(-50%); }
+.ve-scritta.basso { bottom: 22%; }
+.ve-sott { position: absolute; left: 6%; right: 6%; bottom: 9%; text-align: center; font-weight: 800;
+  font-size: clamp(13px, 2vw, 21px); color: #fff; pointer-events: none;
+  text-shadow: 0 3px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9); }
+
+.ve-trasporto { display: flex; align-items: center; gap: 10px; }
+.ve-play { width: 40px; height: 40px; border-radius: 999px; flex: none; cursor: pointer;
+  font-size: 15px; background: var(--accent); color: #fff; border: none; }
+.ve-trasporto input[type="range"] { flex: 1; accent-color: var(--accent); }
+.ve-tempo { font-size: 12px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ve-nota-audio { font-size: 11px; margin: 0; }
+
+.ve-strumenti { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ve-blocco { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  padding: 13px 14px; display: flex; flex-direction: column; gap: 9px; }
+.ve-blocco-testa { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ve-blocco-testa b { font-size: 13.5px; }
+.ve-blocco-testa .tk-muted { font-size: 11px; }
+.ve-blocco textarea, .ve-ov input, .ve-ov select, .ve-riga input[type="number"] {
+  background: var(--bg); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 9px; padding: 7px 10px; font-size: 12.5px; font-family: inherit; outline: none;
+}
+.ve-blocco textarea { resize: vertical; line-height: 1.45; }
+.ve-blocco textarea:focus { border-color: var(--accent); }
+.ve-riga { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--ink-secondary); }
+.ve-riga input[type="range"] { accent-color: var(--accent); }
+.ve-riga input[type="number"] { width: 90px; }
+.ve-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-secondary); cursor: pointer; }
+.ve-azioni-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.ve-azioni-seg .skl-ghost { font-size: 12px; padding: 6px 10px; }
+.ve-ov { display: grid; grid-template-columns: minmax(0,1fr) 62px 62px 78px 30px; gap: 6px; align-items: center; }
+.ve-ov .skl-ghost { padding: 5px 7px; }
+
+.ve-timeline { display: flex; gap: 6px; align-items: stretch; overflow-x: auto; padding: 10px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.ve-tl-seg { position: relative; height: 74px; border-radius: 10px; overflow: hidden; cursor: pointer;
+  border: 2px solid var(--border); background: var(--bg); padding: 0; flex-basis: 0; }
+.ve-tl-seg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ve-tl-seg.testo { background: #14121f; }
+.ve-tl-seg .ve-tl-testo { display: flex; align-items: center; justify-content: center; width: 100%;
+  height: 100%; font-weight: 800; font-size: 16px; color: var(--ink-muted); }
+.ve-tl-seg em { position: absolute; left: 4px; bottom: 3px; font-style: normal; font-size: 9.5px;
+  font-weight: 700; color: #fff; background: rgba(0,0,0,.6); border-radius: 5px; padding: 1px 5px; }
+.ve-tl-seg.ora { border-color: var(--accent); }
+.ve-tl-seg.sel { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.ve-tl-aggiungi { display: flex; flex-direction: column; gap: 6px; justify-content: center; flex: none; }
+.ve-tl-aggiungi .skl-ghost { font-size: 11.5px; padding: 5px 9px; white-space: nowrap; }
+.ve-tl-aggiungi select { background: var(--bg); color: var(--ink-secondary); border: 1px solid var(--border);
+  border-radius: 9px; padding: 5px 8px; font-size: 11.5px; max-width: 170px; }

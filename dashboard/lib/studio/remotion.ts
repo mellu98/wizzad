@@ -1,4 +1,5 @@
 import "server-only";
+import { durataSegmento, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montaggio, che finora finiva a mano in CapCut.
 //
@@ -28,6 +29,7 @@ import "server-only";
 //      costa zero e in alcuni beat funziona meglio di un video generato.
 
 export type ScenaExport = {
+  id?: number;
   idx: number;
   beat: string | null;
   speech: string | null;
@@ -95,6 +97,8 @@ export function costruisciPacchetto(opts: {
   scene: ScenaExport[];
   /** la presa unica: se c'è, i tempi sono quelli veri e i sottotitoli esatti */
   voceUnica?: { url: string; durata: number } | null;
+  /** il montaggio dell'editor: scaletta, tagli, card, scritte. null = tutte le scene in ordine */
+  montaggio?: Montaggio | null;
 }): Pacchetto {
   const [larghezzaRatio, altezzaRatio] = (opts.formato || "9:16").split(":").map(Number);
   const verticale = (larghezzaRatio || 9) < (altezzaRatio || 16);
@@ -108,12 +112,60 @@ export function costruisciPacchetto(opts: {
 
   if (scene.length === 0) avvisi.push("Nessuna scena con contenuto: il montaggio sarebbe vuoto.");
 
+  // ── Il montaggio dell'editor, se c'è ─────────────────────────────────────
+  //
+  // I props nascono dai SEGMENTI e non dalle scene: l'ordine è la scaletta,
+  // i tagli diventano `taglioDa` + durata, le card di testo diventano scene
+  // di tipo testo. Con un montaggio custom i sottotitoli esatti della voce
+  // unica NON valgono più — erano cronometrati sull'ordine naturale — quindi
+  // si torna alla stima, e lo si dichiara.
+  const mont = opts.montaggio ?? null;
+  const perId = new Map(scene.map((s) => [s.id ?? -1, s]));
+
+  const sceneMontate = mont
+    ? mont.segmenti.map((seg, i) => {
+        if (seg.tipo === "testo") {
+          const durataFrame = Math.max(FPS, Math.round(durataSegmento(seg, null) * FPS));
+          return {
+            idx: i + 1, beat: "card", tipo: "testo" as const, src: null, audio: null,
+            taglioDa: 0, muto: false, durata: durataFrame, speech: seg.testo,
+            sottotitoli: [] as { testo: string; da: number; durata: number }[], esatti: false,
+          };
+        }
+        const s = perId.get(seg.scena_id) ?? null;
+        const durataSec = durataSegmento(seg, (s as ScenaPerMontaggio | null));
+        const durataFrame = Math.max(Math.round(FPS / 3), Math.round(durataSec * FPS));
+        const tipo = s?.video_url ? ("video" as const) : s?.start_image_url ? ("immagine" as const) : ("testo" as const);
+        if (!s) avvisi.push(`Un segmento del montaggio punta a una scena eliminata: saltato.`);
+        if (tipo === "testo" && s) avvisi.push(`Scena ${s.idx} senza clip né frame: diventa una card di testo.`);
+        const righe = mont.sottotitoli ? sottotitoli(s?.speech ?? "", durataFrame) : [];
+        return {
+          idx: i + 1, beat: s?.beat ?? "", tipo,
+          src: s?.video_url ?? s?.start_image_url ?? null,
+          audio: seg.muta || opts.voceUnica ? null : (s?.audio_url ?? null),
+          taglioDa: Math.round(Math.max(0, seg.da ?? 0) * FPS),
+          muto: seg.muta === true || !!opts.voceUnica,
+          durata: durataFrame,
+          speech: (s?.speech ?? "").trim(),
+          sottotitoli: righe,
+          esatti: false,
+        };
+      }).filter((s) => s.tipo === "testo" ? !!s.speech : !!s.src || !!s.speech)
+    : null;
+  if (mont && opts.voceUnica) {
+    avvisi.push("Montaggio custom con la voce unica: la presa era cronometrata sull'ordine naturale delle scene — se hai riordinato o tagliato, i tempi non tornano. I sottotitoli sono stimati.");
+  }
+
   const props = {
     titolo: opts.nome,
     fps: FPS,
     width, height,
     voce: opts.voceUnica ? { src: opts.voceUnica.url, durata: Math.round(opts.voceUnica.durata * FPS) } : null,
-    scene: scene.map((s) => {
+    overlay: (mont?.overlay ?? []).map((o) => ({
+      testo: o.testo, da: Math.round(o.da * FPS),
+      durata: Math.max(6, Math.round((o.a - o.da) * FPS)), pos: o.pos,
+    })),
+    scene: sceneMontate ?? scene.map((s) => {
       const durataFrame = Math.max(FPS, Math.round((s.duration_s || 8) * FPS));
       const tipo = s.video_url ? "video" : s.start_image_url ? "immagine" : "testo";
       if (tipo === "testo") {
@@ -134,6 +186,8 @@ export function costruisciPacchetto(opts: {
         // Con la presa unica l'audio è uno solo, sopra tutto: le voci per
         // scena non servono più e sovrapporle darebbe due parlati.
         audio: opts.voceUnica ? null : (s.audio_url ?? null),
+        taglioDa: 0,
+        muto: !!opts.voceUnica,
         durata: conVoce
           ? Math.max(FPS, Math.round(((s.vo_end ?? 0) - (s.vo_start ?? 0)) * FPS))
           : durataFrame,
@@ -218,6 +272,10 @@ export type Scena = {
   tipo: "video" | "immagine" | "testo";
   src: string | null;
   audio: string | null;
+  /** il taglio dell'editor: da quale FRAME della clip partire */
+  taglioDa?: number;
+  /** true = la clip va senza il suo audio nativo */
+  muto?: boolean;
   durata: number;
   speech: string;
   sottotitoli: Sottotitolo[];
@@ -225,7 +283,8 @@ export type Scena = {
   esatti?: boolean;
 };
 export type Voce = { src: string; durata: number } | null;
-export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[]; voce: Voce };
+export type Scritta = { testo: string; da: number; durata: number; pos: "alto" | "centro" | "basso" };
+export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[]; voce: Voce; overlay?: Scritta[] };
 
 // I sottotitoli sono la parte che fa la differenza sul feed: chi guarda senza
 // audio deve poter seguire lo stesso. Grandi, in basso ma non sul bordo, con
@@ -290,7 +349,33 @@ const Immagine: React.FC<{ src: string; durata: number }> = ({ src, durata }) =>
   );
 };
 
-export const Ad: React.FC<Props> = ({ scene, voce }) => {
+// Le scritte dell'editor: sopra il video, ai tempi del MONTAGGIO. Brevi e
+// bianche col contorno, come i sottotitoli — su un frame chiaro spariscono.
+const Scritte: React.FC<{ righe: Scritta[] }> = ({ righe }) => (
+  <>
+    {righe.map((o, i) => (
+      <Sequence key={i} from={o.da} durationInFrames={o.durata}>
+        <AbsoluteFill style={{
+          justifyContent: o.pos === "alto" ? "flex-start" : o.pos === "centro" ? "center" : "flex-end",
+          alignItems: "center",
+          paddingTop: o.pos === "alto" ? "10%" : 0,
+          paddingBottom: o.pos === "basso" ? "26%" : 0,
+        }}>
+          <div style={{
+            maxWidth: "84%", textAlign: "center",
+            fontFamily: "Inter, Helvetica, Arial, sans-serif",
+            fontWeight: 800, fontSize: 64, lineHeight: 1.15, color: "#fff",
+            textShadow: "0 4px 18px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)",
+          }}>
+            {o.testo}
+          </div>
+        </AbsoluteFill>
+      </Sequence>
+    ))}
+  </>
+);
+
+export const Ad: React.FC<Props> = ({ scene, voce, overlay }) => {
   const { fps } = useVideoConfig();
   let da = 0;
 
@@ -306,7 +391,8 @@ export const Ad: React.FC<Props> = ({ scene, voce }) => {
         return (
           <Sequence key={s.idx} from={inizio} durationInFrames={s.durata}>
             {s.tipo === "video" && s.src ? (
-              <OffthreadVideo src={s.src} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              <OffthreadVideo src={s.src} startFrom={s.taglioDa ?? 0} muted={s.muto === true}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }} />
             ) : s.tipo === "immagine" && s.src ? (
               <Immagine src={s.src} durata={s.durata} />
             ) : (
@@ -321,6 +407,7 @@ export const Ad: React.FC<Props> = ({ scene, voce }) => {
           </Sequence>
         );
       })}
+      {overlay?.length ? <Scritte righe={overlay} /> : null}
       {/* fps è dichiarato per chiarezza: le durate in props sono già in frame */}
       <AbsoluteFill style={{ display: "none" }}>{fps}</AbsoluteFill>
     </AbsoluteFill>

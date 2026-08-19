@@ -218,6 +218,14 @@ export default function StudioFinale({
           </button>
         )}
         {progettoId && (
+          // L'editor viene PRIMA del pacchetto: tagli, ordine, card e scritte
+          // si decidono lì con l'anteprima, e il pacchetto li cuoce dentro.
+          <a className="tk-btn" href={`/studio/${progettoId}/editor`}
+            title="Ordine, tagli, card di testo e scritte: si decide con l'anteprima, a mano o con l'AI">
+            ✂ Editor di montaggio
+          </a>
+        )}
+        {progettoId && (
           <button className="sb-all" type="button" onClick={esporta} disabled={busy || scene.length === 0}>
             {busy ? "…" : "🎬 Monta il video"}
           </button>

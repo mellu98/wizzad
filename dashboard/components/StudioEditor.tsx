@@ -1,0 +1,424 @@
+"use client";
+
+// L'editor di montaggio: si decide qui, si renderizza fuori.
+//
+// Jarvis non renderizza video — su una funzione serverless sarebbe pagare un
+// container per minuti per quello che il computer dell'utente fa gratis. Ma la
+// DECISIONE di montaggio (cosa va in scena, in che ordine, tagliato dove, con
+// quali scritte) non ha bisogno di un render: ha bisogno di un'anteprima
+// onesta e di un documento. L'anteprima è questa pagina; il documento è
+// `studio_projects.montaggio`, che il pacchetto Remotion cuoce dentro.
+//
+// Il clock dell'anteprima è il playhead, non il video: un interval avanza il
+// tempo e il <video> viene tenuto in sincrono (risincronizzato se deriva oltre
+// un terzo di secondo). Così clip, immagini e card di testo scorrono con lo
+// stesso orologio, e lo scrubbing è un'assegnazione sola.
+//
+// L'AI propone, non applica: la scaletta che torna dal montatore è una BOZZA
+// che si guarda qui dentro, e la versione di prima resta a un clic.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  durataSegmento, montaggioDaScene,
+  type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
+} from "@/lib/studio/montaggio";
+import { useT } from "@/components/LinguaProvider";
+
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** I sottotitoli stimati: gruppi di tre parole, pesati sulla lunghezza. La
+    stessa regola del pacchetto Remotion — l'anteprima non deve mentire. */
+function sottotitolo(speech: string, offset: number, durata: number): string | null {
+  const parole = (speech ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parole.length || durata <= 0) return null;
+  const gruppi: string[][] = [];
+  for (let i = 0; i < parole.length; i += 3) gruppi.push(parole.slice(i, i + 3));
+  const pesi = gruppi.map((g) => g.join(" ").length);
+  const tot = pesi.reduce((a, b) => a + b, 0) || 1;
+  let t = 0;
+  for (let i = 0; i < gruppi.length; i++) {
+    const d = (pesi[i] / tot) * durata;
+    if (offset < t + d) return gruppi[i].join(" ");
+    t += d;
+  }
+  return gruppi[gruppi.length - 1].join(" ");
+}
+
+export default function StudioEditor({
+  progettoId, nome, formato, scene, montaggioIniziale, voceUnica,
+}: {
+  progettoId: number;
+  nome: string;
+  formato: string;
+  scene: ScenaPerMontaggio[];
+  montaggioIniziale: Montaggio | null;
+  voceUnica: boolean;
+}) {
+  const t = useT();
+  const perId = useMemo(() => new Map(scene.map((s) => [s.id, s])), [scene]);
+  const [mont, setMont] = useState<Montaggio>(montaggioIniziale ?? montaggioDaScene(scene));
+  const [sel, setSel] = useState(0);
+  const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [sporco, setSporco] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [istruzione, setIstruzione] = useState("");
+  const [primaAI, setPrimaAI] = useState<Montaggio | null>(null);
+  const [notaAI, setNotaAI] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ── La scaletta risolta: ogni segmento con la sua durata e il suo inizio ──
+  const scaletta = useMemo(() => {
+    let inizio = 0;
+    return mont.segmenti.map((seg) => {
+      const scena = seg.tipo === "scena" ? perId.get(seg.scena_id) ?? null : null;
+      const durata = durataSegmento(seg, scena);
+      const r = { seg, scena, durata, inizio };
+      inizio += durata;
+      return r;
+    });
+  }, [mont.segmenti, perId]);
+  const durataTot = scaletta.reduce((t2, s) => t2 + s.durata, 0);
+
+  /** In quale segmento cade un istante del montaggio, e a che punto dentro. */
+  const dove = useCallback((tempo: number) => {
+    for (let i = 0; i < scaletta.length; i++) {
+      if (tempo < scaletta[i].inizio + scaletta[i].durata) return { i, offset: tempo - scaletta[i].inizio };
+    }
+    return { i: Math.max(0, scaletta.length - 1), offset: scaletta.at(-1)?.durata ?? 0 };
+  }, [scaletta]);
+
+  const corrente = dove(playhead);
+  const attivo = scaletta[corrente.i] ?? null;
+
+  const cambia = useCallback((f: (m: Montaggio) => Montaggio) => {
+    setMont((m) => f(m)); setSporco(true); setMsg(null);
+  }, []);
+
+  // ── Il clock ──────────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!playing) { if (tickRef.current) clearInterval(tickRef.current); tickRef.current = null; return; }
+    tickRef.current = setInterval(() => {
+      setPlayhead((p) => {
+        const n = p + 0.1;
+        if (n >= durataTot) { setPlaying(false); return 0; }
+        return n;
+      });
+    }, 100);
+    return () => { if (tickRef.current) clearInterval(tickRef.current); tickRef.current = null; };
+  }, [playing, durataTot]);
+
+  // Il video segue il clock, non il contrario: risincronizzato se deriva.
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !attivo || attivo.seg.tipo !== "scena" || !attivo.scena?.video_url) return;
+    const atteso = (attivo.seg.da ?? 0) + corrente.offset;
+    if (Math.abs(v.currentTime - atteso) > 0.35) v.currentTime = atteso;
+    if (playing && v.paused) void v.play().catch(() => null);
+    if (!playing && !v.paused) v.pause();
+  }, [playing, playhead, attivo, corrente.offset]);
+
+  // ── Le modifiche ──────────────────────────────────────────────────────────
+  const aggiornaSeg = (i: number, patch: Partial<Segmento>) =>
+    cambia((m) => ({ ...m, segmenti: m.segmenti.map((s, j) => j === i ? ({ ...s, ...patch } as Segmento) : s) }));
+
+  const sposta = (i: number, dir: -1 | 1) => cambia((m) => {
+    const s = [...m.segmenti];
+    const j = i + dir;
+    if (j < 0 || j >= s.length) return m;
+    [s[i], s[j]] = [s[j], s[i]];
+    setSel(j);
+    return { ...m, segmenti: s };
+  });
+
+  const rimuovi = (i: number) => cambia((m) => {
+    const s = m.segmenti.filter((_, j) => j !== i);
+    setSel(Math.max(0, Math.min(sel, s.length - 1)));
+    return { ...m, segmenti: s };
+  });
+
+  /** Il taglio al playhead: il segmento corrente diventa due, complementari. */
+  const tagliaQui = () => {
+    const { i, offset } = corrente;
+    const s = scaletta[i];
+    if (!s || s.seg.tipo !== "scena" || offset < 0.3 || offset > s.durata - 0.3) {
+      setMsg(t("Porta il cursore DENTRO una clip (non sul bordo) e ritaglia lì."));
+      return;
+    }
+    const segScena = s.seg;
+    const da = segScena.da ?? 0;
+    const punto = da + offset;
+    cambia((m) => {
+      const segs = [...m.segmenti];
+      segs.splice(i, 1,
+        { ...segScena, a: punto },
+        { ...segScena, da: punto },
+      );
+      return { ...m, segmenti: segs };
+    });
+    setSel(i + 1);
+  };
+
+  const aggiungiTesto = () => cambia((m) => {
+    const segs = [...m.segmenti];
+    segs.splice(sel + 1, 0, { tipo: "testo", testo: t("Scrivi qui"), durata: 3 });
+    setSel(sel + 1);
+    return { ...m, segmenti: segs };
+  });
+
+  const fuoriScaletta = scene.filter((s) => !mont.segmenti.some((seg) => seg.tipo === "scena" && seg.scena_id === s.id));
+
+  const aggiungiScritta = () => cambia((m) => ({
+    ...m,
+    overlay: [...m.overlay, { testo: t("La scritta"), da: Math.round(playhead * 10) / 10, a: Math.round((playhead + 3) * 10) / 10, pos: "basso" as const }],
+  }));
+
+  const aggiornaOverlay = (i: number, patch: Partial<Overlay>) =>
+    cambia((m) => ({ ...m, overlay: m.overlay.map((o, j) => j === i ? { ...o, ...patch } : o) }));
+
+  // ── Server ────────────────────────────────────────────────────────────────
+  async function salva() {
+    setBusy("salva"); setMsg(null);
+    try {
+      const j = await fetch("/api/studio/montaggio", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "salva", progetto_id: progettoId, montaggio: mont }),
+      }).then((r) => r.json());
+      if (!j.ok) { setMsg(j.error ?? "Non salvato"); return; }
+      setMont(j.montaggio); setSporco(false);
+      setMsg(j.scartati?.length ? `${t("Salvato.")} ${t("Scartato:")} ${j.scartati.join("; ")}` : t("Salvato: il pacchetto di montaggio ora lo incorpora."));
+    } finally { setBusy(null); }
+  }
+
+  async function montaAI() {
+    setBusy("ai"); setMsg(null);
+    try {
+      const j = await fetch("/api/studio/montaggio", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione, montaggio: mont }),
+      }).then((r) => r.json());
+      if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
+      setPrimaAI(mont);
+      setMont(j.montaggio); setSporco(true); setNotaAI(j.nota || null);
+      setPlayhead(0); setSel(0);
+    } finally { setBusy(null); }
+  }
+
+  const overlayAttivi = mont.overlay.filter((o) => playhead >= o.da && playhead < o.a);
+  const sott = mont.sottotitoli && attivo?.seg.tipo === "scena"
+    ? sottotitolo(attivo.scena?.speech ?? "", corrente.offset, attivo.durata)
+    : null;
+  const ar = (formato || "9:16").replace(":", " / ");
+
+  return (
+    <div className="ve">
+      <div className="ve-testa">
+        <div>
+          <h2>{t("Montaggio")} — {nome}</h2>
+          <p className="tk-muted">
+            {t("Qui si decide: ordine, tagli, card e scritte. Il render lo fa il pacchetto Remotion (o CapCut) col montaggio già dentro.")}
+            {voceUnica && ` ${t("Attenzione: c'è la voce unica — riordinare o tagliare le scene la scombina.")}`}
+          </p>
+        </div>
+        <div className="ve-testa-azioni">
+          <button className="skl-ghost" type="button" disabled={busy !== null || !sporco} onClick={() => void salva()}>
+            {busy === "salva" ? t("Salvo…") : sporco ? `💾 ${t("Salva il montaggio")}` : t("Salvato")}
+          </button>
+          <Link className="sb-all" href={`/studio/${progettoId}`}>{t("Vai alla consegna")} →</Link>
+        </div>
+      </div>
+
+      {msg && <p className="fg-msg">{msg}</p>}
+      {notaAI && (
+        <div className="ve-ai-nota">
+          <b>{t("Il montatore AI propone:")}</b> {notaAI}
+          {primaAI && (
+            <button type="button" className="skl-ghost" onClick={() => { setMont(primaAI); setPrimaAI(null); setNotaAI(null); setSporco(true); }}>
+              ↩ {t("Torna a com'era")}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="ve-corpo">
+        {/* ── Il player ─────────────────────────────────────────────────── */}
+        <div className="ve-player">
+          <div className="ve-schermo" style={{ ["--ar" as string]: ar }}>
+            {attivo?.seg.tipo === "testo" ? (
+              <div className="ve-card-testo"><span>{attivo.seg.testo}</span></div>
+            ) : attivo?.scena?.video_url ? (
+              <video ref={videoRef} src={attivo.scena.video_url} playsInline preload="auto"
+                muted={attivo.seg.tipo === "scena" && attivo.seg.muta === true} />
+            ) : attivo?.scena?.start_image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={attivo.scena.start_image_url} alt="" />
+            ) : (
+              <div className="ve-card-testo"><span>{attivo?.scena?.speech ?? t("vuoto")}</span></div>
+            )}
+            {overlayAttivi.map((o, i) => (
+              <div key={i} className={`ve-scritta ${o.pos}`}>{o.testo}</div>
+            ))}
+            {sott && <div className="ve-sott">{sott}</div>}
+          </div>
+
+          <div className="ve-trasporto">
+            <button className="ve-play" type="button" onClick={() => setPlaying((p) => !p)}>
+              {playing ? "⏸" : "▶"}
+            </button>
+            <input type="range" min={0} max={Math.max(0.1, durataTot)} step={0.05} value={Math.min(playhead, durataTot)}
+              onChange={(e) => { setPlayhead(Number(e.target.value)); }}
+              aria-label={t("Posizione")} />
+            <span className="ve-tempo">{mmss(playhead)} / {mmss(durataTot)}</span>
+          </div>
+          <p className="ve-nota-audio tk-muted">
+            {t("L'anteprima suona l'audio nativo delle clip. Voce unica e tracce separate si sentono nel render.")}
+          </p>
+        </div>
+
+        {/* ── Gli strumenti ─────────────────────────────────────────────── */}
+        <div className="ve-strumenti">
+          <div className="ve-blocco">
+            <div className="ve-blocco-testa">
+              <b>{t("Monta con l'AI")}</b>
+              <span className="tk-muted">{t("propone: la applichi tu")}</span>
+            </div>
+            <textarea rows={2} value={istruzione} onChange={(e) => setIstruzione(e.target.value)}
+              placeholder={t("es. apri con la scena più forte, asciuga la parte centrale, chiudi con una card coi tre numeri")} />
+            <button className="sb-all" type="button" disabled={busy !== null} onClick={() => void montaAI()}>
+              {busy === "ai" ? t("Il montatore lavora…") : `✦ ${t("Proponi un montaggio")}`}
+            </button>
+          </div>
+
+          {attivo && (
+            <div className="ve-blocco">
+              <div className="ve-blocco-testa">
+                <b>{t("Segmento")} {corrente.i + 1}</b>
+                <span className="tk-muted">
+                  {attivo.seg.tipo === "testo" ? t("card di testo") : `${t("scena")} ${attivo.scena?.idx ?? "?"} · ${attivo.durata.toFixed(1)}s`}
+                </span>
+              </div>
+
+              {attivo.seg.tipo === "testo" ? (
+                <>
+                  <textarea rows={2} value={attivo.seg.testo}
+                    onChange={(e) => aggiornaSeg(corrente.i, { testo: e.target.value } as Partial<Segmento>)} />
+                  <label className="ve-riga">
+                    <span>{t("Secondi a schermo")}</span>
+                    <input type="number" min={1} max={30} step={0.5} value={attivo.seg.durata}
+                      onChange={(e) => aggiornaSeg(corrente.i, { durata: Number(e.target.value) } as Partial<Segmento>)} />
+                  </label>
+                </>
+              ) : (
+                <>
+                  {(() => {
+                    const seg = attivo.seg;
+                    const base = Math.max(1, attivo.scena?.duration_s || 8);
+                    const da = seg.da ?? 0;
+                    const a = seg.a ?? base;
+                    return (
+                      <>
+                        <label className="ve-riga">
+                          <span>{t("Taglia: parte da")} {da.toFixed(1)}s</span>
+                          <input type="range" min={0} max={base - 0.3} step={0.1} value={da}
+                            onChange={(e) => aggiornaSeg(corrente.i, { da: Number(e.target.value) } as Partial<Segmento>)} />
+                        </label>
+                        <label className="ve-riga">
+                          <span>{t("finisce a")} {a.toFixed(1)}s {a >= base ? `(${t("fine clip")})` : ""}</span>
+                          <input type="range" min={0.3} max={base} step={0.1} value={a}
+                            onChange={(e) => aggiornaSeg(corrente.i, { a: Number(e.target.value) >= base ? null : Number(e.target.value) } as Partial<Segmento>)} />
+                        </label>
+                        <label className="ve-check">
+                          <input type="checkbox" checked={seg.muta === true}
+                            onChange={(e) => aggiornaSeg(corrente.i, { muta: e.target.checked || undefined } as Partial<Segmento>)} />
+                          <span>{t("Muta: la clip va senza il suo audio")}</span>
+                        </label>
+                      </>
+                    );
+                  })()}
+                </>
+              )}
+
+              <div className="ve-azioni-seg">
+                <button className="skl-ghost" type="button" onClick={() => sposta(corrente.i, -1)} title={t("Sposta prima")}>◀</button>
+                <button className="skl-ghost" type="button" onClick={() => sposta(corrente.i, 1)} title={t("Sposta dopo")}>▶</button>
+                <button className="skl-ghost" type="button" onClick={tagliaQui}>✂ {t("Taglia qui")}</button>
+                <button className="skl-ghost fg-del" type="button" onClick={() => rimuovi(corrente.i)}>✕ {t("Togli")}</button>
+              </div>
+            </div>
+          )}
+
+          <div className="ve-blocco">
+            <div className="ve-blocco-testa">
+              <b>{t("Scritte sopra il video")}</b>
+              <button className="skl-ghost" type="button" onClick={aggiungiScritta}>＋ {t("al punto corrente")}</button>
+            </div>
+            {mont.overlay.length === 0 && <p className="tk-muted" style={{ fontSize: 12 }}>{t("Nessuna. Brevi, mai due insieme: sono il livello che in CapCut faresti a mano.")}</p>}
+            {mont.overlay.map((o, i) => (
+              <div className="ve-ov" key={i}>
+                <input value={o.testo} onChange={(e) => aggiornaOverlay(i, { testo: e.target.value })} />
+                <input type="number" min={0} step={0.1} value={o.da} title={t("da (s)")}
+                  onChange={(e) => aggiornaOverlay(i, { da: Number(e.target.value) })} />
+                <input type="number" min={0} step={0.1} value={o.a} title={t("a (s)")}
+                  onChange={(e) => aggiornaOverlay(i, { a: Number(e.target.value) })} />
+                <select value={o.pos} onChange={(e) => aggiornaOverlay(i, { pos: e.target.value as Overlay["pos"] })}>
+                  <option value="alto">{t("alto")}</option>
+                  <option value="centro">{t("centro")}</option>
+                  <option value="basso">{t("basso")}</option>
+                </select>
+                <button type="button" className="fg-del skl-ghost" onClick={() => cambia((m) => ({ ...m, overlay: m.overlay.filter((_, j) => j !== i) }))}>✕</button>
+              </div>
+            ))}
+            <label className="ve-check" style={{ marginTop: 6 }}>
+              <input type="checkbox" checked={mont.sottotitoli}
+                onChange={(e) => cambia((m) => ({ ...m, sottotitoli: e.target.checked }))} />
+              <span>{t("Sottotitoli automatici dalle battute")}</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* ── La timeline ───────────────────────────────────────────────────── */}
+      <div className="ve-timeline" role="list" aria-label={t("Scaletta")}>
+        {scaletta.map((s, i) => (
+          <button
+            key={i} role="listitem" type="button"
+            className={`ve-tl-seg ${i === corrente.i ? "ora" : ""} ${i === sel ? "sel" : ""} ${s.seg.tipo}`}
+            style={{ flexGrow: s.durata, minWidth: 52 }}
+            title={s.seg.tipo === "testo" ? s.seg.testo : `${t("scena")} ${s.scena?.idx} · ${s.durata.toFixed(1)}s`}
+            onClick={() => { setSel(i); setPlayhead(s.inizio + 0.01); }}
+          >
+            {s.seg.tipo === "testo" ? (
+              <span className="ve-tl-testo">T</span>
+            ) : s.scena?.start_image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={s.scena.start_image_url} alt="" loading="lazy" />
+            ) : (
+              <span className="ve-tl-testo">{s.scena?.idx ?? "?"}</span>
+            )}
+            <em>{s.durata.toFixed(1)}s{s.seg.tipo === "scena" && ((s.seg.da ?? 0) > 0 || s.seg.a != null) ? " ✂" : ""}</em>
+          </button>
+        ))}
+        <div className="ve-tl-aggiungi">
+          <button className="skl-ghost" type="button" onClick={aggiungiTesto}>＋ {t("card di testo")}</button>
+          {fuoriScaletta.length > 0 && (
+            <select value="" onChange={(e) => {
+              const id = Number(e.target.value);
+              if (!id) return;
+              cambia((m) => {
+                const segs = [...m.segmenti];
+                segs.splice(sel + 1, 0, { tipo: "scena", scena_id: id });
+                return { ...m, segmenti: segs };
+              });
+            }} aria-label={t("Riporta una scena tolta")}>
+              <option value="">＋ {t("scena tolta…")}</option>
+              {fuoriScaletta.map((s) => <option key={s.id} value={s.id}>{s.idx} · {(s.speech ?? "").slice(0, 34)}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
