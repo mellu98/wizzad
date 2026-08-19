@@ -149,9 +149,11 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
                     <span className="sb-var-conto ok">
                       <b>{piano.uguali}</b><em>identiche · si riusano</em>
                     </span>
-                    <span className="sb-var-conto ok">
-                      <b>{piano.ritocchi}</b><em>da ridoppiare · frame tenuto</em>
-                    </span>
+                    {piano.ritocchi > 0 && (
+                      <span className="sb-var-conto ok">
+                        <b>{piano.ritocchi}</b><em>da ridoppiare · frame tenuto</em>
+                      </span>
+                    )}
                     <span className="sb-var-conto att">
                       <b>{piano.cambiate}</b><em>battuta cambiata</em>
                     </span>

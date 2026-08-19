@@ -148,6 +148,12 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
           <span className="sb-meta-chip">{stile.icon} {stile.nome}</span>
           <span className="sb-meta-chip">{progetto.aspect_ratio}</span>
           {avatarNome && <span className="sb-meta-chip">👤 {avatarNome}{!avatarPronto && " ⚠"}</span>}
+          {/* L'editor a un clic da qui: viveva solo dentro la Consegna, e per
+              tagliare una clip bisognava sapere dove cercarlo. */}
+          <Link className="sb-meta-chip" href={`/studio/${progetto.id}/editor`}
+            title="Ordine, tagli, card e scritte: si decide con l'anteprima, a mano o con l'AI">
+            ✂ Montaggio
+          </Link>
           {cartellaDelProgetto?.bibbia_mode === "propria" && (
             <Link className="sb-meta-chip" href={`/bibbia/00-brand-core?cartella=${cartellaDelProgetto.id}`}
               title="Questa cartella ha una Bibbia propria: l'AI di questo progetto legge quella">

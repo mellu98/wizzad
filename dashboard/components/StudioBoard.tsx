@@ -172,6 +172,12 @@ export default function StudioBoard({
   // Il picker visivo del volto: gli avatar si scelgono guardando le facce,
   // non da un elenco di nomi. Il select resta per chi va di tastiera.
   const [voltoPicker, setVoltoPicker] = useState<number | null>(null);
+  // Le regolazioni della scena (voce, audio, emozione, volto, luogo) stanno
+  // chiuse finché non servono: sei select sempre aperti erano il muro che
+  // faceva sembrare lo storyboard un pannello di controllo. Lo stato scelto
+  // resta visibile nelle chip anche a pannello chiuso — nascondere le scelte
+  // fatte sarebbe peggio che mostrarle tutte.
+  const [avanzate, setAvanzate] = useState<Record<number, boolean>>({});
   const caricaLuoghi = useCallback(async () => {
     try {
       const r = await fetch("/api/studio/luoghi");
@@ -874,6 +880,11 @@ export default function StudioBoard({
               {/* Ogni selettore porta la sua etichetta scritta sopra: cinque
                   select anonimi in fila si imparano, cinque etichettati si
                   usano al primo giro. */}
+              {/* La riga essenziale: le mani (obbligatorie per la clip), le
+                  chip di ciò che è stato regolato, e la porta per regolarlo.
+                  Il resto sta chiuso: sei select sempre aperti non erano
+                  «controllo», erano rumore — e le scelte fatte restano
+                  comunque in vista qui sotto. */}
               <div className="sb-scelte">
                 <label className="sb-scelta">
                   <span className="sb-scelta-l">{t("Mani")}</span>
@@ -883,6 +894,43 @@ export default function StudioBoard({
                     {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{t(m.label)}</option>)}
                   </select>
                 </label>
+                {(() => {
+                  const chips: { ic: string; testo: string }[] = [];
+                  if (s.voice_id) chips.push({ ic: "🎙", testo: voci.find((v) => v.voice_id === s.voice_id)?.name ?? t("voce propria") });
+                  if ((s.audio_mode ?? "auto") !== "auto") chips.push({ ic: s.audio_mode === "muta" ? "🔇" : "🗣", testo: t(String(s.audio_mode)) });
+                  if (s.mood) chips.push({ ic: "🎭", testo: t(EMOZIONI.find((e) => e.id === s.mood)?.label ?? s.mood) });
+                  if (s.avatar_id) chips.push({ ic: "👤", testo: avatars.find((a) => a.id === s.avatar_id)?.name ?? `#${s.avatar_id}` });
+                  if (s.luogo_id) chips.push({ ic: "📍", testo: luoghi.find((l) => l.id === s.luogo_id)?.name ?? `#${s.luogo_id}` });
+                  if (s.layout) chips.push({ ic: "⊞", testo: t("composizione") });
+                  return chips.map((c) => (
+                    <button key={c.ic + c.testo} type="button" className="sb-chip-scelta"
+                      title={t("Regolazione attiva: apri per cambiarla")}
+                      onClick={() => setAvanzate((a) => ({ ...a, [s.id]: true }))}>
+                      {c.ic} {c.testo}
+                    </button>
+                  ));
+                })()}
+                <button type="button" className={`sb-regola ${avanzate[s.id] ? "on" : ""}`}
+                  aria-expanded={!!avanzate[s.id]}
+                  title={t("Voce, audio, emozione, volto, luogo, composizione: si regolano solo se serve — i default vanno bene per la maggior parte delle scene")}
+                  onClick={() => setAvanzate((a) => ({ ...a, [s.id]: !a[s.id] }))}>
+                  ⚙ {avanzate[s.id] ? t("chiudi") : t("regola")}
+                </button>
+                <span className="sb-tools">
+                  <button onClick={() => rigeneraRegia(s.id)} disabled={busy[`regia-${s.id}`] || !(s.speech ?? "").trim()}
+                    title="Riscrivi la regia in base al copy attuale: da premere dopo modifiche, duplicazioni o spostamenti" type="button">
+                    {busy[`regia-${s.id}`] ? "…" : "↻"}
+                  </button>
+                  <button onClick={() => spostaScena(s.id, "su")} title="Sposta su" type="button">↑</button>
+                  <button onClick={() => spostaScena(s.id, "giu")} title="Sposta giù" type="button">↓</button>
+                  <button onClick={() => azioneScena(s.id, "duplica")} title="Duplica" type="button">⧉</button>
+                  <button onClick={() => azioneScena(s.id, "elimina")} title="Elimina" type="button">✕</button>
+                </span>
+              </div>
+
+
+              {avanzate[s.id] && (
+                <div className="sb-scelte sb-scelte-avanzate">
                 {/* La voce di QUESTA scena: vuoto = quella del progetto. In
                     un'ad con più personaggi ognuno ha la sua. */}
                 <label className="sb-scelta">
@@ -1001,16 +1049,9 @@ export default function StudioBoard({
                     title={s.layout ? "Composizione avanzata attiva (split): apri per modificarla" : "Composizione avanzata: due avatar, divisorio, elementi piazzati nel quadro"}>
                     ⊞
                   </button>
-                  <button onClick={() => rigeneraRegia(s.id)} disabled={busy[`regia-${s.id}`] || !(s.speech ?? "").trim()}
-                    title="Riscrivi la regia in base al copy attuale: da premere dopo modifiche, duplicazioni o spostamenti" type="button">
-                    {busy[`regia-${s.id}`] ? "…" : "↻"}
-                  </button>
-                  <button onClick={() => spostaScena(s.id, "su")} title="Sposta su" type="button">↑</button>
-                  <button onClick={() => spostaScena(s.id, "giu")} title="Sposta giù" type="button">↓</button>
-                  <button onClick={() => azioneScena(s.id, "duplica")} title="Duplica" type="button">⧉</button>
-                  <button onClick={() => azioneScena(s.id, "elimina")} title="Elimina" type="button">✕</button>
                 </span>
-              </div>
+                </div>
+              )}
 
               <div className="sb-scene-body">
                 <div className="sb-frames">

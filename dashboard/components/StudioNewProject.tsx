@@ -39,6 +39,12 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const [flow, setFlow] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Flow, avatar e cartella sono scelte da fare DOPO aver deciso cosa si sta
+  // facendo, e hanno tutti un default che funziona: stanno chiusi. Il modulo
+  // essenziale è stile + nome — il dato dice che chi si trova davanti il
+  // modulo lungo lo abbandona (un tenant ha un progetto con 7 scene e zero
+  // battute: creato e mai toccato).
+  const [dettagli, setDettagli] = useState(false);
 
   const scelto = STILI_AD.find((s) => s.id === stile) ?? STILI_AD[0];
   // Tre volte sullo stesso stile negli ultimi progetti è il punto in cui vale
@@ -113,7 +119,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
           <div className="snp-dlg">
             <div className="fp-head">
               <h3>{t("Nuova ad")}</h3>
-              <span className="fp-hint">prima il formato, poi nome e angolo</span>
+              <span className="fp-hint">scegli lo stile, dagli un nome: al resto pensa lei</span>
               <button className="fp-x" onClick={() => setAperto(false)} type="button" aria-label="Chiudi">✕</button>
             </div>
             <div className="snp snp-dlg-body">
@@ -153,6 +159,34 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
       })}
       <p className="snp-quando"><b>{scelto.icon} {scelto.nome}</b> — {scelto.quando}</p>
 
+      {/* L'essenziale: come si chiama e in che formato. Tutto il resto ha un
+          default che funziona e sta sotto «Dettagli» — il modulo lungo è il
+          motivo per cui un'ad si crea e si abbandona. */}
+      <div className="snp-fields">
+        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad (es. Skeleton — la via aerea che vibra)" autoFocus />
+        <select value={formato} onChange={(e) => setFormato(e.target.value)}>
+          <option value="9:16">9:16 verticale</option>
+          <option value="1:1">1:1 quadrato</option>
+          <option value="16:9">16:9 orizzontale</option>
+        </select>
+      </div>
+      {/* L'avatar resta fuori dai dettagli SOLO quando lo stile lo esige:
+          crearla senza sarebbe scoprirlo alla prima generazione. */}
+      {scelto.serveAvatar && (
+        <div className="snp-fields">
+          <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
+            <option value="">⚠ Scegli un avatar (questo stile vive sul personaggio)</option>
+            {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </div>
+      )}
+
+      <button type="button" className="snp-dettagli" aria-expanded={dettagli}
+        onClick={() => setDettagli((v) => !v)}>
+        {dettagli ? "▾" : "▸"} Dettagli — flow di vendita, angolo{scelto.serveAvatar ? "" : ", avatar"}{cartelle.length ? ", cartella" : ""} <em>facoltativi: si cambiano anche dopo</em>
+      </button>
+
+      {dettagli && (<>
       <label className="snp-flow-eti">Flow di vendita — l&apos;ordine in cui le informazioni devono arrivare
         <select value={flow} onChange={(e) => setFlow(e.target.value)}>
           <option value="">7 beat standard (nessun flow)</option>
@@ -171,7 +205,6 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
       {flow && flow !== "vuoto" && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
 
       <div className="snp-fields">
-        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad (es. Skeleton — la via aerea che vibra)" autoFocus />
         <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
           placeholder={angoli.length ? "Angolo — vuoto = lo prende dalla Bibbia" : "Angolo (es. il partner non dorme più)"}
           list="angoli-bibbia" />
@@ -180,22 +213,20 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
             {angoli.map((a, i) => <option key={i} value={a} />)}
           </datalist>
         )}
-        <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
-          <option value="">{scelto.serveAvatar ? "⚠ Scegli un avatar (questo stile vive sul personaggio)" : "Senza avatar (per questo stile va bene)"}</option>
-          {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
+        {!scelto.serveAvatar && (
+          <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
+            <option value="">Senza avatar (per questo stile va bene)</option>
+            {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        )}
         {cartelle.length > 0 && (
           <select value={cartella} onChange={(e) => setCartella(e.target.value)} title="In quale cartella nasce il progetto">
             <option value="">🗂 Senza cartella</option>
             {cartelle.map((c) => <option key={c.id} value={c.id}>🗂 {c.name}</option>)}
           </select>
         )}
-        <select value={formato} onChange={(e) => setFormato(e.target.value)}>
-          <option value="9:16">9:16 verticale</option>
-          <option value="1:1">1:1 quadrato</option>
-          <option value="16:9">16:9 orizzontale</option>
-        </select>
       </div>
+      </>)}
 
       <div className="snp-actions">
         {err && <span className="tk-bad" style={{ fontSize: 12 }}>{err}</span>}

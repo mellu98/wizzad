@@ -11782,3 +11782,33 @@ a.clh-av:hover { border-color: var(--accent); }
 .ve-tl-aggiungi .skl-ghost { font-size: 11.5px; padding: 5px 9px; white-space: nowrap; }
 .ve-tl-aggiungi select { background: var(--bg); color: var(--ink-secondary); border: 1px solid var(--border);
   border-radius: 9px; padding: 5px 8px; font-size: 11.5px; max-width: 170px; }
+
+/* ── La card scena, alleggerita ──────────────────────────────────────────
+   La riga essenziale tiene Mani + chip + «regola»; il resto si apre solo se
+   serve. Le chip sono lo stato che NON sparisce a pannello chiuso. */
+.sb-chip-scelta {
+  font-size: 11px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  background: var(--accent-soft); color: var(--ink); border: 1px solid transparent;
+  font-family: inherit; align-self: center; white-space: nowrap;
+  max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+}
+.sb-chip-scelta:hover { border-color: var(--accent); }
+.sb-regola {
+  font-size: 11.5px; padding: 5px 12px; border-radius: 999px; cursor: pointer;
+  background: none; color: var(--ink-muted); border: 1px dashed var(--border-strong);
+  font-family: inherit; align-self: center;
+}
+.sb-regola:hover, .sb-regola.on { color: var(--ink); border-style: solid; border-color: var(--accent); }
+.sb-scelte-avanzate {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 12px; margin-bottom: 12px;
+}
+
+/* Il varco dei dettagli nella Nuova ad: una riga, non un modulo. */
+.snp-dettagli {
+  background: none; border: none; text-align: left; cursor: pointer;
+  font-family: inherit; font-size: 12.5px; color: var(--ink-secondary);
+  padding: 4px 0; display: flex; gap: 7px; align-items: baseline;
+}
+.snp-dettagli:hover { color: var(--ink); }
+.snp-dettagli em { font-style: normal; font-size: 11px; color: var(--ink-muted); }

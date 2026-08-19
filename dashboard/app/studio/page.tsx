@@ -132,8 +132,10 @@ export default async function StudioPage() {
     { id: "avatar", label: t("Crea un avatar"), nota: t("Il volto ricorrente: senza foto cambia a ogni clip"), fatto: conFoto > 0, href: "/studio/avatar" },
     { id: "progetto", label: t("Apri un'ad"), nota: t("Formato, angolo, flow di vendita"), fatto: progetti.length > 0, href: "/studio" },
     { id: "copy", label: t("Scrivi il copy"), nota: t("Nella Lavagna: da un riferimento, dal tuo testo o da un framework"), fatto: conCopy > 0, href: "/studio/framework" },
-    { id: "frame", label: t("Genera un frame"), nota: t("È lo start della clip: tiene volto e inquadratura"), fatto: conImmagini > 0, href: "/studio" },
-    { id: "clip", label: t("Genera una clip"), nota: t("Dall'immagine al video, con la voce coerente"), fatto: conClip > 0, href: "/studio/libreria" },
+    // Il passo porta DOVE si fa: sull'ad più recente, non su questa stessa
+    // pagina — un link che ricarica la home non è un passo, è un giro a vuoto.
+    { id: "frame", label: t("Genera un frame"), nota: t("È lo start della clip: tiene volto e inquadratura"), fatto: conImmagini > 0, href: progetti[0] ? `/studio/${progetti[0].id}` : "/studio" },
+    { id: "clip", label: t("Genera una clip"), nota: t("Dall'immagine al video, con la voce coerente"), fatto: conClip > 0, href: progetti[0] ? `/studio/${progetti[0].id}` : "/studio/libreria" },
   ];
   const fatti = passi.filter((p) => p.fatto).length;
   const mancano = passi.length - fatti;
@@ -179,6 +181,14 @@ export default async function StudioPage() {
           <span className="clh-ing-t">
             <b>{t("Parti da un framework")}</b>
             <em>{t("31 ad che hanno funzionato, scomposte sezione per sezione")}</em>
+          </span>
+          <span className="clh-ing-f">›</span>
+        </Link>
+        <Link className="clh-ing clh-ing-chiaro" href="/studio/genera">
+          <span className="clh-ing-ic">✦</span>
+          <span className="clh-ing-t">
+            <b>{t("Genera un'immagine")}</b>
+            <em>{t("Da zero, col prompt e basta: prova un'idea prima di farne un'ad")}</em>
           </span>
           <span className="clh-ing-f">›</span>
         </Link>
