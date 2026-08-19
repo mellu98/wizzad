@@ -59,6 +59,8 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
     clay_pulita: "clay-pulita", clay_puppet: "clay-puppet",
     feltro: "feltro", miniatura: "miniatura", asmr: "asmr",
     paper_cutout: "paper-cutout", paper_collage: "paper-collage", paper_origami: "paper-origami",
+    skeleton_mascotte: "skeleton-mascotte", singing: "singing", tipografia: "tipografia",
+    paper_stopmotion: "paper-stopmotion", clay_premium: "clay-premium",
   };
 
   const scelto = STILI_AD.find((s) => s.id === stile) ?? STILI_AD[0];

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { STILI_AD } from "@/lib/studio/styles";
 import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 import SchedaGenerazione from "@/components/SchedaGenerazione";
+import { VideoShade, ImgShade } from "@/components/Shade";
 
 // La directory dei personaggi. Un avatar è due cose insieme:
 //
@@ -390,8 +391,8 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                     {mie.slice(0, 4).map((c) => (
                       <figure key={c.id} className="av-dir-item" title={c.prompt ?? ""}>
                         {c.kind === "video"
-                          ? <video src={c.url} controls playsInline preload="metadata" />
-                          : <img src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
+                          ? <VideoShade src={c.url} controls playsInline preload="metadata" />
+                          : <ImgShade src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
                         <span className="av-dir-tipo">{c.kind === "video" ? "▶ clip" : "scena"}{c.style ? ` · ${c.style}` : ""}</span>
                         {/* Un bottone solo: il ＋ apre tutte le azioni. La card
                             mostra il lavoro, non la pulsantiera. */}

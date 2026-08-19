@@ -12,6 +12,7 @@ import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 import SchedaGenerazione from "@/components/SchedaGenerazione";
 import { STILI_AD } from "@/lib/studio/styles";
 import { useT } from "@/components/LinguaProvider";
+import { VideoShade, ImgShade } from "@/components/Shade";
 
 type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
 
@@ -153,9 +154,8 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
           {visibili.map((c) => (
             <figure key={c.id} className="sb-lib-item av-uniforme" title={c.prompt ?? ""}>
               {c.kind === "video"
-                ? <video src={c.url} controls playsInline preload="metadata" />
-                : /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
+                ? <VideoShade src={c.url} controls playsInline preload="metadata" />
+                : <ImgShade src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
               <span className="av-dir-tipo">{c.kind === "video" ? `▶ ${t("clip")}` : t("scena")}{c.style ? ` · ${c.style}` : ""}</span>
               <button className={`av-piu ${menu === c.id ? "on" : ""}`} type="button"
                 aria-haspopup="menu" aria-expanded={menu === c.id}

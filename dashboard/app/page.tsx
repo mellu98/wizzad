@@ -47,6 +47,11 @@ const STRISCIA: { file: string; label: string }[] = [
   { file: "asmr", label: "ASMR macro" },
   { file: "paper-cutout", label: "Ritaglio piatto" },
   { file: "talking-object", label: "Oggetto parlante" },
+  { file: "skeleton-mascotte", label: "Mascotte tenera" },
+  { file: "singing", label: "Jingle cantato" },
+  { file: "tipografia", label: "Tipografia cinetica" },
+  { file: "paper-stopmotion", label: "Stop-motion di carta" },
+  { file: "clay-premium", label: "Plasticine da studio" },
 ];
 
 export default function Home() {

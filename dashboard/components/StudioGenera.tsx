@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 import { useT } from "@/components/LinguaProvider";
+import { VideoShade, ImgShade } from "@/components/Shade";
 
 type Voce = { id: number; kind: string; url: string; prompt: string | null; model: string | null; op: string | null; parent_id: number | null; created_at: string };
 type Job = { id: number; kind: string; status: string; progress: number };
@@ -191,9 +192,8 @@ export default function StudioGenera({
           {feed.map((a) => (
             <figure className="fg-card" key={a.id}>
               {a.kind === "video"
-                ? <video src={a.url} controls playsInline preload="metadata" />
-                // eslint-disable-next-line @next/next/no-img-element
-                : <img src={a.url} alt={a.prompt ?? ""} loading="lazy" onClick={() => setGrande(a)} />}
+                ? <VideoShade src={a.url} controls playsInline preload="metadata" />
+                : <ImgShade src={a.url} alt={a.prompt ?? ""} loading="lazy" onClick={() => setGrande(a)} />}
               <div className="fg-azioni">
                 {a.kind === "image" && (
                   <>

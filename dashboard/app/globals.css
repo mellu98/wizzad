@@ -12130,3 +12130,37 @@ a.clh-av:hover { border-color: var(--accent); }
   flex: 1; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-strong);
   background: var(--bg); color: var(--ink); font-size: 13.5px; font-family: inherit;
 }
+
+
+/* ── Il caricamento «shade»: shimmer morbido + logo che pulsa ───────────
+   Un media che sta arrivando non è un rettangolo nero: è una superficie
+   che respira, col logo al centro — lo stile dei loading dei videogiochi.
+   Il media appare in dissolvenza SOLO quando il file è arrivato davvero. */
+.jv-media { position: relative; display: block; width: 100%; min-height: 40px; }
+.jv-media > img, .jv-media > video { opacity: 0; transition: opacity .35s ease; }
+.jv-media.on > img, .jv-media.on > video { opacity: 1; }
+.jv-velo {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-items: center;
+  border-radius: inherit; overflow: hidden;
+  background: var(--surface-2);
+}
+.jv-velo::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--ink) 7%, transparent) 50%, transparent 70%);
+  background-size: 220% 100%;
+  animation: jv-shade 1.6s ease-in-out infinite;
+}
+@keyframes jv-shade { from { background-position: 130% 0; } to { background-position: -110% 0; } }
+.jv-velo-logo {
+  font-style: normal; font-size: 26px; color: var(--ink-muted);
+  animation: jv-pulsa 1.5s ease-in-out infinite;
+}
+@keyframes jv-pulsa {
+  0%, 100% { opacity: .35; transform: scale(.92) rotate(0deg); }
+  50% { opacity: .9; transform: scale(1.06) rotate(45deg); }
+}
+.jv-velo.errore::before { animation: none; }
+.jv-velo-ko { font-style: normal; font-size: 10.5px; color: var(--ink-muted); letter-spacing: .06em; }
+@media (prefers-reduced-motion: reduce) {
+  .jv-velo::before, .jv-velo-logo { animation: none; }
+}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { verificaSpeech } from "@/lib/studio/prompting";
+import { VideoShade, ImgShade } from "@/components/Shade";
 
 // La libreria di tutto lo Studio.
 //
@@ -323,15 +324,14 @@ export default function StudioLibreria({
                   </button>
                 )}
                 {a.kind === "video" ? (
-                  <video src={a.url} controls preload="metadata" />
+                  <VideoShade src={a.url} controls preload="metadata" />
                 ) : a.kind === "audio" ? (
                   <div className="lib-audio">
                     <span className="lib-audio-ic">🎙</span>
                     <audio src={a.url} controls preload="none" />
                   </div>
                 ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={a.url} alt={a.prompt ?? KIND_LABEL[a.kind] ?? a.kind} loading="lazy"
+                  <ImgShade src={a.url} alt={a.prompt ?? KIND_LABEL[a.kind] ?? a.kind} loading="lazy"
                     className="sb-lib-open" onClick={() => setDettaglio(a)} />
                 )}
                 <figcaption>
