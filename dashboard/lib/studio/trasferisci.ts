@@ -86,9 +86,39 @@ export async function copiaAvatar(avatarId: number, a: string, note: string[]): 
   const ins = await supabase.from("studio_avatars")
     .insert({ ...ripulisci(av), brand: a }).select("id").single();
   if (ins.error) { note.push(`Avatar «${nome}» non copiato: ${ins.error.message}`); return null; }
+  const nid = (ins.data as { id: number }).id;
   const foto = ((av.reference_urls as string[]) ?? []).length;
+
+  // La DIRECTORY dell'avatar viaggia con lui: le scene e le clip generate col
+  // suo volto fuori dai progetti (`studio_assets` con `avatar_id` e senza
+  // `project_id`). Prima non si copiava e l'avatar arrivava con «0 in
+  // libreria»: le foto c'erano, il lavoro fatto con lui no — e per il
+  // destinatario quel lavoro è il motivo per cui l'avatar gli serve.
+  //
+  // Solo il fuori-progetto, di proposito: gli asset dentro un progetto
+  // appartengono al SUO trasferimento — copiarli qui li duplicherebbe quando
+  // si copia l'ad, e li farebbe comparire da soli quando si copia solo
+  // l'avatar. Stessa regola di sempre sui file: le righe sono del
+  // destinatario, gli URL sono gli stessi — un frame già generato è già stato
+  // pagato. `parent_id` e `chosen_id` si azzerano: sono id della libreria di
+  // origine.
+  const dirRes = await supabase.from("studio_assets")
+    .select("*").eq("avatar_id", avatarId).is("project_id", null);
+  const dir = ((dirRes.data as Record<string, unknown>[]) ?? []);
+  if (dir.length > 0) {
+    const rows = dir.map((x) => ({
+      ...ripulisci(x),
+      brand: a, avatar_id: nid, project_id: null, scene_id: null,
+      parent_id: null, chosen_id: null,
+      meta: { ...((x.meta as Record<string, unknown>) ?? {}), copia_da_avatar: avatarId },
+    }));
+    const insA = await supabase.from("studio_assets").insert(normalizza(rows));
+    if (insA.error) note.push(`Avatar «${nome}»: la sua libreria non è stata copiata (${insA.error.message}).`);
+    else note.push(`Avatar «${nome}»: copiate anche ${dir.length} generazioni della sua libreria (stessi file: niente ricosto).`);
+  }
+
   note.push(`Avatar «${nome}» copiato con ${foto} foto di riferimento${av.voice_id ? " e la sua voce" : ""}.`);
-  return (ins.data as { id: number }).id;
+  return nid;
 }
 
 /** Il luogo nel brand destinatario: stesso nome, altrimenti una copia. */
