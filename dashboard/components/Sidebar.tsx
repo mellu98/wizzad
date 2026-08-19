@@ -153,6 +153,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { label: "Impostazioni", ic: "⚙", href: "/impostazioni" },
       { label: "Crediti", ic: "◫", href: "/crediti" },
       { label: "Invita", ic: "◍", href: "/invita", badge: "NUOVO" },
+      { label: "Assistenza", ic: "❓", href: "/assistenza" },
       { label: "Graphify", ic: "◉", href: "/graph" },
     ],
   },
@@ -207,7 +208,7 @@ function navPerPiano(piano: string): typeof NAV {
       // Impostazioni, crediti e inviti restano: sono il rapporto fra il
       // cliente e il suo account, e nessun piano li toglie.
       items: (sistema?.items ?? [])
-        .filter((it) => ["Integrazioni", "Impostazioni", "Crediti", "Invita"].includes(it.label))
+        .filter((it) => ["Integrazioni", "Impostazioni", "Crediti", "Invita", "Assistenza"].includes(it.label))
         .map((it) => it.label === "Integrazioni"
           ? { ...it, children: (it.children ?? []).filter((c) => INTEGRAZIONI_AI.has(c.href)) }
           : it),

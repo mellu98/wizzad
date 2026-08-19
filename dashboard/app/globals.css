@@ -12091,3 +12091,42 @@ a.clh-av:hover { border-color: var(--accent); }
 .fw-copysubito b { display: block; font-size: 12.5px; color: var(--ink); }
 .fw-copysubito em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; display: block; }
 .fw-parti input + input { margin-top: 0; }
+
+
+/* ── Assistenza: la chat alla Gorgias ─────────────────────────────────── */
+.asx { display: flex; flex-direction: column; height: calc(100vh - 210px); min-height: 420px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.asx-filo { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.asx-benvenuto { max-width: 520px; margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.asx-benvenuto b { font-size: 16px; }
+.asx-benvenuto p { margin: 0; font-size: 13px; color: var(--ink-secondary); line-height: 1.6; }
+.asx-rapide { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
+.asx-rapide button {
+  padding: 8px 13px; border-radius: 999px; border: 1px solid var(--border-strong);
+  background: var(--surface-2); color: var(--ink); font-size: 12.5px; cursor: pointer; font-family: inherit;
+}
+.asx-rapide button:hover { border-color: var(--accent); }
+.asx-msg { display: flex; gap: 9px; align-items: flex-end; }
+.asx-msg.user { justify-content: flex-end; }
+.asx-chi {
+  width: 28px; height: 28px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: linear-gradient(140deg, var(--accent), var(--series-2)); color: #fff; font-size: 13px;
+}
+.asx-bolla {
+  max-width: min(640px, 78%); padding: 10px 14px; border-radius: 15px;
+  font-size: 13.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--surface-2); color: var(--ink); border-bottom-left-radius: 5px;
+}
+.asx-msg.user .asx-bolla {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  border-bottom-left-radius: 15px; border-bottom-right-radius: 5px;
+}
+.asx-scrive { display: inline-flex; gap: 4px; align-items: center; }
+.asx-scrive i { width: 6px; height: 6px; border-radius: 50%; background: var(--ink-muted); animation: asx-p 1.1s ease-in-out infinite; }
+.asx-scrive i:nth-child(2) { animation-delay: .18s; } .asx-scrive i:nth-child(3) { animation-delay: .36s; }
+@keyframes asx-p { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+.asx-barra { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--border); }
+.asx-barra input {
+  flex: 1; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--ink); font-size: 13.5px; font-family: inherit;
+}
