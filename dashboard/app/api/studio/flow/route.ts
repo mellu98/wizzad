@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { chiamaClaude } from "@/lib/claude";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { flowById, sezioneById, sezioneDiScena, sezioniDelFlow } from "@/lib/studio/flows";
 import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
@@ -268,10 +269,9 @@ export async function POST(req: Request) {
       error?: { message?: string };
     };
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
+      json = await chiamaClaude<typeof json>({
+        fonte: "studio-flow-scrivi", ref: pid, apiKey,
+        body: {
           model, max_tokens: 4000, system,
           tools: [tool], tool_choice: { type: "tool", name: "copy" },
           messages: [{
@@ -283,10 +283,9 @@ export async function POST(req: Request) {
               `SEZIONI DA SCRIVERE (${nVarianti} variant${nVarianti === 1 ? "e" : "i"} ciascuna):\n${briefing}`,
             ].filter(Boolean).join("\n\n"),
           }],
-        }),
+        },
       });
-      json = await res.json();
-      if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+      if (json.error) throw new Error(json.error.message ?? "Errore API Claude");
     } catch (e) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
@@ -322,7 +321,6 @@ export async function POST(req: Request) {
     }
 
     const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
-    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-flow-scrivi", model, tokens });
 
     return NextResponse.json({
       ok: true, scritte: esito.length, esito, tokens,

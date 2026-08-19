@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { chiamaClaude } from "@/lib/claude";
 import { stileById } from "@/lib/studio/styles";
 import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
@@ -166,10 +167,9 @@ export async function POST(req: Request) {
     };
     let jsonR: { content?: { type: string; name?: string; input?: { regie?: { idx?: number; regia?: string }[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
+      jsonR = await chiamaClaude<typeof jsonR>({
+        fonte: "studio-regie", ref: pid, apiKey,
+        body: {
           model, max_tokens: 4000,
           // Brand-NEUTRO: questo regista lavora per ogni tenant. Il prodotto
           // lo dicono progetto, angolo e copy — non un nome cablato nel codice.
@@ -213,10 +213,9 @@ export async function POST(req: Request) {
                   "Non aggiungere testo o scritte in scena, e non descrivere il volto."
                 : ""),
           }],
-        }),
+        },
       });
-      jsonR = await res.json();
-      if (!res.ok || jsonR.error) throw new Error(jsonR.error?.message ?? `Claude HTTP ${res.status}`);
+      if (jsonR.error) throw new Error(jsonR.error.message ?? "Errore API Claude");
     } catch (e) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
@@ -277,7 +276,6 @@ export async function POST(req: Request) {
       if (!up.error) scritte += 1;
     }
     const tokensR = (jsonR.usage?.input_tokens ?? 0) + (jsonR.usage?.output_tokens ?? 0);
-    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-regie", model, tokens: tokensR });
     return NextResponse.json({
       ok: true, n: scritte, split: splitAuto, tokens: tokensR,
       assetto: { volti, luoghi: luoghiSet, emozioni, durate, blocchi },
@@ -294,10 +292,9 @@ export async function POST(req: Request) {
     const stileR = stileById(prog.style);
     let jsonS: { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
+      jsonS = await chiamaClaude<typeof jsonS>({
+        fonte: "studio-riscrivi", ref: pid, apiKey,
+        body: {
           model, max_tokens: 4000,
           system:
             `Sei il direttore creativo del brand (progetto: «${prog.name}»). ` +
@@ -308,17 +305,15 @@ export async function POST(req: Request) {
             `Formato dell'ad: ${stileR.nome}.` + (prog.angle ? ` Angolo: ${prog.angle}.` : "") +
             " Rispondi SOLO col copione riscritto, senza titoli né commenti.",
           messages: [{ role: "user", content: transcript.slice(0, 8000) }],
-        }),
+        },
       });
-      jsonS = await res.json();
-      if (!res.ok || jsonS.error) throw new Error(jsonS.error?.message ?? `Claude HTTP ${res.status}`);
+      if (jsonS.error) throw new Error(jsonS.error.message ?? "Errore API Claude");
     } catch (e) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
     const testoR = ((jsonS.content ?? []).find((b) => b.type === "text")?.text ?? "").trim();
     if (!testoR) return NextResponse.json({ ok: false, error: "Riscrittura vuota: riprova" }, { status: 502 });
     const tokensS = (jsonS.usage?.input_tokens ?? 0) + (jsonS.usage?.output_tokens ?? 0);
-    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-riscrivi", model, tokens: tokensS });
     return NextResponse.json({ ok: true, testo: testoR, tokens: tokensS });
   }
 
@@ -328,20 +323,18 @@ export async function POST(req: Request) {
   if (body.azione === "traduci") {
     let jsonT: { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
+      jsonT = await chiamaClaude<typeof jsonT>({
+        fonte: "studio-traduci", ref: pid, apiKey,
+        body: {
           model, max_tokens: 3000,
           system:
             // La traduzione la legge il CEO, non il pubblico: resta in
             // italiano anche quando l'ad uscirà in tedesco.
             "Traduci fedelmente in italiano il transcript di questa pubblicità. Fedele significa: stesso contenuto, stesso tono, stesse promesse — niente adattamenti, niente tagli, niente aggiunte. Serve a capire esattamente cosa dice l'originale. Rispondi SOLO con la traduzione, senza premesse né commenti.",
           messages: [{ role: "user", content: transcript.slice(0, 8000) }],
-        }),
+        },
       });
-      jsonT = await res.json();
-      if (!res.ok || jsonT.error) throw new Error(jsonT.error?.message ?? `Claude HTTP ${res.status}`);
+      if (jsonT.error) throw new Error(jsonT.error.message ?? "Errore API Claude");
     } catch (e) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
@@ -354,7 +347,6 @@ export async function POST(req: Request) {
     if (up.error) return NextResponse.json({ ok: false, error: up.error.message }, { status: 500 });
 
     const tokensT = (jsonT.usage?.input_tokens ?? 0) + (jsonT.usage?.output_tokens ?? 0);
-    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-traduci", model, tokens: tokensT });
     return NextResponse.json({ ok: true, traduzione, tokens: tokensT });
   }
 
@@ -392,10 +384,9 @@ export async function POST(req: Request) {
     };
     let jsonI: { content?: { type: string; name?: string; input?: { scene?: (SceneOut & { beat?: string })[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
+      jsonI = await chiamaClaude<typeof jsonI>({
+        fonte: "studio-importa", ref: pid, apiKey,
+        body: {
           model, max_tokens: 8000,
           system:
             "Sei il parser di script pubblicitari dello Studio. Ricevi uno script GIÀ SCRITTO E APPROVATO, con eventuali timestamp, etichette di scena, descrizioni visive e battute. " +
@@ -405,10 +396,9 @@ export async function POST(req: Request) {
             `Formato dell'ad: ${stileI.nome}.`,
           tools: [toolImporta], tool_choice: { type: "tool", name: "script" },
           messages: [{ role: "user", content: `LO SCRIPT:\n${transcript.slice(0, 8000)}\n\nSmontalo in scene.` }],
-        }),
+        },
       });
-      jsonI = await res.json();
-      if (!res.ok || jsonI.error) throw new Error(jsonI.error?.message ?? `Claude HTTP ${res.status}`);
+      if (jsonI.error) throw new Error(jsonI.error.message ?? "Errore API Claude");
     } catch (e) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
@@ -438,7 +428,6 @@ export async function POST(req: Request) {
       .eq("id", pid).eq("brand", brandCorrenteI);
 
     const tokensI = (jsonI.usage?.input_tokens ?? 0) + (jsonI.usage?.output_tokens ?? 0);
-    await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-importa", model, tokens: tokensI });
     return NextResponse.json({
       ok: true, n: sceneI.length,
       totale_s: sceneI.reduce((t, s) => t + (Number(s.durata) || secondiScena), 0),
@@ -496,10 +485,9 @@ export async function POST(req: Request) {
 
   let json: { content?: { type: string; name?: string; input?: { scene?: SceneOut[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
+    json = await chiamaClaude<typeof json>({
+      fonte: "studio-adatta", ref: pid, apiKey,
+      body: {
         // 8000: un'ad lunga produce tante scene, e 3000 token troncavano
         // l'output proprio sugli script che ne avevano più bisogno.
         model, max_tokens: 8000, system,
@@ -511,10 +499,9 @@ export async function POST(req: Request) {
             `TRANSCRIPT DELL'AD DI RIFERIMENTO:\n${transcript.slice(0, 8000)}\n\n` +
             "Adatta questo script per il nostro brand nello storyboard.",
         }],
-      }),
+      },
     });
-    json = await res.json();
-    if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+    if (json.error) throw new Error(json.error.message ?? "Errore API Claude");
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
   }
@@ -547,7 +534,6 @@ export async function POST(req: Request) {
   await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid);
 
   const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-adatta", model, tokens });
 
   return NextResponse.json({
     ok: true,

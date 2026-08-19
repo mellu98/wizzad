@@ -51,7 +51,7 @@ const MODELLO_LETTURA = "claude-sonnet-5";
  */
 export async function leggiRiferimento(url: string, apiKey: string): Promise<{ ok: true; struttura: Struttura } | { ok: false; error: string }> {
   const r = await callTool({
-    apiKey, model: MODELLO_LETTURA, maxTokens: 2000,
+    apiKey, model: MODELLO_LETTURA, maxTokens: 2000, fonte: "statiche-struttura",
     immagini: [url],
     system: [
       "Analizzi ad statiche che girano già, per capirne la struttura.",
@@ -106,7 +106,7 @@ export async function scriviCopy(opts: {
 }): Promise<{ ok: true; copy: Copy } | { ok: false; error: string }> {
   const l = lingua(opts.linguaId);
   const r = await callTool({
-    apiKey: opts.apiKey, model: opts.model, maxTokens: 1500,
+    apiKey: opts.apiKey, model: opts.model, maxTokens: 1500, fonte: "statiche-copy",
     system: [
       `Scrivi il testo di un'ad statica per ${opts.marca}.`,
       "Ricevi la struttura di un'ad che funziona già e la RIFAI per il nostro prodotto: stessi ruoli, stessa sequenza, stesso peso — testo nostro.",

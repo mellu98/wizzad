@@ -2,6 +2,7 @@ import Sidebar from "@/components/Sidebar";
 import ClaudeKeys from "@/components/ClaudeKeys";
 import { getServerSupabase } from "@/lib/supabase";
 import { getSettings } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function ClaudePage() {
 
   try {
     const [u, s] = await Promise.all([
-      supabase.from("ai_usage").select("id, tokens, created_at, meta").eq("provider", "claude").order("created_at", { ascending: false }).limit(200),
+      supabase.from("ai_usage").select("id, tokens, created_at, meta").eq("provider", "claude").eq("brand", await brandAttivo()).order("created_at", { ascending: false }).limit(200),
       getSettings(),
     ]);
     usage = (u.data as Usage[]) ?? [];

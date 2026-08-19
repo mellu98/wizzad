@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
+import { chiamaClaude } from "@/lib/claude";
 import { normalizzaMontaggio, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montatore AI: propone, non applica.
@@ -104,20 +105,18 @@ export async function montaggioAI(opts: {
     error?: { message?: string };
   };
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
+    json = await chiamaClaude<typeof json>({
+      fonte: "studio-montaggio", ref: opts.progettoId, brand: BRAND, apiKey,
+      body: {
         model, max_tokens: 4000, system,
         tools: [tool], tool_choice: { type: "tool", name: "montaggio" },
         messages: [{
           role: "user",
           content: `AD: «${prog.name}»${prog.angle ? ` — angolo: ${prog.angle}` : ""}\n\nLE SCENE (id, durata, materiale, battuta):\n${quadro}\n\nMONTAGGIO ATTUALE:\n${JSON.stringify(opts.corrente)}\n\nISTRUZIONE DEL CEO:\n${opts.istruzione.trim() || "Monta al meglio per il feed."}`,
         }],
-      }),
+      },
     });
-    json = await res.json();
-    if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+    if (json.error) throw new Error(json.error.message ?? "Errore API Claude");
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -131,7 +130,6 @@ export async function montaggioAI(opts: {
   const { montaggio, scartati } = normalizzaMontaggio(blocco.input, scene);
 
   const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-montaggio", model, tokens });
 
   return { ok: true, montaggio, nota: String(blocco.input.nota ?? "").slice(0, 400), scartati, tokens };
 }

@@ -6,6 +6,7 @@ import { assertHermesToolAllowed, getHermesPermissions } from "@/lib/hermes/perm
 import { HERMES_ANTHROPIC_TOOLS, HERMES_WEB_TOOLS } from "@/lib/hermes/tools";
 import { parseToolCall } from "@/lib/hermes/contracts";
 import { brandAttivo } from "@/lib/brand";
+import { chiamaClaude } from "@/lib/claude";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -241,12 +242,10 @@ export async function POST(req: Request) {
 
   let json: { error?: { message?: string }; content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model, max_tokens: 4500, system: SYSTEM_PROMPT + EXECUTOR_PROMPT, tools: [...TOOLS, ...((hermesPermissions.full_access || hermesPermissions.can_web) ? HERMES_WEB_TOOLS : [])], tool_choice: { type: "any" }, messages }),
+    json = await chiamaClaude<typeof json>({
+      fonte: "hermes-chat", brand: BRAND, apiKey,
+      body: { model, max_tokens: 4500, system: SYSTEM_PROMPT + EXECUTOR_PROMPT, tools: [...TOOLS, ...((hermesPermissions.full_access || hermesPermissions.can_web) ? HERMES_WEB_TOOLS : [])], tool_choice: { type: "any" }, messages },
     });
-    json = await res.json();
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
   }
@@ -327,20 +326,18 @@ export async function POST(req: Request) {
 
         cycleMessages.push({ role: "assistant", content: cycleContent });
         cycleMessages.push({ role: "user", content: toolResults });
-        const followRes = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-          body: JSON.stringify({
+        const follow = await chiamaClaude<{ error?: { message?: string }; content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } }>({
+          fonte: "hermes-chat", brand: BRAND, apiKey,
+          body: {
             model,
             max_tokens: 1800,
             system: SYSTEM_PROMPT + EXECUTOR_PROMPT,
             tools: operationalTools,
             tool_choice: { type: "auto" },
             messages: cycleMessages,
-          }),
+          },
         });
-        const follow = await followRes.json() as { error?: { message?: string }; content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number } };
-        if (!followRes.ok || follow.error) throw new Error(follow.error?.message ?? `Claude HTTP ${followRes.status}`);
+        if (follow.error) throw new Error(follow.error.message ?? "Errore API Claude");
         tokens += (follow.usage?.input_tokens ?? 0) + (follow.usage?.output_tokens ?? 0);
         cycleContent = follow.content ?? [];
       }
@@ -397,6 +394,5 @@ export async function POST(req: Request) {
     { brand: BRAND, role: "hermes", content: reply, tokens, conversation_id: conversationId, task_id: taskFlow?.task_id ?? null },
   ]);
   await supabase.from("hermes_conversations").update({ updated_at: new Date().toISOString() }).eq("id", conversationId);
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-chat", model, tokens });
   return NextResponse.json({ ok: true, reply, conversation_id: conversationId, execute_plan_id: executePlanId, task_flow: taskFlow });
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { chiamaClaude } from "@/lib/claude";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
@@ -170,10 +171,9 @@ export async function POST(req: Request) {
 
   let json: { content?: { type: string; name?: string; input?: { momenti?: MomentoAI[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
+    json = await chiamaClaude<typeof json>({
+      fonte: "clip-momenti", apiKey,
+      body: {
         model, max_tokens: 4000,
         system:
           "Sei un montatore di clip verticali. Ricevi il parlato di un video lungo, riga per riga, con l'istante in secondi in testa a ogni riga. " +
@@ -183,10 +183,9 @@ export async function POST(req: Request) {
           "Il titolo e l'hook restano nella lingua del parlato. Sii onesto col punteggio: un video senza momenti forti produce pochi momenti con punteggio basso, non cinque clip mediocri spacciate per virali.",
         tools: [tool], tool_choice: { type: "tool", name: "momenti" },
         messages: [{ role: "user", content: `IL PARLATO (secondi fra parentesi quadre):\n${testo}\n\nTrova al massimo ${quanti} momenti.` }],
-      }),
+      },
     });
-    json = await res.json();
-    if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+    if (json.error) throw new Error(json.error.message ?? "Errore API Claude");
   } catch (e) {
     return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
   }
@@ -226,7 +225,6 @@ export async function POST(req: Request) {
   await supabase.from("clip_projects").update({ status: "analizzato", updated_at: new Date().toISOString() }).eq("id", pid);
 
   const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "clip-momenti", model, tokens });
 
   return NextResponse.json({ ok: true, n: finali.length, tokens });
 }

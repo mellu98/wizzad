@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { chiamaClaude } from "@/lib/claude";
 import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
 
@@ -183,21 +184,15 @@ export async function POST() {
       '\n\nRispondi ESCLUSIVAMENTE con un array JSON valido (nessun testo prima o dopo) di massimo 6 insight: [{"severity":"info|warn|crit","title":"...","body":"...","suggestion":"..."}] in italiano. ' +
       "Focus: dove si perde denaro, anomalie nei dati, opportunità di miglioramento concrete.";
 
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
+    const json = await chiamaClaude<{ error?: { message?: string }; content?: { type?: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number } }>({
+      fonte: "agents-analyst", apiKey,
+      body: {
         model: config.model || "claude-sonnet-5",
         max_tokens: 1500,
         system: SYSTEM_PROMPT,
         messages: [{ role: "user", content: userPrompt }],
-      }),
+      },
     });
-    const json = await res.json();
     if (json.error) throw new Error(json.error.message ?? "Errore API Claude");
 
     await finishRunStep(supabase, activeStepId, "done", {
@@ -247,13 +242,6 @@ export async function POST() {
       tokens,
     });
     activeStepId = null;
-
-    await supabase.from("ai_usage").insert({
-      provider: "claude",
-      action: "analysis",
-      model: config.model || "claude-sonnet-5",
-      tokens,
-    });
 
     return NextResponse.json({ ok: true, insights });
   } catch (e) {

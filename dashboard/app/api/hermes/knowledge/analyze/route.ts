@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
+import { chiamaClaude } from "@/lib/claude";
 import { resolveCreds } from "@/lib/integrations";
 import { extractUrls, fetchReadable } from "@/lib/fetch-content";
 import { createTask, startRun, finishRun, setTaskStatus } from "@/lib/hermes-run";
@@ -130,17 +131,15 @@ export async function POST(req: Request) {
   type Block = { type?: string; text?: string; name?: string; input?: Record<string, unknown> };
   let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
+    json = await chiamaClaude<typeof json>({
+      fonte: "hermes-knowledge-analyze", apiKey,
+      body: {
         model, max_tokens: 8000, system: SYSTEM,
         tools: [TOOL],
         tool_choice: { type: "tool", name: "proponi_integrazione" },
         messages: [{ role: "user", content: userMsg }],
-      }),
+      },
     });
-    json = await res.json();
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e), 502, model);
   }
@@ -186,8 +185,6 @@ export async function POST(req: Request) {
     `${parsed.rationale ?? ""}\n\n[corpo skill, ${(parsed.integrated_body ?? "").length} car.]\n${(parsed.integrated_body ?? "").slice(0, 1200)}`;
   await finishRun(supabase, runId, { status: "success", model, input_tokens: inTok, output_tokens: outTok, output_summary: outSummary });
   await setTaskStatus(supabase, taskId, "review");
-
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "hermes-knowledge-analyze", model, tokens: inTok + outTok });
   await supabase.from("hermes_events").insert({
     brand: BRAND, kind: "improvement",
     title: `Knowledge analizzata: ${k.title}`,

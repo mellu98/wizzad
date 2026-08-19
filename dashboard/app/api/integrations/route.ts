@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { chiamaClaude } from "@/lib/claude";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds, CONNECTORS, SHOPIFY_SCOPES } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
@@ -304,18 +305,12 @@ async function verifyClaude(): Promise<VerifyResult> {
   if (!key) return { ok: false, detail: "API key mancante" };
   const model = config.model || "claude-sonnet-5";
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({ model, max_tokens: 8, messages: [{ role: "user", content: "ping" }] }),
+    const json = await chiamaClaude<{ error?: { message?: string }; usage?: { input_tokens?: number; output_tokens?: number } }>({
+      fonte: "integrazioni-verifica", apiKey: key,
+      body: { model, max_tokens: 8, messages: [{ role: "user", content: "ping" }] },
     });
-    const json = await res.json();
-    if (!res.ok) {
-      return { ok: false, detail: `Claude: ${json?.error?.message?.slice(0, 140) ?? `HTTP ${res.status}`}` };
+    if (json.error) {
+      return { ok: false, detail: `Claude: ${json.error.message?.slice(0, 140) ?? "errore"}` };
     }
     return { ok: true, detail: `Chiave valida · modello ${model}` };
   } catch (e) {

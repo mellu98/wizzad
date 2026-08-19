@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { chiamaClaude } from "@/lib/claude";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
@@ -97,19 +98,17 @@ export async function POST(req: Request) {
   let out: Record<string, string> = {};
   let tokens = 0;
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({
+    const j = await chiamaClaude<{ content?: { type: string; name?: string; input?: Record<string, string> }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } }>({
+      fonte: "bibbia-landing", ref: url, apiKey,
+      body: {
         model, max_tokens: 4000,
         tools: [tool], tool_choice: { type: "tool", name: "bibbia" },
         system:
           `Sei il compilatore della Bibbia di un brand e-commerce. Ricevi il testo della landing page del prodotto e lo scomponi nelle sezioni della Bibbia.\n` +
           `Regole assolute: 1) scrivi SOLO ciò che il testo sostiene — niente inventato, niente "plausibile"; 2) se una sezione non ha materiale nella pagina, OMETTI il campo; 3) scrivi in ${LING.nome} (${LING.id}); 4) testo asciutto e operativo, elenchi puntati dove aiutano; 5) mai claim medici che la pagina non fa.`,
         messages: [{ role: "user", content: `URL: ${url}\n\nTESTO DELLA PAGINA:\n${testo}` }],
-      }),
+      },
     });
-    const j = await res.json() as { content?: { type: string; name?: string; input?: Record<string, string> }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     if (j.error) return NextResponse.json({ ok: false, error: `Claude: ${j.error.message}` }, { status: 400 });
     const uso = j.content?.find((c) => c.type === "tool_use" && c.name === "bibbia");
     out = (uso?.input as Record<string, string>) ?? {};
@@ -119,7 +118,6 @@ export async function POST(req: Request) {
   }
 
   const supabase = getServerSupabase();
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "bibbia-landing", model, tokens });
 
   // ── 3. Scrittura verificata, sezione per sezione ──────────────────────────
   const scritte: string[] = [];

@@ -216,7 +216,7 @@ export async function runAgentOnTask(sb: SB, taskId: number): Promise<RunResult>
     `\n\nProduci il deliverable completo.`;
 
   const execTool = makeToolExecutor(sb, { brand: BRAND, taskId, agentId: agent.id });
-  const r = await callAgentWeb({ apiKey: secrets.api_key, model, system, userMsg, deliver: DELIVER, maxTokens: 4500, allowWeb: true, customTools: AGENT_TOOLS, execTool });
+  const r = await callAgentWeb({ apiKey: secrets.api_key, model, system, userMsg, deliver: DELIVER, maxTokens: 4500, allowWeb: true, customTools: AGENT_TOOLS, execTool, fonte: "agente-run", ref: taskId, brand: BRAND });
   if (!r.ok || (!r.input && !r.text)) {
     await finishRun(sb, runId, { status: "error", model, input_tokens: r.inTok || null, output_tokens: r.outTok || null, error: r.error ?? "Esecuzione fallita" });
     await setTaskStatus(sb, taskId, "blocked");

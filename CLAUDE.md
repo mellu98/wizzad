@@ -817,6 +817,22 @@ Il clock dell'anteprima è il playhead, non il video: un interval avanza il temp
 
 `v_ai_budget_today` espone tetto, prenotato, speso e residuo. Tetto a zero significa fermo, ed è il default.
 
+### La spesa Claude — un registro, due riscontri
+
+Ogni chiamata all'API di Claude passa da **`lib/claude.ts` → `chiamaClaude()`**: è l'UNICA porta verso `api.anthropic.com`. Prima ogni file faceva la sua fetch e — quando andava bene — scriveva a mano una riga in `ai_usage` col totale dei token: un numero imprezzabile (l'output costa 5 volte l'input), senza brand e con costo fermo a 0. Non aggiungere mai una fetch diretta: il wrapper registra brand, fonte, modello, token separati e costo.
+
+Le regole ferme:
+
+- i **token sono reali**: quelli restituiti dal provider a ogni risposta. La cache si prezza a parte (scrittura ×1.25, lettura ×0.1);
+- il **listino sta in tabella** (`llm_prezzi`, € per milione di token), non nel codice: stessa regola di `cost_rules`. Aggiornare un prezzo non è un deploy;
+- un modello **fuori listino produce costo NULL**, mai inventato — e le righe senza prezzo si contano e si dichiarano (`senza_prezzo` in `v_ai_usage_daily`);
+- `fonte` dice **chi sta pagando** («studio-flow-scrivi», «tool:ugc-script», «hermes-chat»), `ref` aggancia la risorsa;
+- il registro **non blocca il lavoro**: se l'insert fallisce, la risposta arriva lo stesso e l'errore va nei log.
+
+Per le **generazioni** i due riscontri restano quelli di `ai_spend`: la **stima** prenotata prima di partire e il **reale** confermato dal fornitore — e quanta parte del totale è ancora stima si dichiara, non si somma zitta.
+
+Il quadro completo sta in **Motori e budget** («La spesa, voce per voce»): generazioni per tipo con stima e reale affiancati, chiamate Claude per fonte con token e costo da listino. View: `v_ai_usage_daily` (giorno Europe/Rome, brand, fonte, modello).
+
 ## Skills di stile
 
 Il catalogo del codice (`lib/studio/styles.ts`) resta la base: versionato col software, uguale per tutti, sempre completo.

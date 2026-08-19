@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { costEur } from "@/lib/hermes-run";
+import { chiamaClaude } from "@/lib/claude";
 import { modelForTier } from "@/lib/agents";
 import type { ToolSpec } from "@/lib/tools/registry";
 import { brandAttivo } from "@/lib/brand";
@@ -116,18 +117,16 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
   for (let i = 0; i < 5; i += 1) {
     let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": secrets.api_key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
+      json = await chiamaClaude<typeof json>({
+        fonte: `tool:${spec.id}`, ref: runId, brand: BRAND, apiKey: secrets.api_key,
+        body: {
           model,
           max_tokens: 6000,
           system,
           ...(tools.length ? { tools } : {}),
           messages,
-        }),
+        },
       });
-      json = await res.json();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       return fail(msg);

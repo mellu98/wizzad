@@ -1,6 +1,7 @@
 import Sidebar from "@/components/Sidebar";
 import { getServerSupabase } from "@/lib/supabase";
 import { getSettings } from "@/lib/integrations";
+import { brandAttivo } from "@/lib/brand";
 import ChiaveConnettore from "@/components/ChiaveConnettore";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export default async function KiePage() {
 
   try {
     const [u, s] = await Promise.all([
-      supabase.from("ai_usage").select("*").eq("provider", "kie").order("created_at", { ascending: false }).limit(500),
+      supabase.from("ai_usage").select("*").eq("provider", "kie").eq("brand", await brandAttivo()).order("created_at", { ascending: false }).limit(500),
       getSettings(),
     ]);
     usage = (u.data as Usage[]) ?? [];

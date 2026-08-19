@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
+import { chiamaClaude } from "@/lib/claude";
 import { brandAttivo } from "@/lib/brand";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { flowById, sezioneDiScena } from "@/lib/studio/flows";
@@ -150,20 +151,18 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
     error?: { message?: string };
   };
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
+    json = await chiamaClaude<typeof json>({
+      fonte: "studio-variante-regia", ref: progettoId, brand: BRAND, apiKey,
+      body: {
         model, max_tokens: 3000, system,
         tools: [tool], tool_choice: { type: "tool", name: "regie" },
         messages: [{
           role: "user",
           content: `L'AD INTERA, per far montare le scene nuove con quelle già girate:\n${contesto}\n\nSCENE DI CUI SCRIVERE LA REGIA:\n${briefing}`,
         }],
-      }),
+      },
     });
-    json = await res.json();
-    if (!res.ok || json.error) throw new Error(json.error?.message ?? `Claude HTTP ${res.status}`);
+    if (json.error) throw new Error(json.error.message ?? "Errore API Claude");
   } catch (e) {
     return { ok: false, scritte: 0, tokens: 0, error: e instanceof Error ? e.message : String(e) };
   }
@@ -182,7 +181,6 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
   }
 
   const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
-  await supabase.from("ai_usage").insert({ provider: "claude", action: "studio-variante-regia", model, tokens });
 
   // Rilettura: si conta quante scene hanno DAVVERO una regia adesso.
   const back = await supabase.from("studio_scenes").select("id, prompt")

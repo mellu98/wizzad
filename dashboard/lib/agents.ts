@@ -1,4 +1,5 @@
 import { getServerSupabase } from "@/lib/supabase";
+import { chiamaClaude } from "@/lib/claude";
 
 type SB = ReturnType<typeof getServerSupabase>;
 
@@ -38,6 +39,10 @@ export async function callTool(args: {
   system: string;
   userMsg: string;
   tool: ToolDef;
+  /** voce del registro spesa (ai_usage): chi sta pagando questa chiamata */
+  fonte?: string;
+  ref?: string | number | null;
+  brand?: string;
   maxTokens?: number;
   /**
    * Immagini da far guardare al modello, per URL.
@@ -52,10 +57,9 @@ export async function callTool(args: {
   type Block = { type?: string; name?: string; input?: Record<string, unknown> };
   let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
-    const res = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": args.apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({
+    json = await chiamaClaude<typeof json>({
+      fonte: args.fonte ?? `tool:${args.tool.name}`, ref: args.ref, brand: args.brand, apiKey: args.apiKey,
+      body: {
         model: args.model,
         max_tokens: args.maxTokens ?? 4000,
         system: args.system,
@@ -70,9 +74,8 @@ export async function callTool(args: {
               ]
             : args.userMsg,
         }],
-      }),
+      },
     });
-    json = await res.json();
   } catch (e) {
     return { ok: false, inTok: 0, outTok: 0, error: e instanceof Error ? e.message : String(e) };
   }
@@ -111,6 +114,10 @@ export async function callAgentWeb(args: {
   deliver: ToolDef; maxTokens?: number; allowWeb?: boolean;
   customTools?: ToolDef[]; execTool?: (name: string, input: Record<string, unknown>) => Promise<string>;
   retryCount?: number;
+  /** voce del registro spesa (ai_usage): chi sta pagando questa chiamata */
+  fonte?: string;
+  ref?: string | number | null;
+  brand?: string;
 }): Promise<AgentCallResult> {
   const webTools = args.allowWeb === false ? [] : [
     { type: "web_search_20260209", name: "web_search", max_uses: 3 },
@@ -127,12 +134,10 @@ export async function callAgentWeb(args: {
   for (let i = 0; i < 8; i++) {
     let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
     try {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": args.apiKey, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({ model: currentModel, max_tokens: args.maxTokens ?? 4000, system: args.system, tools, tool_choice: { type: "auto" }, messages }),
+      json = await chiamaClaude<typeof json>({
+        fonte: args.fonte ?? `agente:${args.deliver.name}`, ref: args.ref, brand: args.brand, apiKey: args.apiKey,
+        body: { model: currentModel, max_tokens: args.maxTokens ?? 4000, system: args.system, tools, tool_choice: { type: "auto" }, messages },
       });
-      json = await res.json();
     } catch (e) {
       const error = e instanceof Error ? e.message : String(e);
       return { ok: false, inTok, outTok, error };
