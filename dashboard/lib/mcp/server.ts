@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { conBrand } from "@/lib/brand";
 import { MCP_TOOLS, eseguiTool } from "./tools";
 
 // Server MCP (Model Context Protocol) su HTTP.
@@ -27,6 +28,9 @@ export async function verificaToken(token: string | null): Promise<Chiave | null
     .select("id, name, scopes, revoked, uses, brand").eq("token", token).maybeSingle();
   const k = data as { id: number; name: string; scopes: string[]; revoked: boolean; uses: number; brand: string } | null;
   if (!k || k.revoked) return null;
+  // Una chiave senza brand non è «una chiave che vede tutto»: è una chiave
+  // rotta, e si rifiuta. Il brand è l'unica identità della richiesta.
+  if (!k.brand || !/^[a-z0-9_-]{1,32}$/.test(k.brand)) return null;
   // Traccia l'uso senza bloccare la risposta.
   void supabase.from("mcp_keys")
     .update({ last_used_at: new Date().toISOString(), uses: (k.uses ?? 0) + 1 })
@@ -61,13 +65,22 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
   if (method === "initialize") {
     const richiesto = String((params?.protocolVersion as string) ?? "");
     const versione = PROTOCOL_SUPPORTATI.includes(richiesto) ? richiesto : PROTOCOL_DEFAULT;
+    // L'identità la porta l'ACCOUNT della chiave, non il codice: il prompt
+    // diceva «store DTC italiano ONYX, bite anti-russamento» al Claude di
+    // ogni cliente della piattaforma — la stessa famiglia del copy engine
+    // che scriveva per un prodotto non suo. Cosa vende il brand lo dice la
+    // sua Bibbia, e Claude la legge con bibbia_leggi.
+    const { data: acc } = await getServerSupabase().from("accounts")
+      .select("name").eq("brand", chiave.brand).maybeSingle();
+    const nome = String((acc as { name?: string } | null)?.name ?? chiave.brand);
     return risultato(id, {
       protocolVersion: versione,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "jarvis", title: "Jarvis — ONYX", version: "1.0.0" },
+      serverInfo: { name: "jarvis", title: `Jarvis — ${nome}`, version: "1.0.0" },
       instructions:
-        "Jarvis è il sistema operativo dello store DTC italiano ONYX (bite anti-russamento, vendita in contrassegno). " +
-        "Parti sempre da stato_business per sapere dove sta il brand. Le soglie (soglie_cpa) dicono quanto puoi pagare un ordine: " +
+        `Jarvis è il sistema operativo del brand «${nome}». Questa chiave lavora SOLO sui dati di questo account: ` +
+        "cosa vende, a chi e con che posizionamento lo dice la sua Bibbia — leggila con bibbia_leggi prima di produrre qualsiasi cosa. " +
+        "Parti da stato_business per sapere dove sta il brand. Le soglie (soglie_cpa) dicono quanto puoi pagare un ordine: " +
         "il break-even è il muro, il target è l'obiettivo, e tutto è normalizzato per ordine ACQUISITO perché la resa della consegna è già dentro i numeri. " +
         "Per produrre creatività usa lo Studio: registra o riusa un avatar, crea il progetto, scrivi lo storyboard, poi genera prima le immagini e solo dopo i video. " +
         "L'avatar non va descritto nel prompt: si allega come riferimento, ed è l'unico modo per avere lo stesso volto in tutte le clip. " +
@@ -103,7 +116,10 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
       });
     }
     try {
-      const testo = await eseguiTool(nome, args, chiave.brand);
+      // conBrand: il brand della chiave vale per TUTTA la catena — anche per
+      // gli helper (budget, prenotazioni, credenziali, voce) che risolvono
+      // brandAttivo() in fondo e che, senza cookie, cadrebbero sul default.
+      const testo = await conBrand(chiave.brand, () => eseguiTool(nome, args, chiave.brand));
       return risultato(id, { content: [{ type: "text", text: testo }] });
     } catch (e) {
       // L'errore vero, non un messaggio di cortesia: serve a capire cosa è rotto.

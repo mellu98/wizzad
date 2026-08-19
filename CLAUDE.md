@@ -589,6 +589,8 @@ Token in `mcp_keys`, generato da `/studio` o da `/integrazioni/mcp`. Due modi, e
 
 Le chiavi hanno scope: `read` oppure `read+write`. Con la sola lettura i tool di scrittura **spariscono da `tools/list`** e vengono rifiutati anche se chiamati per nome.
 
+**La chiave porta il brand, e il brand vale per tutta la catena.** Una richiesta MCP non ha cookie, quindi ogni helper che risolveva `brandAttivo()` in fondo alla catena — budget, prenotazioni, credenziali, voce — cadeva sul default e serviva ONYX a chiunque. Il server esegue ogni tool dentro `conBrand(chiave.brand, …)` (`lib/brand.ts`, AsyncLocalStorage): il default stesso cambia per tutta la catena, anche per l'helper scritto domani. Una chiave senza brand valido viene rifiutata, `eseguiTool` esige il brand come parametro, e `mcp_keys.brand` non ha più default (migration 0090). Anche `initialize` è del tenant: nome del brand dall'account, e cosa vende lo dice la sua Bibbia — non il prompt.
+
 Il prefisso `/api/mcp` è escluso dal Basic Auth: ha la propria autenticazione, e Claude Desktop non sa mandare la password del browser.
 
 ### Gli altri MCP — chi paga cosa

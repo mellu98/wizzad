@@ -8,7 +8,6 @@ import { rispondi } from "@/lib/domande";
 import { listaVoci, sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { STILI_AD, STILE_DEFAULT, stileById } from "@/lib/studio/styles";
 import { mediana, valutaAd, type SoglieBrand } from "@/lib/ads/verdict";
-import { brandAttivo } from "@/lib/brand";
 
 // Gli strumenti che Jarvis espone al Claude del CEO via MCP.
 //
@@ -34,7 +33,7 @@ const numero = (description: string) => ({ type: "number", description });
 export const MCP_TOOLS: McpTool[] = [
   {
     name: "stato_business",
-    description: "Fotografia del brand ONYX adesso: ordini, consegne, P&L del periodo, soglie CPA, accuratezza del tracciamento e cosa non torna. Parti sempre da qui.",
+    description: "Fotografia del brand collegato adesso: ordini, consegne, P&L del periodo, soglie CPA, accuratezza del tracciamento e cosa non torna. Parti sempre da qui.",
     inputSchema: obj({ giorni: numero("Finestra in giorni (default 30)") }),
   },
   {
@@ -111,7 +110,7 @@ export const MCP_TOOLS: McpTool[] = [
       angolo: str("L'angolo di comunicazione, es. 'il partner non dorme più'"),
       brief: str("Cosa deve ottenere l'ad e a chi parla"),
       avatar_id: numero("Id dell'avatar da usare (da studio_avatar_lista)"),
-      stile: { type: "string", enum: ["ugc","unboxing","podcast","skeleton","cartoon3d","claymation","animation2d","talking_object","vsl","singing"], description: "Formato dell'ad: entra in ogni generazione del progetto. Per ONYX lo skeleton (via aerea che vibra) e l'ugc sono i piu' adatti." },
+      stile: { type: "string", enum: ["ugc","unboxing","podcast","skeleton","cartoon3d","claymation","animation2d","talking_object","vsl","singing"], description: "Formato dell'ad: entra in ogni generazione del progetto. Quale si adatta al brand lo dice la sua Bibbia (bibbia_leggi)." },
       formato: { type: "string", enum: ["9:16", "1:1", "16:9"], description: "Default 9:16" },
       riferimento: str("URL di un'ad di riferimento da cui è derivata"),
     }, ["nome"]),
@@ -204,8 +203,8 @@ const pct = (n: number | null | undefined, d = 1) =>
  * richiesta MCP non ha sessione, e prendere il brand predefinito vorrebbe
  * dire servire i dati di un tenant a chiunque.
  */
-export async function eseguiTool(name: string, args: Record<string, unknown>, brand?: string): Promise<string> {
-  const BRAND = brand ?? await brandAttivo();
+export async function eseguiTool(name: string, args: Record<string, unknown>, brand: string): Promise<string> {
+  const BRAND = brand;
   const sb = getServerSupabase();
 
   switch (name) {
@@ -228,7 +227,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
       const costi = o.reduce((x, r) => x + Number(r.total_non_ad_cost ?? 0), 0);
 
       return [
-        `STATO ONYX — ultimi ${giorni} giorni`,
+        `STATO ${BRAND.toUpperCase()} — ultimi ${giorni} giorni`,
         ``,
         `Ordini acquisiti: ${o.length} · consegnati: ${o.filter((r) => r.is_delivered).length} · giacenze: ${o.filter((r) => r.had_giacenza).length}`,
         `Tasso di consegna: ${pct(s?.delivery_rate as number)}`,

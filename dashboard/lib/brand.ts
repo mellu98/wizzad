@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { cookies } from "next/headers";
 import { COOKIE_SESSIONE, segretoSessione, verifica, type Sessione } from "@/lib/sessione";
 
@@ -48,8 +49,29 @@ export async function brandConsentiti(): Promise<string[] | null> {
   return elenco.length ? elenco : s.brand && slugValido(s.brand) ? [s.brand] : [];
 }
 
-/** Il brand attivo: il cookie, se ti spetta. Altrimenti il tuo. */
+// Il brand imposto dal contesto, per le richieste che un cookie non ce
+// l'hanno: MCP (Claude Desktop non manda cookie) e webhook. Senza questo,
+// ogni helper che risolve `brandAttivo()` in fondo alla catena — budget,
+// prenotazioni, credenziali, voce — cadeva sul default e serviva ONYX a
+// chiunque. L'alternativa era infilare il parametro brand in quindici firme:
+// un punto dimenticato è un leak silenzioso, qui il default STESSO cambia
+// per tutta la catena, anche per l'helper scritto domani.
+const brandImposto = new AsyncLocalStorage<string>();
+
+/**
+ * Esegue `fn` con un brand imposto: dentro, `brandAttivo()` risponde questo,
+ * a qualunque profondità della catena. Il chiamante è responsabile che il
+ * brand sia VERIFICATO (per MCP: viene dalla chiave, non dalla richiesta).
+ */
+export async function conBrand<T>(brand: string, fn: () => Promise<T>): Promise<T> {
+  return brandImposto.run(brand, fn);
+}
+
+/** Il brand attivo: il contesto imposto, poi il cookie se ti spetta. Altrimenti il tuo. */
 export async function brandAttivo(): Promise<string> {
+  const imposto = brandImposto.getStore();
+  if (slugValido(imposto)) return imposto;
+
   let richiesto: string | undefined;
   try {
     richiesto = (await cookies()).get(COOKIE)?.value?.trim();
