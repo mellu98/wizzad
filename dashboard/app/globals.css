@@ -5917,7 +5917,19 @@ a.btn {
 /* ═══════════════ TOPBAR · menu account (identità + switch brand + voci) ═══════════════ */
 .tb-acc-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 900; width: 330px;
   background: #16161c; border: 1px solid rgba(255,255,255,.09); border-radius: 18px;
-  box-shadow: 0 26px 60px rgba(0,0,0,.62); overflow: hidden; }
+  box-shadow: 0 26px 60px rgba(0,0,0,.62); overflow: hidden;
+  /* Il pannello non sborda MAI dallo schermo: con tanti brand scorre lui,
+     e Impostazioni/Esci restano raggiungibili in fondo. */
+  max-height: calc(100vh - 78px); overflow-y: auto; overscroll-behavior: contain; }
+/* La lista dei brand scorre nel SUO riquadro: sette righe visibili, il resto
+   sotto lo scroll — così il fondo del pannello non scappa mai via. */
+.tb-acc-ws-lista { max-height: 296px; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 0 4px; }
+.tb-acc-cerca {
+  width: 100%; margin-bottom: 8px; padding: 8px 11px; border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.04);
+  color: #fff; font-size: 13px; font-family: inherit;
+}
+.tb-acc-cerca:focus { outline: none; border-color: var(--accent); }
 .tb-acc-id { display: flex; align-items: center; gap: 13px; padding: 17px 18px; }
 .tb-avatar.lg { width: 44px; height: 44px; border-radius: 12px; font-size: 16px; }
 .tb-acc-id-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

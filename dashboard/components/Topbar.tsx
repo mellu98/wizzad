@@ -49,6 +49,10 @@ export default function Topbar({ title }: { title?: string }) {
   const [io, setIo] = useState<{ email: string; ruolo: string } | null>(null);
   // «Nuovo brand» dallo switcher: form inline, prezzo dichiarato PRIMA.
   const [nuovoBrand, setNuovoBrand] = useState(false);
+  // Il filtro dei brand: con due si clicca, con dieci si cerca. Compare da
+  // sette in su, e la lista scorre nel suo riquadro — Impostazioni e Esci
+  // restano sempre raggiungibili sotto.
+  const [filtroBrand, setFiltroBrand] = useState("");
   const [nomeNuovo, setNomeNuovo] = useState("");
   const [creando, setCreando] = useState(false);
   const [erroreNuovo, setErroreNuovo] = useState<string | null>(null);
@@ -432,14 +436,26 @@ export default function Topbar({ title }: { title?: string }) {
                     <span className="tb-acc-ws-tag">{tr("tutta la piattaforma")}</span>
                   </Link>
                 )}
-                {accounts.map((b) => (
-                  <button type="button" className="tb-acc-ws-row tb-pop-btn" key={b.brand}
-                    disabled={switching} onClick={() => cambiaBrand(b.brand)}>
-                    <span className="tb-acc-ws-ic">{b.name.charAt(0)}</span>
-                    <span className="tb-acc-ws-name">{b.name}</span>
-                    {b.brand === attivo && <span className="tb-acc-ws-tag">{tr("Attivo")}</span>}
-                  </button>
-                ))}
+                {accounts.length > 6 && (
+                  <input className="tb-acc-cerca" value={filtroBrand} placeholder={tr("Cerca un brand…")}
+                    onChange={(e) => setFiltroBrand(e.target.value)} />
+                )}
+                <div className="tb-acc-ws-lista">
+                  {accounts
+                    .filter((b) => !filtroBrand.trim()
+                      || b.name.toLowerCase().includes(filtroBrand.trim().toLowerCase())
+                      || b.brand.toLowerCase().includes(filtroBrand.trim().toLowerCase()))
+                    // il brand attivo in testa: è quello che cerchi per capire dove sei
+                    .sort((x, y) => Number(y.brand === attivo) - Number(x.brand === attivo) || x.name.localeCompare(y.name))
+                    .map((b) => (
+                    <button type="button" className="tb-acc-ws-row tb-pop-btn" key={b.brand}
+                      disabled={switching} onClick={() => cambiaBrand(b.brand)}>
+                      <span className="tb-acc-ws-ic">{b.name.charAt(0)}</span>
+                      <span className="tb-acc-ws-name">{b.name}</span>
+                      {b.brand === attivo && <span className="tb-acc-ws-tag">{tr("Attivo")}</span>}
+                    </button>
+                  ))}
+                </div>
                 {/* Un brand in più, da qui: il prezzo sta sul bottone. I membri
                     non lo vedono — non possono far crescere la fattura altrui. */}
                 {(contoNuovo?.puo ?? false) && (
