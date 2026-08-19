@@ -26,13 +26,27 @@ export const metadata = {
     "La fabbrica di ads con l'intelligenza artificiale: carichi l'ad da battere, la riscrivi per il tuo mercato e la giri col tuo personaggio. Copione, scene, clip, voce, montaggio — senza cambiare strumento.",
 };
 
-const STILI = [
-  "UGC reale", "Unboxing", "Podcast clip", "X-Ray con organi", "Scheletro cinematografico",
-  "Scheletro vestito", "Mascotte tenera", "3D educativo", "2D animato", "Oggetto parlante",
-  "Claymation goffa", "Clay pulita", "Puppet di stop-motion", "Plasticine da studio",
-  "Feltro e lana", "Miniatura tilt-shift", "Tipografia cinetica", "ASMR macro", "VSL b-roll",
-  "Jingle cantato", "Carta a strati", "Ritaglio piatto", "Carta fatta a mano",
-  "Collage editoriale", "Origami", "Lavagnetta",
+// La striscia degli stili non è un elenco: è LA PROVA. Lo stesso avatar
+// (Lorenzo, generato nello Studio) in quindici stili diversi — stessa faccia,
+// mondi diversi. Le immagini sono statiche in public/sito/marquee: gli URL
+// dei provider scadono, e una vetrina con i buchi è peggio di una vetrina
+// senza immagini.
+const STRISCIA: { file: string; label: string }[] = [
+  { file: "ugc", label: "UGC reale" },
+  { file: "podcast", label: "Podcast clip" },
+  { file: "clay-puppet", label: "Claymation" },
+  { file: "skeleton-cinema", label: "Scheletro cinematografico" },
+  { file: "paper-collage", label: "Collage editoriale" },
+  { file: "miniatura", label: "Miniatura tilt-shift" },
+  { file: "animation2d", label: "2D animato" },
+  { file: "feltro", label: "Feltro e lana" },
+  { file: "unboxing", label: "Unboxing" },
+  { file: "skeleton-vestito", label: "Scheletro vestito" },
+  { file: "clay-pulita", label: "Clay pulita" },
+  { file: "paper-origami", label: "Origami" },
+  { file: "asmr", label: "ASMR macro" },
+  { file: "paper-cutout", label: "Ritaglio piatto" },
+  { file: "talking-object", label: "Oggetto parlante" },
 ];
 
 export default function Home() {
@@ -106,12 +120,21 @@ export default function Home() {
         </div>
       </header>
 
-      {/* ── La striscia degli stili: è il catalogo vero ───────────────── */}
-      <section className="lp2-striscia" aria-label="Gli stili del catalogo">
+      {/* ── La striscia degli stili: la PROVA, non l'elenco ─────────────
+          Lo stesso avatar in quindici stili: è il claim del prodotto reso
+          visibile. Ogni card ondeggia leggera dentro il nastro che scorre —
+          l'animazione si ferma al passaggio del mouse e sparisce per chi
+          chiede il movimento ridotto. */}
+      <section className="lp2-striscia" aria-label="Lo stesso avatar in quindici stili">
+        <p className="lp2-striscia-eti">Lo stesso avatar. Quindici stili. Generato qui dentro.</p>
         <div className="lp2-marquee">
-          <div className="lp2-marquee-riga">
-            {[...STILI, ...STILI].map((s, i) => (
-              <span key={i}>{s}</span>
+          <div className="lp2-marquee-riga film">
+            {[...STRISCIA, ...STRISCIA].map((x, i) => (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <figure className="lp2-film" key={i} style={{ animationDelay: `${(i % 5) * -1.3}s` }}>
+                <img src={`/sito/marquee/${x.file}.webp`} alt={`Avatar Lorenzo in stile ${x.label}`} loading="lazy" width={158} height={280} />
+                <figcaption>{x.label}</figcaption>
+              </figure>
             ))}
           </div>
         </div>

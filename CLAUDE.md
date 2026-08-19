@@ -610,6 +610,8 @@ Quale motore genera cosa sta in `ai_models`, non nel codice: gli ID cambiano nei
 
 La catena di scelta è: **modello chiesto** (da te o da Claude via `modello:`) → **modello del progetto** → **predefinito del catalogo** → altrimenti la generazione **non parte** e lo dice.
 
+**Collegare KIE semina il catalogo da solo.** Un brand nuovo non compila mai i modelli a mano: al salvataggio (o alla verifica riuscita) della chiave KIE, se il catalogo del brand è vuoto viene copiato quello di piattaforma con `seed_catalogo_modelli` — tutte le colonne, predefiniti e `prompt_max` compresi (la funzione enumera le colonne dal catalogo di sistema e non tocca mai `id`: migration 0092). Regola ferma: se compare un percorso che lascia un brand con KIE collegato e zero modelli, è un bug da chiudere, non un'impostazione da spiegare.
+
 Ogni riga del catalogo dichiara come si chiama il campo dei riferimenti (`image_input`, `image_urls`, oppure niente), quanti ne accetta, come vuole la durata e quali campi fissi aggiungere. `lib/studio/models.ts` costruisce l'input da lì.
 
 Regola ferma: **se il modello scelto non accetta immagini di riferimento e c'è un avatar, la generazione viene rifiutata**. Un modello senza riferimenti non tiene il volto, e il danno si scopre solo dopo aver pagato tutte le clip. `google/nano-banana` è in catalogo proprio per questo: marcato come "senza riferimenti".

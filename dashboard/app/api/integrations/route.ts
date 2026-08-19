@@ -10,6 +10,31 @@ export const dynamic = "force-dynamic";
 // POST { action: 'save', connector, secrets?, config? }
 // POST { action: 'verify', connector }
 
+
+/**
+ * Collegare KIE deve dare uno Studio che GENERA, non un catalogo vuoto da
+ * compilare a mano: se il brand non ha modelli, si semina il catalogo
+ * standard (seed_catalogo_modelli copia il catalogo di piattaforma con
+ * TUTTE le colonne — prompt_max compreso). Idempotente: con modelli già
+ * presenti non tocca niente, e un errore qui non blocca il salvataggio
+ * della chiave — si segnala, non si rompe.
+ */
+async function semiraCatalogoSeVuoto(): Promise<string | null> {
+  const supabase = getServerSupabase();
+  const BRAND = await brandAttivo();
+  const { count } = await supabase.from("ai_models")
+    .select("id", { count: "exact", head: true }).eq("brand", BRAND);
+  if ((count ?? 0) > 0) return null;
+  const { error } = await supabase.rpc("seed_catalogo_modelli", { p_brand: BRAND });
+  if (error) {
+    console.error("[integrations] seed catalogo fallito:", error.message);
+    return null;
+  }
+  const { count: dopo } = await supabase.from("ai_models")
+    .select("id", { count: "exact", head: true }).eq("brand", BRAND);
+  return `Catalogo modelli attivato: ${dopo ?? 0} motori pronti (immagini e video, coi predefiniti giusti).`;
+}
+
 export async function POST(req: Request) {
   let body: {
     action?: string;
@@ -47,7 +72,9 @@ export async function POST(req: Request) {
 
     const esito = await salvaConnettore(connector, body.secrets, body.config);
     if (!esito.ok) return NextResponse.json({ error: esito.error }, { status: 500 });
-    return NextResponse.json({ ok: true, verified: true });
+    // KIE collegato = Studio pronto: il catalogo modelli si semina da solo.
+    const seminato = connector === "kie" ? await semiraCatalogoSeVuoto() : null;
+    return NextResponse.json({ ok: true, verified: true, ...(seminato ? { nota: seminato } : {}) });
   }
 
   if (action === "verify") {
@@ -60,6 +87,10 @@ export async function POST(req: Request) {
       if (!esito.ok) return NextResponse.json({ ok: false, error: `Salvataggio fallito: ${esito.error}` }, { status: 500 });
     }
     const result = await verify(connector);
+    // Anche da «Verifica»: chi incolla la chiave KIE e preme verifica deve
+    // uscirne con lo Studio pronto, non con un catalogo da compilare.
+    let seminato: string | null = null;
+    if (connector === "kie" && result.ok) seminato = await semiraCatalogoSeVuoto();
     await supabase
       .from("integration_settings")
       .update({
@@ -69,7 +100,7 @@ export async function POST(req: Request) {
       })
       .eq("brand", (await brandAttivo()))
       .eq("connector", connector);
-    return NextResponse.json(result);
+    return NextResponse.json(seminato ? { ...result, detail: `${result.detail} · ${seminato}` } : result);
   }
 
   return NextResponse.json({ error: "Azione sconosciuta" }, { status: 400 });
