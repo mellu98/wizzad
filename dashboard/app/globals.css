@@ -8749,9 +8749,9 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .an-x:hover { color: var(--ink); }
 .an-corpo { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 16px; align-items: start; }
 @media (max-width: 760px) { .an-corpo { grid-template-columns: 1fr; } }
-.an-frame img {
+.an-frame img, .an-frame video {
   width: 100%; border-radius: 10px; border: 1px solid var(--border);
-  max-height: 55vh; object-fit: contain; background: var(--bg);
+  max-height: 55vh; object-fit: contain; background: var(--bg); display: block;
 }
 .an-campi { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .an-scelte { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
@@ -10486,10 +10486,15 @@ body:has(.avviso-aperto) .tb-fixed { top: 62px; }
 
 /* La topbar galleggia sul contenuto: quando la pagina scorre, i numeri
    passavano DIETRO le pillole e si leggevano a meta' fra un bordo e l'altro.
-   Un velo sfumato dietro la fila chiude lo spiraglio senza inscatolarla. */
+   Un velo sfumato dietro la fila chiude lo spiraglio senza inscatolarla.
+   Il velo è RADIALE ancorato all'angolo in alto a destra, non un rettangolo
+   sfumato solo in basso: il rettangolo aveva un bordo sinistro netto che
+   tagliava le miniature a metà, e un bordo che si vede è peggio dello
+   spiraglio che chiudeva. Il radiale arriva trasparente PRIMA dei bordi
+   della scatola, quindi non esiste nessun filo dove il velo finisce. */
 .tb.tb-fixed::before {
-  content: ""; position: absolute; inset: -14px -22px -10px -22px;
-  background: linear-gradient(to bottom, var(--bg) 55%, transparent);
+  content: ""; position: absolute; inset: -14px -22px -30px -90px;
+  background: radial-gradient(145% 135% at 100% 0%, var(--bg) 28%, transparent 70%);
   pointer-events: none; z-index: -1;
 }
 
