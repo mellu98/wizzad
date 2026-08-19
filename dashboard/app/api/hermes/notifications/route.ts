@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { diagnosiStudio } from "@/lib/studio/diagnosi";
 
 export const dynamic = "force-dynamic";
 
@@ -47,12 +48,25 @@ export async function GET() {
     sum(((toolTokRes.data as { input_tokens: number | null; output_tokens: number | null }[] | null) ?? []).flatMap((r) => [r.input_tokens, r.output_tokens]));
 
   // "Azione richiesta" = cose che aspettano una decisione del CEO.
-  const actionCount = proposals.length + review.length;
+  // La diagnosi dello Studio vive QUI, non in un pannello della home: la
+  // home mostra il lavoro, la campanella mostra ciò che manca. Un guasto
+  // della diagnosi non spegne le notifiche.
+  let studio: { titolo: string; motivo: string; azione: string; gravita: string; href: string | null }[] = [];
+  try {
+    const diag = await diagnosiStudio();
+    studio = diag.blocchi.map((b) => ({
+      titolo: b.titolo, motivo: b.motivo, azione: b.azione,
+      gravita: b.gravita, href: b.href ?? null,
+    }));
+  } catch { /* la campanella vive anche senza diagnosi */ }
+
+  const actionCount = proposals.length + review.length + studio.filter((x) => x.gravita === "ferma").length;
 
   return NextResponse.json({
     ok: true,
     actionCount,
-    totalCount: actionCount + blocked.length + errors.length,
+    totalCount: actionCount + blocked.length + errors.length + studio.filter((x) => x.gravita !== "ferma").length,
+    studio,
     tokensMonth: tokens,
     proposals,
     review,

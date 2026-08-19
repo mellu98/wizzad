@@ -169,13 +169,17 @@ export default async function StudioPage() {
       </div>
 
       {/* ── I tre ingressi ─────────────────────────────────────────────── */}
+      {/* Il gesto principale, grosso e inequivocabile: come «Crea un
+          progetto» su CapCut. Dentro c'è lo stesso wizard guidato in tre
+          passi — il bottone è grande perché è la porta, non perché urla. */}
+      <StudioNewProject
+        avatars={avatars} angoli={angoliBibbia}
+        cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))}
+        recenti={recenti}
+        banner
+      />
+
       <div className="clh-ingressi" style={{ marginBottom: 14 }}>
-        <StudioNewProject
-          avatars={avatars} angoli={angoliBibbia}
-          cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))}
-          recenti={recenti}
-          ingresso
-        />
         <Link className="clh-ing clh-ing-acceso" href="/studio/framework">
           <span className="clh-ing-ic">◫</span>
           <span className="clh-ing-t">
@@ -199,132 +203,6 @@ export default async function StudioPage() {
             <em>{t("Tutto il materiale generato, attraverso i progetti")}</em>
           </span>
           <span className="clh-ing-f">›</span>
-        </Link>
-      </div>
-
-      {/* Perché non esce niente. Prima si scopriva solo dopo aver pagato
-          l'attesa, leggendo la colonna errore dell'ultimo job. */}
-      {diag.blocchi.length > 0 && (
-        <section style={{ marginBottom: 18 }}>
-          <div className="dg-lista">
-            {diag.blocchi.map((x) => (
-              <div className={`dg ${x.gravita}`} key={x.titolo}>
-                <span className="dg-ic">{x.gravita === "ferma" ? "✕" : "!"}</span>
-                <div className="dg-txt">
-                  <b>{x.titolo}</b>
-                  <p>{x.motivo}</p>
-                  <p className="dg-az">{x.azione}</p>
-                </div>
-                {x.href && <Link className="dg-vai" href={x.href}>{t("Sistema →")}</Link>}
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── Dove sei: i passi veri, e la settimana vera ────────────────── */}
-      <div className="clh-stato">
-        {/* Finiti i primi passi il pannello cambia mestiere: cinque spunte
-            tutte verdi non sono informazione, sono arredamento. Al loro posto
-            gli avvisi veri — cosa è fallito, cosa sta girando, cosa aspetta
-            te — in una lista che scorre dentro la stessa altezza. */}
-        {mancano > 0 ? (
-          <div className="clh-pannello">
-            <div className="clh-p-head">
-              <div>
-                <span className="clh-p-eti">{t("i primi passi")}</span>
-                <b>{`${mancano} ${mancano === 1 ? t("passo") : t("passi")} ${t("alla prima clip")}`}</b>
-              </div>
-              <span className="clh-p-conta">{fatti}<em> / {passi.length}</em></span>
-            </div>
-            <div className="clh-barra"><span style={{ width: `${(fatti / passi.length) * 100}%` }} /></div>
-            <div className="clh-passi">
-              {passi.map((p) => (
-                <Link key={p.id} className={`clh-passo ${p.fatto ? "fatto" : ""}`} href={p.href}>
-                  <span className="clh-passo-v">{p.fatto ? "✓" : "○"}</span>
-                  <span className="clh-passo-t"><b>{p.label}</b><em>{p.nota}</em></span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="clh-pannello">
-            <div className="clh-p-head">
-              <div>
-                <span className="clh-p-eti">{t("avvisi")}</span>
-                <b>{avvisi.length === 0
-                  ? t("niente da segnalare")
-                  : `${avvisi.length} ${avvisi.length === 1 ? t("cosa da sapere") : t("cose da sapere")}`}</b>
-              </div>
-              {daFermare > 0 && <span className="clh-p-conta clh-p-conta-ko">{daFermare}<em> {t("bloccanti")}</em></span>}
-            </div>
-            <div className="clh-avvisi">
-              {avvisi.length === 0 ? (
-                <p className="clh-avvisi-vuoto">
-                  {t("Nessun avviso: niente è fallito, niente è in coda, niente aspetta te. Qui compare solo ciò che è successo davvero.")}
-                </p>
-              ) : avvisi.map((a) => {
-                const riga = (
-                  <>
-                    <span className={`clh-av-ic ${a.gravita}`}>{a.gravita === "ferma" ? "✕" : a.gravita === "attenzione" ? "!" : "✓"}</span>
-                    <span className="clh-av-t">
-                      <b>{a.titolo}</b>
-                      <em>{a.testo}</em>
-                    </span>
-                    {a.quando && <span className="clh-av-q">{quandoBreve(a.quando)}</span>}
-                  </>
-                );
-                return a.href
-                  ? <Link key={a.id} className={`clh-av ${a.gravita}`} href={a.href}>{riga}</Link>
-                  : <div key={a.id} className={`clh-av ${a.gravita}`}>{riga}</div>;
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="clh-pannello clh-pannello-lat">
-          <div className="clh-p-head">
-            <div>
-              <span className="clh-p-eti">{t("questa settimana")}</span>
-              <b>{generateSettimana} {generateSettimana === 1 ? t("generazione") : t("generazioni")}</b>
-            </div>
-          </div>
-          <div className="clh-sett">
-            {settimana.map((g, i) => (
-              <span key={i} className={`clh-g ${g.n > 0 ? "pieno" : ""} ${g.oggi ? "oggi" : ""}`}>
-                <b>{g.n > 0 ? g.n : ""}</b>
-                <em>{g.iniziale}</em>
-              </span>
-            ))}
-          </div>
-          <div className="clh-nota-lat">
-            <b>{clipSettimana} {clipSettimana === 1 ? t("clip") : t("clip")} · {eur.format(b.speso)} {t("oggi")}</b>
-            <p>
-              {b.daily_cap > 0
-                ? `${t("Restano")} ${eur.format(b.residuo)} ${t("sul tetto di")} ${eur.format(b.daily_cap)}.`
-                : t("Tetto a zero: nessuna generazione può partire finché non lo alzi.")}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Lo stato degli strumenti: si guarda, non si legge ──────────── */}
-      <div className="st-stato">
-        <Link className={`st-stato-c ${b.daily_cap > 0 ? "" : "ko"}`} href="/studio/motori">
-          <b>{b.daily_cap > 0 ? eur.format(b.residuo) : t("Fermo")}</b>
-          <em>{t("Budget di oggi")}</em>
-        </Link>
-        <Link className={`st-stato-c ${prov.kie ? "" : "ko"}`} href="/studio/motori">
-          <b>{prov.kie ? t("KIE attivo") : t("Da collegare")}</b>
-          <em>{prov.higgsfield ? t("Higgsfield collegato") : t("Motori")}</em>
-        </Link>
-        <Link className={`st-stato-c ${conFoto > 0 ? "" : "ko"}`} href="/studio/avatar">
-          <b>{avatars.length} {t("avatar")}</b>
-          <em>{conFoto > 0 ? `${conFoto} ${t("con foto")}` : t("nessuno con foto")}</em>
-        </Link>
-        <Link className={`st-stato-c ${chiaviAttive > 0 ? "" : "ko"}`} href="/studio/collegamenti">
-          <b>{chiaviAttive} {t("chiavi MCP")}</b>
-          <em>{t("per il tuo Claude")}</em>
         </Link>
       </div>
 
@@ -408,86 +286,6 @@ export default async function StudioPage() {
         </div>
       </section>
 
-      {/* ── Le due strade grandi, e le tre stanze ──────────────────────── */}
-      <div className="clh-due" style={{ marginTop: 18 }}>
-        <Link className="clh-grande" href="/studio/framework">
-          <div className="clh-fig clh-fig-fw">
-            <span className="clh-fw-col"><i /><i /><i /><i /></span>
-            <span className="clh-frecce">→</span>
-            <span className="clh-quadro"><i className="clh-q-tit" /><i className="clh-q-sub" /></span>
-          </div>
-          <div className="clh-grande-t">
-            <b>{t("Framework di vendita")}</b>
-            <p>{t("31 ad che hanno funzionato, scomposte in sezioni: ogni posizione dice cosa deve ottenere, non «scrivi la scena 4»")}</p>
-          </div>
-          <span className="clh-prova">{t("Sfogliali")} ›</span>
-        </Link>
-
-        <Link className="clh-grande" href="/studio/statiche">
-          <div className="clh-fig clh-fig-st">
-            <span className="clh-st-g"><i /><i /><i /><i /><i /><i /></span>
-          </div>
-          <div className="clh-grande-t">
-            <b>{t("Statiche in blocco")}</b>
-            <p>{t("Riferimenti × lingue × varianti: la struttura si legge una volta, il copy si riscrive per ogni lingua")}</p>
-          </div>
-          <span className="clh-prova">{t("Provale")} ›</span>
-        </Link>
-      </div>
-
-      <div className="clh-tre" style={{ marginTop: 12 }}>
-        <Link className="clh-media" href="/studio/avatar">
-          <div className="clh-fig-m clh-m-av"><i /><i /><i /></div>
-          <b>{t("Avatar")}</b>
-          <p>{avatars.length} {t("personaggi")} · {conFoto} {t("con foto di riferimento")}</p>
-        </Link>
-        <Link className="clh-media" href="/studio/motori">
-          <div className="clh-fig-m clh-m-mot"><i /><i /></div>
-          <b>{t("Motori e budget")}</b>
-          <p>{t("Quale modello genera cosa, e il tetto di spesa giornaliero")}</p>
-        </Link>
-        <Link className="clh-media" href="/studio/collegamenti">
-          <div className="clh-fig-m clh-m-mcp"><i /><i /><i /></div>
-          <b>{t("Claude via MCP")}</b>
-          <p>{t("Il tuo Claude comanda lo Studio: il ragionamento lo paga il tuo abbonamento")}</p>
-        </Link>
-      </div>
-
-      <section style={{ marginTop: 18, marginBottom: 24 }}>
-        <div className="panel">
-          <div className="panel-head">
-            <h3>{t("Ultime generazioni")}</h3>
-            <Link className="tk-btn" href="/studio/libreria">{t("Libreria completa →")}</Link>
-          </div>
-          {jobs.length === 0 ? (
-            <p className="tk-muted">{t("Nessuna generazione finora.")}</p>
-          ) : (
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr><th>Job</th><th>{t("Tipo")}</th><th>{t("Stato")}</th><th style={{ textAlign: "right" }}>{t("Costo")}</th><th>{t("Quando")}</th></tr>
-                </thead>
-                <tbody>
-                  {jobs.map((j) => (
-                    <tr key={j.id}>
-                      <td>#{j.id}</td>
-                      <td>{j.kind === "video" ? t("Clip") : t("Immagine")}</td>
-                      <td className={j.status === "error" ? "tk-bad" : j.status === "done" ? "tk-good" : ""}>
-                        {j.status}{j.error ? ` — ${j.error}` : ""}
-                      </td>
-                      <td style={{ textAlign: "right" }}>
-                        {eur.format(Number(j.cost_actual ?? j.cost_estimate))}
-                        {j.cost_actual == null && <span className="tk-muted"> {t("(stima)")}</span>}
-                      </td>
-                      <td>{new Date(j.created_at).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
     </>
   );
 }

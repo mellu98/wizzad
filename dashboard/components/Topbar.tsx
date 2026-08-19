@@ -13,12 +13,14 @@ type Proposal = { id: number; section_path: string; title: string; source_agent:
 type TaskRow = { id: number; title: string; agent: string | null; updated_at: string };
 type RunErr = { id: number; agent: string; error: string | null; started_at: string };
 
+type BloccoStudio = { titolo: string; motivo: string; azione: string; gravita: string; href: string | null };
 type Notif = {
   actionCount: number; totalCount: number; tokensMonth: number;
   proposals: Proposal[]; review: TaskRow[]; blocked: TaskRow[]; errors: RunErr[];
+  studio?: BloccoStudio[];
 };
 
-const EMPTY: Notif = { actionCount: 0, totalCount: 0, tokensMonth: 0, proposals: [], review: [], blocked: [], errors: [] };
+const EMPTY: Notif = { actionCount: 0, totalCount: 0, tokensMonth: 0, proposals: [], review: [], blocked: [], errors: [], studio: [] };
 
 // Il sistema è multi-brand a livello dati (colonna `brand` ovunque): la lista
 // viene dal DB (accounts) e il brand attivo vive in un cookie di sessione.
@@ -316,6 +318,18 @@ export default function Topbar({ title }: { title?: string }) {
               <div className="tb-pop-head">{tr("/ NOTIFICHE")}</div>
 
               {n.totalCount === 0 && <div className="tb-empty">{tr("Tutto in ordine. Niente in attesa di te.")}</div>}
+
+              {(n.studio ?? []).length > 0 && (
+                <>
+                  <div className="tb-sec">{tr("Studio · cosa manca")}</div>
+                  {(n.studio ?? []).slice(0, 5).map((b) => (
+                    <Link className="tb-item" key={b.titolo} href={b.href ?? "/studio/motori"} onClick={() => setOpenPanel(null)}>
+                      <span className="tb-item-t">{b.gravita === "ferma" ? "✕ " : "! "}{b.titolo}</span>
+                      <span className="tb-item-s">{b.azione}</span>
+                    </Link>
+                  ))}
+                </>
+              )}
 
               {n.proposals.length > 0 && (
                 <>

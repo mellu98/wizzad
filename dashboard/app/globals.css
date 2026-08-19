@@ -7577,6 +7577,51 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .av-menu .pericolo b, .av-menu .pericolo i { color: var(--bad); }
 .av-menu button:disabled { opacity: .5; cursor: default; }
 
+/* ── Il bottegone: il gesto principale della pagina, a tutta larghezza.
+   Grande perché è la porta, non perché urla: dentro apre il wizard guidato. */
+.st-banner {
+  width: 100%; display: flex; align-items: center; justify-content: center; gap: 14px;
+  padding: 26px 24px; margin-bottom: 16px; border: none; border-radius: 18px; cursor: pointer;
+  background: linear-gradient(120deg, var(--accent), color-mix(in srgb, var(--series-2) 75%, var(--accent)));
+  color: #fff; text-align: left; position: relative; overflow: hidden;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.st-banner::after {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(90% 140% at 85% 0%, rgba(255,255,255,.18), transparent 60%);
+  pointer-events: none;
+}
+.st-banner:hover { transform: translateY(-1px); box-shadow: 0 14px 34px color-mix(in srgb, var(--accent) 35%, transparent); }
+.st-banner-ic {
+  width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; flex: none;
+  background: rgba(255,255,255,.18); font-size: 24px; font-weight: 700; line-height: 1;
+}
+.st-banner-t { display: flex; flex-direction: column; gap: 3px; }
+.st-banner-t b { font-size: 19px; font-weight: 800; letter-spacing: -.01em; }
+.st-banner-t em { font-style: normal; font-size: 12.5px; opacity: .85; }
+
+/* ── Nuovo avatar: le due strade del volto, grandi e spiegate ── */
+.av-nuovo-dlg { width: min(560px, 94vw); }
+.av-vie { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .av-vie { grid-template-columns: 1fr; } }
+.av-via {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 20px; border-radius: 16px; border: 1px solid var(--border-strong);
+  background: var(--surface-2); cursor: pointer; text-align: left; font-family: inherit;
+  color: var(--ink); transition: border-color .15s ease, transform .15s ease;
+}
+.av-via:hover { border-color: var(--accent); transform: translateY(-1px); }
+.av-via-ic { font-size: 26px; }
+.av-via b { font-size: 15px; }
+.av-via em { font-style: normal; font-size: 12px; color: var(--ink-secondary); line-height: 1.5; }
+.av-nuovo-p2 { display: flex; flex-direction: column; gap: 10px; }
+.av-nuovo-p2 input, .av-nuovo-p2 textarea {
+  padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 13.5px;
+}
+.av-nuovo-p2 textarea { min-height: 74px; resize: vertical; }
+.av-nuovo-nota { margin: 0; font-size: 12.5px; color: var(--ink-secondary); }
+
 /* il cestino: stessa forma ovunque, in alto a destra sulla cosa che elimina */
 .rf-del {
   position: absolute; top: 6px; right: 6px; z-index: 2;
@@ -11981,6 +12026,13 @@ a.clh-av:hover { border-color: var(--accent); }
 .snp-guida { margin: 6px 0 10px; font-size: 12px; color: var(--ink-secondary); line-height: 1.55; max-width: 640px; }
 .snp-nota { margin: 6px 0 0; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; }
 .snp-nota b { color: var(--ink-secondary); }
+.snp-opzioni {
+  display: inline-flex; align-items: baseline; gap: 7px; margin: 10px 0 2px;
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--ink-secondary); font-size: 12.5px; font-weight: 700; font-family: inherit;
+}
+.snp-opzioni:hover { color: var(--ink); }
+.snp-opzioni em { font-style: normal; font-weight: 400; font-size: 11px; color: var(--ink-muted); }
 
 /* Il framework che scrive il copy: la scelta sta accanto al bottone. */
 .fw-copysubito { display: flex; gap: 9px; align-items: flex-start; margin-top: 9px;

@@ -12,13 +12,16 @@ import { FLOWS, durataFlow } from "@/lib/studio/flows";
 // senza il quadro. Tre passi brevi dicono in che ordine si decide e PERCHÉ
 // ogni informazione serve — così il progetto parte già completo e la prima
 // generazione lavora verso l'ad finale, non verso un segnaposto.
-export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, recenti = {} }: {
+export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, banner = false, recenti = {} }: {
   avatars: { id: number; name: string }[];
   /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
   angoli?: string[];
   cartelle?: { id: number; name: string }[];
   /** true per la card d'ingresso della home: stesso dialog, altro vestito */
   ingresso?: boolean;
+  /** true per il bottegone a tutta larghezza in testa alla home: il gesto
+      principale, grosso come su CapCut — stesso wizard guidato dentro */
+  banner?: boolean;
   /**
    * Quante volte ogni stile è stato usato negli ultimi progetti.
    *
@@ -33,7 +36,8 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const router = useRouter();
   const t = useT();
   const [aperto, setAperto] = useState(false);
-  const [passo, setPasso] = useState<1 | 2 | 3>(1);
+  const [passo, setPasso] = useState<1 | 2>(1);
+  const [opzioni, setOpzioni] = useState(false);
   const [stile, setStile] = useState(STILE_DEFAULT);
   const [nome, setNome] = useState("");
   const [angolo, setAngolo] = useState("");
@@ -101,16 +105,26 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
     { nome: "Artigianale", sub: "Stop-motion: plastilina, lana, miniature. Si ferma il pollice." },
   ];
 
-  const PASSI: { n: 1 | 2 | 3; eti: string; guida: string }[] = [
+  // Due passi, non tre: lo stile e il nome. Tutto il resto ha un default che
+  // funziona (7 beat, 9:16, angolo dalla Bibbia) e sta sotto «Opzioni» —
+  // a prova di principiante significa che la strada corta È la strada.
+  const PASSI: { n: 1 | 2; eti: string; guida: string }[] = [
     { n: 1, eti: "Stile", guida: "Come si presenta nel feed. Il contrasto ferma il pollice: ruota gli stili, non ripetere quello che il feed ha già imparato." },
-    { n: 2, eti: "Informazioni", guida: "Il quadro che guida ogni scena: nome, formato, chi parla e con quale angolo. Dirle ora fa lavorare l'AI verso l'ad finale fin dalla prima generazione." },
-    { n: 3, eti: "Struttura", guida: "L'ordine in cui le informazioni devono arrivare perché qualcuno compri. Un flow del catalogo dà a ogni scena il suo compito di vendita." },
+    { n: 2, eti: "Nome e via", guida: "Un nome, il formato, chi parla — e crea. Il resto ha un default che funziona e sta sotto Opzioni." },
   ];
   const corrente = PASSI[passo - 1];
 
   return (
     <>
-      {ingresso ? (
+      {banner ? (
+        <button className="st-banner" type="button" onClick={apri}>
+          <span className="st-banner-ic">＋</span>
+          <span className="st-banner-t">
+            <b>{t("Crea un'ad")}</b>
+            <em>{t("Tre passi guidati: stile, informazioni, struttura — poi scrive e gira lei")}</em>
+          </span>
+        </button>
+      ) : ingresso ? (
         <button className="clh-ing clh-ing-scuro" onClick={apri} type="button">
           <span className="clh-ing-ic">✦</span>
           <span className="clh-ing-t">
@@ -136,8 +150,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
               {PASSI.map((p) => (
                 <button key={p.n} type="button" role="tab" aria-selected={passo === p.n}
                   className={`snp-passo ${passo === p.n ? "on" : ""} ${passo > p.n ? "fatto" : ""}`}
-                  disabled={p.n > passo && !(p.n === 3 && passo2ok)}
-                  onClick={() => { if (p.n < passo || (p.n === 3 && passo2ok) || p.n === passo) setPasso(p.n); }}>
+                  onClick={() => setPasso(p.n)}>
                   <span className="snp-passo-n">{passo > p.n ? "✓" : p.n}</span> {t(p.eti)}
                 </button>
               ))}
@@ -209,66 +222,47 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                     </datalist>
                   )}
                 </div>
-                <p className="snp-nota">{t("L'angolo è il punto di vista che vende: chi lo lascia vuoto lo eredita dalla Bibbia del brand. Tutto si cambia anche dopo, dal progetto.")}</p>
-              </>)}
-
-              {passo === 3 && (<>
-                <label className="snp-flow-eti">Flow di vendita — l&apos;ordine in cui le informazioni devono arrivare
-                  <select value={flow} onChange={(e) => setFlow(e.target.value)}>
-                    <option value="">7 beat standard (nessun flow)</option>
-                    <option value="vuoto">Vuota — nessuna scena, parti da zero</option>
-                    {FLOWS.map((f) => (
-                      <option key={f.id} value={f.id}>{f.nome} — {f.sezioni.length} sezioni, ~{durataFlow(f.id)}s · {f.fonte}</option>
-                    ))}
-                  </select>
-                </label>
-                {flow === "" && (
-                  <p className="snp-quando">
-                    I 7 beat standard: hook, problema, meccanismo, prodotto, prova, offerta, chiusura.
-                    La partenza giusta quando non sai ancora quale flow serve.
-                  </p>
-                )}
-                {flow === "vuoto" && (
-                  <p className="snp-quando">
-                    Il progetto nasce senza scene: le costruisci dalla Lavagna (riferimento, copy o framework)
-                    o le aggiungi a mano una per una.
-                  </p>
-                )}
-                {flow && flow !== "vuoto" && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
-
-                {cartelle.length > 0 && (
-                  <div className="snp-fields">
-                    <select value={cartella} onChange={(e) => setCartella(e.target.value)} title="In quale cartella nasce il progetto">
-                      <option value="">🗂 Senza cartella</option>
-                      {cartelle.map((c) => <option key={c.id} value={c.id}>🗂 {c.name}</option>)}
+                <button type="button" className="snp-opzioni" aria-expanded={opzioni}
+                  onClick={() => setOpzioni((v) => !v)}>
+                  {opzioni ? "▾" : "▸"} {t("Opzioni")} <em>{t("flow di vendita, angolo, cartella — hanno già un default che funziona")}</em>
+                </button>
+                {opzioni && (<>
+                  <label className="snp-flow-eti">{t("Flow di vendita — l'ordine in cui le informazioni arrivano")}
+                    <select value={flow} onChange={(e) => setFlow(e.target.value)}>
+                      <option value="">{t("7 beat standard (consigliato)")}</option>
+                      <option value="vuoto">{t("Vuota — nessuna scena, parti da zero")}</option>
+                      {FLOWS.map((f) => (
+                        <option key={f.id} value={f.id}>{f.nome} — {f.sezioni.length} sezioni, ~{durataFlow(f.id)}s · {f.fonte}</option>
+                      ))}
                     </select>
-                  </div>
-                )}
-
-                {/* Il riepilogo prima di creare: quello che il progetto sa già. */}
-                <p className="snp-nota">
-                  <b>{scelto.icon} {scelto.nome}</b> · {formato}
-                  {avatarId ? ` · ${avatars.find((a) => String(a.id) === avatarId)?.name ?? ""}` : ""}
-                  {angolo ? ` · ${angolo}` : ` · ${t("angolo dalla Bibbia")}`}
-                </p>
+                  </label>
+                  {flow && flow !== "vuoto" && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
+                  {cartelle.length > 0 && (
+                    <div className="snp-fields">
+                      <select value={cartella} onChange={(e) => setCartella(e.target.value)} title="In quale cartella nasce il progetto">
+                        <option value="">🗂 {t("Senza cartella")}</option>
+                        {cartelle.map((c) => <option key={c.id} value={c.id}>🗂 {c.name}</option>)}
+                      </select>
+                    </div>
+                  )}
+                </>)}
+                <p className="snp-nota">{t("L'angolo vuoto si eredita dalla Bibbia del brand. Tutto si cambia anche dopo, dal progetto.")}</p>
               </>)}
 
               <div className="snp-actions">
                 {err && <span className="tk-bad" style={{ fontSize: 12 }}>{err}</span>}
                 {passo > 1 && (
-                  <button className="tk-btn" onClick={() => setPasso((p) => (p === 3 ? 2 : 1))} type="button">← {t("Indietro")}</button>
+                  <button className="tk-btn" onClick={() => setPasso(1)} type="button">← {t("Indietro")}</button>
                 )}
                 <button className="tk-btn" onClick={() => setAperto(false)} type="button">{t("Annulla")}</button>
-                {passo < 3 ? (
-                  <button className="sb-all" type="button"
-                    disabled={passo === 2 && !passo2ok}
-                    title={passo === 2 && !passo2ok ? t("Serve un nome — e l'avatar, se lo stile lo richiede") : undefined}
-                    onClick={() => setPasso((p) => (p === 1 ? 2 : 3))}>
+                {passo === 1 ? (
+                  <button className="sb-all" type="button" onClick={() => setPasso(2)}>
                     {t("Avanti")} →
                   </button>
                 ) : (
-                  <button className="sb-all" onClick={crea} disabled={busy || !passo2ok} type="button">
-                    {busy ? t("Creo…") : flow === "vuoto" ? t("Crea vuota") : flow ? t("Crea con questo flow") : t("Crea con i 7 beat")}
+                  <button className="sb-all" onClick={crea} disabled={busy || !passo2ok} type="button"
+                    title={!passo2ok ? t("Serve un nome — e l'avatar, se lo stile lo richiede") : undefined}>
+                    {busy ? t("Creo…") : `✦ ${t("Crea l'ad")}`}
                   </button>
                 )}
               </div>

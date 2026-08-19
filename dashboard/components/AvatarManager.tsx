@@ -32,6 +32,12 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   const [descr, setDescr] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  // Il wizard «Nuovo avatar»: PRIMA il volto (foto vere o ritratto AI), poi
+  // il nome. È l'ordine del mestiere: un avatar senza foto non tiene il
+  // volto, e scoprirlo dopo aver compilato un form è scoprirlo tardi.
+  const [nuovoAperto, setNuovoAperto] = useState(false);
+  const [nuovoVia, setNuovoVia] = useState<"foto" | "ai" | null>(null);
+  const [nuoveFoto, setNuoveFoto] = useState<File[]>([]);
   // Il compositore di scene, uno per avatar: idea + stile.
   const [idea, setIdea] = useState<Record<number, string>>({});
   const [stile, setStile] = useState<Record<number, string>>({});
@@ -123,11 +129,23 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
 
   async function crea() {
     if (!nome.trim() || busy) return;
+    if (nuovoVia === "ai" && !descr.trim()) { setMsg("Per il ritratto AI serve la descrizione: età, aspetto, come si veste."); return; }
     setBusy("crea");
-    const j = await post({ azione: "crea", nome, descrizione: descr });
-    if (j.ok) { setNome(""); setDescr(""); await ricarica(); router.refresh(); }
-    else setMsg(j.error);
-    setBusy(null);
+    try {
+      const j = await post({ azione: "crea", nome, descrizione: descr });
+      if (!j.ok) { setMsg(j.error); return; }
+      const id = Number(j.id);
+      if (nuovoVia === "foto" && nuoveFoto.length) {
+        for (const f of nuoveFoto) await caricaFotoId(id, f);
+        setMsg(`${nome}: avatar creato con ${nuoveFoto.length} foto di riferimento. Ora ha un volto: ogni generazione lo allega.`);
+      } else if (nuovoVia === "ai") {
+        const r = await post({ azione: "genera_ritratto", id });
+        if (r.ok) { setMsg(`${nome}: avatar creato, ritratto in generazione (${eur(r.stima)}) — compare da solo fra le foto di riferimento.`); setInGen((g) => [...g, id]); avviaPolling(); }
+        else setMsg(`${nome}: avatar creato, ma il ritratto non è partito — ${r.error}`);
+      }
+      setNome(""); setDescr(""); setNuoveFoto([]); setNuovoVia(null); setNuovoAperto(false);
+      await ricarica(); router.refresh();
+    } finally { setBusy(null); }
   }
 
   async function salvaDescrizione(a: Avatar, testo: string) {
@@ -162,14 +180,15 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
     setBusy(null);
   }
 
-  async function caricaFoto(a: Avatar, file: File) {
-    setBusy(`up-${a.id}`); setMsg(null);
+  async function caricaFoto(a: Avatar, file: File) { return caricaFotoId(a.id, file); }
+  async function caricaFotoId(avatarId: number, file: File) {
+    setBusy(`up-${avatarId}`); setMsg(null);
     try {
       const firma = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) })).json();
       if (!firma.ok) throw new Error(firma.error);
       const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/jpeg" }, body: file });
       if (!put.ok) throw new Error(`Upload fallito (${put.status})`);
-      const reg = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "registra_avatar", avatar_id: a.id, path: firma.path }) })).json();
+      const reg = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "registra_avatar", avatar_id: avatarId, path: firma.path }) })).json();
       if (!reg.ok) throw new Error(reg.error);
       await ricarica();
     } catch (e) {
@@ -191,6 +210,80 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   return (
     <div className="av">
       {msg && <div className="sb-msg">{msg}</div>}
+
+      {/* Il gesto principale, grosso e in testa: come «Crea un progetto» di
+          CapCut. Tutto il resto della pagina è gestione; questo è l'inizio. */}
+      <button className="st-banner" type="button" onClick={() => { setNuovoAperto(true); setNuovoVia(null); }}>
+        <span className="st-banner-ic">＋</span>
+        <span className="st-banner-t">
+          <b>Crea un avatar</b>
+          <em>Il volto che resta uguale in tutte le clip — parti dalle foto</em>
+        </span>
+      </button>
+
+      {nuovoAperto && (
+        <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) setNuovoAperto(false); }}>
+          <div className="an-dlg av-nuovo-dlg">
+            <div className="an-head">
+              <b>Nuovo avatar</b>
+              <span className="tk-muted">prima il volto, poi il nome: è quello che tiene ferme le clip</span>
+              <button className="an-x" type="button" onClick={() => setNuovoAperto(false)} aria-label="Chiudi">✕</button>
+            </div>
+
+            {/* Passo 1 — il volto. Due strade grandi, spiegate. */}
+            {!nuovoVia && (
+              <div className="av-vie">
+                <label className="av-via">
+                  <input type="file" accept="image/*" multiple hidden
+                    onChange={(e) => {
+                      const fs = Array.from(e.target.files ?? []).slice(0, 6);
+                      if (fs.length) { setNuoveFoto(fs); setNuovoVia("foto"); }
+                    }} />
+                  <span className="av-via-ic">📷</span>
+                  <b>Carica le tue foto</b>
+                  <em>La strada giusta se l&apos;avatar sei tu o una persona vera: 1–6 ritratti nitidi, il volto ben visibile.</em>
+                </label>
+                <button type="button" className="av-via" onClick={() => setNuovoVia("ai")}>
+                  <span className="av-via-ic">✨</span>
+                  <b>Fallo creare all&apos;AI</b>
+                  <em>Descrivi la persona e il ritratto si genera: diventa la prima foto di riferimento.</em>
+                </button>
+              </div>
+            )}
+
+            {/* Passo 2 — nome (e descrizione, che per l'AI è il ritratto). */}
+            {nuovoVia && (
+              <div className="av-nuovo-p2">
+                {nuovoVia === "foto" ? (
+                  <p className="av-nuovo-nota">
+                    <b>{nuoveFoto.length}</b> foto scelte — entrano come riferimenti: ogni generazione le allega.
+                    <label className="day-link" style={{ cursor: "pointer", marginLeft: 6 }}>
+                      cambia
+                      <input type="file" accept="image/*" multiple hidden
+                        onChange={(e) => { const fs = Array.from(e.target.files ?? []).slice(0, 6); if (fs.length) setNuoveFoto(fs); }} />
+                    </label>
+                  </p>
+                ) : (
+                  <p className="av-nuovo-nota">Il ritratto si genera dalla descrizione: più è concreta, più il volto è tuo.</p>
+                )}
+                <input value={nome} onChange={(e) => setNome(e.target.value)} autoFocus
+                  placeholder="Nome (es. Laura, 45 anni)" />
+                <textarea value={descr} onChange={(e) => setDescr(e.target.value)}
+                  placeholder={nuovoVia === "ai"
+                    ? "Descrizione PER IL RITRATTO: età, aspetto, capelli, come si veste, dove vive…"
+                    : "Descrizione (facoltativa): età, aspetto, come si veste — aiuta le scene"} />
+                <div className="snp-actions">
+                  <button className="tk-btn" type="button" onClick={() => { setNuovoVia(null); setNuoveFoto([]); }}>← Indietro</button>
+                  <button className="sb-all" type="button" onClick={crea}
+                    disabled={busy === "crea" || !nome.trim() || (nuovoVia === "ai" && !descr.trim())}>
+                    {busy === "crea" ? "Creo…" : nuovoVia === "foto" ? `Crea con ${nuoveFoto.length} foto` : "Crea e genera il ritratto"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="av-grid">
         {avatars.map((a) => {
@@ -355,14 +448,6 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
         />
       )}
 
-      <div className="av-new">
-        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome (es. Laura, 45 anni)" />
-        <input value={descr} onChange={(e) => setDescr(e.target.value)}
-          placeholder="Descrizione: età, aspetto, come si veste, dove vive…" />
-        <button className="tk-btn" onClick={crea} disabled={!nome.trim() || busy === "crea"} type="button">
-          ＋ Crea avatar
-        </button>
-      </div>
     </div>
   );
 }
