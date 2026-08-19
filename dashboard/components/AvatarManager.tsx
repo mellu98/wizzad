@@ -311,20 +311,21 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                             {c.kind !== "video" && (
                               <button type="button" role="menuitem" disabled={busy === `anima-${c.id}`}
                                 onClick={() => { setMenu(null); setDaAnimare(c); }}>
-                                ▶ Anima — da scena a clip
+                                <i>▶</i><span><b>Anima</b><em>da scena a clip</em></span>
                               </button>
                             )}
                             <button type="button" role="menuitem"
                               onClick={() => { setMenu(null); setScheda(c.id); }}>
-                              ⓘ Scheda — prompt, motore, costo
+                              <i>ⓘ</i><span><b>Scheda</b><em>prompt, motore, costo</em></span>
                             </button>
                             <a role="menuitem" href={c.url} target="_blank" rel="noreferrer" download
                               onClick={() => setMenu(null)}>
-                              ⬇ Scarica
+                              <i>⬇</i><span><b>Scarica</b></span>
                             </a>
+                            <div className="av-menu-sep" aria-hidden />
                             <button type="button" role="menuitem" className="pericolo"
                               onClick={() => { setMenu(null); void eliminaClip(c); }}>
-                              🗑 Elimina
+                              <i>🗑</i><span><b>Elimina</b></span>
                             </button>
                           </div>
                         )}

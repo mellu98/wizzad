@@ -2,6 +2,8 @@ import Link from "next/link";
 import SitoNav from "@/components/SitoNav";
 import SitoFooter from "@/components/SitoFooter";
 import SitoChat from "@/components/SitoChat";
+import SitoReveal from "@/components/SitoReveal";
+import VideoSito from "@/components/VideoSito";
 
 export const dynamic = "force-static";
 
@@ -63,10 +65,11 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Il mockup: lo storyboard, cioè la schermata in cui si passa il
-            tempo. Disegnato in CSS — nessuna immagine da caricare, e resta
-            nitido a ogni densità di schermo. */}
+        {/* Il video demo quando c'è (public/sito/hero.mp4); finché non c'è,
+            il mockup dello storyboard disegnato in CSS — la schermata in cui
+            si passa il tempo, nitida a ogni densità. */}
         <div className="lp2-hero-mock">
+          <VideoSito nome="hero.mp4" ratio="4 / 5" label="La demo dello Studio">
           <div className="lp2-mock sb">
             <div className="lp2-mock-bar">
               <span className="lp2-mock-dot" /><span className="lp2-mock-dot" /><span className="lp2-mock-dot" />
@@ -99,6 +102,7 @@ export default function Home() {
               </div>
             </div>
           </div>
+          </VideoSito>
         </div>
       </header>
 
@@ -109,6 +113,42 @@ export default function Home() {
             {[...STILI, ...STILI].map((s, i) => (
               <span key={i}>{s}</span>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── La trasformazione: da un'ad che funziona alla tua ─────────── */}
+      <section className="lp2-sez" id="trasformazione">
+        <p className="lp2-kicker" data-reveal>DALLA LORO ALLA TUA</p>
+        <h2 data-reveal>Un&apos;ad che funziona già.<br /><em>Rigirata col tuo prodotto.</em></h2>
+        <p className="lp2-sez-sub" data-reveal>
+          Il punto di partenza non è la pagina bianca: è un&apos;ad che spende da settimane.
+          La struttura resta, le parole e il volto diventano tuoi.
+        </p>
+        <div className="lp2-trasf" data-reveal>
+          <div className="lp2-trasf-col">
+            <VideoSito nome="riferimento.mp4" ratio="9 / 16" label="L'ad di riferimento" />
+            <b>1 · Il riferimento</b>
+            <p>Un&apos;ad che gira: trascritta parola per parola, tradotta e smontata in frame.</p>
+          </div>
+          <span className="lp2-trasf-freccia" aria-hidden>→</span>
+          <div className="lp2-trasf-col">
+            <div className="lp2-trasf-copione">
+              <span className="lp2-mock-tag">HOOK · 8s · 22 parole</span>
+              <p>«Se russi, non è il naso. È la mandibola che scivola indietro.»</p>
+              <span className="lp2-mock-tag">PROBLEMA · 5s · 13 parole</span>
+              <p>«Le fascette non tengono la bocca chiusa: tengono il naso aperto.»</p>
+              <span className="lp2-mock-tag">DIMOSTRAZIONE · 10s</span>
+              <p>«Il bite tiene la mandibola avanti. Le vie aeree restano aperte.»</p>
+            </div>
+            <b>2 · Riscritta, non tradotta</b>
+            <p>Stessi beat, parole del tuo mercato. Ogni scena col budget parole della sua durata.</p>
+          </div>
+          <span className="lp2-trasf-freccia" aria-hidden>→</span>
+          <div className="lp2-trasf-col">
+            <VideoSito nome="risultato.mp4" ratio="9 / 16" label="La tua ad, girata" />
+            <b>3 · Girata col tuo avatar</b>
+            <p>Stesso volto in ogni clip, voce unica, lip-sync sulle parole esatte. Pronta dal montaggio.</p>
           </div>
         </div>
       </section>
@@ -329,6 +369,86 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── Confronto coi tool che il lettore ha già aperto ──────────── */}
+      <section className="lp2-sez" id="confronto">
+        <p className="lp2-kicker" data-reveal>CONFRONTO</p>
+        <h2 data-reveal>Higgsfield genera clip.<br /><em>Jarvis produce l&apos;ad.</em></h2>
+        <p className="lp2-sez-sub" data-reveal>
+          I generatori sono ottimi a fare clip — e infatti Jarvis li usa come motori. La
+          differenza sta prima e dopo la clip: il metodo di vendita del copione, il
+          personaggio che non cambia faccia, la variante che non ripaga le clip già pagate.
+        </p>
+        <div className="lp2-cfr-wrap" data-reveal>
+          <table className="lp2-cfr">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col" className="io">Jarvis</th>
+                <th scope="col">Higgsfield</th>
+                <th scope="col">Arcads / HeyGen</th>
+                <th scope="col">A mano (5+ tool)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Il copy è un metodo di vendita</th>
+                <td className="io">✓ 33 flow, 72 sezioni: ogni scena sa cosa deve ottenere</td>
+                <td>prompt libero</td>
+                <td>script tuo o template</td>
+                <td>docs + chat AI a parte</td>
+              </tr>
+              <tr>
+                <th scope="row">Stesso volto in tutte le clip</th>
+                <td className="io">✓ per costruzione: foto bloccate allegate a ogni generazione</td>
+                <td>~ riferimenti da riallegare a mano</td>
+                <td>✓ sui loro attori</td>
+                <td>✕ da rifare a ogni tool</td>
+              </tr>
+              <tr>
+                <th scope="row">Parte da un&apos;ad che funziona</th>
+                <td className="io">✓ trascritta, tradotta, smontata in frame e riscritta</td>
+                <td>✕</td>
+                <td>~ script da incollare</td>
+                <td>a mano</td>
+              </tr>
+              <tr>
+                <th scope="row">Variante senza ripagare le clip</th>
+                <td className="io">✓ la battuta identica riusa la clip, il ritocco ridoppia a 1/6</td>
+                <td>✕ si rigenera</td>
+                <td>✕ si rigenera</td>
+                <td>✕</td>
+              </tr>
+              <tr>
+                <th scope="row">Spesa dichiarata prima</th>
+                <td className="io">✓ prenotata sul tetto giornaliero: senza capienza non parte</td>
+                <td>crediti a consumo</td>
+                <td>abbonamento a scatti</td>
+                <td>5 fatture separate</td>
+              </tr>
+              <tr>
+                <th scope="row">Montaggio in uscita</th>
+                <td className="io">✓ progetto pronto: voce unica, sottotitoli sui tempi veri</td>
+                <td>✕ scarichi le clip</td>
+                <td>~ video singolo</td>
+                <td>CapCut a mano</td>
+              </tr>
+              <tr>
+                <th scope="row">Più brand separati</th>
+                <td className="io">✓ dati, avatar, Bibbia e budget per brand</td>
+                <td>✕</td>
+                <td>~ workspace</td>
+                <td>cartelle e disciplina</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="lp2-cfr-nota" data-reveal>
+          Confronto sulle funzioni pubbliche dei rispettivi prodotti — verificalo aprendoli.
+          Su singole funzioni esistono strumenti più profondi:{" "}
+          <Link href="/confronto">il punto non è fare tutto meglio, è non ricopiare il contesto sei volte →</Link>
+        </p>
+      </section>
+
       {/* ── Prezzi ────────────────────────────────────────────────────── */}
       <section className="lp2-sez" id="prezzi">
         <p className="lp2-kicker">PREZZI</p>
@@ -393,6 +513,34 @@ export default function Home() {
         </p>
       </section>
 
+      {/* ── Domande vere, risposte corte ─────────────────────────────── */}
+      <section className="lp2-sez" id="faq">
+        <p className="lp2-kicker" data-reveal>DOMANDE</p>
+        <h2 data-reveal>Quello che chiedono<br /><em>prima di entrare.</em></h2>
+        <div className="lp2-faq" data-reveal>
+          <details>
+            <summary>Serve saper scrivere prompt?</summary>
+            <p>No. Il prompt lo monta il sistema: tu scegli lo stile, scrivi (o approvi) il copione, e la regia si rilegge in italiano prima di pagare un frame. L&apos;unico posto col prompt libero è la pagina Genera, ed è una scelta.</p>
+          </details>
+          <details>
+            <summary>Quanto costa generare un&apos;ad?</summary>
+            <p>Il copy costa millesimi, un frame centesimi, una clip circa cinquanta centesimi: un&apos;ad da 15 scene sta sotto i 10 €. Il costo è prenotato prima di partire sul tuo tetto giornaliero, e ogni generazione resta in libreria col suo costo scritto.</p>
+          </details>
+          <details>
+            <summary>Posso usare la mia faccia?</summary>
+            <p>Sì: l&apos;avatar nasce dalle tue foto di riferimento, e sono quelle a entrare in ogni generazione. È il caso dell&apos;infobusiness: il personaggio sei tu, anche quando non giri tu.</p>
+          </details>
+          <details>
+            <summary>E se ho già Higgsfield o un altro generatore?</summary>
+            <p>Jarvis non li sostituisce come motori: li usa. La chiave del provider resta tua e il suo costo resta visibile. Quello che aggiunge è il metodo prima (flow, copione, budget parole) e il montaggio dopo.</p>
+          </details>
+          <details>
+            <summary>I miei dati restano miei?</summary>
+            <p>Ogni brand ha i suoi dati, i suoi avatar e la sua Bibbia, separati per costruzione. Le regole complete e i limiti dichiarati stanno nella pagina <Link href="/trasparenza">Trasparenza</Link>.</p>
+          </details>
+        </div>
+      </section>
+
       {/* ── Chiusura ──────────────────────────────────────────────────── */}
       <section className="lp2-fine">
         <h2>La prossima ad<br />la giri <em>oggi.</em></h2>
@@ -407,6 +555,7 @@ export default function Home() {
 
       <SitoFooter />
       <SitoChat />
+      <SitoReveal />
     </div>
   );
 }

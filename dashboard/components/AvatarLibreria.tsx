@@ -166,18 +166,19 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
                   {c.kind !== "video" && (
                     <button type="button" role="menuitem" disabled={busy === `anima-${c.id}`}
                       onClick={() => { setMenu(null); setDaAnimare(c); }}>
-                      ▶ {t("Anima — da scena a clip")}
+                      <i>▶</i><span><b>{t("Anima")}</b><em>{t("da scena a clip")}</em></span>
                     </button>
                   )}
                   <button type="button" role="menuitem" onClick={() => { setMenu(null); setScheda(c.id); }}>
-                    ⓘ {t("Scheda — prompt, motore, costo")}
+                    <i>ⓘ</i><span><b>{t("Scheda")}</b><em>{t("prompt, motore, costo")}</em></span>
                   </button>
                   <a role="menuitem" href={c.url} target="_blank" rel="noreferrer" download onClick={() => setMenu(null)}>
-                    ⬇ {t("Scarica")}
+                    <i>⬇</i><span><b>{t("Scarica")}</b></span>
                   </a>
+                  <div className="av-menu-sep" aria-hidden />
                   <button type="button" role="menuitem" className="pericolo"
                     onClick={() => { setMenu(null); void elimina(c); }}>
-                    🗑 {t("Elimina")}
+                    <i>🗑</i><span><b>{t("Elimina")}</b></span>
                   </button>
                 </div>
               )}
