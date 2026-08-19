@@ -22,15 +22,15 @@ export const maxDuration = 120;
 //   - prima di toccare contenuto esistente si registra un backup;
 //   - una sezione bloccata non si scrive: si deposita una proposta.
 
-const SEZIONI_LANDING: { chiave: string; path: string; descrizione: string }[] = [
-  { chiave: "brand_core", path: "00-brand-core/brand-core", descrizione: "Identità e posizionamento del brand COME EMERGONO DALLA PAGINA: che promessa fa, con che tono parla, cosa lo distingue." },
-  { chiave: "caratteristiche", path: "01-product/caratteristiche", descrizione: "Le caratteristiche CONCRETE del prodotto dichiarate nella pagina: materiali, misure, funzionamento, contenuto della confezione." },
-  { chiave: "benefici", path: "01-product/benefici", descrizione: "I benefici promessi nella pagina, ognuno come lo vive il cliente. Solo quelli scritti, senza aggiungerne." },
-  { chiave: "avatar", path: "02-avatar/avatar", descrizione: "A chi parla la pagina: età, situazione, contesto di vita del cliente tipo, per come la pagina lo ritrae o gli si rivolge." },
-  { chiave: "pain_points", path: "02-avatar/pain-points", descrizione: "I problemi e i fastidi che la pagina nomina o mostra: le scene di dolore quotidiano usate per farsi riconoscere." },
-  { chiave: "gap_emotivo", path: "02-avatar/gap-emotivo", descrizione: "La distanza emotiva fra il prima e il dopo che la pagina racconta: da che stato si parte, a che stato si promette di arrivare." },
-  { chiave: "angle", path: "04-strategia/angle", descrizione: "Gli angoli di comunicazione usati dalla pagina, come elenco puntato: ogni leva distinta con cui la pagina attacca (una per riga, con -)." },
-  { chiave: "landing", path: "04-strategia/landing", descrizione: "La struttura della pagina: in che ordine arrivano le sezioni (hook, prova, offerta…), che offerta fa, che garanzie e che CTA usa. Più l'URL." },
+const SEZIONI_LANDING: { chiave: string; path: string; titolo: string; descrizione: string }[] = [
+  { chiave: "brand_core", path: "00-brand-core/brand-core", titolo: "Brand core", descrizione: "Identità e posizionamento del brand COME EMERGONO DALLA PAGINA: che promessa fa, con che tono parla, cosa lo distingue." },
+  { chiave: "caratteristiche", path: "01-product/caratteristiche", titolo: "Caratteristiche", descrizione: "Le caratteristiche CONCRETE del prodotto dichiarate nella pagina: materiali, misure, funzionamento, contenuto della confezione." },
+  { chiave: "benefici", path: "01-product/benefici", titolo: "Benefici", descrizione: "I benefici promessi nella pagina, ognuno come lo vive il cliente. Solo quelli scritti, senza aggiungerne." },
+  { chiave: "avatar", path: "02-avatar/avatar", titolo: "Avatar", descrizione: "A chi parla la pagina: età, situazione, contesto di vita del cliente tipo, per come la pagina lo ritrae o gli si rivolge." },
+  { chiave: "pain_points", path: "02-avatar/pain-points", titolo: "Pain points", descrizione: "I problemi e i fastidi che la pagina nomina o mostra: le scene di dolore quotidiano usate per farsi riconoscere." },
+  { chiave: "gap_emotivo", path: "02-avatar/gap-emotivo", titolo: "Gap emotivo", descrizione: "La distanza emotiva fra il prima e il dopo che la pagina racconta: da che stato si parte, a che stato si promette di arrivare." },
+  { chiave: "angle", path: "04-strategia/angle", titolo: "Angle", descrizione: "Gli angoli di comunicazione usati dalla pagina, come elenco puntato: ogni leva distinta con cui la pagina attacca (una per riga, con -)." },
+  { chiave: "landing", path: "04-strategia/landing", titolo: "Landing", descrizione: "La struttura della pagina: in che ordine arrivano le sezioni (hook, prova, offerta…), che offerta fa, che garanzie e che CTA usa. Più l'URL." },
 ];
 
 /**
@@ -204,9 +204,21 @@ export async function POST(req: Request) {
     const sel = await supabase.from("bibbia_sections")
       .select("id, content, locked, title").eq("brand", BRAND).eq("path", s.path).is("folder_id", null).maybeSingle();
     const sec = sel.data as { id: number; content: string | null; locked: boolean; title: string } | null;
-    if (!sec) { vuote.push(s.path); continue; }
 
     const corpo = `${contenuto}\n\n${timbro}`;
+
+    if (!sec) {
+      // La riga non esiste: brand nato prima del seed (0095) o path nuovo.
+      // Si crea, update-o-insert — l'indice unico è su espressione e
+      // onConflict non lo aggancia. Dichiararla «senza materiale nella
+      // pagina» era una bugia: il materiale c'era, mancava la riga.
+      const nuovo = await supabase.from("bibbia_sections").insert({
+        brand: BRAND, section_group: s.path.split("/")[0], path: s.path,
+        title: s.titolo, locked: false, content: corpo,
+      }).select("id").maybeSingle();
+      if (nuovo.data) scritte.push(s.path); else vuote.push(s.path);
+      continue;
+    }
 
     if (sec.locked) {
       await supabase.from("bibbia_proposals").insert({
