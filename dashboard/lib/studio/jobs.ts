@@ -466,16 +466,23 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
   // giornaliero in dieci generazioni e non se ne capisce il motivo.
   const costoEuro = st.costo ?? job.cost_estimate;
   const stimato = st.costo == null;
+  // LA PRESA, atomica: il polling della pagina e il callback del collettore
+  // arrivano insieme, e il check sullo status letto in testa non basta — due
+  // chiamate concorrenti lo passavano entrambe e l'asset entrava in libreria
+  // DUE volte (job 386 → due righe a 130ms). Chi vince questo UPDATE
+  // condizionato scrive gli asset; chi perde esce qui.
+  const { data: presa } = await supabase.from("studio_jobs").update({
+    status: "done", progress: 100,
+    output: { urls, crediti: st.crediti ?? null, costo_stimato: stimato },
+    cost_actual: costoEuro, finished_at: new Date().toISOString(),
+  }).eq("id", job.id).in("status", ["queued", "running"]).select("id");
+  if (!presa || presa.length === 0) return "già_chiuso";
+
   if (job.spend_id) {
     await consolida(job.spend_id, costoEuro, stimato
       ? `costo reale non in euro${st.crediti != null ? `: ${st.crediti} crediti` : ""} — consolidata la stima. Imposta eur_per_credito su KIE per il costo vero.`
       : null);
   }
-  await supabase.from("studio_jobs").update({
-    status: "done", progress: 100,
-    output: { urls, crediti: st.crediti ?? null, costo_stimato: stimato },
-    cost_actual: costoEuro, finished_at: new Date().toISOString(),
-  }).eq("id", job.id);
 
   const input = (job.input as Record<string, unknown>) ?? {};
 

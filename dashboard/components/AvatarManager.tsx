@@ -45,6 +45,10 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   // Cosa genera il compositore: la SCENA (il personaggio, foto allegate) o
   // un'IMMAGINE libera nello stile scelto (prodotto, ambiente — lui non c'è).
   const [modo, setModo] = useState<Record<number, "scena" | "immagine">>({});
+  // Quante prove con lo stesso prompt: 1 o 2. La seconda costa uguale e
+  // serve al CONFRONTO — due uscite dello stesso prompt non sono mai uguali,
+  // e scegliere la migliore è avere il controllo invece di subire il caso.
+  const [quante, setQuante] = useState<Record<number, 1 | 2>>({});
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Le voci ElevenLabs per il selettore «voce del personaggio»: la coerenza
@@ -171,13 +175,21 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
     const prompt = (idea[a.id] ?? "").trim();
     const conLui = (modo[a.id] ?? "scena") === "scena";
     if (!prompt) { setMsg(`${a.name}: scrivi cosa ${conLui ? "deve succedere nella scena" : "si deve vedere nell'immagine"}.`); return; }
+    const n = quante[a.id] ?? 1;
     setBusy(`scena-${a.id}`); setMsg(null);
-    const j = await post({ azione: conLui ? "genera_scena" : "genera_immagine", id: a.id, prompt, stile: stile[a.id] ?? "ugc" });
-    if (j.ok) {
-      setMsg(`${a.name}: ${conLui ? "scena" : "immagine"} «${j.stile}» in generazione (${eur(j.stima)}). Entra nella sua libreria appena pronta.`);
+    // Due prove = due job separati con lo stesso prompt: escono due immagini
+    // diverse, si confrontano in libreria e si tiene la migliore.
+    let riuscite = 0; let stimaTot = 0; let errore: string | null = null;
+    for (let i = 0; i < n; i++) {
+      const j = await post({ azione: conLui ? "genera_scena" : "genera_immagine", id: a.id, prompt, stile: stile[a.id] ?? "ugc" });
+      if (j.ok) { riuscite++; stimaTot += Number(j.stima) || 0; }
+      else { errore = j.error; break; }
+    }
+    if (riuscite > 0) {
+      setMsg(`${a.name}: ${riuscite === 1 ? (conLui ? "scena" : "immagine") : `${riuscite} prove dello stesso prompt`} in generazione (${eur(stimaTot)})${errore ? ` — la seconda non è partita: ${errore}` : ""}. ${riuscite > 1 ? "Confrontale in libreria e tieni la migliore." : "Entra nella sua libreria appena pronta."}`);
       setIdea((c) => ({ ...c, [a.id]: "" }));
       setInGen((g) => [...g, a.id]); avviaPolling();
-    } else setMsg(`${a.name}: ${j.error}`);
+    } else setMsg(`${a.name}: ${errore}`);
     setBusy(null);
   }
 
@@ -367,6 +379,11 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                   </select>
                   <select value={stile[a.id] ?? "ugc"} onChange={(e) => setStile((c) => ({ ...c, [a.id]: e.target.value }))}>
                     {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
+                  </select>
+                  <select value={quante[a.id] ?? 1} title="Quante prove con lo stesso prompt: con 2 confronti le uscite e tieni la migliore"
+                    onChange={(e) => setQuante((c) => ({ ...c, [a.id]: Number(e.target.value) === 2 ? 2 : 1 }))}>
+                    <option value={1}>×1</option>
+                    <option value={2}>×2 — confronto</option>
                   </select>
                   <button className="sb-all" type="button"
                     disabled={busy === `scena-${a.id}` || (senzaFoto && (modo[a.id] ?? "scena") === "scena")}

@@ -12164,3 +12164,22 @@ a.clh-av:hover { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .jv-velo::before, .jv-velo-logo { animation: none; }
 }
+
+
+/* ── Il benvenuto del progetto e il passo marcato ─────────────────────── */
+.sb-benv { width: min(760px, 94vw); }
+.sb-benv-vie { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 700px) { .sb-benv-vie { grid-template-columns: 1fr; } }
+.sb-benv-nota { margin: 12px 0 0; font-size: 12px; color: var(--ink-muted); }
+
+/* Il passo da fare adesso LAMPEGGIA piano: una cosa alla volta, e si vede
+   quale. L'anello si spegne per chi chiede il movimento ridotto. */
+.sb-passo.mira {
+  border-color: var(--accent);
+  animation: sb-mira 1.8s ease-in-out infinite;
+}
+@keyframes sb-mira {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .sb-passo.mira { animation: none; } }

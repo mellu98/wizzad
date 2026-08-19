@@ -80,6 +80,23 @@ export default function StudioBoard({
       : sceneIniziali.length === 0 || !sceneIniziali.some((s) => (s.speech ?? "").trim()) ? "lavagna"
         : sceneIniziali.some((s) => (s.prompt ?? "").trim() || s.start_image_url) || !videoRiferimento ? "storyboard" : "riferimento"
   );
+  // Il benvenuto del progetto vergine: TRE strade, spiegate, prima che la
+  // persona si perda fra le tab. Si mostra finché non c'è né copione né
+  // riferimento, e una volta chiuso non torna (localStorage per progetto):
+  // un popup che riappare è un popup che si impara a ignorare.
+  const [benvenuto, setBenvenuto] = useState(false);
+  useEffect(() => {
+    const vergine = scene.length === 0 || scene.every((x) => !(x.speech ?? "").trim());
+    const conRif = !!videoRiferimento || !!(transcript ?? "").trim();
+    if (vergine && !conRif && !localStorage.getItem(`sb-benvenuto-${progettoId}`)) setBenvenuto(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  function chiudiBenvenuto(vai?: typeof tab) {
+    localStorage.setItem(`sb-benvenuto-${progettoId}`, "1");
+    setBenvenuto(false);
+    if (vai) setTab(vai);
+  }
+
   const [scene, setScene] = useState<Scena[]>(sceneIniziali);
   // I campi che stai scrivendo in questo momento (non ancora salvati).
   //
@@ -789,13 +806,46 @@ export default function StudioBoard({
                   ? { testo: `${daRidoppiare.length} ${t("clip arrivate dalla variante dicono ancora le parole di prima: si ridoppiano col lip-sync, dieci centesimi l'una invece di sessanta.")}`, bottone: { label: `💋 ${t("Ridoppia le clip")}`, vai: "storyboard" as const, agisci: true } }
                   : { testo: t("Tutte le clip ci sono: scarica il pacchetto di montaggio e chiudi in CapCut o con Remotion."), bottone: { label: `📦 ${t("Vai alla consegna")}`, vai: "finale" as const } };
 
+  // Il passo da fare ADESSO, marcato nel tracker: una cosa alla volta. È il
+  // primo non completato (il Riferimento, facoltativo, non blocca la mira).
+  const mira = passi.find((p) => p.stato !== "fatto" && p.n !== 1)?.n ?? null;
+
   return (
     <div className="sb">
+      {benvenuto && (
+        <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) chiudiBenvenuto(); }}>
+          <div className="an-dlg sb-benv">
+            <div className="an-head">
+              <b>{t("Da dove partiamo?")}</b>
+              <span className="tk-muted">{t("Tre strade: scegline una e il resto viene da sé, un passo alla volta.")}</span>
+              <button className="an-x" type="button" onClick={() => chiudiBenvenuto()} aria-label="Chiudi">✕</button>
+            </div>
+            <div className="av-vie sb-benv-vie">
+              <button type="button" className="av-via" onClick={() => chiudiBenvenuto("riferimento")}>
+                <span className="av-via-ic">🎞</span>
+                <b>{t("Parti da un'ad di riferimento")}</b>
+                <em>{t("Carichi un'ad che funziona già: si trascrive da sola, la riscrivi per il tuo prodotto e la giri col tuo avatar. La strada consigliata.")}</em>
+              </button>
+              <button type="button" className="av-via" onClick={() => chiudiBenvenuto("lavagna")}>
+                <span className="av-via-ic">⚑</span>
+                <b>{t("Scegli un framework vincente")}</b>
+                <em>{t("La struttura di una campagna reale: le sezioni nascono in fila e l'AI scrive il copione, ognuna col suo compito.")}</em>
+              </button>
+              <button type="button" className="av-via" onClick={() => chiudiBenvenuto("lavagna")}>
+                <span className="av-via-ic">✍</span>
+                <b>{t("Incolla il tuo copy")}</b>
+                <em>{t("Hai già il copione: si spezza in scene sulla durata che scegli, con le regie scritte in sequenza.")}</em>
+              </button>
+            </div>
+            <p className="sb-benv-nota">{t("In alto c'è sempre il «prossimo passo»: dice cosa fare adesso, e il passo da completare lampeggia nel percorso.")}</p>
+          </div>
+        </div>
+      )}
       <div className="sb-bar">
         <div className="sb-passi" role="tablist" aria-label="Percorso dell'ad">
           {passi.map((p) => (
             <button key={p.n} type="button" role="tab" aria-selected={tab === p.tab}
-              className={`sb-passo ${p.stato} ${tab === p.tab ? "on" : ""}`}
+              className={`sb-passo ${p.stato} ${tab === p.tab ? "on" : ""} ${mira === p.n ? "mira" : ""}`}
               title={p.spiega ? t(p.spiega) : undefined}
               onClick={() => setTab(p.tab)}>
               <span className="sb-passo-n">{p.stato === "fatto" ? "✓" : p.n}</span>
