@@ -48,6 +48,19 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  // L'anteprima di ogni stile: lo stesso avatar (Lorenzo) generato nello
+  // Studio, già usato nella striscia della vetrina. Uno stile si SCEGLIE
+  // guardandolo, non leggendone la descrizione — dove l'anteprima manca
+  // resta l'icona, mai un buco.
+  const ANTEPRIME: Record<string, string> = {
+    ugc: "ugc", unboxing: "unboxing", podcast: "podcast",
+    skeleton_cinema: "skeleton-cinema", skeleton_vestito: "skeleton-vestito",
+    animation2d: "animation2d", talking_object: "talking-object",
+    clay_pulita: "clay-pulita", clay_puppet: "clay-puppet",
+    feltro: "feltro", miniatura: "miniatura", asmr: "asmr",
+    paper_cutout: "paper-cutout", paper_collage: "paper-collage", paper_origami: "paper-origami",
+  };
+
   const scelto = STILI_AD.find((s) => s.id === stile) ?? STILI_AD[0];
   // Tre volte sullo stesso stile negli ultimi progetti è il punto in cui vale
   // dirlo: due possono essere una serie voluta, tre sono un'abitudine.
@@ -178,7 +191,10 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                           <button key={s.id} type="button"
                             className={`snp-stile ${stile === s.id ? "on" : ""}`}
                             onClick={() => setStile(s.id)} title={s.quando}>
-                            <span className="snp-stile-ic">{s.icon}</span>
+                            {ANTEPRIME[s.id]
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              ? <img className="snp-stile-img" src={`/sito/marquee/${ANTEPRIME[s.id]}.webp`} alt="" loading="lazy" />
+                              : <span className="snp-stile-ph" aria-hidden><i>{s.icon}</i></span>}
                             <b>{s.nome}</b>
                             <em>{s.tagline}</em>
                             {!!recenti[s.id] && (

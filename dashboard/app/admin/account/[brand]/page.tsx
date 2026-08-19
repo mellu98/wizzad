@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
 import AccountAzioni from "@/components/AccountAzioni";
+import AdminFondiAccount from "@/components/AdminFondiAccount";
 import AdminStudioTrasferisci from "@/components/AdminStudioTrasferisci";
 import { leggiAccount, NOME_AZIONE, NOME_PROBLEMA } from "@/lib/superadmin";
 import { getServerSupabase } from "@/lib/supabase";
@@ -244,6 +245,11 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
               moduliPiano={moduliPiano}
             />
           </div>
+
+          <AdminFondiAccount
+            brand={brand}
+            altri={(((contiRes.data as { brand: string; name: string }[] | null) ?? [])).filter((x) => x.brand !== brand)}
+          />
         </div>
       </div>
     </div>

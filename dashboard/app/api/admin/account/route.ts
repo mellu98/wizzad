@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { soloSuperadmin } from "@/lib/auth";
 import { registra, ipDi, type Azione } from "@/lib/audit";
+import { fondiEdEliminaAccount } from "@/lib/admin/fondi-account";
 import { TUTTI_I_MODULI } from "@/lib/moduli";
 
 export const dynamic = "force-dynamic";
@@ -327,6 +328,17 @@ export async function POST(req: Request) {
       if (error) throw error;
       await traccia("membro_rimosso", (prima as { email: string }).email, { ruolo: (prima as { role: string }).role });
       return NextResponse.json({ ok: true, verified: true });
+    }
+
+    // ── Fusione ed eliminazione: il contenuto passa a un altro account,
+    //    l'account muore. L'operazione più irreversibile della plancia:
+    //    il client chiede la conferma scritta, qui si esegue e si registra.
+    if (azione === "fondi_ed_elimina") {
+      const destinazione = String(body.destinazione ?? "").trim().toLowerCase();
+      const esito = await fondiEdEliminaAccount(brand, destinazione);
+      await traccia("account_fuso", destinazione, { ok: esito.ok, report: esito.report, error: esito.error ?? null });
+      if (!esito.ok) return NextResponse.json({ ok: false, error: esito.error, report: esito.report }, { status: 500 });
+      return NextResponse.json({ ok: true, verified: true, report: esito.report });
     }
 
     return NextResponse.json({ ok: false, error: `azione sconosciuta: ${azione}` }, { status: 400 });

@@ -35,7 +35,8 @@ export type Azione =
   | "impostazione_cambiata"
   | "statiche_lotto"
   | "abbonamento_cambiato"
-  | "ruota_girata";
+  | "ruota_girata"
+  | "account_fuso";
 
 export type VoceAudit = {
   brand?: string | null;
