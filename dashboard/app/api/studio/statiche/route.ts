@@ -5,6 +5,7 @@ import { utenteCorrente } from "@/lib/auth";
 import { registra, ipDi } from "@/lib/audit";
 import { LINGUE } from "@/lib/lingue";
 import { linguaBrand } from "@/lib/lingua-attiva";
+import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { stimaCosto } from "@/lib/studio/providers";
 import { leggiBudget } from "@/lib/studio/budget";
 import {
@@ -159,13 +160,16 @@ export async function POST(req: Request) {
         const k = await chiaveClaude();
         if (!k.ok) return NextResponse.json({ ok: false, error: k.error }, { status: 400 });
 
-        const [contesto, avatarRes] = await Promise.all([
+        const [contesto, avatarRes, accTipo] = await Promise.all([
           contestoMarca(BRAND),
           L.avatar_id
             ? supabase.from("studio_avatars").select("name, description, reference_urls")
                 .eq("id", L.avatar_id).eq("brand", BRAND).maybeSingle()
             : Promise.resolve({ data: null }),
+          supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle(),
         ]);
+        // Che cosa è il brand: entra nel copy di ogni statica del lotto.
+        const rigaTipo = istruzioneTipo((accTipo.data as { tipo_attivita: string | null } | null)?.tipo_attivita);
         const avatar = avatarRes.data as { name: string; description: string | null; reference_urls: string[] } | null;
         if (L.avatar_id && !(avatar?.reference_urls ?? []).length) {
           return NextResponse.json({
@@ -194,6 +198,7 @@ export async function POST(req: Request) {
             const scritto = await scriviCopy({
               apiKey: k.apiKey, model: k.model, struttura, linguaId: it.lingua,
               marca: L.nome, brief: L.brief ?? "", angolo: L.angolo ?? "", contesto,
+              tipo: rigaTipo,
             });
             if (!scritto.ok) throw new Error(`copy: ${scritto.error}`);
 

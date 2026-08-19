@@ -8,6 +8,7 @@ import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/p
 import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
+import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 
 export const dynamic = "force-dynamic";
@@ -201,8 +202,11 @@ export async function POST(req: Request) {
     // della piattaforma — il copy di un altro cliente veniva scritto per un
     // prodotto che non è il suo. Cosa vende sta nella Bibbia (01-product),
     // che è già nel contesto.
-    const acc = await supabase.from("accounts").select("name").eq("brand", BRAND).maybeSingle();
+    const acc = await supabase.from("accounts").select("name, tipo_attivita").eq("brand", BRAND).maybeSingle();
     const nomeBrand = (acc.data as { name: string } | null)?.name ?? BRAND;
+    // Che cosa è il brand (e-commerce, infobusiness, personal brand, agenzia):
+    // cambia il copy alla radice — un corso non ha unboxing.
+    const rigaTipo = istruzioneTipo((acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita);
 
     let bibQ = supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
     bibQ = fidBibbia ? bibQ.eq("folder_id", fidBibbia) : bibQ.is("folder_id", null);
@@ -286,6 +290,7 @@ export async function POST(req: Request) {
 
     const system = [
       `Sei il direttore creativo di «${nomeBrand}». Il prodotto, il mercato e il cliente sono descritti nel CONTESTO dalla Bibbia: non inventarli e non confonderli con altri.`,
+      rigaTipo,
       "Scrivi il copy di SINGOLE SEZIONI di un'ad, non un'ad intera: ogni sezione ha un obiettivo preciso nella vendita e va scritta per ottenere QUELLO, non per essere carina.",
       // Il metodo, in tre regole — argomento prima delle parole:
       "PRIMA L'ARGOMENTO, POI LE PAROLE: ogni sezione porta chi guarda un passo più vicino alla credenza che deve avere prima dell'offerta. Se una frase non fa avanzare l'argomento, non va scritta meglio: va tolta.",

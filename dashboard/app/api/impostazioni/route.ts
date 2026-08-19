@@ -5,6 +5,7 @@ import { utenteCorrente } from "@/lib/auth";
 import { LINGUE } from "@/lib/lingue";
 import { COOKIE_LINGUA } from "@/lib/i18n/attiva";
 import { registra, ipDi } from "@/lib/audit";
+import { TIPI_ATTIVITA } from "@/lib/tipo-attivita";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
   // ── Chi è questo account: la risposta dell'onboarding ───────────────────
   if (azione === "tipo_attivita") {
     const tipo = String(body.tipo ?? "");
-    if (!["ecommerce", "infobusiness", "agenzia", "prova"].includes(tipo)) {
+    if (!TIPI_ATTIVITA.some((t) => t.id === tipo)) {
       return NextResponse.json({ ok: false, error: "tipo non valido" }, { status: 400 });
     }
     const supa = getServerSupabase();

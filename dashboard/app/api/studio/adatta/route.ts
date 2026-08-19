@@ -7,6 +7,7 @@ import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/p
 import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
+import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 import { componiRegia, type LayoutScena } from "@/lib/studio/composizione";
 import { EMOZIONI } from "@/lib/studio/emozioni";
@@ -448,9 +449,15 @@ export async function POST(req: Request) {
     .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 900)}`)
     .join("\n\n")).slice(0, 6000);
 
+  // Che cosa è il brand: l'adattamento di un'ad da e-commerce a infobusiness
+  // (o personal brand) cambia proprio le cose che il transcript dà per
+  // scontate — il pacco, il prodotto in mano, la voce.
+  const accTipo = await supabase.from("accounts").select("tipo_attivita").eq("brand", (await brandAttivo())).maybeSingle();
+  const rigaTipo = istruzioneTipo((accTipo.data as { tipo_attivita: string | null } | null)?.tipo_attivita);
+
   const tool = {
     name: "storyboard",
-    description: "Lo storyboard adattato per ONYX.",
+    description: "Lo storyboard adattato per il nostro brand.",
     input_schema: {
       type: "object",
       properties: {
@@ -476,6 +483,7 @@ export async function POST(req: Request) {
 
   const system =
     `Sei il direttore creativo del brand (progetto: «${prog.name}»). Il prodotto e il contesto sono quelli della Bibbia allegata. ` +
+    (rigaTipo ? `${rigaTipo} ` : "") +
     "Ricevi il transcript di un'ad vincente di un competitor e lo ADATTI per il tuo prodotto e il tuo mercato: stessi beat che funzionano, ma NON tradurre letteralmente — riscrivi come parlerebbe una persona di quel mercato. " +
     "Lo speech è quello che il pubblico SENTE: colloquiale, frasi corte, zero claim medici assoluti (niente 'cura', 'elimina per sempre'). " +
     istruzioneLingua(LING) + " " +

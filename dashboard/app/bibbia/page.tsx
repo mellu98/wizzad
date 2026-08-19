@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import BibbiaDaLanding from "@/components/BibbiaDaLanding";
+import TipoAttivitaPicker from "@/components/TipoAttivitaPicker";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 
@@ -21,14 +22,19 @@ type Row = { section_group: string; content: string; locked: boolean };
 
 export default async function BibbiaPage() {
   const supabase = getServerSupabase();
+  const BRAND = await brandAttivo();
   let rows: Row[] = [];
   let error: string | null = null;
   const res = await supabase
     .from("bibbia_sections")
     .select("section_group, content, locked")
-    .eq("brand", (await brandAttivo()));
+    .eq("brand", BRAND);
   if (res.error) error = res.error.message;
   else rows = (res.data as Row[]) ?? [];
+
+  // Che cosa è questo account: la risposta entra in tutti i prompt.
+  const acc = await supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
+  const tipo = ((acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita) ?? null;
 
   const stat = (slug: string) => {
     const s = rows.filter((r) => r.section_group === slug);
@@ -56,6 +62,9 @@ export default async function BibbiaPage() {
               non la scrivono mai. Le sezioni 🔒 lock si modificano solo qui (approvazione umana).
               Compila le sezioni cliccando sul gruppo.
             </p>
+
+            {/* Che cosa sei: la risposta adatta il contesto di tutta l'AI. */}
+            <TipoAttivitaPicker corrente={tipo} />
 
             {/* La strada corta: la landing del prodotto compila le sezioni. */}
             <BibbiaDaLanding />

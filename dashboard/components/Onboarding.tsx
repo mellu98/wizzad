@@ -15,32 +15,14 @@
 import { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
+import { TIPI_ATTIVITA } from "@/lib/tipo-attivita";
 import { useT } from "@/components/LinguaProvider";
 
 const PORTE = ["/accedi", "/impostazioni", "/crediti"];
 
-const TIPI = [
-  {
-    id: "ecommerce", icon: "▤", nome: "Brand e-commerce",
-    cosa: "Vendo prodotti fisici, in contrassegno o con carta.",
-    poi: "P&L, tracking delle campagne, consegne COD e la fabbrica creativa.",
-  },
-  {
-    id: "infobusiness", icon: "◎", nome: "Infobusiness",
-    cosa: "Vendo corsi, servizi o consulenza.",
-    poi: "Creative e funnel al centro: niente logistica fra i piedi.",
-  },
-  {
-    id: "agenzia", icon: "✦", nome: "Agenzia",
-    cosa: "Lavoro sui brand dei miei clienti.",
-    poi: "Più brand sotto lo stesso account, ognuno coi suoi dati e le sue chiavi.",
-  },
-  {
-    id: "prova", icon: "◍", nome: "Sto provando",
-    cosa: "Voglio vedere cosa fa, non ho ancora un progetto qui dentro.",
-    poi: "Nessun vincolo: giri, guardi, e se serve cambi risposta dalle impostazioni.",
-  },
-];
+// Il catalogo è condiviso con il selettore in Bibbia e con i prompt AI:
+// la stessa risposta, ovunque la si dia, adatta lo stesso contesto.
+const TIPI = TIPI_ATTIVITA;
 
 export default function Onboarding({ nomeAccount }: { nomeAccount: string }) {
   const router = useRouter();

@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { conBrand } from "@/lib/brand";
 import { MCP_TOOLS, eseguiTool } from "./tools";
+import { istruzioneTipo } from "@/lib/tipo-attivita";
 
 // Server MCP (Model Context Protocol) su HTTP.
 //
@@ -71,14 +72,16 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
     // che scriveva per un prodotto non suo. Cosa vende il brand lo dice la
     // sua Bibbia, e Claude la legge con bibbia_leggi.
     const { data: acc } = await getServerSupabase().from("accounts")
-      .select("name").eq("brand", chiave.brand).maybeSingle();
+      .select("name, tipo_attivita").eq("brand", chiave.brand).maybeSingle();
     const nome = String((acc as { name?: string } | null)?.name ?? chiave.brand);
+    const rigaTipo = istruzioneTipo((acc as { tipo_attivita?: string | null } | null)?.tipo_attivita);
     return risultato(id, {
       protocolVersion: versione,
       capabilities: { tools: { listChanged: false } },
       serverInfo: { name: "jarvis", title: `Jarvis — ${nome}`, version: "1.0.0" },
       instructions:
         `Jarvis è il sistema operativo del brand «${nome}». Questa chiave lavora SOLO sui dati di questo account: ` +
+        (rigaTipo ? `${rigaTipo} ` : "") +
         "cosa vende, a chi e con che posizionamento lo dice la sua Bibbia — leggila con bibbia_leggi prima di produrre qualsiasi cosa. " +
         "Parti da stato_business per sapere dove sta il brand. Le soglie (soglie_cpa) dicono quanto puoi pagare un ordine: " +
         "il break-even è il muro, il target è l'obiettivo, e tutto è normalizzato per ordine ACQUISITO perché la resa della consegna è già dentro i numeri. " +

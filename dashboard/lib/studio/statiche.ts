@@ -103,19 +103,22 @@ export async function scriviCopy(opts: {
   apiKey: string; model: string;
   struttura: Struttura; linguaId: string;
   marca: string; brief: string; angolo: string; contesto: string;
+  /** la riga del tipo di attività (istruzioneTipo): un corso non ha unboxing */
+  tipo?: string;
 }): Promise<{ ok: true; copy: Copy } | { ok: false; error: string }> {
   const l = lingua(opts.linguaId);
   const r = await callTool({
     apiKey: opts.apiKey, model: opts.model, maxTokens: 1500, fonte: "statiche-copy",
     system: [
       `Scrivi il testo di un'ad statica per ${opts.marca}.`,
+      opts.tipo ?? "",
       "Ricevi la struttura di un'ad che funziona già e la RIFAI per il nostro prodotto: stessi ruoli, stessa sequenza, stesso peso — testo nostro.",
       "Non tradurre l'originale: quello che funziona è la struttura, non le parole.",
       "Ogni blocco deve stare su un'immagine: hook entro ~8 parole, il resto brevissimo. Un paragrafo su una statica non si legge.",
       "NON inventare numeri, percentuali, recensioni, premi o garanzie: se la prova non è nel contesto qui sotto, riscrivi quel blocco in modo che funzioni senza dati, oppure omettilo.",
       "Nessun claim medico assoluto.",
       istruzioneLingua(opts.linguaId),
-    ].join(" "),
+    ].filter(Boolean).join(" "),
     userMsg: JSON.stringify({
       struttura_di_partenza: opts.struttura,
       nostro_angolo: opts.angolo || null,

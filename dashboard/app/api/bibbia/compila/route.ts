@@ -3,6 +3,7 @@ import { chiamaClaude } from "@/lib/claude";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
+import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { linguaBrand } from "@/lib/lingua-attiva";
 import { lingua } from "@/lib/lingue";
 
@@ -157,6 +158,12 @@ export async function POST(req: Request) {
   const model = config.model || "claude-sonnet-5";
   const LING = lingua(await linguaBrand(BRAND));
 
+  // Che cosa è il brand: la landing di un infobusiness è una VSL o una
+  // pagina di iscrizione, non una scheda prodotto — il compilatore deve
+  // saperlo o cerca la confezione dove non c'è.
+  const accTipo = await getServerSupabase().from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
+  const rigaTipo = istruzioneTipo((accTipo.data as { tipo_attivita: string | null } | null)?.tipo_attivita);
+
   const tool = {
     name: "bibbia",
     description: "Le sezioni della Bibbia del brand compilate DAL TESTO DELLA PAGINA. Ometti ogni campo per cui la pagina non dà materiale sufficiente: un campo omesso è giusto, un campo inventato è un danno.",
@@ -176,7 +183,8 @@ export async function POST(req: Request) {
         model, max_tokens: 4000,
         tools: [tool], tool_choice: { type: "tool", name: "bibbia" },
         system:
-          `Sei il compilatore della Bibbia di un brand e-commerce. Ricevi il testo della landing page del prodotto e lo scomponi nelle sezioni della Bibbia.\n` +
+          `Sei il compilatore della Bibbia di un brand. Ricevi il testo della landing page del prodotto e lo scomponi nelle sezioni della Bibbia.\n` +
+          (rigaTipo ? `${rigaTipo}\n` : "") +
           `Regole assolute: 1) scrivi SOLO ciò che il testo sostiene — niente inventato, niente "plausibile"; 2) se una sezione non ha materiale nella pagina, OMETTI il campo; 3) scrivi in ${LING.nome} (${LING.id}); 4) testo asciutto e operativo, elenchi puntati dove aiutano; 5) mai claim medici che la pagina non fa.`,
         messages: [{ role: "user", content: `URL: ${url}\n\nTESTO DELLA PAGINA:\n${testo}` }],
       },
