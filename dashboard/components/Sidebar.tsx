@@ -13,6 +13,9 @@ type NavItem = {
   ic: string;
   href: string;
   badge?: string;
+  /** attiva solo sul percorso esatto: serve a «Le tue ads» (/studio), che con
+      il prefisso si accenderebbe sotto ogni pagina dello Studio */
+  esatta?: boolean;
   /** sottovoci: restano chiuse finché non entri nel ramo o apri il chevron */
   children?: Child[];
 };
@@ -175,9 +178,28 @@ function navPerPiano(piano: string): typeof NAV {
   const sistema = NAV.find((g) => g.group === "SISTEMA");
   return [
     {
-      group: "",
-      items: (produrre?.items ?? []).map((it) =>
-        it.label === "Tools" ? { ...it, children: (it.children ?? []).filter((c) => TOOLS_AI.has(c.href)) } : it),
+      // Lo Studio È la casa di questo piano, quindi le sue stanze stanno in
+      // cima e PIATTE: dentro la propria fabbrica non si apre un sottomenu per
+      // andare in Libreria. Il badge «A PARTE» qui non esiste — a parte da
+      // cosa, se non c'è nient'altro?
+      group: "STUDIO",
+      items: [
+        { label: "Le tue ads", ic: "▶", href: "/studio", esatta: true },
+        { label: "Framework", ic: "▤", href: "/studio/framework" },
+        { label: "Statiche", ic: "▦", href: "/studio/statiche" },
+        { label: "Libreria", ic: "▣", href: "/studio/libreria" },
+        { label: "Avatar", ic: "◐", href: "/studio/avatar" },
+        { label: "Motori e budget", ic: "◫", href: "/studio/motori" },
+        { label: "Claude via MCP", ic: "✳", href: "/studio/collegamenti" },
+      ],
+    },
+    {
+      group: "PRODURRE",
+      items: (produrre?.items ?? [])
+        // Lo Studio non è più una voce: è il gruppo qui sopra.
+        .filter((it) => it.label !== "Studio")
+        .map((it) =>
+          it.label === "Tools" ? { ...it, children: (it.children ?? []).filter((c) => TOOLS_AI.has(c.href)) } : it),
     },
     {
       group: "SISTEMA",
@@ -203,11 +225,12 @@ export default function Sidebar({ active }: { active?: string }) {
   // Un menu che appare e scompare racconta esattamente cio' che non deve:
   // che quelle stanze esistono. Finche' non si sa il piano, niente voci.
   const [piano, setPiano] = useState<string | null>(null);
+  const [marca, setMarca] = useState<string>("");
 
   useEffect(() => {
     let vivo = true;
     fetch("/api/brand").then((r) => r.json())
-      .then((j) => { if (vivo && j.ok) setPiano(j.piano); })
+      .then((j) => { if (vivo && j.ok) { setPiano(j.piano); setMarca(String(j.attivo ?? "")); } })
       .catch(() => { if (vivo) setPiano("pro"); });
     return () => { vivo = false; };
   }, []);
@@ -222,8 +245,8 @@ export default function Sidebar({ active }: { active?: string }) {
   // ogni click finché metà voci finiscono sotto il bordo.
   useEffect(() => { setOpen({}); }, [pathname]);
 
-  const isActive = (href: string) =>
-    pathname === href || pathname.startsWith(href + "/");
+  const isActive = (href: string, esatta?: boolean) =>
+    esatta ? pathname === href : pathname === href || pathname.startsWith(href + "/");
 
   function toggleSidebar() {
     setCollapsed((current) => {
@@ -235,11 +258,14 @@ export default function Sidebar({ active }: { active?: string }) {
 
   return (
     <aside className={`sidebar os-sidebar ${collapsed ? "collapsed" : ""}`}>
+      {/* Per chi ha solo lo Studio, il marchio dice la verità: la sua app è
+          la fabbrica creativa, e «Jarvis e-commerce OS» sarebbe l'insegna di
+          un negozio in cui non può entrare. */}
       <div className="brand os-brand">
-        <span className="logo">◈</span>
+        <span className="logo">{piano === "ads_ai" || piano === "dev" ? "▶" : "◈"}</span>
         <span className="brand-copy">
-          <span className="name">Jarvis</span>
-          <span className="tag">e-commerce OS</span>
+          <span className="name">{piano === "ads_ai" || piano === "dev" ? "Studio" : "Jarvis"}</span>
+          <span className="tag">{piano === "ads_ai" || piano === "dev" ? t("fabbrica creativa") : "e-commerce OS"}</span>
         </span>
         <button className="sidebar-toggle" type="button" onClick={toggleSidebar}
           aria-label={collapsed ? t("Apri navigazione") : t("Chiudi navigazione")} aria-expanded={!collapsed}>
@@ -253,7 +279,7 @@ export default function Sidebar({ active }: { active?: string }) {
             {section.group && <div className="nav-group">{t(section.group)}</div>}
 
             {section.items.map((item) => {
-              const parentActive = isActive(item.href) || active === item.label;
+              const parentActive = isActive(item.href, item.esatta) || active === item.label;
               const inBranch = item.children?.some((c) => isActive(c.href)) ?? false;
               // Chiuse per difetto: si aprono quando sei dentro quel ramo, o
               // quando lo apri tu. Una sidebar sempre tutta espansa non è un
@@ -305,7 +331,11 @@ export default function Sidebar({ active }: { active?: string }) {
 
       {/* Una riga, non un blocco: il vecchio piede decorativo si mangiava
           centoventi pixel di navigazione, ed erano le ultime voci del menu. */}
-      <div className="os-tagline"><span className="os-tagline-b">Jarvis · ONYX</span></div>
+      {/* Il brand VERO, non «ONYX» scritto nel codice: questo piede lo leggeva
+          anche il cliente di un altro tenant. */}
+      <div className="os-tagline"><span className="os-tagline-b">
+        {piano === "ads_ai" || piano === "dev" ? "Studio" : "Jarvis"}{marca ? ` · ${marca.toUpperCase()}` : ""}
+      </span></div>
     </aside>
   );
 }

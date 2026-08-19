@@ -96,3 +96,19 @@ export function copreModulo(moduli: string[] | undefined, modulo: Modulo): boole
 
 /** I connettori della pagina Integrazioni che appartengono al modulo commerce. */
 export const CONNETTORI_COMMERCE = new Set(["shopify", "meta", "widrop"]);
+
+/**
+ * Vero quando questo account vive SOLO nella fabbrica creativa.
+ *
+ * Per lui lo Studio non è «un posto a parte» dentro Jarvis: è l'app intera.
+ * La distinzione decide quale guscio si monta — la barra in alto con la porta
+ * d'uscita per i piani completi, la sidebar unica con dentro anche
+ * integrazioni, crediti e impostazioni per chi non ha nessun altro posto dove
+ * uscire. Si guarda ai MODULI e non allo slug del piano: lo sblocco per
+ * account del superadmin vince sul piano, e il guscio deve seguire la stessa
+ * verità del middleware.
+ */
+export function soloStudio(moduli: string[] | null | undefined): boolean {
+  if (!Array.isArray(moduli) || moduli.length === 0) return false;
+  return moduli.includes("studio") && !moduli.includes("numeri") && !moduli.includes("hermes");
+}

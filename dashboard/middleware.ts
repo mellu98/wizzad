@@ -77,6 +77,16 @@ export async function middleware(req: NextRequest) {
       return NextResponse.redirect(new URL("/panoramica", req.url));
     }
 
+    // Per chi ha solo lo Studio la casa È lo Studio: /panoramica è il salotto
+    // del piano completo, e arrivarci — dal logo, da un segnalibro, da un
+    // vecchio link — sbatteva il cliente in un guscio che non è il suo, con
+    // metriche che il suo piano non ha. I moduli stanno nel biglietto firmato,
+    // quindi la decisione non costa una query.
+    if (path === "/panoramica" && Array.isArray(sessione.moduli)
+        && !copreModulo(sessione.moduli, "numeri") && copreModulo(sessione.moduli, "studio")) {
+      return NextResponse.redirect(new URL("/studio", req.url));
+    }
+
     // I moduli del piano, fatti rispettare QUI: un link diretto a /hermes su
     // un piano solo-Studio non deve nemmeno far nascere la pagina. I moduli
     // stanno nel biglietto firmato — niente database sull'edge — e valgono
