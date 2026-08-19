@@ -44,11 +44,18 @@ export type ToolCategory = {
   description: string;
   icon: string;
   badge?: string;
+  /**
+   * Il modulo del piano che rende sensata questa categoria. Un piano
+   * solo-Studio non ha né COD né P&L: mostrargli «recupero giacenze» è
+   * promettere uno strumento che lavora su dati che il suo piano non ha.
+   */
+  modulo: "studio" | "numeri";
 };
 
 export const TOOL_CATEGORIES: ToolCategory[] = [
   {
     id: "creativita",
+    modulo: "studio",
     name: "Creatività & Video",
     tagline: "Script e brief pronti da girare.",
     description: "UGC, VSL, hook, brief per i creator. Il materiale che alimenta le campagne.",
@@ -56,6 +63,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   },
   {
     id: "copy",
+    modulo: "studio",
     name: "Copy & Pagine",
     tagline: "Testi pronti da incollare.",
     description: "Pagina prodotto, prelanding, annunci, email. Copy che converte sul tuo prodotto.",
@@ -63,6 +71,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   },
   {
     id: "mercato",
+    modulo: "studio",
     name: "Mercato & Angle",
     tagline: "Smonta il mercato prima di entrarci.",
     description: "Competitor, angle, avatar, recensioni. Ricerca vera con accesso al web.",
@@ -71,6 +80,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   },
   {
     id: "cod",
+    modulo: "numeri",
     name: "COD & Consegna",
     tagline: "Il cuore del contrassegno.",
     description: "Call di conferma, recupero giacenze, obiezioni. Dove si gioca il margine COD.",
@@ -79,6 +89,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   },
   {
     id: "numeri",
+    modulo: "numeri",
     name: "Numeri & Scala",
     tagline: "Dai dati alle decisioni.",
     description: "Diagnosi margine, piano di scala, lettura creative. Legge il P&L reale.",

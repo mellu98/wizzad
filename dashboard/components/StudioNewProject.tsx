@@ -6,9 +6,12 @@ import { useT } from "@/components/LinguaProvider";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { FLOWS, durataFlow } from "@/lib/studio/flows";
 
-// Nuova ad in due passi: PRIMA scegli il formato (i nove che funzionano nel
-// feed, dal catalogo di esempi reali), POI nome/angolo/avatar. Il preset entra
-// in ogni generazione del progetto: è quello che tiene le scene coerenti.
+// Nuova ad GUIDATA, in tre passi: stile → informazioni → struttura. Prima era
+// un modulo unico con i dettagli richiusi, e i dettagli richiusi restavano
+// chiusi: i progetti nascevano senza angolo e senza flow, e l'AI lavorava
+// senza il quadro. Tre passi brevi dicono in che ordine si decide e PERCHÉ
+// ogni informazione serve — così il progetto parte già completo e la prima
+// generazione lavora verso l'ad finale, non verso un segnaposto.
 export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, recenti = {} }: {
   avatars: { id: number; name: string }[];
   /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
@@ -30,6 +33,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const router = useRouter();
   const t = useT();
   const [aperto, setAperto] = useState(false);
+  const [passo, setPasso] = useState<1 | 2 | 3>(1);
   const [stile, setStile] = useState(STILE_DEFAULT);
   const [nome, setNome] = useState("");
   const [angolo, setAngolo] = useState("");
@@ -39,20 +43,21 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const [flow, setFlow] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // Flow, avatar e cartella sono scelte da fare DOPO aver deciso cosa si sta
-  // facendo, e hanno tutti un default che funziona: stanno chiusi. Il modulo
-  // essenziale è stile + nome — il dato dice che chi si trova davanti il
-  // modulo lungo lo abbandona (un tenant ha un progetto con 7 scene e zero
-  // battute: creato e mai toccato).
-  const [dettagli, setDettagli] = useState(false);
 
   const scelto = STILI_AD.find((s) => s.id === stile) ?? STILI_AD[0];
   // Tre volte sullo stesso stile negli ultimi progetti è il punto in cui vale
   // dirlo: due possono essere una serie voluta, tre sono un'abitudine.
   const ripetuto = STILI_AD.find((s) => (recenti[s.id] ?? 0) >= 3) ?? null;
 
+  function apri() { setPasso(1); setErr(null); setAperto(true); }
+
+  // Il passo 2 non si supera senza il minimo per lavorare: il nome, e
+  // l'avatar quando lo stile vive sul personaggio — scoprirlo alla prima
+  // generazione è il modo più caro di scoprirlo.
+  const passo2ok = nome.trim() !== "" && (!scelto.serveAvatar || avatarId !== "");
+
   async function crea() {
-    if (busy || !nome.trim()) return;
+    if (busy || !passo2ok) return;
     setBusy(true); setErr(null);
     try {
       // Tre partenze: i 7 beat standard (scheletro), un flow del catalogo
@@ -96,145 +101,177 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
     { nome: "Artigianale", sub: "Stop-motion: plastilina, lana, miniature. Si ferma il pollice." },
   ];
 
-  // Il compositore era inline nell'header del pannello Progetti: con il
-  // catalogo cresciuto la griglia veniva schiacciata nel flex dell'header e la
-  // pagina si sfasciava. Un catalogo si sceglie in un dialog a schermo, non in
-  // un angolo di testata.
+  const PASSI: { n: 1 | 2 | 3; eti: string; guida: string }[] = [
+    { n: 1, eti: "Stile", guida: "Come si presenta nel feed. Il contrasto ferma il pollice: ruota gli stili, non ripetere quello che il feed ha già imparato." },
+    { n: 2, eti: "Informazioni", guida: "Il quadro che guida ogni scena: nome, formato, chi parla e con quale angolo. Dirle ora fa lavorare l'AI verso l'ad finale fin dalla prima generazione." },
+    { n: 3, eti: "Struttura", guida: "L'ordine in cui le informazioni devono arrivare perché qualcuno compri. Un flow del catalogo dà a ogni scena il suo compito di vendita." },
+  ];
+  const corrente = PASSI[passo - 1];
+
   return (
     <>
       {ingresso ? (
-        <button className="clh-ing clh-ing-scuro" onClick={() => setAperto(true)} type="button">
+        <button className="clh-ing clh-ing-scuro" onClick={apri} type="button">
           <span className="clh-ing-ic">✦</span>
           <span className="clh-ing-t">
             <b>{t("Nuova ad")}</b>
-            <em>{t("Formato, angolo, avatar: parte già coi suoi beat")}</em>
+            <em>{t("Tre passi guidati: stile, informazioni, struttura")}</em>
           </span>
           <span className="clh-ing-f">›</span>
         </button>
       ) : (
-        <button className="sb-all" onClick={() => setAperto(true)} type="button">＋ {t("Nuova ad")}</button>
+        <button className="sb-all" onClick={apri} type="button">＋ {t("Nuova ad")}</button>
       )}
       {aperto && (
         <div className="fp-overlay" onClick={(e) => { if (e.target === e.currentTarget) setAperto(false); }}>
           <div className="snp-dlg">
             <div className="fp-head">
               <h3>{t("Nuova ad")}</h3>
-              <span className="fp-hint">scegli lo stile, dagli un nome: al resto pensa lei</span>
               <button className="fp-x" onClick={() => setAperto(false)} type="button" aria-label="Chiudi">✕</button>
             </div>
-            <div className="snp snp-dlg-body">
-              {ripetuto && (
-                <p className="snp-ruota">
-                  <b>Stai ripetendo lo stile.</b> {ripetuto.nome} è {recenti[ripetuto.id]} degli
-                  ultimi progetti. Il vantaggio di questi formati è che non somigliano a niente
-                  nel feed: appena il feed impara il tuo stile, quel vantaggio è finito. Prova un
-                  altro gruppo per questa ad.
-                </p>
-              )}
-              {GRUPPI.map((g) => {
-        const stili = STILI_AD.filter((s) => gruppo(s) === g.nome);
-        if (stili.length === 0) return null;
-        return (
-          <div key={g.nome} className="snp-gruppo">
-            <div className="snp-gruppo-h"><b>{g.nome}</b><span>{g.sub}</span></div>
-            <div className="snp-stili">
-              {stili.map((s) => (
-                <button key={s.id} type="button"
-                  className={`snp-stile ${stile === s.id ? "on" : ""}`}
-                  onClick={() => setStile(s.id)} title={s.quando}>
-                  <span className="snp-stile-ic">{s.icon}</span>
-                  <b>{s.nome}</b>
-                  <em>{s.tagline}</em>
-                  {!!recenti[s.id] && (
-                    <span className="snp-stile-usato"
-                      title={`Usato in ${recenti[s.id]} degli ultimi progetti: ruotare tiene il vantaggio`}>
-                      ×{recenti[s.id]}
-                    </span>
-                  )}
+
+            {/* La bussola: dove sei, cosa manca. I passi fatti si ricliccano —
+                tornare indietro non butta niente. */}
+            <div className="snp-passi" role="tablist" aria-label={t("Passi")}>
+              {PASSI.map((p) => (
+                <button key={p.n} type="button" role="tab" aria-selected={passo === p.n}
+                  className={`snp-passo ${passo === p.n ? "on" : ""} ${passo > p.n ? "fatto" : ""}`}
+                  disabled={p.n > passo && !(p.n === 3 && passo2ok)}
+                  onClick={() => { if (p.n < passo || (p.n === 3 && passo2ok) || p.n === passo) setPasso(p.n); }}>
+                  <span className="snp-passo-n">{passo > p.n ? "✓" : p.n}</span> {t(p.eti)}
                 </button>
               ))}
             </div>
-          </div>
-        );
-      })}
-      <p className="snp-quando"><b>{scelto.icon} {scelto.nome}</b> — {scelto.quando}</p>
+            <p className="snp-guida">{t(corrente.guida)}</p>
 
-      {/* L'essenziale: come si chiama e in che formato. Tutto il resto ha un
-          default che funziona e sta sotto «Dettagli» — il modulo lungo è il
-          motivo per cui un'ad si crea e si abbandona. */}
-      <div className="snp-fields">
-        <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad (es. Skeleton — la via aerea che vibra)" autoFocus />
-        <select value={formato} onChange={(e) => setFormato(e.target.value)}>
-          <option value="9:16">9:16 verticale</option>
-          <option value="1:1">1:1 quadrato</option>
-          <option value="16:9">16:9 orizzontale</option>
-        </select>
-      </div>
-      {/* L'avatar resta fuori dai dettagli SOLO quando lo stile lo esige:
-          crearla senza sarebbe scoprirlo alla prima generazione. */}
-      {scelto.serveAvatar && (
-        <div className="snp-fields">
-          <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
-            <option value="">⚠ Scegli un avatar (questo stile vive sul personaggio)</option>
-            {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </div>
-      )}
+            <div className="snp snp-dlg-body">
+              {passo === 1 && (<>
+                {ripetuto && (
+                  <p className="snp-ruota">
+                    <b>Stai ripetendo lo stile.</b> {ripetuto.nome} è {recenti[ripetuto.id]} degli
+                    ultimi progetti. Il vantaggio di questi formati è che non somigliano a niente
+                    nel feed: appena il feed impara il tuo stile, quel vantaggio è finito. Prova un
+                    altro gruppo per questa ad.
+                  </p>
+                )}
+                {GRUPPI.map((g) => {
+                  const stili = STILI_AD.filter((s) => gruppo(s) === g.nome);
+                  if (stili.length === 0) return null;
+                  return (
+                    <div key={g.nome} className="snp-gruppo">
+                      <div className="snp-gruppo-h"><b>{g.nome}</b><span>{g.sub}</span></div>
+                      <div className="snp-stili">
+                        {stili.map((s) => (
+                          <button key={s.id} type="button"
+                            className={`snp-stile ${stile === s.id ? "on" : ""}`}
+                            onClick={() => setStile(s.id)} title={s.quando}>
+                            <span className="snp-stile-ic">{s.icon}</span>
+                            <b>{s.nome}</b>
+                            <em>{s.tagline}</em>
+                            {!!recenti[s.id] && (
+                              <span className="snp-stile-usato"
+                                title={`Usato in ${recenti[s.id]} degli ultimi progetti: ruotare tiene il vantaggio`}>
+                                ×{recenti[s.id]}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+                <p className="snp-quando"><b>{scelto.icon} {scelto.nome}</b> — {scelto.quando}</p>
+              </>)}
 
-      <button type="button" className="snp-dettagli" aria-expanded={dettagli}
-        onClick={() => setDettagli((v) => !v)}>
-        {dettagli ? "▾" : "▸"} Dettagli — flow di vendita, angolo{scelto.serveAvatar ? "" : ", avatar"}{cartelle.length ? ", cartella" : ""} <em>facoltativi: si cambiano anche dopo</em>
-      </button>
+              {passo === 2 && (<>
+                <p className="snp-quando"><b>{scelto.icon} {scelto.nome}</b> — {scelto.tagline}</p>
+                <div className="snp-fields">
+                  <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad (es. Skeleton — la via aerea che vibra)" autoFocus />
+                  <select value={formato} onChange={(e) => setFormato(e.target.value)}>
+                    <option value="9:16">9:16 verticale (Reels, TikTok)</option>
+                    <option value="1:1">1:1 quadrato (feed)</option>
+                    <option value="16:9">16:9 orizzontale (YouTube)</option>
+                  </select>
+                </div>
+                <div className="snp-fields">
+                  <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
+                    <option value="">{scelto.serveAvatar
+                      ? "⚠ Scegli un avatar — questo stile vive sul personaggio"
+                      : "Senza avatar (per questo stile va bene)"}</option>
+                    {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </select>
+                  <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
+                    placeholder={angoli.length ? "Angolo — vuoto = lo prende dalla Bibbia" : "Angolo (es. il partner non dorme più)"}
+                    list="angoli-bibbia" />
+                  {angoli.length > 0 && (
+                    <datalist id="angoli-bibbia">
+                      {angoli.map((a, i) => <option key={i} value={a} />)}
+                    </datalist>
+                  )}
+                </div>
+                <p className="snp-nota">{t("L'angolo è il punto di vista che vende: chi lo lascia vuoto lo eredita dalla Bibbia del brand. Tutto si cambia anche dopo, dal progetto.")}</p>
+              </>)}
 
-      {dettagli && (<>
-      <label className="snp-flow-eti">Flow di vendita — l&apos;ordine in cui le informazioni devono arrivare
-        <select value={flow} onChange={(e) => setFlow(e.target.value)}>
-          <option value="">7 beat standard (nessun flow)</option>
-          <option value="vuoto">Vuota — nessuna scena, parti da zero</option>
-          {FLOWS.map((f) => (
-            <option key={f.id} value={f.id}>{f.nome} — {f.sezioni.length} sezioni, ~{durataFlow(f.id)}s · {f.fonte}</option>
-          ))}
-        </select>
-      </label>
-      {flow === "vuoto" && (
-        <p className="snp-quando">
-          Il progetto nasce senza scene: le costruisci dalla Lavagna (riferimento, copy o framework)
-          o le aggiungi a mano una per una.
-        </p>
-      )}
-      {flow && flow !== "vuoto" && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
+              {passo === 3 && (<>
+                <label className="snp-flow-eti">Flow di vendita — l&apos;ordine in cui le informazioni devono arrivare
+                  <select value={flow} onChange={(e) => setFlow(e.target.value)}>
+                    <option value="">7 beat standard (nessun flow)</option>
+                    <option value="vuoto">Vuota — nessuna scena, parti da zero</option>
+                    {FLOWS.map((f) => (
+                      <option key={f.id} value={f.id}>{f.nome} — {f.sezioni.length} sezioni, ~{durataFlow(f.id)}s · {f.fonte}</option>
+                    ))}
+                  </select>
+                </label>
+                {flow === "" && (
+                  <p className="snp-quando">
+                    I 7 beat standard: hook, problema, meccanismo, prodotto, prova, offerta, chiusura.
+                    La partenza giusta quando non sai ancora quale flow serve.
+                  </p>
+                )}
+                {flow === "vuoto" && (
+                  <p className="snp-quando">
+                    Il progetto nasce senza scene: le costruisci dalla Lavagna (riferimento, copy o framework)
+                    o le aggiungi a mano una per una.
+                  </p>
+                )}
+                {flow && flow !== "vuoto" && <p className="snp-quando">{FLOWS.find((f) => f.id === flow)?.quando}</p>}
 
-      <div className="snp-fields">
-        <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
-          placeholder={angoli.length ? "Angolo — vuoto = lo prende dalla Bibbia" : "Angolo (es. il partner non dorme più)"}
-          list="angoli-bibbia" />
-        {angoli.length > 0 && (
-          <datalist id="angoli-bibbia">
-            {angoli.map((a, i) => <option key={i} value={a} />)}
-          </datalist>
-        )}
-        {!scelto.serveAvatar && (
-          <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
-            <option value="">Senza avatar (per questo stile va bene)</option>
-            {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        )}
-        {cartelle.length > 0 && (
-          <select value={cartella} onChange={(e) => setCartella(e.target.value)} title="In quale cartella nasce il progetto">
-            <option value="">🗂 Senza cartella</option>
-            {cartelle.map((c) => <option key={c.id} value={c.id}>🗂 {c.name}</option>)}
-          </select>
-        )}
-      </div>
-      </>)}
+                {cartelle.length > 0 && (
+                  <div className="snp-fields">
+                    <select value={cartella} onChange={(e) => setCartella(e.target.value)} title="In quale cartella nasce il progetto">
+                      <option value="">🗂 Senza cartella</option>
+                      {cartelle.map((c) => <option key={c.id} value={c.id}>🗂 {c.name}</option>)}
+                    </select>
+                  </div>
+                )}
 
-      <div className="snp-actions">
-        {err && <span className="tk-bad" style={{ fontSize: 12 }}>{err}</span>}
-        <button className="tk-btn" onClick={() => setAperto(false)} type="button">Annulla</button>
-        <button className="sb-all" onClick={crea} disabled={busy || !nome.trim()} type="button">
-          {busy ? "Creo…" : flow === "vuoto" ? "Crea vuota" : flow ? "Crea con questo flow" : "Crea con i 7 beat"}
-        </button>
-      </div>
+                {/* Il riepilogo prima di creare: quello che il progetto sa già. */}
+                <p className="snp-nota">
+                  <b>{scelto.icon} {scelto.nome}</b> · {formato}
+                  {avatarId ? ` · ${avatars.find((a) => String(a.id) === avatarId)?.name ?? ""}` : ""}
+                  {angolo ? ` · ${angolo}` : ` · ${t("angolo dalla Bibbia")}`}
+                </p>
+              </>)}
+
+              <div className="snp-actions">
+                {err && <span className="tk-bad" style={{ fontSize: 12 }}>{err}</span>}
+                {passo > 1 && (
+                  <button className="tk-btn" onClick={() => setPasso((p) => (p === 3 ? 2 : 1))} type="button">← {t("Indietro")}</button>
+                )}
+                <button className="tk-btn" onClick={() => setAperto(false)} type="button">{t("Annulla")}</button>
+                {passo < 3 ? (
+                  <button className="sb-all" type="button"
+                    disabled={passo === 2 && !passo2ok}
+                    title={passo === 2 && !passo2ok ? t("Serve un nome — e l'avatar, se lo stile lo richiede") : undefined}
+                    onClick={() => setPasso((p) => (p === 1 ? 2 : 3))}>
+                    {t("Avanti")} →
+                  </button>
+                ) : (
+                  <button className="sb-all" onClick={crea} disabled={busy || !passo2ok} type="button">
+                    {busy ? t("Creo…") : flow === "vuoto" ? t("Crea vuota") : flow ? t("Crea con questo flow") : t("Crea con i 7 beat")}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

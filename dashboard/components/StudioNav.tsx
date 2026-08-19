@@ -11,13 +11,17 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 
-const VOCI = [
+const VOCI: { label: string; href: string; esatta?: boolean; badge?: string }[] = [
   { label: "Le tue ads", href: "/studio", esatta: true },
   { label: "Genera", href: "/studio/genera" },
   { label: "Framework", href: "/studio/framework" },
   { label: "Statiche", href: "/studio/statiche" },
   { label: "Libreria", href: "/studio/libreria" },
   { label: "Avatar", href: "/studio/avatar" },
+  // In costruzione: la voce c'è perché la pagina dichiara cosa arriva e cosa
+  // si può già fare oggi — non una porta chiusa, una data di apertura.
+  { label: "Brandtracker", href: "/studio/brandtracker", badge: "A BREVE" },
+  { label: "Discovery", href: "/studio/discovery", badge: "A BREVE" },
   { label: "Motori e budget", href: "/studio/motori" },
   { label: "Claude via MCP", href: "/studio/collegamenti" },
 ];
@@ -53,6 +57,7 @@ export default function StudioNav() {
           <Link key={v.href} href={v.href}
             className={`sn-voce ${!dentroProgetto && attiva(v.href, v.esatta) ? "on" : ""}`}>
             {t(v.label)}
+            {v.badge && <span className="sn-badge">{t(v.badge)}</span>}
           </Link>
         ))}
       </nav>

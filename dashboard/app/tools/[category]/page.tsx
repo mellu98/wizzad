@@ -1,7 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
 import { findCategory, toolsByCategory } from "@/lib/tools/registry";
+import { leggiConto } from "@/lib/account";
+import { brandAttivo } from "@/lib/brand";
+import { copreModulo } from "@/lib/moduli";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +12,17 @@ export default async function ToolCategoryPage({ params }: { params: Promise<{ c
   const { category } = await params;
   const cat = findCategory(category);
   if (!cat) notFound();
+  // La stessa regola del catalogo: una categoria fuori dai moduli del piano
+  // non si apre nemmeno per URL diretto — si torna al catalogo, che dice il
+  // vero. In errore si lascia passare: un guasto nostro non chiude stanze.
+  // Il redirect sta FUORI dal try: in Next è un'eccezione, e un catch che
+  // lo ingoia trasforma la guardia in un pass.
+  let fuoriPiano = false;
+  try {
+    const conto = await leggiConto(await brandAttivo());
+    fuoriPiano = !conto.errore && !copreModulo(conto.moduli, cat.modulo);
+  } catch { /* conto illeggibile: si mostra */ }
+  if (fuoriPiano) redirect("/tools");
   const tools = toolsByCategory(category);
 
   return (
