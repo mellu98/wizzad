@@ -91,15 +91,11 @@ const NAV: { group: string; items: NavItem[] }[] = [
           { label: "Claude via MCP", href: "/studio/collegamenti" },
         ],
       },
-      {
-        label: "Clipping",
-        ic: "✂",
-        href: "/clipping",
-        badge: "NUOVO",
-        children: [
-          { label: "Account seguiti", href: "/clipping/account" },
-        ],
-      },
+      // Il Clipping non compare in navigazione: il focus del prodotto è lo
+      // Studio, e una voce in menu è una promessa di manutenzione. Le pagine
+      // restano raggiungibili per URL (/clipping) e il modulo resta nei piani:
+      // è tolto dalla VISTA, non dal prodotto — rimetterlo è rimettere questa
+      // voce.
       {
         label: "Bibbia",
         ic: "❖",
