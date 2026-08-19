@@ -13,6 +13,7 @@ import { useT } from "@/components/LinguaProvider";
 
 const VOCI = [
   { label: "Le tue ads", href: "/studio", esatta: true },
+  { label: "Genera", href: "/studio/genera" },
   { label: "Framework", href: "/studio/framework" },
   { label: "Statiche", href: "/studio/statiche" },
   { label: "Libreria", href: "/studio/libreria" },

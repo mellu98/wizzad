@@ -185,6 +185,7 @@ function navPerPiano(piano: string): typeof NAV {
       group: "STUDIO",
       items: [
         { label: "Le tue ads", ic: "▶", href: "/studio", esatta: true },
+        { label: "Genera", ic: "✦", href: "/studio/genera" },
         { label: "Framework", ic: "▤", href: "/studio/framework" },
         { label: "Statiche", ic: "▦", href: "/studio/statiche" },
         { label: "Libreria", ic: "▣", href: "/studio/libreria" },

@@ -11591,3 +11591,114 @@ a.clh-av:hover { border-color: var(--accent); }
   background: color-mix(in srgb, var(--series-3) 9%, transparent);
   border-radius: 12px; padding: 11px 13px;
 }
+
+/* ═══════════ Genera — il tavolo da disegno (freeform) ═══════════
+   Il feed sopra, la barra sotto e sempre lì: la forma di un playground,
+   perché è quella che le mani conoscono già. */
+.fg { display: flex; flex-direction: column; min-height: 60vh; padding-bottom: 150px; }
+.fg-msg { margin: 0 0 12px; font-size: 12.5px; color: var(--ink-secondary);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; }
+.fg-vuoto { max-width: 520px; margin: 8vh auto; text-align: center; color: var(--ink-muted); }
+.fg-vuoto b { display: block; font-size: 17px; color: var(--ink); margin-bottom: 8px; }
+.fg-vuoto p { font-size: 13px; line-height: 1.6; margin: 0; }
+
+/* Masonry a colonne: le immagini tengono la loro forma, come su un feed. */
+.fg-feed { columns: 4 260px; column-gap: 12px; }
+.fg-card { position: relative; margin: 0 0 12px; break-inside: avoid; border-radius: 14px;
+  overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
+.fg-card img, .fg-card video { width: 100%; display: block; cursor: zoom-in; }
+.fg-card video { cursor: default; }
+.fg-load .sb-lib-shimmer { aspect-ratio: 1 / 1; }
+.fg-card figcaption { padding: 7px 10px; font-size: 11px; color: var(--ink-muted); }
+.fg-azioni { position: absolute; top: 8px; right: 8px; display: flex; gap: 5px;
+  opacity: 0; transition: opacity .15s ease; }
+.fg-card:hover .fg-azioni, .fg-card:focus-within .fg-azioni { opacity: 1; }
+.fg-azioni button {
+  width: 30px; height: 30px; border-radius: 9px; cursor: pointer; font-size: 13px;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(8,8,12,.72); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.18); color: #fff;
+}
+.fg-azioni button:hover { border-color: var(--accent); }
+.fg-azioni .fg-del:hover { border-color: var(--bad); color: var(--bad); }
+
+/* La barra, fissa in basso ma dentro il contenuto (non copre la sidebar). */
+.fg-barra {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+  width: min(860px, calc(100vw - 48px)); z-index: 40;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-strong); border-radius: 18px;
+  padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.45);
+}
+.shell .fg-barra { left: calc(50% + 120px); }
+@media (max-width: 900px) { .shell .fg-barra { left: 50%; } }
+.fg-riga1 { display: flex; gap: 9px; align-items: flex-end; }
+.fg-piu {
+  width: 38px; height: 38px; border-radius: 12px; flex: none; cursor: pointer;
+  font-size: 18px; background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--border-strong);
+}
+.fg-piu.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.fg-riga1 textarea {
+  flex: 1; resize: none; min-height: 38px; max-height: 120px;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 12px; padding: 9px 12px; font-size: 13.5px; font-family: inherit;
+  line-height: 1.45; outline: none;
+}
+.fg-riga1 textarea:focus { border-color: var(--accent); }
+.fg-vai {
+  flex: none; padding: 10px 20px; border-radius: 12px; cursor: pointer;
+  font-size: 13.5px; font-weight: 700; font-family: inherit;
+  background: var(--accent); color: #fff; border: none;
+}
+.fg-vai:disabled { opacity: .5; cursor: default; }
+.fg-riga2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fg-riga2 select {
+  background: var(--surface-2); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 9px; padding: 6px 9px; font-size: 12px; font-family: inherit; outline: none;
+}
+.fg-quante { display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 9px; padding: 3px 6px; }
+.fg-quante button { background: none; border: none; color: var(--ink-secondary);
+  font-size: 14px; cursor: pointer; padding: 2px 5px; }
+.fg-quante b { font-size: 13px; min-width: 12px; text-align: center; font-variant-numeric: tabular-nums; }
+.fg-conto { margin-left: auto; font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+/* Il pannello riferimenti, sopra la barra. */
+.fg-refs-pannello { display: flex; flex-direction: column; gap: 10px;
+  border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.fg-refs-testa { display: flex; align-items: baseline; gap: 10px; }
+.fg-refs-testa b { font-size: 13px; }
+.fg-refs-testa .tk-muted { font-size: 11px; flex: 1; }
+.fg-refs-gruppo em { display: block; font-style: normal; font-size: 10.5px;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: 6px; }
+.fg-refs-riga { display: flex; gap: 7px; flex-wrap: wrap; }
+.fg-refs-riga img {
+  width: 52px; height: 52px; object-fit: cover; border-radius: 10px; cursor: pointer;
+  border: 2px solid var(--border);
+}
+.fg-refs-riga img.on { border-color: var(--accent); }
+.fg-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.fg-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 11px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+  padding: 3px 8px 3px 3px; color: var(--ink-secondary); }
+.fg-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 999px; }
+.fg-chip button { background: none; border: none; color: var(--ink-muted); cursor: pointer; font-size: 10px; padding: 0; }
+.fg-chip-avviso { font-size: 11px; color: var(--series-3); align-self: center; }
+
+/* La lightbox. */
+.fg-grande { position: relative; display: flex; gap: 18px; max-width: min(1060px, 94vw);
+  max-height: 90vh; background: var(--surface); border: 1px solid var(--border-strong);
+  border-radius: 16px; padding: 16px; }
+.fg-grande > img { max-width: 62%; max-height: calc(90vh - 32px); object-fit: contain; border-radius: 10px; }
+.fg-grande-lato { display: flex; flex-direction: column; gap: 10px; min-width: 220px; flex: 1; }
+.fg-grande-prompt { margin: 0; font-size: 12.5px; line-height: 1.55; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  max-height: 40vh; overflow-y: auto; white-space: pre-wrap; }
+.fg-grande-azioni { display: flex; flex-direction: column; gap: 7px; margin-top: auto; }
+@media (max-width: 760px) {
+  .fg-grande { flex-direction: column; overflow-y: auto; }
+  .fg-grande > img { max-width: 100%; }
+}
