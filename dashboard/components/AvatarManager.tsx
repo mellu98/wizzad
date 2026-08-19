@@ -79,6 +79,10 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   // dedicata — anima col popup-scena, scheda, cestino.
   const [daAnimare, setDaAnimare] = useState<Clip | null>(null);
   const [scheda, setScheda] = useState<number | null>(null);
+  // Il menu della card: TUTTE le azioni vivono dietro il ＋. Tre bottoni
+  // impilati sotto ogni miniatura facevano di ogni card una torre — la
+  // griglia deve mostrare il lavoro, non la pulsantiera.
+  const [menu, setMenu] = useState<number | null>(null);
   async function anima(c: Clip, p: AnimaParametri) {
     setBusy(`anima-${c.id}`); setMsg(null);
     const j = await postAsset({
@@ -291,33 +295,39 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                 <>
                   <div className="av-dir">
                     {mie.slice(0, 4).map((c) => (
-                      <figure key={c.id} className="av-dir-item">
-                        <button className="rf-del" type="button" title="Elimina" onClick={() => void eliminaClip(c)}>🗑</button>
-                        <button className="av-scheda" type="button"
-                          title="Scheda: input e impostazioni di questa generazione"
-                          onClick={() => setScheda(c.id)}>＋</button>
+                      <figure key={c.id} className="av-dir-item" title={c.prompt ?? ""}>
                         {c.kind === "video"
                           ? <video src={c.url} controls playsInline preload="metadata" />
                           : <img src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
-                        <figcaption title={c.prompt ?? ""}>
-                          {c.kind === "video" ? "clip" : "scena"}{c.style ? ` · ${c.style}` : ""}
-                        </figcaption>
-                        <div className="av-dir-acts">
-                          {c.kind !== "video" && (
-                            <button className="tk-btn" type="button" disabled={busy === `anima-${c.id}`}
-                              title="Trasforma questa scena in una clip" onClick={() => setDaAnimare(c)}>
-                              {busy === `anima-${c.id}` ? "…" : "▶ Anima"}
+                        <span className="av-dir-tipo">{c.kind === "video" ? "▶ clip" : "scena"}{c.style ? ` · ${c.style}` : ""}</span>
+                        {/* Un bottone solo: il ＋ apre tutte le azioni. La card
+                            mostra il lavoro, non la pulsantiera. */}
+                        <button className={`av-piu ${menu === c.id ? "on" : ""}`} type="button"
+                          aria-haspopup="menu" aria-expanded={menu === c.id}
+                          title="Anima, scheda, scarica, elimina"
+                          onClick={() => setMenu(menu === c.id ? null : c.id)}>＋</button>
+                        {menu === c.id && (
+                          <div className="av-menu" role="menu" onMouseLeave={() => setMenu(null)}>
+                            {c.kind !== "video" && (
+                              <button type="button" role="menuitem" disabled={busy === `anima-${c.id}`}
+                                onClick={() => { setMenu(null); setDaAnimare(c); }}>
+                                ▶ Anima — da scena a clip
+                              </button>
+                            )}
+                            <button type="button" role="menuitem"
+                              onClick={() => { setMenu(null); setScheda(c.id); }}>
+                              ⓘ Scheda — prompt, motore, costo
                             </button>
-                          )}
-                          {/* Il recap della generazione: prompt intero, motore,
-                              costo, date — la scheda, in chiaro. */}
-                          <button className="tk-btn" type="button"
-                            title="Cosa è stato generato: prompt, motore, costo, date"
-                            onClick={() => setScheda(c.id)}>
-                            ⓘ Info
-                          </button>
-                          <a className="sb-lib-dl" href={c.url} target="_blank" rel="noreferrer" download>Scarica</a>
-                        </div>
+                            <a role="menuitem" href={c.url} target="_blank" rel="noreferrer" download
+                              onClick={() => setMenu(null)}>
+                              ⬇ Scarica
+                            </a>
+                            <button type="button" role="menuitem" className="pericolo"
+                              onClick={() => { setMenu(null); void eliminaClip(c); }}>
+                              🗑 Elimina
+                            </button>
+                          </div>
+                        )}
                       </figure>
                     ))}
                   </div>

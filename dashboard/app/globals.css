@@ -7519,16 +7519,52 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink-secondary);
 }
 .av-compose-go .sb-all { font-size: 11.5px; padding: 6px 12px; white-space: nowrap; }
-.av-dir { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 9px; }
+/* La directory: card UNIFORMI. I track hanno un massimo perché con poche card
+   il `1fr` le gonfiava a mezza colonna — e con i bottoni impilati sotto
+   diventavano torri. Ora la card è la miniatura: tipo in basso, ＋ in alto,
+   tutto il resto nel menu. */
+.av-dir { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 148px)); gap: 9px; justify-content: start; }
 .av-dir-item {
   position: relative; margin: 0; border: 1px solid var(--border); border-radius: 11px;
   overflow: hidden; background: var(--surface); display: flex; flex-direction: column;
 }
 .av-dir-item img, .av-dir-item video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; background: #000; }
-.av-dir-item figcaption { padding: 5px 8px 1px; font-size: 10px; color: var(--ink-muted); }
-.av-dir-acts { display: flex; flex-direction: column; gap: 3px; padding: 4px 8px 8px; }
-.av-dir-acts .tk-btn { font-size: 10.5px; padding: 3px 8px; cursor: pointer; }
-.av-dir-acts .sb-lib-dl { padding: 0; font-size: 10.5px; }
+
+/* Il badge del tipo: sopra la miniatura, non sotto in una caption. */
+.av-dir-tipo {
+  position: absolute; left: 6px; bottom: 6px; z-index: 2; pointer-events: none;
+  font-size: 9.5px; font-weight: 700; color: #fff; max-width: calc(100% - 12px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: rgba(0,0,0,.6); backdrop-filter: blur(4px);
+  border-radius: 6px; padding: 2px 7px;
+}
+/* Il ＋: l'unico bottone della card. */
+.av-piu {
+  position: absolute; top: 6px; right: 6px; z-index: 3;
+  width: 26px; height: 26px; border-radius: 9px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; line-height: 1; font-family: inherit;
+  background: rgba(8,8,12,.72); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.2); color: #fff;
+}
+.av-piu:hover, .av-piu.on { border-color: var(--accent); background: var(--accent); }
+/* Il menu delle azioni: dentro la card, sopra tutto. */
+.av-menu {
+  position: absolute; top: 36px; right: 6px; left: 6px; z-index: 4;
+  display: flex; flex-direction: column; gap: 2px; padding: 5px;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border-strong); border-radius: 11px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.5);
+}
+.av-menu button, .av-menu a {
+  text-align: left; font-size: 11px; font-family: inherit; text-decoration: none;
+  background: none; border: none; border-radius: 7px; cursor: pointer;
+  color: var(--ink); padding: 6px 8px; display: block;
+}
+.av-menu button:hover, .av-menu a:hover { background: var(--surface-hover); }
+.av-menu .pericolo { color: var(--bad); }
+.av-menu button:disabled { opacity: .5; cursor: default; }
 
 /* il cestino: stessa forma ovunque, in alto a destra sulla cosa che elimina */
 .rf-del {
@@ -8909,12 +8945,6 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .av-grid { display: block; columns: 330px; column-gap: 14px; }
 .av-card { break-inside: avoid; margin-bottom: 14px; }
 
-/* Dentro l'anteprima, le azioni si ancorano in basso: due tessere affiancate
-   chiudono allo stesso filo anche quando una ha il bottone Anima e l'altra
-   (una clip) no. */
-.av-dir-item figcaption { margin-bottom: auto; }
-.av-dir-acts { margin-top: 4px; }
-
 .pres-sfondo { margin-top: 12px; }
 .pres-sfondo .an-campo textarea { width: 100%; }
 
@@ -8969,16 +8999,6 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   .sb-fields { grid-template-columns: 1fr; }
 }
 
-/* La scheda della generazione: righe etichetta→valore e il prompt intero. */
-.av-scheda {
-  position: absolute; top: 6px; left: 6px; z-index: 2;
-  width: 24px; height: 24px; border-radius: 7px; border: 1px solid var(--border-strong);
-  background: color-mix(in srgb, var(--bg) 82%, transparent); color: var(--ink-secondary);
-  font-size: 14px; line-height: 1; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-}
-.av-scheda:hover { color: var(--accent); border-color: var(--accent); }
-.av-dir-item { position: relative; }
 .sg-righe { display: flex; flex-direction: column; gap: 6px; }
 .sg-riga { display: flex; gap: 10px; font-size: 12.5px; align-items: baseline; }
 .sg-eti {

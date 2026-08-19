@@ -25,6 +25,8 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
   const [msg, setMsg] = useState<string | null>(null);
   const [daAnimare, setDaAnimare] = useState<Clip | null>(null);
   const [scheda, setScheda] = useState<number | null>(null);
+  // Tutte le azioni dietro il ＋: la card mostra il lavoro, non la pulsantiera.
+  const [menu, setMenu] = useState<number | null>(null);
   const [tipo, setTipo] = useState<"tutti" | "image" | "video">("tutti");
   // Il compositore: scene e clip nuove per QUESTO avatar, da qui.
   const [idea, setIdea] = useState("");
@@ -149,31 +151,36 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
       ) : (
         <div className="sb-lib">
           {visibili.map((c) => (
-            <figure key={c.id} className="sb-lib-item">
-              <button className="rf-del" type="button" title={t("Elimina")} onClick={() => void elimina(c)}>🗑</button>
-              <button className="av-scheda" type="button" title={t("Scheda: input e impostazioni di questa generazione")}
-                onClick={() => setScheda(c.id)}>＋</button>
+            <figure key={c.id} className="sb-lib-item av-uniforme" title={c.prompt ?? ""}>
               {c.kind === "video"
                 ? <video src={c.url} controls playsInline preload="metadata" />
                 : /* eslint-disable-next-line @next/next/no-img-element */
                   <img src={c.url} alt={c.prompt ?? ""} loading="lazy" />}
-              <figcaption title={c.prompt ?? ""}>
-                {c.kind === "video" ? t("clip") : t("scena")}{c.style ? ` · ${c.style}` : ""}
-              </figcaption>
-              <div className="sb-lib-acts">
-                {c.kind !== "video" && (
-                  <button className="tk-btn" type="button" disabled={busy === `anima-${c.id}`}
-                    title={t("Trasforma questa scena in una clip")} onClick={() => setDaAnimare(c)}>
-                    {busy === `anima-${c.id}` ? "…" : `▶ ${t("Anima")}`}
+              <span className="av-dir-tipo">{c.kind === "video" ? `▶ ${t("clip")}` : t("scena")}{c.style ? ` · ${c.style}` : ""}</span>
+              <button className={`av-piu ${menu === c.id ? "on" : ""}`} type="button"
+                aria-haspopup="menu" aria-expanded={menu === c.id}
+                title={t("Anima, scheda, scarica, elimina")}
+                onClick={() => setMenu(menu === c.id ? null : c.id)}>＋</button>
+              {menu === c.id && (
+                <div className="av-menu" role="menu" onMouseLeave={() => setMenu(null)}>
+                  {c.kind !== "video" && (
+                    <button type="button" role="menuitem" disabled={busy === `anima-${c.id}`}
+                      onClick={() => { setMenu(null); setDaAnimare(c); }}>
+                      ▶ {t("Anima — da scena a clip")}
+                    </button>
+                  )}
+                  <button type="button" role="menuitem" onClick={() => { setMenu(null); setScheda(c.id); }}>
+                    ⓘ {t("Scheda — prompt, motore, costo")}
                   </button>
-                )}
-                <button className="tk-btn" type="button"
-                  title={t("Cosa è stato generato: prompt, motore, costo, date")}
-                  onClick={() => setScheda(c.id)}>
-                  ⓘ {t("Info")}
-                </button>
-                <a className="sb-lib-dl" href={c.url} target="_blank" rel="noreferrer" download>{t("Scarica")}</a>
-              </div>
+                  <a role="menuitem" href={c.url} target="_blank" rel="noreferrer" download onClick={() => setMenu(null)}>
+                    ⬇ {t("Scarica")}
+                  </a>
+                  <button type="button" role="menuitem" className="pericolo"
+                    onClick={() => { setMenu(null); void elimina(c); }}>
+                    🗑 {t("Elimina")}
+                  </button>
+                </div>
+              )}
             </figure>
           ))}
         </div>
