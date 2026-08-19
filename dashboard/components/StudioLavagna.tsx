@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { FLOWS, SEZIONI, flowById, sezioneById, sezioneDiScena, durataFlow } from "@/lib/studio/flows";
+import { FLOWS, SEZIONI, flowById, sezioneById, sezioneDiScena, durataFlow, battuteFlow } from "@/lib/studio/flows";
 import { verificaSpeech, parolePerDurata, durataPerSpeech } from "@/lib/studio/prompting";
 import { useT } from "@/components/LinguaProvider";
 
@@ -388,7 +388,7 @@ export default function StudioLavagna({
               <b>{t(x.nome)}</b>
               <em>{x.fonte}</em>
               <span className="lav-flow-q">{t(x.quando)}</span>
-              <span className="lav-flow-n">{x.sezioni.length} {t("sezioni")} · ~{durataFlow(x.id)}s</span>
+              <span className="lav-flow-n">{x.sezioni.length} {t("sezioni")} · {battuteFlow(x.id)} {t("battute")} · ~{durataFlow(x.id)}s</span>
             </button>
           ))}
         </div>

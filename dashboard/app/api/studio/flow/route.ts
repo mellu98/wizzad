@@ -73,16 +73,26 @@ export async function POST(req: Request) {
       ? ((await supabase.from("studio_scenes").select("idx").eq("brand", BRAND).eq("project_id", pid).order("idx", { ascending: false }).limit(1).maybeSingle()).data as { idx: number } | null)?.idx ?? 0
       : 0;
 
+    // Una sezione profonda diventa più scene in fila: il flow applicato è
+    // l'ad COMPLETA, non il suo indice. `section` resta l'id della sezione —
+    // è così che `scrivi` ritrova obiettivo, regola e arco — e il beat dice
+    // quale battuta è (· 2/3), così la lavagna si legge.
     const brandCorrente = await brandAttivo();
-    const ins = await supabase.from("studio_scenes").insert(sezioni.map((s, i) => ({
-      brand: brandCorrente, project_id: pid, idx: base + i + 1,
-      section: s.id, beat: s.label, duration_s: s.durata, status: "draft",
-    })));
+    let idx = base;
+    const righe = sezioni.flatMap((s) => {
+      const n = s.scene ?? 1;
+      return Array.from({ length: n }, (_, k) => ({
+        brand: brandCorrente, project_id: pid, idx: ++idx,
+        section: s.id, beat: n > 1 ? `${s.label} · ${k + 1}/${n}` : s.label,
+        duration_s: s.durata, status: "draft",
+      }));
+    });
+    const ins = await supabase.from("studio_scenes").insert(righe);
     if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
     await supabase.from("studio_projects").update({ flow: flow.id, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", (await brandAttivo()));
 
     const back = await supabase.from("studio_scenes").select("id").eq("project_id", pid).eq("brand", (await brandAttivo()));
-    return NextResponse.json({ ok: true, n: sezioni.length, totale: ((back.data as unknown[]) ?? []).length, flow: flow.nome });
+    return NextResponse.json({ ok: true, n: righe.length, totale: ((back.data as unknown[]) ?? []).length, flow: flow.nome });
   }
 
   // ── Aggiungi una sezione preimpostata dove serve ─────────────────────────
@@ -91,19 +101,27 @@ export async function POST(req: Request) {
     const sez = sezioneById(String(body.sezione ?? ""));
     if (!pid || !sez) return NextResponse.json({ ok: false, error: "progetto_id e sezione obbligatori" }, { status: 400 });
 
+    // Una sezione profonda entra con TUTTE le sue battute: aggiungere il
+    // meccanismo e riceverne un terzo non è un'aggiunta, è un moncherino.
+    const n = sez.scene ?? 1;
     const dopo = Number(body.dopo) || 0;
-    // Fa spazio: tutto ciò che viene dopo scala di uno.
+    // Fa spazio: tutto ciò che viene dopo scala di n.
     const { data } = await supabase.from("studio_scenes").select("id, idx")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).gt("idx", dopo).order("idx", { ascending: false });
     for (const r of ((data as { id: number; idx: number }[]) ?? [])) {
-      await supabase.from("studio_scenes").update({ idx: r.idx + 1 }).eq("id", r.id);
+      await supabase.from("studio_scenes").update({ idx: r.idx + n }).eq("id", r.id);
     }
-    const ins = await supabase.from("studio_scenes").insert({
-      brand: (await brandAttivo()), project_id: pid, idx: dopo + 1,
-      section: sez.id, beat: sez.label, duration_s: sez.durata, status: "draft",
-    }).select("id").single();
+    const brandQui = await brandAttivo();
+    const ins = await supabase.from("studio_scenes").insert(
+      Array.from({ length: n }, (_, k) => ({
+        brand: brandQui, project_id: pid, idx: dopo + k + 1,
+        section: sez.id, beat: n > 1 ? `${sez.label} · ${k + 1}/${n}` : sez.label,
+        duration_s: sez.durata, status: "draft",
+      })),
+    ).select("id");
     if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, id: (ins.data as { id: number }).id, sezione: sez.label });
+    const ids = ((ins.data as { id: number }[]) ?? []).map((r) => r.id);
+    return NextResponse.json({ ok: true, id: ids[0], n, sezione: sez.label });
   }
 
   // ── Scegli una variante già prodotta ─────────────────────────────────────
@@ -194,16 +212,36 @@ export async function POST(req: Request) {
       .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 800)}`)
       .join("\n\n")).slice(0, 7000);
 
+    // Le battute di una stessa sezione: scene consecutive con lo stesso
+    // `section` sono UNA sezione spezzata in parti, e ogni parte ha il suo
+    // compito nell'arco. Si calcola dalle posizioni, non dal beat: il beat è
+    // un'etichetta per gli occhi, l'ordine è il fatto.
+    const parti = new Map<number, { k: number; n: number }>();
+    for (let i = 0; i < scene.length; ) {
+      let j = i;
+      while (j + 1 < scene.length && scene[j + 1].section != null && scene[j + 1].section === scene[i].section) j++;
+      const n = j - i + 1;
+      for (let k = 0; k < n; k++) parti.set(scene[i + k].id, { k: k + 1, n });
+      i = j + 1;
+    }
+
     // Il briefing per sezione: obiettivo, regola, concetto e budget di parole.
     // È questa lista che rende il risultato utilizzabile invece che generico.
+    // Per una battuta dentro una sezione profonda, il compito NON è «continua»:
+    // è la voce dell'arco che le spetta — la profondità è sapere cosa deve
+    // ottenere ogni pezzo, non parlare più a lungo.
     const briefing = daScrivere.map((s) => {
       const sez = sezioneDiScena(s.section, s.beat);
       const b = parolePerDurata(s.duration_s || 8, LING);
+      const p = parti.get(s.id);
+      const compito = p && p.n > 1 ? sez?.arco?.[p.k - 1] : undefined;
       return [
-        `— SEZIONE ${s.idx}: ${sez?.label ?? s.beat ?? "scena"} (id ${s.id}, ${s.duration_s || 8}s)`,
+        `— SEZIONE ${s.idx}: ${sez?.label ?? s.beat ?? "scena"} (id ${s.id}, ${s.duration_s || 8}s)${p && p.n > 1 ? ` — battuta ${p.k} di ${p.n}` : ""}`,
         sez ? `  obiettivo: ${sez.obiettivo}` : "",
         sez ? `  regola: ${sez.regola}` : "",
         sez ? `  concetto da far passare: ${sez.concetto}` : "",
+        compito ? `  compito di QUESTA battuta: ${compito}` : "",
+        p && p.n > 1 ? `  legatura: le ${p.n} battute sono UN discorso — questa continua la precedente senza ripartire dall'aggancio né riassumerla, e porge la frase alla successiva.` : "",
         sez ? `  clip consigliata: ${sez.clip}` : "",
         `  budget parole: ${b.min}-${b.max} (la durata non regge di più)`,
       ].filter(Boolean).join("\n");
@@ -256,6 +294,7 @@ export async function POST(req: Request) {
       "Lo speech è ciò che il pubblico SENTE: parlato vero, frasi corte, nessuna promessa che il prodotto non mantiene. Il visivo può essere estremo, il copy resta sobrio: la metafora è la controfigura della promessa.",
       istruzioneLingua(LING),
       "Il budget di parole è un vincolo tecnico, non un consiglio: oltre quel numero il modello video accelera il parlato o taglia la frase.",
+      "Quando una sezione è spezzata in più battute, ognuna svolge il SUO compito dichiarato nel briefing e le battute insieme sono un discorso solo: chi le ascolta di fila non deve sentire il punto di giuntura.",
       "La regia è per i modelli video e va in INGLESE. Mai descrivere il volto: ci pensano le foto dell'avatar.",
       "Non inventare MAI numeri, studi, testimonianze o premi: se una sezione li richiede e non li trovi nel contesto, scrivi il copy in modo che funzioni senza dati inventati.",
       `Formato dell'ad: ${stile.nome} — ${stile.quando}`,

@@ -28,8 +28,23 @@ export type Sezione = {
   concetto: string;
   /** che clip conviene girare qui */
   clip: string;
-  /** secondi consigliati */
+  /** secondi consigliati (PER BATTUTA, quando le battute sono più di una) */
   durata: number;
+  /**
+   * Quante battute servono a questa sezione per fare il suo lavoro (default 1).
+   *
+   * Le sezioni che PORTANO L'ARGOMENTO — il meccanismo, la storia, le
+   * confessioni — non si spiegano in una frase: una battuta sola produce il
+   * riassunto del compito, non il compito svolto. Applicando un flow, una
+   * sezione da N battute diventa N scene in fila, ognuna col suo pezzo.
+   */
+  scene?: number;
+  /**
+   * La scaletta delle battute quando sono più di una: il compito di OGNUNA.
+   * È quello che l'AI riceve al posto di «continua» — la profondità non è
+   * lunghezza, è sapere cosa deve ottenere ogni pezzo.
+   */
+  arco?: string[];
 };
 
 export const SEZIONI: Sezione[] = [
@@ -143,6 +158,11 @@ export const SEZIONI: Sezione[] = [
   // ── Problema ────────────────────────────────────────────────────────────
   {
     id: "problema", label: "Il problema", durata: 8,
+    scene: 2,
+    arco: [
+      "La scena del problema come la vive lui: riconoscibile al primo secondo, senza nominare il prodotto.",
+      "Il costo quotidiano: cosa gli toglie ogni giorno, in concreto — sonno, energie, serenità.",
+    ],
     obiettivo: "Nominare il problema in modo che sembri più grave di come lo si vive.",
     regola: "Descrivi il problema con una scena, non con un aggettivo. Niente statistiche inventate.",
     concetto: "Il problema come scena, non come etichetta.",
@@ -164,6 +184,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "pain_points", label: "Punti dolenti riconoscibili", durata: 8,
+    scene: 2,
+    arco: [
+      "I primi due fastidi, nominati con le parole del cliente.",
+      "Il terzo fastidio, quello che non confessa a nessuno: è quello che fa annuire.",
+    ],
     obiettivo: "Accumulare riconoscimento fino al «sono io».",
     regola: "Tre situazioni quotidiane specifiche, in fila, sempre in seconda persona.",
     concetto: "Accumulare riconoscimento fino al 'sono io'.",
@@ -171,6 +196,12 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "meccanismo_problema", label: "La causa vera", durata: 10,
+    scene: 3,
+    arco: [
+      "La causa VERA, nominata: non il sintomo che tutti conoscono.",
+      "La catena causa→sintomo, visualizzabile: cosa succede dentro, passo per passo.",
+      "La conclusione che libera: finché la causa resta lì, niente di ciò che hai provato poteva funzionare.",
+    ],
     obiettivo: "Spostare la colpa dalla persona a un meccanismo.",
     regola: "Spiega la causa radice in modo semplice e visivo. Deve dare sollievo: «non è colpa tua».",
     concetto: "Non e' colpa tua: e' un meccanismo.",
@@ -178,6 +209,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "perche_altri_falliscono", label: "Perché le altre soluzioni falliscono", durata: 9,
+    scene: 2,
+    arco: [
+      "Le soluzioni già provate, elencate con rispetto: chi guarda le ha comprate davvero.",
+      "Il limite tecnico comune: attaccano il sintomo, la causa resta intatta.",
+    ],
     obiettivo: "Bruciare le alternative prima di presentare la propria.",
     regola: "Spiega perché ciò che hanno già provato non poteva funzionare, collegandolo alla causa vera.",
     concetto: "Le alternative non potevano funzionare.",
@@ -194,6 +230,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "autorita_incubo", label: "L'incubo dell'autorità", durata: 9,
+    scene: 2,
+    arco: [
+      "Chi è l'autorità e l'incubo professionale che ha vissuto.",
+      "Cosa quell'incubo gli ha fatto capire che gli altri non vedono.",
+    ],
     obiettivo: "Rendere umano l'esperto: aveva lo stesso problema.",
     regola: "La storia personale in prima persona, dal punto più basso.",
     concetto: "L'esperto aveva lo stesso problema.",
@@ -201,6 +242,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "viaggio", label: "Il viaggio per trovare la risposta", durata: 9,
+    scene: 2,
+    arco: [
+      "I tentativi falliti, in prima persona: la frustrazione che chi guarda riconosce.",
+      "Il punto di svolta del percorso: dove la ricerca cambia direzione.",
+    ],
     obiettivo: "Far percepire fatica: la soluzione è costata qualcosa.",
     regola: "Cosa ha provato, cosa ha fallito, dove ha cercato. Tre passaggi al massimo.",
     concetto: "La soluzione e' costata fatica.",
@@ -215,6 +261,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "scoperta", label: "La scoperta", durata: 9,
+    scene: 2,
+    arco: [
+      "Il momento della scoperta, raccontato come una scena: dove, quando, cosa.",
+      "Cosa rende la scoperta DIVERSA da tutto il resto: la prima volta che qualcosa ha senso.",
+    ],
     obiettivo: "Il momento in cui si capisce cosa funziona.",
     regola: "Il punto di svolta, raccontato come una rivelazione semplice.",
     concetto: "Il momento in cui si capisce.",
@@ -222,6 +273,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "cospirazione", label: "Perché non te l'hanno detto", durata: 9,
+    scene: 2,
+    arco: [
+      "Chi aveva interesse a non dirtelo, senza fare nomi: il sistema, non un colpevole.",
+      "Perché adesso si può sapere: cosa è cambiato.",
+    ],
     obiettivo: "Spiegare perché una cosa così utile non è già nota.",
     regola: "Interesse economico di chi guadagna dal problema. Resta sui fatti verificabili: mai accuse a soggetti nominati.",
     concetto: "Chi guadagna dal tuo problema.",
@@ -229,6 +285,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "studi", label: "Studi e prove", durata: 8,
+    scene: 2,
+    arco: [
+      "Lo studio o il dato, citato semplice: chi, dove, cosa ha misurato.",
+      "Cosa significa per chi guarda: il numero tradotto in vita quotidiana.",
+    ],
     obiettivo: "Sostenere il meccanismo con qualcosa di controllabile.",
     regola: "Cita solo studi reali e verificabili, con fonte. Se non ne hai, taglia la sezione: una fonte inventata uccide la campagna.",
     concetto: "Qualcosa che si puo' controllare.",
@@ -259,6 +320,12 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "meccanismo_unico", label: "Il meccanismo unico", durata: 10,
+    scene: 3,
+    arco: [
+      "Il meccanismo, nominato: una frase che si ricorda e che nessun concorrente può dire.",
+      "Come lavora dentro: la catena causa→effetto che si può vedere a occhi chiusi.",
+      "Perché cambia il risultato proprio dove le alternative si fermano.",
+    ],
     obiettivo: "Dare un motivo per cui funziona, diverso da tutti gli altri.",
     regola: "Spiega COME agisce, con un nome riconoscibile per il meccanismo. Semplice, visivo, una cosa sola.",
     concetto: "Perche' funziona, e perche' solo questo.",
@@ -266,6 +333,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "come_funziona", label: "Come si usa", durata: 8,
+    scene: 2,
+    arco: [
+      "I passi d'uso, uno per uno: cosa si fa la prima volta.",
+      "Cosa si sente o si nota subito: il primo segnale che sta lavorando.",
+    ],
     obiettivo: "Togliere l'attrito: sembra facile.",
     regola: "I passaggi reali, contati (uno, due, tre). Se sono più di tre, sono troppi.",
     concetto: "Sembra facile perche' lo e'.",
@@ -280,6 +352,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "caratteristiche", label: "Caratteristiche", durata: 8,
+    scene: 2,
+    arco: [
+      "Le caratteristiche che si vedono e si toccano: materiali, misure, come è fatto.",
+      "La caratteristica che spiega il prezzo: quella che di solito manca.",
+    ],
     obiettivo: "Dare sostanza materiale al prodotto.",
     regola: "Ogni caratteristica seguita dal suo beneficio. Solo caratteristiche vere del prodotto reale.",
     concetto: "Ogni caratteristica col suo beneficio.",
@@ -287,6 +364,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "dimostrazione", label: "Dimostrazione", durata: 8,
+    scene: 2,
+    arco: [
+      "La prova in camera: cosa si vede accadere, senza parole grosse.",
+      "Il dettaglio che non si può fingere: lo zoom che convince gli scettici.",
+    ],
     obiettivo: "Far vedere il prodotto in funzione.",
     regola: "Si vede, non si racconta. Il parlato accompagna l'immagine.",
     concetto: "Si vede, non si racconta.",
@@ -294,6 +376,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "benefici", label: "I benefici", durata: 8,
+    scene: 2,
+    arco: [
+      "I due benefici più forti, come li vive il cliente nella giornata.",
+      "Il beneficio inatteso: quello che non cercava, e che lo fa parlare del prodotto.",
+    ],
     obiettivo: "Tradurre il prodotto in vita quotidiana migliore.",
     regola: "Tre benefici, ognuno come scena vissuta. Nessuna promessa di guarigione.",
     concetto: "Il prodotto tradotto in vita quotidiana.",
@@ -301,6 +388,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "future_pacing", label: "Come sarà la tua vita", durata: 8,
+    scene: 2,
+    arco: [
+      "La prima settimana: cosa cambia subito nella giornata.",
+      "Fra un mese: la nuova normalità, descritta come una scena.",
+    ],
     obiettivo: "Far vivere il dopo in anticipo.",
     regola: "Futuro concreto e quotidiano, seconda persona. Un momento preciso della giornata.",
     concetto: "Il dopo vissuto in anticipo.",
@@ -308,6 +400,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "vs_competizione", label: "Contro le alternative", durata: 8,
+    scene: 2,
+    arco: [
+      "Il confronto onesto: cosa fa l'alternativa e dove si ferma.",
+      "Il punto in cui questo prodotto continua: la differenza che si tocca.",
+    ],
     obiettivo: "Spostare il confronto sul terreno dove si vince.",
     regola: "Confronta con la categoria di alternative, mai con un marchio nominato. Un solo criterio di confronto.",
     concetto: "Il confronto sul terreno dove vinci.",
@@ -315,6 +412,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "obiezioni", label: "Obiezioni", durata: 8,
+    scene: 2,
+    arco: [
+      "L'obiezione più grossa, detta ad alta voce prima che la pensi lui.",
+      "La risposta concreta, con la prova — mai difensiva.",
+    ],
     obiettivo: "Togliere il motivo per rimandare.",
     regola: "Nomina l'obiezione con le parole del cliente e rispondi con un fatto.",
     concetto: "Togliere il motivo per rimandare.",
@@ -331,6 +433,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "testimonianze", label: "Testimonianze", durata: 9,
+    scene: 2,
+    arco: [
+      "La prima voce: chi è, cosa provava prima, con le sue parole.",
+      "La seconda voce: un profilo diverso, lo stesso risultato — il pattern, non il caso.",
+    ],
     obiettivo: "Far dire il risultato a chi non vende.",
     regola: "Testimonianze reali con dettaglio specifico. Se non ce ne sono ancora, salta la sezione.",
     concetto: "Lo dice chi non vende.",
@@ -345,6 +452,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "prima_dopo", label: "Prima e dopo", durata: 8,
+    scene: 2,
+    arco: [
+      "Il prima, onesto: la situazione di partenza senza esagerare.",
+      "Il dopo, col tempo dichiarato: quanto ci è voluto davvero.",
+    ],
     obiettivo: "Mostrare il salto, non descriverlo.",
     regola: "Immagini reali dello stesso soggetto. Vietato ricostruirle in AI e presentarle come vere.",
     concetto: "Il salto si mostra, non si descrive.",
@@ -480,6 +592,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "info_shock", label: "Informazione che spiazza", durata: 8,
+    scene: 2,
+    arco: [
+      "Il dato che spiazza, secco: una frase sola.",
+      "Perché è vero, e cosa implica per chi guarda.",
+    ],
     obiettivo: "Dare un fatto che cambia la percezione del problema.",
     regola: "Un fatto vero e verificabile, il più controintuitivo che hai.",
     concetto: "Il fatto che ribalta la percezione.",
@@ -502,6 +619,11 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "scala_mezzo", label: "Scala: l'escalation", durata: 7,
+    scene: 2,
+    arco: [
+      "L'escalation: il tentativo più grosso, il fallimento più visibile.",
+      "Il fondo: il momento in cui sembrava senza uscita — un attimo prima della svolta.",
+    ],
     obiettivo: "Far salire la posta: Giorno 30 (o il gradino di mezzo). Qui si sente il cambiamento.",
     regola: "Una frase, intensità maggiore della precedente. Un'immagine fisica per gradino, mai due idee nello stesso beat.",
     concetto: "Ogni gradino DEVE essere più forte del precedente, o la scala crolla.",
@@ -563,6 +685,11 @@ export const SEZIONI: Sezione[] = [
   // pezzo noioso che si attraversa di corsa, qui è la parte più guardabile.
   {
     id: "difese_nemico", label: "Le difese del nemico", durata: 8,
+    scene: 2,
+    arco: [
+      "Il cattivo si vanta della prima difesa: fisica, vedibile.",
+      "La seconda difesa, quella che ha sempre funzionato: la superbia un attimo prima della caduta.",
+    ],
     obiettivo: "Spiegare, in bocca al cattivo, perché finora non ha funzionato niente — e togliere la colpa a chi guarda.",
     regola: "Il cattivo si vanta delle sue difese in prima persona: «ho costruito queste pareti perché il tuo sistema immunitario non mi veda». La difesa deve essere una struttura FISICA e vedibile, non un concetto: è la cosa che la soluzione dovrà rompere più avanti.",
     concetto: "Se il nemico si è difeso, chi guarda non ha fallito: è stato ostacolato. È il momento in cui smette di sentirsi stupido e comincia ad ascoltare.",
@@ -570,6 +697,12 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "confessione", label: "La confessione delle alternative", durata: 9,
+    scene: 3,
+    arco: [
+      "La prima alternativa confessa il suo limite tecnico, in prima persona.",
+      "La seconda confessa: un limite diverso, stessa onestà.",
+      "La terza chiude il pattern: tutte fermate dallo stesso muro.",
+    ],
     obiettivo: "Bruciare ogni soluzione che chi guarda ha già provato, senza attaccare nessuno: la fa confessare da sola.",
     regola: "Ogni alternativa parla in prima persona e AMMETTE il proprio limite — non il proprio male: il limite. «Sono la capsula: l'acido dello stomaco mi scioglie prima che io arrivi.» «Sono la caramella gommosa: sono soprattutto zucchero.» Un limite tecnico e verificabile per ciascuna, mai un insulto. Da due a quattro voci, non di più.",
     concetto: "Chi guarda ha già speso soldi altrove. Finché non capisce PERCHÉ quei soldi non hanno funzionato, la tua soluzione è la prossima della lista — non la risposta.",
@@ -577,6 +710,12 @@ export const SEZIONI: Sezione[] = [
   },
   {
     id: "squadra_ingredienti", label: "La squadra si presenta", durata: 10,
+    scene: 3,
+    arco: [
+      "Il primo ingrediente si presenta: UN compito, contro una difesa nominata prima.",
+      "Il secondo ingrediente: compito diverso, difesa diversa.",
+      "Il terzo completa la squadra: insieme coprono ciò che da soli non potevano.",
+    ],
     obiettivo: "Trasformare la lista degli ingredienti nella squadra che risolve: ognuno con un compito solo.",
     regola: "Un ingrediente per volta, «io sono X, io faccio Y» — UN compito ciascuno, mai due. Il compito deve rispondere a una difesa nominata prima. Da tre a cinque, poi si fermano: oltre, chi guarda smette di contare.",
     concetto: "Un ingrediente da solo è un nome. Una squadra che si assembla è una storia, e ogni membro è la risposta a un problema che hai già visto in faccia.",
@@ -847,7 +986,13 @@ export function sezioniDelFlow(flowId: string | null | undefined): Sezione[] {
   return f.sezioni.map(sezioneById).filter((s): s is Sezione => s !== null);
 }
 
-/** La durata prevista di un flow, per dire subito quanto verrà lunga l'ad. */
+/** La durata prevista di un flow, per dire subito quanto verrà lunga l'ad.
+    Conta le BATTUTE, non le sezioni: una sezione profonda dura di più. */
 export function durataFlow(flowId: string | null | undefined): number {
-  return sezioniDelFlow(flowId).reduce((t, s) => t + s.durata, 0);
+  return sezioniDelFlow(flowId).reduce((t, s) => t + s.durata * (s.scene ?? 1), 0);
+}
+
+/** Quante battute (scene) produce un flow una volta applicato. */
+export function battuteFlow(flowId: string | null | undefined): number {
+  return sezioniDelFlow(flowId).reduce((t, s) => t + (s.scene ?? 1), 0);
 }

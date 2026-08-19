@@ -14,7 +14,7 @@ import { useT } from "@/components/LinguaProvider";
 
 type Framework = {
   id: string; nome: string; fonte: string; quando: string; durata: number;
-  sezioni: { label: string; obiettivo: string; durata: number }[];
+  sezioni: { label: string; obiettivo: string; durata: number; battute?: number }[];
 };
 
 export default function FrameworkGallery({ framework }: { framework: Framework[] }) {
@@ -91,7 +91,7 @@ export default function FrameworkGallery({ framework }: { framework: Framework[]
                   <ol className="fw-sezioni">
                     {f.sezioni.map((s, i) => (
                       <li key={`${s.label}-${i}`}>
-                        <b>{t(s.label)}</b>
+                        <b>{t(s.label)}{(s.battute ?? 1) > 1 ? <i className="fw-batt"> ×{s.battute}</i> : null}</b>
                         <span className="fw-dur">{s.durata}s</span>
                         <em>{t(s.obiettivo)}</em>
                       </li>

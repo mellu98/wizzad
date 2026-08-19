@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
-import { FLOWS, durataFlow } from "@/lib/studio/flows";
+import { FLOWS, durataFlow, battuteFlow } from "@/lib/studio/flows";
 
 // Nuova ad GUIDATA, in tre passi: stile → informazioni → struttura. Prima era
 // un modulo unico con i dettagli richiusi, e i dettagli richiusi restavano
@@ -176,10 +176,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
               {passo === 1 && (<>
                 {ripetuto && (
                   <p className="snp-ruota">
-                    <b>Stai ripetendo lo stile.</b> {ripetuto.nome} è {recenti[ripetuto.id]} degli
-                    ultimi progetti. Il vantaggio di questi formati è che non somigliano a niente
-                    nel feed: appena il feed impara il tuo stile, quel vantaggio è finito. Prova un
-                    altro gruppo per questa ad.
+                    <b>{t("Stai ripetendo lo stile.")}</b> {ripetuto.nome} — {recenti[ripetuto.id]}/8. {t("Il vantaggio di questi formati è che non somigliano a niente nel feed: appena il feed impara il tuo stile, quel vantaggio è finito. Prova un altro gruppo per questa ad.")}
                   </p>
                 )}
                 {GRUPPI.map((g) => {
@@ -187,7 +184,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                   if (stili.length === 0) return null;
                   return (
                     <div key={g.nome} className="snp-gruppo">
-                      <div className="snp-gruppo-h"><b>{g.nome}</b><span>{g.sub}</span></div>
+                      <div className="snp-gruppo-h"><b>{t(g.nome)}</b><span>{t(g.sub)}</span></div>
                       <div className="snp-stili">
                         {stili.map((s) => (
                           <button key={s.id} type="button"
@@ -197,8 +194,8 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                               /* eslint-disable-next-line @next/next/no-img-element */
                               ? <img className="snp-stile-img" src={`/sito/marquee/${ANTEPRIME[s.id]}.webp`} alt="" loading="lazy" />
                               : <span className="snp-stile-ph" aria-hidden><i>{s.icon}</i></span>}
-                            <b>{s.nome}</b>
-                            <em>{s.tagline}</em>
+                            <b>{t(s.nome)}</b>
+                            <em>{t(s.tagline)}</em>
                             {!!recenti[s.id] && (
                               <span className="snp-stile-usato"
                                 title={`Usato in ${recenti[s.id]} degli ultimi progetti: ruotare tiene il vantaggio`}>
@@ -211,28 +208,28 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                     </div>
                   );
                 })}
-                <p className="snp-quando"><b>{scelto.icon} {scelto.nome}</b> — {scelto.quando}</p>
+                <p className="snp-quando"><b>{scelto.icon} {t(scelto.nome)}</b> — {t(scelto.quando)}</p>
               </>)}
 
               {passo === 2 && (<>
-                <p className="snp-quando"><b>{scelto.icon} {scelto.nome}</b> — {scelto.tagline}</p>
+                <p className="snp-quando"><b>{scelto.icon} {t(scelto.nome)}</b> — {t(scelto.tagline)}</p>
                 <div className="snp-fields">
-                  <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad (es. Skeleton — la via aerea che vibra)" autoFocus />
+                  <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={t("Nome dell'ad (es. Skeleton — la via aerea che vibra)")} autoFocus />
                   <select value={formato} onChange={(e) => setFormato(e.target.value)}>
-                    <option value="9:16">9:16 verticale (Reels, TikTok)</option>
-                    <option value="1:1">1:1 quadrato (feed)</option>
-                    <option value="16:9">16:9 orizzontale (YouTube)</option>
+                    <option value="9:16">{t("9:16 verticale (Reels, TikTok)")}</option>
+                    <option value="1:1">{t("1:1 quadrato (feed)")}</option>
+                    <option value="16:9">{t("16:9 orizzontale (YouTube)")}</option>
                   </select>
                 </div>
                 <div className="snp-fields">
                   <select value={avatarId} onChange={(e) => setAvatarId(e.target.value)}>
                     <option value="">{scelto.serveAvatar
-                      ? "⚠ Scegli un avatar — questo stile vive sul personaggio"
-                      : "Senza avatar (per questo stile va bene)"}</option>
+                      ? t("⚠ Scegli un avatar — questo stile vive sul personaggio")
+                      : t("Senza avatar (per questo stile va bene)")}</option>
                     {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </select>
                   <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
-                    placeholder={angoli.length ? "Angolo — vuoto = lo prende dalla Bibbia" : "Angolo (es. il partner non dorme più)"}
+                    placeholder={angoli.length ? t("Angolo — vuoto = lo prende dalla Bibbia") : t("Angolo (es. il partner non dorme più)")}
                     list="angoli-bibbia" />
                   {angoli.length > 0 && (
                     <datalist id="angoli-bibbia">
@@ -250,7 +247,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                       <option value="">{t("7 beat standard (consigliato)")}</option>
                       <option value="vuoto">{t("Vuota — nessuna scena, parti da zero")}</option>
                       {FLOWS.map((f) => (
-                        <option key={f.id} value={f.id}>{f.nome} — {f.sezioni.length} sezioni, ~{durataFlow(f.id)}s · {f.fonte}</option>
+                        <option key={f.id} value={f.id}>{f.nome} — {battuteFlow(f.id)} {t("battute")}, ~{durataFlow(f.id)}s · {f.fonte}</option>
                       ))}
                     </select>
                   </label>

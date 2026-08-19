@@ -21,7 +21,8 @@ export default async function FrameworkPage() {
     id: f.id, nome: f.nome, fonte: f.fonte, quando: f.quando,
     durata: durataFlow(f.id),
     sezioni: sezioniDelFlow(f.id).map((s) => ({
-      label: s.label, obiettivo: s.obiettivo, durata: s.durata,
+      label: s.label, obiettivo: s.obiettivo,
+      durata: s.durata * (s.scene ?? 1), battute: s.scene ?? 1,
     })),
   }));
 
