@@ -2,6 +2,7 @@ import StudioGenera from "@/components/StudioGenera";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { listaModelli } from "@/lib/studio/models";
+import { stiliEffettivi } from "@/lib/studio/stili-db";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { leggiBudget } from "@/lib/studio/budget";
 import { linguaBrand } from "@/lib/lingua-attiva";
@@ -19,7 +20,7 @@ export const metadata = { title: "Genera — Studio" };
 export default async function StudioGeneraPage() {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
-  const [modelli, avRes, prodotto, feedRes, budget, lingua, t] = await Promise.all([
+  const [modelli, avRes, prodotto, feedRes, budget, lingua, t, stili] = await Promise.all([
     listaModelli("image"),
     supabase.from("studio_avatars").select("name, reference_urls").eq("brand", BRAND).order("id"),
     fotoProdotto(4),
@@ -31,6 +32,7 @@ export default async function StudioGeneraPage() {
     leggiBudget(),
     linguaBrand(),
     tradutt(),
+    stiliEffettivi(BRAND),
   ]);
 
   // La prima foto di ogni avatar: è il volto, e qui serve come riferimento a
@@ -58,6 +60,7 @@ export default async function StudioGeneraPage() {
         feedIniziale={(feedRes.data as never[]) ?? []}
         residuo={budget.residuo}
         lingua={lingua}
+        stili={stili.map((s) => ({ id: s.id, nome: s.nome, icon: s.icon, skill: s.fonte === "database" }))}
       />
     </>
   );

@@ -5,6 +5,7 @@ import { avviaImmagine } from "@/lib/studio/jobs";
 import { capienzaFornitore } from "@/lib/studio/saldo";
 import { risolviModello } from "@/lib/studio/models";
 import { leggiBudget } from "@/lib/studio/budget";
+import { stileEffettivo } from "@/lib/studio/stili-db";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -58,11 +59,26 @@ export async function POST(req: Request) {
   let body: {
     prompt?: string; modello?: string | number | null;
     formato?: string; quante?: number; riferimenti?: string[];
+    /** una skill di stile del catalogo (o del DB): il suo blocco APRE il prompt */
+    stile?: string | null;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
-  const prompt = String(body.prompt ?? "").trim();
+  let prompt = String(body.prompt ?? "").trim();
   if (!prompt) return NextResponse.json({ ok: false, error: "Scrivi cosa vuoi vedere: qui il prompt è tutto." }, { status: 400 });
+
+  // La skill di stile è un OPT-IN, e la regola del freeform resta vera nei due
+  // sensi: senza scelta il prompt parte nudo, parola per parola; con la scelta
+  // il blocco dello stile APRE il prompt — in coda il modello lo tratterebbe
+  // come una nota a margine (stessa regola ferma delle scene). Passa da
+  // `stileEffettivo`, quindi le skill scrivibili del brand vincono sul
+  // catalogo, come ovunque.
+  if ((body.stile ?? "").toString().trim()) {
+    const s = await stileEffettivo(String(body.stile), await brandAttivo());
+    prompt = `${s.immagine}
+
+${prompt}`;
+  }
   const formato = FORMATI.has(String(body.formato)) ? String(body.formato) : "1:1";
   const quante = Math.min(Math.max(Number(body.quante) || 1, 1), 4);
   const riferimenti = (Array.isArray(body.riferimenti) ? body.riferimenti : [])

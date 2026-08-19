@@ -20,12 +20,13 @@ type Voce = { id: number; kind: string; url: string; prompt: string | null; mode
 type Job = { id: number; kind: string; status: string; progress: number };
 type Modello = { id: number; model_id: string; label: string; stima: number; ref_max: number; is_default: boolean };
 type Rif = { url: string; eti: string };
+type Stile = { id: string; nome: string; icon: string; skill: boolean };
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
 const FORMATI = ["9:16", "1:1", "16:9", "3:4", "4:3"];
 
 export default function StudioGenera({
-  modelli, avatarRefs, prodottoRefs, feedIniziale, residuo, lingua,
+  modelli, avatarRefs, prodottoRefs, feedIniziale, residuo, lingua, stili,
 }: {
   modelli: Modello[];
   /** le foto degli avatar del brand, già etichettate col nome */
@@ -34,6 +35,8 @@ export default function StudioGenera({
   feedIniziale: Voce[];
   residuo: number;
   lingua: string;
+  /** il catalogo degli stili, skill del brand comprese */
+  stili: Stile[];
 }) {
   const t = useT();
   const [feed, setFeed] = useState<Voce[]>(feedIniziale);
@@ -42,6 +45,7 @@ export default function StudioGenera({
   const [prompt, setPrompt] = useState("");
   const [modello, setModello] = useState<string>(() => String(modelli.find((m) => m.is_default)?.id ?? modelli[0]?.id ?? ""));
   const [formato, setFormato] = useState("1:1");
+  const [stile, setStile] = useState("");
   const [quante, setQuante] = useState(1);
   const [refs, setRefs] = useState<Rif[]>([]);
   const [pannelloRef, setPannelloRef] = useState(false);
@@ -90,7 +94,7 @@ export default function StudioGenera({
     try {
       const j = await fetch("/api/studio/libera", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, modello: modello || null, formato, quante, riferimenti: refs.map((r) => r.url) }),
+        body: JSON.stringify({ prompt, modello: modello || null, formato, quante, stile: stile || null, riferimenti: refs.map((r) => r.url) }),
       }).then((r) => r.json());
       if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
       const righe = [
@@ -298,6 +302,16 @@ export default function StudioGenera({
           </select>
           <select value={formato} onChange={(e) => setFormato(e.target.value)} aria-label={t("Formato")}>
             {FORMATI.map((f) => <option key={f} value={f}>{f}</option>)}
+          </select>
+          {/* La skill di stile: opt-in. Vuoto = prompt puro, che resta la
+              promessa della pagina; scelto, il suo blocco APRE il prompt e la
+              generazione vive nel mondo visivo di quello stile. */}
+          <select value={stile} onChange={(e) => setStile(e.target.value)} aria-label={t("Stile")}
+            title={t("Vuoto: il prompt parte nudo, parola per parola. Con uno stile, il suo blocco apre il prompt — le skill del brand vincono sul catalogo.")}>
+            <option value="">✎ {t("senza stile · prompt puro")}</option>
+            {stili.map((s) => (
+              <option key={s.id} value={s.id}>{s.icon} {s.nome}{s.skill ? ` · ${t("skill")}` : ""}</option>
+            ))}
           </select>
           <span className="fg-quante">
             <button type="button" onClick={() => setQuante((q) => Math.max(1, q - 1))} aria-label={t("una in meno")}>−</button>

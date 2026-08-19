@@ -177,6 +177,14 @@ export async function POST(req: Request) {
     const stile = await stileEffettivo(prog.style, BRAND);
     const flow = flowById(prog.flow);
 
+    // Chi è il cliente lo dice il TENANT, non il codice: questo prompt diceva
+    // «Sei il direttore creativo di ONYX, bite anti-russamento» a ogni brand
+    // della piattaforma — il copy di un altro cliente veniva scritto per un
+    // prodotto che non è il suo. Cosa vende sta nella Bibbia (01-product),
+    // che è già nel contesto.
+    const acc = await supabase.from("accounts").select("name").eq("brand", BRAND).maybeSingle();
+    const nomeBrand = (acc.data as { name: string } | null)?.name ?? BRAND;
+
     let bibQ = supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
     bibQ = fidBibbia ? bibQ.eq("folder_id", fidBibbia) : bibQ.is("folder_id", null);
     const bib = await bibQ;
@@ -238,9 +246,13 @@ export async function POST(req: Request) {
     };
 
     const system = [
-      "Sei il direttore creativo di ONYX, bite anti-russamento venduto in Italia in contrassegno.",
+      `Sei il direttore creativo di «${nomeBrand}». Il prodotto, il mercato e il cliente sono descritti nel CONTESTO dalla Bibbia: non inventarli e non confonderli con altri.`,
       "Scrivi il copy di SINGOLE SEZIONI di un'ad, non un'ad intera: ogni sezione ha un obiettivo preciso nella vendita e va scritta per ottenere QUELLO, non per essere carina.",
-      "Lo speech è ciò che il pubblico SENTE: parlato vero, frasi corte, nessuna promessa che il prodotto non mantiene.",
+      // Il metodo, in tre regole — argomento prima delle parole:
+      "PRIMA L'ARGOMENTO, POI LE PAROLE: ogni sezione porta chi guarda un passo più vicino alla credenza che deve avere prima dell'offerta. Se una frase non fa avanzare l'argomento, non va scritta meglio: va tolta.",
+      "LA LINGUA È QUELLA DEL CLIENTE: dove la Bibbia riporta le parole con cui il cliente descrive il suo problema (avatar, recensioni), usa QUELLE — la lingua del cliente convince, quella da azienda no.",
+      "IL MECCANISMO È UNICO: il problema ha un meccanismo preciso e la soluzione pure. «Funziona meglio» non è un argomento; «tiene la mandibola avanti, così la via aerea resta aperta» lo è. Se il meccanismo non sta nel contesto, scrivi la sezione in modo che regga senza inventarlo.",
+      "Lo speech è ciò che il pubblico SENTE: parlato vero, frasi corte, nessuna promessa che il prodotto non mantiene. Il visivo può essere estremo, il copy resta sobrio: la metafora è la controfigura della promessa.",
       istruzioneLingua(LING),
       "Il budget di parole è un vincolo tecnico, non un consiglio: oltre quel numero il modello video accelera il parlato o taglia la frase.",
       "La regia è per i modelli video e va in INGLESE. Mai descrivere il volto: ci pensano le foto dell'avatar.",
@@ -265,7 +277,7 @@ export async function POST(req: Request) {
           messages: [{
             role: "user",
             content: [
-              contesto ? `CONTESTO (await brandAttivo()) (dalla Bibbia):\n${contesto}` : "",
+              contesto ? `CONTESTO (dalla Bibbia di ${nomeBrand}):\n${contesto}` : "",
               `L'AD INTERA, per non ripetersi e per attaccarsi a ciò che c'è già:\n${contesto_scene}`,
               prog.reference_transcript?.trim() ? `AD DI RIFERIMENTO (ispirazione, non da tradurre):\n${prog.reference_transcript.trim().slice(0, 3000)}` : "",
               `SEZIONI DA SCRIVERE (${nVarianti} variant${nVarianti === 1 ? "e" : "i"} ciascuna):\n${briefing}`,

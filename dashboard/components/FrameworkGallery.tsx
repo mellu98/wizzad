@@ -22,6 +22,12 @@ export default function FrameworkGallery({ framework }: { framework: Framework[]
   const t = useT();
   const [aperto, setAperto] = useState<string | null>(null);
   const [nome, setNome] = useState("");
+  const [angolo, setAngolo] = useState("");
+  // Il copy subito, di default: è il metodo — struttura dal framework, lingua
+  // dalla Bibbia — e il motivo per cui questa pagina esiste. Chi vuole
+  // scrivere a mano lo spegne.
+  const [copySubito, setCopySubito] = useState(true);
+  const [fase, setFase] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
@@ -30,19 +36,38 @@ export default function FrameworkGallery({ framework }: { framework: Framework[]
     try { return await r.json(); } catch { return { ok: false, error: "Risposta non valida" }; }
   }
 
-  // Due chiamate, un gesto: il progetto nasce SENZA lo scheletro default
-  // (le scene le mette il flow), poi il flow si applica sopra.
+  // Da un framework a un COPIONE, in un gesto: progetto, flow applicato e — di
+  // default — il copy scritto dall'AI col metodo giusto: la struttura viene dal
+  // framework (ogni sezione sa il suo compito), la lingua viene dalla Bibbia
+  // (le parole del cliente, l'angolo, il prodotto). Prima questo bottone
+  // lasciava le sezioni vuote e il copy andava chiesto sezione per sezione
+  // dalla Lavagna: il gesto prometteva un'ad e consegnava un modulo.
+  //
+  // Se il copy fallisce (Claude non collegato, Bibbia vuota) il progetto RESTA:
+  // un passo di testo non si porta via la struttura, e si scrive dalla Lavagna.
   async function partiDa(f: Framework) {
     if (busy) return;
     setBusy(f.id); setErrore(null);
     try {
       const nomeProgetto = nome.trim() || `${f.nome} · ${new Date().toLocaleDateString("it-IT")}`;
+      setFase(t("Creo il progetto…"));
       const p = await post("/api/studio/progetto", { nome: nomeProgetto, scheletro: false });
       if (!p.ok) { setErrore(p.error ?? "Progetto non creato"); return; }
+      setFase(t("Applico il framework…"));
       const a = await post("/api/studio/flow", { azione: "applica", progetto_id: p.id, flow: f.id });
       if (!a.ok) { setErrore(`Progetto creato ma flow non applicato: ${a.error}`); return; }
+      if (copySubito) {
+        setFase(t("L'AI scrive il copy dalla tua Bibbia… (mezzo minuto)"));
+        const c = await post("/api/studio/flow", {
+          azione: "scrivi", progetto_id: p.id,
+          ...(angolo.trim() ? { angolo: angolo.trim() } : {}),
+        });
+        // Il copy che non parte non blocca: si arriva comunque sul progetto,
+        // con l'errore vero in mano invece che con una pagina bianca.
+        if (!c.ok) setErrore(`${t("Struttura pronta; il copy non è partito:")} ${c.error}`);
+      }
       router.push(`/studio/${p.id}`);
-    } finally { setBusy(null); }
+    } finally { setBusy(null); setFase(null); }
   }
 
   return (
@@ -76,13 +101,22 @@ export default function FrameworkGallery({ framework }: { framework: Framework[]
                   <div className="fw-parti">
                     <input value={nome} onChange={(e) => setNome(e.target.value)}
                       placeholder={t("Il nome della tua ad (vuoto: lo mette il framework)")} />
+                    <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
+                      placeholder={t("Angolo — vuoto: lo prende dalla Bibbia")} />
                     <button className="sb-all" type="button" disabled={busy === f.id}
                       onClick={() => void partiDa(f)}>
-                      {busy === f.id ? t("Creo…") : `✨ ${t("Parti da questo")}`}
+                      {busy === f.id ? (fase ?? t("Creo…")) : copySubito ? `✍ ${t("Scrivi l'ad con questo")}` : `✨ ${t("Parti da questo")}`}
                     </button>
                   </div>
+                  <label className="fw-copysubito">
+                    <input type="checkbox" checked={copySubito} onChange={(e) => setCopySubito(e.target.checked)} />
+                    <span>
+                      <b>{t("Copy scritto subito dall'AI")}</b>
+                      <em>{t("La struttura viene dal framework, la lingua dalla tua Bibbia: le parole del cliente, l'angolo, il prodotto. Costa millesimi, e ogni battuta la rivedi prima di generare qualunque cosa.")}</em>
+                    </span>
+                  </label>
                   <p className="fw-nota">
-                    {t("Il progetto nasce con queste sezioni già in fila: dalla Lavagna le sviluppi con l'AI, ognuna sapendo il suo compito.")}
+                    {t("Ogni sezione sa già il suo compito nella vendita: l'AI non riceve «scrivi la scena 4», riceve l'obiettivo di quella posizione. Il copy si rivede nella Lavagna — è l'unico passo dove una revisione costa zero.")}
                   </p>
                 </div>
               )}

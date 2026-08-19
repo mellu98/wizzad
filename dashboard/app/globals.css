@@ -11812,3 +11812,11 @@ a.clh-av:hover { border-color: var(--accent); }
 }
 .snp-dettagli:hover { color: var(--ink); }
 .snp-dettagli em { font-style: normal; font-size: 11px; color: var(--ink-muted); }
+
+/* Il framework che scrive il copy: la scelta sta accanto al bottone. */
+.fw-copysubito { display: flex; gap: 9px; align-items: flex-start; margin-top: 9px;
+  font-size: 12px; color: var(--ink-secondary); cursor: pointer; }
+.fw-copysubito input { margin-top: 3px; accent-color: var(--accent); }
+.fw-copysubito b { display: block; font-size: 12.5px; color: var(--ink); }
+.fw-copysubito em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; display: block; }
+.fw-parti input + input { margin-top: 0; }

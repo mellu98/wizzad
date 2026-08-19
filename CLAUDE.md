@@ -647,6 +647,12 @@ La tab **Finale** è il tavolo di consegna: materiale in ordine di montaggio, co
 
 Eliminare un asset sgancia prima le scene che lo usavano e rimuove il file dallo storage solo se è nostro: gli URL dei provider scadono da soli. Eliminare un progetto porta via scene, asset e job, ma **non** le righe di `ai_spend`: quella spesa è stata fatta davvero.
 
+### Il copy dai framework — il metodo
+
+Il motore del copy (`/api/studio/flow`, azione `scrivi`) segue il metodo «argomento prima delle parole»: ogni sezione porta chi guarda un passo più vicino alla credenza che serve prima dell'offerta; la lingua è quella del CLIENTE come riportata nella Bibbia (le parole con cui descrive il suo problema convincono, quelle da azienda no); il meccanismo è unico e non si inventa. Chi è il cliente lo dice il **tenant** — `accounts.name` più la Bibbia nel contesto — non il codice: il prompt diceva «Sei il direttore creativo di ONYX, bite anti-russamento» a ogni brand della piattaforma, e il copy di un altro cliente veniva scritto per un prodotto non suo.
+
+Dalla pagina `/studio/framework` il gesto è UNO: «Scrivi l'ad con questo» crea il progetto, applica il flow e scrive il copy dall'AI (opt-out col checkbox). Se il copy non parte, il progetto resta con la struttura e l'errore vero in mano: un passo di testo non si porta via il lavoro fatto.
+
 ### I flow di vendita — la lavagna
 
 Un'ad non è una sequenza di scene: è un **flow**, cioè l'ordine in cui le informazioni devono arrivare perché qualcuno compri. Il catalogo sta in `lib/studio/flows.ts` e viene da 31 campagne reali scomposte sezione per sezione (VSL Flow Show Bible).
@@ -796,7 +802,7 @@ Il clock dell'anteprima è il playhead, non il video: un interval avanza il temp
 
 ### Genera — il freeform
 
-`/studio/genera` è il tavolo da disegno: immagini singole da zero, prompt e basta. È l'unico punto dello Studio dove il prompt NON viene montato — nessuno stile anteposto, nessun blocco aggiunto. Ciò che un playground esterno non dà: spesa prenotata sul tetto prima di partire, risultato in libreria con prompt e modello, riferimenti del brand a un clic (avatar, prodotto, upload). Rotta `/api/studio/libera`; il feed sono gli asset fuori progetto e fuori avatar, nati qui per costruzione. Da ogni risultato: anima (stessa rotta della libreria avatar), riusa come riferimento, riprendi il prompt.
+`/studio/genera` è il tavolo da disegno: immagini singole da zero, prompt e basta. È l'unico punto dello Studio dove il prompt NON viene montato — nessuno stile anteposto, nessun blocco aggiunto — **a meno che una skill di stile non venga scelta esplicitamente**: allora il suo blocco APRE il prompt (stessa regola ferma delle scene), e passa da `stileEffettivo`, quindi le skill scrivibili del brand vincono sul catalogo. Ciò che un playground esterno non dà: spesa prenotata sul tetto prima di partire, risultato in libreria con prompt e modello, riferimenti del brand a un clic (avatar, prodotto, upload). Rotta `/api/studio/libera`; il feed sono gli asset fuori progetto e fuori avatar, nati qui per costruzione. Da ogni risultato: anima (stessa rotta della libreria avatar), riusa come riferimento, riprendi il prompt.
 
 ### Budget AI
 
