@@ -178,7 +178,7 @@ export async function POST(req: Request) {
       if (dallaBibbia.length) { angolo = dallaBibbia[0]; angoloDa = "dalla Bibbia (04-strategia/angle)"; }
     }
     if (body.angolo?.trim() && body.angolo.trim() !== (prog.angle ?? "")) {
-      await supabase.from("studio_projects").update({ angle: body.angolo.trim() }).eq("id", pid);
+      await supabase.from("studio_projects").update({ angle: body.angolo.trim() }).eq("id", pid).eq("brand", BRAND);
     }
 
     // Le scene da scrivere: una sola, oppure tutte quelle senza speech.

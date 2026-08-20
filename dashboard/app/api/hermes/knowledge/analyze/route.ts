@@ -40,7 +40,7 @@ export async function POST(req: Request) {
 
   const supabase = getServerSupabase();
   const [kRes, sRes] = await Promise.all([
-    supabase.from("hermes_knowledge").select("id, title, kind, content, target_skill, task_id").eq("id", body.id).single(),
+    supabase.from("hermes_knowledge").select("id, title, kind, content, target_skill, task_id").eq("id", body.id).eq("brand", BRAND).maybeSingle(),
     supabase.from("hermes_skills").select("name, description, body"),
   ]);
   if (kRes.error) return NextResponse.json({ ok: false, error: kRes.error.message }, { status: 404 });
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       agent: "orchestratore",
       status: "in_progress",
     });
-    if (taskId) await supabase.from("hermes_knowledge").update({ task_id: taskId }).eq("id", body.id);
+    if (taskId) await supabase.from("hermes_knowledge").update({ task_id: taskId }).eq("id", body.id).eq("brand", BRAND);
   } else {
     await setTaskStatus(supabase, taskId, "in_progress");
   }
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
       if (got && got.text) {
         content = `${content}\n\n[Contenuto scaricato da ${got.url} (${got.source})]\n${got.text}`;
         fetchedNote = ` (contenuto scaricato da ${got.source})`;
-        await supabase.from("hermes_knowledge").update({ content: content.slice(0, 200_000) }).eq("id", body.id);
+        await supabase.from("hermes_knowledge").update({ content: content.slice(0, 200_000) }).eq("id", body.id).eq("brand", BRAND);
       }
     }
   }
@@ -176,7 +176,7 @@ export async function POST(req: Request) {
     proposed_body: parsed.integrated_body,
     proposed_rationale: parsed.rationale ?? null,
     analyzed_at: new Date().toISOString(),
-  }).eq("id", body.id);
+  }).eq("id", body.id).eq("brand", BRAND);
   if (upErr) return fail(upErr.message, 500, model);
 
   // chiudi telemetria e porta il task in Review (aspetta l'OK del CEO)

@@ -25,7 +25,7 @@ export default function BibbiaEditor({ brand, folderId = null, section }: { bran
   async function toggleLock() {
     setLockBusy(true);
     try {
-      const r = await fetch("/api/bibbia/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brand, path: section.path, locked: !locked, folder_id: folderId }) });
+      const r = await fetch("/api/bibbia/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: section.path, locked: !locked, folder_id: folderId }) });
       const j = await r.json();
       if (j.ok) setLocked(!locked);
     } finally { setLockBusy(false); }
@@ -38,7 +38,7 @@ export default function BibbiaEditor({ brand, folderId = null, section }: { bran
       const r = await fetch("/api/bibbia/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ brand, path: section.path, content, folder_id: folderId }),
+        body: JSON.stringify({ path: section.path, content, folder_id: folderId }),
       });
       const json = await r.json();
       if (!json.ok) throw new Error(json.error ?? "Errore sconosciuto");

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
     const { error } = await supabase.from("studio_projects").delete().eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    const check = await supabase.from("studio_projects").select("id").eq("id", body.id).maybeSingle();
+    const check = await supabase.from("studio_projects").select("id").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     return NextResponse.json({ ok: true, verified: !check.data });
   }
 

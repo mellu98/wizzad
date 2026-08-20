@@ -165,7 +165,7 @@ export async function POST(req: Request) {
     }
     const { error } = await supabase.from("studio_assets").update({ chosen_id: scelto }).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    const back = await supabase.from("studio_assets").select("chosen_id").eq("id", body.id).maybeSingle();
+    const back = await supabase.from("studio_assets").select("chosen_id").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     return NextResponse.json({ ok: true, chosen_id: (back.data as { chosen_id: number | null } | null)?.chosen_id ?? null });
   }
 

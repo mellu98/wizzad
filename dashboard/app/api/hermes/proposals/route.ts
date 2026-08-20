@@ -23,13 +23,17 @@ export async function POST(req: Request) {
   if (!body.id || !body.action) return NextResponse.json({ ok: false, error: "id e action richiesti" }, { status: 400 });
   const supabase = getServerSupabase();
 
-  const pRes = await supabase.from("bibbia_proposals").select("*").eq("id", body.id).single();
-  if (pRes.error) return NextResponse.json({ ok: false, error: pRes.error.message }, { status: 404 });
-  const p = pRes.data as { section_path: string; title: string; proposed_content: string; status: string };
+  // L'id arriva dal browser: senza il brand, mandarne uno altrui faceva
+  // leggere la proposta di un altro cliente — e approvandola se ne copiava il
+  // contenuto nella PROPRIA Bibbia. Una riga sola non è una riga mia.
+  const pRes = await supabase.from("bibbia_proposals").select("*").eq("id", body.id).eq("brand", BRAND).maybeSingle();
+  if (pRes.error) return NextResponse.json({ ok: false, error: pRes.error.message }, { status: 500 });
+  const p = pRes.data as { section_path: string; title: string; proposed_content: string; status: string } | null;
+  if (!p) return NextResponse.json({ ok: false, error: "Proposta inesistente" }, { status: 404 });
   if (p.status !== "pending") return NextResponse.json({ ok: true, already: true });
 
   if (body.action === "reject") {
-    await supabase.from("bibbia_proposals").update({ status: "rejected", decided_at: new Date().toISOString() }).eq("id", body.id);
+    await supabase.from("bibbia_proposals").update({ status: "rejected", decided_at: new Date().toISOString() }).eq("id", body.id).eq("brand", BRAND);
     return NextResponse.json({ ok: true });
   }
 
@@ -40,9 +44,9 @@ export async function POST(req: Request) {
     const merged = (sec.content && sec.content.trim())
       ? `${sec.content.trim()}\n\n---\n### ${p.title}\n${p.proposed_content}`
       : `### ${p.title}\n${p.proposed_content}`;
-    await supabase.from("bibbia_sections").update({ content: merged }).eq("id", sec.id);
+    await supabase.from("bibbia_sections").update({ content: merged }).eq("id", sec.id).eq("brand", BRAND);
   }
-  await supabase.from("bibbia_proposals").update({ status: "approved", decided_at: new Date().toISOString() }).eq("id", body.id);
+  await supabase.from("bibbia_proposals").update({ status: "approved", decided_at: new Date().toISOString() }).eq("id", body.id).eq("brand", BRAND);
   await supabase.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Proposta approvata in Bibbia: ${p.title}`, body: `Sezione ${p.section_path}${sec ? "" : " (sezione non trovata: contenuto non applicato)"}.` });
   return NextResponse.json({ ok: true, applied: !!sec });
 }

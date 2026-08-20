@@ -34,6 +34,7 @@ import pathlib, re, sys, json
 # e un audit che tace sembra un audit che passa.
 
 TABELLE = set("""account_members accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend ai_usage audit_log bibbia_proposals
+assistenza_messaggi v_ai_usage_daily
 clip_accounts clip_moments clip_posts clip_projects clip_snapshots
 bibbia_sections billing_coupons claude_keys cohort_config component_catalog cost_components
 bibbia_versions cost_rules credit_ledger credit_orders daily_overrides hermes_config hermes_conversations
@@ -82,7 +83,37 @@ ESENTI = ("app/admin/", "lib/superadmin.ts", "lib/mercato.ts", "app/api/admin/",
           # brand si ricava dal contenuto, e se non si ricava resta da abbinare.
           "app/api/webhooks/whop/route.ts")
 
+def brand_dal_client(path: pathlib.Path, righe: list[str]) -> list[tuple[int, str]]:
+    """Il brand DICHIARATO dal browser, che è una preferenza e non un permesso.
+
+    Il controllo principale è testuale: cerca la parola `brand` nella query.
+    Una rotta che filtra `.eq("brand", body.brand)` la nomina — e passa. Ma
+    quel filtro non è un confine: è il client che sceglie di che tenant
+    parlare. È così che `/api/bibbia/save` e `/api/bibbia/lock` hanno lasciato
+    riscrivere e SBLOCCARE le sezioni della Bibbia di chiunque, con l'audit a
+    zero.
+
+    Qui si cerca il pattern alla radice: un `brand` che nasce dal corpo della
+    richiesta o dai parametri. Il brand vero viene da `brandAttivo()`, che lo
+    verifica contro il biglietto firmato; quando una rotta deve davvero
+    accettarne uno (lo switcher, la console) lo confronta con
+    `brandConsentiti()` o con la proprietà — e allora la riga si dichiara.
+    """
+    trovate = []
+    for i, r in enumerate(righe):
+        if re.search(r'audit-tenant:\s*ok', "\n".join(righe[max(0, i - 3):i + 2])):
+            continue
+        # `brand` che nasce da body/params: assegnato, destrutturato o usato.
+        if re.search(r'\b(?:const|let)\s+brand\s*=\s*[^;]*\b(?:body|b|params|searchParams|payload)\b\s*[.\[]', r) \
+           or re.search(r'\.eq\("brand",\s*(?:String\()?\s*(?:body|b|params|searchParams|payload)\s*[.\[]', r) \
+           or re.search(r'\bbrand\s*[:,][^;]*\}\s*=\s*(?:await\s+)?(?:body|req\.json)', r) \
+           or re.search(r'\{\s*brand\s*[,}][^=]*\}\s*=\s*body\b', r):
+            trovate.append((i + 1, r.strip()[:90]))
+    return trovate
+
+
 sospette = []
+brand_client = []
 for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app").rglob("*.tsx"))
                 + list(pathlib.Path("lib").rglob("*.ts"))):
     rel = str(p)
@@ -90,6 +121,8 @@ for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app
         continue
     testo = p.read_text()
     righe = testo.split("\n")
+    for n, riga in brand_dal_client(p, righe):
+        brand_client.append((rel, n, riga))
     for i, r in enumerate(righe):
         for m in re.finditer(r'from\("([a-z_0-9]+)"\)', r):
             t = m.group(1)
@@ -146,9 +179,34 @@ for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app
 
             if "brand" in blocco:
                 continue
-            # filtro per chiave primaria: già ristretto a una riga specifica
-            if re.search(r'\.eq\("id",', blocco):
-                continue
+            # Filtro per chiave primaria.
+            #
+            # «Una riga sola» NON vuol dire «una riga mia»: gli id sono
+            # seriali, e un `.eq("id", body.id)` senza brand legge — o
+            # cancella — la riga di un altro cliente mandando il suo numero.
+            # Saltare ogni `.eq("id",` era la falla piu' grande di questo
+            # audit, e ha lasciato passare sette rotte di Hermes: la proposta
+            # di Bibbia di un altro tenant si leggeva e si approvava, il suo
+            # task si cancellava.
+            #
+            # Il salto resta, ma solo quando l'id NON viene da fuori: nella
+            # stragrande maggioranza dei casi arriva da una riga gia' letta
+            # col brand (`sec.id`, `job.id`, `r.id`) ed e' legittimo. Se
+            # invece arriva dal client — direttamente o attraverso una
+            # variabile che ne discende — il brand va scritto.
+            eq_id = re.search(r'\.eq\("id",\s*([^)]+?)\)', blocco)
+            if eq_id:
+                sorgente = eq_id.group(1)
+                # una variabile semplice si risolve: si guarda dove nasce
+                nudo = re.fullmatch(r'\s*(?:Number\(\s*)?([A-Za-z_$][\w$]*)\s*\)?\s*', sorgente)
+                if nudo:
+                    for k in range(i, max(-1, i - 60), -1):
+                        if re.search(r'(?:const|let|var)\s+' + re.escape(nudo.group(1)) + r'\b', righe[k]):
+                            sorgente += " " + righe[k]
+                            break
+                DA_FUORI = r'\b(?:body|b|args|input|payload|params|searchParams)\b\s*[.\[]'
+                if not re.search(DA_FUORI, sorgente):
+                    continue
             # Un'esenzione DICHIARATA sulla riga, col suo perche'.
             #
             # Esiste perche' un caso legittimo c'e' davvero: il collettore del
@@ -165,3 +223,10 @@ for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app
 print(f"query senza confine di tenant: {len(sospette)}\n")
 for rel, n, t, riga in sospette:
     print(f"  {rel}:{n}  [{t}]  {riga}")
+
+print(f"\nbrand preso dal client (non e' un confine): {len(brand_client)}\n")
+for rel, n, riga in brand_client:
+    print(f"  {rel}:{n}  {riga}")
+
+if sospette or brand_client:
+    sys.exit(1)

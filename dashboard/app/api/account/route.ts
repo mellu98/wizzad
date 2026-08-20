@@ -208,6 +208,10 @@ export async function POST(req: Request) {
       if (riga.email.toLowerCase() === io.email.toLowerCase()) {
         return NextResponse.json({ ok: false, error: "Non puoi togliere te stesso: resteresti fuori dal tuo account." }, { status: 400 });
       }
+      // Un proprietario con più brand deve poter togliere una persona da un
+      // suo altro brand senza prima cambiare workspace.
+      // audit-tenant: ok — il confine qui è il PROPRIETARIO, non il brand attivo:
+      // `proprietarioDi(riga.brand) !== owner` sopra rifiuta le righe altrui.
       const { error } = await supabase.from("account_members").delete().eq("id", id);
       if (error) throw error;
       await traccia("membro_rimosso", riga.email, { brand: riga.brand });

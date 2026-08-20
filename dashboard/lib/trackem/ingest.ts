@@ -56,6 +56,13 @@ export async function ingestEvent(
 ): Promise<IngestResult> {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
+  // È il collettore pubblico: lo script gira sul negozio del cliente e non ha
+  // sessione, quindi il brand può solo arrivare nel payload. Resta scoperto un
+  // brand senza domini registrati, ed è il motivo per cui registrarli è il
+  // primo passo del setup di Track'em.
+  // audit-tenant: ok — non vale la parola del client: `/api/trackem/collect`
+  // risolve il brand dal DOMINIO d'origine, sovrascrive `payload.brand` e
+  // rifiuta 403 se l'origine non è fra i domini registrati di quel brand.
   const brand = clean(payload.brand, 40) ?? BRAND;
   const now = new Date().toISOString();
   const occurred = clean(payload.occurred_at, 40) ?? now;

@@ -66,7 +66,7 @@ export async function POST(req: Request) {
         status: "review",
         output: (out.data as { output: string | null } | null)?.output ?? null,
         updated_at: new Date().toISOString(),
-      }).eq("id", body.parent_id);
+      }).eq("id", body.parent_id).eq("brand", BRAND);
       return NextResponse.json({ ok: true, finished: true, remaining: 0, message: "Tutti gli step completati: il task padre è pronto per la tua revisione." });
     }
     return NextResponse.json({

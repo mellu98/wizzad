@@ -21,7 +21,7 @@ export async function POST(req: Request) {
 
   const db = getServerSupabase();
   const [planRes, tasksRes] = await Promise.all([
-    db.from("hermes_plans").select("name").eq("id", body.plan_id).single(),
+    db.from("hermes_plans").select("name").eq("id", body.plan_id).eq("brand", BRAND).maybeSingle(),
     db.from("hermes_tasks").select("id, title, status, output, metadata, done_at").eq("brand", BRAND).eq("plan_id", body.plan_id).order("priority"),
   ]);
   if (planRes.error) return NextResponse.json({ ok: false, error: planRes.error.message }, { status: 404 });
@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     last_report: report,
     report_at: now,
     ...(allVerified ? { status: "done" } : {}),
-  }).eq("id", body.plan_id);
+  }).eq("id", body.plan_id).eq("brand", BRAND);
   await db.from("hermes_events").insert({
     brand: BRAND,
     kind: allVerified ? "task_done" : "info",

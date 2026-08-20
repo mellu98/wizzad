@@ -28,8 +28,11 @@ export async function linguaBrand(brand?: string | null): Promise<string> {
 export async function linguaProgetto(progettoId: number | null | undefined, brand?: string | null): Promise<string> {
   if (!progettoId) return linguaBrand(brand);
   try {
+    // Il brand nella query, non solo nel fallback: un id di progetto altrui
+    // restituiva la SUA lingua invece di quella di casa.
+    const b = brand ?? (await brandAttivo());
     const { data } = await getServerSupabase()
-      .from("studio_projects").select("lingua").eq("id", progettoId).maybeSingle();
+      .from("studio_projects").select("lingua").eq("id", progettoId).eq("brand", b).maybeSingle();
     const l = (data as { lingua: string | null } | null)?.lingua;
     return l || (await linguaBrand(brand));
   } catch {

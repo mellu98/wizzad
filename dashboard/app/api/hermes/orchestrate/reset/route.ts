@@ -17,6 +17,6 @@ export async function POST(req: Request) {
     .update({ status: "todo", agent: null, updated_at: new Date().toISOString() })
     .eq("brand", BRAND).eq("plan_id", body.plan_id).eq("status", "blocked").select("id");
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-  await supabase.from("hermes_plans").update({ status: "active" }).eq("id", body.plan_id).neq("status", "done");
+  await supabase.from("hermes_plans").update({ status: "active" }).eq("id", body.plan_id).eq("brand", BRAND).neq("status", "done");
   return NextResponse.json({ ok: true, reset: (data as { id: number }[])?.length ?? 0 });
 }

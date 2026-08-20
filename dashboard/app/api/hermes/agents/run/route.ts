@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const db = getServerSupabase();
   const { data: task } = await db.from("hermes_tasks")
     .select("id, title, agent, assigned_agent_id, area")
-    .eq("id", body.task_id).maybeSingle();
+    .eq("id", body.task_id).eq("brand", BRAND).maybeSingle();
   const taskRow = task as { id: number; title: string; agent: string | null; assigned_agent_id: string | null; area: string | null } | null;
   const agent = taskRow?.assigned_agent_id ?? taskRow?.agent ?? "unassigned";
   const area = taskRow?.area ?? "system";
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   // L'agente puo' essere stato assegnato (o creato) durante l'esecuzione: la
   // run era stata aperta come "unassigned", la allineo all'agente vero.
   if (agent === "unassigned" && runId) {
-    const after = await db.from("hermes_tasks").select("agent, assigned_agent_id").eq("id", body.task_id).maybeSingle();
+    const after = await db.from("hermes_tasks").select("agent, assigned_agent_id").eq("id", body.task_id).eq("brand", BRAND).maybeSingle();
     const real = (after.data as { agent: string | null; assigned_agent_id: string | null } | null);
     const realAgent = real?.assigned_agent_id ?? real?.agent;
     if (realAgent) {

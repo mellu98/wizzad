@@ -21,15 +21,18 @@ export async function POST(req: Request) {
   if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
   const supabase = getServerSupabase();
 
+  // L'id viene dal browser: il brand è ciò che impedisce di applicare (o
+  // scartare) la conoscenza di un altro cliente.
   const kRes = await supabase
     .from("hermes_knowledge")
     .select("id, title, status, proposed_skill, proposed_is_new, proposed_description, proposed_body, task_id")
-    .eq("id", body.id).single();
-  if (kRes.error) return NextResponse.json({ ok: false, error: kRes.error.message }, { status: 404 });
+    .eq("id", body.id).eq("brand", BRAND).maybeSingle();
+  if (kRes.error) return NextResponse.json({ ok: false, error: kRes.error.message }, { status: 500 });
   const k = kRes.data as {
     title: string; status: string; proposed_skill: string | null;
     proposed_is_new: boolean; proposed_description: string | null; proposed_body: string | null; task_id: number | null;
-  };
+  } | null;
+  if (!k) return NextResponse.json({ ok: false, error: "Conoscenza inesistente" }, { status: 404 });
 
   const runId = await startRun(supabase, {
     brand: BRAND, task_id: k.task_id, kind: body.action === "reject" ? "knowledge-reject" : "knowledge-apply",
@@ -37,7 +40,7 @@ export async function POST(req: Request) {
   });
 
   if (body.action === "reject") {
-    await supabase.from("hermes_knowledge").update({ status: "scartato" }).eq("id", body.id);
+    await supabase.from("hermes_knowledge").update({ status: "scartato" }).eq("id", body.id).eq("brand", BRAND);
     await finishRun(supabase, runId, { status: "success", output_summary: "Proposta scartata dal CEO." });
     await setTaskStatus(supabase, k.task_id, "done");
     await supabase.from("hermes_events").insert({
@@ -78,7 +81,7 @@ export async function POST(req: Request) {
     if (error) { await finishRun(supabase, runId, { status: "error", error: error.message }); return NextResponse.json({ ok: false, error: error.message }, { status: 500 }); }
   }
 
-  await supabase.from("hermes_knowledge").update({ status: "integrato" }).eq("id", body.id);
+  await supabase.from("hermes_knowledge").update({ status: "integrato" }).eq("id", body.id).eq("brand", BRAND);
   await finishRun(supabase, runId, { status: "success", output_summary: `Skill ${k.proposed_skill} aggiornata${k.proposed_is_new ? " (nuova)" : " (nuova versione)"}.` });
   await setTaskStatus(supabase, k.task_id, "done");
   await supabase.from("hermes_events").insert({

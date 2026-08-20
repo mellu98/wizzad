@@ -49,7 +49,7 @@ export async function POST(req: Request) {
     if (!tr.ok || grezze.length === 0) {
       // La voce c'è comunque: si salva, e si dice che i tempi mancano invece di
       // inventarli. Meglio una voce senza allineamento che durate finte.
-      await supabase.from("studio_projects").update({ vo_url: voce.url, voice_id: voce.voiceId }).eq("id", pid);
+      await supabase.from("studio_projects").update({ vo_url: voce.url, voice_id: voce.voiceId }).eq("id", pid).eq("brand", (await brandAttivo()));
       return NextResponse.json({
         ok: false,
         error: `Voce generata, ma nessun tempo parola per parola (${tr.error ?? "nessuna parola"}). Le durate restano quelle stimate.`,
@@ -75,7 +75,7 @@ export async function POST(req: Request) {
   await supabase.from("studio_projects").update({
     vo_url: voce.url, vo_words: parole, vo_duration: durata,
     voice_id: voce.voiceId, updated_at: new Date().toISOString(),
-  }).eq("id", pid);
+  }).eq("id", pid).eq("brand", (await brandAttivo()));
 
   const pause = silenzi(parole).filter((p) => p.durata >= 0.8);
   const incerte = all.scene.filter((s) => s.incerta).map((s) => s.idx);

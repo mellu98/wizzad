@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     if (!av.data) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     const refs = (((av.data as { reference_urls: string[] }).reference_urls) ?? []).filter((u) => u !== body.url);
-    const { error } = await supabase.from("studio_avatars").update({ reference_urls: refs }).eq("id", body.id);
+    const { error } = await supabase.from("studio_avatars").update({ reference_urls: refs }).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, riferimenti: refs.length });
   }

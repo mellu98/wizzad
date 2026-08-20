@@ -55,7 +55,7 @@ export async function POST(req: Request) {
       // traduzione: apparteneva al transcript vecchio.
       await supabase.from("studio_projects")
         .update({ reference_transcript: tr.testo, reference_words: tr.parole ?? null, reference_translation: null })
-        .eq("id", body.progetto_id);
+        .eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
     }
     return NextResponse.json({ ok: true, url, trascritto: tr.ok, transcript: tr.testo ?? null, errore_trascrizione: tr.ok ? null : tr.error });
   }
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
     if (!tr.ok) return NextResponse.json({ ok: false, error: tr.error }, { status: 400 });
     await supabase.from("studio_projects")
       .update({ reference_transcript: tr.testo ?? "", reference_words: tr.parole ?? null, reference_translation: null })
-      .eq("id", body.progetto_id);
+      .eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
     return NextResponse.json({ ok: true, transcript: tr.testo });
   }
 
@@ -107,7 +107,7 @@ export async function POST(req: Request) {
     const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", body.avatar_id).eq("brand", (await brandAttivo())).maybeSingle();
     if (!av.data) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     const refs = [...(((av.data as { reference_urls: string[] }).reference_urls) ?? []), url].slice(0, 6);
-    const up = await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() }).eq("id", body.avatar_id);
+    const up = await supabase.from("studio_avatars").update({ reference_urls: refs, updated_at: new Date().toISOString() }).eq("id", body.avatar_id).eq("brand", (await brandAttivo()));
     if (up.error) return NextResponse.json({ ok: false, error: up.error.message }, { status: 500 });
     return NextResponse.json({ ok: true, url, riferimenti: refs.length });
   }
