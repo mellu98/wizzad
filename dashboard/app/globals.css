@@ -12187,6 +12187,64 @@ a.clh-av:hover { border-color: var(--accent); }
 .asx-benvenuto { max-width: 520px; margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; }
 .asx-benvenuto b { font-size: 16px; }
 .asx-benvenuto p { margin: 0; font-size: 13px; color: var(--ink-secondary); line-height: 1.6; }
+
+/* ── Assistenza: risposte che si premono ──────────────────────────────── */
+/* Il testo dell'AI, reso: gerarchia vera invece di asterischi. */
+.asx-bolla p { margin: 0 0 7px; }
+.asx-bolla p:last-child { margin-bottom: 0; }
+.asx-bolla .tr-tit { font-weight: 650; margin-top: 10px; }
+.asx-bolla .tr-lista { margin: 0 0 8px; padding-left: 19px; display: flex; flex-direction: column; gap: 3px; }
+.asx-bolla .tr-lista li { line-height: 1.55; }
+.asx-bolla code {
+  background: color-mix(in srgb, var(--ink) 8%, transparent); border-radius: 5px;
+  padding: 1px 5px; font-size: .92em;
+}
+
+/* I bottoni sotto la risposta: «vai» apre la pagina, «chiedi» continua il filo. */
+.asx-azioni { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
+.asx-az {
+  display: inline-flex; align-items: center; gap: 5px; padding: 7px 13px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 550; cursor: pointer; text-decoration: none; border: 1px solid transparent;
+  transition: transform .12s ease, background .2s, border-color .2s;
+}
+.asx-az:hover { transform: translateY(-1px); }
+.asx-az.vai { background: var(--accent); color: #fff; }
+.asx-az.vai:hover { filter: brightness(1.08); }
+.asx-az.chiedi { background: transparent; border-color: var(--border); color: var(--ink-secondary); }
+.asx-az.chiedi:hover { border-color: var(--accent); color: var(--ink); }
+.asx-az.chiedi:disabled { opacity: .5; cursor: default; transform: none; }
+
+/* «Mandami la schermata»: l'assistenza la chiede, e il bottone la carica. */
+.asx-chiedi-foto {
+  display: block; width: 100%; text-align: left; margin-top: 10px; padding: 9px 12px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  border-radius: 10px; color: var(--ink-secondary); font-size: 12.5px; cursor: pointer; line-height: 1.5;
+}
+.asx-chiedi-foto:hover { border-style: solid; color: var(--ink); }
+
+/* Le schermate: nel filo e in attesa di partire. */
+.asx-foto { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 9px; }
+.asx-foto img { width: 128px; height: 88px; object-fit: cover; border-radius: 9px; border: 1px solid var(--border); }
+.asx-pronti { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px;
+  border-top: 1px solid var(--border); }
+.asx-pronti em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+.asx-pronto { position: relative; display: inline-block; }
+.asx-pronto img { width: 56px; height: 42px; object-fit: cover; border-radius: 7px; border: 1px solid var(--border); display: block; }
+.asx-pronto button {
+  position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-muted);
+  font-size: 10px; line-height: 1; cursor: pointer; padding: 0;
+}
+.asx-pronto button:hover { color: var(--bad); border-color: var(--bad); }
+.asx-clip {
+  background: transparent; border: 1px solid var(--border); color: var(--ink-secondary);
+  border-radius: 10px; width: 38px; height: 38px; font-size: 15px; cursor: pointer; flex: none;
+}
+.asx-clip:hover:not(:disabled) { border-color: var(--accent); }
+.asx-clip:disabled { opacity: .45; cursor: default; }
+
 .asx-rapide { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }
 .asx-rapide button {
   padding: 8px 13px; border-radius: 999px; border: 1px solid var(--border-strong);
