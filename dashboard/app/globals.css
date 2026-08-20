@@ -8905,6 +8905,39 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .bib-fuori { font-size: 11.5px; font-style: italic; opacity: .75; margin: 18px 0 -6px; }
 
 
+
+/* ── Statiche: la strada corta ─────────────────────────────────────────── */
+.stb-banner { width: 100%; margin-bottom: 16px; }
+.stb-rapido {
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: 16px; padding: 16px 18px; margin-bottom: 20px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
+  display: flex; flex-direction: column; gap: 14px;
+}
+.stb-rapido-t { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+.stb-rapido-t b, .stb-rapido-n b { font-size: 12.5px; }
+.stb-rapido-t span { font-size: 11.5px; color: var(--ink-muted); }
+.stb-rapido-rif { display: flex; gap: 8px; flex-wrap: wrap; }
+.stb-rapido-rif button {
+  padding: 0; border: 2px solid transparent; border-radius: 11px; background: none;
+  cursor: pointer; overflow: hidden; line-height: 0; outline: 1px solid var(--border);
+}
+.stb-rapido-rif button.on { border-color: var(--accent); outline-color: var(--accent); }
+.stb-rapido-rif img { width: 78px; height: 78px; object-fit: cover; display: block; }
+.stb-rapido-n { display: flex; align-items: center; gap: 11px; flex-wrap: wrap; }
+.stb-rapido-n em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+.stb-quante { display: flex; gap: 6px; }
+.stb-quante button {
+  min-width: 42px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: transparent; color: var(--ink-secondary); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.stb-quante button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+.stb-rapido-via { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding-top: 12px; border-top: 1px solid var(--border); }
+.stb-rapido-via span { font-size: 12.5px; color: var(--ink-secondary); }
+.stb-vuoto { font-size: 11.5px; color: var(--ink-muted); margin: 0; }
+.stb-aiuto { display: block; font-style: normal; font-size: 11px; color: var(--ink-muted); line-height: 1.5; margin-top: 5px; }
+
 /* ── Il set standard dell'ad ──────────────────────────────────────────── */
 .sset { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px;
   background: var(--surface); }

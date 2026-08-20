@@ -9,7 +9,7 @@ import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { stimaCosto } from "@/lib/studio/providers";
 import { leggiBudget } from "@/lib/studio/budget";
 import {
-  leggiRiferimento, scriviCopy, componiPrompt, chiaveClaude, contestoMarca,
+  leggiRiferimento, scriviCopy, componiPrompt, chiaveClaude, contestoMarca, proponiAngoli,
   avviaImmagine, type Struttura, type Copy,
 } from "@/lib/studio/statiche";
 
@@ -32,7 +32,7 @@ const PASSO = 3;
 
 type Riga = {
   id: number; batch_id: number; ref_url: string; ref_asset_id: number | null;
-  lingua: string; variante: number; struttura: Struttura | null; copy: Copy | null;
+  lingua: string; variante: number; angolo: string | null; struttura: Struttura | null; copy: Copy | null;
   job_id: number | null; asset_id: number | null; stato: string; errore: string | null;
 };
 
@@ -40,6 +40,7 @@ type Lotto = {
   id: number; brand: string; nome: string; stile: string | null; modello: string | null;
   avatar_id: number | null; formato: string; angolo: string | null; brief: string | null;
   lingue: string[]; varianti: number; stato: string; stima_eur: number | null;
+  angoli: { nome: string; leva: string }[] | null;
 };
 
 async function lotto(id: number, brand: string): Promise<Lotto | null> {
@@ -78,13 +79,37 @@ export async function POST(req: Request) {
       const lingue = (Array.isArray(body.lingue) ? body.lingue : []) as string[];
       const valide = lingue.filter((l) => LINGUE.some((x) => x.id === l));
       const varianti = Math.min(Math.max(Number(body.varianti) || 1, 1), 4);
+      // Quanti ANGOLI diversi testare. Zero (o 1) significa «uno solo, il mio»:
+      // il comportamento di prima. Da 2 in su li propone l'AI dalla Bibbia, e
+      // ogni immagine del lotto attacca da una leva diversa — è la differenza
+      // fra un test e venti copie.
+      const quantiAngoli = Math.min(Math.max(Number(body.angoli) || 1, 1), 12);
 
       if (!nome) return NextResponse.json({ ok: false, error: "Dai un nome al lotto" }, { status: 400 });
       const sorgenti = rif.map((r) => ({ asset_id: Number(r.asset_id) || null, url: String(r.url ?? "").trim() })).filter((r) => r.url);
       if (!sorgenti.length) return NextResponse.json({ ok: false, error: "Scegli almeno un'ad di riferimento" }, { status: 400 });
       if (!valide.length) valide.push(await linguaBrand(BRAND));
 
-      const quante = sorgenti.length * valide.length * varianti;
+      // Gli angoli si propongono PRIMA di creare le righe: se l'AI non riesce a
+      // trovarne quanti ne servono, si lavora con quelli veri invece di
+      // gonfiare il conto con sfumature della stessa cosa.
+      let angoli: { nome: string; leva: string }[] = [];
+      if (quantiAngoli > 1) {
+        const k = await chiaveClaude();
+        if (!k.ok) return NextResponse.json({ ok: false, error: k.error }, { status: 400 });
+        const ctx = await contestoMarca(BRAND);
+        const acc = await supabase.from("accounts").select("name").eq("brand", BRAND).maybeSingle();
+        const pa = await proponiAngoli({
+          apiKey: k.apiKey, model: k.model, quanti: quantiAngoli,
+          marca: (acc.data as { name: string } | null)?.name ?? BRAND,
+          contesto: ctx, linguaId: valide[0] ?? "it",
+          base: (body.angolo as string)?.trim() || undefined,
+        });
+        if (!pa.ok) return NextResponse.json({ ok: false, error: `Angoli non trovati: ${pa.error}. Compila la Bibbia (avatar, pain points, angle) o scrivi tu l'angolo.` }, { status: 400 });
+        angoli = pa.angoli;
+      }
+      const perAngolo = angoli.length || 1;
+      const quante = sorgenti.length * valide.length * varianti * perAngolo;
       const unitario = await stimaCosto("image", (body.modello as string) ?? null);
       const stima = Number((unitario * quante).toFixed(2));
 
@@ -97,15 +122,19 @@ export async function POST(req: Request) {
         angolo: (body.angolo as string)?.trim() || null,
         brief: (body.brief as string)?.trim() || null,
         lingue: valide, varianti, stato: "in_corso", stima_eur: stima,
+        angoli: angoli.length ? angoli : null,
       }).select("id").single();
       if (error) throw error;
       const bid = (creato as { id: number }).id;
 
       const righe: Record<string, unknown>[] = [];
+      const leve = angoli.length ? angoli.map((a) => `${a.nome}: ${a.leva}`) : [(body.angolo as string)?.trim() || ""];
       for (const s of sorgenti) {
         for (const l of valide) {
-          for (let v = 1; v <= varianti; v += 1) {
-            righe.push({ batch_id: bid, brand: BRAND, ref_asset_id: s.asset_id, ref_url: s.url, lingua: l, variante: v });
+          for (const ang of leve) {
+            for (let v = 1; v <= varianti; v += 1) {
+              righe.push({ batch_id: bid, brand: BRAND, ref_asset_id: s.asset_id, ref_url: s.url, lingua: l, variante: v, angolo: ang || null });
+            }
           }
         }
       }
@@ -197,7 +226,10 @@ export async function POST(req: Request) {
 
             const scritto = await scriviCopy({
               apiKey: k.apiKey, model: k.model, struttura, linguaId: it.lingua,
-              marca: L.nome, brief: L.brief ?? "", angolo: L.angolo ?? "", contesto,
+              marca: L.nome, brief: L.brief ?? "",
+              // L'angolo della RIGA vince su quello del lotto: è ciò che rende
+              // diverse fra loro le immagini di un blocco.
+              angolo: (it.angolo ?? L.angolo ?? ""), contesto,
               tipo: rigaTipo,
             });
             if (!scritto.ok) throw new Error(`copy: ${scritto.error}`);

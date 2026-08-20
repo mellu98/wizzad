@@ -220,3 +220,75 @@ export async function contestoMarca(brand: string): Promise<string> {
 }
 
 export { avviaImmagine };
+
+
+// ── Gli angoli: la stessa struttura, leve diverse ─────────────────────────
+//
+// Venti immagini con lo stesso angolo non sono un test: sono venti copie. Il
+// test vero tiene ferma la struttura che funziona e cambia LA LEVA — il
+// partner che non dorme, il collega che lo nota, i soldi buttati in rimedi
+// che non funzionano. Quale vince non si sa prima: è esattamente il motivo
+// per cui si producono in blocco.
+//
+// Gli angoli non si inventano dal nulla: si pescano dalla Bibbia (avatar,
+// pain points, benefici, e la sezione angle se è compilata). Quando la Bibbia
+// non basta per farne quanti ne sono stati chiesti, se ne restituiscono meno
+// invece di riempire con varianti della stessa cosa — e chi guarda lo vede.
+
+export type AngoloProposto = { nome: string; leva: string };
+
+export async function proponiAngoli(opts: {
+  apiKey: string; model: string; quanti: number;
+  marca: string; contesto: string; linguaId: string;
+  /** l'angolo scritto a mano, se c'è: fa da primo e da esempio del tono */
+  base?: string;
+}): Promise<{ ok: true; angoli: AngoloProposto[] } | { ok: false; error: string }> {
+  const quanti = Math.min(Math.max(opts.quanti, 1), 12);
+  const l = lingua(opts.linguaId);
+  const r = await callTool({
+    apiKey: opts.apiKey, model: opts.model, maxTokens: 1500, fonte: "statiche-angoli",
+    system: [
+      `Trovi gli ANGOLI di comunicazione per le ad di ${opts.marca}.`,
+      "Un angolo non è un beneficio: è la LEVA con cui si attacca — chi guarda deve riconoscersi in una situazione, non leggere una promessa.",
+      "Ogni angolo deve essere DIVERSO dagli altri per leva, non per parole: se due si potrebbero scambiare, ne hai fatto uno solo.",
+      "Prendili dal contesto qui sotto: pain points, avatar, benefici, angoli già in Bibbia. Non inventare situazioni che il contesto non sostiene.",
+      `Scrivi in ${l.nome} (${l.id}).`,
+      "Se il contesto non regge il numero richiesto, restituiscine MENO: meglio quattro angoli veri che otto sfumature dello stesso.",
+    ].join(" "),
+    userMsg: JSON.stringify({
+      quanti_ne_servono: quanti,
+      angolo_di_partenza: opts.base?.trim() || null,
+      contesto: opts.contesto.slice(0, 9000),
+    }),
+    tool: {
+      name: "angoli",
+      description: "Gli angoli distinti con cui attaccare, uno per test.",
+      input_schema: {
+        type: "object",
+        properties: {
+          angoli: {
+            type: "array",
+            description: `Da 1 a ${quanti} angoli, ognuno diverso dagli altri per LEVA.`,
+            items: {
+              type: "object",
+              properties: {
+                nome: { type: "string", description: "Due o tre parole per riconoscerlo: «il partner non dorme», «i soldi buttati»." },
+                leva: { type: "string", description: "Una frase: la situazione o la tensione su cui fa leva questo angolo, con le parole del cliente." },
+              },
+              required: ["nome", "leva"],
+            },
+          },
+        },
+        required: ["angoli"],
+      },
+    },
+  });
+  if (!r.ok) return { ok: false, error: r.error ?? "proposta angoli fallita" };
+  const out = (r.input as { angoli?: AngoloProposto[] }).angoli ?? [];
+  const puliti = out
+    .map((a) => ({ nome: String(a.nome ?? "").trim().slice(0, 60), leva: String(a.leva ?? "").trim().slice(0, 300) }))
+    .filter((a) => a.nome && a.leva)
+    .slice(0, quanti);
+  if (puliti.length === 0) return { ok: false, error: "nessun angolo utilizzabile dal contesto" };
+  return { ok: true, angoli: puliti };
+}

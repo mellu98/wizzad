@@ -43,6 +43,9 @@ export default function StaticheBlocco({
   const [scelti, setScelti] = useState<number[]>([]);
   const [lingue, setLingue] = useState<string[]>([linguaCasa]);
   const [varianti, setVarianti] = useState(1);
+  // Quanti ANGOLI diversi testare. È il moltiplicatore che rende un lotto un
+  // test invece di venti copie: la struttura che funziona resta, cambia la leva.
+  const [angoliN, setAngoliN] = useState(1);
   const [stile, setStile] = useState(stili[0]?.id ?? "");
   const [modello, setModello] = useState(modelli[0]?.model_id ?? "");
   const [avatar, setAvatar] = useState<number | "">("");
@@ -55,10 +58,17 @@ export default function StaticheBlocco({
   const [errore, setErrore] = useState<string | null>(null);
   const [inCorso, setInCorso] = useState<number | null>(null);
   const [aperto, setAperto] = useState<number | null>(lotti[0]?.id ?? null);
+  // La strada corta: una referenza, un numero, e parte tutto. Le impostazioni
+  // buone ce le ha già il sistema (stile del brand, lingua di casa, formato
+  // del feed): chiederle di nuovo a chi vuole solo «fammene dieci» è il modo
+  // migliore per non fargliene fare nessuna.
+  const [rapido, setRapido] = useState(false);
+  const [quanteVuoi, setQuanteVuoi] = useState(6);
+  const [rifRapido, setRifRapido] = useState<number | null>(null);
   const fermo = useRef(false);
 
   const unitario = modelli.find((m) => m.model_id === modello)?.stima ?? 0;
-  const quante = scelti.length * Math.max(lingue.length, 1) * varianti;
+  const quante = scelti.length * Math.max(lingue.length, 1) * varianti * Math.max(angoliN, 1);
   const costo = Number((unitario * quante).toFixed(2));
   const capiente = costo <= residuo;
   const ciStanno = unitario > 0 ? Math.floor(residuo / unitario) : quante;
@@ -90,6 +100,32 @@ export default function StaticheBlocco({
 
   useEffect(() => () => { fermo.current = true; }, []);
 
+  /** Una referenza, N angoli, il resto dai default: il lotto parte e basta. */
+  async function lanciaRapido() {
+    if (!rifRapido || busy) return;
+    setBusy(true); setErrore(null);
+    try {
+      const r = await fetch("/api/studio/statiche", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          azione: "crea",
+          nome: `Blocco da referenza · ${new Date().toLocaleDateString("it-IT")}`,
+          riferimenti: [{ asset_id: rifRapido, url: riferimenti.find((x) => x.id === rifRapido)?.url }],
+          lingue: [linguaCasa], varianti: 1, angoli: quanteVuoi,
+          stile: stili[0]?.id ?? "", modello: modelli[0]?.model_id ?? "", formato: "4:5",
+          avatar_id: null, angolo: "", brief: "",
+        }),
+      });
+      const j = await r.json();
+      if (!j.ok) { setErrore(j.error ?? "Lotto non creato"); return; }
+      setRapido(false); setRifRapido(null);
+      setAperto(j.id);
+      router.refresh();
+      avanza(j.id);
+    } catch (e) { setErrore((e as Error).message); }
+    finally { setBusy(false); }
+  }
+
   async function lancia() {
     setBusy(true); setErrore(null);
     try {
@@ -99,7 +135,7 @@ export default function StaticheBlocco({
           azione: "crea",
           nome: nome.trim() || `Statiche ${new Date().toLocaleDateString("it-IT")}`,
           riferimenti: scelti.map((id) => ({ asset_id: id, url: riferimenti.find((x) => x.id === id)?.url })),
-          lingue, varianti, stile, modello, formato,
+          lingue, varianti, angoli: angoliN, stile, modello, formato,
           avatar_id: avatar || null, angolo, brief,
         }),
       });
@@ -113,8 +149,60 @@ export default function StaticheBlocco({
     finally { setBusy(false); }
   }
 
+  const costoRapido = Number((unitario * quanteVuoi).toFixed(2));
+
   return (
     <div className="stb">
+      {/* ── La strada corta: un bottone, come sulla home ── */}
+      <button className="st-banner stb-banner" type="button" onClick={() => setRapido((v) => !v)}>
+        <span className="st-banner-ic">▦</span>
+        <span className="st-banner-t">
+          <b>{t("Crea in blocco da una referenza")}</b>
+          <em>{t("Scegli un'ad che funziona e dì quante ne vuoi: gli angoli li trova l'AI dalla tua Bibbia, uno diverso per ogni immagine")}</em>
+        </span>
+      </button>
+
+      {rapido && (
+        <div className="stb-rapido">
+          <div className="stb-rapido-t">
+            <b>{t("1. Da quale ad si parte")}</b>
+            <span>{t("una sola: è la struttura che si riusa")}</span>
+          </div>
+          <div className="stb-rapido-rif">
+            {riferimenti.slice(0, 14).map((r) => (
+              <button key={r.id} type="button" className={rifRapido === r.id ? "on" : ""}
+                onClick={() => setRifRapido(r.id)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={r.url} alt="" loading="lazy" />
+              </button>
+            ))}
+            {riferimenti.length === 0 && <p className="stb-vuoto">{t("Nessuna ad in libreria: caricane una qui sotto, nel percorso completo.")}</p>}
+          </div>
+
+          <div className="stb-rapido-n">
+            <b>{t("2. Quante ne vuoi")}</b>
+            <div className="stb-quante">
+              {[3, 6, 8, 10, 12].map((n) => (
+                <button key={n} type="button" className={quanteVuoi === n ? "on" : ""} onClick={() => setQuanteVuoi(n)}>{n}</button>
+              ))}
+            </div>
+            <em>{t("una per angolo — se la Bibbia non ne regge tanti, ne escono meno invece di ripetersi")}</em>
+          </div>
+
+          <div className="stb-rapido-via">
+            <span>{quanteVuoi} {t("immagini")} · <b>{eur(costoRapido)}</b> · {t("restano")} {eur(residuo)} {t("oggi")}</span>
+            <button className="lp2-cta" type="button"
+              disabled={!rifRapido || busy || costoRapido > residuo || !modelli.length}
+              onClick={() => void lanciaRapido()}>
+              {busy ? "…" : `✦ ${t("Crea le")} ${quanteVuoi} ${t("statiche")}`}
+            </button>
+          </div>
+          {costoRapido > residuo && (
+            <p className="stb-vuoto">{t("Il tetto di oggi non le regge: scendi di numero o alzalo in Motori e budget.")}</p>
+          )}
+          {errore && <div className="mk-errore">{errore}</div>}
+        </div>
+      )}
       <div className="stb-hero">
         <h1>{t("Statiche in blocco")}</h1>
         <p>
@@ -208,9 +296,21 @@ export default function StaticheBlocco({
               {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
             </select>
           </label>
-          <label className="stb-largo"><span>{t("Angolo — cosa deve far leva")}</span>
+          <label><span>{t("Angoli diversi")}</span>
+            <select value={angoliN} onChange={(e) => setAngoliN(Number(e.target.value))}>
+              <option value={1}>{t("1 — solo il mio")}</option>
+              {[2, 3, 4, 5, 6, 8, 10, 12].map((n) => <option key={n} value={n}>{n} {t("angoli dall'AI")}</option>)}
+            </select>
+          </label>
+          <label className="stb-largo">
+            <span>{angoliN > 1 ? t("Angolo di partenza — l'AI ne trova altri diversi") : t("Angolo — cosa deve far leva")}</span>
             <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
               placeholder="dorme di là, ma tu non dormi" />
+            {angoliN > 1 && (
+              <em className="stb-aiuto">
+                {t("Gli angoli li pesca dalla tua Bibbia (avatar, pain points, benefici): ognuno attacca da una leva diversa, e quello che scrivi qui fa da primo e dà il tono. Se la Bibbia non ne regge tanti, ne fa meno invece di ripetersi.")}
+              </em>
+            )}
           </label>
           <label className="stb-largo"><span>{t("Brief — cosa NON deve mancare")}</span>
             <textarea rows={2} value={brief} onChange={(e) => setBrief(e.target.value)}
@@ -227,7 +327,7 @@ export default function StaticheBlocco({
       <div className={`stb-conto${capiente ? "" : " ko"}`}>
         <div className="stb-conto-n">
           <b>{quante}</b>
-          <em>{scelti.length} riferimenti × {Math.max(lingue.length, 1)} lingue × {varianti}</em>
+          <em>{scelti.length} riferimenti × {Math.max(lingue.length, 1)} lingue{angoliN > 1 ? ` × ${angoliN} ${t("angoli")}` : ""} × {varianti}</em>
         </div>
         <div className="stb-conto-e">
           <b>{eur(costo)}</b>
