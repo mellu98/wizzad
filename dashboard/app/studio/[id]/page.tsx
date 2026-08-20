@@ -19,6 +19,8 @@ type Progetto = {
   reference_translation: string | null; reference_words: { testo: string; da: number; a: number }[] | null;
   image_model_id: number | null; video_model_id: number | null; flow: string | null;
   vo_url: string | null; vo_duration: number | null; folder_id: number | null;
+  /** il set standard: la foto che tiene uguali vestiti, ambiente e luce */
+  set_url: string | null; set_nota: string | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -178,6 +180,8 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         stimaImmagine={motoreImg?.stima ?? cfg?.stimaImage ?? 0.05}
         stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
         maxPrompt={motoreVid?.prompt_max ?? null}
+        setUrl={progetto.set_url ?? null}
+        setNota={progetto.set_nota ?? null}
         videoRiferimento={progetto.reference_video_url}
         transcript={progetto.reference_transcript}
         traduzione={progetto.reference_translation}

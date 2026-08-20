@@ -141,8 +141,8 @@ export default function StudioReference({
   // non traduzione. Sostituisce le scene: le clip già fatte restano in libreria.
   async function adatta() {
     if (busy) return;
-    if (!confirm("Adatto il transcript in uno storyboard italiano per ONYX. Le scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?")) return;
-    setBusy("adatta"); setMsg("Adatto lo script per ONYX…");
+    if (!confirm("Adatto il transcript in uno storyboard per il tuo brand. Le scene attuali vengono sostituite (le clip già generate restano in libreria). Procedo?")) return;
+    setBusy("adatta"); setMsg("Adatto lo script per il tuo brand…");
     const r = await post("/api/studio/adatta", { progetto_id: progettoId });
     if (r.ok) {
       setMsg(`Storyboard pronto: ${r.n} scene in italiano (speech) con regia per i modelli. Vai nel tab Storyboard.`);
@@ -324,8 +324,8 @@ export default function StudioReference({
                   {busy === "traduci" ? "…" : "Traduci"}
                 </button>
                 <button className="sb-all" onClick={adatta} disabled={!!busy || !testo.trim()} type="button"
-                  title="Adatta (non traduce) il transcript in uno storyboard italiano per ONYX">
-                  {busy === "adatta" ? "…" : "🇮🇹 Adatta per ONYX"}
+                  title="Adatta (non traduce) il transcript in uno storyboard per il tuo brand: prodotto, mercato e lingua sono i tuoi">
+                  {busy === "adatta" ? "…" : "✦ Adatta"}
                 </button>
               </span>
             </div>
@@ -342,7 +342,7 @@ export default function StudioReference({
               </div>
             )}
             <p className="mt-nota">
-              <b>Traduci</b> ti fa leggere l&apos;originale in italiano, fedele. <b>Adatta per ONYX</b>{" "}
+              <b>Traduci</b> ti fa leggere l&apos;originale in italiano, fedele. <b>Adatta</b>{" "}
               invece riscrive: speech in italiano parlato, regia in inglese per i modelli, beat che funzionano.
             </p>
           </div>
@@ -368,7 +368,7 @@ export default function StudioReference({
                 {STILI_AD.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.nome}</option>)}
               </select>
               <select value={conProdotto ? "si" : "no"} onChange={(e) => setConProdotto(e.target.value === "si")}
-                title="Acceso: il prodotto ONYX entra nella scena. Spento: nessun prodotto, nemmeno in bocca o in mano.">
+                title="Acceso: il tuo prodotto entra nella scena (con le sue foto vere). Spento: nessun prodotto, nemmeno in bocca o in mano.">
                 <option value="si">🧴 col prodotto</option>
                 <option value="no">senza prodotto</option>
               </select>

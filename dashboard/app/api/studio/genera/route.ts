@@ -76,7 +76,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style, kie_voice_id)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style, kie_voice_id, set_url, set_nota)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null; kie_voice_id: string | null };
@@ -220,6 +220,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: "L'oggetto parlante vive sulle foto REALI del prodotto e la Bibbia non ne ha: caricale in Prodotto, o l'oggetto in scena non sarà il tuo." }, { status: 400 });
       }
     }
+    // Il set standard del progetto, se impostato.
+    const setUrl = (sc.studio_projects as { set_url?: string | null } | null)?.set_url ?? null;
+    const setNota = ((sc.studio_projects as { set_nota?: string | null } | null)?.set_nota ?? "").trim().slice(0, 200);
+
     // I riferimenti della SCENA (un logo, un pack, una grafica): elementi che
     // il modello non può inventare e che devono comparire come sono.
     const refScena = (Array.isArray(sc.ref_urls) ? (sc.ref_urls as string[]) : []).slice(0, 4);
@@ -233,6 +237,14 @@ export async function POST(req: Request) {
         url: u,
         cosa: etichetteVolti[i]?.cosa ?? "a reference photo of the character",
       })),
+      // Il SET STANDARD del progetto: il fotogramma che fissa vestiti, capelli,
+      // ambiente e luce per tutte le clip. Sta subito dopo il volto perché è la
+      // seconda cosa che il modello deve copiare invece di reinventare — ogni
+      // generazione è a sé, e «come nella clip di prima» non vuol dire niente.
+      ...(setUrl ? [{
+        url: setUrl,
+        cosa: `the SET of this ad — every shot happens in this exact setup: same wardrobe and clothing colours, same hair, same location and furniture, same lighting and camera position${setNota ? ` (${setNota})` : ""}. Keep it identical across shots; only the framing and the action change`,
+      }] : []),
       ...luogoRefs.map((u) => ({
         url: u,
         cosa: `the recurring LOCATION of this ad${luogoNome ? ` («${luogoNome}»)` : ""} — the scene takes place in this exact place: same room, same layout, same materials, same light`,

@@ -131,7 +131,7 @@ export default function AgentFactory({ agents, tasks, versionsByAgent, runsByAge
           </div>
           <p className="af-hint">Descrivi il bisogno. L&apos;Officina verifica se un agente esistente basta, altrimenti ne progetta uno nuovo (parte spento).</p>
           <textarea className="af-textarea" value={need} onChange={(e) => setNeed(e.target.value)}
-            placeholder="Es. Un agente che scrive gli script dei video UGC per ONYX partendo dagli angle vincenti e dalla Bibbia…" />
+            placeholder="Es. Un agente che scrive gli script dei video UGC partendo dagli angle vincenti e dalla Bibbia…" />
           <button className="af-btn primary" onClick={design} disabled={busy === "design" || !need.trim()}>
             {busy === "design" ? "Progetto…" : "Progetta agente"}
           </button>

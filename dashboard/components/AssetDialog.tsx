@@ -228,10 +228,10 @@ export default function AssetDialog({
               </div>
               <textarea value={ideaRifai} onChange={(e) => setIdeaRifai(e.target.value)}
                 placeholder="Modifiche alla scena (facoltativo). Vuoto = stessa inquadratura, nostro avatar." />
-              <label className="ad-prodotto" title="Acceso: il prodotto ONYX entra nella scena (con le sue foto vere). Spento: la scena si rifà senza nessun prodotto.">
+              <label className="ad-prodotto" title="Acceso: il tuo prodotto entra nella scena (con le sue foto vere). Spento: la scena si rifà senza nessun prodotto.">
                 <input type="checkbox" checked={conProdotto} onChange={(e) => setConProdotto(e.target.checked)} />
                 🧴 Prodotto nella scena
-                <em>{conProdotto ? "il bite ONYX ci sarà" : "nessun prodotto, nemmeno in bocca o in mano"}</em>
+                <em>{conProdotto ? "il tuo prodotto ci sarà" : "nessun prodotto, nemmeno in bocca o in mano"}</em>
               </label>
               <button className="sb-all" type="button" disabled={!eImmagine || !!busy} onClick={rifai}>
                 {busy === "rifai" ? "…" : "✨ Rifai"}

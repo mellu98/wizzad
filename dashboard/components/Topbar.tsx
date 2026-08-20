@@ -25,7 +25,7 @@ const EMPTY: Notif = { actionCount: 0, totalCount: 0, tokensMonth: 0, proposals:
 // Il sistema è multi-brand a livello dati (colonna `brand` ovunque): la lista
 // viene dal DB (accounts) e il brand attivo vive in un cookie di sessione.
 type Account = { brand: string; name: string; plan: string };
-const FALLBACK: Account = { brand: "onyx", name: "ONYX · Anti-russamento", plan: "pro" };
+const FALLBACK: Account = { brand: "onyx", name: "Il tuo brand", plan: "pro" };
 
 type Toast = {
   key: string; kind: "approve" | "done" | "error";

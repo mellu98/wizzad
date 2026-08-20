@@ -12,7 +12,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina" | "da_libreria"; id?: number; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[] };
+  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set"; id?: number; url?: string | null; nota?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[] };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -20,6 +20,31 @@ export async function POST(req: Request) {
   // Le righe di `ai_spend` restano: quella spesa è stata fatta davvero, e il
   // budget di oggi non si azzera cancellando un progetto.
   if (body.azione === "da_libreria") return daLibreria(body);
+
+  // ── Il set standard dell'ad ──────────────────────────────────────────────
+  //
+  // Una foto che entra come riferimento in OGNI immagine del progetto: tiene
+  // vestiti, capelli, ambiente e luce uguali fra le clip. L'URL può essere
+  // solo del nostro storage o di un asset già generato: un indirizzo
+  // qualunque del browser farebbe scaricare al modello ciò che dice il client.
+  if (body.azione === "set") {
+    const pid = Number(body.id);
+    if (!pid) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const BRAND = await brandAttivo();
+    const url = (body.url ?? "").trim() || null;
+    if (url) {
+      const nostro = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\//i.test(url);
+      const suo = nostro || !!(await supabase.from("studio_assets").select("id")
+        .eq("brand", BRAND).eq("url", url).limit(1).maybeSingle()).data;
+      if (!suo) return NextResponse.json({ ok: false, error: "Quell'immagine non è di questo brand" }, { status: 400 });
+    }
+    const { error } = await supabase.from("studio_projects")
+      .update({ set_url: url, set_nota: (body.nota ?? "").trim().slice(0, 300) || null, updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const back = await supabase.from("studio_projects").select("set_url, set_nota").eq("id", pid).eq("brand", BRAND).maybeSingle();
+    return NextResponse.json({ ok: true, verified: true, ...(back.data ?? {}) });
+  }
 
   if (body.azione === "elimina") {
     if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });

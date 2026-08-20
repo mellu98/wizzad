@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
+import StudioSet from "@/components/StudioSet";
 import StudioPresentatore from "@/components/StudioPresentatore";
 import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
@@ -54,7 +55,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, maxPrompt = null, scene: sceneIniziali, assets, budget: budgetIniziale,
-  stimaImmagine, stimaVideo, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
+  stimaImmagine, stimaVideo, setUrl, setNota, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
@@ -62,6 +63,8 @@ export default function StudioBoard({
   maxPrompt?: number | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number;
+  /** il fotogramma che fissa vestiti, ambiente e luce per tutte le clip */
+  setUrl: string | null; setNota: string | null;
   videoRiferimento: string | null; transcript: string | null;
   traduzione: string | null; parole: { testo: string; da: number; a: number }[] | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
@@ -1492,7 +1495,7 @@ export default function StudioBoard({
             {STILI_AD.map((st) => <option key={st.id} value={st.id}>{st.icon} {st.nome}</option>)}
           </select>
           <select className="sb-voice" value={prodottoBatch ? "si" : "no"} onChange={(e) => setProdottoBatch(e.target.value === "si")}
-            title="Acceso: il prodotto ONYX entra in ogni ricreazione. Spento: nessun prodotto in nessun frame.">
+            title="Acceso: il tuo prodotto entra in ogni ricreazione. Spento: nessun prodotto in nessun frame.">
             <option value="si">🧴 col prodotto</option>
             <option value="no">senza prodotto</option>
           </select>
@@ -1501,6 +1504,15 @@ export default function StudioBoard({
             {busy.batch ? "Avvio…" : `✨ Rifai tutti · ${eur(frames.length * stimaImmagine)}`}
           </button>
         </div>
+      )}
+      {tab === "riferimento" && (
+        <StudioSet
+          progettoId={progettoId}
+          setUrl={setUrl}
+          setNota={setNota}
+          frames={assets.filter((a) => a.kind === "image" || a.kind === "frame").map((a) => ({ id: a.id, url: a.url }))}
+          onAggiorna={refresh}
+        />
       )}
       {tab === "riferimento" && (
         <StudioReference

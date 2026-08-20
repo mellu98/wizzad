@@ -229,3 +229,69 @@ export function shotIdentitaPerTipo(tipo: string | null | undefined): readonly s
  * L'ordine conta — prima l'identità (fronte, tre quarti), poi la scala.
  */
 export const SHOT_IDENTITA = ["packshot_fronte", "packshot_trequarti", "in_mano"] as const;
+
+// ── Le varianti: una foto vera, altre inquadrature ───────────────────────
+//
+// Una foto sola del prodotto sblocca poche scene; farne sei col telefono
+// costa un pomeriggio. Da uno scatto buono il modello ne ricava le altre
+// inquadrature tenendo IL PRODOTTO IDENTICO — è lo stesso meccanismo dei
+// riferimenti d'avatar, applicato all'oggetto.
+//
+// Regola ferma, ed è il motivo per cui ogni variante nasce marcata: una
+// variante è GENERATA, non fotografata. Va benissimo come referenza di
+// contesto (l'ambiente, la luce, la scena); come referenza d'IDENTITÀ resta
+// meglio la foto vera — se il modello sbaglia un dettaglio lì, quel dettaglio
+// sbagliato entra in tutte le generazioni successive.
+
+export type VarianteProdotto = {
+  id: string;
+  nome: string;
+  icon: string;
+  /** cosa sblocca, detto a chi preme */
+  perche: string;
+  /** il prompt per il modello, in inglese */
+  prompt: string;
+};
+
+/** La riga che tiene onesto il prodotto: si antepone a ogni variante. */
+export const FEDELE =
+  "Keep the product EXACTLY as in the reference image: same shape, same proportions, " +
+  "same colors, same label and text, same material. Do not redesign, do not add or " +
+  "remove details, do not invent writing. Photographic, realistic, high detail.";
+
+export const VARIANTI_PRODOTTO: VarianteProdotto[] = [
+  {
+    id: "fondo_pulito", nome: "Fondo pulito", icon: "◻",
+    perche: "Il packshot da catalogo: fondo neutro, luce da studio. Serve a ritagliarlo e a metterlo ovunque.",
+    prompt: "Studio packshot on a clean seamless light grey background, soft diffused key light from the left, gentle shadow under the product, centered, product filling the frame.",
+  },
+  {
+    id: "tre_quarti", nome: "Tre quarti", icon: "◆",
+    perche: "La forma vera: di tre quarti si legge lo spessore, e il modello smette di appiattirlo.",
+    prompt: "Same product rotated about 45 degrees (three-quarter view), same studio lighting and background as a product catalog shot.",
+  },
+  {
+    id: "macro", nome: "Macro del materiale", icon: "🔍",
+    perche: "Il dettaglio ravvicinato che ferma il pollice: sblocca ASMR e b-roll.",
+    prompt: "Extreme close-up macro shot of the product surface and edge, raking side light revealing texture and material, shallow depth of field.",
+  },
+  {
+    id: "in_mano", nome: "In mano", icon: "✋",
+    perche: "Dà la scala. Senza, nelle creative il prodotto esce enorme o minuscolo.",
+    prompt: "A hand holding the product at chest height, palm toward camera, natural window light, neutral home background, the product clearly visible and in focus.",
+  },
+  {
+    id: "ambiente", nome: "In ambiente", icon: "🏠",
+    perche: "Il contesto d'uso: una scena vera invece del fondo bianco.",
+    prompt: "The product placed in a real everyday interior that fits its use (bathroom shelf, desk, bedside table), natural daylight, shallow depth of field, lifestyle photography.",
+  },
+  {
+    id: "notte", nome: "Luce notturna", icon: "🌙",
+    perche: "La scena notte è il set di metà delle ads sul sonno e sul riposo.",
+    prompt: "The product on a bedside table lit by a warm bedside lamp, dark bedroom in the background, slight high angle, cozy nighttime mood.",
+  },
+];
+
+export function varianteById(id: string): VarianteProdotto | undefined {
+  return VARIANTI_PRODOTTO.find((v) => v.id === id);
+}
