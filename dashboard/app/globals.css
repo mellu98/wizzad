@@ -12226,6 +12226,13 @@ a.clh-av:hover { border-color: var(--accent); }
 }
 .snp-passo.on .snp-passo-n { background: var(--accent); color: #fff; }
 .snp-guida { margin: 8px 0 16px; font-size: 12px; color: var(--ink-secondary); line-height: 1.55; max-width: 640px; }
+.snp-copy { display: flex; gap: 9px; align-items: flex-start; margin: 14px 0 0; cursor: pointer;
+  padding: 11px 13px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-2); }
+.snp-copy input { margin-top: 2px; accent-color: var(--accent); flex: none; }
+.snp-copy span { display: flex; flex-direction: column; gap: 3px; }
+.snp-copy b { font-size: 12.5px; }
+.snp-copy em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; }
+
 .snp-nota { margin: 14px 0 0; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; }
 .snp-nota b { color: var(--ink-secondary); }
 .snp-opzioni {

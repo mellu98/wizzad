@@ -46,6 +46,11 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const [cartella, setCartella] = useState<string>("");
   const [flow, setFlow] = useState("");
   const [busy, setBusy] = useState(false);
+  const [fase, setFase] = useState<string | null>(null);
+  // Il copy scritto subito è il default: un'ad che nasce con le scene vuote
+  // chiede al CEO di fare il lavoro che il sistema sa già fare — struttura dal
+  // flow, parole dalla Bibbia. Chi vuole scrivere a mano lo spegne.
+  const [copySubito, setCopySubito] = useState(true);
   const [err, setErr] = useState<string | null>(null);
 
   // L'anteprima di ogni stile: lo stesso avatar (Lorenzo) generato nello
@@ -91,10 +96,24 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
       // Con un flow scelto, le scene sono le sue sezioni: ognuna sa già cosa
       // deve ottenere, e l'AI non riceve "scrivi la scena 4".
       if (flow && flow !== "vuoto") {
+        setFase(t("Applico la struttura…"));
         await fetch("/api/studio/flow", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "applica", progetto_id: j.id, flow }),
         });
+      }
+      // E poi il copy, subito: vale sia col flow scelto sia coi 7 beat
+      // standard — ogni scena sa comunque che posizione occupa nella vendita.
+      // Su un progetto VUOTO non c'è niente da scrivere, e non si finge.
+      if (copySubito && flow !== "vuoto") {
+        setFase(t("L'AI scrive il copy dalla tua Bibbia… (mezzo minuto)"));
+        const c = await fetch("/api/studio/flow", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "scrivi", progetto_id: j.id, ...(angolo.trim() ? { angolo: angolo.trim() } : {}) }),
+        }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+        // Il copy che non parte non porta via il progetto: si arriva comunque
+        // sull'ad, con l'errore vero in mano invece che con una pagina bianca.
+        if (!c.ok) setErr(`${t("Ad creata; il copy non è partito:")} ${c.error ?? ""}`);
       }
       router.push(`/studio/${j.id}`);
     } catch (e) {
@@ -261,6 +280,16 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                     </div>
                   )}
                 </>)}
+                {flow !== "vuoto" && (
+                  <label className="snp-copy">
+                    <input type="checkbox" checked={copySubito} disabled={busy}
+                      onChange={(e) => setCopySubito(e.target.checked)} />
+                    <span>
+                      <b>{t("Scrivi il copy subito")}</b>
+                      <em>{t("Ogni scena nasce con la sua battuta, la sua regia, l'emozione e le mani già decise — struttura dal flow, parole dalla tua Bibbia. Costa millesimi, e si rivede tutto prima di generare qualunque cosa.")}</em>
+                    </span>
+                  </label>
+                )}
                 <p className="snp-nota">{t("L'angolo vuoto si eredita dalla Bibbia del brand. Tutto si cambia anche dopo, dal progetto.")}</p>
               </>)}
 
@@ -277,7 +306,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                 ) : (
                   <button className="sb-all" onClick={crea} disabled={busy || !passo2ok} type="button"
                     title={!passo2ok ? t("Serve un nome — e l'avatar, se lo stile lo richiede") : undefined}>
-                    {busy ? t("Creo…") : `✦ ${t("Crea l'ad")}`}
+                    {busy ? (fase ?? t("Creo…")) : copySubito && flow !== "vuoto" ? `✍ ${t("Crea e scrivi l'ad")}` : `✦ ${t("Crea l'ad")}`}
                   </button>
                 )}
               </div>

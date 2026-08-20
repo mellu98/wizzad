@@ -9,6 +9,7 @@ import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
 import { istruzioneTipo } from "@/lib/tipo-attivita";
+import { EMOZIONI } from "@/lib/studio/emozioni";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ export const maxDuration = 120;
 // la REGOLA con cui si scrive, il CONCETTO che deve passare e il budget di
 // parole che la durata regge. Con quello in mano non produce riempitivo.
 
-type VarianteAI = { speech?: string; regia?: string };
+type VarianteAI = { speech?: string; regia?: string; mani?: string; emozione?: string };
 
 /** Gli angoli disponibili: quello scritto a mano vince, altrimenti la Bibbia
  *  — quella della cartella del progetto, se ne ha una propria. */
@@ -135,7 +136,14 @@ export async function POST(req: Request) {
     const v = varianti[i];
     if (!v) return NextResponse.json({ ok: false, error: "Variante inesistente" }, { status: 404 });
     const { error } = await supabase.from("studio_scenes")
-      .update({ speech: v.speech ?? null, prompt: v.regia ?? null, updated_at: new Date().toISOString() })
+      .update({
+        speech: v.speech ?? null, prompt: v.regia ?? null,
+        // La variante porta con sé le sue impostazioni: se la battuta cambia,
+        // può cambiare anche cosa fanno le mani.
+        ...(["prodotto", "libere"].includes(String(v.mani ?? "")) ? { shot: v.mani } : {}),
+        ...(EMOZIONI.some((e) => e.id === v.emozione) ? { mood: v.emozione } : {}),
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", sid).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
@@ -275,8 +283,16 @@ export async function POST(req: Request) {
                     properties: {
                       speech: { type: "string", description: `Parlato in ${nomeLingua(LING)}. Rispetta il budget di parole della sezione.` },
                       regia: { type: "string", description: "IN ENGLISH for the video model: shot, setting, action, light. Never describe the face." },
+                      mani: {
+                        type: "string", enum: ["prodotto", "libere"],
+                        description: "Cosa fanno le mani in questa scena: «prodotto» se chi parla lo tiene e lo mostra, «libere» se gesticola e basta. Va SEMPRE dichiarato: senza, il modello mette in mano qualcosa a caso — spesso un prodotto che non è il nostro.",
+                      },
+                      emozione: {
+                        type: "string", enum: EMOZIONI.map((e) => e.id),
+                        description: "Lo stato d'animo visibile addosso a chi parla in questa scena.",
+                      },
                     },
-                    required: ["speech", "regia"],
+                    required: ["speech", "regia", "mani", "emozione"],
                   },
                 },
               },
@@ -301,6 +317,7 @@ export async function POST(req: Request) {
       "Il budget di parole è un vincolo tecnico, non un consiglio: oltre quel numero il modello video accelera il parlato o taglia la frase.",
       "Quando una sezione è spezzata in più battute, ognuna svolge il SUO compito dichiarato nel briefing e le battute insieme sono un discorso solo: chi le ascolta di fila non deve sentire il punto di giuntura.",
       "La regia è per i modelli video e va in INGLESE. Mai descrivere il volto: ci pensano le foto dell'avatar.",
+      "Dichiara SEMPRE mani ed emozione di ogni scena: sono impostazioni tecniche senza le quali la clip non parte, e sceglierle è parte dello scrivere la scena — non un dettaglio da rimandare.",
       "Non inventare MAI numeri, studi, testimonianze o premi: se una sezione li richiede e non li trovi nel contesto, scrivi il copy in modo che funzioni senza dati inventati.",
       `Formato dell'ad: ${stile.nome} — ${stile.quando}`,
       flow ? `Flow di vendita: ${flow.nome} (${flow.fonte}).` : "",
@@ -347,9 +364,17 @@ export async function POST(req: Request) {
       const varianti = (s.varianti ?? []).filter((v) => (v.speech ?? "").trim());
       if (varianti.length === 0) continue;
       const prima = varianti[0];
+      // Le mani e l'emozione le decide chi scrive la scena, non chi la guarda
+      // dopo: erano i due campi che restavano vuoti e fermavano «Genera tutto»
+      // («la clip non parte»). Chi ha appena scritto la battuta sa se il
+      // prodotto è in mano meglio di chiunque lo apra domani.
+      const maniOk = ["prodotto", "libere"].includes(String(prima.mani ?? ""));
+      const emoOk = EMOZIONI.some((e) => e.id === prima.emozione);
       await supabase.from("studio_scenes").update({
         speech: (prima.speech ?? "").trim(),
         prompt: (prima.regia ?? "").trim(),
+        shot: maniOk ? prima.mani : "libere",
+        mood: emoOk ? prima.emozione : null,
         variants: varianti,
         updated_at: new Date().toISOString(),
       }).eq("id", scena.id).eq("brand", (await brandAttivo()));

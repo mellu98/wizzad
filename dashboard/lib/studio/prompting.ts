@@ -301,7 +301,7 @@ export const MANI_OPZIONI: { id: Mani; label: string; nota: string }[] = [
   // Prima diceva «— mani non specificate», e in 162 clip su 163 è rimasta
   // questa: un'opzione neutra in cima a un menu è la scelta che nessuno fa. Ora
   // dichiara la conseguenza, e la clip non parte finché resta selezionata.
-  { id: "non_specificato", label: "— scegli: la clip non parte", nota: "Senza dirlo, il modello ci mette qualcosa in mano — spesso un prodotto che non è il tuo." },
+  { id: "non_specificato", label: "automatico · mani libere", nota: "Non dichiarato: si assume che non tenga niente in mano, e il prompt lo dice al modello. Se il prodotto va mostrato, scegli «prodotto in mano»." },
   { id: "prodotto", label: "🧴 prodotto in mano", nota: "Tiene il prodotto della foto e lo mostra mentre parla." },
   { id: "libere", label: "🖐 mani libere", nota: "Gesticola naturalmente, e nessun oggetto compare in mano." },
 ];
@@ -332,7 +332,13 @@ const MANI_TESTO: Record<Mani, string> = {
     "Their other hand is holding the product shown in the provided image, naturally and authentically showing it off as they talk passionately to the camera.",
   libere:
     "Their other hand is completely free, making natural, authentic hand gestures as they talk passionately to the camera. No products, bottles or objects in their hands.",
-  non_specificato: "",
+  // Non dichiarato NON vuol dire silenzio: vuol dire mani libere, detto al
+  // modello. Lasciare il campo vuoto era la scelta peggiore delle tre — il
+  // modello ci metteva comunque qualcosa, spesso un prodotto non nostro, e
+  // per evitarlo la clip veniva saltata del tutto. Meglio il default sicuro:
+  // la clip parte, e chi vuole il prodotto in mano lo dichiara.
+  non_specificato:
+    "Their hands are free, making natural gestures as they talk. No products, bottles or objects in their hands.",
 };
 
 // I tre livelli di movimento. Un soggetto fermo in un'inquadratura ferma è

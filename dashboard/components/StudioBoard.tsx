@@ -672,9 +672,12 @@ export default function StudioBoard({
       const manine = (s: Scena) => !!s.shot && s.shot !== "non_specificato";
       const senzaMani = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim() && !manine(s));
       if (senzaMani.length) {
-        scrivi(`⚠ ${senzaMani.length} scene senza mani dichiarate: le salto. Scegli «prodotto in mano» o «mani libere» — senza, il modello ci mette qualcosa da solo.`);
+        // Non si salta più niente: senza dichiarazione valgono le mani libere,
+        // e il prompt lo dice al modello. Restava un blocco che fermava «Genera
+        // tutto» per un campo che ha un default sensato.
+        scrivi(`${senzaMani.length} scene senza mani dichiarate: le genero a mani libere. Se in una il prodotto va mostrato, scegli «prodotto in mano» e rigenerala.`);
       }
-      const pronte = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim() && manine(s));
+      const pronte = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim());
       // Nessuna clip da fare non è una ragione per fermarsi: i ridoppi vengono
       // dopo, e uscire qui li saltava — una variante con sole scene da
       // ridoppiare non avrebbe fatto niente premendo «Genera tutto».
@@ -802,7 +805,7 @@ export default function StudioBoard({
             : !voceUnica && conClip < nScene
               ? { testo: t("Prima delle clip, la voce unica: una presa sola fissa le durate vere delle scene e i sottotitoli al fotogramma. Farla dopo significa clip da rigenerare."), bottone: { label: `🎙 ${t("Fai la voce unica")}`, vai: "finale" as const } }
               : conClip < nScene && senzaManiTot > 0
-                ? { testo: `${senzaManiTot} ${t("scene non dicono cosa fanno le mani, e la clip non parte senza: scegli «prodotto in mano» o «mani libere». Un clic contro una clip da rifare.")}`, bottone: { label: `🖐 ${t("Dichiara le mani")}`, vai: "storyboard" as const } }
+                ? { testo: `${senzaManiTot} ${t("scene non dicono cosa fanno le mani: le genero a mani libere. Se in qualcuna il prodotto va mostrato, dichiaralo — un clic contro una clip da rifare.")}`, bottone: { label: `🖐 ${t("Dichiara le mani")}`, vai: "storyboard" as const } }
               : conClip < nScene
                 ? { testo: `${t("Le durate sono quelle vere. Mancano")} ${nScene - conClip} ${t("clip: «Genera tutto» fa partire quelle delle scene pronte.")}`, bottone: { label: `▶ ${t("Genera le clip")}`, vai: "storyboard" as const, agisci: true } }
                 : daRidoppiare.length > 0
