@@ -57,6 +57,16 @@ export type StileAd = {
    * che per questo stile non vanno mai allegati.
    */
   prodottoComeVolto?: boolean;
+  /**
+   * Il formato è un DIALOGO fra due persone: chi conduce e chi risponde.
+   *
+   * Non è un dettaglio di regia — cambia come si scrive. Un'intervista non è
+   * un monologo spezzato in due: la domanda esiste per aprire la risposta, e
+   * chi la fa non vende. Dichiararlo qui fa sì che il copy nasca a botta e
+   * risposta e che ogni scena alleghi il volto giusto invece che sempre lo
+   * stesso.
+   */
+  dueVoci?: { conduce: string; risponde: string };
 };
 
 /**
@@ -142,6 +152,7 @@ export const STILI_AD: StileAd[] = [
     immagine: "Podcast studio frame: dynamic microphone in the foreground, headphones, warm soft lighting, dark background with acoustic panels and a soft neon sign, frontal half-body framing.",
     video: "Static podcast shot with occasional cuts, the subject talks into the microphone with minimal gesturing.",
     serveAvatar: true,
+    dueVoci: { conduce: "intervistatore", risponde: "ospite" },
     motori: { video: "google/veo3-fast" },
     fisicita: "A real room with acoustic treatment and practical lights — the microphone is a real dynamic mic with its own weight and shadow, the background falls into darkness. Cinematic but not glossy.",
     camera: "Fixed frontal camera, waist-up, a podcast microphone in the foreground slightly out of focus. One single framing per scene.",

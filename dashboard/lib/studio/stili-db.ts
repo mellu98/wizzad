@@ -47,7 +47,12 @@ const daRiga = (r: Riga): StileEffettivo => {
     immagine: r.immagine, video: r.video, serveAvatar: r.serve_avatar,
     famiglia: r.famiglia ?? undefined, fisicita: r.fisicita ?? undefined, camera: r.camera ?? undefined,
     moto: r.moto ?? [], errori: r.errori ?? [], motori: r.motori ?? {},
-    testoInScena: cat?.testoInScena, prodottoComeVolto: cat?.prodottoComeVolto,
+    // `dueVoci` sta qui e non nel database per la stessa ragione degli altri
+    // due: dire che un formato è un DIALOGO è protocollo di produzione, non
+    // estetica. Uno stile riscritto dal brand cambia le parole del prompt, non
+    // il fatto che l'intervista abbia due persone — e se si perdesse qui, il
+    // copy tornerebbe a essere un monologo senza che nessun errore lo dica.
+    testoInScena: cat?.testoInScena, prodottoComeVolto: cat?.prodottoComeVolto, dueVoci: cat?.dueVoci,
     fonte: "database", rowId: r.id, versione: r.versione, attivo: r.attivo,
     brand: r.brand, origine: r.origine, note: r.note, aggiornato: r.updated_at,
   };

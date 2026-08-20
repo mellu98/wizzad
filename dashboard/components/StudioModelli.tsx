@@ -16,11 +16,15 @@ type Modello = {
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
 
 export default function StudioModelli({
-  progettoId, modelli, immagine, video, avatars = [], avatarId = null, voceKie = null,
+  progettoId, modelli, immagine, video, avatars = [], avatarId = null, hostAvatarId = null, dueVoci = null, voceKie = null,
 }: {
   progettoId: number; modelli: Modello[]; immagine: number | null; video: number | null;
   avatars?: { id: number; name: string; conFoto: boolean }[];
   avatarId?: number | null;
+  /** chi CONDUCE, quando il formato è a due voci (podcast, intervista) */
+  hostAvatarId?: number | null;
+  /** i nomi dei due ruoli, dallo stile: null se il formato ha una voce sola */
+  dueVoci?: { conduce: string; risponde: string } | null;
   voceKie?: string | null;
 }) {
   const router = useRouter();
@@ -28,10 +32,11 @@ export default function StudioModelli({
   const [img, setImg] = useState(immagine ? String(immagine) : "");
   const [vid, setVid] = useState(video ? String(video) : "");
   const [av, setAv] = useState(avatarId ? String(avatarId) : "");
+  const [host, setHost] = useState(hostAvatarId ? String(hostAvatarId) : "");
   const [vKie, setVKie] = useState(voceKie ?? "");
   const [msg, setMsg] = useState<string | null>(null);
 
-  async function salva(campo: "image_model_id" | "video_model_id" | "avatar_id" | "kie_voice_id", valore: string) {
+  async function salva(campo: "image_model_id" | "video_model_id" | "avatar_id" | "host_avatar_id" | "kie_voice_id", valore: string) {
     // La voce KIE è un id testuale, gli altri sono id numerici del catalogo.
     const corpo = campo === "kie_voice_id" ? (valore.trim() || null) : (valore ? Number(valore) : null);
     const r = await fetch("/api/studio/modelli", {
@@ -81,6 +86,18 @@ export default function StudioModelli({
           ))}
         </select>
       </label>
+      {dueVoci && (
+        <label className="sm-host">
+          <span>{dueVoci.conduce}</span>
+          <select value={host} onChange={(e) => { setHost(e.target.value); salva("host_avatar_id", e.target.value); }}
+            title={t("Chi fa le domande. Con due volti dichiarati l'AI scrive un'intervista vera invece di un monologo spezzato in due, e ogni scena porta la faccia giusta")}>
+            <option value="">{t("— solo una voce")}</option>
+            {avatars.filter((a) => String(a.id) !== av).map((a) => (
+              <option key={a.id} value={a.id}>{a.conFoto ? "" : "⚠ "}{a.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <label>
         {t("voce KIE")}

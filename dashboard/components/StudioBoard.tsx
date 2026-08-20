@@ -55,7 +55,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, maxPrompt = null, scene: sceneIniziali, assets, budget: budgetIniziale,
-  stimaImmagine, stimaVideo, setUrl, setNota, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
+  stimaImmagine, stimaVideo, hostAvatarId, dueVoci, setUrl, setNota, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
@@ -63,6 +63,9 @@ export default function StudioBoard({
   maxPrompt?: number | null;
   scene: Scena[]; assets: Asset[]; budget: Budget;
   stimaImmagine: number; stimaVideo: number;
+  /** chi conduce e i nomi dei ruoli, nei formati a due voci */
+  hostAvatarId: number | null;
+  dueVoci: { conduce: string; risponde: string } | null;
   /** il fotogramma che fissa vestiti, ambiente e luce per tutte le clip */
   setUrl: string | null; setNota: string | null;
   videoRiferimento: string | null; transcript: string | null;
@@ -921,6 +924,7 @@ export default function StudioBoard({
         progettoId={progettoId} modelli={modelli}
         immagine={imageModelId} video={videoModelId}
         avatars={avatars} avatarId={avatarId}
+        hostAvatarId={hostAvatarId} dueVoci={dueVoci}
         voceKie={voceKie}
       />
       <StileRegole stileId={stileId} />

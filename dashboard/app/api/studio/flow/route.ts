@@ -23,7 +23,7 @@ export const maxDuration = 120;
 // la REGOLA con cui si scrive, il CONCETTO che deve passare e il budget di
 // parole che la durata regge. Con quello in mano non produce riempitivo.
 
-type VarianteAI = { speech?: string; regia?: string; mani?: string; emozione?: string };
+type VarianteAI = { speech?: string; regia?: string; mani?: string; emozione?: string; chi?: string };
 
 /** Gli angoli disponibili: quello scritto a mano vince, altrimenti la Bibbia
  *  — quella della cartella del progetto, se ne ha una propria. */
@@ -155,11 +155,12 @@ export async function POST(req: Request) {
     if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
 
     const pr = await supabase.from("studio_projects")
-      .select("id, name, angle, brief, style, flow, reference_transcript")
+      .select("id, name, angle, brief, style, flow, reference_transcript, avatar_id, host_avatar_id")
       .eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
     const prog = pr.data as {
       id: number; name: string; angle: string | null; brief: string | null;
       style: string | null; flow: string | null; reference_transcript: string | null;
+      avatar_id: number | null; host_avatar_id: number | null;
     } | null;
     if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
 
@@ -204,6 +205,19 @@ export async function POST(req: Request) {
     const nVarianti = Math.min(Math.max(Number(body.varianti) || 1, 1), 3);
     const stile = await stileEffettivo(prog.style, BRAND);
     const flow = flowById(prog.flow);
+
+    // Il formato a DUE VOCI: un'intervista non è un monologo spezzato in due.
+    // Se lo stile lo dichiara e il progetto ha entrambi gli avatar, ogni
+    // battuta sa chi la dice — e la scena si porta il volto giusto.
+    const due = (stile as { dueVoci?: { conduce: string; risponde: string } }).dueVoci ?? null;
+    const nomiAv = due
+      ? await supabase.from("studio_avatars").select("id, name").eq("brand", BRAND)
+        .in("id", [prog.avatar_id, prog.host_avatar_id].filter((x): x is number => !!x))
+      : { data: [] };
+    const nomeDi = (id: number | null) =>
+      ((nomiAv.data as { id: number; name: string }[]) ?? []).find((a) => a.id === id)?.name ?? "";
+    const nomeOspite = nomeDi(prog.avatar_id);
+    const nomeHost = nomeDi(prog.host_avatar_id);
 
     // Chi è il cliente lo dice il TENANT, non il codice: questo prompt diceva
     // «Sei il direttore creativo di ONYX, bite anti-russamento» a ogni brand
@@ -291,8 +305,14 @@ export async function POST(req: Request) {
                         type: "string", enum: EMOZIONI.map((e) => e.id),
                         description: "Lo stato d'animo visibile addosso a chi parla in questa scena.",
                       },
+                      ...(due ? {
+                        chi: {
+                          type: "string", enum: ["conduce", "risponde"],
+                          description: `Chi dice questa battuta: «conduce» è ${due.conduce}${nomeHost ? ` (${nomeHost})` : ""} — fa la domanda, incalza, riassume, e NON vende mai; «risponde» è ${due.risponde}${nomeOspite ? ` (${nomeOspite})` : ""}, che porta il contenuto e l'offerta.`,
+                        },
+                      } : {}),
                     },
-                    required: ["speech", "regia", "mani", "emozione"],
+                    required: ["speech", "regia", "mani", "emozione", ...(due ? ["chi"] : [])],
                   },
                 },
               },
@@ -318,6 +338,9 @@ export async function POST(req: Request) {
       "Quando una sezione è spezzata in più battute, ognuna svolge il SUO compito dichiarato nel briefing e le battute insieme sono un discorso solo: chi le ascolta di fila non deve sentire il punto di giuntura.",
       "La regia è per i modelli video e va in INGLESE. Mai descrivere il volto: ci pensano le foto dell'avatar.",
       "Dichiara SEMPRE mani ed emozione di ogni scena: sono impostazioni tecniche senza le quali la clip non parte, e sceglierle è parte dello scrivere la scena — non un dettaglio da rimandare.",
+      due
+        ? `FORMATO A DUE VOCI (${due.conduce}${nomeHost ? ` = ${nomeHost}` : ""} e ${due.risponde}${nomeOspite ? ` = ${nomeOspite}` : ""}): scrivi un'INTERVISTA vera, non un monologo spezzato a metà. Chi conduce fa domande corte e specifiche, incalza («e questo cosa cambia?»), riassume per il pubblico — e non vende MAI: se lodasse il prodotto smetterebbe di essere credibile, e con lui tutta l'ad. Chi risponde porta il contenuto, il meccanismo e l'offerta. Ogni domanda deve APRIRE la risposta che viene dopo: una domanda che non serve a niente si sente subito. Alterna, ma non a turni fissi — le risposte importanti possono durare più battute.`
+        : "",
       "Non inventare MAI numeri, studi, testimonianze o premi: se una sezione li richiede e non li trovi nel contesto, scrivi il copy in modo che funzioni senza dati inventati.",
       `Formato dell'ad: ${stile.nome} — ${stile.quando}`,
       flow ? `Flow di vendita: ${flow.nome} (${flow.fonte}).` : "",
@@ -370,11 +393,17 @@ export async function POST(req: Request) {
       // prodotto è in mano meglio di chiunque lo apra domani.
       const maniOk = ["prodotto", "libere"].includes(String(prima.mani ?? ""));
       const emoOk = EMOZIONI.some((e) => e.id === prima.emozione);
+      // Chi parla porta la sua faccia: senza, l'intervista la fa una persona
+      // sola che si risponde da sola — e si vede al primo stacco.
+      const avatarScena = due
+        ? (prima.chi === "conduce" ? prog.host_avatar_id : prog.avatar_id) ?? null
+        : null;
       await supabase.from("studio_scenes").update({
         speech: (prima.speech ?? "").trim(),
         prompt: (prima.regia ?? "").trim(),
         shot: maniOk ? prima.mani : "libere",
         mood: emoOk ? prima.emozione : null,
+        ...(avatarScena ? { avatar_id: avatarScena } : {}),
         variants: varianti,
         updated_at: new Date().toISOString(),
       }).eq("id", scena.id).eq("brand", (await brandAttivo()));

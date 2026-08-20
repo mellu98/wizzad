@@ -21,6 +21,8 @@ type Progetto = {
   vo_url: string | null; vo_duration: number | null; folder_id: number | null;
   /** il set standard: la foto che tiene uguali vestiti, ambiente e luce */
   set_url: string | null; set_nota: string | null;
+  /** chi conduce, nei formati a due voci */
+  host_avatar_id: number | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -180,6 +182,8 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         stimaImmagine={motoreImg?.stima ?? cfg?.stimaImage ?? 0.05}
         stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
         maxPrompt={motoreVid?.prompt_max ?? null}
+        hostAvatarId={progetto.host_avatar_id ?? null}
+        dueVoci={stile.dueVoci ?? null}
         setUrl={progetto.set_url ?? null}
         setNota={progetto.set_nota ?? null}
         videoRiferimento={progetto.reference_video_url}

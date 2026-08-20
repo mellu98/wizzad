@@ -42,6 +42,9 @@ export async function POST(req: Request) {
     // generazione. Senza, ogni scena esce con una persona diversa e non c'e'
     // nessun errore che lo dica.
     if (body.avatar_id !== undefined) patch.avatar_id = body.avatar_id || null;
+    // Chi CONDUCE, nei formati a due voci: l'altro volto dell'intervista.
+    // Senza, la stessa faccia fa la domanda e si risponde da sola.
+    if (body.host_avatar_id !== undefined) patch.host_avatar_id = body.host_avatar_id || null;
     // La voce KIE tracciata sul progetto: l'id che l'adatta lip-sync usa per
     // ridoppiare le clip con una voce naturale di Kling.
     if (body.kie_voice_id !== undefined) patch.kie_voice_id = String(body.kie_voice_id ?? "").trim() || null;

@@ -8906,6 +8906,8 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 
 
 
+.sm-host span { color: var(--accent); }
+
 /* ── Statiche: la strada corta ─────────────────────────────────────────── */
 .stb-banner { width: 100%; margin-bottom: 16px; }
 .stb-rapido {
