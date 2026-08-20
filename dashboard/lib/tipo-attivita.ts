@@ -43,6 +43,12 @@ export const TIPI_ATTIVITA: TipoAttivita[] = [
     ai: "Il brand è un PERSONAL BRAND: la persona È il prodotto. Si scrive in prima persona, con la voce e le storie vere di quella persona; relazione e credibilità contano più delle caratteristiche. Mai parlarne in terza persona come fosse un'azienda.",
   },
   {
+    id: "digitale", icon: "▣", nome: "Prodotti digitali",
+    cosa: "Vendo software, template, preset, licenze.",
+    poi: "Niente logistica: contano demo, casi d'uso e cosa comprende la licenza.",
+    ai: "Il brand vende PRODOTTI DIGITALI: software, template, preset, asset o licenze. Non c'è confezione né spedizione — si mostra il prodotto MENTRE lavora (schermo, prima/dopo, tempo risparmiato). La vendita la reggono la dimostrazione d'uso, cosa comprende la licenza e gli aggiornamenti; l'obiezione tipica non è il prezzo ma «ci saprò fare» e «resterà aggiornato».",
+  },
+  {
     id: "agenzia", icon: "✦", nome: "Agenzia",
     cosa: "Lavoro sui brand dei miei clienti.",
     poi: "Più brand sotto lo stesso account, ognuno coi suoi dati e le sue chiavi.",

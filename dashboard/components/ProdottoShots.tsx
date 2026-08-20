@@ -1,18 +1,23 @@
 "use client";
 
-// Le referenze visuali del prodotto, nella Bibbia.
+// Le referenze visuali, nella Bibbia.
 //
-// Ogni shot del catalogo è una card: perché serve, come scattarlo, e le foto
-// reali caricate. Le tre referenze d'identità (fronte, tre quarti, in mano)
-// entrano automaticamente nelle generazioni con il prodotto: caricarle è il
-// modo di avere IL TUO prodotto nelle creative, non un bite inventato.
+// Ogni scatto del catalogo è una card: perché serve, come farlo, e le foto
+// reali caricate. Quali scatti servano dipende da COSA vende il brand: un
+// e-commerce ha un packshot e una confezione, un personal brand la propria
+// faccia e le copertine dei lead magnet, un prodotto digitale la schermata
+// mentre lavora. Chiedere a tutti la foto della scatola è il modo più rapido
+// di far chiudere la pagina.
+//
+// Le referenze d'identità entrano automaticamente nelle generazioni: sono
+// quelle senza cui il modello inventa la cosa sbagliata.
 
 import { useState } from "react";
-import { SHOT_PRODOTTO, ordinePriorita, type ShotProdotto } from "@/lib/studio/prodotto";
+import { shotPerTipo, ordinePriorita, type ShotProdotto } from "@/lib/studio/prodotto";
 
 type Foto = { id: number; shot_id: string; url: string; note: string | null };
 
-export default function ProdottoShots({ iniziali }: { iniziali: Foto[] }) {
+export default function ProdottoShots({ iniziali, tipo = null }: { iniziali: Foto[]; tipo?: string | null }) {
   const [foto, setFoto] = useState<Foto[]>(iniziali);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -49,8 +54,9 @@ export default function ProdottoShots({ iniziali }: { iniziali: Foto[] }) {
     if (j.ok) setFoto((cur) => cur.filter((x) => x.id !== f.id));
   }
 
-  const shots = [...SHOT_PRODOTTO].sort((a, b) => ordinePriorita[a.priorita] - ordinePriorita[b.priorita]);
-  const essenziali = SHOT_PRODOTTO.filter((s) => s.priorita === "essenziale");
+  const catalogo = shotPerTipo(tipo);
+  const shots = [...catalogo].sort((a, b) => ordinePriorita[a.priorita] - ordinePriorita[b.priorita]);
+  const essenziali = catalogo.filter((s) => s.priorita === "essenziale");
   const essFatte = essenziali.filter((s) => foto.some((f) => f.shot_id === s.id)).length;
 
   return (

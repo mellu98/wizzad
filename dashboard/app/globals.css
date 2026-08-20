@@ -8900,6 +8900,63 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   flex: 1; min-width: 260px; padding: 10px 13px; border: 1px solid var(--border-strong);
   border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 13px;
 }
+/* Una sezione che non è del tuo tipo di business, ma che hai compilato. */
+.bib-fuori { font-size: 11.5px; font-style: italic; opacity: .75; margin: 18px 0 -6px; }
+
+/* ── Le fonti: landing, sito, competitor ───────────────────────────────── */
+.bl-fonti { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.bl-fonte { display: grid; grid-template-columns: 190px minmax(180px, 1.2fr) minmax(160px, 1fr) auto; gap: 8px; align-items: center; }
+.bl-fonte select, .bl-fonte input {
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--ink);
+  border-radius: 9px; padding: 9px 11px; font-size: 12.5px; min-width: 0;
+}
+.bl-fonte.t-competitor select { border-color: color-mix(in srgb, var(--series-2) 45%, var(--border)); }
+.bl-fonte .bl-nota-in { color: var(--ink-secondary); }
+.bl-x { background: transparent; border: 1px solid var(--border); color: var(--ink-muted);
+  border-radius: 8px; width: 30px; height: 30px; cursor: pointer; }
+.bl-x:hover { border-color: var(--bad); color: var(--bad); }
+.bl-piu { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; font-size: 12px; }
+.bl-piu button {
+  background: transparent; border: 1px dashed var(--border); color: var(--ink-secondary);
+  border-radius: 999px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+}
+.bl-piu button:hover { border-style: solid; border-color: var(--accent); color: var(--ink); }
+.bl-piu span { font-size: 11.5px; }
+
+/* ── Il lavoro, mentre accade ───────────────────────────────────────────── */
+.bl-lavoro { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-top: 14px;
+  padding-top: 14px; border-top: 1px solid var(--border); }
+.bl-col { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bl-col-t { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-muted); margin-bottom: 5px; }
+.bl-voce { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 8px; border-radius: 8px;
+  color: var(--ink-muted); min-width: 0; transition: background .2s, color .2s; }
+.bl-voce .bl-ic { width: 15px; text-align: center; flex: none; font-size: 11.5px; }
+.bl-voce .bl-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bl-voce em { font-style: normal; font-size: 11px; color: var(--ink-muted); opacity: .8; margin-left: auto; flex: none; }
+.bl-voce .bl-err { color: var(--bad); opacity: 1; }
+.bl-voce.s-scritta { color: var(--ink); }
+.bl-voce.s-scritta .bl-ic { color: var(--good); }
+.bl-voce.s-proposta .bl-ic { color: var(--series-2); }
+.bl-voce.s-errore .bl-ic { color: var(--bad); }
+.bl-voce.s-vuota { opacity: .55; }
+/* Lo shade: la voce in lavorazione respira, come i media che stanno arrivando. */
+.bl-voce.s-lavoro {
+  color: var(--ink);
+  background: linear-gradient(100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--accent) 14%, transparent) 50%,
+    transparent 80%);
+  background-size: 220% 100%;
+  animation: bl-scorre 1.5s ease-in-out infinite;
+}
+.bl-shade { font-style: normal; color: var(--accent); animation: bl-pulsa 1.2s ease-in-out infinite; display: inline-block; }
+@keyframes bl-scorre { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+@keyframes bl-pulsa { 0%, 100% { opacity: .35; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .bl-voce.s-lavoro, .bl-shade { animation: none; }
+  .bl-voce.s-lavoro { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+}
+
 .bl-esito { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
 .bl-esito p { margin: 0; overflow-wrap: anywhere; }
 .bl-fine { font-style: italic; }

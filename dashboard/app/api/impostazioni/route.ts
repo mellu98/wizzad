@@ -6,6 +6,7 @@ import { LINGUE } from "@/lib/lingue";
 import { COOKIE_LINGUA } from "@/lib/i18n/attiva";
 import { registra, ipDi } from "@/lib/audit";
 import { TIPI_ATTIVITA } from "@/lib/tipo-attivita";
+import { assicuraStrutturaBibbia } from "@/lib/bibbia/assicura";
 
 export const dynamic = "force-dynamic";
 
@@ -54,9 +55,13 @@ export async function POST(req: Request) {
     const { error } = await supa.from("accounts")
       .update({ tipo_attivita: tipo, onboarding_il: new Date().toISOString() }).eq("brand", BRAND);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    // La struttura della Bibbia segue la risposta, subito: scegliere
+    // «Infobusiness» deve far comparire il metodo e i moduli adesso, non al
+    // prossimo caricamento fortunato.
+    const nate = await assicuraStrutturaBibbia(BRAND, tipo);
     await registra({ brand: BRAND, attore: io?.email ?? null, ruolo: io?.ruolo ?? null,
-      azione: "impostazione_cambiata", oggetto: "tipo_attivita", dettaglio: { tipo }, ip: ipDi(req) });
-    return NextResponse.json({ ok: true, verified: true, tipo });
+      azione: "impostazione_cambiata", oggetto: "tipo_attivita", dettaglio: { tipo, sezioni_create: nate.create.length }, ip: ipDi(req) });
+    return NextResponse.json({ ok: true, verified: true, tipo, sezioni_create: nate.create });
   }
 
   if (azione !== "lingua" && azione !== "lingua_ui") {

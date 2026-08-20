@@ -4,9 +4,20 @@ import BibbiaDaLanding from "@/components/BibbiaDaLanding";
 import TipoAttivitaPicker from "@/components/TipoAttivitaPicker";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { assicuraStrutturaBibbia } from "@/lib/bibbia/assicura";
+import { nonPertinente } from "@/lib/bibbia/struttura";
 
 export const dynamic = "force-dynamic";
 
+
+// Il gruppo del prodotto si chiama col nome di quello che vendi: «Prodotto»
+// per una cosa fisica, «Offerta» per un corso, «Il prodotto» per un software.
+// Una casella che porta il nome sbagliato non si compila.
+const ETICHETTA_PRODOTTO: Record<string, { label: string; desc: string }> = {
+  infobusiness: { label: "Offerta", desc: "Metodo, cosa include, risultati" },
+  "personal-brand": { label: "Offerta", desc: "Metodo, cosa include, risultati" },
+  digitale: { label: "Prodotto", desc: "Metodo, licenze, cosa include" },
+};
 
 const GROUPS: { slug: string; label: string; ic: string; desc: string }[] = [
   { slug: "00-brand-core",    label: "Brand Core",    ic: "◈", desc: "Identità, posizionamento, tono" },
@@ -18,7 +29,7 @@ const GROUPS: { slug: string; label: string; ic: string; desc: string }[] = [
   { slug: "06-base-dati",     label: "Base Dati",     ic: "▦", desc: "Dati canonici, decisioni, lezioni" },
 ];
 
-type Row = { section_group: string; content: string; locked: boolean };
+type Row = { section_group: string; path: string; content: string; locked: boolean };
 
 export default async function BibbiaPage() {
   const supabase = getServerSupabase();
@@ -27,17 +38,32 @@ export default async function BibbiaPage() {
   let error: string | null = null;
   const res = await supabase
     .from("bibbia_sections")
-    .select("section_group, content, locked")
+    .select("section_group, path, content, locked")
     .eq("brand", BRAND);
   if (res.error) error = res.error.message;
   else rows = (res.data as Row[]) ?? [];
 
-  // Che cosa è questo account: la risposta entra in tutti i prompt.
+  // Che cosa è questo account: la risposta entra in tutti i prompt E decide
+  // quali sezioni esistono. Le righe mancanti nascono qui: chi sceglie
+  // «Infobusiness» deve vedere comparire il metodo e i moduli, non aspettare
+  // il prossimo deploy.
   const acc = await supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
   const tipo = ((acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita) ?? null;
+  const nate = await assicuraStrutturaBibbia(BRAND, tipo);
+  if (nate.create.length > 0) {
+    // Le righe appena create vanno contate: senza, il primo caricamento dopo
+    // un cambio di tipo mostrerebbe la struttura vecchia.
+    const ri = await supabase.from("bibbia_sections")
+      .select("section_group, path, content, locked").eq("brand", BRAND);
+    if (!ri.error) rows = (ri.data as Row[]) ?? [];
+  }
 
+  // Il conteggio è quello che il brand deve davvero compilare: le sezioni di
+  // un altro tipo di business non gonfiano il denominatore — 0/5 quando le
+  // caselle vere sono 3 è un traguardo che non arriva mai.
   const stat = (slug: string) => {
-    const s = rows.filter((r) => r.section_group === slug);
+    const s = rows.filter((r) => r.section_group === slug
+      && (!nonPertinente(r.path, tipo) || r.content.trim().length > 0));
     return { total: s.length, filled: s.filter((r) => r.content.trim().length > 0).length,
              locked: s.some((r) => r.locked) };
   };
@@ -70,7 +96,9 @@ export default async function BibbiaPage() {
             <BibbiaDaLanding />
 
             <div className="kpis">
-              {GROUPS.map((g) => {
+              {GROUPS.map((g0) => {
+                const alt = g0.slug === "01-product" ? ETICHETTA_PRODOTTO[tipo ?? ""] : undefined;
+                const g = alt ? { ...g0, label: alt.label, desc: alt.desc } : g0;
                 const s = stat(g.slug);
                 const done = s.total > 0 && s.filled === s.total;
                 return (
