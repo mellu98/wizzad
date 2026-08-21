@@ -4,6 +4,7 @@ import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { brandAttivo } from "@/lib/brand";
 import { LINGUE } from "@/lib/lingue";
 import { linguaBrand } from "@/lib/lingua-attiva";
+import { PRESET_VOCE } from "@/lib/voce/preset";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set"; id?: number; url?: string | null; nota?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[] };
+  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[] };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -20,6 +21,34 @@ export async function POST(req: Request) {
   // Le righe di `ai_spend` restano: quella spesa è stata fatta davvero, e il
   // budget di oggi non si azzera cancellando un progetto.
   if (body.azione === "da_libreria") return daLibreria(body);
+
+  // ── Come parla l'ad: modo e tono ────────────────────────────────────────
+  //
+  // Stanno sul PROGETTO e non sulla scena perché la voce di un'ad dev'essere
+  // la stessa dall'inizio alla fine: un tono che cambia a metà si sente come
+  // un errore, non come una scelta. La singola scena può ancora avere la sua
+  // voce, ma è un'eccezione dichiarata, non il modo normale di lavorare.
+  if (body.azione === "audio") {
+    const pid = Number(body.id);
+    if (!pid) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (body.modo !== undefined) {
+      if (!["clone", "reale", "muto"].includes(String(body.modo))) {
+        return NextResponse.json({ ok: false, error: "modo audio non valido" }, { status: 400 });
+      }
+      patch.audio_modo = body.modo;
+    }
+    if (body.preset !== undefined) {
+      if (!PRESET_VOCE.some((p) => p.id === body.preset)) {
+        return NextResponse.json({ ok: false, error: "tono non valido" }, { status: 400 });
+      }
+      patch.voce_preset = body.preset;
+    }
+    const { error } = await supabase.from("studio_projects").update(patch)
+      .eq("id", pid).eq("brand", (await brandAttivo()));
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, verified: true });
+  }
 
   // ── Il set standard dell'ad ──────────────────────────────────────────────
   //

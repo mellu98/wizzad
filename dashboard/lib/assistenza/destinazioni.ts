@@ -25,6 +25,7 @@ export const DESTINAZIONI: Record<string, Destinazione> = {
   // Studio
   studio: { href: "/studio", label: "Vai allo Studio", modulo: "studio" },
   studio_avatar: { href: "/studio/avatar", label: "Apri gli avatar", modulo: "studio" },
+  studio_voce: { href: "/studio/voce", label: "Clona la tua voce", modulo: "studio" },
   studio_framework: { href: "/studio/framework", label: "Scegli un framework", modulo: "studio" },
   studio_statiche: { href: "/studio/statiche", label: "Statiche in blocco", modulo: "studio" },
   studio_genera: { href: "/studio/genera", label: "Genera un'immagine", modulo: "studio" },

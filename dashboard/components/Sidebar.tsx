@@ -87,6 +87,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         badge: "A PARTE",
         children: [
           { label: "Avatar", href: "/studio/avatar" },
+          { label: "La tua voce", href: "/studio/voce" },
           { label: "Motori e budget", href: "/studio/motori" },
           { label: "Claude via MCP", href: "/studio/collegamenti" },
         ],

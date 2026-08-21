@@ -8908,6 +8908,69 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 
 .sm-host span { color: var(--accent); }
 
+
+/* ── La voce clonata ───────────────────────────────────────────────────── */
+.vc { display: flex; flex-direction: column; gap: 16px; }
+.vc-mie { display: flex; flex-direction: column; gap: 8px; }
+.vc-clone { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 15px;
+  border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+.vc-clone.s-pronto { border-color: color-mix(in srgb, var(--good) 45%, var(--border)); }
+.vc-clone.s-fallito { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.vc-clone .vc-ic { font-size: 14px; }
+.vc-clone.s-pronto .vc-ic { color: var(--good); }
+.vc-clone.s-fallito .vc-ic { color: var(--bad); }
+.vc-clone.s-in_addestramento .vc-ic { color: var(--accent); animation: bl-pulsa 1.2s ease-in-out infinite; }
+.vc-clone b { font-size: 13px; }
+.vc-clone em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+.vc-clone .vc-err { color: var(--bad); }
+.vc-clone:hover .rf-del { opacity: 1; }
+
+.vc-nuova { border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px;
+  background: var(--surface); display: flex; flex-direction: column; gap: 14px; }
+.vc-modi { display: flex; gap: 8px; }
+.vc-modi button { padding: 8px 15px; border-radius: 999px; border: 1px solid var(--border);
+  background: transparent; color: var(--ink-secondary); font-size: 12.5px; cursor: pointer; }
+.vc-modi button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+
+.vc-carica { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.vc-carica em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); flex: 1; min-width: 240px; line-height: 1.5; }
+
+.vc-script { border: 1px dashed var(--border); border-radius: 13px; padding: 14px 16px; }
+.vc-script-t { display: flex; flex-direction: column; gap: 3px; margin-bottom: 10px; }
+.vc-script-t b { font-size: 12.5px; }
+.vc-script-t em { font-style: normal; font-size: 11.5px; color: var(--ink-muted); }
+.vc-script-testo { font-size: 15px; line-height: 1.75; margin: 0 0 12px; color: var(--ink); }
+.vc-script-az { display: flex; gap: 9px; flex-wrap: wrap; }
+.vc-stop { border-color: var(--bad) !important; color: var(--bad) !important; }
+
+.vc-pezzi { display: flex; gap: 7px; flex-wrap: wrap; }
+.vc-pezzo { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--border); font-size: 11.5px; color: var(--ink-secondary); }
+.vc-pezzo button { background: none; border: none; color: var(--ink-muted); cursor: pointer; font-size: 10px; padding: 0; }
+.vc-pezzo button:hover { color: var(--bad); }
+
+.vc-barra { display: flex; flex-direction: column; gap: 7px; }
+.vc-barra-t { display: flex; align-items: baseline; gap: 10px; }
+.vc-barra-t b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.vc-barra-t span { font-size: 11.5px; color: var(--ink-muted); }
+.vc-barra-g { height: 7px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
+.vc-barra-g i { display: block; height: 100%; border-radius: 99px;
+  background: linear-gradient(90deg, var(--series-2), var(--accent)); transition: width .35s ease; }
+.vc-problema { font-size: 11.5px; color: var(--bad); margin: 0; line-height: 1.55; }
+.vc-consiglio { font-size: 11.5px; color: var(--ink-muted); margin: 0; line-height: 1.55; }
+
+.vc-via { display: flex; flex-direction: column; gap: 11px; padding-top: 13px; border-top: 1px solid var(--border); }
+.vc-nome { background: var(--surface-2); border: 1px solid var(--border); color: var(--ink);
+  border-radius: 9px; padding: 9px 12px; font-size: 12.5px; max-width: 280px; }
+.vc-consenso { display: flex; gap: 9px; align-items: flex-start; font-size: 11.5px;
+  color: var(--ink-secondary); line-height: 1.55; cursor: pointer; }
+.vc-consenso input { margin-top: 2px; accent-color: var(--accent); flex: none; }
+
+.vc-preset { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.vc-preset-c { border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; }
+.vc-preset-c b { font-size: 12.5px; display: block; margin-bottom: 4px; }
+.vc-preset-c em { font-style: normal; font-size: 11px; color: var(--ink-muted); line-height: 1.5; }
+
 /* ── Statiche: la strada corta ─────────────────────────────────────────── */
 .stb-banner { width: 100%; margin-bottom: 16px; }
 .stb-rapido {

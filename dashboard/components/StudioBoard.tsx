@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
 import StudioSet from "@/components/StudioSet";
+import { PRESET_VOCE } from "@/lib/voce/preset";
 import StudioPresentatore from "@/components/StudioPresentatore";
 import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
@@ -55,7 +56,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, maxPrompt = null, scene: sceneIniziali, assets, budget: budgetIniziale,
-  stimaImmagine, stimaVideo, hostAvatarId, dueVoci, setUrl, setNota, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
+  stimaImmagine, stimaVideo, hostAvatarId, dueVoci, setUrl, setNota, audioModo: audioModoIn, vocePreset: vocePresetIn, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
@@ -68,6 +69,8 @@ export default function StudioBoard({
   dueVoci: { conduce: string; risponde: string } | null;
   /** il fotogramma che fissa vestiti, ambiente e luce per tutte le clip */
   setUrl: string | null; setNota: string | null;
+  /** come parla questa ad: voce clonata, voce reale allineata, o muta */
+  audioModo: string | null; vocePreset: string | null;
   videoRiferimento: string | null; transcript: string | null;
   traduzione: string | null; parole: { testo: string; da: number; a: number }[] | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
@@ -79,6 +82,8 @@ export default function StudioBoard({
   const router = useRouter();
   const t = useT();
   const [aperto, setAperto] = useState<number | null>(null);
+  const [audioModo, setAudioModo] = useState(audioModoIn ?? "clone");
+  const [vocePreset, setVocePreset] = useState(vocePresetIn ?? "conversazionale");
   const [tab, setTab] = useState<"lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "presentatore" | "finale">(
     // Si parte da dove c'è lavoro da fare: progetto vergine → riferimento
     // (è il primo gesto del flusso), scene senza copy → lavagna, poi storyboard.
@@ -275,12 +280,22 @@ export default function StudioBoard({
     if (busy[k]) return;
     setBusy((b) => ({ ...b, [k]: true })); setMsg(null);
     try {
+      // Il parlato passa dalla sua rotta: usa la voce clonata, il tono del
+      // progetto, e la CACHE — riascoltare una battuta che non è cambiata non
+      // ricompra niente. È ciò che rende sensato iterare sull'audio prima di
+      // pagare la clip.
+      if (tipo === "voce") {
+        const v = await post("/api/studio/voce/parla", { scena_id: s.id, preset: vocePreset });
+        if (!v.ok) { setMsg(`Scena ${s.idx}: ${v.error}`); return; }
+        patchScena(s.id, { audio_url: v.url });
+        setMsg(v.riusato
+          ? `Scena ${s.idx}: parlato già pronto, riusato — nessun costo.`
+          : `Scena ${s.idx}: parlato pronto (${Math.round((v.durata_ms ?? 0) / 100) / 10}s).`);
+        return;
+      }
       const j = await post("/api/studio/genera", { scena_id: s.id, tipo });
       if (!j.ok) { setMsg(`Scena ${s.idx}: ${j.error}`); return; }
-      if (tipo === "voce") {
-        patchScena(s.id, { audio_url: j.audio_url });
-        setMsg(`Scena ${s.idx}: voce pronta (${j.caratteri} caratteri, abbonamento ElevenLabs).`);
-      } else {
+      {
         patchScena(s.id, { status: "generating" });
         setMsg(`Scena ${s.idx}: ${tipo} in generazione · prenotati ${eur(j.stima)} · restano ${eur(j.residuo)} oggi.`);
         avviaPolling();
@@ -867,6 +882,20 @@ export default function StudioBoard({
           ))}
         </div>
         <div className="sb-right">
+          {/* Come parla l'ad. Il modo viene prima della voce: con «muta» non
+              serve nemmeno sceglierla, e con «reale» la voce è la tua vera. */}
+          <select className="sb-voice" value={audioModo ?? "clone"} title="Come parla questa ad"
+            onChange={(e) => { setAudioModo(e.target.value); void post("/api/studio/progetto", { azione: "audio", id: progettoId, modo: e.target.value }); }}>
+            <option value="clone">🎙 Voce clonata</option>
+            <option value="reale">👤 La mia voce vera</option>
+            <option value="muto">🔇 Senza parlato</option>
+          </select>
+          {audioModo !== "muto" && (
+            <select className="sb-voice" value={vocePreset ?? "conversazionale"} title="Come si parla: il tono di tutte le scene"
+              onChange={(e) => { setVocePreset(e.target.value); void post("/api/studio/progetto", { azione: "audio", id: progettoId, preset: e.target.value }); }}>
+              {PRESET_VOCE.map((p) => <option key={p.id} value={p.id}>{p.icon} {p.nome}</option>)}
+            </select>
+          )}
           <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs) — scegliendola la senti">
             <option value="">{voci.length ? "Voce del progetto…" : "Voci: configura ElevenLabs"}</option>
             {voci.map((v) => <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>)}
@@ -1432,9 +1461,9 @@ export default function StudioBoard({
                   {s.video_url ? `↻ ${t("Rigenera clip")}` : `▶ ${t("Genera clip")}`} · {eur(stimaVideo)}
                 </button>
                 <button className="sb-btn" type="button" disabled={busy[`${s.id}-voce`] || !(s.speech ?? "").trim()}
-                  title={!(s.speech ?? "").trim() ? t("Scrivi prima lo speech") : t("ElevenLabs: non tocca il budget AI")}
+                  title={!(s.speech ?? "").trim() ? t("Scrivi prima lo speech") : t("Ascolta la battuta con la tua voce prima di pagare la clip: costa una frazione, e se il testo non cambia è gratis")}
                   onClick={() => genera(s, "voce")}>
-                  {s.audio_url ? `↻ ${t("Rigenera voce")}` : `♪ ${t("Genera voce")}`}
+                  {s.audio_url ? `↻ ${t("Rifai il parlato")}` : `♪ ${t("Senti come suona")}`}
                 </button>
                 {/* La scena arrivata da una variante nella banda del ritocco.
                     L'avviso sta scritto e non nascosto in un hover, perché è
