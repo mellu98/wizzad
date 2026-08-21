@@ -5,7 +5,7 @@ import { capienzaFornitore, segnaFornitoreASecco, SENZA_CREDITI } from "./saldo"
 import { urlCallback } from "./callback";
 import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
-import { brandAttivo } from "@/lib/brand";
+import { brandAttivo, conBrand } from "@/lib/brand";
 
 // La coda. Ogni generazione è un job: si prenota il budget, si crea il task
 // dal provider, e l'attesa avviene fuori dalla richiesta HTTP.
@@ -385,7 +385,7 @@ async function chiudiJobScaduti(brand?: string): Promise<number> {
   for (const j of scaduti) {
     // L'ultima parola è del provider, non dell'orologio.
     if (j.external_id) {
-      const st = await statoTask(j.provider ?? "kie", j.external_id);
+      const st = await conBrand(j.brand, () => statoTask(j.provider ?? "kie", j.external_id!));
       if (st.stato === "in_corso") continue;
       if (st.stato === "completato" || st.stato === "fallito") {
         // È finito davvero: lo si conclude come si concluderebbe normalmente,
@@ -429,21 +429,44 @@ export type EsitoConclusione = "in_corso" | "completato" | "fallito" | "ignoto" 
 export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
   const supabase = getServerSupabase();
   const { data } = await supabase.from("studio_jobs")
-    .select("id, brand, external_id, kind, model, scene_id, project_id, avatar_id, spend_id, input, status, provider, cost_estimate")
+    .select("id, brand, external_id, kind, model, scene_id, project_id, avatar_id, spend_id, input, status, provider, cost_estimate, created_at")
     .eq("id", jobId).maybeSingle();
   const job = data as (JobRow & {
-    brand: string; input: Record<string, unknown>; avatar_id: number | null;
+    brand: string; input: Record<string, unknown>; avatar_id: number | null; created_at?: string;
   }) | null;
   if (!job) return "ignoto";
   if (job.status !== "queued" && job.status !== "running") return "già_chiuso";
   if (!job.external_id) return "ignoto";
 
   // Ogni job sa da quale app viene: si interroga quella, non «il provider».
-  const st = await statoTask(job.provider ?? "kie", job.external_id);
+  //
+  // E si interroga con le credenziali DEL SUO BRAND. Il brand della riga
+  // valeva già per le scritture, ma non per la lettura: `statoTask` risolve
+  // la chiave in fondo alla catena con `brandAttivo()`, che senza cookie
+  // (riconciliazione, callback del fornitore, polling da un altro workspace)
+  // cade sul default. Risultato: il task creato con la chiave di un cliente
+  // veniva chiesto con la chiave di un altro, KIE rispondeva «recordInfo is
+  // null» e il job veniva dichiarato FALLITO — con la generazione riuscita e
+  // pagata dall'altra parte. Ogni brand con una chiave diversa da quella di
+  // default falliva tutto.
+  const st = await conBrand(job.brand, () => statoTask(job.provider ?? "kie", job.external_id!));
 
   if (st.stato === "in_corso") {
     await supabase.from("studio_jobs").update({ progress: st.progresso ?? 0 }).eq("id", job.id);
     return "in_corso";
+  }
+
+  // «recordInfo is null» non è una generazione fallita: è il fornitore che non
+  // trova QUEL task. Su un job appena creato può essere indicizzazione lenta —
+  // e si riprova al giro dopo invece di buttare via una clip che sta girando.
+  // Se insiste, il messaggio dice cosa controllare davvero: la chiave.
+  if (st.stato === "fallito" && /recordinfo is null/i.test(st.error ?? "")) {
+    const eta = Date.now() - new Date(job.created_at ?? Date.now()).getTime();
+    if (eta < 3 * 60_000) {
+      await supabase.from("studio_jobs").update({ progress: 5 }).eq("id", job.id);
+      return "in_corso";
+    }
+    st.error = "il fornitore non riconosce questa generazione: la chiave KIE di questo brand non è quella con cui è partita. Controlla Integrazioni → KIE AI.";
   }
 
   if (st.stato === "fallito") {

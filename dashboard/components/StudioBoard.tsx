@@ -760,7 +760,10 @@ export default function StudioBoard({
   // regola ferma e in 162 clip su 163 era disattesa, perché l'opzione neutra
   // stava in cima al menu e nessuno la cambiava.
   const maniDette = (s: Scena) => !!s.shot && s.shot !== "non_specificato";
-  const senzaManiTot = scene.filter((s) => (s.start_image_url || s.video_url) && !maniDette(s)).length;
+  // Non si contano più come «da sistemare»: senza dichiarazione valgono le
+  // mani libere, e la clip parte. Restano un suggerimento per le scene in cui
+  // il prodotto andrebbe mostrato, non un lavoro arretrato.
+  const senzaManiTot = 0;
 
   type Passo = { n: number; tab: typeof tab; label: string; stato: "fatto" | "corso" | "dafare"; conta?: string; spiega?: string };
   const stato = (fatti: number, tot: number): Passo["stato"] =>
@@ -990,7 +993,10 @@ export default function StudioBoard({
               <div className="sb-scelte">
                 <label className="sb-scelta">
                   <span className="sb-scelta-l">{t("Mani")}</span>
-                  <select className={`sb-mani ${maniDette(s) ? "" : "sb-mani-manca"}`}
+                  {/* Niente bordo d'allarme sull'automatico: è un default
+                      dichiarato, non un campo mancante. Un avviso che non
+                      corrisponde a un problema insegna a ignorare gli avvisi. */}
+                  <select className="sb-mani"
                     value={s.shot ?? "non_specificato"} title={t("Cosa fanno le mani nella clip")}
                     onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
                     {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{t(m.label)}</option>)}
