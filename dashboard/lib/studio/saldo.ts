@@ -178,20 +178,20 @@ export async function capienzaFornitore(opts: {
   if (perGenerazione == null) {
     return {
       crediti, perGenerazione: null, coperte: null, chieste: opts.chieste, parte: true,
-      avviso: `Il fornitore ha ${crediti.toLocaleString("it-IT")} crediti. Quanti ne consuma una generazione con questo motore non lo sappiamo ancora: si vedrà dalla prima.`,
+      avviso: `Il fornitore ha ${crediti.toLocaleString("it-IT", { useGrouping: true })} crediti. Quanti ne consuma una generazione con questo motore non lo sappiamo ancora: si vedrà dalla prima.`,
     };
   }
   const coperte = Math.floor(crediti / perGenerazione);
   if (coperte === 0) {
     return {
       crediti, perGenerazione, coperte, chieste: opts.chieste, parte: false,
-      avviso: `Il fornitore ha ${crediti.toLocaleString("it-IT")} crediti e una ${cosa === "clip" ? "clip" : "immagine"} ne consuma circa ${perGenerazione}: non basta per nessuna. Ricarica su kie.ai.`,
+      avviso: `Il fornitore ha ${crediti.toLocaleString("it-IT", { useGrouping: true })} crediti e una ${cosa === "clip" ? "clip" : "immagine"} ne consuma circa ${perGenerazione}: non basta per nessuna. Ricarica su kie.ai.`,
     };
   }
   if (coperte < opts.chieste) {
     return {
       crediti, perGenerazione, coperte, chieste: opts.chieste, parte: true,
-      avviso: `Il fornitore ha credito per circa ${coperte} ${cosa} su ${opts.chieste} (${crediti.toLocaleString("it-IT")} crediti, ~${perGenerazione} a testa). Le ultime falliranno: ricarica prima, o genera in due volte.`,
+      avviso: `Il fornitore ha credito per circa ${coperte} ${cosa} su ${opts.chieste} (${crediti.toLocaleString("it-IT", { useGrouping: true })} crediti, ~${perGenerazione} a testa). Le ultime falliranno: ricarica prima, o genera in due volte.`,
     };
   }
   return { crediti, perGenerazione, coperte, chieste: opts.chieste, parte: true, avviso: null };

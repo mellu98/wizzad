@@ -27,7 +27,7 @@ type Dettaglio = {
 };
 
 const ICONA: Record<string, string> = { instagram: "◈", youtube: "▶", tiktok: "♪" };
-const num = (n: number | null | undefined) => (n == null ? "—" : new Intl.NumberFormat("it-IT").format(n));
+const num = (n: number | null | undefined) => (n == null ? "—" : new Intl.NumberFormat("it-IT", { useGrouping: true }).format(n));
 const giorno = (v: string | null) => (v ? new Date(v).toLocaleDateString("it-IT", { day: "2-digit", month: "short" }) : "—");
 
 export default function ClipAccount({ account: iniziali }: { account: Account[] }) {

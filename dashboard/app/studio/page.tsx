@@ -14,7 +14,7 @@ import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 type Budget = { daily_cap: number; residuo: number; speso: number };
 type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null; aspect_ratio: string | null };

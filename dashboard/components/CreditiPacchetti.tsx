@@ -18,7 +18,7 @@ import { useState } from "react";
 import { resa, cosaCiFai, ilPiuConveniente, consiglia, plurale, type Pacchetto, type CostoTipo } from "@/lib/crediti-conti";
 
 const eur = (v: number, d = 0) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 
 type Props = {
   packs: (Pacchetto & { whop: string | null })[];
@@ -84,7 +84,7 @@ export default function CreditiPacchetti({ packs, costi, ritmo, acquistabile }: 
               {fa.length > 0 ? (
                 <ul className="crd-fa">
                   {fa.map((x) => (
-                    <li key={x.tipo}><b>≈ {x.quante.toLocaleString("it-IT")}</b> {plurale(x.tipo)}</li>
+                    <li key={x.tipo}><b>≈ {x.quante.toLocaleString("it-IT", { useGrouping: true })}</b> {plurale(x.tipo)}</li>
                   ))}
                 </ul>
               ) : (

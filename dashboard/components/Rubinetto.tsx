@@ -17,7 +17,7 @@
  */
 
 const eur = (v: number) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+  new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 
 export type Stato = {
   settimane: number[];

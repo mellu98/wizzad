@@ -19,7 +19,7 @@ type Conto = { brand: string; name: string; modo: string; saldo: number; accredi
 type Evento = { webhook_id: string; tipo: string; esito: string; errore: string | null; brand: string | null; ricevuto_il: string };
 type Prodotto = { whop_id: string; tipo: string; target: string; nota: string | null };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 const giorno = (v: string) => new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 
 export default function PagamentiConsole({

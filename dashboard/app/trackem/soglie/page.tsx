@@ -7,8 +7,8 @@ import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
-const num = new Intl.NumberFormat("it-IT");
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
+const num = new Intl.NumberFormat("it-IT", { useGrouping: true });
 const pc = (v: number | null | undefined, d = 1) =>
   v == null ? "—" : (100 * Number(v)).toFixed(d).replace(".", ",") + "%";
 

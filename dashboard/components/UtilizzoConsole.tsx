@@ -33,7 +33,7 @@ type Movimento = {
   nota: string | null; attore: string | null; quando: string;
 };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(0)}%`);
 const quando = (v: string) =>
   new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

@@ -25,7 +25,7 @@ const OAUTH_MSG: Record<string, string> = {
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 function dayShort(iso: string | null) {
   if (!iso) return "—";

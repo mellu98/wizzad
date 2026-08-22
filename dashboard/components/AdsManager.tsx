@@ -41,8 +41,8 @@ export type RigaAds = {
   esito: Esito;
 };
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
-const num = new Intl.NumberFormat("it-IT");
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
+const num = new Intl.NumberFormat("it-IT", { useGrouping: true });
 const money = (v: number | null | undefined) => (v == null ? "—" : eur.format(v));
 const perc = (v: number | null | undefined, dec = 1) =>
   v == null ? "—" : (100 * v).toFixed(dec).replace(".", ",") + "%";

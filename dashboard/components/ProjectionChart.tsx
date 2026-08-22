@@ -9,8 +9,8 @@ export type ProjPoint = {
   net: number; // revenue - cost
 };
 
-const eur0 = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-const eur2 = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur0 = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const eur2 = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 const C_REV = "var(--good)";
 const C_COST = "#fb7185";

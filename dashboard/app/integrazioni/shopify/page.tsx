@@ -4,7 +4,7 @@ import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 const n = (v: number | null | undefined) => Number(v ?? 0);
 const fmt = (v: number | null | undefined) => eur.format(n(v));
 

@@ -67,7 +67,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
       });
       const json = await res.json();
       if (json.ok) {
-        const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+        const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
         setBfMsg({
           ok: true,
           text: json.days

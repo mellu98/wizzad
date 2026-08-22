@@ -101,7 +101,7 @@ export default function HermesChat({ initial, conversationId }: { initial: Msg[]
       const rep = await post("/api/hermes/orchestrate/report", { plan_id: plan.id });
       if (rep.ok) {
         patch(idx, lines.slice(0, -1).join("\n"), true);
-        setMsgs((m) => [...m, { role: "hermes", content: `**Report**\n\n${rep.report}\n\n_Costo totale piano: ${eur4(Number(rep.cost_eur ?? 0))} · ${Number(rep.tokens ?? 0).toLocaleString("it-IT")} token._`, done: true }]);
+        setMsgs((m) => [...m, { role: "hermes", content: `**Report**\n\n${rep.report}\n\n_Costo totale piano: ${eur4(Number(rep.cost_eur ?? 0))} · ${Number(rep.tokens ?? 0).toLocaleString("it-IT", { useGrouping: true })} token._`, done: true }]);
       } else {
         patch(idx, lines.join("\n") + "\n(report non disponibile: " + (rep.error ?? "") + ")", true);
       }

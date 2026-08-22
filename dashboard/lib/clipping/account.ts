@@ -122,7 +122,7 @@ export function outlier(posts: Post[], soglia = 2.5): { mediana: number; fuori: 
   return { mediana: med, fuori };
 }
 
-const num = (n: number | null | undefined) => (n == null ? "—" : new Intl.NumberFormat("it-IT").format(n));
+const num = (n: number | null | undefined) => (n == null ? "—" : new Intl.NumberFormat("it-IT", { useGrouping: true }).format(n));
 const giorno = (v: string | null) => (v ? new Date(v).toISOString().slice(0, 10) : "—");
 
 /**

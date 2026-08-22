@@ -136,7 +136,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
           </div>
           <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
             <div className="head"><span className="label">Token</span></div>
-            <div className="value">{totalTokens.toLocaleString("it-IT")}</div>
+            <div className="value">{totalTokens.toLocaleString("it-IT", { useGrouping: true })}</div>
             <div className="detail">input + output</div>
           </div>
           <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
@@ -214,7 +214,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                           <div className="td-bubble">
                             <span className="td-lbl">
                               risponde · {STATUS[st.status] ?? st.status}
-                              {stRun && ` · ${(stRun.tokens ?? 0).toLocaleString("it-IT")} tok · € ${Number(stRun.cost_eur ?? 0).toFixed(4)}`}
+                              {stRun && ` · ${(stRun.tokens ?? 0).toLocaleString("it-IT", { useGrouping: true })} tok · € ${Number(stRun.cost_eur ?? 0).toFixed(4)}`}
                             </span>
                             {st.output
                               ? <p>{st.output.slice(0, 700)}{st.output.length > 700 ? "…" : ""}</p>
@@ -259,7 +259,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                       <strong>{agentName.get(r.agent) ?? r.agent}</strong>
                       <span className="td-run-kind">esecuzione agente</span>
                       <span className="td-run-state">{STATUS[r.status] ?? r.status}</span>
-                      <span className="td-run-num">{dur(r.started_at, r.finished_at)} · {(r.tokens ?? 0).toLocaleString("it-IT")} tok · € {Number(r.cost_eur ?? 0).toFixed(4)}</span>
+                      <span className="td-run-num">{dur(r.started_at, r.finished_at)} · {(r.tokens ?? 0).toLocaleString("it-IT", { useGrouping: true })} tok · € {Number(r.cost_eur ?? 0).toFixed(4)}</span>
                     </div>
                     {r.summary && <div className="td-run-block"><span className="af-run-lbl">OUTPUT</span><p>{r.summary}</p></div>}
                     {r.error && <div className="td-run-block err"><span className="af-run-lbl">ERRORE REALE</span><p>{r.error}</p></div>}
@@ -308,7 +308,7 @@ export default async function TaskDetailPage({ params }: { params: Promise<{ id:
                   <div className="td-agent-nums">
                     <span>{v.runs} run</span>
                     <span>{dur(new Date(Date.now() - v.ms).toISOString(), new Date().toISOString())}</span>
-                    <span>{v.tokens.toLocaleString("it-IT")} tok</span>
+                    <span>{v.tokens.toLocaleString("it-IT", { useGrouping: true })} tok</span>
                     <span>€ {v.cost.toFixed(4)}</span>
                   </div>
                   {v.errors > 0 && <div className="td-agent-err">{v.errors} fallite</div>}

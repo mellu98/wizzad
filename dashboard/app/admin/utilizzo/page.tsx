@@ -20,8 +20,8 @@ export const metadata = { title: "Utilizzo — Superadmin" };
 // si ricalcola, perché cambia a ogni ricarica del pool e a ogni ritocco del
 // listino.
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
-const eur0 = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
+const eur0 = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(0)}%`);
 const gg = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 

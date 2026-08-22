@@ -23,7 +23,7 @@ import Link from "next/link";
 import type { Quadro } from "@/lib/costi";
 
 const eur = (v: number | null | undefined, d = 2) =>
-  v == null ? "—" : new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+  v == null ? "—" : new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(0)}%`);
 const mese = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("it-IT", { month: "long", year: "numeric" });
 

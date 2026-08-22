@@ -13,7 +13,7 @@ import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 type Budget = { daily_cap: number; autonomous: boolean; prenotato: number; speso: number; residuo: number; operazioni_oggi: number };
 
@@ -216,14 +216,14 @@ export default async function StudioMotoriPage() {
                     <tr key={fonte}>
                       <td>{VOCI_CLAUDE[fonte] ?? fonte}</td>
                       <td>{u.chiamate}</td>
-                      <td>{u.tokens.toLocaleString("it-IT")}</td>
+                      <td>{u.tokens.toLocaleString("it-IT", { useGrouping: true })}</td>
                       <td>{u.costo > 0 ? eur.format(u.costo) : u.senzaPrezzo > 0 ? "fuori listino" : eur.format(0)}</td>
                     </tr>
                   ))}
                   <tr>
                     <td><b>Totale</b></td>
                     <td><b>{claudeTot.chiamate}</b></td>
-                    <td><b>{claudeTot.tokens.toLocaleString("it-IT")}</b></td>
+                    <td><b>{claudeTot.tokens.toLocaleString("it-IT", { useGrouping: true })}</b></td>
                     <td><b>{eur.format(claudeTot.costo)}</b></td>
                   </tr>
                 </tbody>

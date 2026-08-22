@@ -15,7 +15,7 @@ export const metadata = { title: "Crescita — Superadmin" };
 // Il numero che governa tutto è in alto a destra: il costo atteso di un giro.
 // Se supera quello che un cliente vale, la ruota sta pagando per esistere.
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 export default async function CrescitaPage() {
   const c = await leggiCrescita();

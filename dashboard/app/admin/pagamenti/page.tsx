@@ -15,7 +15,7 @@ export const metadata = { title: "Pagamenti — Superadmin" };
 // generazione** e **quanto lo fai pagare**. Il resto della pagina serve a
 // muovere quei due.
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 const pct = (v: number | null) => (v === null ? "—" : `${(v * 100).toFixed(1).replace(".", ",")}%`);
 
 export default async function PagamentiPage() {

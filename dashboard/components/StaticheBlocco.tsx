@@ -28,7 +28,7 @@ type Riga = {
   copy: { blocchi?: { ruolo: string; testo: string }[] } | null;
 };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 const bandiera = (id: string) => LINGUE.find((l) => l.id === id)?.bandiera ?? "•";
 const nomeL = (id: string) => LINGUE.find((l) => l.id === id)?.nome ?? id;
 

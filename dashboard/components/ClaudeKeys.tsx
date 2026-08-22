@@ -57,7 +57,7 @@ export default function ClaudeKeys({ compact = false }: { compact?: boolean }) {
                   <select value={k.model} onChange={(e) => post({ action: "update", id: k.id, model: e.target.value })}>
                     {MODELS.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
-                  {sp && <span>{sp.runs} run · {Number(sp.tokens).toLocaleString("it-IT")} tok · € {Number(sp.cost_eur).toFixed(4)}</span>}
+                  {sp && <span>{sp.runs} run · {Number(sp.tokens).toLocaleString("it-IT", { useGrouping: true })} tok · € {Number(sp.cost_eur).toFixed(4)}</span>}
                 </div>
               </div>
               <div className="ck-item-actions">

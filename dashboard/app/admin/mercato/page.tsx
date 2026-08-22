@@ -17,7 +17,7 @@ export const metadata = { title: "Mercato — Superadmin" };
 const soldi = (v: number | null, valuta = "EUR") =>
   v === null || v === undefined
     ? "—"
-    : new Intl.NumberFormat("it-IT", { style: "currency", currency: valuta, maximumFractionDigits: 0 }).format(v);
+    : new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: valuta, maximumFractionDigits: 0 }).format(v);
 
 const OVERLAP: Record<string, string> = { diretto: "diretto", parziale: "parziale", adiacente: "adiacente" };
 

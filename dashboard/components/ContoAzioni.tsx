@@ -14,7 +14,7 @@ import { useT } from "@/components/LinguaProvider";
 type Posizione = { brand: string; name: string; principale: boolean; status: string };
 type Membro = { id: number; email: string; role: string; brand: string };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 
 export default function ContoAzioni({
   brand, nome, proprietario, posizioni, membri, prezzoPosizione, incluse, maxUtenti, mioIndirizzo,

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const eur = (n: number) =>
-  n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+  n.toLocaleString("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 type Line = {
   key: "o_revenue" | "o_ad_spend" | "o_shipping" | "o_giacenze_cost" | "o_fees";

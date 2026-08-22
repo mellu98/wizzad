@@ -119,7 +119,7 @@ export default function Autopilot({ recentPlans, autonomy: initialAutonomy }: { 
           <div className="af-panel-head">
             <h3>{planName || "Piano"}</h3>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              {planCost > 0 && <span className="ap-plancost">{planTokens.toLocaleString("it-IT")} token · {eur4(planCost)}</span>}
+              {planCost > 0 && <span className="ap-plancost">{planTokens.toLocaleString("it-IT", { useGrouping: true })} token · {eur4(planCost)}</span>}
               {planId && phase === "done" && steps.some((s) => s.status === "todo") && (
                 <button className="af-btn" style={{ margin: 0 }} onClick={() => planId && runAll(planId)}>Riprendi</button>
               )}
@@ -132,7 +132,7 @@ export default function Autopilot({ recentPlans, autonomy: initialAutonomy }: { 
                 <div className="ap-step-top">
                   <span className="ap-num">{i + 1}</span>
                   <span className="ap-step-title">{s.title}</span>
-                  {typeof s.cost === "number" && s.cost > 0 && <span className="ap-cost">{s.tokens?.toLocaleString("it-IT")} tok · {eur4(s.cost)}</span>}
+                  {typeof s.cost === "number" && s.cost > 0 && <span className="ap-cost">{s.tokens?.toLocaleString("it-IT", { useGrouping: true })} tok · {eur4(s.cost)}</span>}
                   <span className={`ap-badge ${s.status}`}>{STATUS_LABEL[s.status] ?? s.status}</span>
                 </div>
                 {s.agent && <div className="ap-step-agent">agente: {s.agent}{s.created ? " · 🆕 creato ora da Hermes" : ""}</div>}

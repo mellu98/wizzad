@@ -95,7 +95,7 @@ trackem.initiateCheckout({ value: 39.90 });`;
             </div>
             <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
               <div className="head"><span className="label">Eventi totali</span></div>
-              <div className="value">{eventi.toLocaleString("it-IT")}</div>
+              <div className="value">{eventi.toLocaleString("it-IT", { useGrouping: true })}</div>
               <div className="detail">dall&apos;installazione</div>
             </div>
           </div>

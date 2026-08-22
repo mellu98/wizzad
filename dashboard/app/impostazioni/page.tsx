@@ -20,7 +20,7 @@ export const metadata = { title: "Impostazioni — Jarvis" };
 // aggiorna con loro, perché è la conseguenza di quelle scelte — e vederla dopo
 // averle fatte è come scoprire il prezzo alla cassa.
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 const giorno = (v: string | null) =>
   v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "—";
 

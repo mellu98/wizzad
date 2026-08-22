@@ -16,7 +16,7 @@
 import { useState } from "react";
 
 const eur = (v: number | null | undefined) =>
-  v == null ? "—" : new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+  v == null ? "—" : new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 
 export type Imbuto = {
   pack_slug: string; nome_pacchetto: string | null;

@@ -54,7 +54,7 @@ type Coupon = {
 type ValutaRiga = { codice: string; nome: string; tasso: number; attiva: boolean; updated_at: string };
 type Premiato = { id: number; brand: string; tipo: string; nome: string; valore_eur: number; stato: string; creato_il: string; nota: string | null };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 const giorno = (v: string | null) => (v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "—");
 
 const TIPI = ["niente", "crediti", "ricarica", "coupon", "servizio", "consulenza"];

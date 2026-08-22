@@ -252,7 +252,7 @@ export default function AgentFactory({ agents, tasks, versionsByAgent, runsByAge
                         <span className={`af-run-dot ${r.status}`} />
                         <span className="af-run-state">{RUN_LABEL[r.status] ?? r.status}</span>
                         {r.task_id && <span className="af-run-task">task #{r.task_id}</span>}
-                        <span className="af-run-cost">{(r.tokens ?? 0).toLocaleString("it-IT")} tok · € {Number(r.cost_eur ?? 0).toFixed(4)}</span>
+                        <span className="af-run-cost">{(r.tokens ?? 0).toLocaleString("it-IT", { useGrouping: true })} tok · € {Number(r.cost_eur ?? 0).toFixed(4)}</span>
                         <time>{new Date(r.started_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
                       </div>
                       {r.summary && (

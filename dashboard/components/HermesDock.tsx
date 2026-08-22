@@ -179,7 +179,7 @@ export default function HermesDock() {
                     </div>
                     <div className="hd-task-meta">
                       {t.agent && <span>agente: {t.agent}</span>}
-                      {rs.length > 0 && <span>{rs.length} run · {tok.toLocaleString("it-IT")} tok · € {cost.toFixed(4)}</span>}
+                      {rs.length > 0 && <span>{rs.length} run · {tok.toLocaleString("it-IT", { useGrouping: true })} tok · € {cost.toFixed(4)}</span>}
                     </div>
                     {rs.slice(0, 3).map((r) => (
                       <div key={r.id} className="hd-run">

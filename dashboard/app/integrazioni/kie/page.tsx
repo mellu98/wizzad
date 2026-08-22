@@ -6,7 +6,7 @@ import ChiaveConnettore from "@/components/ChiaveConnettore";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 const n = (v: number | null | undefined) => Number(v ?? 0);
 const fmt = (v: number | null | undefined) => eur.format(n(v));
 
@@ -75,7 +75,7 @@ export default async function KiePage() {
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
                   <div className="head"><span className="label">Crediti usati</span></div>
-                  <div className="value">{totCredits.toLocaleString("it-IT")}</div>
+                  <div className="value">{totCredits.toLocaleString("it-IT", { useGrouping: true })}</div>
                   <div className="detail">totali</div>
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--accent)" }}>
@@ -106,7 +106,7 @@ export default async function KiePage() {
                       <tbody>
                         {models.map(([m, v]) => (
                           <tr key={m}>
-                            <td>{m}</td><td>{v.n}</td><td>{v.credits.toLocaleString("it-IT")}</td><td>{fmt(v.cost)}</td>
+                            <td>{m}</td><td>{v.n}</td><td>{v.credits.toLocaleString("it-IT", { useGrouping: true })}</td><td>{fmt(v.cost)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -128,7 +128,7 @@ export default async function KiePage() {
                           <tr key={r.id}>
                             <td>{new Date(r.created_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
                             <td>{r.model ?? "—"}</td><td>{r.action ?? "—"}</td>
-                            <td>{n(r.credits).toLocaleString("it-IT")}</td><td>{fmt(r.cost_eur)}</td>
+                            <td>{n(r.credits).toLocaleString("it-IT", { useGrouping: true })}</td><td>{fmt(r.cost_eur)}</td>
                           </tr>
                         ))}
                       </tbody>

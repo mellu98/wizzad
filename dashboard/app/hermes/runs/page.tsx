@@ -7,7 +7,7 @@ import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", minimumFractionDigits: 4 });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", minimumFractionDigits: 4 });
 const dt = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
 
 type Run = {
@@ -81,7 +81,7 @@ export default async function RunsPage({
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
                   <div className="head"><span className="label">Token totali</span></div>
-                  <div className="value">{totTok.toLocaleString("it-IT")}</div>
+                  <div className="value">{totTok.toLocaleString("it-IT", { useGrouping: true })}</div>
                   <div className="detail">input + output</div>
                 </div>
                 <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>

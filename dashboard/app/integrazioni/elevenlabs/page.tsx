@@ -60,7 +60,7 @@ export default async function ElevenLabsPage() {
             <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-4)" }}>
               <div className="head"><span className="label">Prese uniche</span></div>
               <div className="value">{prese.length}</div>
-              <div className="detail">{audio.length} voci di scena · ~{caratteri.toLocaleString("it-IT")} caratteri</div>
+              <div className="detail">{audio.length} voci di scena · ~{caratteri.toLocaleString("it-IT", { useGrouping: true })} caratteri</div>
             </div>
           </div>
         </section>

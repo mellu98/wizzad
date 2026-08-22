@@ -32,7 +32,7 @@ type DailyRow = MonthlyRow & {
   cod_giacenze: number | null;
 };
 
-const eur = new Intl.NumberFormat("it-IT", {
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true,
   style: "currency",
   currency: "EUR",
 });

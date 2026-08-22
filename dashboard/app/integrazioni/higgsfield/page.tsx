@@ -20,7 +20,7 @@ export default async function HiggsfieldPage() {
 
   const jobs = (jobsRes.data as Job[]) ?? [];
   const modelli = (modRes.data as { label: string; model_id: string; kind: string; enabled: boolean }[]) ?? [];
-  const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+  const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
   return (
     <div className="shell">

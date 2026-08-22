@@ -576,7 +576,7 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
             <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderBottom: "1px solid var(--border, #232a36)" }}>
               {[
                 { k: "Esecuzioni", v: st?.runs.length ?? 0 },
-                { k: "Token", v: (st?.tokens ?? 0).toLocaleString("it-IT") },
+                { k: "Token", v: (st?.tokens ?? 0).toLocaleString("it-IT", { useGrouping: true }) },
                 { k: "Costo", v: "€ " + (st?.cost ?? 0).toFixed(4) },
               ].map((m) => (
                 <div key={m.k} style={{ flex: 1, background: "var(--bg, #07090d)", border: "1px solid var(--border, #232a36)", borderRadius: 10, padding: "8px 10px" }}>
@@ -593,7 +593,7 @@ export default function PlaygroundCanvas({ sources, agents, tasks, taskStats }: 
                   <button onClick={() => setOpenDeliv((v) => !v)} style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, background: "transparent", border: "none", cursor: "pointer", padding: "10px 12px", color: "var(--ink, #e6e9f0)" }}>
                     <span style={{ color: "var(--good, #35d07f)", fontSize: 12 }}>{openDeliv ? "▾" : "▸"}</span>
                     <span style={{ fontSize: 12.5, fontWeight: 700 }}>Cosa ha prodotto l&apos;agente</span>
-                    <span style={{ marginLeft: "auto", fontSize: 10, color: "var(--ink-muted, #7d8590)" }}>{st.output.length.toLocaleString("it-IT")} car.</span>
+                    <span style={{ marginLeft: "auto", fontSize: 10, color: "var(--ink-muted, #7d8590)" }}>{st.output.length.toLocaleString("it-IT", { useGrouping: true })} car.</span>
                   </button>
                   {openDeliv && (
                     <div style={{ fontSize: 11.5, color: "var(--ink, #cfd4dd)", padding: "0 12px 12px", whiteSpace: "pre-wrap", lineHeight: 1.5, maxHeight: 320, overflowY: "auto" }}>

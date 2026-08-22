@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 const eur = (n: number) =>
-  n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
+  n.toLocaleString("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 export type Recurring = {
   id: number;

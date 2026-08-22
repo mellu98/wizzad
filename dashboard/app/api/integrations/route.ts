@@ -374,7 +374,7 @@ async function verifyElevenLabs(): Promise<VerifyResult> {
     }
     const j = await res.json() as { subscription?: { tier?: string; character_count?: number; character_limit?: number } };
     const sub = j.subscription;
-    return { ok: true, detail: sub ? `Piano ${sub.tier} · ${sub.character_count?.toLocaleString("it-IT")}/${sub.character_limit?.toLocaleString("it-IT")} caratteri` : "Chiave valida" };
+    return { ok: true, detail: sub ? `Piano ${sub.tier} · ${sub.character_count?.toLocaleString("it-IT", { useGrouping: true })}/${sub.character_limit?.toLocaleString("it-IT", { useGrouping: true })} caratteri` : "Chiave valida" };
   } catch (e) {
     return { ok: false, detail: `Rete ElevenLabs: ${e instanceof Error ? e.message : String(e)}` };
   }

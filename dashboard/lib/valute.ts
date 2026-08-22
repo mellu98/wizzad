@@ -22,7 +22,7 @@ export function converti(eur: number, tasso: number): number {
  */
 export function formatta(importo: number, codice: string): string {
   try {
-    return new Intl.NumberFormat("it-IT", { style: "currency", currency: codice }).format(importo);
+    return new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: codice }).format(importo);
   } catch {
     return `${importo.toFixed(2)} ${codice}`;
   }

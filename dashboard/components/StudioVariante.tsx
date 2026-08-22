@@ -35,7 +35,7 @@ type Piano = {
   stima: Stima; nome: string; scene: number; stimaRidoppio?: number;
 };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 
 const ETICHETTA: Record<Riga["tipo"], { segno: string; label: string }> = {
   uguale: { segno: "=", label: "riusata" },

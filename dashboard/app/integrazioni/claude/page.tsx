@@ -80,7 +80,7 @@ export default async function ClaudePage() {
               </div>
               <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
                 <div className="head"><span className="label">Token usati</span></div>
-                <div className="value">{totTokens.toLocaleString("it-IT")}</div>
+                <div className="value">{totTokens.toLocaleString("it-IT", { useGrouping: true })}</div>
                 <div className="detail">in/out cumulati</div>
               </div>
               <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>

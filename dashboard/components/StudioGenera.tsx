@@ -23,7 +23,7 @@ type Modello = { id: number; model_id: string; label: string; stima: number; ref
 type Rif = { url: string; eti: string };
 type Stile = { id: string; nome: string; icon: string; skill: boolean };
 
-const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 const FORMATI = ["9:16", "1:1", "16:9", "3:4", "4:3"];
 
 export default function StudioGenera({

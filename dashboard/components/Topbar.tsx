@@ -306,7 +306,7 @@ export default function Topbar({ title }: { title?: string }) {
         {/* Crediti token del mese */}
         <div className="tb-pill tb-credit" title="Token consumati questo mese da Hermes, agenti e tool">
           <span className="tb-credit-dot" />
-          <span className="tb-credit-n">{n.tokensMonth.toLocaleString("it-IT")}</span>
+          <span className="tb-credit-n">{n.tokensMonth.toLocaleString("it-IT", { useGrouping: true })}</span>
           <span className="tb-credit-lbl">TOKEN</span>
         </div>
 

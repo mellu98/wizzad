@@ -35,7 +35,7 @@ export const metadata = { title: "Crediti — Jarvis" };
 
 const FINESTRA = 14;
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 const quando = (v: string) =>
   new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const giorno = (v: string | null) =>

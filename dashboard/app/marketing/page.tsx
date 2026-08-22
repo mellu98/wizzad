@@ -6,7 +6,7 @@ import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 type SpendRow = { date: string; spend: number };
 

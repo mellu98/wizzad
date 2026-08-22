@@ -57,7 +57,7 @@ function daysAgo(date: Date, days: number): boolean {
   return diff < days * 86_400_000;
 }
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 const dateIt = (iso: string) =>
   new Date(iso + "T00:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" });
 

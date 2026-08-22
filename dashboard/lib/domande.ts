@@ -33,9 +33,9 @@ export type Risposta = {
 };
 
 const eur = (v: number | null | undefined) =>
-  v == null ? "n/d" : new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(Number(v));
+  v == null ? "n/d" : new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(Number(v));
 const eur2 = (v: number | null | undefined) =>
-  v == null ? "n/d" : new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(Number(v));
+  v == null ? "n/d" : new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(Number(v));
 const pct = (v: number | null | undefined, d = 1) =>
   v == null ? "n/d" : (100 * Number(v)).toFixed(d).replace(".", ",") + "%";
 const n = (v: unknown) => (v == null ? null : Number(v));

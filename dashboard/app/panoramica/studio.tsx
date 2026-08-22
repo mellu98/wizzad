@@ -16,7 +16,7 @@ import Testata from "@/components/Testata";
 // perché la GERARCHIA è giusta per chiunque: prima ciò che blocca, poi dove si
 // lavora. Cambia cosa riempie le caselle, non la forma.
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
 type Urgenza = {
   stato: "male" | "attenzione";

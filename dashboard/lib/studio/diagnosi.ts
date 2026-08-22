@@ -121,7 +121,7 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
       if (clipCoperte != null && clipCoperte < 5) {
         blocchi.push({
           gravita: "limita", titolo: `${t("Crediti KIE quasi finiti")}: ${clipCoperte} ${t("clip")}`,
-          motivo: `${saldo.crediti.toLocaleString("it-IT")} ${t("crediti residui e circa")} ${perClip} ${t("per clip: un'ad intera non ci sta.")}`,
+          motivo: `${saldo.crediti.toLocaleString("it-IT", { useGrouping: true })} ${t("crediti residui e circa")} ${perClip} ${t("per clip: un'ad intera non ci sta.")}`,
           azione: t("Ricarica su kie.ai prima di lanciare «Genera tutto», o le ultime scene falliranno."),
           href: "/integrazioni/kie",
         });

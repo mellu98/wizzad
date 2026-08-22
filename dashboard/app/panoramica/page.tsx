@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 //   2. i pochi tool che valgono davvero, in una fila che si scorre;
 //   3. tutto il resto, diviso per cosa stai facendo — non per dove sta il codice.
 
-const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 
 function saluto(): string {
   const ora = Number(new Intl.DateTimeFormat("en-GB", {
