@@ -39,6 +39,20 @@ export type EventoRiga = {
   brand: string | null; ricevuto_il: string;
 };
 
+/** L'imbuto di un pacchetto: quanti aprono il checkout e quanti pagano. */
+export type Imbuto = {
+  pack_slug: string; nome_pacchetto: string | null;
+  prezzo: number | null; valore: number | null;
+  aperti: number; pagati: number; abbandonati: number;
+  incassato: number | null; valore_venduto: number | null;
+  chiusi_per_ipotesi: number; ultimo: string | null;
+};
+
+export type Richiesta = {
+  id: number; brand: string; tipo: string; stato: string;
+  nota: string | null; chiesto_da: string | null; chiesto_il: string;
+};
+
 export type Pagamenti = {
   pool: Pool | null;
   ricariche: { id: number; fornitore: string; pagato_eur: number; valore_eur: number; nota: string | null; fatta_il: string }[];
@@ -49,6 +63,10 @@ export type Pagamenti = {
   eventi: EventoRiga[];
   prodotti: { whop_id: string; tipo: string; target: string; nota: string | null }[];
   piani: { slug: string; nome: string }[];
+  /** l'imbuto per pacchetto: la prima casella e' l'intento, non il pagamento */
+  imbuto: Imbuto[];
+  /** cosa i clienti hanno chiesto e nessuno ha ancora evaso */
+  richieste: Richiesta[];
   whopConfigurato: boolean;
   errore?: string;
 };
@@ -56,11 +74,12 @@ export type Pagamenti = {
 export async function leggiPagamenti(): Promise<Pagamenti> {
   const vuoto: Pagamenti = {
     pool: null, ricariche: [], margine: null, pacchetti: [], ordini: [],
-    conti: [], eventi: [], prodotti: [], piani: [], whopConfigurato: false,
+    conti: [], eventi: [], prodotti: [], piani: [], imbuto: [], richieste: [],
+    whopConfigurato: false,
   };
   try {
     const supabase = getServerSupabase();
-    const [poolRes, ricRes, margRes, packRes, ordRes, accRes, saldoRes, evRes, prodRes, pianiRes] = await Promise.all([
+    const [poolRes, ricRes, margRes, packRes, ordRes, accRes, saldoRes, evRes, prodRes, pianiRes, imbRes, richRes] = await Promise.all([
       supabase.from("v_pool_stato").select("*").limit(1).maybeSingle(),
       supabase.from("pool_ricariche").select("*").order("id", { ascending: false }).limit(40),
       supabase.from("v_crediti_margine").select("*").limit(1).maybeSingle(),
@@ -71,6 +90,8 @@ export async function leggiPagamenti(): Promise<Pagamenti> {
       supabase.from("whop_eventi").select("webhook_id, tipo, esito, errore, brand, ricevuto_il").order("ricevuto_il", { ascending: false }).limit(50),
       supabase.from("whop_prodotti").select("*").order("whop_id"),
       supabase.from("billing_plans").select("slug, nome").order("sort"),
+      supabase.from("v_credit_funnel").select("*"),
+      supabase.from("crediti_richieste").select("*").eq("stato", "aperta").order("chiesto_il", { ascending: false }),
     ]);
 
     const p = poolRes.data as Record<string, unknown> | null;
@@ -117,6 +138,8 @@ export async function leggiPagamenti(): Promise<Pagamenti> {
       eventi: ((evRes.data as EventoRiga[]) ?? []),
       prodotti: ((prodRes.data as Pagamenti["prodotti"]) ?? []),
       piani: ((pianiRes.data as { slug: string; nome: string }[]) ?? []),
+      imbuto: ((imbRes.data as Imbuto[]) ?? []).sort((a, b) => (b.pagati - a.pagati) || (b.aperti - a.aperti)),
+      richieste: ((richRes.data as Richiesta[]) ?? []),
       // Non si legge il segreto, si legge se esiste: un valore così non deve
       // arrivare al browser nemmeno mascherato.
       whopConfigurato: !!process.env.WHOP_WEBHOOK_SECRET,

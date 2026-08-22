@@ -12720,3 +12720,112 @@ a.clh-av:hover { border-color: var(--accent); }
   .cst-allarmi li{grid-template-columns:1fr;gap:2px}
   .cst-form label.cst-largo{grid-column:span 1}
 }
+
+/* ── Crediti: cosa paghi, e con cosa generi ───────────────────────────────
+   Due blocchi separati perche' sono due soldi diversi: l'abbonamento e'
+   l'accesso, i crediti sono il carburante. Tenerli nello stesso riquadro
+   faceva credere che il canone comprasse le generazioni. */
+
+.crd-good{color:var(--good)}
+.crd-warn{color:var(--series-3)}
+.crd-bad{color:var(--bad)}
+
+/* L'abbonamento */
+.crd-abb{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:20px 22px;margin:0 0 20px}
+.crd-abb-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.crd-abb-occhio{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--ink-secondary);margin-bottom:2px}
+.crd-abb-testa h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.crd-abb-testa p{margin:3px 0 0;font-size:13.5px;font-weight:600}
+.crd-abb-vai{font-size:13px;color:var(--ink);text-decoration:none;border:1px solid var(--border);
+  border-radius:9px;padding:7px 14px;white-space:nowrap;flex:none}
+.crd-abb-vai:hover{border-color:var(--border-strong);background:var(--surface-2)}
+.crd-abb-spiega{color:var(--ink-secondary);font-size:13px;line-height:1.6;margin:12px 0 0;max-width:78ch}
+.crd-abb-righe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;
+  margin:18px 0 0;padding-top:16px;border-top:1px solid var(--border)}
+.crd-abb-righe > div{display:flex;flex-direction:column;gap:2px}
+.crd-abb-righe span{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-secondary)}
+.crd-abb-righe b{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.crd-abb-righe em{font-style:normal;font-size:11.5px;color:var(--ink-secondary)}
+.crd-abb-moduli{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}
+.crd-abb-moduli span{font-size:11.5px;color:var(--ink-secondary);border:1px solid var(--border);
+  border-radius:999px;padding:3px 10px}
+
+.crd-kpi{margin:0 0 18px}
+.crd-avviso{border:1px solid var(--border-strong);border-radius:12px;padding:13px 16px;
+  font-size:13.5px;line-height:1.55;margin:0 0 18px}
+
+/* Il modo «chiave tua»: la pagina non resta vuota */
+.crd-modo{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;background:var(--surface);
+  border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin:0 0 20px}
+.crd-modo b{font-size:16px}
+.crd-modo p{color:var(--ink-secondary);font-size:13.5px;line-height:1.6;margin:8px 0 0;max-width:62ch}
+.crd-modo-alt{padding-top:12px;border-top:1px solid var(--border);margin-top:14px !important}
+
+.crd-rich{display:flex;flex-direction:column;gap:8px;background:var(--surface-2);
+  border:1px solid var(--border);border-radius:12px;padding:16px}
+.crd-rich b{font-size:14px}
+.crd-rich span{font-size:12.5px;color:var(--ink-secondary);line-height:1.55}
+.crd-rich textarea{background:var(--bg);border:1px solid var(--border);color:var(--ink);
+  border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;resize:vertical;width:100%}
+.crd-rich button{background:var(--ink);color:var(--bg);border:0;border-radius:9px;padding:9px 16px;
+  font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.crd-rich button:disabled{opacity:.5;cursor:default}
+.crd-rich-err{font-style:normal;font-size:12.5px;color:var(--bad)}
+.crd-rich-fatta{border-color:color-mix(in srgb,var(--good) 40%,var(--border))}
+
+/* I pacchetti */
+.crd-panel{margin:0 0 18px}
+.crd-err{border:1px solid var(--bad);border-radius:10px;padding:11px 14px;margin:0 0 14px;
+  font-size:13px;line-height:1.55;color:var(--ink)}
+.crd-packs{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.crd-pack{position:relative;display:flex;flex-direction:column;gap:5px;
+  background:var(--surface-2);border:1px solid var(--border);border-radius:13px;padding:18px 18px 16px}
+.crd-consigliato{border-color:color-mix(in srgb,var(--accent) 55%,var(--border));
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 22%,transparent)}
+.crd-tag{position:absolute;top:-9px;left:14px;font-size:10.5px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.05em;background:var(--surface);color:var(--ink-secondary);
+  border:1px solid var(--border-strong);border-radius:999px;padding:2px 9px}
+.crd-tag-blu{background:var(--accent);color:#fff;border-color:transparent}
+.crd-nome{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-secondary)}
+.crd-prezzo{font-size:28px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.crd-valore{font-size:13px;color:var(--ink-secondary)}
+.crd-fa{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--border);
+  display:flex;flex-direction:column;gap:3px}
+.crd-fa li{font-size:12.5px;color:var(--ink-secondary)}
+.crd-fa li b{color:var(--ink);font-variant-numeric:tabular-nums}
+.crd-fa-vuoto{font-size:11.5px;color:var(--ink-secondary);line-height:1.5;margin:10px 0 0;
+  padding-top:10px;border-top:1px solid var(--border)}
+.crd-resa{font-size:12px;color:var(--ink-secondary);margin:8px 0 2px}
+.crd-cta{margin-top:10px;background:var(--ink);color:var(--bg);border:0;border-radius:9px;
+  padding:10px 14px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;width:100%}
+.crd-cta:disabled{background:var(--surface);color:var(--ink-secondary);
+  border:1px solid var(--border);cursor:default}
+.crd-nota-pack{font-style:normal;font-size:11px;color:var(--series-3);margin-top:6px;text-align:center}
+.crd-nota{color:var(--ink-secondary);font-size:12.5px;line-height:1.6;margin:14px 0 0;max-width:78ch}
+
+@media (max-width:820px){
+  .crd-modo{grid-template-columns:1fr}
+  .crd-abb-testa{flex-direction:column;gap:10px}
+}
+
+/* ── Crediti nella plancia: imbuto e richieste ───────────────────────────── */
+.cpl-panel{margin-top:18px}
+.cpl-err{border:1px solid var(--bad);border-radius:9px;padding:10px 13px;margin:0 0 12px;font-size:13px}
+.cpl-rich{display:flex;flex-direction:column;gap:12px}
+.cpl-r{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;
+  border:1px solid var(--border);border-radius:11px;padding:14px 16px}
+.cpl-r > div:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cpl-r b{font-size:14px}
+.cpl-r span{font-size:13px;color:var(--ink)}
+.cpl-r em{font-style:normal;font-size:12.5px;color:var(--ink-secondary)}
+.cpl-r i{font-style:normal;font-size:11.5px;color:var(--ink-secondary)}
+.cpl-r p{margin:6px 0 0;font-size:12px;line-height:1.55;color:var(--ink-secondary);max-width:70ch}
+.cpl-azioni{display:flex;gap:8px;flex:none}
+.cpl-azioni button{background:var(--surface-2);border:1px solid var(--border);color:var(--ink);
+  border-radius:9px;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer}
+.cpl-azioni button:hover{border-color:var(--border-strong)}
+.cpl-azioni button:disabled{opacity:.5;cursor:default}
+.cpl-azioni .cpl-si{background:var(--ink);color:var(--bg);border-color:transparent;font-weight:600}
+@media (max-width:700px){.cpl-r{flex-direction:column}}

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { verificaFirma, EVENTI, primo, importo, type EventoWhop } from "@/lib/whop";
-import { accredita } from "@/lib/crediti";
+import { accredita, intentiAperti } from "@/lib/crediti";
+import { abbinaIntento } from "@/lib/crediti-conti";
 
 export const dynamic = "force-dynamic";
 
@@ -112,9 +113,37 @@ export async function POST(req: Request) {
         const p = pack as { slug: string; valore_eur: number; prezzo_eur: number } | null;
         if (!p) { await chiudi("errore", `pacchetto ${map.target} inesistente`, brand); return NextResponse.json({ ok: true }); }
 
+        // L'INTENTO che ha aperto questo checkout. Il cliente ha premuto
+        // «Ricarica» sul nostro sito e quella riga esiste gia': va CHIUSA, non
+        // affiancata da una seconda. Se il riferimento e' tornato indietro
+        // l'aggancio e' una prova; altrimenti resta l'ipotesi piu' recente
+        // dello stesso brand per lo stesso pacchetto, dichiarata come tale.
+        const rifNostro = primo(d, "metadata.rif", "metadata.riferimento", "rif") ?? null;
+        const agganciato = abbinaIntento(
+          { brand, pack_slug: p.slug, riferimento: rifNostro, quando: new Date().toISOString() },
+          await intentiAperti(brand),
+        );
+        if (agganciato) {
+          await supabase.from("credit_orders").update({
+            stato: "pagato", chiuso_come: agganciato.come, chiuso_il: new Date().toISOString(),
+            provider_ref: ref, prezzo_eur: pagato || p.prezzo_eur,
+          }).eq("id", agganciato.id).eq("stato", "iniziato");
+          await accredita({
+            brand, importo: p.valore_eur, tipo: "acquisto",
+            orderId: agganciato.id, nota: `Whop · ${p.slug}`,
+          });
+          await chiudi("crediti_accreditati", null, brand);
+          return NextResponse.json({ ok: true, accreditato: p.valore_eur, intento: agganciato.come });
+        }
+
+        // Nessun intento: il pagamento e' partito da fuori (un link diretto, un
+        // rinnovo). Nasce la sua riga, e il fatto che non ci sia un intento
+        // resta scritto invece di essere indistinguibile da uno chiuso.
         const { data: ordine, error: eo } = await supabase.from("credit_orders").insert({
           brand, pack_slug: p.slug, prezzo_eur: pagato || p.prezzo_eur,
           valore_eur: p.valore_eur, provider: "whop", provider_ref: ref, stato: "pagato",
+          chiuso_il: new Date().toISOString(),
+          nota: "pagamento senza intento: non e' partito dalla pagina Crediti",
         }).select("id").single();
         // Ordine già registrato: l'evento è una ripetizione arrivata con un
         // `webhook-id` nuovo. Non si accredita due volte.

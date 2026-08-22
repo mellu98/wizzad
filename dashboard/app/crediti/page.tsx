@@ -1,36 +1,66 @@
+import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
+import Testata from "@/components/Testata";
+import CreditiPacchetti from "@/components/CreditiPacchetti";
+import CreditiRichiesta from "@/components/CreditiRichiesta";
 import { brandAttivo } from "@/lib/brand";
-import { modoCrediti, saldoCrediti, movimenti, listinoPacchetti } from "@/lib/crediti";
+import {
+  modoCrediti, saldoCrediti, movimenti, listinoPacchetti,
+  costiMisurati, consumoRecente, richiesteAperte,
+} from "@/lib/crediti";
+import { leggiConto } from "@/lib/account";
 import { leggiBudget } from "@/lib/studio/budget";
+import { autonomia } from "@/lib/crediti-conti";
+import { prezzoIn } from "@/lib/valute";
 
 export const dynamic = "force-dynamic";
-
 export const metadata = { title: "Crediti — Jarvis" };
 
-// Il saldo del cliente, e cosa lo consuma.
+// Cosa paghi, e con cosa generi.
 //
-// Due modi, e la pagina dice quale è attivo invece di mostrare un saldo che
-// per metà degli account non significa niente: chi usa la propria chiave KIE
-// paga il fornitore e qui non ha nulla da vedere.
+// Sono due cose diverse e la pagina le tiene separate perché lo sono davvero:
+// l'**abbonamento** è l'accesso al prodotto, i **crediti** sono il carburante
+// delle generazioni. Un cliente può avere l'uno senza gli altri — anzi, oggi
+// quasi tutti hanno l'abbonamento e pagano il fornitore con la propria chiave.
+//
+// Prima questa pagina, per quegli account, era vuota: un titolo e un
+// paragrafo. Una pagina che non dice a un cliente quanto paga e cosa ha
+// comprato non è una pagina di fatturazione.
+//
+// Il pannello che GESTISCE l'abbonamento (disdetta, cambio piano) resta uno
+// solo, in Impostazioni: due posti dove premere «disdici» sono due verità che
+// prima o poi divergono. Qui c'è il riepilogo e il link.
+
+const FINESTRA = 14;
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const quando = (v: string) =>
   new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const giorno = (v: string | null) =>
+  v ? new Date(v + "T00:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "—";
 
 const NOME_TIPO: Record<string, string> = {
   acquisto: "Ricarica", bonus: "Regalo", premio: "Premio",
   consumo: "Generazione", rimborso: "Rimborso", correzione: "Correzione",
 };
 
+const COLORE_STATO: Record<string, string> = {
+  attivo: "crd-good", gratuito: "crd-good", prova: "crd-warn",
+  prova_scaduta: "crd-bad", in_disdetta: "crd-warn", chiuso: "crd-bad", sospeso: "crd-bad",
+};
+
 export default async function CreditiPage() {
   const BRAND = await brandAttivo();
-  const [modo, saldo, righe, listino, budget] = await Promise.all([
-    modoCrediti(BRAND), saldoCrediti(BRAND), movimenti(BRAND), listinoPacchetti(), leggiBudget(),
+  const [modo, saldo, righe, listino, budget, conto, costi, consumato, richieste] = await Promise.all([
+    modoCrediti(BRAND), saldoCrediti(BRAND), movimenti(BRAND), listinoPacchetti(),
+    leggiBudget(), leggiConto(BRAND), costiMisurati(), consumoRecente(BRAND, FINESTRA),
+    richiesteAperte(BRAND),
   ]);
 
-  const giorniAlSecco = budget.speso > 0 && saldo.saldo > 0
-    ? Math.floor(saldo.saldo / (budget.speso || 1))
-    : null;
+  const jarvis = modo === "jarvis";
+  const auto = autonomia(saldo.saldo, consumato, FINESTRA);
+  const q = conto.quadro;
+  const chiestoJarvis = richieste.some((r) => r.tipo === "passa_a_jarvis");
 
   return (
     <div className="shell">
@@ -40,110 +70,160 @@ export default async function CreditiPage() {
           <div className="breadcrumb"><span>⌂</span><span className="cur">Crediti</span></div>
         </div>
 
-        <div className="hero" style={{ marginBottom: 20 }}>
-          <div className="greet">{modo === "jarvis" ? "crediti Jarvis" : "chiave tua"}</div>
-          <h1 style={{ fontSize: 26 }}>
-            {modo === "jarvis" ? eur.format(saldo.saldo) : "Paghi il fornitore direttamente"}
-          </h1>
-          <p className="sim-note" style={{ maxWidth: 720, marginTop: 8 }}>
-            {modo === "jarvis" ? (
-              <>
-                Il saldo è in <b>euro di generazione</b>, non in crediti di un fornitore: un
-                credito che cambia valore quando il fornitore ritocca il listino è un saldo
-                che non ti si può promettere. Ogni immagine e ogni clip scalano il costo
-                reale, quello che vedi già nella libreria.
-              </>
-            ) : (
-              <>
-                Questo account usa la <b>propria chiave KIE</b>: le generazioni le paghi
-                direttamente al fornitore e qui non c&apos;è nessun saldo da consumare. Il
-                tetto giornaliero in Studio → Motori resta il tuo freno.
-              </>
-            )}
-          </p>
+        <Testata
+          titolo={<>Cosa paghi, e con cosa generi</>}
+          aiuto={
+            <>
+              <b>Due cose diverse</b> — L&apos;<b>abbonamento</b> è l&apos;accesso al prodotto e si
+              paga ogni mese. I <b>crediti</b> sono il carburante delle generazioni, e si consumano
+              solo se le clip girano sul nostro pool. Chi usa la propria chiave KIE paga il
+              fornitore direttamente e qui non ha un saldo: non è un errore, è l&apos;altro modo.
+              Disdetta e cambio piano si fanno da Impostazioni — il posto è uno solo apposta.
+            </>
+          }
+        />
+
+        {/* ── L'abbonamento: sempre, in tutti e due i modi ────────────── */}
+        <div className="crd-abb">
+          <div className="crd-abb-testa">
+            <div>
+              <span className="crd-abb-occhio">il tuo piano</span>
+              <h2>{conto.piano?.nome ?? conto.plan ?? "—"}</h2>
+              <p className={COLORE_STATO[q.stato] ?? ""}>{q.titolo}</p>
+            </div>
+            <Link className="crd-abb-vai" href="/impostazioni">Gestisci →</Link>
+          </div>
+
+          <p className="crd-abb-spiega">{q.spiegazione}</p>
+
+          <div className="crd-abb-righe">
+            <div>
+              <span>Canone</span>
+              <b>{conto.canone.totale > 0 ? prezzoIn(conto.canone.totale, conto.valuta, conto.tasso) : "gratuito"}</b>
+              {conto.canone.oltre > 0 && <em>{conto.canone.oltre} posizioni oltre l&apos;incluso</em>}
+            </div>
+            <div>
+              <span>{q.stato === "prova" ? "La prova finisce" : q.stato === "in_disdetta" ? "Accesso fino al" : "Prossimo rinnovo"}</span>
+              <b>{giorno(q.scadenza)}</b>
+              {q.giorni != null && <em>{q.giorni >= 0 ? `fra ${q.giorni} giorni` : `${-q.giorni} giorni fa`}</em>}
+            </div>
+            <div>
+              <span>Prossimo addebito</span>
+              <b>{conto.prossimo > 0 ? prezzoIn(conto.prossimo, conto.valuta, conto.tasso) : "—"}</b>
+              {conto.scontoAttivo != null && <em className="crd-good">−{conto.scontoAttivo}% applicato</em>}
+            </div>
+            <div>
+              <span>Tetto AI del piano</span>
+              <b>{eur.format(budget.daily_cap)}/giorno</b>
+              <em>limita la velocità, non il totale</em>
+            </div>
+          </div>
+
+          {conto.moduli.length > 0 && (
+            <div className="crd-abb-moduli">
+              {conto.moduli.map((m) => <span key={m}>{m}</span>)}
+            </div>
+          )}
         </div>
 
-        {modo === "jarvis" && (
+        {/* ── Il carburante ───────────────────────────────────────────── */}
+        {jarvis ? (
           <>
-            <section>
-              <div className="kpis">
-                <div className="kpi" style={{ ["--kpi-accent" as string]: saldo.saldo > 0 ? "var(--good)" : "var(--bad)" }}>
-                  <div className="head"><span className="label">Saldo</span></div>
-                  <div className="value">{eur.format(saldo.saldo)}</div>
-                  <div className="detail">
-                    {giorniAlSecco !== null
-                      ? `al ritmo di oggi durano ~${giorniAlSecco} giorni`
-                      : "nessun consumo oggi"}
-                  </div>
-                </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
-                  <div className="head"><span className="label">Ricaricato</span></div>
-                  <div className="value">{eur.format(saldo.accreditato)}</div>
-                  <div className="detail">da quando esiste questo account</div>
-                </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
-                  <div className="head"><span className="label">Consumato</span></div>
-                  <div className="value">{eur.format(Math.abs(saldo.consumato))}</div>
-                  <div className="detail">costo reale delle generazioni, non stime</div>
-                </div>
-                <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-4)" }}>
-                  <div className="head"><span className="label">Tetto giornaliero</span></div>
-                  <div className="value">{eur.format(budget.daily_cap)}</div>
-                  <div className="detail">
-                    limita la velocità di spesa, il saldo limita il totale: vale il più stretto
-                  </div>
+            <div className="kpis crd-kpi">
+              <div className="kpi" style={{ ["--kpi-accent" as string]: saldo.saldo > 0 ? "var(--good)" : "var(--bad)" }}>
+                <div className="head"><span className="label">Saldo</span></div>
+                <div className="value">{eur.format(saldo.saldo)}</div>
+                <div className="detail">
+                  {auto.giorni == null
+                    ? "non stai consumando: la durata non si sa, e «infinito» sarebbe una bugia"
+                    : `al ritmo di ${eur.format(auto.ritmo)}/giorno durano ~${auto.giorni} giorni`}
                 </div>
               </div>
-            </section>
-
-            <div className="panel" style={{ marginTop: 18 }}>
-              <div className="panel-head">
-                <h3>Ricarica</h3>
-                <span className="tk-muted">il pagamento passa da Whop</span>
+              <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
+                <div className="head"><span className="label">Ricaricato</span></div>
+                <div className="value">{eur.format(saldo.accreditato)}</div>
+                <div className="detail">da quando esiste questo account</div>
               </div>
-              <div className="cred-packs">
-                {listino.map((p) => (
-                  <div className="cred-pack" key={p.slug}>
-                    <b>{p.nome}</b>
-                    <span className="cred-prezzo">{eur.format(p.prezzo)}</span>
-                    <em>{eur.format(p.valore)} di generazione</em>
-                    {p.bonus > 0 && <span className="cred-bonus">+{eur.format(p.bonus)} in regalo</span>}
-                    {p.whop ? (
-                      <a className="lp2-cta" href={`https://whop.com/checkout/${p.whop}`} target="_blank" rel="noreferrer">
-                        Ricarica
-                      </a>
-                    ) : (
-                      <span className="tk-muted cred-manca">
-                        Non ancora collegato a Whop: scrivici e lo attiviamo a mano.
-                      </span>
-                    )}
-                  </div>
-                ))}
+              <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
+                <div className="head"><span className="label">Consumato</span></div>
+                <div className="value">{eur.format(Math.abs(saldo.consumato))}</div>
+                <div className="detail">costo reale delle generazioni, non stime</div>
+              </div>
+              <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-4)" }}>
+                <div className="head"><span className="label">Ultimi {FINESTRA} giorni</span></div>
+                <div className="value">{eur.format(consumato)}</div>
+                <div className="detail">è il ritmo su cui è calcolata l&apos;autonomia</div>
               </div>
             </div>
 
-            <div className="panel" style={{ marginTop: 18 }}>
-              <div className="panel-head">
-                <h3>Movimenti</h3>
-                <span className="tk-muted">ultimi {righe.length}</span>
+            {auto.livello === "agli_sgoccioli" && (
+              <div className="crd-avviso crd-bad">
+                Il saldo sta finendo. Quando arriva a zero le generazioni si fermano da sole:
+                non partono a metà e non lasciano un&apos;ad incompleta, ma nemmeno partono.
               </div>
-              <div className="inv-lista">
-                {righe.map((r) => (
-                  <div className="inv-riga" key={r.id}>
-                    <span>
-                      <b>{NOME_TIPO[r.tipo] ?? r.tipo}</b>
-                      {r.nota && <em className="tk-muted"> · {r.nota}</em>}
-                    </span>
-                    <em className="tk-muted">{quando(r.creato_il)}</em>
-                    <span className={Number(r.importo_eur) > 0 ? "tk-good" : "tk-muted"}>
-                      {Number(r.importo_eur) > 0 ? "+" : ""}{eur.format(Number(r.importo_eur))}
-                    </span>
-                  </div>
-                ))}
-                {!righe.length && <p className="tk-muted">Nessun movimento ancora.</p>}
-              </div>
-            </div>
+            )}
           </>
+        ) : (
+          <div className="crd-modo">
+            <div>
+              <b>Paghi il fornitore direttamente</b>
+              <p>
+                Questo account usa la <b>propria chiave KIE</b>: le generazioni le paghi al
+                fornitore e qui non c&apos;è un saldo da consumare. Il freno è il tetto giornaliero
+                in <Link className="day-link" href="/studio/motori">Studio → Motori</Link>.
+              </p>
+              <p className="crd-modo-alt">
+                Con i <b>crediti Jarvis</b> le clip girano sul nostro pool: non serve la tua chiave,
+                non devi ricaricare da un&apos;altra parte, e il costo di ogni generazione lo vedi
+                riga per riga qui sotto. Il passaggio lo attiviamo noi.
+              </p>
+            </div>
+            <CreditiRichiesta
+              tipo="passa_a_jarvis"
+              aperta={chiestoJarvis}
+              etichetta="Passa ai crediti Jarvis"
+              spiegazione="Cambia chi paga il fornitore, quindi la richiesta arriva a noi invece di applicarsi da sola. Le tue generazioni non si fermano nel frattempo."
+            />
+          </div>
+        )}
+
+        {/* ── I pacchetti ─────────────────────────────────────────────── */}
+        <div className="panel crd-panel">
+          <div className="panel-head">
+            <h3>Blocchi di crediti</h3>
+            <span className="tk-muted">il pagamento passa da Whop</span>
+          </div>
+          <CreditiPacchetti
+            packs={listino.map((p) => ({ slug: p.slug, nome: p.nome, prezzo: p.prezzo, valore: p.valore, whop: p.whop }))}
+            costi={costi}
+            ritmo={consumato / FINESTRA}
+            acquistabile={jarvis}
+          />
+        </div>
+
+        {/* ── I movimenti ─────────────────────────────────────────────── */}
+        {jarvis && (
+          <div className="panel crd-panel">
+            <div className="panel-head">
+              <h3>Movimenti</h3>
+              <span className="tk-muted">ultimi {righe.length}</span>
+            </div>
+            <div className="inv-lista">
+              {righe.map((r) => (
+                <div className="inv-riga" key={r.id}>
+                  <span>
+                    <b>{NOME_TIPO[r.tipo] ?? r.tipo}</b>
+                    {r.nota && <em className="tk-muted"> · {r.nota}</em>}
+                  </span>
+                  <em className="tk-muted">{quando(r.creato_il)}</em>
+                  <span className={Number(r.importo_eur) > 0 ? "tk-good" : "tk-muted"}>
+                    {Number(r.importo_eur) > 0 ? "+" : ""}{eur.format(Number(r.importo_eur))}
+                  </span>
+                </div>
+              ))}
+              {!righe.length && <p className="tk-muted">Nessun movimento ancora.</p>}
+            </div>
+          </div>
         )}
       </main>
     </div>

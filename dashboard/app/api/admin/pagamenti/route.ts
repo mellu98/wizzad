@@ -124,6 +124,49 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, saldo: r.saldo });
     }
 
+    // ── Evadere una richiesta del cliente ───────────────────────────────────
+    //
+    // Accogliere «passa a Jarvis» APPLICA il cambio: rispondere «accolta»
+    // lasciando l'account com'era darebbe al cliente la conferma di una cosa
+    // che non e' successa, e se ne accorgerebbe alla prima generazione.
+    // Rifiutare non tocca niente, ma il motivo resta scritto.
+    if (azione === "richiesta_evadi") {
+      const id = Number(body.id);
+      const accolta = body.esito === "accolta";
+      if (!id) return NextResponse.json({ ok: false, error: "id obbligatorio" }, { status: 400 });
+
+      const { data: r } = await supabase.from("crediti_richieste")
+        .select("id, brand, tipo, stato").eq("id", id).maybeSingle();
+      const rich = r as { id: number; brand: string; tipo: string; stato: string } | null;
+      if (!rich) return NextResponse.json({ ok: false, error: "richiesta inesistente" }, { status: 404 });
+      if (rich.stato !== "aperta") return NextResponse.json({ ok: false, error: "richiesta gia' evasa" }, { status: 409 });
+
+      if (accolta && (rich.tipo === "passa_a_jarvis" || rich.tipo === "torna_a_chiave")) {
+        const modo = rich.tipo === "passa_a_jarvis" ? "jarvis" : "kie_diretto";
+        const { error: em } = await supabase.from("accounts")
+          .update({ crediti_modo: modo, updated_at: new Date().toISOString() }).eq("brand", rich.brand);
+        if (em) throw em;
+      }
+
+      const { error } = await supabase.from("crediti_richieste").update({
+        stato: accolta ? "accolta" : "rifiutata",
+        evaso_da: attore, evaso_il: new Date().toISOString(),
+        esito_nota: (body.nota as string) || null,
+      }).eq("id", id).eq("stato", "aperta");
+      if (error) throw error;
+
+      // `traccia` usa il brand del corpo, che qui non c'e': il brand e' quello
+      // della richiesta. Si registra esplicito invece di far finire la riga
+      // sotto il tenant sbagliato.
+      await registra({
+        brand: rich.brand, attore, ruolo: io?.ruolo ?? "superadmin",
+        azione: "crediti_evasa", oggetto: rich.tipo,
+        dettaglio: { esito: accolta ? "accolta" : "rifiutata", id },
+        ip: ipDi(req),
+      });
+      return NextResponse.json({ ok: true, verified: true });
+    }
+
     // ── Abbinare un evento rimasto orfano ───────────────────────────────────
     //
     // Whop può mandare un pagamento di un'email che non conosciamo. L'evento

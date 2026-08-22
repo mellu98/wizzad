@@ -135,3 +135,147 @@ export async function listinoPacchetti() {
     bonus: Number(p.valore_eur) - Number(p.prezzo_eur),
   }));
 }
+
+// ─────────────────────────────────────────────────────────────
+// L'intento di comprare
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Il cliente sta per andare su Whop: si scrive PRIMA di mandarlo via.
+ *
+ * Senza questa riga, un checkout che non si chiude non lascia niente — e dalla
+ * plancia non si distingue «nessuno ha provato a comprare» da «tutti ci hanno
+ * provato e il pagamento è rotto». Sono due problemi diversi con la stessa
+ * faccia, e uno dei due costa tutto il fatturato.
+ *
+ * Il riferimento viaggia nell'URL: se Whop ce lo rimanda, il pagamento si
+ * aggancia a questo intento per PROVA; se non lo rimanda, resta l'ipotesi
+ * (stesso brand, stesso pacchetto, poco prima) — dichiarata come tale.
+ */
+export async function apriIntento(args: {
+  brand: string; packSlug: string; email?: string | null;
+}): Promise<{ ok: boolean; riferimento?: string; url?: string | null; error?: string }> {
+  const supabase = getServerSupabase();
+  const { data: pack } = await supabase.from("credit_packs")
+    .select("slug, nome, prezzo_eur, valore_eur, whop_plan_id, attivo")
+    .eq("slug", args.packSlug).maybeSingle();
+  const p = pack as { slug: string; prezzo_eur: number; valore_eur: number; whop_plan_id: string | null; attivo: boolean } | null;
+  if (!p || !p.attivo) return { ok: false, error: "Pacchetto inesistente o non più in vendita." };
+
+  const riferimento = `jv-${args.brand}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const { error } = await supabase.from("credit_orders").insert({
+    brand: args.brand, pack_slug: p.slug,
+    prezzo_eur: p.prezzo_eur, valore_eur: p.valore_eur,
+    provider: "whop", provider_ref: riferimento, riferimento,
+    stato: "iniziato", aperto_da: args.email ?? null,
+  });
+  if (error) return { ok: false, error: error.message };
+
+  // Senza prodotto collegato non si manda il cliente su una pagina che non
+  // esiste: l'intento resta scritto — così si vede che ci ha provato — e la
+  // pagina dice cosa fare invece di aprire un link rotto.
+  const url = p.whop_plan_id
+    ? `https://whop.com/checkout/${p.whop_plan_id}?rif=${encodeURIComponent(riferimento)}`
+    : null;
+  return { ok: true, riferimento, url };
+}
+
+/** Chiude un intento quando il pagamento arriva, dicendo COME è stato agganciato. */
+export async function chiudiIntento(id: number, come: "riferimento" | "ipotesi"): Promise<void> {
+  await getServerSupabase().from("credit_orders")
+    .update({ stato: "pagato", chiuso_come: come, chiuso_il: new Date().toISOString() })
+    .eq("id", id).eq("stato", "iniziato");
+}
+
+/** Gli intenti ancora aperti di un brand: servono ad agganciare un pagamento. */
+export async function intentiAperti(brand: string, limite = 20) {
+  const { data } = await getServerSupabase().from("credit_orders")
+    .select("id, brand, pack_slug, riferimento, creato_il")
+    .eq("brand", brand).eq("stato", "iniziato")
+    .order("creato_il", { ascending: false }).limit(limite);
+  return ((data as { id: number; brand: string; pack_slug: string; riferimento: string | null; creato_il: string }[]) ?? []);
+}
+
+// ─────────────────────────────────────────────────────────────
+// Le richieste che decide il CEO
+// ─────────────────────────────────────────────────────────────
+
+export type TipoRichiesta = "passa_a_jarvis" | "torna_a_chiave" | "ricarica_manuale";
+
+/**
+ * Il cliente chiede qualcosa che non può darsi da solo.
+ *
+ * Cambiare il modo di pagamento sposta CHI paga il fornitore: è una decisione
+ * commerciale, non una spunta. Ma una richiesta che finisce in una email non
+ * è tracciata da nessuna parte, e chi la manda non sa nemmeno se è arrivata.
+ *
+ * Premere due volte non produce due righe: l'indice unico sulle aperte lo
+ * impedisce, e la seconda pressione risponde «c'è già» invece di errore — dal
+ * punto di vista di chi preme il risultato è lo stesso, ed è quello che conta.
+ */
+export async function richiedi(args: {
+  brand: string; tipo: TipoRichiesta; nota?: string | null; email?: string | null;
+}): Promise<{ ok: boolean; gia?: boolean; error?: string }> {
+  const { error } = await getServerSupabase().from("crediti_richieste").insert({
+    brand: args.brand, tipo: args.tipo,
+    nota: args.nota ? String(args.nota).slice(0, 600) : null,
+    chiesto_da: args.email ?? null,
+  });
+  if (error) {
+    if (/duplicate key|unique/i.test(error.message)) return { ok: true, gia: true };
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
+}
+
+/** Le richieste aperte di questo brand: la pagina deve dire che è già partita. */
+export async function richiesteAperte(brand: string) {
+  const { data } = await getServerSupabase().from("crediti_richieste")
+    .select("id, tipo, nota, chiesto_il").eq("brand", brand).eq("stato", "aperta");
+  return ((data as { id: number; tipo: string; nota: string | null; chiesto_il: string }[]) ?? []);
+}
+
+// ─────────────────────────────────────────────────────────────
+// Cosa compra un euro, davvero
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * I costi MISURATI per tipo di output, con quanti campioni li reggono.
+ *
+ * Serve a tradurre «50 € di generazione» in «≈ 68 clip da 6-10s», che è
+ * l'unica forma in cui quel numero aiuta a decidere. Viene da
+ * `v_costo_output`, cioè da generazioni vere: il giorno in cui il fornitore
+ * alza i prezzi il numero scende da solo, invece di restare una promessa
+ * scritta a mano da qualche parte.
+ *
+ * La vista aggrega per tipo e modello, senza colonna `brand`: il costo di una
+ * clip è una proprietà del modello e della durata, non del cliente, ed è lo
+ * stesso per tutti. Qui non passa nessun dato di nessun tenant.
+ */
+export async function costiMisurati(): Promise<{ tipo: string; mediano: number | null; campioni: number }[]> {
+  const { data } = await getServerSupabase()
+    .from("v_costo_output").select("tipo_output, costo_mediano, riuscite");
+  const per = new Map<string, { somma: number; campioni: number }>();
+  for (const r of ((data as { tipo_output: string; costo_mediano: number | null; riuscite: number }[]) ?? [])) {
+    if (r.costo_mediano == null || !(r.riuscite > 0)) continue;
+    // Piu' modelli per lo stesso tipo: si pesa sui campioni, cosi' un motore
+    // usato due volte non sposta il numero come quello usato novanta.
+    const p = per.get(r.tipo_output) ?? { somma: 0, campioni: 0 };
+    p.somma += Number(r.costo_mediano) * r.riuscite;
+    p.campioni += r.riuscite;
+    per.set(r.tipo_output, p);
+  }
+  return [...per.entries()].map(([tipo, v]) => ({
+    tipo, mediano: v.campioni > 0 ? v.somma / v.campioni : null, campioni: v.campioni,
+  }));
+}
+
+/** Quanto ha consumato questo brand negli ultimi `giorni`, per calcolare il ritmo. */
+export async function consumoRecente(brand: string, giorni = 14): Promise<number> {
+  const da = new Date(Date.now() - giorni * 86_400_000).toISOString();
+  const { data } = await getServerSupabase().from("credit_ledger")
+    .select("importo_eur").eq("brand", brand).eq("tipo", "consumo").gte("creato_il", da);
+  return ((data as { importo_eur: number }[]) ?? [])
+    .reduce((s, r) => s + Math.abs(Number(r.importo_eur ?? 0)), 0);
+}

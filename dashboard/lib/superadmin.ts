@@ -162,6 +162,9 @@ export const NOME_AZIONE: Record<string, string> = {
   statiche_lotto: "ha lanciato un lotto di statiche",
   abbonamento_cambiato: "ha toccato abbonamenti o premi",
   ruota_girata: "ha girato la ruota",
+  crediti_checkout: "ha aperto un checkout crediti",
+  crediti_richiesta: "ha chiesto un cambio sui crediti",
+  crediti_evasa: "ha evaso una richiesta crediti",
 };
 
 export const NOME_PROBLEMA: Record<string, string> = {

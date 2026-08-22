@@ -36,7 +36,10 @@ export type Azione =
   | "statiche_lotto"
   | "abbonamento_cambiato"
   | "ruota_girata"
-  | "account_fuso";
+  | "account_fuso"
+  | "crediti_checkout"
+  | "crediti_richiesta"
+  | "crediti_evasa";
 
 export type VoceAudit = {
   brand?: string | null;

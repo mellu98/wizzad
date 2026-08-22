@@ -974,6 +974,38 @@ Il prestito finisce lì. Shopify, Meta e WiDrop restano fuori per sempre: quelli
 
 Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
 
+## La pagina Crediti — cosa paghi, e con cosa generi
+
+Sono **due soldi diversi** e la pagina li tiene separati perché lo sono davvero: l'**abbonamento** è l'accesso al prodotto, i **crediti** sono il carburante delle generazioni. Un cliente può avere l'uno senza gli altri — anzi oggi quasi tutti hanno l'abbonamento e pagano il fornitore con la propria chiave, e per loro la pagina era vuota: un titolo e un paragrafo.
+
+Il pannello che **gestisce** l'abbonamento (disdetta, cambio piano) resta uno solo, in `/impostazioni`. Qui c'è il riepilogo e il link: due posti dove premere «disdici» sono due verità che prima o poi divergono.
+
+### Le card dicono cosa ci fai, non quanto vale
+
+«50 € di generazione» non aiuta nessuno a decidere; «≈ 1.375 immagini o 68 clip da 6-10s» sì. Quei numeri vengono dal **costo mediano misurato** (`v_costo_output`), non da un listino scritto a mano: se il fornitore alza i prezzi scendono da soli.
+
+Tre regole in `lib/crediti-conti.ts` (**puro**, prove in `scripts/prova-crediti.ts`):
+
+- **un tipo con pochi campioni non entra.** Dire «≈ 3 clip da 15s» avendone misurata una sola è una promessa costruita su un caso;
+- **il «bonus» non è un bonus quando è negativo.** Un pacchetto da 29 € che dà 25 € di generazione ha un *ricarico* del 16%, ed è così che ci si guadagna. La pagina lo nascondeva quando era negativo, così il regalo si vedeva solo sui pacchetti grandi senza che si capisse perché;
+- **senza ritmo non si consiglia una taglia.** Un suggerimento costruito sul nulla è una spinta a comprare travestita da consiglio.
+
+L'autonomia del saldo è `null` quando il cliente non consuma: «mai» e «non lo so» non sono la stessa risposta, e «∞ giorni» sarebbe l'unica cosa peggiore di non scrivere niente.
+
+### L'intento si scrive prima di mandare via il cliente
+
+Cliccare «Ricarica» apriva Whop e non lasciava **niente**. Se il pagamento non si chiudeva, dalla plancia non si distingueva «nessuno compra» da «il pagamento è rotto» — due problemi diversi con la stessa faccia, e uno dei due costa tutto il fatturato.
+
+Ora il bottone passa dal server, che scrive una riga `credit_orders` in stato `iniziato` **prima** del redirect. Il webhook di Whop la **chiude** invece di affiancarne una seconda, e dichiara come l'ha agganciata: `riferimento` è una prova (Whop ci ha rimandato l'id che gli abbiamo passato nell'URL), `ipotesi` è un indizio (stesso brand, stesso pacchetto, entro sei ore). Stessa regola di `matched_by` in Track'em: un match debole non si presenta mai come certezza. Se la colonna «per ipotesi» cresce, il riferimento non torna indietro ed è un bug da chiudere.
+
+### Le richieste non vivono in una email
+
+Passare da «chiave tua» a «crediti Jarvis» sposta **chi paga il fornitore**: è una decisione commerciale, non una spunta. Il bottone deposita una riga in `crediti_richieste`, che il superadmin vede ed evade da `/admin/pagamenti` — accogliere *applica* davvero il cambio, perché rispondere «accolta» lasciando l'account com'era darebbe al cliente la conferma di una cosa che non è successa.
+
+Un indice unico sulle richieste aperte fa sì che premere due volte non produca due righe da confrontare fra loro.
+
+Tabelle: `crediti_richieste`, più quattro colonne su `credit_orders`. View: `v_credit_funnel`. Codice: `lib/crediti-conti.ts` (puro), `lib/crediti.ts`, `app/api/crediti/`, `components/CreditiPacchetti.tsx`, `components/CreditiPlancia.tsx`.
+
 ## Portare ads, avatar e Bibbie da un account all'altro
 
 Si guarda con le **miniature**, non con una tabella: la copertina di un'ad è il frame della sua prima scena e prende la forma vera del progetto (9:16, 1:1, 16:9), l'avatar mostra la sua prima foto di riferimento — quella che entra in ogni generazione. Con quindici ads di cinque clienti diversi, un nome come «infobusiness ad 1 test — variante — variante» non dice niente e un fotogramma dice tutto. La card è la stessa nei due posti (`components/CreativoCard.tsx`): un solo modo di guardare e di spostare.
