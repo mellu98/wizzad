@@ -6,7 +6,7 @@ import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { risolviModello, slotRiferimenti } from "@/lib/studio/models";
-import { allocaSlot, descriviAmbiente, cartaTesto, ancoraIdentita } from "@/lib/studio/coerenza";
+import { allocaSlot, perderebbeIlVolto, contestoEffettivo, descriviAmbiente, cartaTesto, ancoraIdentita } from "@/lib/studio/coerenza";
 import type { Riferimento, CartaIdentita, Ambiente } from "@/lib/studio/coerenza";
 import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
@@ -270,6 +270,11 @@ export async function POST(req: Request) {
     // I riferimenti della SCENA (un logo, un pack, una grafica): elementi che
     // il modello non può inventare e che devono comparire come sono.
     const refScena = (Array.isArray(sc.ref_urls) ? (sc.ref_urls as string[]) : []).slice(0, 4);
+    // Set e ambiente dichiarano le stesse quattro cose. Quando ci sono
+    // entrambi vince il fotogramma — una foto è prova, una descrizione è
+    // un'intenzione — e l'ambiente tace, foto dell'outfit comprese.
+    const contesto = contestoEffettivo(setUrl, ambiente);
+    if (setUrl) ambienteRefs = [];
     // Un'unica mappa dei riferimenti: prima il volto, poi il prodotto, poi gli
     // elementi di scena. Due etichettature separate si contraddicono e il
     // modello fonde le immagini.
@@ -293,7 +298,7 @@ export async function POST(req: Request) {
       // gliela si mostra.
       ...ambienteRefs.map((u) => ({
         url: u, ruolo: "outfit" as const,
-        etichetta: `the WARDROBE for this series${ambiente?.nome ? ` («${ambiente.nome}»)` : ""} — the character wears exactly these garments: same items, same colours, same fit, in every shot`,
+        etichetta: `the WARDROBE for this series${contesto?.nome ? ` («${contesto.nome}»)` : ""} — the character wears exactly these garments: same items, same colours, same fit, in every shot`,
       })),
       ...luogoRefs.map((u) => ({
         url: u, ruolo: "luogo" as const,
@@ -312,8 +317,14 @@ export async function POST(req: Request) {
     // slot buttati, cioè esattamente lo spazio di vestiti, luogo e luce.
     // L'allocatore è deterministico — stessi ingressi, stessa lista, stesso
     // ordine — ed è quella proprietà a far somigliare venti clip fra loro.
-    const maxRif = await slotRiferimenti({ kind: "image", progettoId: Number(sc.project_id) });
-    const coppie = allocaSlot(disponibili, maxRif);
+    const cap = await slotRiferimenti({ kind: "image", progettoId: Number(sc.project_id) });
+    // Un modello che non accetta riferimenti fa uscire una lista vuota anche
+    // con sei foto dell'avatar in mano: senza questo controllo la generazione
+    // partirebbe con un'altra faccia, e lo scopriresti a clip pagate.
+    if (!cap.accetta && perderebbeIlVolto(disponibili, cap.max)) {
+      return NextResponse.json({ ok: false, error: `"${cap.label}" non accetta immagini di riferimento: il volto dell'avatar non verrebbe rispettato. Scegli un modello con riferimenti (Integrazioni → Modelli) o togli l'avatar dalla scena.` }, { status: 400 });
+    }
+    const coppie = allocaSlot(disponibili, cap.max);
     const etichette = etichettaRiferimenti(coppie.map(({ etichetta }) => ({ url: "", cosa: etichetta })));
     const emozione = promptEmozione(sc.mood as string | null);
     const r = await avviaImmagine({
@@ -327,7 +338,7 @@ export async function POST(req: Request) {
           // L'ambiente subito dopo la regia: luogo, vestiti, luce e
           // inquadratura sono le quattro cose che cambiano fra due clip
           // della stessa serie se nessuno le ridichiara ogni volta.
-          descriviAmbiente(ambiente),
+          descriviAmbiente(contesto),
           "This image is the START FRAME of a video shot: render the very first moment of the described action as one strong still composition. Any camera movement mentioned describes the shot, not this frame.",
         ].filter(Boolean).join("\n"),
         camera: stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,

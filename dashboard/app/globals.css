@@ -12514,6 +12514,9 @@ a.clh-av:hover { border-color: var(--accent); }
 .amb-testa b{font-size:16px}
 .amb-testa p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.5;max-width:62ch}
 .amb-testa button{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px}
+.amb-avviso{background:rgba(200,150,40,.12);border:1px solid rgba(200,150,40,.4);
+  border-radius:6px;padding:10px 12px;font-size:12.5px;line-height:1.5;color:var(--muted);margin-bottom:12px}
+.amb-avviso b{color:var(--fg)}
 .amb-err{background:rgba(220,60,50,.12);border:1px solid rgba(220,60,50,.4);
   color:var(--bad);border-radius:6px;padding:9px 12px;font-size:13px;margin-bottom:12px}
 .amb-lista{display:grid;gap:8px}

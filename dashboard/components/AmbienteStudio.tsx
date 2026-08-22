@@ -29,6 +29,8 @@ export type Ambiente = {
 type Props = {
   /** l'ambiente attualmente scelto da chi ha aperto il pannello */
   attivo: number | null;
+  /** true se il progetto ha un SET: in quel caso il fotogramma vince e l'ambiente tace */
+  conSet?: boolean;
   luoghi: { id: number; name: string }[];
   onScegli: (id: number | null) => void;
   onChiudi: () => void;
@@ -36,7 +38,7 @@ type Props = {
 
 const VUOTO = { name: "", luogo_id: "", outfit: "", luce: "", inquadratura: "", reference_urls: "" };
 
-export default function AmbienteStudio({ attivo, luoghi, onScegli, onChiudi }: Props) {
+export default function AmbienteStudio({ attivo, conSet, luoghi, onScegli, onChiudi }: Props) {
   const [lista, setLista] = useState<Ambiente[]>([]);
   const [caricando, setCaricando] = useState(true);
   const [errore, setErrore] = useState<string | null>(null);
@@ -115,6 +117,14 @@ export default function AmbienteStudio({ attivo, luoghi, onScegli, onChiudi }: P
           <button type="button" onClick={onChiudi} aria-label="Chiudi">✕</button>
         </div>
 
+        {conSet && (
+          <div className="amb-avviso">
+            Questo progetto ha un <b>set</b>: un fotogramma che fissa già vestiti, luogo,
+            luce e camera. Finché c&apos;è, l&apos;ambiente resta zitto — una foto è una prova,
+            una descrizione è un&apos;intenzione, e due sorgenti che si contraddicono le sceglie il modello.
+            Togli il set per far parlare l&apos;ambiente.
+          </div>
+        )}
         {errore && <div className="amb-err">{errore}</div>}
 
         {modifica === null ? (

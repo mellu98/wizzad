@@ -1696,6 +1696,7 @@ export default function StudioBoard({
       {ambientePopup !== null && (
         <AmbienteStudio
           attivo={ambientePopup === "progetto" ? ambienteProgetto : (scene.find((x) => x.id === ambientePopup)?.ambiente_id ?? null)}
+          conSet={!!setUrl}
           luoghi={luoghi}
           onScegli={(aid) => {
             if (ambientePopup === "progetto") {

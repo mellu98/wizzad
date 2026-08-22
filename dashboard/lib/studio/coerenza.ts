@@ -116,6 +116,24 @@ export function allocaSlot(disponibili: Riferimento[], max: number): Riferimento
 }
 
 /**
+ * Il volto sopravvive all'allocazione?
+ *
+ * Serve perche' «zero slot» e «nessun riferimento da allegare» sono due cose
+ * diverse che producono la stessa lista vuota. Un modello che non accetta
+ * riferimenti (in catalogo ce n'e' uno, dichiarato) fa uscire una lista vuota
+ * anche quando l'avatar ha sei foto: se nessuno se ne accorge, l'ad si genera
+ * con un'altra faccia e il danno si scopre dopo aver pagato tutte le clip.
+ *
+ * Restituisce true quando c'era un volto da allegare e non ne e' entrato
+ * nemmeno uno: in quel caso la generazione va RIFIUTATA, non degradata.
+ */
+export function perderebbeIlVolto(disponibili: Riferimento[], max: number): boolean {
+  const c1 = disponibili.some((r) => r.url && r.ruolo === "volto");
+  if (!c1) return false;
+  return !allocaSlot(disponibili, max).some((r) => r.ruolo === "volto");
+}
+
+/**
  * L'ambiente: la combinazione salvata che tiene insieme una serie.
  * Non è il luogo da solo — è luogo + vestiti + luce + inquadratura, perché
  * cambiarne uno solo fra due clip si vede, e sono i quattro che si dimenticano.
@@ -144,6 +162,26 @@ export function descriviAmbiente(a: Ambiente | null): string {
   if (a.luce) parti.push(`Lighting: ${a.luce}. Same direction, same intensity, same colour temperature in every shot.`);
   if (a.inquadratura) parti.push(`Camera: ${a.inquadratura}. Same lens and same camera position; only the action changes between shots.`);
   return parti.join(" ");
+}
+
+/**
+ * Quale contesto vince quando ce ne sono due.
+ *
+ * Il SET del progetto è un fotogramma che fissa «vestiti, capelli, luogo, luce
+ * e posizione di camera». L'ambiente dichiara le stesse identiche quattro cose,
+ * in testo e foto. Sono due sorgenti per lo stesso fatto: se disaccordano — il
+ * set mostra un maglione nero e l'ambiente ne descrive uno bianco — il modello
+ * riceve una foto che dice A e un testo che dice B, e sceglie lui.
+ *
+ * Vince il set, e non per anzianità: una foto è prova, una descrizione è
+ * un'intenzione. È la stessa regola che vale per il prodotto e per il luogo.
+ * Quando c'è il set, l'ambiente tace del tutto — anche le sue foto di outfit,
+ * perché due sorgenti fotografiche di vestiti sono peggio di una.
+ *
+ * Restituisce l'ambiente da usare, oppure null se deve tacere.
+ */
+export function contestoEffettivo(setUrl: string | null | undefined, ambiente: Ambiente | null): Ambiente | null {
+  return setUrl ? null : ambiente;
 }
 
 /**

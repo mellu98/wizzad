@@ -249,9 +249,13 @@ export async function slotRiferimenti(opts: {
   kind: "image" | "video";
   richiesto?: string | number | null;
   progettoId?: number | null;
-}): Promise<number> {
+}): Promise<{ max: number; label: string; accetta: boolean }> {
   const scelta = await risolviModello(opts);
-  if (!scelta.ok) return 0;
+  // Modello non risolto: zero slot, ma NON e' un modello «senza riferimenti» —
+  // sara' la generazione vera a dare l'errore giusto. Dire qui che il modello
+  // rifiuta i riferimenti manderebbe fuori strada.
+  if (!scelta.ok) return { max: 0, label: "", accetta: true };
   const m = scelta.modello;
-  return m.ref_field && m.ref_max > 0 ? m.ref_max : 0;
+  const accetta = !!m.ref_field && m.ref_max > 0;
+  return { max: accetta ? m.ref_max : 0, label: m.label, accetta };
 }

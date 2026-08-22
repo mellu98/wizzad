@@ -8,7 +8,7 @@
  *
  *   npx tsx scripts/prova-coerenza.ts
  */
-import { allocaSlot, ripartisci, descriviAmbiente, cartaTesto, ancoraIdentita, QUOTE, PRIORITA } from "../lib/studio/coerenza";
+import { allocaSlot, ripartisci, perderebbeIlVolto, contestoEffettivo, descriviAmbiente, cartaTesto, ancoraIdentita, QUOTE, PRIORITA } from "../lib/studio/coerenza";
 import type { Riferimento, Ruolo } from "../lib/studio/coerenza";
 
 let ko = 0;
@@ -86,6 +86,21 @@ console.log("\nALLOCAZIONE");
   eq(senzaUrl.map((x) => x.url), ["volto-1"], "gli url vuoti vengono scartati");
 }
 
+console.log("\nIL VOLTO NON SI PERDE IN SILENZIO");
+{
+  // Il caso vero: un modello che non accetta riferimenti (in catalogo c'è
+  // google/nano-banana, ref_field nullo) fa uscire una lista vuota anche con
+  // sei foto in mano. Se nessuno se ne accorge, l'ad esce con un'altra faccia.
+  const conVolto = [...rif("volto", 6), ...rif("luogo", 2)];
+  ok(perderebbeIlVolto(conVolto, 0), "modello senza riferimenti + avatar = va rifiutato, non degradato");
+  ok(!perderebbeIlVolto(conVolto, 1), "con un solo slot il volto entra: si può procedere");
+  ok(!perderebbeIlVolto(conVolto, 14), "con tutti gli slot, nessun problema");
+  ok(!perderebbeIlVolto(rif("luogo", 3), 0), "senza avatar non si blocca niente: non c'è volto da perdere");
+  ok(!perderebbeIlVolto([], 0), "nessun riferimento: non è un errore");
+  ok(perderebbeIlVolto([{ url: "a", ruolo: "volto", etichetta: "x" }], 0), "basta un volto solo per far scattare il blocco");
+  ok(!perderebbeIlVolto([{ url: "", ruolo: "volto", etichetta: "x" }], 0), "un volto con url vuoto non è un volto");
+}
+
 console.log("\nAMBIENTE");
 {
   const a = { nome: "Studio casa", outfit: "black crewneck", luogo: "home office, wood desk", luce: "soft key from the left", inquadratura: "35mm, chest-up" };
@@ -102,6 +117,18 @@ console.log("\nAMBIENTE");
   const parziale = descriviAmbiente({ nome: "x", outfit: "white shirt", luogo: null, luce: null, inquadratura: null });
   ok(parziale.includes("Wardrobe: white shirt") && !parziale.includes("Location"),
      "i campi vuoti non producono frasi a vuoto che il modello riempirebbe");
+}
+
+console.log("\nSET CONTRO AMBIENTE");
+{
+  const amb = { nome: "x", outfit: "white shirt", luogo: "kitchen", luce: null, inquadratura: null };
+  eq(contestoEffettivo(null, amb), amb, "senza set, l'ambiente parla");
+  eq(contestoEffettivo("", amb), amb, "set vuoto = nessun set");
+  eq(contestoEffettivo("https://x/set.jpg", amb), null,
+     "col set il fotogramma vince: una foto è prova, una descrizione è un'intenzione");
+  eq(contestoEffettivo("https://x/set.jpg", null), null, "set senza ambiente: niente da dire");
+  eq(descriviAmbiente(contestoEffettivo("https://x/set.jpg", amb)), "",
+     "e il testo dell'ambiente non finisce nel prompt a contraddire la foto");
 }
 
 console.log("\nCARTA D'IDENTITÀ");
