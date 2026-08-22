@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { aggiornaJobInCorso } from "@/lib/studio/jobs";
+import { avanzaCoda } from "@/lib/studio/coda";
 import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,11 @@ export async function POST(req: Request) {
   const pid = Number(body.progetto_id);
 
   const agg = await aggiornaJobInCorso(20);
+  // Il secondo motore della coda: il polling di chi guarda. Se il callback
+  // del fornitore non arriva (host locale, rete), la coda avanza comunque
+  // finché una pagina è aperta — che è esattamente il funzionamento di prima,
+  // quindi il caso peggiore non perde niente.
+  await avanzaCoda(4).catch(() => {});
   if (!pid) {
     const supabase = getServerSupabase();
     const { data } = await supabase.from("studio_jobs").select("id")

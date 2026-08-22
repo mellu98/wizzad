@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
 import StudioSet from "@/components/StudioSet";
 import { PRESET_VOCE } from "@/lib/voce/preset";
-import { IN_VOLO_PER_BRAND } from "@/lib/studio/coda-conti";
 import StudioPresentatore from "@/components/StudioPresentatore";
 import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
@@ -593,66 +592,8 @@ export default function StudioBoard({
     } finally { setBusy((b) => ({ ...b, [`ref-${s.id}`]: false })); }
   }
 
-  // Le due ondate. Ogni riga del log è un fatto avvenuto, non una promessa.
-  /**
-   * Un batch si ferma al SECONDO errore identico.
-   *
-   * Prima si fermava solo sugli errori che contengono «Budget», e su qualunque
-   * altro guasto sistemico — il conto del fornitore a zero, un modello che non
-   * esiste, il prompt oltre il tetto — continuava a sparare tutte le richieste
-   * rimaste. È così che un problema solo diventava ventotto righe di errore
-   * identiche: sui dati veri i fallimenti arrivano in grappoli di 20, 7, 6, 26.
-   *
-   * Il confronto è sulla PRIMA riga normalizzata dell'errore, senza numeri: due
-   * messaggi che differiscono solo per «scena 4» o per un id sono lo stesso
-   * guasto.
-   */
-  function guasto(msg: string): string {
-    return (msg ?? "").toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 90);
-  }
-
-  /**
-   * Aspetta che la coda si svuoti, con intervallo crescente.
-   *
-   * Torna quante generazioni sono ancora in volo alla scadenza: zero significa
-   * che sono arrivate tutte, un numero maggiore va DETTO — «fatto» su una coda
-   * ancora piena è la bugia che faceva sembrare saltate delle scene che stavano
-   * solo arrivando tardi.
-   */
-  /**
-   * Non più di `IN_VOLO_PER_BRAND` generazioni in volo insieme.
-   *
-   * Il ciclo di «Genera tutto» aspetta la RISPOSTA di ogni POST, ma quella
-   * risposta arriva quando la generazione è PARTITA, non quando è finita: su
-   * ventotto scene partono tutte in pochi secondi. Il picco misurato sui dati
-   * veri è di ventidue job in volo insieme.
-   *
-   * Ventidue insieme non finisce prima — il collo di bottiglia è il fornitore —
-   * e peggiora tutto il resto: il budget si prenota tutto in una volta, la
-   * riconciliazione deve chiudere ventidue job in una richiesta sola, e un
-   * errore sistemico si moltiplica per ventidue prima che qualcuno lo veda.
-   */
-  async function aspettaUnPosto(): Promise<void> {
-    for (let i = 0; i < 60; i++) {
-      const attivi = await refresh();
-      if (attivi < IN_VOLO_PER_BRAND) return;
-      await new Promise((r) => setTimeout(r, 5000));
-    }
-  }
-
-  async function aspettaFine(secondiMax: number): Promise<number> {
-    let atteso = 0;
-    let passo = 6;
-    let attivi = await refresh();
-    while (attivi > 0 && atteso < secondiMax) {
-      await new Promise((r) => setTimeout(r, passo * 1000));
-      atteso += passo;
-      passo = Math.min(20, passo + 2);
-      attivi = await refresh();
-    }
-    return attivi;
-  }
-
+  // «Genera tutto»: il piano si scrive sul server (/api/studio/coda) e da lì
+  // avanza da solo. Ogni riga del log è un fatto avvenuto, non una promessa.
   async function generaTutto() {
     if (busy.tutto) return;
     // Chi preme «Genera tutto» su un progetto senza copione non deve ricevere
@@ -691,23 +632,13 @@ export default function StudioBoard({
     setBusy((b) => ({ ...b, tutto: true }));
     const log: string[] = [];
     const scrivi = (r: string) => { log.push(r); setTuttoLog(log.join("\n")); };
-    const visti = new Map<string, number>();
-    /** true = fermati. Il secondo errore identico è un guasto sistemico, non sfortuna. */
-    const ripetuto = (err: string): boolean => {
-      const k = guasto(err);
-      const n = (visti.get(k) ?? 0) + 1;
-      visti.set(k, n);
-      if (n < 2) return false;
-      scrivi(`⏹ Lo stesso errore due volte: mi fermo. Non è la scena, è il sistema — «${err.slice(0, 120)}»`);
-      return true;
-    };
     try {
-      const senzaImmagine = scene.filter((s) => !s.start_image_url && (s.prompt ?? "").trim());
       const senzaPrompt = scene.filter((s) => !(s.prompt ?? "").trim());
       if (senzaPrompt.length) scrivi(`⚠ ${senzaPrompt.length} scene senza regia: le salto (scrivi il prompt).`);
 
       // Il conto del FORNITORE, prima di partire. Il tetto di Jarvis limita la
       // velocità di spesa; questo dice se ne uscirà qualcosa.
+      const senzaImmagine = scene.filter((s) => !s.start_image_url && (s.prompt ?? "").trim());
       const daFare = Math.max(senzaImmagine.length, scene.filter((s) => !s.video_url && (s.prompt ?? "").trim()).length);
       if (daFare > 0) {
         const c = await post("/api/studio/genera", {
@@ -719,76 +650,59 @@ export default function StudioBoard({
         if (cap && !cap.parte) { scrivi("⏹ Non parto: dal fornitore non uscirebbe niente."); return; }
       }
 
-      if (senzaImmagine.length) {
-        scrivi(`① Immagini: ${senzaImmagine.length} da generare…`);
-        for (const s of senzaImmagine) {
-          await aspettaUnPosto();
-          const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "immagine" });
-          scrivi(j.ok ? `  scena ${s.idx}: immagine avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
-          if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
-          if (!j.ok && ripetuto(j.error ?? "")) return;
-        }
-        // L'attesa, misurata invece che indovinata.
-        //
-        // Erano 40 giri da 6 secondi: quattro minuti. Sui dati veri la mediana
-        // di un'immagine è 41 secondi, ma il 3,9% ci mette più di quattro
-        // minuti e la più lenta ne ha impiegati DICIANNOVE. Quelle scene
-        // arrivavano alla fase clip senza il frame iniziale e venivano
-        // saltate: la scena restava vuota e il log non diceva perché.
-        //
-        // Venticinque minuti di pazienza, e l'attesa si allunga da sola —
-        // 6 secondi all'inizio, fino a 20 — perché interrogare ogni sei
-        // secondi una generazione che ne impiegherà novecento è solo traffico.
-        const atteso = await aspettaFine(25 * 60);
-        scrivi(atteso === 0
-          ? "  immagini: tutte arrivate."
-          : `  ⚠ ${atteso} immagini ancora in corso dopo 25 minuti: le clip di quelle scene le farai dopo, il frame arriva comunque.`);
-      }
+      // Il piano si scrive SUL SERVER e da lì avanza da solo: prima era un
+      // ciclo for qui dentro, e chiudere la scheda a metà batch lasciava le
+      // scene successive non avviate. Ora il callback del fornitore fa da
+      // metronomo — ogni generazione che finisce tira la prossima — e questa
+      // pagina è solo uno dei motori, non l'unico.
+      const avvioLotto = new Date().toISOString();
+      const acc = await post("/api/studio/coda", { azione: "accoda", progetto_id: progettoId });
+      if (!acc.ok) { scrivi(`✗ ${acc.error}`); return; }
+      const voci = [
+        acc.immagini ? `${acc.immagini} ${t("immagini")}` : "",
+        acc.clip ? `${acc.clip} ${t("clip")}` : "",
+        acc.ridoppi ? `${acc.ridoppi} ${t("ridoppi")}` : "",
+      ].filter(Boolean).join(" + ");
+      scrivi(`In coda: ${voci || t("niente")} · ${acc.avviate_subito ?? 0} ${t("partite subito")}.`);
+      scrivi(t("La coda vive sul server: puoi chiudere questa scheda, il lavoro continua e lo ritrovi qui."));
 
-      const j2 = await post("/api/studio/refresh", { progetto_id: progettoId });
-      const fresche = (j2.ok ? j2.scene : scene) as Scena[];
-      // Le mani dichiarate sono una condizione della clip, non della scena: si
-      // salta come si salta una scena senza regia, invece di far fallire il
-      // batch scena per scena sullo stesso errore.
-      const manine = (s: Scena) => !!s.shot && s.shot !== "non_specificato";
-      const senzaMani = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim() && !manine(s));
-      if (senzaMani.length) {
-        // Non si salta più niente: senza dichiarazione valgono le mani libere,
-        // e il prompt lo dice al modello. Restava un blocco che fermava «Genera
-        // tutto» per un campo che ha un default sensato.
-        scrivi(`${senzaMani.length} scene senza mani dichiarate: le genero a mani libere. Se in una il prodotto va mostrato, scegli «prodotto in mano» e rigenerala.`);
-      }
-      const pronte = fresche.filter((s) => s.start_image_url && !s.video_url && (s.prompt ?? "").trim());
-      // Nessuna clip da fare non è una ragione per fermarsi: i ridoppi vengono
-      // dopo, e uscire qui li saltava — una variante con sole scene da
-      // ridoppiare non avrebbe fatto niente premendo «Genera tutto».
-      if (pronte.length === 0) {
-        scrivi("② Clip: nessuna scena pronta (serve l'immagine iniziale).");
-      } else {
-        scrivi(`② Clip: ${pronte.length} da generare…`);
-        for (const s of pronte) {
-          await aspettaUnPosto();
-          const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "video" });
-          scrivi(j.ok ? `  scena ${s.idx}: clip avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
-          if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
-          if (!j.ok && ripetuto(j.error ?? "")) return;
+      // Il polling: aggiorna le card E spinge la coda (la rotta «stato» fa un
+      // giro di motore a ogni chiamata). L'intervallo cresce da 6 a 20 secondi:
+      // interrogare ogni sei secondi una clip da novecento è solo traffico.
+      let passo = 6;
+      let fermi = 0;
+      const iniziato = Date.now();
+      let ultimo = "";
+      while (Date.now() - iniziato < 30 * 60_000) {
+        await new Promise((r) => setTimeout(r, passo * 1000));
+        passo = Math.min(20, passo + 2);
+        const st = await post("/api/studio/coda", { azione: "stato", progetto_id: progettoId, da: avvioLotto });
+        await refresh();
+        if (!st.ok) continue;
+        const riga = `${st.in_attesa} ${t("in attesa")} · ${st.in_volo} ${t("in volo")} · ${st.fatte} ${t("avviate")} · ${(st.fallite as unknown[]).length} ${t("fallite")}`;
+        if (riga !== ultimo) { scrivi(riga); ultimo = riga; fermi = 0; } else { fermi += 1; }
+        if (Number(st.in_attesa) === 0 && Number(st.in_volo) === 0) {
+          const fallite = st.fallite as { scene_id: number; tipo: string; errore: string | null }[];
+          if (fallite.length === 0) {
+            // «Avviata» per la coda vuol dire consegnata al fornitore: un job
+            // partito può ancora fallire di là, e quello lo dicono le card.
+            scrivi(`✓ ${t("Coda svuotata: tutto consegnato al fornitore. Se una card resta in errore, il suo job è fallito di là — l'errore vero sta sulla card.")}`);
+          } else {
+            scrivi(`⚠ ${fallite.length} ${t("non ce l'hanno fatta")}:`);
+            for (const f of fallite.slice(0, 6)) {
+              const sc = scene.find((x) => x.id === f.scene_id);
+              scrivi(`  ${t("scena")} ${sc?.idx ?? f.scene_id} (${f.tipo}): ${f.errore ?? "?"}`);
+            }
+          }
+          return;
+        }
+        // La coda sta aspettando una riprova programmata (fornitore a secco,
+        // errore transitorio): dirlo evita di fissare un log immobile.
+        if (fermi === 3 && st.prossima_ripresa) {
+          scrivi(`${t("In pausa fino alle")} ${new Date(String(st.prossima_ripresa)).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })} — ${t("riparte da sola, anche a scheda chiusa")}.`);
         }
       }
-      // ③ I ridoppi delle scene arrivate da una variante: la clip c'è già e dice
-      //    le parole di prima. Vanno in fondo perché costano un sesto di una
-      //    clip nuova, quindi il budget deve arrivarci.
-      const daRid = fresche.filter((s) => s.status === "ritocco");
-      if (daRid.length > 0) {
-        scrivi(`③ Ridoppi: ${daRid.length} clip da riportare sulla battuta nuova…`);
-        for (const s of daRid) {
-          const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "lipsync" });
-          scrivi(j.ok ? `  scena ${s.idx}: ridoppio avviato (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
-          if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
-          if (!j.ok && ripetuto(j.error ?? "")) return;
-        }
-      }
-
-      scrivi("I video richiedono minuti: lo stato si aggiorna da solo qui sotto.");
+      scrivi(t("Smetto di guardare da qui (la coda continua sul server): lo stato si aggiorna nelle card."));
       avviaPolling();
     } finally { setBusy((b) => ({ ...b, tutto: false })); }
   }

@@ -136,21 +136,30 @@ export function prossime(
 
 export const TENTATIVI_MAX = 3;
 
+/** Quanto si ferma un brand quando il conto del fornitore è a secco. */
+export const SOSPENSIONE_CREDITI_S = 30 * 60;
+
 export type Riprova =
   | { azione: "riprova"; fra: number; tentativo: number }
+  | { azione: "sospendi"; fra: number; motivo: string }
   | { azione: "arrenditi"; motivo: string };
 
 /**
  * Cosa fare dopo un fallimento.
  *
- * Due famiglie di errore, e trattarle uguale è il modo di sprecare soldi o
+ * TRE famiglie di errore, e trattarle uguale è il modo di sprecare soldi o
  * tempo:
  *
  * - **transitorio** — il fornitore è occupato, la rete è caduta, un 5xx. Si
  *   riprova con attesa crescente (30s, 2min, 8min): il quadruplo ogni volta,
  *   perché se il problema dura, insistere ogni trenta secondi non lo risolve e
  *   intanto tiene occupato un posto;
- * - **definitivo** — crediti finiti, modello inesistente, prompt rifiutato.
+ * - **crediti finiti** — riprovare SUBITO non li fa tornare, ma una ricarica
+ *   sì: la voce non muore, il BRAND si sospende per mezz'ora. È la differenza
+ *   fra «ricarichi e la coda riparte da sola» e ventotto righe fallite da
+ *   riaccodare a mano — che è esattamente il grappolo di errori identici che
+ *   questa coda esiste per eliminare;
+ * - **definitivo** — modello inesistente, prompt rifiutato, chiave sbagliata.
  *   Riprovare non cambia niente: cambia solo il momento in cui te lo dice.
  *
  * Il tetto di tre tentativi non è prudenza generica: una generazione che
@@ -160,8 +169,21 @@ export type Riprova =
 export function riprova(errore: string, tentativiFatti: number): Riprova {
   const e = errore.toLowerCase();
 
+  // Prima dei definitivi: «insufficient credits» contiene parole che
+  // sembrerebbero definitive, ma una ricarica lo risolve.
+  //
+  // La sospensione però ha un tetto: otto giri da mezz'ora sono quattro ore
+  // di conto a secco, e a quel punto la ricarica non sta arrivando — tenere
+  // la voce «in attesa» per sempre sarebbe la scena che gira all'infinito,
+  // solo spostata nella coda.
+  if (/credit|insufficient|balance|quota|not enough|top.?up/.test(e)) {
+    if (tentativiFatti >= 8) {
+      return { azione: "arrenditi", motivo: "il conto del fornitore è rimasto a secco per ore: ricarica e riaccoda" };
+    }
+    return { azione: "sospendi", fra: SOSPENSIONE_CREDITI_S, motivo: "il conto del fornitore è a secco: si riprova dopo la ricarica" };
+  }
+
   const definitivo =
-    /credit|insufficient|balance|quota|not enough/.test(e) ||
     /model|not found|unsupported|invalid|rifiut|policy|safety/.test(e) ||
     /unauthor|forbidden|401|403/.test(e);
   if (definitivo) return { azione: "arrenditi", motivo: "errore che non cambia riprovando" };
@@ -172,6 +194,99 @@ export function riprova(errore: string, tentativiFatti: number): Riprova {
   }
   // 30s, 120s, 480s: il quadruplo ogni volta.
   return { azione: "riprova", fra: 30 * 4 ** (tentativo - 1), tentativo };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Cosa si accoda, e quando una voce è pronta
+// ─────────────────────────────────────────────────────────────
+
+export type TipoVoce = "immagine" | "video" | "lipsync";
+
+export type ScenaCoda = {
+  id: number;
+  idx: number;
+  prompt: string | null;
+  start_image_url: string | null;
+  video_url: string | null;
+  status: string | null;
+};
+
+/**
+ * Cosa serve a un progetto, scena per scena.
+ *
+ * È la stessa decisione che «Genera tutto» prendeva nel browser, resa pura e
+ * quindi provabile: immagine dove manca il frame, clip dove manca la clip,
+ * ridoppio dove la variante ha lasciato una scena in `ritocco`.
+ *
+ * L'ordine codifica le ondate senza bisogno di ondate: le immagini stanno
+ * prima (idx), le clip dopo (1000+idx), i ridoppi in fondo (2000+idx) —
+ * costano un sesto di una clip nuova, quindi il budget deve arrivarci. La
+ * clip di una scena il cui frame non è ancora arrivato non parte comunque:
+ * lo dice `prontaPerAvvio`, non la posizione in coda.
+ */
+export function pianoAccodamento(scene: ScenaCoda[]): { scene_id: number; tipo: TipoVoce; ordine: number }[] {
+  const voci: { scene_id: number; tipo: TipoVoce; ordine: number }[] = [];
+  for (const s of scene) {
+    const conRegia = (s.prompt ?? "").trim() !== "";
+    if (s.status === "ritocco") {
+      // La scena di una variante: la clip c'è e dice le parole di prima.
+      voci.push({ scene_id: s.id, tipo: "lipsync", ordine: 2000 + s.idx });
+      continue;
+    }
+    if (!conRegia) continue; // senza regia non c'è niente da girare: si salta, come nel batch
+    if (!s.start_image_url) voci.push({ scene_id: s.id, tipo: "immagine", ordine: s.idx });
+    if (!s.video_url) voci.push({ scene_id: s.id, tipo: "video", ordine: 1000 + s.idx });
+  }
+  return voci;
+}
+
+export type Pronta =
+  | { esito: "avvia" }
+  | { esito: "aspetta"; motivo: string }
+  | { esito: "inutile"; motivo: string };
+
+/**
+ * Questa voce si può avviare ADESSO?
+ *
+ * La coda accoda tutto subito — anche la clip di una scena che non ha ancora
+ * il frame — e la dipendenza si risolve qui, al momento dell'avvio, guardando
+ * lo stato VERO della scena. È quello che rende il «Genera tutto» a scheda
+ * chiusa possibile: quando il frame arriva, la clip parte da sola.
+ *
+ * `inutile` non è un errore: il risultato esiste già (un doppio click, un
+ * frame generato a mano nel frattempo). Si chiude la voce senza spendere.
+ */
+export function prontaPerAvvio(tipo: TipoVoce, s: Pick<ScenaCoda, "start_image_url" | "video_url" | "status">): Pronta {
+  if (tipo === "immagine") {
+    return s.start_image_url
+      ? { esito: "inutile", motivo: "il frame c'è già" }
+      : { esito: "avvia" };
+  }
+  if (tipo === "video") {
+    if (s.video_url) return { esito: "inutile", motivo: "la clip c'è già" };
+    if (!s.start_image_url) return { esito: "aspetta", motivo: "manca il frame iniziale" };
+    return { esito: "avvia" };
+  }
+  // lipsync
+  return s.status === "ritocco"
+    ? { esito: "avvia" }
+    : { esito: "inutile", motivo: "la scena non è più in ritocco" };
+}
+
+/** Quanto si aspetta un frame che non arriva prima di dichiarare persa la clip. */
+export const ATTESA_FRAME_MAX_S = 40 * 60;
+
+/**
+ * Una voce che aspetta da troppo non aspetta: è persa, e va detto.
+ *
+ * Quaranta minuti perché la generazione più lenta mai misurata ne ha
+ * impiegati diciannove: il doppio del caso peggiore osservato, non un numero
+ * tondo. Oltre, il frame non sta arrivando — la sua generazione è fallita o
+ * non è mai partita — e una clip che «aspetta» per sempre è la stessa bugia
+ * della scena che gira all'infinito in pagina.
+ */
+export function attesaScaduta(creataIl: string, adesso: string): boolean {
+  return (new Date(adesso).getTime() - new Date(creataIl).getTime()) / 1000 > ATTESA_FRAME_MAX_S;
 }
 
 // ─────────────────────────────────────────────────────────────

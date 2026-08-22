@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { concludiPerExternalId } from "@/lib/studio/jobs";
+import { avanzaCoda } from "@/lib/studio/coda";
 import { tokenCallbackValido } from "@/lib/studio/callback";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   if (!taskId) return NextResponse.json({ ok: true, ignorato: "nessun taskId nel corpo" });
 
   const { esito, jobId } = await concludiPerExternalId(taskId);
-  return NextResponse.json({ ok: true, esito, job_id: jobId });
+
+  // Il metronomo della coda: ogni generazione che finisce libera un posto, e
+  // il posto libero tira la voce successiva. È QUESTO che fa avanzare un
+  // batch a scheda chiusa — il fornitore stesso spinge, a ogni consegna.
+  // Un errore del giro non deve sporcare il 200 al fornitore: il suo callback
+  // ha fatto il suo mestiere, il resto è nostro.
+  const giro = await avanzaCoda(4).catch(() => null);
+
+  return NextResponse.json({ ok: true, esito, job_id: jobId, coda: giro?.avviate ?? 0 });
 }
 
 // Alcuni fornitori verificano l'indirizzo con una GET prima di usarlo.

@@ -10,8 +10,9 @@
 
 import {
   posti, prossime, riprova, previsione, statoPool,
-  IN_VOLO_PER_BRAND, IN_VOLO_TOTALE, TENTATIVI_MAX,
-  type VoceCoda,
+  pianoAccodamento, prontaPerAvvio, attesaScaduta,
+  IN_VOLO_PER_BRAND, IN_VOLO_TOTALE, TENTATIVI_MAX, SOSPENSIONE_CREDITI_S,
+  type VoceCoda, type ScenaCoda,
 } from "../lib/studio/coda-conti";
 
 let ok = 0, ko = 0;
@@ -92,8 +93,18 @@ prova("…dopo 8 minuti la terza",
 prova(`alla ${TENTATIVI_MAX + 1}ª ci si arrende`,
   riprova("KIE HTTP 503", TENTATIVI_MAX).azione === "arrenditi");
 
-prova("crediti finiti NON si riprova: riprovare non li fa tornare",
-  riprova("Insufficient credits", 0).azione === "arrenditi");
+// Cambiato di proposito rispetto alla prima versione: «arrenditi» sui crediti
+// finiti trasformava una ricarica mancante in ventotto voci morte da
+// riaccodare a mano. Riprovare SUBITO non li fa tornare — una ricarica sì.
+prova("crediti finiti: si SOSPENDE il brand, la voce non muore",
+  riprova("Insufficient credits", 0).azione === "sospendi");
+prova("…per mezz'ora, il tempo di una ricarica",
+  (riprova("Insufficient credits", 0) as { fra: number }).fra === SOSPENSIONE_CREDITI_S);
+prova("«please top up» è la stessa famiglia",
+  riprova("please top-up your account", 0).azione === "sospendi");
+prova("dopo otto sospensioni ci si arrende: quattro ore a secco non sono un'attesa",
+  riprova("Insufficient credits", 8).azione === "arrenditi");
+prova("…alla settima ancora no", riprova("Insufficient credits", 7).azione === "sospendi");
 prova("modello inesistente non si riprova",
   riprova("model not found", 0).azione === "arrenditi");
 prova("prompt rifiutato dalla policy non si riprova",
@@ -103,6 +114,59 @@ prova("chiave sbagliata non si riprova",
 prova("un errore di rete generico si riprova",
   riprova("fetch failed", 0).azione === "riprova");
 prova("un timeout si riprova", riprova("network timeout", 0).azione === "riprova");
+
+// ─────────────────────────────────────────────────────────────
+sezione("COSA SI ACCODA — il piano di un progetto");
+
+const SCENE: ScenaCoda[] = [
+  { id: 1, idx: 0, prompt: "regia", start_image_url: null, video_url: null, status: "draft" },
+  { id: 2, idx: 1, prompt: "regia", start_image_url: "f.png", video_url: null, status: "draft" },
+  { id: 3, idx: 2, prompt: "regia", start_image_url: "f.png", video_url: "v.mp4", status: "done" },
+  { id: 4, idx: 3, prompt: null, start_image_url: null, video_url: null, status: "draft" },
+  { id: 5, idx: 4, prompt: "regia", start_image_url: "f.png", video_url: "v.mp4", status: "ritocco" },
+];
+const piano = pianoAccodamento(SCENE);
+prova("la scena senza frame accoda immagine E clip",
+  piano.some((v) => v.scene_id === 1 && v.tipo === "immagine") &&
+  piano.some((v) => v.scene_id === 1 && v.tipo === "video"));
+prova("la scena col frame accoda solo la clip",
+  !piano.some((v) => v.scene_id === 2 && v.tipo === "immagine") &&
+  piano.some((v) => v.scene_id === 2 && v.tipo === "video"));
+prova("la scena completa non accoda niente",
+  !piano.some((v) => v.scene_id === 3));
+prova("la scena senza regia si salta, come nel batch",
+  !piano.some((v) => v.scene_id === 4));
+prova("la scena in ritocco accoda il ridoppio, non una clip nuova",
+  piano.some((v) => v.scene_id === 5 && v.tipo === "lipsync") &&
+  !piano.some((v) => v.scene_id === 5 && v.tipo === "video"));
+prova("le immagini vengono prima delle clip, i ridoppi in fondo",
+  Math.max(...piano.filter((v) => v.tipo === "immagine").map((v) => v.ordine)) <
+  Math.min(...piano.filter((v) => v.tipo === "video").map((v) => v.ordine)) &&
+  Math.max(...piano.filter((v) => v.tipo === "video").map((v) => v.ordine)) <
+  Math.min(...piano.filter((v) => v.tipo === "lipsync").map((v) => v.ordine)));
+
+// ─────────────────────────────────────────────────────────────
+sezione("QUANDO UNA VOCE È PRONTA");
+
+prova("immagine senza frame: si avvia",
+  prontaPerAvvio("immagine", { start_image_url: null, video_url: null, status: "draft" }).esito === "avvia");
+prova("immagine col frame già arrivato: inutile, si chiude senza spendere",
+  prontaPerAvvio("immagine", { start_image_url: "f.png", video_url: null, status: "draft" }).esito === "inutile");
+prova("clip senza frame: ASPETTA, non fallisce",
+  prontaPerAvvio("video", { start_image_url: null, video_url: null, status: "draft" }).esito === "aspetta");
+prova("clip col frame: si avvia",
+  prontaPerAvvio("video", { start_image_url: "f.png", video_url: null, status: "draft" }).esito === "avvia");
+prova("clip già fatta: inutile",
+  prontaPerAvvio("video", { start_image_url: "f.png", video_url: "v.mp4", status: "done" }).esito === "inutile");
+prova("ridoppio su scena in ritocco: si avvia",
+  prontaPerAvvio("lipsync", { start_image_url: "f.png", video_url: "v.mp4", status: "ritocco" }).esito === "avvia");
+prova("ridoppio su scena non più in ritocco: inutile",
+  prontaPerAvvio("lipsync", { start_image_url: "f.png", video_url: "v.mp4", status: "done" }).esito === "inutile");
+
+prova("un'attesa di 30 minuti non è scaduta",
+  !attesaScaduta("2026-08-22T10:00:00Z", "2026-08-22T10:30:00Z"));
+prova("un'attesa di 41 minuti sì: il frame non sta arrivando",
+  attesaScaduta("2026-08-22T10:00:00Z", "2026-08-22T10:41:00Z"));
 
 // ─────────────────────────────────────────────────────────────
 sezione("QUANTO MANCA");

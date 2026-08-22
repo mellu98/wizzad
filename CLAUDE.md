@@ -1209,9 +1209,22 @@ La soglia è in **generazioni**, non in crediti: «restano 4.200 crediti» non d
 
 `v_coda_stato` e `v_ritmo_generazione` mostrano il tutto in Superadmin → Costi → «Coda e ritmo». La plancia segnala `coda_appesa` quando una generazione gira da più di venti minuti: non è necessariamente persa, ma finché resta lì il budget prenotato è occupato.
 
-### Quello che manca ancora, e perché
+### La coda vive sul server
 
-La coda **non vive ancora sul server**: chiudere la scheda a metà di un batch lascia le scene successive non avviate. Il pezzo mancante è estrarre la generazione di una scena da `app/api/studio/genera/route.ts` (205 righe per l'immagine, 155 per il video) in una funzione riusabile da un worker. È il percorso più critico del prodotto e va rifatto con calma, non di sponda a un giro di debug.
+La generazione di una scena è stata estratta dalla rotta (che era un monolite da 520 righe, ora 92) in **`lib/studio/genera-scena.ts`**: stessa logica per chi preme un bottone e per la coda. Il brand arriva sempre da `brandAttivo()` — nella rotta è la sessione, nella coda è il `conBrand(voce.brand)` dell'esecutore. Nessuna di quelle funzioni accetta un brand come parametro.
+
+**`studio_coda`** è il piano di lavoro, non un registro di esecuzione: le generazioni vere restano in `studio_jobs`, e una voce si chiude quando la sua generazione è stata **consegnata al fornitore** (`avviata` è terminale). Stati: `in_attesa`, `avviata`, `fatta` (il risultato esisteva già: chiusa senza spendere), `fallita`, `annullata`. Indice unico sulle **aperte** per (scena, tipo): due «Genera tutto» di fila valgono uno.
+
+Il **motore** non è un processo che gira sempre — su serverless non esiste — ma tre momenti che già accadono: il **callback del fornitore** (ogni consegna libera un posto e tira la prossima: è così che un batch avanza a scheda chiusa), il **polling della pagina**, e la rotta `/api/studio/coda`. La dipendenza clip→frame si risolve **all'avvio** (`prontaPerAvvio`), non all'accodamento: quando il frame arriva, la clip parte da sola; se dopo 40 minuti non è arrivato, la voce fallisce col motivo scritto.
+
+Regole ferme di `lib/studio/coda.ts`:
+
+- **la presa è atomica** (UPDATE condizionato su `in_attesa`): callback e polling arrivano insieme e non devono avviare la stessa voce due volte. Una presa orfana — processo morto fra il reclamo e l'avvio — torna in attesa dopo dieci minuti;
+- **i crediti finiti sospendono il BRAND**, non uccidono la voce: mezz'ora e si riprova, fino a otto volte — alla ricarica la coda riparte da sola. Fermare solo la voce colpita farebbe sbattere le altre contro lo stesso muro una alla volta;
+- **aspettare un frame non consuma tentativi**: bruciarli sull'attesa lascerebbe la clip senza tentativi veri quando il frame arriva;
+- lo **stato di un lotto** si legge con `da` (l'istante dell'accodamento): senza, le fatte dei batch precedenti gonfierebbero il contatore di quello in corso.
+
+I timestamp di Postgres (`+00:00`) si normalizzano a ISO (`Z`) **prima** di entrare nelle funzioni pure: due formati dello stesso istante confrontati come stringhe possono mentire.
 
 ## Il costo reale di una generazione
 
