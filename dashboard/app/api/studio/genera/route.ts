@@ -5,7 +5,9 @@ import { avviaImmagine, avviaVideo, avviaVideoParlante, avviaLipSync } from "@/l
 import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
-import { risolviModello } from "@/lib/studio/models";
+import { risolviModello, slotRiferimenti } from "@/lib/studio/models";
+import { allocaSlot, descriviAmbiente, cartaTesto, ancoraIdentita } from "@/lib/studio/coerenza";
+import type { Riferimento, CartaIdentita, Ambiente } from "@/lib/studio/coerenza";
 import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
@@ -76,7 +78,7 @@ export async function POST(req: Request) {
   const sid = Number(body.scena_id);
   if (!sid) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, voice_id, style, kie_voice_id, set_url, set_nota)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ambiente_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, ambiente_id, voice_id, style, kie_voice_id, set_url, set_nota)")
     .eq("id", sid).eq("brand", (await brandAttivo())).maybeSingle();
   const sc = data as (Record<string, unknown> & {
     studio_projects?: { aspect_ratio: string; avatar_id: number | null; voice_id: string | null; style: string | null; kie_voice_id: string | null };
@@ -158,6 +160,7 @@ export async function POST(req: Request) {
   if (body.tipo === "immagine") {
     let riferimenti: string[] = [];
     let chiE = "";
+    let seedAvatar: string | null = null;
     let etichetteVolti: { url: string; cosa: string }[] = [];
     // La composizione split porta DUE personaggi: le foto di entrambi entrano,
     // etichettate per lato — senza dire quale volto è di chi, il modello li fonde.
@@ -172,9 +175,43 @@ export async function POST(req: Request) {
       const luR = await supabase.from("studio_luoghi").select("name, reference_urls, avatar_id")
         .eq("id", Number(sc.luogo_id)).eq("brand", BRAND).maybeSingle();
       const lu = luR.data as { name: string; reference_urls: string[]; avatar_id: number | null } | null;
-      luogoRefs = (lu?.reference_urls ?? []).slice(0, 2);
+      // Niente taglio qui: quanti ne entrano lo decide l'allocatore in fondo,
+      // guardando la capienza vera del modello. Tagliare due volte, in due
+      // punti diversi, è come si perdevano gli slot del contesto.
+      luogoRefs = lu?.reference_urls ?? [];
       luogoNome = lu?.name ?? "";
       luogoAvatarId = lu?.avatar_id ?? null;
+    }
+
+    // L'AMBIENTE: vestiti + luogo + luce + inquadratura salvati insieme.
+    // È la cosa che tiene coerenti venti clip: cambiarne uno solo fra due
+    // riprese si vede, e sono i quattro che si dimenticano.
+    // Catena: scena → progetto, come per l'avatar.
+    let ambiente: Ambiente | null = null;
+    let ambienteRefs: string[] = [];
+    const ambienteId = (sc.ambiente_id as number | null)
+      ?? ((sc.studio_projects as { ambiente_id?: number | null } | undefined)?.ambiente_id ?? null);
+    if (ambienteId) {
+      const amR = await supabase.from("studio_ambienti")
+        .select("name, outfit, luce, inquadratura, reference_urls, studio_luoghi(name, reference_urls)")
+        .eq("id", Number(ambienteId)).eq("brand", BRAND).maybeSingle();
+      const am = amR.data as {
+        name: string; outfit: string | null; luce: string | null; inquadratura: string | null;
+        reference_urls: string[]; studio_luoghi?: { name: string; reference_urls: string[] } | null;
+      } | null;
+      if (am) {
+        ambiente = {
+          nome: am.name, outfit: am.outfit, luce: am.luce, inquadratura: am.inquadratura,
+          luogo: am.studio_luoghi?.name ?? luogoNome ?? null,
+        };
+        ambienteRefs = am.reference_urls ?? [];
+        // Il luogo dell'ambiente vale come quello della scena quando la scena
+        // non ne dichiara uno suo: così una serie non deve ripeterlo ogni volta.
+        if (!luogoRefs.length && am.studio_luoghi?.reference_urls?.length) {
+          luogoRefs = am.studio_luoghi.reference_urls;
+          luogoNome = am.studio_luoghi.name;
+        }
+      }
     }
     // L'avatar della scena vince su quello del progetto: un'ad con due
     // personaggi (Marco e Luca) non può avere un volto solo.
@@ -195,14 +232,20 @@ export async function POST(req: Request) {
         }))];
       }
     } else if (avatarId && !stile.prodottoComeVolto) {
-      const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).maybeSingle();
-      const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
+      const av = await supabase.from("studio_avatars").select("reference_urls, name, description, carta, seed").eq("id", avatarId).maybeSingle();
+      const a = av.data as { reference_urls: string[]; name: string; description: string | null; carta: CartaIdentita | null; seed: string | null } | null;
+      seedAvatar = a?.seed ?? null;
       riferimenti = a?.reference_urls ?? [];
       // Allegare le foto non basta: il modello non sa quale parte deve tenere.
       // La descrizione va RIPETUTA a ogni generazione (formati.ts, fondamentale 1).
-      if (riferimenti.length) {
-        chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null);
-      }
+      //
+      // La CARTA D'IDENTITÀ vince sulla descrizione libera quando c'è: è
+      // scritta sempre con le stesse parole nello stesso ordine, e due
+      // parafrasi dello stesso personaggio sono due personaggi.
+      const carta = cartaTesto(a?.name ?? "the character", a?.carta ?? null);
+      chiE = carta
+        ? [carta, ancoraIdentita(riferimenti.length ? "foto" : "testo")].join(" ")
+        : (riferimenti.length ? descriviPersonaggio(a?.name ?? "the character", a?.description ?? null) : "");
     }
     // L'oggetto parlante: il personaggio È il prodotto. I volti umani non
     // entrano mai (mescolarli produce ibridi), e le foto del prodotto sono
@@ -232,32 +275,46 @@ export async function POST(req: Request) {
     // modello fonde le immagini.
     // Coppie url+etichetta costruite INSIEME e tagliate insieme: tagliare le
     // immagini senza tagliare le etichette farebbe mentire la mappa al modello.
-    const coppie = [
+    const disponibili: Riferimento[] = [
       ...riferimenti.map((u, i) => ({
-        url: u,
-        cosa: etichetteVolti[i]?.cosa ?? "a reference photo of the character",
+        url: u, ruolo: "volto" as const,
+        etichetta: etichetteVolti[i]?.cosa ?? "a reference photo of the character",
       })),
       // Il SET STANDARD del progetto: il fotogramma che fissa vestiti, capelli,
       // ambiente e luce per tutte le clip. Sta subito dopo il volto perché è la
       // seconda cosa che il modello deve copiare invece di reinventare — ogni
       // generazione è a sé, e «come nella clip di prima» non vuol dire niente.
       ...(setUrl ? [{
-        url: setUrl,
-        cosa: `the SET of this ad — every shot happens in this exact setup: same wardrobe and clothing colours, same hair, same location and furniture, same lighting and camera position${setNota ? ` (${setNota})` : ""}. Keep it identical across shots; only the framing and the action change`,
+        url: setUrl, ruolo: "set" as const,
+        etichetta: `the SET of this ad — every shot happens in this exact setup: same wardrobe and clothing colours, same hair, same location and furniture, same lighting and camera position${setNota ? ` (${setNota})` : ""}. Keep it identical across shots; only the framing and the action change`,
       }] : []),
+      // I VESTITI dell'ambiente: la seconda cosa che si vede cambiare fra due
+      // clip della stessa serie, e la prima che il modello reinventa se non
+      // gliela si mostra.
+      ...ambienteRefs.map((u) => ({
+        url: u, ruolo: "outfit" as const,
+        etichetta: `the WARDROBE for this series${ambiente?.nome ? ` («${ambiente.nome}»)` : ""} — the character wears exactly these garments: same items, same colours, same fit, in every shot`,
+      })),
       ...luogoRefs.map((u) => ({
-        url: u,
-        cosa: `the recurring LOCATION of this ad${luogoNome ? ` («${luogoNome}»)` : ""} — the scene takes place in this exact place: same room, same layout, same materials, same light`,
+        url: u, ruolo: "luogo" as const,
+        etichetta: `the recurring LOCATION of this ad${luogoNome ? ` («${luogoNome}»)` : ""} — the scene takes place in this exact place: same room, same layout, same materials, same light`,
       })),
       ...refProdotto.map((u) => ({
-        url: u,
-        cosa: stile.prodottoComeVolto
+        url: u, ruolo: "prodotto" as const,
+        etichetta: stile.prodottoComeVolto
           ? "the REAL product that plays the talking character — keep its exact shape, colour and proportions; only a mouth is added, cut into its surface, made of the same material"
           : "a reference photo of the REAL product — the product in the scene must match it exactly: same shape, same colour, same proportions",
       })),
-      ...refScena.map((u) => ({ url: u, cosa: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),
-    ].slice(0, 8);
-    const etichette = etichettaRiferimenti(coppie.map(({ cosa }) => ({ url: "", cosa })));
+      ...refScena.map((u) => ({ url: u, ruolo: "scena" as const, etichetta: "a graphic element (logo or asset) that MUST appear in the scene exactly as shown — same shape, same colours, never redrawn" })),
+    ];
+    // Quanti ne entrano lo dice il MODELLO, non un numero scritto a mano.
+    // Prima qui c'era `.slice(0, 8)` mentre Nano Banana 2 ne accetta 14: sei
+    // slot buttati, cioè esattamente lo spazio di vestiti, luogo e luce.
+    // L'allocatore è deterministico — stessi ingressi, stessa lista, stesso
+    // ordine — ed è quella proprietà a far somigliare venti clip fra loro.
+    const maxRif = await slotRiferimenti({ kind: "image", progettoId: Number(sc.project_id) });
+    const coppie = allocaSlot(disponibili, maxRif);
+    const etichette = etichettaRiferimenti(coppie.map(({ etichetta }) => ({ url: "", cosa: etichetta })));
     const emozione = promptEmozione(sc.mood as string | null);
     const r = await avviaImmagine({
       prompt: promptImmagine({
@@ -267,6 +324,10 @@ export async function POST(req: Request) {
         // dichiarate come il primo istante di quell'azione, non come rumore.
         scena: [
           prompt, emozione,
+          // L'ambiente subito dopo la regia: luogo, vestiti, luce e
+          // inquadratura sono le quattro cose che cambiano fra due clip
+          // della stessa serie se nessuno le ridichiara ogni volta.
+          descriviAmbiente(ambiente),
           "This image is the START FRAME of a video shot: render the very first moment of the described action as one strong still composition. Any camera movement mentioned describes the shot, not this frame.",
         ].filter(Boolean).join("\n"),
         camera: stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,
@@ -275,6 +336,10 @@ export async function POST(req: Request) {
       }),
       aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
       riferimenti: coppie.map((c) => c.url), projectId: Number(sc.project_id), sceneId: sid,
+      // Il seme dell'avatar e la mappa di cosa è stato allegato: senza questo
+      // registro, «perché in questa scena la faccia è diversa» non ha risposta.
+      seed: seedAvatar,
+      riferimentiEtichettati: coppie.map((c) => ({ url: c.url, ruolo: c.ruolo, etichetta: c.etichetta })),
       // L'avatar va segnato anche sull'asset: la sua libreria è «tutto quello
       // che ho fatto con lui», e senza questo restava vuota per sempre perché
       // dentro un progetto si lavora sempre. Non tocca l'identità: solo i

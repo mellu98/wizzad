@@ -39,7 +39,14 @@ export type AvvioJob =
 async function avvia(
   kind: "image" | "video",
   input: Record<string, unknown>,
-  ctx: { projectId?: number | null; sceneId?: number | null; avatarId?: number | null; modello?: string | number | null },
+  ctx: {
+    projectId?: number | null; sceneId?: number | null; avatarId?: number | null;
+    modello?: string | number | null;
+    /** il registro della coerenza: seme, prompt finale, immagini allegate con etichetta */
+    seed?: string | null;
+    riferimenti?: { url: string; ruolo: string; etichetta: string }[] | null;
+    prompt?: string | null;
+  },
   lancia: () => Promise<Generazione>
 ): Promise<AvvioJob> {
   const supabase = getServerSupabase();
@@ -99,6 +106,8 @@ async function avvia(
       avatar_id: ctx.avatarId ?? null,
       provider: m.provider, model_ref: m.id, kind, model: m.model_id,
       input, status: "error", error: task.error,
+      seed_usato: ctx.seed ?? null, prompt_finale: ctx.prompt ?? null,
+      riferimenti: ctx.riferimenti ?? null,
       // Costo reale zero: il provider ha rifiutato prima di lavorare, e la
       // prenotazione è stata restituita.
       cost_estimate: stima, cost_actual: 0, spend_id: p.spendId,
@@ -116,6 +125,9 @@ async function avvia(
     provider: m.provider,
     model_ref: m.id,
     kind,
+    seed_usato: ctx.seed ?? null,
+    prompt_finale: ctx.prompt ?? null,
+    riferimenti: ctx.riferimenti ?? null,
     model: task.model,
     input,
     external_id: task.externalId,
@@ -149,6 +161,14 @@ export async function avviaImmagine(opts: {
   op?: string | null;
   /** id numerico del catalogo o model_id testuale; vuoto = progetto → predefinito */
   modello?: string | number | null;
+  /** il seme dell'avatar, se ne ha uno: stesso seme, meno varianza fra due scene */
+  seed?: string | null;
+  /**
+   * Cosa è stato allegato e con che etichetta, nell'ordine in cui è andato al
+   * modello. Serve a debuggare la deriva senza indovinare: senza questo log,
+   * «perché in questa scena la faccia è diversa» non ha risposta.
+   */
+  riferimentiEtichettati?: { url: string; ruolo: string; etichetta: string }[];
 }): Promise<AvvioJob> {
   return avvia(
     "image",
@@ -157,10 +177,11 @@ export async function avviaImmagine(opts: {
       slot: opts.slot ?? "start", ancora: opts.ancora === true, style: opts.stile ?? null,
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
-    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello },
+    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello,
+      seed: opts.seed ?? null, riferimenti: opts.riferimentiEtichettati ?? null, prompt: opts.prompt },
     async () => generaImmagine({
       prompt: opts.prompt, aspectRatio: opts.aspectRatio, riferimenti: opts.riferimenti,
-      modello: opts.modello, progettoId: opts.projectId,
+      modello: opts.modello, progettoId: opts.projectId, seed: opts.seed,
       // L'indirizzo a cui farsi richiamare a lavoro finito: senza, l'unico modo
       // di sapere com'è andata è che qualcuno tenga la pagina aperta.
       callbackUrl: (await urlCallback()) ?? undefined,

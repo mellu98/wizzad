@@ -294,6 +294,8 @@ export async function generaImmagine(opts: {
   callbackUrl?: string;
   modello?: string | number | null;
   progettoId?: number | null;
+  /** il seme dell'avatar: stesso seme, stessa faccia a parità di prompt */
+  seed?: string | null;
 }): Promise<Generazione> {
   const r = await risolviModello({ kind: "image", richiesto: opts.modello, progettoId: opts.progettoId });
   if (!r.ok) return { ok: false, error: r.error };

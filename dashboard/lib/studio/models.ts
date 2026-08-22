@@ -179,6 +179,13 @@ export function costruisciInput(m: Modello, opts: {
   aspectRatio?: string;
   riferimenti?: string[];
   durata?: number;
+  /**
+   * Il seme dell'avatar. A parità di prompt e riferimenti, un seme fisso
+   * riduce la varianza fra due generazioni: è la terza gamba della coerenza,
+   * dopo le foto e la carta d'identità. Fino a qui `studio_avatars.seed` era
+   * una colonna che nessuno leggeva.
+   */
+  seed?: string | null;
 }): { input: Record<string, unknown>; riferimentiUsati: number; riferimentiIgnorati: number } {
   const input: Record<string, unknown> = { prompt: opts.prompt };
   if (opts.aspectRatio) input.aspect_ratio = opts.aspectRatio;
@@ -201,6 +208,16 @@ export function costruisciInput(m: Modello, opts: {
     input[m.duration_field] = m.duration_as_text ? String(d) : d;
   }
 
+  // Il seme entra solo se il modello dichiara di accettarlo: `extra.seed_field`
+  // dice come si chiama il campo da quel fornitore. Senza dichiarazione non si
+  // manda niente — un campo sconosciuto fa rifiutare la richiesta, e il rifiuto
+  // arriva prima che il job esista.
+  const campoSeed = typeof m.extra?.seed_field === "string" ? m.extra.seed_field : null;
+  if (campoSeed && opts.seed != null && String(opts.seed).trim() !== "") {
+    const n = Number(opts.seed);
+    input[campoSeed] = Number.isFinite(n) ? n : String(opts.seed);
+  }
+
   // `extra` va applicato PER ULTIMO, non per primo.
   //
   // Prima veniva sparso all'inizio e ogni campo calcolato qui lo sovrascriveva:
@@ -208,7 +225,33 @@ export function costruisciInput(m: Modello, opts: {
   // aveva modo di dirlo, e si ritrovava un `aspect_ratio` che ignora e nessun
   // `image_size`. È lo stesso errore silenzioso di `ref_field`, che era già
   // costato un avatar con la faccia diversa a ogni scena.
-  Object.assign(input, m.extra);
+  // `seed_field` è metadato NOSTRO, non un parametro del fornitore: dice come
+  // si chiama il campo del seme, e mandarlo farebbe rifiutare la richiesta.
+  const { seed_field: _ignora, ...extraVero } = (m.extra ?? {}) as Record<string, unknown>;
+  Object.assign(input, extraVero);
 
   return { input, riferimentiUsati: usati, riferimentiIgnorati: rif.length - usati };
+}
+
+/**
+ * Quanti riferimenti accetta davvero il modello che verrà usato.
+ *
+ * Serve a chi COSTRUISCE la lista dei riferimenti, che altrimenti deve
+ * indovinare: fino a questa funzione la rotta di generazione tagliava a 8
+ * fissi mentre Nano Banana 2 ne accetta 14, e sei slot — cioè tutto lo spazio
+ * per vestiti, luogo e luce — venivano buttati senza che nessuno lo sapesse.
+ *
+ * Se il modello non si risolve si torna 0: nessun riferimento è meglio di
+ * riferimenti tagliati a caso, perché una mappa di etichette che non
+ * corrisponde alle immagini allegate fa fondere le immagini al modello.
+ */
+export async function slotRiferimenti(opts: {
+  kind: "image" | "video";
+  richiesto?: string | number | null;
+  progettoId?: number | null;
+}): Promise<number> {
+  const scelta = await risolviModello(opts);
+  if (!scelta.ok) return 0;
+  const m = scelta.modello;
+  return m.ref_field && m.ref_max > 0 ? m.ref_max : 0;
 }
