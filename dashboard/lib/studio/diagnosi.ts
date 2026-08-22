@@ -1,4 +1,5 @@
 import "server-only";
+import { prezzoUnitario } from "@/lib/costi-listino";
 import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig, higgsfieldConfig } from "./providers";
 import { elevenConfig } from "./elevenlabs";
@@ -127,12 +128,15 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
       }
     }
 
-    if (!kie.eurPerCredito) {
+    // Il prezzo di un credito sta nel listino versionato, non piu' in un campo
+    // della configurazione: un tasso unico ri-prezzava anche il passato.
+    const oggi = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+    if ((await prezzoUnitario("kie", "credito", oggi)) == null) {
       blocchi.push({
         gravita: "limita", titolo: t("Il costo reale non è in euro"),
-        motivo: t("KIE risponde in crediti, non in euro. Senza il tasso, il costo consolidato resta la stima e il tetto giornaliero non misura la spesa vera."),
-        azione: t("Aggiungi `eur_per_credito` alla configurazione KIE (lo trovi sulla tua fattura: euro spesi ÷ crediti consumati)."),
-        href: "/integrazioni/kie",
+        motivo: t("KIE risponde in crediti, non in euro. Senza un prezzo a listino il costo resta la stima, e il tetto giornaliero non misura la spesa vera."),
+        azione: t("Aggiungi il prezzo di un credito in Superadmin → Costi (lo trovi sulla fattura: dollari spesi ÷ crediti consumati)."),
+        href: "/admin/costi",
       });
     }
   }

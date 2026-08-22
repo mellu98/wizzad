@@ -95,7 +95,6 @@ export const CONNECTORS: ConnectorDef[] = [
       { name: "stima_immagine", label: "Stima costo per immagine (€)", secret: false, where: "config", placeholder: "0.05" },
       { name: "stima_video", label: "Stima costo per video (€)", secret: false, where: "config", placeholder: "0.50" },
       { name: "base_url", label: "Base URL", secret: false, where: "config", placeholder: "https://api.kie.ai" },
-          { name: "eur_per_credito", label: "€ per credito (dalla fattura: euro ÷ crediti)", secret: false, where: "config", placeholder: "vuoto = costo reale non convertito" },
     ],
   },
   {

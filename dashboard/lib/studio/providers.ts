@@ -30,8 +30,10 @@ export type StatoTask = {
    * stima di 0,05 €. Il tetto giornaliero si sarebbe svuotato in dieci
    * generazioni, e infatti è stato alzato a 10.000 per aggirare il sintomo.
    *
-   * Adesso i crediti restano crediti: si convertono solo se il tasso è
-   * configurato, e senza tasso il costo reale in euro NON viene inventato.
+   * Adesso i crediti restano crediti fino in fondo: la conversione in euro
+   * avviene solo in `lib/costi-listino.ts`, sul listino con validità, così il
+   * costo di una generazione di marzo non cambia perché il fornitore ha
+   * ritoccato il prezzo ad agosto.
    */
   crediti?: number | null;
   error?: string;
@@ -62,10 +64,6 @@ export async function kieConfig() {
     modelVideo: String(config.model_video ?? "").trim() || KIE_DEFAULT_VIDEO,
     stimaImage: Number(config.stima_immagine ?? "") || STIMA_DEFAULT.image,
     stimaVideo: Number(config.stima_video ?? "") || STIMA_DEFAULT.video,
-    // Quanto vale un credito KIE in euro. Vuoto = non impostato: i crediti si
-    // registrano come crediti e il costo in euro resta la stima, dichiarata
-    // come tale. Il tasso sta sulla fattura KIE, non lo indovina il codice.
-    eurPerCredito: Number(config.eur_per_credito ?? "") || null,
   };
 }
 
@@ -151,12 +149,15 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
     if (json.code !== 200 || !json.data) return { ok: false, stato: "fallito", error: json.msg ?? `KIE HTTP ${res.status}` };
 
     const d = json.data;
-    // I crediti diventano euro solo se il tasso è configurato.
+    // I crediti restano crediti e basta. La conversione in euro avviene in UN
+    // posto solo — `lib/costi-listino.ts`, sul listino versionato — perché due
+    // strade verso lo stesso euro sono due euro diversi il giorno in cui una
+    // delle due non viene aggiornata. Qui il tasso di configurazione non si
+    // guarda più: valeva per sempre e all'indietro, e ri-prezzava la storia.
     const crediti = d.creditsConsumed ?? null;
-    const inEuro = crediti != null && cfg.eurPerCredito ? crediti * cfg.eurPerCredito : null;
 
     if (d.state === "fail") {
-      return { ok: false, stato: "fallito", error: d.failMsg || "generazione fallita", costo: inEuro, crediti };
+      return { ok: false, stato: "fallito", error: d.failMsg || "generazione fallita", costo: null, crediti };
     }
     if (d.state !== "success") {
       return { ok: true, stato: "in_corso", progresso: Number(d.progress ?? 0) };
@@ -170,7 +171,7 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
     if (urls.length === 0) {
       return { ok: false, stato: "fallito", error: "task completato ma senza risultati" };
     }
-    return { ok: true, stato: "completato", urls, costo: inEuro, crediti };
+    return { ok: true, stato: "completato", urls, costo: null, crediti };
   } catch (e) {
     return { ok: false, stato: "fallito", error: e instanceof Error ? e.message : String(e) };
   }

@@ -22,6 +22,7 @@ const SPIEGA: Record<string, string> = {
   prenotazione_appesa: "Budget prenotato e mai consolidato: sta occupando il tetto giornaliero di quel tenant senza motivo.",
   tetto_ai_zero: "Con il tetto a zero nessuna generazione può partire. Per un account attivo di solito è una dimenticanza.",
   pagamento_insoluto: "Il pagamento risulta insoluto: decidi se sospendere o dare tempo.",
+  margine_eroso: "La generazione di questo cliente si sta mangiando il suo canone. Non e' un errore tecnico: e' un prezzo sbagliato o un uso fuori scala, e si risolve alzando il piano o abbassando il tetto.",
 };
 
 export default async function ProblemiPage() {

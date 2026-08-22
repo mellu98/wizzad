@@ -67,6 +67,13 @@ ESENTI = ("app/admin/", "lib/superadmin.ts", "lib/mercato.ts", "app/api/admin/",
           # nella select e l'audit le lascerebbe passare comunque, il che e'
           # peggio di un'esenzione scritta.
           "lib/utilizzo.ts",
+          # Il costo per tipo di output si misura su TUTTE le generazioni della
+          # piattaforma: e' la domanda «quanto costa fare una clip», che non ha
+          # senso per un tenant solo. Vive nel superadmin, come le altre tre
+          # stanze dei soldi, ed e' dichiarata qui per la stessa ragione delle
+          # sopra: le sue query nominano `brand` nella select e l'audit le
+          # lascerebbe passare comunque.
+          "lib/costi.ts",
           # La plancia creativa mostra ads, avatar e bibbie di TUTTI i tenant:
           # e' la sua ragione d'essere, e vive solo nel superadmin. Dichiarata
           # qui perche' le sue query nominano `brand` nella select e l'audit le

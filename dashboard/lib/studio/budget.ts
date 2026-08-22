@@ -124,28 +124,44 @@ export async function prenota(
 /**
  * Il job è andato a buon fine: la prenotazione diventa spesa reale.
  *
- * `costoReale` deve essere in EURO. Quando il provider risponde in una sua
- * unità (i crediti di KIE) chi chiama consolida la stima e passa la `nota` che
- * lo dichiara: meglio una stima dichiarata che un numero in crediti che finge
- * di essere euro.
+ * `reale` è il costo CONFERMATO in euro, e finisce in `actual`. `null`
+ * significa «non lo sappiamo», e `actual` resta vuoto.
+ *
+ * Prima questa funzione riceveva un solo numero e chi chiamava, non avendo il
+ * costo vero, gli passava la stima con una nota che lo diceva. Il risultato è
+ * che TUTTE le 73 righe con `actual` valorizzato erano prenotazioni ricopiate:
+ * un campo che dovrebbe voler dire «confermato dal fornitore» conteneva
+ * un'ipotesi, e le pagine che lo sommano — /admin/utilizzo — dichiaravano
+ * costi reali che reali non erano. La nota c'era, ma nessuna query la legge.
+ *
+ * Da qui in poi i due numeri viaggiano separati: `reale` è cosa scriviamo
+ * nella storia, `perAddebito` è cosa scaliamo al cliente. Il secondo può
+ * ripiegare sulla stima — un cliente che genera va addebitato comunque — il
+ * primo no.
  */
-export async function consolida(spendId: number, costoReale: number | null, nota?: string | null): Promise<void> {
+export async function consolida(
+  spendId: number,
+  reale: number | null,
+  nota?: string | null,
+  perAddebito?: number | null,
+): Promise<void> {
   const supabase = getServerSupabase();
   const patch: Record<string, unknown> = {
-    actual: costoReale,
+    actual: reale,
     status: "settled",
     settled_at: new Date().toISOString(),
   };
   if (nota) patch.note = nota;
   await supabase.from("ai_spend").update(patch).eq("id", spendId);
 
-  // Se questo account paga con crediti nostri, il costo reale scala il saldo.
-  // L'idempotenza sta nel database (indice unico su `spend_id`): il polling dei
-  // job rilegge lo stesso job piu' volte, e senza quel vincolo una clip
-  // verrebbe pagata due volte dal cliente.
+  // Se questo account paga con crediti nostri, la generazione scala il saldo.
+  // Qui la stima è ammessa: non addebitare perché il fornitore non ha
+  // confermato il costo significherebbe regalare la clip. Il saldo si corregge
+  // dopo, con uno storno, che è una riga in più e non una riga cambiata.
+  const addebito = perAddebito ?? reale;
   const brand = await brandAttivo();
-  if ((await modoCrediti(brand)) === "jarvis" && costoReale && costoReale > 0) {
-    await consumaCrediti({ brand, importo: costoReale, spendId, nota: nota ?? undefined });
+  if ((await modoCrediti(brand)) === "jarvis" && addebito && addebito > 0) {
+    await consumaCrediti({ brand, importo: addebito, spendId, nota: nota ?? undefined });
   }
 }
 

@@ -6,6 +6,7 @@ import { urlCallback } from "./callback";
 import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
 import { brandAttivo, conBrand } from "@/lib/brand";
+import { costoReale } from "@/lib/costi-listino";
 
 // La coda. Ogni generazione è un job: si prenota il budget, si crea il task
 // dal provider, e l'attesa avviene fuori dalla richiesta HTTP.
@@ -504,12 +505,23 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
 
   const urls = st.urls ?? [];
 
-  // Il costo reale in euro esiste solo se il provider lo dice in euro, o se
-  // il tasso crediti→euro è configurato. Altrimenti si consolida la STIMA e
-  // si scrive perché: un numero in crediti spacciato per euro svuota il tetto
-  // giornaliero in dieci generazioni e non se ne capisce il motivo.
-  const costoEuro = st.costo ?? job.cost_estimate;
-  const stimato = st.costo == null;
+  // Il costo reale passa dal LISTINO VERSIONATO (`listino_fornitori`), non da
+  // uno scalare in configurazione: il prezzo di un credito ha una data di
+  // inizio, e il costo di marzo non deve cambiare perché il fornitore ha
+  // ritoccato il listino ad agosto.
+  //
+  // Quando non è ricostruibile, `actual` resta VUOTO. Ricopiarci dentro la
+  // stima è quello che si faceva prima, e rendeva un'ipotesi indistinguibile
+  // da una conferma per chiunque sommi quella colonna.
+  const giorno = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+  const reale = await costoReale({
+    provider: job.provider ?? "kie",
+    giorno,
+    euroDalProvider: st.costo ?? null,
+    crediti: st.crediti ?? null,
+  });
+  const costoEuro = reale.eur ?? job.cost_estimate;
+  const stimato = reale.eur == null;
   // LA PRESA, atomica: il polling della pagina e il callback del collettore
   // arrivano insieme, e il check sullo status letto in testa non basta — due
   // chiamate concorrenti lo passavano entrambe e l'asset entrava in libreria
@@ -523,9 +535,10 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
   if (!presa || presa.length === 0) return "già_chiuso";
 
   if (job.spend_id) {
-    await consolida(job.spend_id, costoEuro, stimato
-      ? `costo reale non in euro${st.crediti != null ? `: ${st.crediti} crediti` : ""} — consolidata la stima. Imposta eur_per_credito su KIE per il costo vero.`
-      : null);
+    // `actual` prende solo il costo confermato; l'addebito al cliente ripiega
+    // sulla stima, perché una clip consegnata va pagata anche quando il
+    // fornitore non ha ancora detto quanto è costata a noi.
+    await consolida(job.spend_id, reale.eur, reale.nota, costoEuro);
   }
 
   const input = (job.input as Record<string, unknown>) ?? {};

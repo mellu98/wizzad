@@ -1,5 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { allarmeMargine } from "@/lib/costi-conti";
+import { meseCorrente } from "@/lib/costi";
 
 // Le letture della plancia.
 //
@@ -47,20 +49,55 @@ export async function leggiPlancia() {
     };
   }
 
-  const [accRes, probRes, regRes, memRes] = await Promise.all([
+  const [accRes, probRes, regRes, memRes, margRes] = await Promise.all([
     supabase.from("v_admin_account").select("*").order("id"),
     supabase.from("v_admin_problemi").select("*").order("gravita", { ascending: false }).order("quando", { ascending: false }).limit(60),
     supabase.from("audit_log").select("*").order("creato_il", { ascending: false }).limit(120),
     supabase.from("account_members").select("*").order("id"),
+    supabase.from("v_costo_brand_mese").select("brand, nome, mese, costo_eur, ricavo_mese").eq("mese", meseCorrente()),
   ]);
 
   return {
     accounts: (accRes.data as AccountAdmin[]) ?? [],
-    problemi: (probRes.data as Problema[]) ?? [],
+    problemi: [
+      ...((probRes.data as Problema[]) ?? []),
+      ...margineEroso((margRes.data as RigaMargine[]) ?? []),
+    ].sort((a, b) => b.gravita - a.gravita),
     registro: (regRes.data as VoceRegistro[]) ?? [],
     membri: (memRes.data as Membro[]) ?? [],
     errore: accRes.error?.message ?? null,
   };
+}
+
+type RigaMargine = { brand: string; nome: string | null; mese: string; costo_eur: number | null; ricavo_mese: number | null };
+
+/**
+ * I clienti che stanno mangiando il proprio canone, questo mese.
+ *
+ * Vive qui e non dentro `v_admin_problemi` per una ragione precisa: la soglia
+ * e' una decisione da CEO, non una costante di schema. Scritta in una view
+ * cambiarla sarebbe una migration; scritta qui e' un parametro, e la funzione
+ * che la applica (`allarmeMargine`) sta in un file puro con le sue prove.
+ *
+ * Il mese e' quello CORRENTE: un cliente che ha eroso il margine a marzo non
+ * e' un problema aperto, e tenerlo in cima nasconde chi lo sta erodendo ora.
+ */
+function margineEroso(righe: RigaMargine[]): Problema[] {
+  const quando = new Date().toISOString();
+  return righe
+    .map((r) => ({ r, a: allarmeMargine(r.brand, Number(r.costo_eur ?? 0), r.ricavo_mese) }))
+    .filter(({ a }) => a.livello === "attenzione" || a.livello === "in_perdita")
+    .map(({ r, a }) => ({
+      tipo: "margine_eroso",
+      brand: r.brand,
+      descrizione: a.livello === "in_perdita"
+        ? `${r.nome ?? r.brand}: ${Number(r.costo_eur ?? 0).toFixed(2)} € di generazione contro ${Number(r.ricavo_mese ?? 0).toFixed(2)} € di canone. Ogni giorno in piu' allarga il buco.`
+        : `${r.nome ?? r.brand}: il ${Math.round((a.quota ?? 0) * 100)}% del canone se ne va in generazione.`,
+      quando,
+      // In perdita sta sopra a una run fallita: una run si ripete, un margine
+      // negativo si accumula finche' qualcuno non lo guarda.
+      gravita: a.livello === "in_perdita" ? 4 : 2,
+    }));
 }
 
 /** Il dettaglio di un tenant: chi è, cosa ha fatto, quanto ha speso. */
@@ -128,6 +165,7 @@ export const NOME_AZIONE: Record<string, string> = {
 };
 
 export const NOME_PROBLEMA: Record<string, string> = {
+  margine_eroso: "Margine eroso",
   run_errore: "Esecuzione fallita",
   run_appesa: "Esecuzione appesa",
   job_fallito: "Generazione fallita",

@@ -1,12 +1,14 @@
 "use client";
 
-// La navigazione della plancia. Nove stanze, non una sola pagina lunga: i
+// La navigazione della plancia. Undici stanze, non una sola pagina lunga: i
 // tenant, cosa è rotto, cosa è successo, il mercato, le skill, la crescita,
-// i pagamenti, l'utilizzo, i creativi.
+// i pagamenti, l'utilizzo, i costi, i creativi, i modelli.
 //
-// La divisione dei soldi è in tre e non è casuale: **Crescita** è quanto
+// La divisione dei soldi è in quattro e non è casuale: **Crescita** è quanto
 // entra (abbonamenti, affiliati, ruota), **Pagamenti** è come entra (Whop,
-// pool, listino), **Utilizzo** è quanto esce e quanto ci resta sopra.
+// pool, listino), **Utilizzo** è quanto esce per ogni CLIENTE, **Costi** è
+// quanto costa fare una cosa — la domanda per PRODOTTO, da cui si costruisce
+// un listino. Mescolarle produce un cruscotto che nessuno legge.
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -21,6 +23,7 @@ const VOCI = [
   { href: "/admin/crescita", label: "Crescita" },
   { href: "/admin/pagamenti", label: "Pagamenti" },
   { href: "/admin/utilizzo", label: "Utilizzo" },
+  { href: "/admin/costi", label: "Costi" },
   { href: "/admin/creativi", label: "Creativi" },
   { href: "/admin/modelli", label: "Modelli" },
 ];

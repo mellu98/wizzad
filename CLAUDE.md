@@ -1118,6 +1118,42 @@ La garanzia sta nel **database** (trigger `trg_brands_da_account`, migration 008
 
 `brands` resta l'anagrafica (dominio Shopify, account Meta), `accounts` è il tenant: non si duplicano, si allineano.
 
+## Il costo reale di una generazione
+
+Console: `/admin/costi`. È la **quarta stanza dei soldi**, e non si sovrappone alle altre tre: Crescita è quanto entra, Pagamenti è come entra, Utilizzo è quanto esce per ogni **cliente**, Costi è quanto costa fare una **cosa**. Senza quest'ultimo numero ogni prezzo di listino è un'ipotesi con un simbolo dell'euro davanti.
+
+Non nasce nessuna tabella nuova per la spesa: il registro per-generazione esisteva già ed è `ai_spend` (una riga per generazione, in euro) più `studio_jobs` (parametri, latenza, crediti restituiti dal fornitore) e `ai_usage` (le chiamate a Claude, token separati e costo dal listino). Un `provider_costs` accanto ad `ai_spend` sarebbe stata la seconda verità sullo stesso euro.
+
+### Il prezzo di un'unità è versionato
+
+`listino_fornitori(fornitore, unita, prezzo_eur, valid_from, valid_to)` — stessa forma di `cost_rules`, per la stessa ragione. Prima il tasso crediti→euro era uno **scalare** nella configurazione dell'integrazione KIE: con un solo numero, il giorno in cui il fornitore ritocca il listino tutta la storia si ri-prezza al tasso nuovo, e il costo di marzo cambia in agosto.
+
+Perché `llm_prezzi` invece **non** ha bisogno di versione: il costo di una chiamata a Claude viene calcolato al momento e scritto in `ai_usage.cost_eur`. La storia è già congelata riga per riga. Versionare serve dove la storia si **ricalcola**.
+
+La conversione avviene in un posto solo (`lib/costi-listino.ts`). Due strade verso lo stesso euro sono due euro diversi il giorno in cui una delle due non viene aggiornata.
+
+### `actual` significa «confermato dal fornitore»
+
+Prima non lo significava. Tutte e 73 le righe che lo valorizzavano portavano la nota «consolidata la stima»: erano prenotazioni ricopiate, e /admin/utilizzo le sommava come spesa reale. Ora `consolida()` prende due numeri separati — quello che scriviamo nella **storia** (`actual`, null quando non si sa) e quello che scaliamo al **cliente** (che può ripiegare sulla stima, perché una clip consegnata va pagata comunque).
+
+### Le view
+
+`v_costo_generazione` è la spina dorsale: una riga per generazione con costo e **provenienza** (`listino` / `fornitore` / `stima` / `nessuna`). Sopra: `v_costo_output` (per tipo di output), `v_costo_progetto` (un'ad intera), `v_costo_brand_mese`, `v_margine_piano`.
+
+Regole ferme:
+
+- **la provenienza si dichiara, non si somma zitta.** Una riga costruita su prenotazioni non è un costo, è un preventivo, e la pagina dice quanta parte del totale lo è;
+- **la mediana conta più della media** per fare un prezzo: una clip da 15 secondi in mezzo a cento da 5 sposta la media e non sposta quello che devi far pagare;
+- **«mini-VSL» e «VSL» non sono generazioni**: sono progetti fatti di decine di generazioni, e il fattore che decide il conto è il numero di scene, non il nome del formato;
+- **il costo bruciato si misura a parte.** I fallimenti che hanno comunque pagato sono margine perso; quelli senza addebito sono tempo, non soldi, e sommarli insieme gonfia il danno;
+- **un account senza canone che consuma non è un cliente in perdita**: è il costo di far provare. Con quota zero finirebbe fra i clienti sani, che è il modo di non accorgersene mai.
+
+### La riconciliazione
+
+Si aggancia **riga per riga** sull'id del task, non sul totale: due errori di segno opposto chiudono benissimo un totale, e la differenza fra «il conto torna» e «ogni generazione torna» è tutta lì. Le righe della fattura che non corrispondono a nessuna generazione registrata sono l'informazione più utile del giro — sono spesa che esiste e che il sistema non sa di aver fatto.
+
+Tabelle: `listino_fornitori`, `riconciliazioni`, `riconciliazione_righe`. Codice: `lib/costi-conti.ts` (**puro**, con le prove in `scripts/prova-costi.ts`), `lib/costi-listino.ts`, `lib/costi.ts` (letture cross-tenant, dichiarato fra le esenzioni di `audit-tenant.py`).
+
 ## Regole P&L
 
 - Mai hardcodare un costo.
