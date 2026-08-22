@@ -65,6 +65,16 @@ export type Riconciliazione = {
   scarto_pct: number | null; stato: string; nota: string | null; creato_il: string;
 };
 
+export type RigaCoda = {
+  brand: string; in_volo: number; immagini: number; clip: number;
+  attesa_max_s: number | null; appesi: number; progetti: number;
+};
+
+export type RigaRitmo = {
+  kind: string; campioni: number; mediana_s: number | null;
+  p90_s: number | null; max_s: number | null;
+};
+
 export type Quadro = {
   output: RigaOutput[];
   progetti: RigaProgetto[];
@@ -73,6 +83,10 @@ export type Quadro = {
   listino: VoceListino[];
   riconciliazioni: Riconciliazione[];
   allarmi: (Allarme & { nome: string | null; costo: number; ricavo: number | null; mese: string })[];
+  /** cosa sta girando adesso, per brand */
+  coda: RigaCoda[];
+  /** quanto ci mette una generazione, misurato */
+  ritmo: RigaRitmo[];
   /** quanto del totale è ancora prenotazione invece che costo verificato */
   solidita: { totale: number; reale: number; stimato: number; quotaReale: number | null };
   bruciato: { euro: number; generazioni: number; senzaAddebito: number };
@@ -98,6 +112,7 @@ export function meseCorrente(): string {
 export async function leggiCosti(sogliaAllarme = 0.5): Promise<Quadro> {
   const vuoto: Quadro = {
     output: [], progetti: [], brand: [], piani: [], listino: [], riconciliazioni: [],
+    coda: [], ritmo: [],
     allarmi: [], solidita: { totale: 0, reale: 0, stimato: 0, quotaReale: null },
     bruciato: { euro: 0, generazioni: 0, senzaAddebito: 0 },
   };
@@ -106,7 +121,7 @@ export async function leggiCosti(sogliaAllarme = 0.5): Promise<Quadro> {
   try { supabase = getServerSupabase(); }
   catch (e) { return { ...vuoto, errore: e instanceof Error ? e.message : String(e) }; }
 
-  const [out, prj, brd, pia, lst, ric, sol, bru] = await Promise.all([
+  const [out, prj, brd, pia, lst, ric, sol, bru, cod, rit] = await Promise.all([
     supabase.from("v_costo_output").select("*"),
     supabase.from("v_costo_progetto").select("*").order("costo_eur", { ascending: false }).limit(60),
     supabase.from("v_costo_brand_mese").select("*").order("costo_eur", { ascending: false }).limit(120),
@@ -115,6 +130,8 @@ export async function leggiCosti(sogliaAllarme = 0.5): Promise<Quadro> {
     supabase.from("riconciliazioni").select("*").order("periodo_a", { ascending: false }).limit(20),
     supabase.from("v_costo_generazione").select("costo_eur, fonte_costo"),
     supabase.from("v_costo_generazione").select("costo_eur, a_vuoto").eq("a_vuoto", true),
+    supabase.from("v_coda_stato").select("*"),
+    supabase.from("v_ritmo_generazione").select("*"),
   ]);
 
   if (out.error) return { ...vuoto, errore: out.error.message };
@@ -166,6 +183,15 @@ export async function leggiCosti(sogliaAllarme = 0.5): Promise<Quadro> {
   const bruciatoEuro = bruciateRighe.reduce((s, r) => s + Number(r.costo_eur ?? 0), 0);
 
   return {
+    coda: ((cod.data as Record<string, unknown>[]) ?? []).map((r) => ({
+      brand: String(r.brand), in_volo: Number(r.in_volo), immagini: Number(r.immagini),
+      clip: Number(r.clip), attesa_max_s: n(r.attesa_max_s), appesi: Number(r.appesi),
+      progetti: Number(r.progetti),
+    })),
+    ritmo: ((rit.data as Record<string, unknown>[]) ?? []).map((r) => ({
+      kind: String(r.kind), campioni: Number(r.campioni), mediana_s: n(r.mediana_s),
+      p90_s: n(r.p90_s), max_s: n(r.max_s),
+    })),
     output,
     progetti: ((prj.data as Record<string, unknown>[]) ?? []).map((r) => ({
       project_id: Number(r.project_id), brand: String(r.brand), formato: String(r.formato),

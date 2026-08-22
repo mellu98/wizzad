@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { kieConfig } from "./providers";
+import { statoPool } from "./coda-conti";
 
 // Il terzo vincolo: il portafoglio del fornitore.
 //
@@ -195,4 +196,36 @@ export async function capienzaFornitore(opts: {
     };
   }
   return { crediti, perGenerazione, coperte, chieste: opts.chieste, parte: true, avviso: null };
+}
+
+/**
+ * Lo stato del pool del fornitore, per la plancia.
+ *
+ * La differenza con `capienzaFornitore` è **quando** serve: quella si chiede
+ * prima di un batch, per non partire contro un muro. Questa si guarda senza
+ * che nessuno stia generando, e serve a ricaricare PRIMA del muro.
+ *
+ * Oggi il conto a secco si scopre da un errore in faccia a un cliente — che
+ * per giunta legge «crediti insufficienti» e pensa che siano finiti i suoi.
+ *
+ * La soglia è in **generazioni**, non in crediti: «restano 4.200 crediti» non
+ * dice niente a nessuno, «restano 26 clip» sì.
+ */
+export async function statoPoolFornitore(brand: string) {
+  const [saldo, perImg, perVid] = await Promise.all([
+    saldoKie(brand),
+    creditiPerGenerazione("image", null, brand),
+    creditiPerGenerazione("video", null, brand),
+  ]);
+  // Il costo tipico è quello della cosa CARA: una clip. Misurare la capienza
+  // sulle immagini direbbe «ne restano trecento» a un conto che non copre
+  // nemmeno cinque clip, ed è la stessa illusione di prima con un numero
+  // grande davanti.
+  const medio = perVid ?? perImg;
+  return {
+    ...statoPool(saldo.crediti, medio),
+    errore: saldo.errore ?? null,
+    perImmagine: perImg,
+    perClip: perVid,
+  };
 }

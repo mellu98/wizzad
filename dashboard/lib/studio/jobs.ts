@@ -640,11 +640,26 @@ async function riconcilia(limite: number, brand: string | null): Promise<{ aggio
   // I job scaduti contano come falliti: lo sono, e il budget è già stato reso.
   let falliti = scaduti;
 
-  for (const job of jobs) {
-    const esito = await concludiJob(job.id);
-    aggiornati += 1;
-    if (esito === "completato") completati += 1;
-    if (esito === "fallito") falliti += 1;
+  // A GRUPPI, non uno alla volta.
+  //
+  // Ogni `concludiJob` è una chiamata HTTP al fornitore. In fila, con il picco
+  // misurato di 22 job in volo, sono 22 andate e ritorni dentro UNA richiesta:
+  // a 300 ms l'una fanno sette secondi buoni, e quando il fornitore rallenta
+  // la richiesta va in timeout — cioè proprio quando la riconciliazione
+  // servirebbe di più, smette di funzionare.
+  //
+  // Cinque per volta e non tutti insieme: `concludiJob` scrive, e la presa
+  // atomica che protegge dalla doppia chiusura è un UPDATE condizionato — con
+  // ventidue scritture simultanee funziona lo stesso, ma si mette sotto
+  // pressione il database per guadagnare mezzo secondo.
+  for (let i = 0; i < jobs.length; i += 5) {
+    const gruppo = jobs.slice(i, i + 5);
+    const esiti = await Promise.all(gruppo.map((j) => concludiJob(j.id).catch(() => "ignoto" as const)));
+    for (const esito of esiti) {
+      aggiornati += 1;
+      if (esito === "completato") completati += 1;
+      if (esito === "fallito") falliti += 1;
+    }
   }
 
   return { aggiornati, completati, falliti };

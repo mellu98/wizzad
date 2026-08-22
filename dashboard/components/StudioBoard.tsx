@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
 import StudioSet from "@/components/StudioSet";
 import { PRESET_VOCE } from "@/lib/voce/preset";
+import { IN_VOLO_PER_BRAND } from "@/lib/studio/coda-conti";
 import StudioPresentatore from "@/components/StudioPresentatore";
 import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
@@ -610,6 +611,48 @@ export default function StudioBoard({
     return (msg ?? "").toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim().slice(0, 90);
   }
 
+  /**
+   * Aspetta che la coda si svuoti, con intervallo crescente.
+   *
+   * Torna quante generazioni sono ancora in volo alla scadenza: zero significa
+   * che sono arrivate tutte, un numero maggiore va DETTO — «fatto» su una coda
+   * ancora piena è la bugia che faceva sembrare saltate delle scene che stavano
+   * solo arrivando tardi.
+   */
+  /**
+   * Non più di `IN_VOLO_PER_BRAND` generazioni in volo insieme.
+   *
+   * Il ciclo di «Genera tutto» aspetta la RISPOSTA di ogni POST, ma quella
+   * risposta arriva quando la generazione è PARTITA, non quando è finita: su
+   * ventotto scene partono tutte in pochi secondi. Il picco misurato sui dati
+   * veri è di ventidue job in volo insieme.
+   *
+   * Ventidue insieme non finisce prima — il collo di bottiglia è il fornitore —
+   * e peggiora tutto il resto: il budget si prenota tutto in una volta, la
+   * riconciliazione deve chiudere ventidue job in una richiesta sola, e un
+   * errore sistemico si moltiplica per ventidue prima che qualcuno lo veda.
+   */
+  async function aspettaUnPosto(): Promise<void> {
+    for (let i = 0; i < 60; i++) {
+      const attivi = await refresh();
+      if (attivi < IN_VOLO_PER_BRAND) return;
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+
+  async function aspettaFine(secondiMax: number): Promise<number> {
+    let atteso = 0;
+    let passo = 6;
+    let attivi = await refresh();
+    while (attivi > 0 && atteso < secondiMax) {
+      await new Promise((r) => setTimeout(r, passo * 1000));
+      atteso += passo;
+      passo = Math.min(20, passo + 2);
+      attivi = await refresh();
+    }
+    return attivi;
+  }
+
   async function generaTutto() {
     if (busy.tutto) return;
     // Chi preme «Genera tutto» su un progetto senza copione non deve ricevere
@@ -679,18 +722,27 @@ export default function StudioBoard({
       if (senzaImmagine.length) {
         scrivi(`① Immagini: ${senzaImmagine.length} da generare…`);
         for (const s of senzaImmagine) {
+          await aspettaUnPosto();
           const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "immagine" });
           scrivi(j.ok ? `  scena ${s.idx}: immagine avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
           if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }
           if (!j.ok && ripetuto(j.error ?? "")) return;
         }
-        // attesa onesta: interrogo finché le immagini non sono arrivate
-        for (let i = 0; i < 40; i++) {
-          await new Promise((r) => setTimeout(r, 6000));
-          const attivi = await refresh();
-          if (attivi === 0) break;
-        }
-        scrivi("  immagini: fatto (o in errore — vedi le card).");
+        // L'attesa, misurata invece che indovinata.
+        //
+        // Erano 40 giri da 6 secondi: quattro minuti. Sui dati veri la mediana
+        // di un'immagine è 41 secondi, ma il 3,9% ci mette più di quattro
+        // minuti e la più lenta ne ha impiegati DICIANNOVE. Quelle scene
+        // arrivavano alla fase clip senza il frame iniziale e venivano
+        // saltate: la scena restava vuota e il log non diceva perché.
+        //
+        // Venticinque minuti di pazienza, e l'attesa si allunga da sola —
+        // 6 secondi all'inizio, fino a 20 — perché interrogare ogni sei
+        // secondi una generazione che ne impiegherà novecento è solo traffico.
+        const atteso = await aspettaFine(25 * 60);
+        scrivi(atteso === 0
+          ? "  immagini: tutte arrivate."
+          : `  ⚠ ${atteso} immagini ancora in corso dopo 25 minuti: le clip di quelle scene le farai dopo, il frame arriva comunque.`);
       }
 
       const j2 = await post("/api/studio/refresh", { progetto_id: progettoId });
@@ -715,6 +767,7 @@ export default function StudioBoard({
       } else {
         scrivi(`② Clip: ${pronte.length} da generare…`);
         for (const s of pronte) {
+          await aspettaUnPosto();
           const j = await post("/api/studio/genera", { scena_id: s.id, tipo: "video" });
           scrivi(j.ok ? `  scena ${s.idx}: clip avviata (${eur(j.stima)})` : `  scena ${s.idx}: ✗ ${j.error}`);
           if (!j.ok && /Budget/i.test(j.error ?? "")) { scrivi("⏹ Budget esaurito: mi fermo qui."); return; }

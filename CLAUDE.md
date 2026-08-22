@@ -1180,6 +1180,39 @@ La garanzia sta nel **database** (trigger `trg_brands_da_account`, migration 008
 
 `brands` resta l'anagrafica (dominio Shopify, account Meta), `accounts` è il tenant: non si duplicano, si allineano.
 
+## La coda e il pool — come si governa quello che gira
+
+Misurato sui dati veri, non ipotizzato: **picco di 22 generazioni in volo insieme**, mediana 41 s per un'immagine e 111 s per una clip, ma la più lenta ha impiegato **19 minuti**.
+
+### La coda oggi vive nel browser
+
+`generaTutto()` in `StudioBoard.tsx` è un ciclo `for` nel client: una POST per scena, poi un'attesa. Tre conseguenze, tutte reali:
+
+1. **chiudere la scheda ferma il lavoro.** Le generazioni già partite arrivano — il callback del fornitore le raccoglie — ma le successive non partono mai;
+2. **la pazienza era 4 minuti** contro una coda peggiore di 19: quelle scene arrivavano alla fase clip senza frame e venivano saltate in silenzio. Ora l'attesa è di 25 minuti con intervallo crescente (6 s → 20 s), e quando scade **dice quante ne restano** invece di scrivere «fatto»;
+3. **nessun freno di concorrenza.** Ora non più di `IN_VOLO_PER_BRAND` (6) per brand: ventidue insieme non finiscono prima — il collo di bottiglia è il fornitore — e intanto prenotano tutto il budget in una volta e moltiplicano per ventidue un errore sistemico.
+
+La riconciliazione dei job era un ciclo sequenziale: con 22 job in volo faceva 22 chiamate HTTP in fila dentro una richiesta. Ora va **a gruppi di cinque**.
+
+### Le regole della coda stanno in un file puro
+
+`lib/studio/coda-conti.ts`, prove in `scripts/prova-coda.ts`:
+
+- **posti**: il minimo fra il tetto per brand (6) e quello totale (18), e dice *quale* dei due ha morso;
+- **turno**: round-robin sui brand, non ordine di arrivo. Un cliente che accoda cento statiche non deve mettere in attesa chi ne ha accodata una — e i lotti di statiche sono esattamente questo;
+- **riprova**: attesa crescente (30 s, 2 min, 8 min) solo per gli errori transitori. Crediti finiti, modello inesistente, prompt rifiutato non si riprovano: riprovare cambia solo il momento in cui te lo dice;
+- **previsione**: `ceil(restanti / posti) × mediana`. Senza una mediana misurata restituisce `null`, e la pagina scrive «non lo so» invece di una barra che mente.
+
+### Il pool del fornitore
+
+La soglia è in **generazioni**, non in crediti: «restano 4.200 crediti» non dice niente, «restano 26 clip» sì. E si misura sulla cosa **cara** — una clip — perché contarla sulle immagini direbbe «ne restano trecento» a un conto che non copre nemmeno cinque clip.
+
+`v_coda_stato` e `v_ritmo_generazione` mostrano il tutto in Superadmin → Costi → «Coda e ritmo». La plancia segnala `coda_appesa` quando una generazione gira da più di venti minuti: non è necessariamente persa, ma finché resta lì il budget prenotato è occupato.
+
+### Quello che manca ancora, e perché
+
+La coda **non vive ancora sul server**: chiudere la scheda a metà di un batch lascia le scene successive non avviate. Il pezzo mancante è estrarre la generazione di una scena da `app/api/studio/genera/route.ts` (205 righe per l'immagine, 155 per il video) in una funzione riusabile da un worker. È il percorso più critico del prodotto e va rifatto con calma, non di sponda a un giro di debug.
+
 ## Il costo reale di una generazione
 
 Console: `/admin/costi`. È la **quarta stanza dei soldi**, e non si sovrappone alle altre tre: Crescita è quanto entra, Pagamenti è come entra, Utilizzo è quanto esce per ogni **cliente**, Costi è quanto costa fare una **cosa**. Senza quest'ultimo numero ogni prezzo di listino è un'ipotesi con un simbolo dell'euro davanti.

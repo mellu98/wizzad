@@ -27,7 +27,7 @@ const eur = (v: number | null | undefined, d = 2) =>
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(0)}%`);
 const mese = (d: string) => new Date(d + "T00:00:00Z").toLocaleDateString("it-IT", { month: "long", year: "numeric" });
 
-type Tab = "output" | "progetti" | "brand" | "piani" | "listino";
+type Tab = "output" | "progetti" | "brand" | "piani" | "listino" | "coda";
 
 const LIVELLO: Record<string, { testo: string; classe: string }> = {
   in_perdita: { testo: "in perdita", classe: "cst-crit" },
@@ -151,7 +151,7 @@ export default function CostiConsole({ quadro }: { quadro: Quadro }) {
       )}
 
       <div className="cst-tabs">
-        {([["output", "Per output"], ["progetti", "Per ad"], ["brand", "Per cliente"], ["piani", "Per piano"], ["listino", "Listino e fattura"]] as [Tab, string][])
+        {([["output", "Per output"], ["progetti", "Per ad"], ["brand", "Per cliente"], ["piani", "Per piano"], ["listino", "Listino e fattura"], ["coda", "Coda e ritmo"]] as [Tab, string][])
           .map(([k, l]) => (
             <button key={k} type="button" className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
           ))}
@@ -311,6 +311,86 @@ export default function CostiConsole({ quadro }: { quadro: Quadro }) {
             vedere quanto costa far provare invece di scoprirlo a fine mese.
           </p>
         </div>
+      )}
+
+      {/* ── 6. La coda: cosa sta girando adesso ── */}
+      {tab === "coda" && (
+        <>
+          <div className="panel">
+            <h3>Cosa sta girando adesso</h3>
+            {quadro.coda.length === 0 ? (
+              <p className="cst-nota" style={{ margin: 0 }}>
+                Nessuna generazione in volo. Il picco misurato sulla storia è di <b>22 insieme</b>:
+                succedeva perché «Genera tutto» faceva partire tutte le scene senza aspettare, e
+                nessuno teneva il conto. Adesso il freno è a {6} per brand.
+              </p>
+            ) : (
+              <div className="cst-scroll">
+                <table className="cst-tbl">
+                  <thead>
+                    <tr><th>Cliente</th><th className="r">In volo</th><th className="r">Immagini</th>
+                      <th className="r">Clip</th><th className="r">Progetti</th>
+                      <th className="r">Attesa più lunga</th><th className="r">Appese</th></tr>
+                  </thead>
+                  <tbody>
+                    {quadro.coda.map((c) => (
+                      <tr key={c.brand}>
+                        <td><b>{c.brand}</b></td>
+                        <td className={`r ${c.in_volo > 6 ? "cst-warn" : ""}`}>{c.in_volo}</td>
+                        <td className="r">{c.immagini}</td>
+                        <td className="r">{c.clip}</td>
+                        <td className="r">{c.progetti}</td>
+                        <td className="r">{c.attesa_max_s == null ? "—" : `${Math.round(c.attesa_max_s / 60)} min`}</td>
+                        <td className={`r ${c.appesi > 0 ? "cst-crit" : ""}`}>{c.appesi || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="cst-nota">
+              <b>Appese</b> sono le generazioni in volo da più di venti minuti. Non sono
+              necessariamente perse — spesso si chiudono al giro di riconciliazione dopo — ma
+              finché restano lì il budget prenotato è occupato e in pagina la scena gira per
+              sempre. Se il numero non scende, o il fornitore non risponde o nessuno le sta
+              chiudendo.
+            </p>
+          </div>
+
+          <div className="panel">
+            <h3>Quanto ci mette una generazione</h3>
+            <div className="cst-scroll">
+              <table className="cst-tbl">
+                <thead>
+                  <tr><th>Tipo</th><th className="r">Campioni</th><th className="r">Mediana</th>
+                    <th className="r">9 su 10 entro</th><th className="r">La più lenta</th></tr>
+                </thead>
+                <tbody>
+                  {quadro.ritmo.map((r) => (
+                    <tr key={r.kind}>
+                      <td><b>{r.kind === "image" ? "immagine" : r.kind === "video" ? "clip" : r.kind}</b></td>
+                      <td className="r">{r.campioni}</td>
+                      <td className="r"><b>{r.mediana_s == null ? "—" : `${r.mediana_s}s`}</b></td>
+                      <td className="r">{r.p90_s == null ? "—" : `${r.p90_s}s`}</td>
+                      <td className={`r ${(r.max_s ?? 0) > 600 ? "cst-warn" : ""}`}>
+                        {r.max_s == null ? "—" : `${Math.round(r.max_s / 60)} min`}
+                      </td>
+                    </tr>
+                  ))}
+                  {quadro.ritmo.length === 0 && (
+                    <tr><td colSpan={5} className="cst-sub">Nessuna generazione conclusa da misurare.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <p className="cst-nota">
+              La colonna che conta è <b>la più lenta</b>, non la mediana: è quella che decide quanto
+              deve aspettare un batch prima di dichiarare finito il lavoro. «Genera tutto» aspettava
+              quattro minuti mentre l&apos;immagine più lenta ne ha impiegati diciannove — e quelle
+              scene arrivavano alla fase clip senza il frame, e venivano saltate in silenzio.
+            </p>
+          </div>
+        </>
       )}
 
       {/* ── 5. Listino e riconciliazione ── */}

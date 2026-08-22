@@ -24,6 +24,7 @@ const SPIEGA: Record<string, string> = {
   pagamento_insoluto: "Il pagamento risulta insoluto: decidi se sospendere o dare tempo.",
   margine_eroso: "La generazione di questo cliente si sta mangiando il suo canone. Non e' un errore tecnico: e' un prezzo sbagliato o un uso fuori scala, e si risolve alzando il piano o abbassando il tetto.",
   rubinetto_chiuso: "Il cliente paga un piano che eroga crediti ogni settimana e non ne ha mai ricevuto uno: manca la data di inizio ciclo. Si avvia dalla Crescita, con «avvia prova» o mettendo la data a mano.",
+  coda_appesa: "Generazioni ferme in volo da oltre venti minuti. Spesso si chiudono da sole al giro di riconciliazione successivo; se restano, il budget prenotato resta occupato e la scena gira per sempre in pagina.",
 };
 
 export default async function ProblemiPage() {

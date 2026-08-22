@@ -49,7 +49,7 @@ export async function leggiPlancia() {
     };
   }
 
-  const [accRes, probRes, regRes, memRes, margRes, cicliRes, pianiRes] = await Promise.all([
+  const [accRes, probRes, regRes, memRes, margRes, cicliRes, pianiRes, codaRes] = await Promise.all([
     supabase.from("v_admin_account").select("*").order("id"),
     supabase.from("v_admin_problemi").select("*").order("gravita", { ascending: false }).order("quando", { ascending: false }).limit(60),
     supabase.from("audit_log").select("*").order("creato_il", { ascending: false }).limit(120),
@@ -59,6 +59,7 @@ export async function leggiPlancia() {
     // rubinetto per lui non si aprira' mai, e non lo dice nessuno.
     supabase.from("accounts").select("brand, name, plan, ciclo_iniziato_il, status").eq("status", "active"),
     supabase.from("billing_plans").select("slug, crediti_settimane"),
+    supabase.from("v_coda_stato").select("*"),
   ]);
 
   return {
@@ -70,6 +71,7 @@ export async function leggiPlancia() {
         (cicliRes.data as RigaCiclo[]) ?? [],
         (pianiRes.data as { slug: string; crediti_settimane: number[] }[]) ?? [],
       ),
+      ...codaImpantanata((codaRes.data as RigaCoda[]) ?? []),
     ].sort((a, b) => b.gravita - a.gravita),
     registro: (regRes.data as VoceRegistro[]) ?? [],
     membri: (memRes.data as Membro[]) ?? [],
@@ -78,6 +80,34 @@ export async function leggiPlancia() {
 }
 
 type RigaMargine = { brand: string; nome: string | null; mese: string; costo_eur: number | null; ricavo_mese: number | null };
+type RigaCoda = { brand: string; in_volo: number; attesa_max_s: number | null; appesi: number };
+
+/**
+ * La coda che non si muove.
+ *
+ * Un job «in corso» da piu' di venti minuti non e' in corso: e' un job che
+ * nessuno ha chiuso. Puo' essere il fornitore che non risponde, il callback
+ * che non e' arrivato, o la scheda chiusa a meta' batch — in tutti e tre i
+ * casi il cliente vede una scena che gira per sempre, e il budget resta
+ * prenotato su un lavoro che non arrivera'.
+ *
+ * Sta fra i problemi e non fra gli errori perche' spesso si risolve da solo al
+ * giro di riconciliazione dopo: e' un sintomo da guardare, non un guasto da
+ * dichiarare.
+ */
+function codaImpantanata(righe: RigaCoda[]): Problema[] {
+  const quando = new Date().toISOString();
+  return righe
+    .filter((r) => r.appesi > 0)
+    .map((r) => ({
+      tipo: "coda_appesa",
+      brand: r.brand,
+      descrizione: `${r.appesi} generazioni su ${r.in_volo} girano da piu' di 20 minuti (la piu' vecchia da ${Math.round((r.attesa_max_s ?? 0) / 60)} minuti). O il fornitore non risponde, o nessuno le sta chiudendo.`,
+      quando,
+      gravita: 3,
+    }));
+}
+
 type RigaCiclo = { brand: string; name: string; plan: string | null; ciclo_iniziato_il: string | null; status: string };
 
 /**
@@ -210,6 +240,7 @@ export const NOME_AZIONE: Record<string, string> = {
 export const NOME_PROBLEMA: Record<string, string> = {
   margine_eroso: "Margine eroso",
   rubinetto_chiuso: "Rubinetto mai aperto",
+  coda_appesa: "Coda impantanata",
   run_errore: "Esecuzione fallita",
   run_appesa: "Esecuzione appesa",
   job_fallito: "Generazione fallita",
