@@ -1,6 +1,11 @@
 import { FLOWS, sezioniDelFlow, durataFlow } from "@/lib/studio/flows";
 import FrameworkGallery from "@/components/FrameworkGallery";
+import ModelliGallery from "@/components/ModelliGallery";
 import { tradutt } from "@/lib/i18n/attiva";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
+import { vetrina, oltreIlTetto, unisci, tettiDelPiano } from "@/lib/studio/modelli";
+import type { Modello } from "@/lib/studio/modelli";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +21,23 @@ export const metadata = { title: "Framework — Studio" };
 
 export default async function FrameworkPage() {
   const t = await tradutt();
+  const supabase = getServerSupabase();
+  const BRAND = await brandAttivo();
+
+  // Le card: prima quello da cui si parte davvero — un video che ha già
+  // funzionato — e sotto le strutture astratte per chi sa già cosa vuole.
+  const campi = "id, brand, tipo, nome, descrizione, video_url, cover_url, fonte, flow, durata_s, tag, attivo, sort";
+  const [piattaformaR, brandR, accR] = await Promise.all([
+    supabase.from("studio_modelli").select(campi).is("brand", null),
+    supabase.from("studio_modelli").select(campi).eq("brand", BRAND),
+    supabase.from("accounts").select("plan").eq("brand", BRAND).maybeSingle(),
+  ]);
+  const tutti = unisci((piattaformaR.data as Modello[]) ?? [], (brandR.data as Modello[]) ?? []);
+  const piano = (accR.data as { plan: string | null } | null)?.plan ?? null;
+  const pianoR = piano
+    ? await supabase.from("billing_plans").select("max_modelli_organici, max_modelli_ads").eq("slug", piano).maybeSingle()
+    : { data: null };
+  const tetti = tettiDelPiano(pianoR.data as { max_modelli_organici: number | null; max_modelli_ads: number | null } | null);
 
   const framework = FLOWS.map((f) => ({
     id: f.id, nome: f.nome, fonte: f.fonte, quando: f.quando,
@@ -32,10 +54,22 @@ export default async function FrameworkPage() {
         <div className="hm-greet">{t("La struttura prima della creatività")}</div>
         <h1 className="hm-titolo">{t("Framework")}</h1>
         <p className="hm-sub">
-          {t("Ogni framework è un'ad vera scomposta sezione per sezione: l'ordine in cui le informazioni devono arrivare perché qualcuno compri. Scegline uno come base — il progetto parte già con la sequenza giusta, e ogni sezione sa cosa deve ottenere.")}
+          {t("Modelli che hanno già funzionato — contenuti organici e ads — da rifare col tuo prodotto e le tue parole. Guardi il video, scegli, e il progetto nasce con la struttura giusta: il copy poi viene dalla tua Bibbia, non da quella di chi l'ha girato.")}
         </p>
       </div>
 
+      <ModelliGallery
+        organici={vetrina(tutti, "organico", tetti.organico)}
+        ads={vetrina(tutti, "ads", tetti.ads)}
+        oltre={{ organico: oltreIlTetto(tutti, "organico", tetti.organico), ads: oltreIlTetto(tutti, "ads", tetti.ads) }}
+      />
+
+      {/* Le strutture nude, sotto: chi sa gia' che sequenza vuole non ha
+          bisogno di guardare un video per sceglierla. */}
+      <div className="mdl-sep">
+        <h2>{t("Oppure parti da una struttura")}</h2>
+        <p>{t("Senza un video davanti: l'ordine in cui le informazioni devono arrivare, e basta.")}</p>
+      </div>
       <FrameworkGallery framework={framework} />
     </>
   );

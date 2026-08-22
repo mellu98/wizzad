@@ -1,123 +1,142 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
-import { listaModelli } from "@/lib/studio/models";
 import { brandAttivo } from "@/lib/brand";
+import { soloSuperadmin } from "@/lib/auth";
+import { vetrina, oltreIlTetto, unisci, tettiDelPiano } from "@/lib/studio/modelli";
+import type { Modello, TipoModello } from "@/lib/studio/modelli";
 
 export const dynamic = "force-dynamic";
 
-// Il catalogo dei modelli: quali app e quali motori può usare lo Studio.
-//
-// Gli ID cambiano nei market dei provider e ogni modello vuole l'input a modo
-// suo. Tenerlo in tabella significa che un cambio del provider si sistema da
-// qui in trenta secondi, invece di aspettare un deploy.
+/**
+ * I modelli da risviluppare: card con un video di riferimento.
+ *
+ * Lettura: chiunque abbia accesso al brand vede le card di piattaforma più le
+ * sue, tagliate al tetto del suo piano.
+ * Scrittura: solo il superadmin per le card di piattaforma — sono il catalogo
+ * che curi tu e valgono per tutti i clienti.
+ *
+ * Il taglio del piano si fa QUI, non nel browser: un tetto applicato in pagina
+ * è un tetto che si aggira con gli strumenti da sviluppatore.
+ */
 
-export async function GET() {
-  const modelli = await listaModelli();
-  return NextResponse.json({ ok: true, modelli });
+type Corpo = {
+  azione?: "crea" | "aggiorna" | "elimina";
+  id?: number;
+  tipo?: TipoModello;
+  nome?: string;
+  descrizione?: string | null;
+  video_url?: string | null;
+  cover_url?: string | null;
+  fonte?: string | null;
+  flow?: string | null;
+  durata_s?: number | null;
+  tag?: string[];
+  attivo?: boolean;
+  sort?: number;
+  note?: string | null;
+};
+
+const testo = (v: unknown, max = 400): string | null => {
+  const t = String(v ?? "").trim();
+  return t ? t.slice(0, max) : null;
+};
+
+export async function GET(req: Request) {
+  const BRAND = await brandAttivo();
+  const supabase = getServerSupabase();
+  const url = new URL(req.url);
+  // Il superadmin che sta curando deve vedere anche le bozze senza video:
+  // sono il suo lavoro in corso, e nascondergliele renderebbe la pagina
+  // di curatela inutilizzabile.
+  const tutto = url.searchParams.get("tutto") === "1" && (await soloSuperadmin()).ok;
+
+  const campi = "id, brand, tipo, nome, descrizione, video_url, cover_url, fonte, flow, durata_s, tag, attivo, sort";
+  const [piattaformaR, brandR, accR] = await Promise.all([
+    supabase.from("studio_modelli").select(campi).is("brand", null),
+    supabase.from("studio_modelli").select(campi).eq("brand", BRAND),
+    supabase.from("accounts").select("plan").eq("brand", BRAND).maybeSingle(),
+  ]);
+  if (piattaformaR.error) return NextResponse.json({ ok: false, error: piattaformaR.error.message }, { status: 500 });
+
+  const tutti = unisci(
+    (piattaformaR.data as Modello[]) ?? [],
+    (brandR.data as Modello[]) ?? [],
+  );
+
+  if (tutto) {
+    return NextResponse.json({ ok: true, curatela: true, modelli: tutti.sort((a, b) => (a.sort - b.sort) || (a.id - b.id)) });
+  }
+
+  // Il tetto viene dal piano dell'account. Piano assente o senza tetti = tutte:
+  // un limite che non è stato deciso non è un limite, e mostrare zero card a
+  // chi non ha ancora un piano sarebbe un prodotto rotto invece che protetto.
+  const piano = (accR.data as { plan: string | null } | null)?.plan ?? null;
+  const pianoR = piano
+    ? await supabase.from("billing_plans").select("max_modelli_organici, max_modelli_ads").eq("slug", piano).maybeSingle()
+    : { data: null };
+  const tetti = tettiDelPiano(pianoR.data as { max_modelli_organici: number | null; max_modelli_ads: number | null } | null);
+
+  return NextResponse.json({
+    ok: true,
+    organici: vetrina(tutti, "organico", tetti.organico),
+    ads: vetrina(tutti, "ads", tetti.ads),
+    oltre: {
+      organico: oltreIlTetto(tutti, "organico", tetti.organico),
+      ads: oltreIlTetto(tutti, "ads", tetti.ads),
+    },
+    tetti,
+  });
 }
 
-const CAMPI_TESTO = ["model_id", "label", "note", "ref_field", "duration_field"] as const;
-const CAMPI_NUM = ["ref_max", "stima", "sort"] as const;
-// daily_cap è a parte: 0/vuoto significa NESSUN tetto (null), non tetto a zero.
-
 export async function POST(req: Request) {
-  let body: {
-    azione?: "crea" | "salva" | "elimina" | "predefinito" | "abilita" | "per_progetto";
-    id?: number; progetto_id?: number;
-    provider?: string; kind?: string; enabled?: boolean; duration_as_text?: boolean;
-    extra?: Record<string, unknown>;
-    image_model_id?: number | null; video_model_id?: number | null; avatar_id?: number | null;
-    [k: string]: unknown;
-  };
-  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  // Curare il catalogo è un mestiere solo: le card di piattaforma le vedono
+  // tutti i clienti, e chi può scriverle decide cosa vede tutta la piattaforma.
+  const g = await soloSuperadmin();
+  if (!g.ok) return NextResponse.json({ ok: false, error: g.motivo ?? "non autorizzato" }, { status: 403 });
+
   const supabase = getServerSupabase();
+  let b: Corpo;
+  try { b = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
-  // Il modello scelto per un singolo progetto: batte il predefinito globale.
-  if (body.azione === "per_progetto") {
-    if (!body.progetto_id) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (body.image_model_id !== undefined) patch.image_model_id = body.image_model_id || null;
-    if (body.video_model_id !== undefined) patch.video_model_id = body.video_model_id || null;
-    // L'avatar del progetto: e' cio' che allega le foto del volto a ogni
-    // generazione. Senza, ogni scena esce con una persona diversa e non c'e'
-    // nessun errore che lo dica.
-    if (body.avatar_id !== undefined) patch.avatar_id = body.avatar_id || null;
-    // Chi CONDUCE, nei formati a due voci: l'altro volto dell'intervista.
-    // Senza, la stessa faccia fa la domanda e si risponde da sola.
-    if (body.host_avatar_id !== undefined) patch.host_avatar_id = body.host_avatar_id || null;
-    // La voce KIE tracciata sul progetto: l'id che l'adatta lip-sync usa per
-    // ridoppiare le clip con una voce naturale di Kling.
-    if (body.kie_voice_id !== undefined) patch.kie_voice_id = String(body.kie_voice_id ?? "").trim() || null;
-    const { error } = await supabase.from("studio_projects").update(patch).eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
+  if (b.azione === "elimina") {
+    const id = Number(b.id);
+    if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const { error } = await supabase.from("studio_modelli").delete().eq("id", id).is("brand", null);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
 
-  if (body.azione === "crea") {
-    const provider = String(body.provider ?? "");
-    const kind = String(body.kind ?? "");
-    const modelId = String(body.model_id ?? "").trim();
-    if (!["kie", "higgsfield"].includes(provider)) return NextResponse.json({ ok: false, error: "provider non valido (kie | higgsfield)" }, { status: 400 });
-    if (!["image", "video"].includes(kind)) return NextResponse.json({ ok: false, error: "kind non valido (image | video)" }, { status: 400 });
-    if (!modelId) return NextResponse.json({ ok: false, error: "model_id obbligatorio: è il valore esatto che il provider si aspetta" }, { status: 400 });
+  const nome = testo(b.nome, 120);
+  if (!nome) return NextResponse.json({ ok: false, error: "Serve un nome" }, { status: 400 });
+  const tipo: TipoModello = b.tipo === "ads" ? "ads" : "organico";
 
-    const { data, error } = await supabase.from("ai_models").insert({
-      brand: (await brandAttivo()), provider, kind, model_id: modelId,
-      label: String(body.label ?? "").trim() || modelId,
-      note: String(body.note ?? "").trim() || null,
-      ref_field: String(body.ref_field ?? "").trim() || null,
-      ref_max: Number(body.ref_max ?? 0) || 0,
-      duration_field: String(body.duration_field ?? "").trim() || null,
-      duration_as_text: body.duration_as_text === true,
-      extra: body.extra ?? {},
-      stima: Number(body.stima ?? 0) || 0,
-      sort: Number(body.sort ?? 100) || 100,
-    }).select("id").single();
+  const campi = {
+    tipo, nome,
+    descrizione: testo(b.descrizione, 600),
+    video_url: testo(b.video_url, 800),
+    cover_url: testo(b.cover_url, 800),
+    fonte: testo(b.fonte, 200),
+    flow: testo(b.flow, 60),
+    durata_s: Number(b.durata_s) || null,
+    tag: (Array.isArray(b.tag) ? b.tag : []).map((x) => String(x).trim()).filter(Boolean).slice(0, 8),
+    // Pubblicare senza video non serve a niente: la card resta una bozza
+    // finché il riferimento non c'è, e lo si dice invece di lasciarlo scoprire.
+    attivo: b.attivo === true && !!testo(b.video_url, 800),
+    sort: Number.isFinite(Number(b.sort)) ? Number(b.sort) : 100,
+    note: testo(b.note, 600),
+    updated_at: new Date().toISOString(),
+  };
+
+  if (b.azione === "aggiorna") {
+    const id = Number(b.id);
+    if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const { error } = await supabase.from("studio_modelli").update(campi).eq("id", id).is("brand", null);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, id: (data as { id: number }).id });
+    return NextResponse.json({ ok: true, id, pubblicata: campi.attivo });
   }
 
-  if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
-
-  if (body.azione === "elimina") {
-    const { error } = await supabase.from("ai_models").delete().eq("id", body.id).eq("brand", (await brandAttivo()));
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true });
-  }
-
-  if (body.azione === "abilita") {
-    const { error } = await supabase.from("ai_models")
-      .update({ enabled: body.enabled === true, updated_at: new Date().toISOString() })
-      .eq("id", body.id).eq("brand", (await brandAttivo()));
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true });
-  }
-
-  // Un solo predefinito per tipo: il vecchio va tolto prima, altrimenti
-  // l'indice unico rifiuta la scrittura.
-  if (body.azione === "predefinito") {
-    const sel = await supabase.from("ai_models").select("id, kind, enabled").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
-    const m = sel.data as { id: number; kind: string; enabled: boolean } | null;
-    if (!m) return NextResponse.json({ ok: false, error: "Modello inesistente" }, { status: 404 });
-    if (!m.enabled) return NextResponse.json({ ok: false, error: "Non puoi rendere predefinito un modello disattivato" }, { status: 400 });
-    await supabase.from("ai_models").update({ is_default: false }).eq("brand", (await brandAttivo())).eq("kind", m.kind).eq("is_default", true);
-    const { error } = await supabase.from("ai_models").update({ is_default: true, updated_at: new Date().toISOString() }).eq("id", m.id);
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, kind: m.kind });
-  }
-
-  if (body.azione === "salva") {
-    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if ("daily_cap" in body) patch.daily_cap = Number(body.daily_cap) > 0 ? Number(body.daily_cap) : null;
-    for (const c of CAMPI_TESTO) if (body[c] !== undefined) patch[c] = String(body[c] ?? "").trim() || null;
-    for (const c of CAMPI_NUM) if (body[c] !== undefined) patch[c] = Number(body[c]) || 0;
-    if (body.duration_as_text !== undefined) patch.duration_as_text = body.duration_as_text === true;
-    if (body.extra !== undefined) patch.extra = body.extra ?? {};
-    if (patch.label === null) delete patch.label; // il nome non può sparire
-    const { error } = await supabase.from("ai_models").update(patch).eq("id", body.id).eq("brand", (await brandAttivo()));
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true });
-  }
-
-  return NextResponse.json({ ok: false, error: "azione non valida" }, { status: 400 });
+  const { data, error } = await supabase.from("studio_modelli")
+    .insert({ ...campi, brand: null }).select("id").single();
+  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  return NextResponse.json({ ok: true, id: (data as { id: number }).id, pubblicata: campi.attivo });
 }

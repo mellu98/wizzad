@@ -12550,3 +12550,76 @@ a.clh-av:hover { border-color: var(--accent); }
   padding:8px 14px;color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
 .amb-piede .amb-ok{background:var(--series-2);border-color:var(--series-2);color:#fff}
 .amb-piede button:disabled{opacity:.6;cursor:default}
+
+/* ── Modelli da risviluppare: card col video di riferimento ───────────────
+   Un framework è una struttura, un modello è un video che ha già funzionato:
+   lo guardi e capisci in tre secondi se è il tuo tono. Per questo la card è
+   quasi tutta video, e il testo sta sotto. */
+.mdl-tabs{display:flex;gap:6px;margin:22px 0 16px}
+.mdl-tabs button{background:var(--card);border:1px solid var(--border);border-radius:8px;
+  padding:9px 16px;color:var(--muted);font:inherit;font-size:14px;font-weight:600;cursor:pointer;
+  display:inline-flex;align-items:center;gap:8px}
+.mdl-tabs button.on{border-color:var(--series-2);color:var(--fg);background:rgba(90,120,220,.1)}
+.mdl-tabs button span{font-size:11.5px;opacity:.7;font-variant-numeric:tabular-nums}
+.mdl-griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.mdl-card{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--border);
+  border-radius:10px;overflow:hidden;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.mdl-card:hover{border-color:var(--series-2)}
+.mdl-video{position:relative;display:block;aspect-ratio:9/16;background:var(--bg);overflow:hidden}
+.mdl-video video{width:100%;height:100%;object-fit:cover;display:block}
+.mdl-novideo{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted)}
+.mdl-durata{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.66);color:#fff;
+  border-radius:4px;padding:1px 6px;font-size:11px;font-variant-numeric:tabular-nums}
+.mdl-corpo{display:grid;gap:4px;padding:10px 12px 12px}
+.mdl-nome{font-size:14px;font-weight:600;line-height:1.3}
+.mdl-desc{font-size:12px;color:var(--muted);line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mdl-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.mdl-meta em,.mdl-meta i{font-style:normal;font-size:10.5px;color:var(--muted);
+  border:1px solid var(--border);border-radius:3px;padding:1px 6px}
+.mdl-vuoto{font-size:14px;color:var(--muted);line-height:1.55;max-width:62ch;margin:8px 0 0}
+.mdl-oltre{margin-top:16px;font-size:13px;color:var(--muted)}
+.mdl-oltre b{color:var(--fg)}
+.mdl-sep{margin:44px 0 4px;padding-top:22px;border-top:1px solid var(--border)}
+.mdl-sep h2{font-size:19px;margin:0}
+.mdl-sep p{font-size:13.5px;color:var(--muted);margin:5px 0 0}
+
+.mdl-velo{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:60;
+  display:flex;align-items:center;justify-content:center;padding:20px}
+.mdl-pop{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  width:min(460px,100%);max-height:88vh;overflow:auto;padding:18px 20px 20px;display:grid;gap:12px}
+.mdl-pop-testa{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mdl-pop-testa b{font-size:16px}
+.mdl-pop-testa button{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer}
+.mdl-pop-video{width:100%;border-radius:8px;background:#000;max-height:44vh}
+.mdl-pop-desc{font-size:13.5px;color:var(--muted);line-height:1.55;margin:0}
+.mdl-pop-nota{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0;
+  background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 11px}
+.mdl-campo{display:grid;gap:5px}
+.mdl-campo>span{font-size:12px;font-weight:600}
+.mdl-campo input{background:var(--bg);border:1px solid var(--border);border-radius:6px;
+  padding:8px 10px;color:var(--fg);font:inherit;font-size:13.5px}
+.mdl-check{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.mdl-err{background:rgba(220,60,50,.12);border:1px solid rgba(220,60,50,.4);color:var(--bad);
+  border-radius:6px;padding:9px 11px;font-size:13px}
+.mdl-fase{font-size:13px;color:var(--muted)}
+.mdl-vai{background:var(--series-2);border:1px solid var(--series-2);color:#fff;border-radius:7px;
+  padding:11px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.mdl-vai:disabled{opacity:.65;cursor:default}
+
+/* Curatela dei modelli: la riga dice a colpo d'occhio se la card esce o no. */
+.cur-conta{display:flex;gap:22px;margin:18px 0 14px;font-size:13.5px;color:var(--muted)}
+.cur-conta b{color:var(--fg);font-size:16px}
+.cur-conta em{font-style:normal;opacity:.7}
+.cur-lista{display:grid;gap:6px}
+.cur-riga{display:grid;grid-template-columns:10px 42px 1fr 220px 44px auto;gap:12px;align-items:center;
+  background:var(--card);border:1px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13.5px}
+.cur-pallino{width:8px;height:8px;border-radius:50%;background:var(--border)}
+.cur-pallino.on{background:var(--good)}
+.cur-tipo{font-size:10px;letter-spacing:.06em;color:var(--muted);border:1px solid var(--border);
+  border-radius:3px;padding:1px 4px;text-align:center}
+.cur-nome{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cur-flow{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cur-sort{font-size:12px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:760px){.cur-riga{grid-template-columns:10px 42px 1fr auto}
+  .cur-flow,.cur-sort{display:none}}

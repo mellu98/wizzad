@@ -22,6 +22,7 @@ const VOCI = [
   { href: "/admin/pagamenti", label: "Pagamenti" },
   { href: "/admin/utilizzo", label: "Utilizzo" },
   { href: "/admin/creativi", label: "Creativi" },
+  { href: "/admin/modelli", label: "Modelli" },
 ];
 
 export default function AdminNav({ problemi }: { problemi?: number }) {
