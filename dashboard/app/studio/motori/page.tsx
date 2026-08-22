@@ -9,6 +9,7 @@ import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
 import { urlCallback } from "@/lib/studio/callback";
 import { tradutt } from "@/lib/i18n/attiva";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -99,13 +100,7 @@ export default async function StudioMotoriPage() {
 
   return (
     <>
-      <div className="hm-hero">
-        <div className="hm-greet">{t("Quanto può spendere, e con che motore")}</div>
-        <h1 className="hm-titolo">{t("Motori e budget")}</h1>
-        <p className="hm-sub">
-          {t("Il tetto è giornaliero, in euro, separato dalla spesa pubblicitaria. Il motore decide costo e resa di ogni generazione. Quando una generazione non parte, la risposta sta in una di queste due sezioni.")} {prov.dettaglio}.
-        </p>
-      </div>
+      <Testata titolo={t("Motori e budget")} aiuto={<><b>{t("Quanto può spendere, e con che motore")}</b>{" — "}{t("Il tetto è giornaliero, in euro, separato dalla spesa pubblicitaria. Il motore decide costo e resa di ogni generazione. Quando una generazione non parte, la risposta sta in una di queste due sezioni.")} {prov.dettaglio}.</>} />
 
       {diag.blocchi.length > 0 && (
         <section style={{ marginBottom: 18 }}>

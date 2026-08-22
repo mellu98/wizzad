@@ -2,6 +2,7 @@ import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import CreativiConsole from "@/components/CreativiConsole";
 import { leggiCreativi } from "@/lib/creativi";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -39,17 +40,11 @@ export default async function CreativiPage() {
       </div>
       <AdminNav />
 
-      <div className="hm-hero">
-        <div className="hm-greet">ads · avatar · bibbie · tutti i tenant</div>
-        <h1 className="hm-titolo">Creativi</h1>
-        <p className="hm-sub">
-          {c.ads.length} ads ({conClip} con clip già generate) · {c.avatars.length} avatar
+      <Testata titolo={<>Creativi</>} aiuto={<><b>ads · avatar · bibbie · tutti i tenant</b>{" — "}{c.ads.length} ads ({conClip} con clip già generate) · {c.avatars.length} avatar
           ({conFoto} con foto) · {bibbiePiene} Bibbie compilate su {c.bibbie.length}.
           Da qui si copia o si sposta da un account all&apos;altro: la <b>copia</b> lascia
           l&apos;originale e riusa gli stessi file — un frame generato è già stato pagato; lo{" "}
-          <b>spostamento</b> cambia padrone, e dopo nell&apos;account di origine non c&apos;è più.
-        </p>
-      </div>
+          <b>spostamento</b> cambia padrone, e dopo nell&apos;account di origine non c&apos;è più.</>} />
 
       <CreativiConsole conti={c.conti} avatars={c.avatars} ads={c.ads} bibbie={c.bibbie} />
     </div>

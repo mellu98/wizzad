@@ -5,6 +5,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { linguaBrand } from "@/lib/lingua-attiva";
 import { tradutt } from "@/lib/i18n/attiva";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -37,13 +38,13 @@ export default async function AvatarLibreriaPage({ params }: { params: Promise<{
 
   return (
     <div className="pagina-fade">
-      <div className="hm-hero">
-        <div className="hm-greet"><Link className="day-link" href="/studio/avatar">← {t("Avatar")}</Link></div>
-        <h1 className="hm-titolo">{t("Libreria di")} {avatar.name}</h1>
-        <p className="hm-sub">
-          {clip.length} {t("scene e clip fatte con questo personaggio. Da qui si animano, si ispezionano e si buttano — l'identità (le foto di riferimento) non si tocca.")}
-        </p>
-      </div>
+      {/* Il «← Avatar» era l'occhiello del riquadro: e' navigazione, non
+          spiegazione, quindi resta visibile invece di finire dietro il «?». */}
+      <p className="pgt-torna"><Link className="day-link" href="/studio/avatar">← {t("Avatar")}</Link></p>
+      <Testata
+        titolo={<>{t("Libreria di")} {avatar.name}</>}
+        aiuto={<>{clip.length} {t("scene e clip fatte con questo personaggio. Da qui si animano, si ispezionano e si buttano — l'identità (le foto di riferimento) non si tocca.")}</>}
+      />
 
       <AvatarLibreria avatarId={avatar.id} clip={clip} lingua={linguaContenuti} />
     </div>

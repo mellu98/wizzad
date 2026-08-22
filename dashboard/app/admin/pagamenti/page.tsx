@@ -2,6 +2,7 @@ import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import PagamentiConsole from "@/components/PagamentiConsole";
 import { leggiPagamenti } from "@/lib/pagamenti";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -46,17 +47,11 @@ export default async function PagamentiPage() {
       </div>
       <AdminNav />
 
-      <div className="hm-hero">
-        <div className="hm-greet">Whop · pool crediti · margine</div>
-        <h1 className="hm-titolo">Pagamenti</h1>
-        <p className="hm-sub">
-          Due leve separate, perché si muovono per ragioni diverse: lo <b>sconto in
+      <Testata titolo={<>Pagamenti</>} aiuto={<><b>Whop · pool crediti · margine</b>{" — "}Due leve separate, perché si muovono per ragioni diverse: lo <b>sconto in
           acquisto</b> lo alzi comprando più grosso, il <b>ricarico in vendita</b> cambiando
           il listino. Un unico numero «margine» nasconderebbe quale delle due sta reggendo.
           {" "}Qui si decide il prezzo; quanto viene davvero consumato a quel prezzo sta in{" "}
-          <Link className="day-link" href="/admin/utilizzo">Utilizzo</Link>.
-        </p>
-      </div>
+          <Link className="day-link" href="/admin/utilizzo">Utilizzo</Link>.</>} />
 
       <section>
         <div className="kpis">

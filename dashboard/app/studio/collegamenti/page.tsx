@@ -4,6 +4,7 @@ import CopyBlock from "@/components/CopyBlock";
 import McpKeys from "@/components/McpKeys";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -36,16 +37,10 @@ export default async function StudioCollegamentiPage() {
 
   return (
     <>
-      <div className="hm-hero">
-        <div className="hm-greet">Il ragionamento lo paga il tuo abbonamento, non il budget di Jarvis</div>
-        <h1 className="hm-titolo">Claude via MCP</h1>
-        <p className="hm-sub">
-          Genera una chiave e incollala in Claude Desktop: da lì vede numeri veri, Bibbia e Studio,
+      <Testata titolo={<>Claude via MCP</>} aiuto={<><b>Il ragionamento lo paga il tuo abbonamento, non il budget di Jarvis</b>{" — "}Genera una chiave e incollala in Claude Desktop: da lì vede numeri veri, Bibbia e Studio,
           e può far partire generazioni con la spesa <b>prenotata sul tetto</b> prima di partire.
           Il collegamento guidato in tre passi, con anche Higgsfield ed ElevenLabs, sta in{" "}
-          <Link className="day-link" href="/integrazioni/mcp">Integrazioni → Collegamenti MCP</Link>.
-        </p>
-      </div>
+          <Link className="day-link" href="/integrazioni/mcp">Integrazioni → Collegamenti MCP</Link>.</>} />
 
       <section>
         <div className="panel">

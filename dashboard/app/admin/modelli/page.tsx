@@ -4,6 +4,7 @@ import { soloSuperadmin } from "@/lib/auth";
 import { getServerSupabase } from "@/lib/supabase";
 import { FLOWS } from "@/lib/studio/flows";
 import type { Modello } from "@/lib/studio/modelli";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Modelli — Curatela" };
@@ -33,15 +34,9 @@ export default async function ModelliAdminPage() {
     <div className="shell">
       <AdminNav />
       <main className="main">
-        <div className="hm-hero">
-          <div className="hm-greet">Il catalogo che vedono i clienti</div>
-          <h1 className="hm-titolo">Modelli</h1>
-          <p className="hm-sub">
-            Contenuti organici e ads da cui i clienti ripartono. Il video di riferimento è il punto:
+        <Testata titolo={<>Modelli</>} aiuto={<><b>Il catalogo che vedono i clienti</b>{" — "}Contenuti organici e ads da cui i clienti ripartono. Il video di riferimento è il punto:
             senza, la card resta qui e non esce. Il flow collegato decide con che struttura
-            nasce il progetto quando qualcuno preme «Sviluppa da questo».
-          </p>
-        </div>
+            nasce il progetto quando qualcuno preme «Sviluppa da questo».</>} />
         <ModelliCuratela
           iniziali={(data as Modello[]) ?? []}
           flows={FLOWS.map((f) => ({ id: f.id, nome: f.nome }))}

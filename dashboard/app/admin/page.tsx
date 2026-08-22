@@ -2,6 +2,7 @@ import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import NuovoAccount from "@/components/NuovoAccount";
 import { leggiPlancia, NOME_PROBLEMA } from "@/lib/superadmin";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +42,10 @@ export default async function AdminPage() {
         <div className="panel"><p className="sim-note">Errore leggendo la plancia: {errore}</p></div>
       )}
 
-      <div className="hm-hero">
-        <div className="hm-greet">Tutta la piattaforma, una schermata</div>
-        <h1 className="hm-titolo">Plancia</h1>
-        <p className="hm-sub">
-          {accounts.length} account · {attivi.length} attivi · {registro.length > 0
+      <Testata titolo={<>Plancia</>} aiuto={<><b>Tutta la piattaforma, una schermata</b>{" — "}{accounts.length} account · {attivi.length} attivi · {registro.length > 0
             ? `ultima attività ${quando(registro[0].creato_il)}`
             : "nessuna attività registrata"}.
-          {problemi.length > 0 && ` ${problemi.length} cose da guardare, ${graviOra.length} gravi.`}
-        </p>
-      </div>
+          {problemi.length > 0 && ` ${problemi.length} cose da guardare, ${graviOra.length} gravi.`}</>} />
 
       <section>
         <div className="kpis">

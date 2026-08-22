@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { TEMPLATE_CLIP, templateById } from "@/lib/clipping/template";
 import { mmss } from "@/lib/clipping/sottotitoli";
+import Testata from "@/components/Testata";
 
 type Momento = {
   id: number; idx: number; da: number; a: number;
@@ -135,12 +136,7 @@ export default function ClipProgetto({ progetto, momenti: iniziali }: { progetto
 
   return (
     <div className="page">
-      <div className="hm-hero">
-        <div className="hm-greet">
-          {mmss(Number(progetto.durata_s ?? 0))} · {haParole ? `${progetto.parole.length} ${t("parole")}` : t("non ancora trascritta")}
-        </div>
-        <h1 className="hm-titolo">{progetto.name}</h1>
-      </div>
+      <Testata titolo={progetto.name} aiuto={<>{mmss(Number(progetto.durata_s ?? 0))} · {haParole ? `${progetto.parole.length} ${t("parole")}` : t("non ancora trascritta")}</>} />
 
       {progetto.source_url && (
         <div className="cl-player">

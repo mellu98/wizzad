@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import HomeSlider, { type ToolForte } from "@/components/HomeSlider";
 import { tradutt } from "@/lib/i18n/attiva";
+import Testata from "@/components/Testata";
 
 // La panoramica di chi ha SOLO lo Studio.
 //
@@ -173,16 +174,10 @@ export async function PanoramicaStudio({
 
   return (
     <>
-      <div className="hm-hero">
-        <div className="hm-greet">{t(saluto)}, {nome}</div>
-        <h1 className="hm-titolo">{t("Cosa produciamo?")}</h1>
-        <p className="hm-sub">
-          Questa home risponde a tre cose: <b>posso generare adesso</b>, cosa me lo impedisce,
+      <Testata titolo={t("Cosa produciamo?")} aiuto={<><b>{t(saluto)}, {nome}</b>{" — "}Questa home risponde a tre cose: <b>posso generare adesso</b>, cosa me lo impedisce,
           e cosa ho prodotto. {d.budget.daily_cap > 0 && (
             <>Oggi restano <b>{eur.format(d.budget.residuo)}</b> di budget generativo.</>
-          )}
-        </p>
-      </div>
+          )}</>} />
 
       {d.urgenti.length > 0 ? (
         <section className="hm-urg">

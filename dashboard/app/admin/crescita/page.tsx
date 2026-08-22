@@ -2,6 +2,7 @@ import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import CrescitaConsole from "@/components/CrescitaConsole";
 import { leggiCrescita } from "@/lib/crescita";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -43,15 +44,9 @@ export default async function CrescitaPage() {
       </div>
       <AdminNav />
 
-      <div className="hm-hero">
-        <div className="hm-greet">abbonamenti · affiliati · ruota</div>
-        <h1 className="hm-titolo">Crescita</h1>
-        <p className="hm-sub">
-          Il ricorrente conta solo gli account attivi con la prova finita: un account in prova
+      <Testata titolo={<>Crescita</>} aiuto={<><b>abbonamenti · affiliati · ruota</b>{" — "}Il ricorrente conta solo gli account attivi con la prova finita: un account in prova
           non è ricavo, è speranza. Le probabilità della ruota non sono salvate da nessuna
-          parte — si calcolano dai pesi, così restano vere anche dopo che ne cambi uno.
-        </p>
-      </div>
+          parte — si calcolano dai pesi, così restano vere anche dopo che ne cambi uno.</>} />
 
       <section>
         <div className="kpis">

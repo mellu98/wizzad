@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { stileSottotitoloById, montaggioDa } from "@/lib/clipping/stili-sottotitoli";
 import { templateById } from "@/lib/clipping/template";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Libreria — Clipping" };
@@ -62,14 +63,8 @@ export default async function LibreriaPage() {
 
   return (
     <div className="page">
-      <div className="hm-hero">
-        <div className="hm-greet">tutte le clip, tutte le sorgenti</div>
-        <h1 className="hm-titolo">Libreria</h1>
-        <p className="hm-sub">
-          Quando il lavoro è fatto le clip non si cercano più per sorgente, ma per stato:
-          cosa è approvato, cosa è già montato, cosa aspetta ancora una decisione.
-        </p>
-      </div>
+      <Testata titolo={<>Libreria</>} aiuto={<><b>tutte le clip, tutte le sorgenti</b>{" — "}Quando il lavoro è fatto le clip non si cercano più per sorgente, ma per stato:
+          cosa è approvato, cosa è già montato, cosa aspetta ancora una decisione.</>} />
 
       <div className="panel">
         <div className="panel-head">

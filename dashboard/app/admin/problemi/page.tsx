@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import { leggiPlancia, NOME_PROBLEMA } from "@/lib/superadmin";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Problemi — Superadmin" };
@@ -34,15 +35,9 @@ export default async function ProblemiPage() {
       </div>
       <AdminNav problemi={problemi.length} />
 
-      <div className="hm-hero">
-        <div className="hm-greet">Fatti registrati, non allarmi</div>
-        <h1 className="hm-titolo">Cosa non va</h1>
-        <p className="hm-sub">
-          {problemi.length === 0
+      <Testata titolo={<>Cosa non va</>} aiuto={<><b>Fatti registrati, non allarmi</b>{" — "}{problemi.length === 0
             ? "Niente di aperto. Le run girano, le generazioni arrivano in fondo, i tetti sono impostati."
-            : `${problemi.length} cose aperte su ${perTipo.length} tipi diversi, in ordine di gravità.`}
-        </p>
-      </div>
+            : `${problemi.length} cose aperte su ${perTipo.length} tipi diversi, in ordine di gravità.`}</>} />
 
       {errore && <div className="panel"><p className="sim-note">Errore: {errore}</p></div>}
 

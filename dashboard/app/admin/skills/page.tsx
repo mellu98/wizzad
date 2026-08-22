@@ -3,6 +3,7 @@ import AdminNav from "@/components/AdminNav";
 import SkillGoverno from "@/components/SkillGoverno";
 import { leggiSkills } from "@/lib/studio/skills-admin";
 import { brandAttivo } from "@/lib/brand";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -42,15 +43,9 @@ export default async function SkillsPage() {
       </div>
       <AdminNav />
 
-      <div className="hm-hero">
-        <div className="hm-greet">brand {brand}</div>
-        <h1 className="hm-titolo">Skills di stile</h1>
-        <p className="hm-sub">
-          Il blocco che apre ogni prompt del progetto. Il catalogo del software è la base
+      <Testata titolo={<>Skills di stile</>} aiuto={<><b>brand {brand}</b>{" — "}Il blocco che apre ogni prompt del progetto. Il catalogo del software è la base
           e resta sempre completo: qui sopra ci sono soltanto le modifiche che hai fatto
-          tu — con lo stesso identificativo sostituiscono, con uno nuovo si aggiungono.
-        </p>
-      </div>
+          tu — con lo stesso identificativo sostituiscono, con uno nuovo si aggiungono.</>} />
 
       <section>
         <div className="kpis">

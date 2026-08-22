@@ -3,6 +3,7 @@ import VoceClone from "@/components/VoceClone";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { PRESET_VOCE } from "@/lib/voce/preset";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "La tua voce — Studio" };
@@ -21,15 +22,9 @@ export default async function VocePage() {
           <div className="breadcrumb"><span>⌂</span><span>Studio</span><span>/</span><span className="cur">La tua voce</span></div>
         </div>
 
-        <div className="hm-hero">
-          <div className="hm-greet">Perché si senta che sei tu</div>
-          <h1 className="hm-titolo">La tua voce</h1>
-          <p className="hm-sub">
-            Una voce sintetica che non ti somiglia è il motivo numero uno per cui un video
+        <Testata titolo={<>La tua voce</>} aiuto={<><b>Perché si senta che sei tu</b>{" — "}Una voce sintetica che non ti somiglia è il motivo numero uno per cui un video
             resta nel cassetto: si sente che è finta, e nessun copy lo salva. Qui si clona la
-            tua — una volta sola — e da quel momento ogni scena la usa in automatico.
-          </p>
-        </div>
+            tua — una volta sola — e da quel momento ogni scena la usa in automatico.</>} />
 
         <VoceClone iniziali={(data as never[]) ?? []} />
 

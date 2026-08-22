@@ -7,6 +7,7 @@ import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { leggiBudget } from "@/lib/studio/budget";
 import { linguaBrand } from "@/lib/lingua-attiva";
 import { tradutt } from "@/lib/i18n/attiva";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Genera — Studio" };
@@ -43,13 +44,7 @@ export default async function StudioGeneraPage() {
 
   return (
     <>
-      <div className="hm-hero">
-        <div className="hm-greet">{t("Da zero, col prompt e basta")}</div>
-        <h1 className="hm-titolo">{t("Genera")}</h1>
-        <p className="hm-sub">
-          {t("Immagini singole, senza stile e senza scena: il prompt è tuo parola per parola. La spesa si prenota sul tetto prima di partire, e ogni risultato resta in libreria col suo prompt — si rifà, si anima, entra in un'ad come riferimento.")}
-        </p>
-      </div>
+      <Testata titolo={t("Genera")} aiuto={<><b>{t("Da zero, col prompt e basta")}</b>{" — "}{t("Immagini singole, senza stile e senza scena: il prompt è tuo parola per parola. La spesa si prenota sul tetto prima di partire, e ogni risultato resta in libreria col suo prompt — si rifà, si anima, entra in un'ad come riferimento.")}</>} />
       <StudioGenera
         modelli={modelli.filter((m) => m.enabled).map((m) => ({
           id: m.id, model_id: m.model_id, label: m.label,

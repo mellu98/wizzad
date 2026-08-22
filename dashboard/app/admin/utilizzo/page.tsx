@@ -2,6 +2,7 @@ import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import UtilizzoConsole from "@/components/UtilizzoConsole";
 import { leggiUtilizzo } from "@/lib/utilizzo";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -64,23 +65,10 @@ export default async function UtilizzoPage({ searchParams }: { searchParams: Pro
       </div>
       <AdminNav />
 
-      <div className="hm-hero">
-        <div className="hm-greet">consumo · ricarico · crediti</div>
-        <h1 className="hm-titolo">Utilizzo</h1>
-        <p className="hm-sub">
-          Quanto la piattaforma ha generato negli ultimi {u.giorni} giorni, quanto è costato a
+      <Testata titolo={<>Utilizzo</>} aiuto={<><b>consumo · ricarico · crediti</b>{" — "}Quanto la piattaforma ha generato negli ultimi {u.giorni} giorni, quanto è costato a
           noi e quanto l&apos;hanno pagato i clienti. I tetti giornalieri si azzerano a
           mezzanotte, ora di Roma; il saldo no — quello limita il <b>totale</b>, il tetto
-          limita la <b>velocità</b>.
-        </p>
-        <div className="ut-periodo">
-          {[7, 30, 90].map((n) => (
-            <Link key={n} href={`/admin/utilizzo?g=${n}`} className={u.giorni === n ? "on" : ""}>
-              {n} giorni
-            </Link>
-          ))}
-        </div>
-      </div>
+          limita la <b>velocità</b>.</>} />
 
       <section>
         <div className="kpis">

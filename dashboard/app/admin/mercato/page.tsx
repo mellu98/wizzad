@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { leggiMercato, forbice, inEuro, eta, nomeCategoria, CATEGORIE, USD_EUR } from "@/lib/mercato";
 import MercatoAzioni from "@/components/MercatoAzioni";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -74,15 +75,9 @@ export default async function MercatoPage() {
         <Link className="day-link" href="/panoramica">← Torna a Jarvis</Link>
       </div>
 
-      <div className="hm-hero">
-        <div className="hm-greet">Chi c&apos;è, quanto costa, quanto pesa</div>
-        <h1 className="hm-titolo">Il mercato</h1>
-        <p className="hm-sub">
-          {altri.length} concorrenti tracciati, {diretti.length} in sovrapposizione diretta.
+      <Testata titolo={<>Il mercato</>} aiuto={<><b>Chi c&apos;è, quanto costa, quanto pesa</b>{" — "}{altri.length} concorrenti tracciati, {diretti.length} in sovrapposizione diretta.
           Ultima verifica {ultimaVerifica ?? "—"}. Cambio dichiarato per i confronti: 1 USD = {USD_EUR} EUR.
-          Ogni riga porta la fonte: un prezzo senza fonte è un&apos;opinione.
-        </p>
-      </div>
+          Ogni riga porta la fonte: un prezzo senza fonte è un&apos;opinione.</>} />
 
       {/* ── I numeri che decidono il nostro prezzo ─────────────────── */}
       <section>

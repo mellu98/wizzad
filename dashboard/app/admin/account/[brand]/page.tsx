@@ -7,6 +7,7 @@ import AdminStudioTrasferisci from "@/components/AdminStudioTrasferisci";
 import { leggiAccount, NOME_AZIONE, NOME_PROBLEMA } from "@/lib/superadmin";
 import { getServerSupabase } from "@/lib/supabase";
 import { moduliDiPiano } from "@/lib/moduli";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -83,16 +84,10 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
       </div>
       <AdminNav problemi={problemi.length} />
 
-      <div className="hm-hero">
-        <div className="hm-greet">{account.brand} · piano {account.plan}</div>
-        <h1 className="hm-titolo">{account.name}</h1>
-        <p className="hm-sub">
-          {account.status === "active" ? "Attivo" : `Sospeso${account.sospeso_motivo ? `: ${account.sospeso_motivo}` : ""}`} ·
+      <Testata titolo={account.name} aiuto={<><b>{account.brand} · piano {account.plan}</b>{" — "}{account.status === "active" ? "Attivo" : `Sospeso${account.sospeso_motivo ? `: ${account.sospeso_motivo}` : ""}`} ·
           pagamento {account.pagamento_stato} ·
           {account.attivato_il ? ` cliente dal ${account.attivato_il}` : " data di attivazione non impostata"}
-          {account.prova_fino_al ? ` · in prova fino al ${account.prova_fino_al}` : ""}
-        </p>
-      </div>
+          {account.prova_fino_al ? ` · in prova fino al ${account.prova_fino_al}` : ""}</>} />
 
       <section>
         <div className="kpis">

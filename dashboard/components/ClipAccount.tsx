@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
+import Testata from "@/components/Testata";
 
 type Account = { id: number; piattaforma: string; handle: string; nome: string | null; ogni_ore: number; attivo: boolean };
 type Snapshot = { rilevato_il: string; follower: number | null; post_totali: number | null; fonte: string };
@@ -100,13 +101,7 @@ export default function ClipAccount({ account: iniziali }: { account: Account[] 
 
   return (
     <div className="page">
-      <div className="hm-hero">
-        <div className="hm-greet">{t("cosa funziona per gli altri")}</div>
-        <h1 className="hm-titolo">{t("Account seguiti")}</h1>
-        <p className="hm-sub">
-          {t("Il profilo dice quanti follower ha. Qui si legge il resto: quanto cresce, quanto spesso pubblica, e quali post hanno fatto molte volte la sua mediana — quelli sono i pezzi da studiare.")}
-        </p>
-      </div>
+      <Testata titolo={t("Account seguiti")} aiuto={<><b>{t("cosa funziona per gli altri")}</b>{" — "}{t("Il profilo dice quanti follower ha. Qui si legge il resto: quanto cresce, quanto spesso pubblica, e quali post hanno fatto molte volte la sua mediana — quelli sono i pezzi da studiare.")}</>} />
 
       {msg && <div className="sb-msg">{msg}</div>}
 

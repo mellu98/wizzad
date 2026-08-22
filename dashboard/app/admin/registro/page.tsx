@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import { leggiPlancia, NOME_AZIONE } from "@/lib/superadmin";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Registro — Superadmin" };
@@ -27,15 +28,9 @@ export default async function RegistroPage() {
       </div>
       <AdminNav problemi={problemi.length} />
 
-      <div className="hm-hero">
-        <div className="hm-greet">Chi ha fatto cosa</div>
-        <h1 className="hm-titolo">Registro</h1>
-        <p className="hm-sub">
-          Ultime {registro.length} azioni · {persone.length} persone
+      <Testata titolo={<>Registro</>} aiuto={<><b>Chi ha fatto cosa</b>{" — "}Ultime {registro.length} azioni · {persone.length} persone
           {negati.length > 0 && ` · ${negati.length} tentativi rifiutati`}.
-          Nel dettaglio non finiscono mai password, token o chiavi.
-        </p>
-      </div>
+          Nel dettaglio non finiscono mai password, token o chiavi.</>} />
 
       {errore && <div className="panel"><p className="sim-note">Errore: {errore}</p></div>}
 

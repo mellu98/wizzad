@@ -10,6 +10,7 @@ import { avvisiStudio } from "@/lib/studio/avvisi";
 import { statoAd, contaScene } from "@/lib/studio/stato-ad";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -160,13 +161,7 @@ export default async function StudioPage() {
 
   return (
     <>
-      <div className="hm-hero">
-        <div className="hm-greet">{t("Dall'angolo alla clip montata, senza uscire da qui")}</div>
-        <h1 className="hm-titolo">{t("Le tue ads")}</h1>
-        <p className="hm-sub">
-          {t("Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna, si generano i frame e le clip, si fa una voce unica per tutta l'ad e si esce con un progetto di montaggio pronto.")}
-        </p>
-      </div>
+      <Testata titolo={t("Le tue ads")} aiuto={<><b>{t("Dall'angolo alla clip montata, senza uscire da qui")}</b>{" — "}{t("Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna, si generano i frame e le clip, si fa una voce unica per tutta l'ad e si esce con un progetto di montaggio pronto.")}</>} />
 
       {/* ── I tre ingressi ─────────────────────────────────────────────── */}
       {/* Il gesto principale, grosso e inequivocabile: come «Crea un

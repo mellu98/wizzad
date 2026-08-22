@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Sorgenti — Clipping" };
@@ -29,14 +30,8 @@ export default async function SorgentiPage() {
 
   return (
     <div className="page">
-      <div className="hm-hero">
-        <div className="hm-greet">i video lunghi portati dentro</div>
-        <h1 className="hm-titolo">Sorgenti</h1>
-        <p className="hm-sub">
-          Ogni sorgente si trascrive una volta sola: da quella trascrizione escono sia i tagli
-          sia i sottotitoli, che sono le stesse parole cronometrate.
-        </p>
-      </div>
+      <Testata titolo={<>Sorgenti</>} aiuto={<><b>i video lunghi portati dentro</b>{" — "}Ogni sorgente si trascrive una volta sola: da quella trascrizione escono sia i tagli
+          sia i sottotitoli, che sono le stesse parole cronometrate.</>} />
 
       <div className="panel">
         <div className="panel-head">

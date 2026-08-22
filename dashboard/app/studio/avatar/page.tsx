@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
 import { linguaBrand } from "@/lib/lingua-attiva";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +25,7 @@ export default async function StudioAvatarPage() {
 
   return (
     <>
-      <div className="hm-hero">
-        <div className="hm-greet">{t("Lo stesso volto in tutte le clip")}</div>
-        <h1 className="hm-titolo">{t("Avatar")}</h1>
-        <p className="hm-sub">
-          {t("L'avatar non è una descrizione nel prompt: è un personaggio con foto di riferimento bloccate, allegate a ogni generazione. Le foto tengono il volto; la libreria raccoglie tutte le scene fatte con lui, pronte da animare o da riusare in un'ad.")}
-        </p>
-      </div>
+      <Testata titolo={t("Avatar")} aiuto={<><b>{t("Lo stesso volto in tutte le clip")}</b>{" — "}{t("L'avatar non è una descrizione nel prompt: è un personaggio con foto di riferimento bloccate, allegate a ogni generazione. Le foto tengono il volto; la libreria raccoglie tutte le scene fatte con lui, pronte da animare o da riusare in un'ad.")}</>} />
 
       <section>
         <div className="panel">

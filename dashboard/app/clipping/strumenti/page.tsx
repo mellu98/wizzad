@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Strumenti — Clipping" };
@@ -51,16 +52,10 @@ const NELLO_STUDIO: Strumento[] = [
 export default function StrumentiPage() {
   return (
     <div className="page">
-      <div className="hm-hero">
-        <div className="hm-greet">cosa c&apos;è, e dove sta</div>
-        <h1 className="hm-titolo">Strumenti</h1>
-        <p className="hm-sub">
-          Qui sotto c&apos;è solo ciò che funziona davvero. Le cose che in altri strumenti stanno
+      <Testata titolo={<>Strumenti</>} aiuto={<><b>cosa c&apos;è, e dove sta</b>{" — "}Qui sotto c&apos;è solo ciò che funziona davvero. Le cose che in altri strumenti stanno
           in una pagina come questa — voce, immagini, avatar — da noi vivono nello Studio, dove
           hanno un budget, un catalogo di motori e una libreria: portarle qui in copia sarebbe
-          una seconda verità da tenere allineata.
-        </p>
-      </div>
+          una seconda verità da tenere allineata.</>} />
 
       <div className="panel">
         <div className="panel-head"><h3>Nel Clipping</h3></div>

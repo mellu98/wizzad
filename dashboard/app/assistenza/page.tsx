@@ -3,6 +3,7 @@ import AssistenzaChat from "@/components/AssistenzaChat";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -28,10 +29,7 @@ export default async function AssistenzaPage() {
         <div className="topbar">
           <div className="breadcrumb"><span>⌂</span><span className="cur">Assistenza</span></div>
         </div>
-        <div className="hm-hero" style={{ marginBottom: 12 }}>
-          <div className="hm-greet">Risposte subito, una persona quando serve</div>
-          <h1 className="hm-titolo">Assistenza</h1>
-        </div>
+        <Testata titolo="Assistenza" aiuto={<>Risposte subito, una persona quando serve.</>} />
         <AssistenzaChat iniziali={messaggi} />
       </main>
     </div>

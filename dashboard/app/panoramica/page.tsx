@@ -8,6 +8,7 @@ import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
 import { leggiConto } from "@/lib/account";
 import { PanoramicaStudio, datiPanoramicaStudio } from "./studio";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -202,15 +203,9 @@ export default async function Home() {
           <div className="breadcrumb"><span>⌂</span><span className="cur">Panoramica</span></div>
         </div>
 
-        <div className="hm-hero">
-          <div className="hm-greet">{saluto()}, {nome}</div>
-          <h1 className="hm-titolo">Cosa apriamo?</h1>
-          <p className="hm-sub">
-            Jarvis è tante pagine. Questa ne mette davanti poche: quello che ti sta costando adesso,
+        <Testata titolo={<>Cosa apriamo?</>} aiuto={<><b>{saluto()}, {nome}</b>{" — "}Jarvis è tante pagine. Questa ne mette davanti poche: quello che ti sta costando adesso,
             i tool che rendono, e tutto il resto diviso per <b>cosa stai facendo</b> — non per dove
-            sta il codice.
-          </p>
-        </div>
+            sta il codice.</>} />
 
         {urgenti.length > 0 ? (
           <section className="hm-urg">

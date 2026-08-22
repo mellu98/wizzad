@@ -6,6 +6,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { vetrina, oltreIlTetto, unisci, tettiDelPiano } from "@/lib/studio/modelli";
 import type { Modello } from "@/lib/studio/modelli";
+import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
@@ -50,13 +51,7 @@ export default async function FrameworkPage() {
 
   return (
     <>
-      <div className="hm-hero">
-        <div className="hm-greet">{t("La struttura prima della creatività")}</div>
-        <h1 className="hm-titolo">{t("Framework")}</h1>
-        <p className="hm-sub">
-          {t("Modelli che hanno già funzionato — contenuti organici e ads — da rifare col tuo prodotto e le tue parole. Guardi il video, scegli, e il progetto nasce con la struttura giusta: il copy poi viene dalla tua Bibbia, non da quella di chi l'ha girato.")}
-        </p>
-      </div>
+      <Testata titolo={t("Framework")} aiuto={<><b>{t("La struttura prima della creatività")}</b>{" — "}{t("Modelli che hanno già funzionato — contenuti organici e ads — da rifare col tuo prodotto e le tue parole. Guardi il video, scegli, e il progetto nasce con la struttura giusta: il copy poi viene dalla tua Bibbia, non da quella di chi l'ha girato.")}</>} />
 
       <ModelliGallery
         organici={vetrina(tutti, "organico", tetti.organico)}
