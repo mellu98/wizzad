@@ -39,7 +39,8 @@ export type Azione =
   | "account_fuso"
   | "crediti_checkout"
   | "crediti_richiesta"
-  | "crediti_evasa";
+  | "crediti_evasa"
+  | "crediti_erogati";
 
 export type VoceAudit = {
   brand?: string | null;

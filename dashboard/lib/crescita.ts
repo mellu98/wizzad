@@ -18,6 +18,13 @@ export type Piano = {
   tetto_ai: number | null; max_brand: number; max_utenti: number;
   prezzo_brand_extra: number;
   pubblico: boolean; attivo: boolean; sort: number;
+  /** ogni quanti giorni riparte il ciclo del rubinetto */
+  ciclo_giorni: number;
+  /** quanto eroga ogni settimana. Il totale del ciclo e' la somma, non una colonna */
+  crediti_settimane: number[];
+  funzioni: string[];
+  max_modelli_organici: number | null;
+  max_modelli_ads: number | null;
 };
 
 export type Abbonato = {
@@ -119,6 +126,11 @@ export async function leggiCrescita(): Promise<Crescita> {
       max_brand: Number(p.max_brand), max_utenti: Number(p.max_utenti),
       prezzo_brand_extra: Number(p.prezzo_brand_extra ?? 5.9),
       pubblico: !!p.pubblico, attivo: !!p.attivo, sort: Number(p.sort),
+      ciclo_giorni: Number(p.ciclo_giorni ?? 28),
+      crediti_settimane: ((p.crediti_settimane as unknown[]) ?? []).map(Number),
+      funzioni: ((p.funzioni as string[]) ?? []),
+      max_modelli_organici: p.max_modelli_organici === null || p.max_modelli_organici === undefined ? null : Number(p.max_modelli_organici),
+      max_modelli_ads: p.max_modelli_ads === null || p.max_modelli_ads === undefined ? null : Number(p.max_modelli_ads),
     }));
     const pianoDi = Object.fromEntries(piani.map((p) => [p.slug, p]));
 

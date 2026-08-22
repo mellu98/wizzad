@@ -3,6 +3,7 @@ import Sidebar from "@/components/Sidebar";
 import Testata from "@/components/Testata";
 import CreditiPacchetti from "@/components/CreditiPacchetti";
 import CreditiRichiesta from "@/components/CreditiRichiesta";
+import Rubinetto from "@/components/Rubinetto";
 import { brandAttivo } from "@/lib/brand";
 import {
   modoCrediti, saldoCrediti, movimenti, listinoPacchetti,
@@ -11,6 +12,7 @@ import {
 import { leggiConto } from "@/lib/account";
 import { leggiBudget } from "@/lib/studio/budget";
 import { autonomia } from "@/lib/crediti-conti";
+import { statoRubinetto, oggiRoma } from "@/lib/erogazione";
 import { prezzoIn } from "@/lib/valute";
 
 export const dynamic = "force-dynamic";
@@ -51,10 +53,11 @@ const COLORE_STATO: Record<string, string> = {
 
 export default async function CreditiPage() {
   const BRAND = await brandAttivo();
-  const [modo, saldo, righe, listino, budget, conto, costi, consumato, richieste] = await Promise.all([
+  const oggi = oggiRoma();
+  const [modo, saldo, righe, listino, budget, conto, costi, consumato, richieste, rubinetto] = await Promise.all([
     modoCrediti(BRAND), saldoCrediti(BRAND), movimenti(BRAND), listinoPacchetti(),
     leggiBudget(), leggiConto(BRAND), costiMisurati(), consumoRecente(BRAND, FINESTRA),
-    richiesteAperte(BRAND),
+    richiesteAperte(BRAND), statoRubinetto(BRAND, oggi),
   ]);
 
   const jarvis = modo === "jarvis";
@@ -127,6 +130,11 @@ export default async function CreditiPage() {
         </div>
 
         {/* ── Il carburante ───────────────────────────────────────────── */}
+        {/* Il rubinetto sta SOPRA il saldo perché spiega da dove viene quel
+            numero: un saldo senza la sua tabella di marcia sembra un conto in
+            banca, e invece è una quota che scade. */}
+        <Rubinetto stato={rubinetto} oggi={oggi} />
+
         {jarvis ? (
           <>
             <div className="kpis crd-kpi">
@@ -140,9 +148,13 @@ export default async function CreditiPage() {
                 </div>
               </div>
               <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-1)" }}>
-                <div className="head"><span className="label">Ricaricato</span></div>
-                <div className="value">{eur.format(saldo.accreditato)}</div>
-                <div className="detail">da quando esiste questo account</div>
+                <div className="head"><span className="label">Di cui comprati</span></div>
+                <div className="value">{eur.format(rubinetto.compratoResiduo)}</div>
+                <div className="detail">
+                  {rubinetto.attivo
+                    ? "non scadono: si consumano dopo quelli della settimana"
+                    : "da quando esiste questo account"}
+                </div>
               </div>
               <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
                 <div className="head"><span className="label">Consumato</span></div>

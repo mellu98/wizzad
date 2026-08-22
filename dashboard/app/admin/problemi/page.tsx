@@ -23,6 +23,7 @@ const SPIEGA: Record<string, string> = {
   tetto_ai_zero: "Con il tetto a zero nessuna generazione può partire. Per un account attivo di solito è una dimenticanza.",
   pagamento_insoluto: "Il pagamento risulta insoluto: decidi se sospendere o dare tempo.",
   margine_eroso: "La generazione di questo cliente si sta mangiando il suo canone. Non e' un errore tecnico: e' un prezzo sbagliato o un uso fuori scala, e si risolve alzando il piano o abbassando il tetto.",
+  rubinetto_chiuso: "Il cliente paga un piano che eroga crediti ogni settimana e non ne ha mai ricevuto uno: manca la data di inizio ciclo. Si avvia dalla Crescita, con «avvia prova» o mettendo la data a mano.",
 };
 
 export default async function ProblemiPage() {

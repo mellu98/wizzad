@@ -178,6 +178,14 @@ export async function POST(req: Request) {
         updated_at: new Date().toISOString(),
       };
       if (map?.tipo === "abbonamento") patch.plan = map.target;
+      // Il ciclo del rubinetto parte quando l'abbonamento parte, e SOLO se non
+      // e' gia' partito: rimetterlo a ogni riattivazione regalerebbe una
+      // settimana grossa in piu' ogni volta che Whop rimanda l'evento.
+      const { data: gia } = await supabase.from("accounts")
+        .select("ciclo_iniziato_il").eq("brand", brand).maybeSingle();
+      if (!(gia as { ciclo_iniziato_il: string | null } | null)?.ciclo_iniziato_il) {
+        patch.ciclo_iniziato_il = new Date().toISOString().slice(0, 10);
+      }
       await supabase.from("accounts").update(patch).eq("brand", brand);
       await chiudi("attivato", null, brand);
       return NextResponse.json({ ok: true });

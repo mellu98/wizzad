@@ -974,6 +974,36 @@ Il prestito finisce lì. Shopify, Meta e WiDrop restano fuori per sempre: quelli
 
 Tabelle: `credit_packs`, `credit_ledger`, `credit_orders`, `pool_ricariche`, `whop_prodotti`, `whop_eventi`. View: `v_credit_saldo`, `v_pool_stato`, `v_crediti_margine`.
 
+## Il rubinetto — crediti erogati a settimana, non cumulabili
+
+I piani A/B/C non vendono crediti: li **erogano**. Ogni 28 giorni (quattro settimane esatte, non «un mese»: un mese da 31 giorni regalerebbe tre giorni di rubinetto in più di febbraio allo stesso prezzo) parte un ciclo, e ogni settimana arriva una quota. La prima è la più grossa — serve a far provare il prodotto quando l'interesse è al massimo.
+
+**Quello che non usi lo perdi.** Non è una penale: è ciò che rende il costo prevedibile e quindi il prezzo sostenibile. Un credito che si accumula è un debito che cresce senza tetto, e prima o poi lo paga il prezzo dell'abbonamento.
+
+### La scadenza è una riga, non un filtro
+
+Quando la settimana finisce, il residuo non usato viene stornato con una riga negativa `scaduto`. Filtrare via i crediti scaduti al momento della somma sembra più semplice ed è sbagliato: il consumo della settimana scorsa è già registrato, e togliere solo il positivo lascerebbe il negativo scoperto — il cliente si ritroverebbe un saldo sotto zero senza aver speso niente in più. È la stessa regola dello storno.
+
+### Due secchi, e l'ordine di prelievo
+
+`v_credit_bucket` separa **erogato** (scade) da **comprato** (non scade). Il consumo svuota **prima** quello che scade: è l'unico ordine che non danneggia il cliente — consumare prima i crediti comprati significherebbe fargli scadere quelli regalati mentre paga i suoi.
+
+Il saldo totale resta la somma piatta del libro mastro: i due secchi sono una lettura, non una seconda contabilità.
+
+### Il cron
+
+`/api/cron/erogazione` gira **ogni giorno**, non ogni lunedì: i cicli partono quando il cliente si abbona, quindi il «lunedì» di ognuno è un giorno diverso. È idempotente (chiave `(brand, ciclo)` con indice unico) e **non recupera le settimane saltate**: se il cron è stato fermo tre settimane quei crediti non sono dovuti, erogarli tutti insieme sarebbe l'accumulo che il modello esclude.
+
+Richiede `CRON_SECRET` fra le variabili d'ambiente: senza, la rotta **rifiuta** invece di fidarsi — è una rotta che regala valore.
+
+### Dove parte il ciclo
+
+`accounts.ciclo_iniziato_il` si imposta all'avvio della prova e all'attivazione da Whop, e **solo se non è già impostata**: rimetterla a ogni riattivazione regalerebbe una settimana grossa in più ogni volta che Whop rimanda l'evento. Da lì il ciclo avanza da solo ogni 28 giorni — non va toccata a ogni rinnovo, o driftterebbe.
+
+Un account su un piano che eroga ma con quella data vuota non riceverà **mai** una quota: da fuori sembra un cliente che non genera. La plancia lo segnala come `rubinetto_chiuso`.
+
+Codice: `lib/erogazione-conti.ts` (**puro**, prove in `scripts/prova-erogazione.ts`), `lib/erogazione.ts`, `app/api/cron/erogazione/`, `components/Rubinetto.tsx`.
+
 ## La pagina Crediti — cosa paghi, e con cosa generi
 
 Sono **due soldi diversi** e la pagina li tiene separati perché lo sono davvero: l'**abbonamento** è l'accesso al prodotto, i **crediti** sono il carburante delle generazioni. Un cliente può avere l'uno senza gli altri — anzi oggi quasi tutti hanno l'abbonamento e pagano il fornitore con la propria chiave, e per loro la pagina era vuota: un titolo e un paragrafo.

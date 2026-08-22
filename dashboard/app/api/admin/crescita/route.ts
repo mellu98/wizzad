@@ -12,7 +12,22 @@ export const dynamic = "force-dynamic";
 // l'executor di Hermes.
 
 const CAMPI_PIANO = ["nome", "descrizione", "prezzo_mese", "prezzo_anno", "prova_giorni",
-  "tetto_ai", "max_brand", "max_utenti", "prezzo_brand_extra", "pubblico", "attivo", "sort"] as const;
+  "tetto_ai", "max_brand", "max_utenti", "prezzo_brand_extra", "pubblico", "attivo", "sort",
+  "ciclo_giorni", "max_modelli_organici", "max_modelli_ads"] as const;
+
+/**
+ * La tabella di marcia settimanale, da «15,5,5,5» a [15,5,5,5].
+ *
+ * Si accetta il testo perche' e' come si scrive: quattro numeri separati da
+ * virgole. I valori non numerici diventano zero invece di far saltare
+ * l'insieme — una settimana a zero e' una settimana senza quota, ed e' una
+ * configurazione legittima.
+ */
+function marcia(v: unknown): number[] | null {
+  if (v === undefined || v === null || v === "") return null;
+  const grezzo = Array.isArray(v) ? v : String(v).split(/[,;\s]+/);
+  return grezzo.map((x) => Math.max(0, Number(String(x).replace(",", ".")) || 0)).filter((_, i) => i < 12);
+}
 const CAMPI_PREMIO = ["nome", "descrizione", "tipo", "valore_eur", "sconto_pct",
   "sconto_periodi", "peso", "stock", "colore", "attivo", "sort"] as const;
 
@@ -49,6 +64,13 @@ export async function POST(req: Request) {
       const slug = String(body.slug ?? "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
       if (!slug) return NextResponse.json({ ok: false, error: "slug mancante" }, { status: 400 });
       const patch = soloCampi(body, CAMPI_PIANO);
+      // La tabella di marcia e le funzioni sono array: passano da un parser
+      // dedicato, non dalla lista dei campi semplici.
+      const m = marcia(body.crediti_settimane);
+      if (m) patch.crediti_settimane = m;
+      if (body.funzioni !== undefined) {
+        patch.funzioni = String(body.funzioni ?? "").split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+      }
       const { error } = await supabase.from("billing_plans")
         .upsert({ slug, nome: String(body.nome ?? slug), ...patch, updated_at: new Date().toISOString() }, { onConflict: "slug" });
       if (error) throw error;
@@ -139,6 +161,11 @@ export async function POST(req: Request) {
       const patch: Record<string, unknown> = {
         plan: String(body.plan ?? "beta"), status: "active",
         prova_iniziata_il: new Date().toISOString().slice(0, 10),
+        // Il ciclo del rubinetto parte con la prova, non col primo pagamento:
+        // la prova serve a far provare, e senza crediti non si prova niente.
+        // Da qui in poi il ciclo avanza da solo ogni 28 giorni — non va
+        // rimesso a ogni rinnovo, o driftterebbe rispetto a Whop.
+        ciclo_iniziato_il: new Date().toISOString().slice(0, 10),
         prova_fino_al: fino, sospeso_motivo: null, updated_at: new Date().toISOString(),
       };
       const tetto = (p as { tetto_ai: number | null } | null)?.tetto_ai;

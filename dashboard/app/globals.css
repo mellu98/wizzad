@@ -12829,3 +12829,57 @@ a.clh-av:hover { border-color: var(--accent); }
 .cpl-azioni button:disabled{opacity:.5;cursor:default}
 .cpl-azioni .cpl-si{background:var(--ink);color:var(--bg);border-color:transparent;font-weight:600}
 @media (max-width:700px){.cpl-r{flex-direction:column}}
+
+/* ── Il rubinetto: la quota della settimana, e cosa si perde ──────────────
+   Due barre separate e non una: i crediti erogati scadono, quelli comprati
+   no. Un numero solo li mescolerebbe, e il cliente non saprebbe mai quale
+   parte sta per perdere stasera. */
+
+.rub{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+  padding:20px 22px;margin:0 0 18px}
+.rub-testa{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.rub-occhio{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;
+  color:var(--ink-secondary);margin-bottom:2px}
+.rub-testa h3{margin:0;font-size:19px;font-weight:700}
+.rub-scade{font-size:13px;color:var(--ink-secondary);border:1px solid var(--border);
+  border-radius:999px;padding:5px 13px;white-space:nowrap}
+.rub-scade b{color:var(--ink);font-variant-numeric:tabular-nums}
+.rub-urgente{border-color:color-mix(in srgb,var(--series-3) 55%,var(--border));color:var(--series-3)}
+.rub-urgente b{color:var(--series-3)}
+
+.rub-marcia{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:16px 0 0}
+.rub-sett{display:flex;flex-direction:column;gap:2px;border:1px solid var(--border);
+  border-radius:10px;padding:9px 12px}
+.rub-sett span{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-secondary)}
+.rub-sett b{font-size:16px;font-variant-numeric:tabular-nums}
+.rub-passata{opacity:.42}
+.rub-corrente{border-color:color-mix(in srgb,var(--accent) 60%,var(--border));
+  background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.rub-futura b{color:var(--ink-secondary)}
+
+.rub-secchi{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0 0}
+.rub-etichetta{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:5px}
+.rub-etichetta span{font-size:12px;color:var(--ink-secondary)}
+.rub-etichetta b{font-size:14px;font-variant-numeric:tabular-nums}
+.rub-etichetta em{font-style:normal;color:var(--ink-secondary);font-weight:400}
+.rub-barra{height:7px;border-radius:999px;background:var(--surface-2);
+  border:1px solid var(--border);overflow:hidden}
+.rub-barra i{display:block;height:100%;background:var(--accent)}
+.rub-barra-fissa i{background:var(--good)}
+
+.rub-nota{color:var(--ink-secondary);font-size:12.5px;line-height:1.65;margin:16px 0 0;max-width:82ch}
+.rub-nota b{color:var(--ink)}
+
+@media (max-width:640px){.rub-secchi{grid-template-columns:1fr}}
+
+/* ── I piani nella plancia: quanto eroga, quanto resta ──────────────────── */
+.pia-tbl{width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.pia-tbl th.r,.pia-tbl td.r{text-align:right}
+.pia-marcia{display:inline-flex;gap:4px}
+.pia-marcia i{font-style:normal;font-size:11.5px;color:var(--ink-secondary);
+  border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+.pia-marcia i:first-child{color:var(--ink);border-color:var(--border-strong)}
+.cre-conto{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12.5px;
+  color:var(--ink-secondary);border:1px solid var(--border);border-radius:9px;
+  padding:8px 12px;margin:2px 0 4px}
+.cre-conto b{color:var(--ink);font-variant-numeric:tabular-nums}

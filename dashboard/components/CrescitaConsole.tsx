@@ -10,15 +10,16 @@
 // Il totale in fondo è il numero che decide se la ruota è marketing o un buco.
 
 import { useState } from "react";
+import { contoPiano } from "@/lib/erogazione-conti";
 import { useRouter } from "next/navigation";
 import { percento, unaVoltaSu } from "@/lib/ruota";
 import { statoAbbonamento } from "@/lib/abbonamento";
 
-type Piano = {
-  slug: string; nome: string; descrizione: string | null; prezzo_mese: number;
-  prova_giorni: number; tetto_ai: number | null; max_brand: number; max_utenti: number;
-  prezzo_brand_extra: number; pubblico: boolean; attivo: boolean;
-};
+// Il tipo viene da `lib/crescita.ts`, non ricopiato qui: era una seconda
+// dichiarazione degli stessi campi, e infatti si era gia' disallineata — il
+// server ne aveva dodici, questo file dieci. `import type` sparisce in
+// compilazione, quindi il "server-only" di quel modulo non arriva al browser.
+import type { Piano } from "@/lib/crescita";
 type Abbonato = {
   brand: string; name: string; plan: string; status: string;
   prova_fino_al: string | null; rinnovo_il: string | null; pagamento_stato: string;
@@ -116,14 +117,41 @@ export default function CrescitaConsole({
                 {!p.attivo && <span className="adm-pill bad">spento</span>}
               </div>
               <div className="cre-tre">
-                <label><span>€ / mese</span><input name="prezzo_mese" type="number" step="1" defaultValue={p.prezzo_mese} /></label>
+                <label><span>€ / periodo</span><input name="prezzo_mese" type="number" step="0.01" defaultValue={p.prezzo_mese} /></label>
+                <label><span>Ciclo (giorni)</span><input name="ciclo_giorni" type="number" defaultValue={p.ciclo_giorni} /></label>
                 <label><span>Prova (giorni)</span><input name="prova_giorni" type="number" defaultValue={p.prova_giorni} /></label>
                 <label><span>Tetto AI € / g</span><input name="tetto_ai" type="number" step="1" defaultValue={p.tetto_ai ?? ""} /></label>
                 <label><span>Brand inclusi</span><input name="max_brand" type="number" defaultValue={p.max_brand} /></label>
                 <label><span>€ per brand extra</span><input name="prezzo_brand_extra" type="number" step="0.10" defaultValue={p.prezzo_brand_extra} /></label>
                 <label><span>Max utenti</span><input name="max_utenti" type="number" defaultValue={p.max_utenti} /></label>
+                <label><span>Modelli organici</span><input name="max_modelli_organici" type="number" defaultValue={p.max_modelli_organici ?? ""} placeholder="vuoto = tutti" /></label>
+                <label><span>Modelli ads</span><input name="max_modelli_ads" type="number" defaultValue={p.max_modelli_ads ?? ""} placeholder="vuoto = tutti" /></label>
                 <label><span>Nome</span><input name="nome" defaultValue={p.nome} /></label>
               </div>
+
+              {/* Il rubinetto: quanto eroga ogni settimana, e cosa resta. */}
+              <label>
+                <span>Crediti a settimana (€, separati da virgola)</span>
+                <input name="crediti_settimane" defaultValue={p.crediti_settimane.join(",")} placeholder="15,5,5,5" />
+              </label>
+              {p.crediti_settimane.length > 0 && (() => {
+                const c = contoPiano(p.prezzo_mese, p.crediti_settimane);
+                return (
+                  <div className="cre-conto">
+                    <span className="pia-marcia">
+                      {p.crediti_settimane.map((q, i) => <i key={i}>{q} €</i>)}
+                    </span>
+                    <span>
+                      eroga <b>{c.erogato.toFixed(2)} €</b> a ciclo · resta{" "}
+                      <b className={c.nettoPieno < 0 ? "cst-crit" : ""}>{c.nettoPieno.toFixed(2)} €</b>{" "}
+                      se usa tutto ({c.marginePeggiore == null ? "—" : `${Math.round(c.marginePeggiore * 100)}%`})
+                      {" · "}<b>{c.nettoVuoto.toFixed(2)} €</b> se non genera
+                    </span>
+                  </div>
+                );
+              })()}
+
+              <label><span>Funzioni (separate da virgola)</span><input name="funzioni" defaultValue={p.funzioni.join(",")} placeholder="autoediting,metatracker,whatsapp" /></label>
               <label><span>Descrizione</span><input name="descrizione" defaultValue={p.descrizione ?? ""} /></label>
               <button className="lp2-cta" type="submit" disabled={busy === `p${p.slug}`}>
                 {busy === `p${p.slug}` ? "…" : "Salva"}

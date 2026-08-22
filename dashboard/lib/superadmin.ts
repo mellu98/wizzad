@@ -49,12 +49,16 @@ export async function leggiPlancia() {
     };
   }
 
-  const [accRes, probRes, regRes, memRes, margRes] = await Promise.all([
+  const [accRes, probRes, regRes, memRes, margRes, cicliRes, pianiRes] = await Promise.all([
     supabase.from("v_admin_account").select("*").order("id"),
     supabase.from("v_admin_problemi").select("*").order("gravita", { ascending: false }).order("quando", { ascending: false }).limit(60),
     supabase.from("audit_log").select("*").order("creato_il", { ascending: false }).limit(120),
     supabase.from("account_members").select("*").order("id"),
     supabase.from("v_costo_brand_mese").select("brand, nome, mese, costo_eur, ricavo_mese").eq("mese", meseCorrente()),
+    // Chi ha un piano che eroga crediti ma non ha mai avviato il ciclo: il
+    // rubinetto per lui non si aprira' mai, e non lo dice nessuno.
+    supabase.from("accounts").select("brand, name, plan, ciclo_iniziato_il, status").eq("status", "active"),
+    supabase.from("billing_plans").select("slug, crediti_settimane"),
   ]);
 
   return {
@@ -62,6 +66,10 @@ export async function leggiPlancia() {
     problemi: [
       ...((probRes.data as Problema[]) ?? []),
       ...margineEroso((margRes.data as RigaMargine[]) ?? []),
+      ...rubinettoChiuso(
+        (cicliRes.data as RigaCiclo[]) ?? [],
+        (pianiRes.data as { slug: string; crediti_settimane: number[] }[]) ?? [],
+      ),
     ].sort((a, b) => b.gravita - a.gravita),
     registro: (regRes.data as VoceRegistro[]) ?? [],
     membri: (memRes.data as Membro[]) ?? [],
@@ -70,6 +78,37 @@ export async function leggiPlancia() {
 }
 
 type RigaMargine = { brand: string; nome: string | null; mese: string; costo_eur: number | null; ricavo_mese: number | null };
+type RigaCiclo = { brand: string; name: string; plan: string | null; ciclo_iniziato_il: string | null; status: string };
+
+/**
+ * Il rubinetto che non si aprira' mai.
+ *
+ * Un account su un piano che eroga crediti a settimana, ma senza
+ * `ciclo_iniziato_il`, non ricevera' MAI una quota: `daFare` restituisce
+ * «il ciclo non e' mai partito» e il cron passa oltre in silenzio. Da fuori
+ * sembra un cliente che non genera, e invece e' un cliente a cui non abbiamo
+ * dato quello che ha pagato.
+ *
+ * Si sistema avviando la prova o mettendo la data a mano: e' una dimenticanza
+ * di configurazione, non un guasto, ed e' per questo che sta fra i problemi e
+ * non fra gli errori.
+ */
+function rubinettoChiuso(
+  account: RigaCiclo[],
+  piani: { slug: string; crediti_settimane: number[] }[],
+): Problema[] {
+  const erogaDi = new Map(piani.map((p) => [p.slug, (p.crediti_settimane ?? []).length > 0]));
+  const quando = new Date().toISOString();
+  return account
+    .filter((a) => a.plan && erogaDi.get(a.plan) && !a.ciclo_iniziato_il)
+    .map((a) => ({
+      tipo: "rubinetto_chiuso",
+      brand: a.brand,
+      descrizione: `${a.name}: il piano «${a.plan}» eroga crediti a settimana, ma il ciclo non e' mai partito. Non ricevera' nessuna quota finche' non si avvia.`,
+      quando,
+      gravita: 3,
+    }));
+}
 
 /**
  * I clienti che stanno mangiando il proprio canone, questo mese.
@@ -165,10 +204,12 @@ export const NOME_AZIONE: Record<string, string> = {
   crediti_checkout: "ha aperto un checkout crediti",
   crediti_richiesta: "ha chiesto un cambio sui crediti",
   crediti_evasa: "ha evaso una richiesta crediti",
+  crediti_erogati: "ha aperto il rubinetto dei crediti",
 };
 
 export const NOME_PROBLEMA: Record<string, string> = {
   margine_eroso: "Margine eroso",
+  rubinetto_chiuso: "Rubinetto mai aperto",
   run_errore: "Esecuzione fallita",
   run_appesa: "Esecuzione appesa",
   job_fallito: "Generazione fallita",
