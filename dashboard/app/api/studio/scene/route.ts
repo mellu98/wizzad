@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     speech?: string; prompt?: string; direttive?: string; beat?: string; durata?: number; shot?: string; section?: string;
     start_image_url?: string; video_url?: string; audio_url?: string; transcript?: string;
     testo?: string; secondi?: number; direzione?: string;
-    avatar_id?: number | null; luogo_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string; voice_id?: string | null;
+    avatar_id?: number | null; luogo_id?: number | null; ambiente_id?: number | null; ref_urls?: string[]; mood?: string | null; audio_mode?: string; voice_id?: string | null;
     layout?: { tipo?: string } | null;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -100,6 +100,9 @@ export async function POST(req: Request) {
     // Il LUOGO della scena: le sue immagini ancorano il dove, il suo avatar
     // «di casa» entra nella catena del volto (scena → luogo → progetto).
     if (body.luogo_id !== undefined) patch.luogo_id = Number(body.luogo_id) || null;
+    // L'ambiente della singola scena vince su quello del progetto: una serie
+    // ha un assetto solo, ma una scena può cambiare stanza senza rifare tutto.
+    if (body.ambiente_id !== undefined) patch.ambiente_id = Number(body.ambiente_id) || null;
     // Lo stato emotivo: vuoto = neutro, nessuna iniezione nel prompt.
     if (body.mood !== undefined) patch.mood = String(body.mood ?? "").trim() || null;
     // L'audio generato si può togliere: la voce si rifà quando serve.
@@ -164,7 +167,7 @@ export async function POST(req: Request) {
     const { data, error } = await supabase.from("studio_scenes").insert({
       brand: brandCorrente, project_id: s.project_id, idx: dopo + 1,
       beat: s.beat, section: s.section, speech: s.speech, prompt: s.prompt,
-      duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, luogo_id: s.luogo_id ?? null, mood: s.mood, audio_mode: s.audio_mode ?? 'auto', voice_id: s.voice_id,
+      duration_s: s.duration_s, shot: s.shot, avatar_id: s.avatar_id, luogo_id: s.luogo_id ?? null, ambiente_id: s.ambiente_id ?? null, mood: s.mood, audio_mode: s.audio_mode ?? 'auto', voice_id: s.voice_id,
       ref_urls: s.ref_urls ?? [], layout: s.layout ?? null,
       // Il visual NON si copia: si duplica per fare una VARIANTE, e il frame
       // vecchio la trascinerebbe dov'era. Si sceglie dopo — generandolo,

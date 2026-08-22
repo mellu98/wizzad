@@ -22,6 +22,8 @@ type Progetto = {
   /** il set standard: la foto che tiene uguali vestiti, ambiente e luce */
   set_url: string | null; set_nota: string | null;
   audio_modo: string | null; voce_preset: string | null;
+  /** l ambiente di serie: vestiti, luogo, luce e inquadratura di tutte le scene */
+  ambiente_id: number | null;
   /** chi conduce, nei formati a due voci */
   host_avatar_id: number | null;
 };
@@ -186,6 +188,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         hostAvatarId={progetto.host_avatar_id ?? null}
         dueVoci={stile.dueVoci ?? null}
         audioModo={progetto.audio_modo ?? null}
+        ambienteId={progetto.ambiente_id ?? null}
         vocePreset={progetto.voce_preset ?? null}
         setUrl={progetto.set_url ?? null}
         setNota={progetto.set_nota ?? null}

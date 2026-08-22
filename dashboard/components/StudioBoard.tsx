@@ -20,6 +20,7 @@ import AssetDialog, { type AssetLite } from "@/components/AssetDialog";
 import SceneComposer from "@/components/SceneComposer";
 import SceneFramePicker from "@/components/SceneFramePicker";
 import LuogoStudio from "@/components/LuogoStudio";
+import AmbienteStudio from "@/components/AmbienteStudio";
 import type { LayoutScena } from "@/lib/studio/composizione";
 import { useT } from "@/components/LinguaProvider";
 
@@ -34,7 +35,7 @@ import { useT } from "@/components/LinguaProvider";
 
 type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null; direttive?: string | null;
-  duration_s: number; shot?: string | null; avatar_id?: number | null; luogo_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; voice_id?: string | null; start_image_url: string | null; end_image_url: string | null;
+  duration_s: number; shot?: string | null; avatar_id?: number | null; luogo_id?: number | null; ambiente_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; voice_id?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
@@ -56,7 +57,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, maxPrompt = null, scene: sceneIniziali, assets, budget: budgetIniziale,
-  stimaImmagine, stimaVideo, hostAvatarId, dueVoci, setUrl, setNota, audioModo: audioModoIn, vocePreset: vocePresetIn, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
+  stimaImmagine, stimaVideo, hostAvatarId, dueVoci, setUrl, setNota, audioModo: audioModoIn, ambienteId, vocePreset: vocePresetIn, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
@@ -71,6 +72,8 @@ export default function StudioBoard({
   setUrl: string | null; setNota: string | null;
   /** come parla questa ad: voce clonata, voce reale allineata, o muta */
   audioModo: string | null; vocePreset: string | null;
+  /** l ambiente di serie: vestiti, luogo, luce e inquadratura di tutte le scene */
+  ambienteId?: number | null;
   videoRiferimento: string | null; transcript: string | null;
   traduzione: string | null; parole: { testo: string; da: number; a: number }[] | null;
   stileNome: string; stileId: string | null; checklist: Check[]; avatars: Avatar[];
@@ -196,6 +199,11 @@ export default function StudioBoard({
 
   // I luoghi ricorrenti: il «dove» della scena, come l'avatar è il «chi».
   const [luoghi, setLuoghi] = useState<{ id: number; name: string }[]>([]);
+  // Gli AMBIENTI: vestiti + luogo + luce + inquadratura. Si scelgono una volta
+  // per la serie, non venti volte.
+  const [ambienti, setAmbienti] = useState<{ id: number; name: string }[]>([]);
+  const [ambienteProgetto, setAmbienteProgetto] = useState<number | null>(ambienteId ?? null);
+  const [ambientePopup, setAmbientePopup] = useState<"progetto" | number | null>(null);
   const [luogoPopup, setLuogoPopup] = useState<number | null>(null);
   // Il picker visivo del volto: gli avatar si scelgono guardando le facce,
   // non da un elenco di nomi. Il select resta per chi va di tastiera.
@@ -208,6 +216,9 @@ export default function StudioBoard({
   const [avanzate, setAvanzate] = useState<Record<number, boolean>>({});
   const caricaLuoghi = useCallback(async () => {
     try {
+      const ra = await fetch("/api/studio/ambienti");
+      const ja = await ra.json();
+      if (ja.ok) setAmbienti(((ja.ambienti as { id: number; name: string }[]) ?? []).map((a) => ({ id: a.id, name: a.name })));
       const r = await fetch("/api/studio/luoghi");
       const j = await r.json();
       if (j.ok) setLuoghi(((j.luoghi as { id: number; name: string }[]) ?? []).map((l) => ({ id: l.id, name: l.name })));
@@ -896,6 +907,21 @@ export default function StudioBoard({
               {PRESET_VOCE.map((p) => <option key={p.id} value={p.id}>{p.icon} {p.nome}</option>)}
             </select>
           )}
+          {/* Come si gira questa serie: si sceglie qui una volta e vale per
+              tutte le scene. È il motivo per cui venti clip nascono nello
+              stesso mondo invece che in venti mondi diversi. */}
+          <select className="sb-voice" value={ambienteProgetto ?? ""}
+            title="Vestiti, luogo, luce e inquadratura di tutta la serie"
+            onChange={(e) => {
+              const v = e.target.value === "__nuovo" ? null : (e.target.value ? Number(e.target.value) : null);
+              if (e.target.value === "__nuovo") { setAmbientePopup("progetto"); return; }
+              setAmbienteProgetto(v);
+              void post("/api/studio/progetto", { azione: "ambiente", id: progettoId, ambiente_id: v });
+            }}>
+            <option value="">👕 Ambiente della serie…</option>
+            {ambienti.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            <option value="__nuovo">＋ Gestisci ambienti…</option>
+          </select>
           <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs) — scegliendola la senti">
             <option value="">{voci.length ? "Voce del progetto…" : "Voci: configura ElevenLabs"}</option>
             {voci.map((v) => <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>)}
@@ -1171,7 +1197,28 @@ export default function StudioBoard({
                     {luoghi.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                   </select>
                 </label>
+                {/* L'ambiente della SCENA: vince su quello della serie. Una
+                    serie ha un assetto solo, ma una scena può cambiare stanza
+                    senza rifare tutto il progetto. */}
+                <label className="sb-scelta">
+                  <span className="sb-scelta-l">{t("Ambiente")}</span>
+                  <select className="sb-mani" value={s.ambiente_id ?? ""}
+                    title={t("Vestiti, luogo, luce e inquadratura di questa scena. Vuoto = quello della serie")}
+                    onChange={(e) => {
+                      const v = e.target.value ? Number(e.target.value) : null;
+                      patchScena(s.id, { ambiente_id: v });
+                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, ambiente_id: v });
+                    }}>
+                    <option value="">👕 {t("come la serie")}</option>
+                    {ambienti.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                  </select>
+                </label>
                 <span className="sb-tools">
+                  <button onClick={() => setAmbientePopup(s.id)} type="button"
+                    className={s.ambiente_id ? "sb-tool-on" : ""}
+                    title={t("Ambienti: vestiti, luogo, luce e inquadratura salvati insieme")}>
+                    👕
+                  </button>
                   <button onClick={() => setLuogoPopup(s.id)} type="button"
                     className={s.luogo_id ? "sb-tool-on" : ""}
                     title={t("Luoghi ricorrenti: creali, genera le prove nello stile dell'ad e scegli il riferimento")}>
@@ -1642,6 +1689,26 @@ export default function StudioBoard({
           </div>
         );
       })()}
+
+      {/* Come si gira la serie: vestiti, luogo, luce e inquadratura salvati
+          insieme. Aperto dalla barra vale per tutto il progetto, aperto da una
+          scena vale solo per quella. */}
+      {ambientePopup !== null && (
+        <AmbienteStudio
+          attivo={ambientePopup === "progetto" ? ambienteProgetto : (scene.find((x) => x.id === ambientePopup)?.ambiente_id ?? null)}
+          luoghi={luoghi}
+          onScegli={(aid) => {
+            if (ambientePopup === "progetto") {
+              setAmbienteProgetto(aid);
+              void post("/api/studio/progetto", { azione: "ambiente", id: progettoId, ambiente_id: aid });
+            } else if (typeof ambientePopup === "number") {
+              patchScena(ambientePopup, { ambiente_id: aid });
+              void post("/api/studio/scene", { azione: "salva", scena_id: ambientePopup, ambiente_id: aid });
+            }
+          }}
+          onChiudi={() => { setAmbientePopup(null); void caricaLuoghi(); }}
+        />
+      )}
 
       {/* Il popup dei luoghi: creare, provare, scegliere il riferimento, e
           assegnare il luogo alla scena da cui è stato aperto. */}

@@ -12498,3 +12498,52 @@ a.clh-av:hover { border-color: var(--accent); }
   50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 12%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { .sb-passo.mira { animation: none; } }
+
+/* ── Ambienti: come si gira la serie ─────────────────────────────────────
+   Vestiti, luogo, luce e inquadratura salvati insieme. Il pannello segue lo
+   stesso impianto degli altri popup dello Studio: velo scuro, foglio al
+   centro, e l'anteprima di cosa finirà davvero nel prompt. */
+.amb-velo{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:60;
+  display:flex;align-items:center;justify-content:center;padding:20px}
+.amb{background:var(--card);border:1px solid var(--border);border-radius:10px;
+  width:min(640px,100%);max-height:86vh;overflow:auto;padding:20px 22px}
+.amb-testa{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;
+  border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:14px;
+  /* resta in cima mentre il form scorre: la X deve restare raggiungibile */
+  position:sticky;top:-20px;background:var(--card);z-index:1;padding-top:20px;margin-top:-20px}
+.amb-testa b{font-size:16px}
+.amb-testa p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.5;max-width:62ch}
+.amb-testa button{background:none;border:none;color:var(--muted);font-size:16px;cursor:pointer;padding:2px 6px}
+.amb-err{background:rgba(220,60,50,.12);border:1px solid rgba(220,60,50,.4);
+  color:var(--bad);border-radius:6px;padding:9px 12px;font-size:13px;margin-bottom:12px}
+.amb-lista{display:grid;gap:8px}
+.amb-riga{display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+  background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;
+  color:inherit;font:inherit;cursor:pointer}
+.amb-riga.on{border-color:var(--series-2);background:rgba(90,120,220,.08)}
+.amb-scegli{flex:1;display:grid;gap:3px;background:none;border:none;color:inherit;
+  font:inherit;text-align:left;cursor:pointer;padding:0;min-width:0}
+.amb-nome{font-weight:600;font-size:14px}
+.amb-sotto{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.amb-foto{display:flex;gap:4px;margin-top:5px}
+.amb-foto img{width:34px;height:34px;object-fit:cover;border-radius:4px;border:1px solid var(--border)}
+.amb-azioni{display:flex;gap:2px;flex:none}
+.amb-azioni button{background:none;border:none;color:var(--muted);cursor:pointer;
+  padding:4px 6px;border-radius:4px;font-size:13px}
+.amb-azioni button:hover{background:var(--bg);color:var(--fg)}
+.amb-vuoto{font-size:13px;color:var(--muted);padding:10px 2px;margin:0}
+.amb-nuovo{margin-top:12px;width:100%;background:var(--bg);border:1px dashed var(--border);
+  border-radius:8px;padding:10px;color:var(--muted);font:inherit;cursor:pointer}
+.amb-nuovo:hover{border-color:var(--series-2);color:var(--fg)}
+.amb-form{display:grid;gap:14px}
+.amb-form label{display:grid;gap:5px}
+.amb-form label>span{font-size:12px;font-weight:600;letter-spacing:.02em}
+.amb-form input,.amb-form select,.amb-form textarea{background:var(--bg);
+  border:1px solid var(--border);border-radius:6px;padding:8px 10px;color:var(--fg);
+  font:inherit;font-size:13.5px;width:100%}
+.amb-form em{font-size:11.5px;color:var(--muted);font-style:normal;line-height:1.45}
+.amb-piede{display:flex;gap:8px;justify-content:flex-end;padding-top:4px}
+.amb-piede button{background:var(--bg);border:1px solid var(--border);border-radius:6px;
+  padding:8px 14px;color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
+.amb-piede .amb-ok{background:var(--series-2);border-color:var(--series-2);color:#fff}
+.amb-piede button:disabled{opacity:.6;cursor:default}

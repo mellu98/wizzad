@@ -13,7 +13,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[] };
+  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio" | "ambiente"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[]; ambiente_id?: number | null };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -56,6 +56,30 @@ export async function POST(req: Request) {
   // vestiti, capelli, ambiente e luce uguali fra le clip. L'URL può essere
   // solo del nostro storage o di un asset già generato: un indirizzo
   // qualunque del browser farebbe scaricare al modello ciò che dice il client.
+  // L'ambiente di SERIE: vestiti, luogo, luce e inquadratura per tutte le
+  // scene. Si sceglie una volta qui invece di ridichiararlo venti volte, ed è
+  // il motivo per cui venti clip nascono nello stesso mondo.
+  if (body.azione === "ambiente") {
+    const pid = Number(body.id);
+    if (!pid) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const BRAND = await brandAttivo();
+    const amb = Number(body.ambiente_id) || null;
+    if (amb) {
+      // L'ambiente dev'essere di questo brand: un id arrivato dal browser non
+      // è un confine, e senza questo controllo si allegherebbero i vestiti di
+      // un altro cliente.
+      const suo = await supabase.from("studio_ambienti").select("id")
+        .eq("id", amb).eq("brand", BRAND).maybeSingle();
+      if (!suo.data) return NextResponse.json({ ok: false, error: "Quell'ambiente non è di questo brand" }, { status: 400 });
+    }
+    const { error } = await supabase.from("studio_projects")
+      .update({ ambiente_id: amb, updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const back = await supabase.from("studio_projects").select("ambiente_id").eq("id", pid).eq("brand", BRAND).maybeSingle();
+    return NextResponse.json({ ok: true, verified: true, ...(back.data ?? {}) });
+  }
+
   if (body.azione === "set") {
     const pid = Number(body.id);
     if (!pid) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
