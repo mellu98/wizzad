@@ -231,6 +231,7 @@ export async function avanzaCoda(limite = 6): Promise<EsitoAvanzamento> {
       return a.tipo === "video" ? !!s?.start_image_url : !!s?.video_url;
     }).map((a) => a.id);
     if (sbloccate.length > 0) {
+      // audit-tenant: ok — sblocco per id sulla coda condivisa fra i tenant; le voci vengono poi eseguite dentro conBrand(voce.brand)
       await supabase.from("studio_coda")
         .update({ riprova_dopo: null, aggiornato_il: ADESSO() }).in("id", sbloccate);
     }

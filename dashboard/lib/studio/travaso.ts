@@ -165,7 +165,9 @@ export async function sweepTravaso(limite = 12): Promise<EsitoSweep> {
     if (nuovo) {
       // Tutte le righe con lo stesso URL, in un colpo: la stessa clip può
       // stare in più posti e non deve restare mezza vecchia e mezza nuova.
-      await supabase.from("studio_assets").update({ url: nuovo }).eq("url", a.url);
+      // Del SUO brand: un URL di generazione non attraversa i tenant, e il
+      // confine si scrive comunque.
+      await supabase.from("studio_assets").update({ url: nuovo }).eq("url", a.url).eq("brand", a.brand);
       esito.righe_aggiornate += 1;
     }
   }
