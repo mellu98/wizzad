@@ -152,6 +152,36 @@ export async function avanzaCoda(limite = 6): Promise<EsitoAvanzamento> {
   const totaleInVolo = [...inVolo.values()].reduce((s, n) => s + n, 0);
   if (totaleInVolo >= IN_VOLO_TOTALE) return esito;
 
+  // 1.5) Il frame arrivato SBLOCCA l'attesa. Una clip che aspetta il suo frame
+  //      torna in attesa con `riprova_dopo` a +90s — ma il callback che
+  //      consegna il frame può arrivare PRIMA di quella scadenza: quel giro la
+  //      salterebbe, e a scheda chiusa non resta nessun motore a riprenderla
+  //      fino al cron. Trovato dal vivo nel collaudo, non ragionando.
+  //      Solo le voci mai tentate (tentativi=0): l'attesa del frame non
+  //      consuma tentativi per scelta, quindi è il discriminatore che separa
+  //      chi aspetta da chi è in backoff per un errore vero — un backoff non
+  //      si accorcia perché è arrivato un frame.
+  // audit-tenant: ok — sblocco della coda condivisa su tutti i brand; ogni voce viene poi eseguita dentro conBrand(voce.brand)
+  const { data: atteseRes } = await supabase.from("studio_coda")
+    .select("id, scene_id, tipo").eq("stato", "in_attesa").eq("tentativi", 0)
+    .in("tipo", ["video", "lipsync"]).not("riprova_dopo", "is", null).limit(50);
+  const attese = (atteseRes as { id: number; scene_id: number; tipo: string }[]) ?? [];
+  if (attese.length > 0) {
+    // audit-tenant: ok — rilettura di servizio delle sole scene in attesa, per capire se il materiale atteso è arrivato; niente esce verso un tenant
+    const { data: scRes } = await supabase.from("studio_scenes")
+      .select("id, start_image_url, video_url").in("id", attese.map((a) => a.scene_id));
+    const scene = new Map(((scRes as { id: number; start_image_url: string | null; video_url: string | null }[]) ?? []).map((s) => [s.id, s]));
+    const sbloccate = attese.filter((a) => {
+      const s = scene.get(a.scene_id);
+      // La clip aspetta il frame; il ridoppio aspetta la clip.
+      return a.tipo === "video" ? !!s?.start_image_url : !!s?.video_url;
+    }).map((a) => a.id);
+    if (sbloccate.length > 0) {
+      await supabase.from("studio_coda")
+        .update({ riprova_dopo: null, aggiornato_il: ADESSO() }).in("id", sbloccate);
+    }
+  }
+
   // 2) Le voci aperte, in ordine. Tutti i brand: il turno lo decide prossime().
   // audit-tenant: ok — stessa ragione: il round-robin fra i brand esiste solo guardandoli tutti; ogni voce viene poi eseguita dentro conBrand(voce.brand)
   const { data: codaRes } = await supabase.from("studio_coda")
