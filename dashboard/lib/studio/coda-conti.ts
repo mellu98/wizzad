@@ -96,6 +96,14 @@ export function prossime(
   coda: VoceCoda[],
   postiPerBrand: Map<string, number>,
   adesso: string,
+  /**
+   * La corsia preferenziale (piano C): questi brand vengono serviti PRIMA a
+   * ogni giro del round-robin. Non è un sorpasso totale — il giro resta un
+   * giro e ogni brand prende al massimo i suoi posti — è l'ordine dentro il
+   * giro: quando i posti globali sono meno dei pretendenti, la corsia decide
+   * chi entra e chi aspetta il prossimo evento.
+   */
+  prioritari: ReadonlySet<string> = new Set(),
 ): VoceCoda[] {
   const pronte = coda
     .filter((v) => !v.riprova_dopo || v.riprova_dopo <= adesso)
@@ -110,8 +118,13 @@ export function prossime(
 
   // I brand si girano in ordine alfabetico e non per «chi ha accodato prima»:
   // deve essere deterministico, o due giri consecutivi darebbero due ordini
-  // diversi e la stessa coda sembrerebbe muoversi a caso.
-  const brands = [...perBrand.keys()].sort();
+  // diversi e la stessa coda sembrerebbe muoversi a caso. La corsia sta
+  // DENTRO il determinismo: prima i prioritari (alfabetici), poi gli altri.
+  const brands = [...perBrand.keys()].sort((a, b) => {
+    const pa = prioritari.has(a) ? 0 : 1;
+    const pb = prioritari.has(b) ? 0 : 1;
+    return pa - pb || (a < b ? -1 : a > b ? 1 : 0);
+  });
   const scelte: VoceCoda[] = [];
   const rimasti = new Map(brands.map((b) => [b, postiPerBrand.get(b) ?? 0]));
 

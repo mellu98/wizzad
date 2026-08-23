@@ -39,6 +39,36 @@ export default function StudioFinale({
   const [busy, setBusy] = useState(false);
   const [pacchetto, setPacchetto] = useState<Record<string, string> | null>(null);
   const [voce, setVoce] = useState(voceUnica);
+  type RenderJob = { stato: string; video_url: string | null; errore: string | null };
+  const [renderJob, setRenderJob] = useState<RenderJob | null>(null);
+  const [renderBusy, setRenderBusy] = useState(false);
+
+  // «Montalo per me»: accoda il render e resta a guardare finché l'MP4
+  // arriva. La coda vive sul server: chiudere la pagina non ferma niente —
+  // riaprendo, il primo giro di stato ritrova il job dov'era.
+  async function montaAutomatico() {
+    if (renderBusy || !progettoId) return;
+    setRenderBusy(true);
+    try {
+      const r = await fetch("/api/studio/render", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "crea", progetto_id: progettoId }),
+      }).then((x) => x.json());
+      if (!r.ok) { setMsg(r.error ?? "render non accodato"); return; }
+      setRenderJob(r.job as RenderJob);
+      for (let i = 0; i < 60; i++) {
+        await new Promise((res) => setTimeout(res, 10_000));
+        const st = await fetch("/api/studio/render", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "stato", progetto_id: progettoId }),
+        }).then((x) => x.json()).catch(() => null);
+        if (st?.ok && st.job) {
+          setRenderJob(st.job as RenderJob);
+          if (st.job.stato === "fatto" || st.job.stato === "errore") break;
+        }
+      }
+    } finally { setRenderBusy(false); }
+  }
 
   // La presa unica. Va fatta PRIMA di generare le clip: fissa le durate vere di
   // ogni scena, e da lì in poi i sottotitoli sono precisi al fotogramma invece
@@ -230,7 +260,26 @@ export default function StudioFinale({
             {busy ? "…" : "🎬 Monta il video"}
           </button>
         )}
+        {progettoId && (
+          // L'autoediting fino in fondo (piani B/C): il render lo fa un
+          // worker e l'MP4 torna qui. Chi non ha la funzione riceve il
+          // motivo vero, non un bottone che sparisce.
+          <button className="tk-btn" type="button" onClick={montaAutomatico} disabled={renderBusy}
+            title="Accoda il render: un worker monta l'MP4 con il montaggio dell'editor e te lo consegna qui">
+            {renderBusy ? "…" : renderJob?.stato === "fatto" ? "⚙ Rimonta l'MP4" : "⚙ Montalo per me (MP4)"}
+          </button>
+        )}
+        {renderJob?.stato === "fatto" && renderJob.video_url && (
+          <a className="sb-all" href={renderJob.video_url} target="_blank" rel="noreferrer">⬇ Scarica l'MP4</a>
+        )}
       </div>
+      {renderJob && renderJob.stato !== "fatto" && (
+        <p className="tk-muted">
+          {renderJob.stato === "in_attesa" && "Render in coda: appena un worker è libero parte da solo — puoi chiudere la pagina."}
+          {renderJob.stato === "preso" && "Un worker sta montando l'MP4… (qualche minuto: il render è la parte lenta)"}
+          {renderJob.stato === "errore" && `Render fallito: ${renderJob.errore ?? "?"} — sistemata la causa, ripremi il bottone.`}
+        </p>
+      )}
 
       {/* Il copione completo, visibile: tutto il copy dell'ad nell'ordine di
           montaggio. Il bottone lo copiava soltanto — un copione si legge. */}

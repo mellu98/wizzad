@@ -7,6 +7,7 @@ import {
   type VoceCoda, type TipoVoce, type ScenaCoda,
 } from "@/lib/studio/coda-conti";
 import { capienzaFornitore } from "@/lib/studio/saldo";
+import { brandConFunzione } from "@/lib/funzioni";
 import { generaImmagineScena, generaVideoScena, generaLipSyncScena } from "@/lib/studio/genera-scena";
 
 /**
@@ -252,6 +253,11 @@ export async function avanzaCoda(limite = 6): Promise<EsitoAvanzamento> {
   for (const b of new Set(aperte.map((v) => v.brand))) {
     perBrand.set(b, posti(inVolo.get(b) ?? 0, totaleInVolo).liberi);
   }
+  // La corsia preferenziale del piano C: dentro il giro, i suoi brand passano
+  // per primi. Una query per giro sui soli brand in coda; se fallisce, il
+  // giro resta il round-robin di sempre — la corsia è un privilegio, non una
+  // dipendenza.
+  const corsia = await brandConFunzione("corsia_preferenziale", [...perBrand.keys()]).catch(() => new Set<string>());
   const scelte = prossime(
     aperte.map((v) => ({
       id: v.id, brand: v.brand, progetto: v.project_id,
@@ -263,7 +269,7 @@ export async function avanzaCoda(limite = 6): Promise<EsitoAvanzamento> {
       // insegnare alla funzione pura i dialetti del database.
       riprova_dopo: v.riprova_dopo ? new Date(v.riprova_dopo).toISOString() : null,
     })),
-    perBrand, adesso,
+    perBrand, adesso, corsia,
   ).slice(0, Math.min(limite, IN_VOLO_TOTALE - totaleInVolo));
 
   const perId = new Map(aperte.map((v) => [v.id, v]));

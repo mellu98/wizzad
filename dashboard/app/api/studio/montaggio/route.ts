@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { montaggioAI } from "@/lib/studio/montaggio-ai";
+import { haFunzione } from "@/lib/funzioni";
 import { normalizzaMontaggio, montaggioDaScene, type ScenaPerMontaggio, type Montaggio } from "@/lib/studio/montaggio";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,16 @@ export async function POST(req: Request) {
   }
 
   if (body.azione === "ai") {
+    // L'autoediting è una FUNZIONE di piano (B e C), non un modulo: la stanza
+    // del montaggio resta aperta a tutti — a mano si monta comunque — ma il
+    // montatore AI si accende solo dove il piano lo include. Il superadmin
+    // dentro un brand vede quello che vede il cliente: stessa regola dei moduli.
+    if (!(await haFunzione("autoediting", BRAND))) {
+      return NextResponse.json({
+        ok: false,
+        error: "L'autoediting è dei piani B e C: il tuo monta a mano — ordine, tagli e card restano tutti disponibili. Per farlo proporre all'AI, passa di piano da Impostazioni.",
+      }, { status: 403 });
+    }
     const corrente = normalizzaMontaggio(prog.montaggio ?? body.montaggio, scene).montaggio
       ?? montaggioDaScene(scene);
     const r = await montaggioAI({

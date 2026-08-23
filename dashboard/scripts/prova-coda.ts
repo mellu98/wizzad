@@ -68,6 +68,28 @@ const g2 = prossime([v(2, "alfa", 0), v(1, "zeta", 0)], new Map([["zeta", 1], ["
 prova("l'ordine dei brand è deterministico",
   g1.map((x) => x.brand).join() === g2.map((x) => x.brand).join());
 
+// La corsia preferenziale (piano C): dentro il giro passa per prima, ma il
+// giro resta un giro — non toglie i posti a nessuno, decide chi entra quando
+// i posti globali sono meno dei pretendenti.
+const conCorsia = prossime(
+  [v(1, "alfa", 0), v(2, "zeta", 0)],
+  new Map([["alfa", 1], ["zeta", 1]]),
+  "2026-08-22T10:00:00Z",
+  new Set(["zeta"]),
+);
+prova("la corsia serve il suo brand per primo anche se alfabeticamente ultimo",
+  conCorsia[0].brand === "zeta" && conCorsia[1].brand === "alfa");
+prova("senza corsia l'ordine resta alfabetico",
+  prossime([v(1, "alfa", 0), v(2, "zeta", 0)], new Map([["alfa", 1], ["zeta", 1]]), "2026-08-22T10:00:00Z")[0].brand === "alfa");
+const corsiaNonRuba = prossime(
+  [v(1, "alfa", 0), v(2, "zeta", 0), v(3, "zeta", 1)],
+  new Map([["alfa", 1], ["zeta", 6]]),
+  "2026-08-22T10:00:00Z",
+  new Set(["zeta"]),
+);
+prova("la corsia non toglie il posto all'altro brand: il giro resta un giro",
+  corsiaNonRuba.some((x) => x.brand === "alfa"));
+
 prova("un brand senza posti non viene servito",
   prossime([v(1, "a", 0)], new Map([["a", 0]]), "2026-08-22T10:00:00Z").length === 0);
 prova("coda vuota: nessuna scelta",

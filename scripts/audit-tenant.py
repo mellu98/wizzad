@@ -35,7 +35,7 @@ import pathlib, re, sys, json
 
 TABELLE = set("""account_members accounts ad_spend_daily agent_runs ai_budget ai_models ai_spend ai_usage audit_log bibbia_proposals
 assistenza_messaggi v_ai_usage_daily audio_assets crediti_richieste voice_clones
-studio_ambienti studio_coda studio_modelli v_coda_stato v_credit_bucket v_credit_funnel
+studio_ambienti studio_coda studio_modelli studio_render_jobs v_coda_stato v_credit_bucket v_credit_funnel
 v_costo_generazione v_costo_progetto v_costo_brand_mese
 clip_accounts clip_moments clip_posts clip_projects clip_snapshots
 bibbia_sections billing_coupons claude_keys cohort_config component_catalog cost_components
