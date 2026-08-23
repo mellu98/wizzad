@@ -20,7 +20,12 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
-  let body: { azione?: "accoda" | "stato" | "annulla"; progetto_id?: number; da?: string };
+  let body: {
+    azione?: "accoda" | "stato" | "annulla" | "riprendi";
+    progetto_id?: number; da?: string;
+    /** accoda: «frame» accoda solo le immagini — le clip aspettano la revisione dei frame */
+    fase?: "tutto" | "frame";
+  };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
   const pid = Number(body.progetto_id);
@@ -38,12 +43,26 @@ export async function POST(req: Request) {
   }
 
   if (body.azione === "accoda") {
-    const r = await accodaProgetto(pid);
+    const r = await accodaProgetto(pid, { fase: body.fase === "frame" ? "frame" : "tutto" });
     if (!r.ok) return NextResponse.json(r, { status: 400 });
     // Il primo giro parte subito: chi preme deve vedere le prime generazioni
     // avviarsi, non aspettare che qualcos'altro spinga.
     const giro = await avanzaCoda(6);
     return NextResponse.json({ ...r, avviate_subito: giro.avviate });
+  }
+
+  // «Riprendi»: dopo una ricarica del fornitore, i rinvii della sospensione
+  // non hanno più ragione di esistere — e nemmeno i tentativi consumati a
+  // sbattere contro il conto vuoto. Si azzerano ENTRAMBI sulle voci ancora
+  // aperte del progetto, e un giro parte subito: il bottone deve far
+  // ripartire, non programmare una ripartenza.
+  if (body.azione === "riprendi") {
+    const { data } = await getServerSupabase().from("studio_coda")
+      .update({ riprova_dopo: null, tentativi: 0, aggiornato_il: new Date().toISOString() })
+      .eq("project_id", pid).eq("brand", BRAND).eq("stato", "in_attesa")
+      .select("id");
+    const giro = await avanzaCoda(6);
+    return NextResponse.json({ ok: true, riprese: (data ?? []).length, avviate_subito: giro.avviate });
   }
 
   // stato (default): rispondere E spingere. Il polling della pagina è uno dei

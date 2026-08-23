@@ -87,19 +87,34 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
       // Tre partenze: i 7 beat standard (scheletro), un flow del catalogo
       // (le sue sezioni), oppure VUOTA — zero scene, si parte dalla Lavagna
       // o si aggiungono a mano.
+      // «Lo sceglie l'AI»: la scelta avviene PRIMA di creare qualunque cosa —
+      // se non riesce, non resta un progetto mezzo fatto con la struttura
+      // sbagliata. Il catalogo dice quando ogni flow funziona; incrociarlo
+      // con la Bibbia è una classificazione, e costa millesimi.
+      let flowScelto = flow;
+      if (flow === "auto") {
+        setFase(t("L'AI sceglie la struttura dalla tua Bibbia…"));
+        const cf = await fetch("/api/studio/flow", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "consiglia_flow", ...(angolo.trim() ? { angolo: angolo.trim() } : {}) }),
+        }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+        if (!cf.ok) throw new Error(cf.error ?? t("L'AI non ha scelto: prendi un flow dal selettore."));
+        flowScelto = String(cf.flow);
+        setFase(`${t("Struttura")}: ${cf.nome}${cf.perche ? ` — ${cf.perche}` : ""}`);
+      }
       const r = await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: flow === "", folder_id: cartella ? Number(cartella) : undefined }),
+        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: flowScelto === "", folder_id: cartella ? Number(cartella) : undefined }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "errore");
       // Con un flow scelto, le scene sono le sue sezioni: ognuna sa già cosa
       // deve ottenere, e l'AI non riceve "scrivi la scena 4".
-      if (flow && flow !== "vuoto") {
+      if (flowScelto && flowScelto !== "vuoto") {
         setFase(t("Applico la struttura…"));
         await fetch("/api/studio/flow", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ azione: "applica", progetto_id: j.id, flow }),
+          body: JSON.stringify({ azione: "applica", progetto_id: j.id, flow: flowScelto }),
         });
       }
       // E poi il copy, subito: vale sia col flow scelto sia coi 7 beat
@@ -264,6 +279,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                   <label className="snp-flow-eti">{t("Flow di vendita — l'ordine in cui le informazioni arrivano")}
                     <select value={flow} onChange={(e) => setFlow(e.target.value)}>
                       <option value="">{t("7 beat standard (consigliato)")}</option>
+                      <option value="auto">{t("✨ Lo sceglie l'AI — dal tuo angolo e dalla Bibbia")}</option>
                       <option value="vuoto">{t("Vuota — nessuna scena, parti da zero")}</option>
                       {FLOWS.map((f) => (
                         <option key={f.id} value={f.id}>{f.nome} — {battuteFlow(f.id)} {t("battute")}, ~{durataFlow(f.id)}s · {f.fonte}</option>

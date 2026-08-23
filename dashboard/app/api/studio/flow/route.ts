@@ -49,7 +49,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
-    azione?: "applica" | "aggiungi" | "scrivi" | "variante_scegli" | "angoli";
+    azione?: "applica" | "aggiungi" | "scrivi" | "variante_scegli" | "angoli" | "consiglia_flow";
     progetto_id?: number; scena_id?: number;
     flow?: string; sezione?: string; dopo?: number;
     angolo?: string; varianti?: number; sostituisci?: boolean; indice?: number;
@@ -59,6 +59,47 @@ export async function POST(req: Request) {
 
   if (body.azione === "angoli") {
     return NextResponse.json({ ok: true, angoli: await angoliDallaBibbia(await bibbiaFolderDiProgetto(Number(body.progetto_id) || null)) });
+  }
+
+  // ── Consiglia il flow: la scelta dal brief e dalla Bibbia ────────────────
+  // Il catalogo dice QUANDO ogni flow funziona («pubblico che ha già provato
+  // rimedi sbagliati», «mercato affollato»…): incrociarlo con chi è il
+  // cliente è una classificazione, non creatività — una chiamata piccola.
+  // Se Claude non è collegato non si finge una scelta: si dice di scegliere
+  // a mano, e il selettore resta lì.
+  if (body.azione === "consiglia_flow") {
+    const { secrets: sC, config: cC } = await resolveCreds("claude");
+    if (!sC.api_key) {
+      return NextResponse.json({ ok: false, error: "Claude non è collegato: scegli il flow a mano dal selettore." }, { status: 400 });
+    }
+    const { FLOWS } = await import("@/lib/studio/flows");
+    const bib = await supabase.from("bibbia_sections").select("path, content")
+      .eq("brand", BRAND).is("folder_id", null);
+    const contestoB = (((bib.data as { path: string; content: string | null }[]) ?? [])
+      .filter((s) => /^(00-brand-core|01-product|02-avatar|04-strategia)/.test(s.path) && (s.content ?? "").trim())
+      .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 600)}`)
+      .join("\n\n")).slice(0, 5000);
+    const catalogo = FLOWS.map((f) => `- ${f.id}: ${f.nome}. Quando: ${f.quando}`).join("\n");
+    const brief = String(body.angolo ?? "").trim();
+    type RispostaAI = { content?: { type: string; text?: string }[]; usage?: { input_tokens: number; output_tokens: number }; error?: { message?: string } };
+    const json = await chiamaClaude<RispostaAI>({
+      fonte: "studio-flow-consiglia", apiKey: sC.api_key, brand: BRAND,
+      body: {
+        model: cC.model || "claude-sonnet-5", max_tokens: 300,
+        messages: [{
+          role: "user",
+          content: `Scegli il flow di vendita più adatto a questo brand e a questo brief.\n\nCATALOGO:\n${catalogo}\n\nBIBBIA DEL BRAND:\n${contestoB || "(vuota)"}\n\nBRIEF/ANGOLO: ${brief || "(nessuno: decidi dalla Bibbia)"}\n\nRispondi SOLO con JSON: {"flow": "<id dal catalogo>", "perche": "<una frase>"}`,
+        }],
+      },
+    });
+    if (json.error?.message) return NextResponse.json({ ok: false, error: json.error.message }, { status: 502 });
+    const testo = (json.content ?? []).find((c) => c.type === "text")?.text ?? "";
+    const m = testo.match(/\{[\s\S]*\}/);
+    let scelta: { flow?: string; perche?: string } = {};
+    try { scelta = m ? JSON.parse(m[0]) : {}; } catch { /* sotto si valida comunque */ }
+    const flowScelto = flowById(scelta.flow);
+    if (!flowScelto) return NextResponse.json({ ok: false, error: "L'AI non ha indicato un flow del catalogo: scegli a mano." }, { status: 502 });
+    return NextResponse.json({ ok: true, flow: flowScelto.id, nome: flowScelto.nome, perche: String(scelta.perche ?? "").slice(0, 300) });
   }
 
   // ── Applica un flow: le scene diventano le sue sezioni, in ordine ────────

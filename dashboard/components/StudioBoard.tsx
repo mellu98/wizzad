@@ -596,6 +596,7 @@ export default function StudioBoard({
   // avanza da solo. Ogni riga del log è un fatto avvenuto, non una promessa.
   async function generaTutto() {
     if (busy.tutto) return;
+    let faseFrame = false;
     // Chi preme «Genera tutto» su un progetto senza copione non deve ricevere
     // un log di scene saltate: riceve la strada. Prima le parole, poi la
     // regia, poi le immagini — è l'ordine del mestiere, e il bottone lo dice.
@@ -628,6 +629,13 @@ export default function StudioBoard({
         daRid ? `${daRid} ${t("ridoppi lip-sync")}` : "",
       ].filter(Boolean).join(" + ");
       if (voci && !confirm(`${t("Genero")}: ${voci}.\n${t("La spesa viene prenotata sul tetto giornaliero prima di partire: se non c'è capienza, non parte. Procedo?")}`)) return;
+      // La revisione che salta un conto: i frame costano centesimi, le clip
+      // mezzo euro l'una. Quando ci sono ENTRAMBI da fare, la scelta di
+      // fermarsi dopo i frame va offerta prima di pagare le clip — rivedere
+      // otto immagini è l'unico passo del flusso che costa quasi zero.
+      if (daImg > 0 && daClip > 0) {
+        faseFrame = confirm(t("Vuoi fermarti dopo i frame?\n\nOK: genero SOLO le immagini — le rivedi, e ripremendo «Genera tutto» partono le clip.\nAnnulla: genero tutto in una volta come sempre."));
+      }
     }
     setBusy((b) => ({ ...b, tutto: true }));
     const log: string[] = [];
@@ -656,7 +664,7 @@ export default function StudioBoard({
       // metronomo — ogni generazione che finisce tira la prossima — e questa
       // pagina è solo uno dei motori, non l'unico.
       const avvioLotto = new Date().toISOString();
-      const acc = await post("/api/studio/coda", { azione: "accoda", progetto_id: progettoId });
+      const acc = await post("/api/studio/coda", { azione: "accoda", progetto_id: progettoId, fase: faseFrame ? "frame" : "tutto" });
       if (!acc.ok) { scrivi(`✗ ${acc.error}`); return; }
       const voci = [
         acc.immagini ? `${acc.immagini} ${t("immagini")}` : "",
@@ -664,6 +672,13 @@ export default function StudioBoard({
         acc.ridoppi ? `${acc.ridoppi} ${t("ridoppi")}` : "",
       ].filter(Boolean).join(" + ");
       scrivi(`In coda: ${voci || t("niente")} · ${acc.avviate_subito ?? 0} ${t("partite subito")}.`);
+      // La capienza dichiarata dal server, sul BATCH intero: il muro dei
+      // crediti a metà lotto si legge qui, prima — non si scopre dopo.
+      const capB = acc.capienza as { coperte: number; totale: number; a_rischio: boolean } | undefined;
+      if (capB?.a_rischio) {
+        scrivi(`⚠ ${t("Il saldo del fornitore copre circa")} ${capB.coperte} ${t("generazioni su")} ${capB.totale}: ${t("le altre resteranno in coda finché non ricarichi su kie.ai — poi «Riprendi coda»")}.`);
+      }
+      if (faseFrame) scrivi(t("Fase frame: genero solo le immagini. Rivedile, poi ripremi «Genera tutto» per le clip."));
       scrivi(t("La coda vive sul server: puoi chiudere questa scheda, il lavoro continua e lo ritrovi qui."));
 
       // Il polling: aggiorna le card E spinge la coda (la rotta «stato» fa un
@@ -904,6 +919,19 @@ export default function StudioBoard({
           )}
           <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
             {busy.tutto ? t("In lavorazione…") : `▶ ${t("Genera tutto")}`}
+          </button>
+          {/* La ripresa manuale: dopo una ricarica del fornitore i rinvii
+              della sospensione non hanno più senso — questo li azzera e fa
+              partire subito un giro, invece di aspettare l'onda successiva. */}
+          <button className="sb-ghost" type="button" disabled={busy.tutto}
+            title={t("Dopo una ricarica del fornitore: azzera i rinvii delle voci sospese e riparte subito")}
+            onClick={async () => {
+              const r = await post("/api/studio/coda", { azione: "riprendi", progetto_id: progettoId });
+              if (r.ok) setTuttoLog(`${t("Riprese")}: ${r.riprese} · ${r.avviate_subito ?? 0} ${t("partite subito")}.`);
+              else setTuttoLog(`✗ ${r.error ?? t("non riuscito")}`);
+              void refresh();
+            }}>
+            ⟳ {t("Riprendi coda")}
           </button>
         </div>
       </div>

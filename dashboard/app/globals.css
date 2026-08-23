@@ -7307,6 +7307,12 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 13px; font-weight: 600;
 }
 .sb-all:disabled { opacity: 0.6; cursor: default; }
+.sb-ghost {
+  padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 12.5px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-secondary);
+}
+.sb-ghost:hover { border-color: var(--accent); color: var(--accent); }
+.sb-ghost:disabled { opacity: 0.6; cursor: default; }
 
 .sb-budget { font-size: 12px; color: var(--ink-secondary); margin-bottom: 10px; }
 .sb-msg {

@@ -6,6 +6,7 @@ import {
   IN_VOLO_TOTALE,
   type VoceCoda, type TipoVoce, type ScenaCoda,
 } from "@/lib/studio/coda-conti";
+import { capienzaFornitore } from "@/lib/studio/saldo";
 import { generaImmagineScena, generaVideoScena, generaLipSyncScena } from "@/lib/studio/genera-scena";
 
 /**
@@ -55,8 +56,11 @@ const ADESSO = () => new Date().toISOString();
  * affiancate: due «Genera tutto» di fila devono valere uno, e l'indice unico
  * sulle aperte è la rete sotto questa scelta.
  */
-export async function accodaProgetto(progettoId: number): Promise<
-  { ok: true; immagini: number; clip: number; ridoppi: number; totale: number }
+export async function accodaProgetto(
+  progettoId: number,
+  opts: { fase?: "tutto" | "frame" } = {},
+): Promise<
+  { ok: true; immagini: number; clip: number; ridoppi: number; totale: number; capienza?: CapienzaBatch }
   | { ok: false; error: string }
 > {
   const BRAND = await brandAttivo();
@@ -69,7 +73,22 @@ export async function accodaProgetto(progettoId: number): Promise<
   const scene = (scRes as ScenaCoda[]) ?? [];
   if (scene.length === 0) return { ok: false, error: "Il progetto non ha scene" };
 
-  const piano = pianoAccodamento(scene);
+  // La fase «frame»: si accodano SOLO le immagini, le clip aspettano una
+  // conferma. È l'unica revisione del flusso che salta un conto: i frame
+  // costano centesimi, le clip mezzo euro l'una — rivedere 8 immagini prima
+  // di pagare 60 secondi di clip è il gesto più economico dello Studio.
+  const pianoIntero = pianoAccodamento(scene);
+  const piano = opts.fase === "frame"
+    ? pianoIntero.filter((v) => v.tipo === "immagine")
+    : pianoIntero;
+
+  // La capienza si dichiara QUI, non solo nel bottone della pagina: la coda
+  // è entrata una volta con un saldo che copriva 11 generazioni su 16, e il
+  // muro si è scoperto a metà batch. Dichiarare non blocca — un batch
+  // parziale è legittimo — ma chi accoda deve sapere prima quante ne coprono
+  // i crediti. Best-effort: se il saldo non si legge, il batch parte come
+  // prima e la capienza resta assente.
+  const capienza = await capienzaBatch(piano).catch(() => undefined);
 
   // Le aperte del giro prima si chiudono PRIMA di inserire: così il batch
   // nuovo entra in un colpo solo senza scontrarsi con l'indice unico, e la
@@ -94,7 +113,42 @@ export async function accodaProgetto(progettoId: number): Promise<
     clip: piano.filter((v) => v.tipo === "video").length,
     ridoppi: piano.filter((v) => v.tipo === "lipsync").length,
     totale: piano.length,
+    capienza,
   };
+}
+
+export type CapienzaBatch = {
+  /** quante generazioni del batch il saldo copre, contate nell'ordine della coda */
+  coperte: number;
+  totale: number;
+  /** true quando il saldo non copre tutto: chi accoda deve saperlo PRIMA */
+  a_rischio: boolean;
+};
+
+/**
+ * Quante voci del piano copre il saldo del fornitore, nell'ordine in cui la
+ * coda le avvierà. Si misura sulla cosa cara: il conto usa il consumo tipico
+ * per tipo (`capienzaFornitore`), quindi è una stima dichiarata, non una
+ * promessa — ma trasforma «il muro a metà batch» in un numero letto prima.
+ */
+async function capienzaBatch(
+  piano: { tipo: "immagine" | "video" | "lipsync" }[],
+): Promise<CapienzaBatch | undefined> {
+  if (piano.length === 0) return undefined;
+  const immagini = piano.filter((v) => v.tipo === "immagine").length;
+  const video = piano.length - immagini;
+  const [capImg, capVid] = await Promise.all([
+    immagini > 0 ? capienzaFornitore({ kind: "image", model: null, chieste: immagini }) : null,
+    video > 0 ? capienzaFornitore({ kind: "video", model: null, chieste: video }) : null,
+  ]);
+  // `coperte` è quante generazioni di quel tipo il saldo regge da solo; il
+  // batch le consuma insieme, quindi il conto onesto tiene il minimo
+  // dichiarato per tipo, non la somma dei due ottimismi. `null` significa
+  // «non lo sappiamo»: non si trasforma in zero né in tutto coperto.
+  const copImg = capImg ? Math.min(immagini, Math.max(0, capImg.coperte ?? immagini)) : immagini;
+  const copVid = capVid ? Math.min(video, Math.max(0, capVid.coperte ?? video)) : video;
+  const coperte = copImg + copVid;
+  return { coperte, totale: piano.length, a_rischio: coperte < piano.length };
 }
 
 /** Ferma la coda di un progetto: le voci aperte si annullano, i job in volo arrivano comunque. */

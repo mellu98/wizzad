@@ -7,6 +7,7 @@ import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, 
 import { risolviModello } from "./models";
 import { brandAttivo, conBrand } from "@/lib/brand";
 import { costoReale } from "@/lib/costi-listino";
+import { travasa } from "./travaso";
 
 // La coda. Ogni generazione è un job: si prenota il budget, si crea il task
 // dal provider, e l'attesa avviene fuori dalla richiesta HTTP.
@@ -203,7 +204,9 @@ export async function avviaVideo(opts: {
       aspect_ratio: opts.aspectRatio, durata: opts.durata, style: opts.stile ?? null,
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
-    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello },
+    // Il prompt montato si persiste anche qui: sui job video restava NULL e
+    // l'audit del costo perdeva proprio il testo che ha prodotto la clip.
+    { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello, prompt: opts.prompt },
     async () => generaVideo({
       prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
       aspectRatio: opts.aspectRatio, durata: opts.durata,
@@ -271,6 +274,7 @@ export async function avviaVideoParlante(opts: {
     status: "running",
     cost_estimate: stima,
     spend_id: p.spendId,
+    prompt_finale: opts.prompt || null,
     started_at: new Date().toISOString(),
   }).select("id").single();
 
@@ -504,6 +508,16 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
   }
 
   const urls = st.urls ?? [];
+
+  // Il TRAVASO alla consegna: il file appena arrivato passa subito nel nostro
+  // storage, così libreria, scena e riferimenti nascono già con un URL che
+  // non scade. Best-effort con timeout corto — il collettore ha 30 secondi in
+  // tutto — e se non ce la fa si scrive l'URL del fornitore come prima: lo
+  // sweep di `/api/cron/travaso` è la rete sotto.
+  if (urls[0]) {
+    const nostro = await travasa(urls[0], job.brand, { timeoutMs: 15_000 }).catch(() => null);
+    if (nostro) urls[0] = nostro;
+  }
 
   // Il costo reale passa dal LISTINO VERSIONATO (`listino_fornitori`), non da
   // uno scalare in configurazione: il prezzo di un credito ha una data di

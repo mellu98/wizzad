@@ -9,6 +9,10 @@
     {
       "path": "/api/cron/coda",
       "schedule": "20 3 * * *"
+    },
+    {
+      "path": "/api/cron/travaso",
+      "schedule": "40 3 * * *"
     }
   ]
 }
