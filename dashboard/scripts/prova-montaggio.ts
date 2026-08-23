@@ -1,6 +1,6 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
-import { normalizzaMontaggio, durataSegmento, montaggioDaScene, type ScenaPerMontaggio } from "../lib/studio/montaggio";
+import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, type ScenaPerMontaggio } from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -46,6 +46,41 @@ ok(m1.overlay.length === 1 && m1.overlay[0].a > m1.overlay[0].da, "overlay: la v
 // Un montaggio vuoto non produce un video vuoto: riparte dalle scene.
 const { montaggio: m2 } = normalizzaMontaggio({ versione: 1, segmenti: [], overlay: [], sottotitoli: true }, scene);
 ok(m2.segmenti.length === 2, "montaggio vuoto → si riparte da tutte le scene");
+
+// ── Musica e stacchi ──────────────────────────────────────────────────────
+const { montaggio: m3, scartati: sc3 } = normalizzaMontaggio({
+  versione: 1,
+  segmenti: [
+    { tipo: "scena", scena_id: 1, stacco: "morbido" },
+    { tipo: "scena", scena_id: 2, stacco: "urlato" }, // valore ignoto → netto
+  ],
+  overlay: [], sottotitoli: true,
+  musica: { url: "https://esempio.it/t.mp3", volume: 3, sotto_parlato: 0.9 },
+}, scene);
+const t0 = m3.segmenti[0];
+ok(t0.tipo === "scena" && t0.stacco === "morbido", "lo stacco morbido sopravvive alla normalizzazione");
+const t1 = m3.segmenti[1];
+ok(t1.tipo === "scena" && t1.stacco === undefined, "uno stacco ignoto torna netto (assente)");
+ok(m3.musica?.volume === 1, `volume musica riportato a 1 (${m3.musica?.volume})`);
+ok((m3.musica?.sotto_parlato ?? 9) <= (m3.musica?.volume ?? 0), "il sotto-parlato non supera mai il volume: un ducking che alza è un refuso");
+
+const { montaggio: m4, scartati: sc4 } = normalizzaMontaggio({
+  versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }], overlay: [], sottotitoli: true,
+  musica: { url: "javascript:alert(1)", volume: 0.2, sotto_parlato: 0.1 },
+}, scene);
+ok(m4.musica === null && sc4.some((s) => s.includes("musica")), "una musica senza URL http si scarta e si dichiara");
+ok(sc3.length === 0, `stacchi/musica validi non producono scarti (${sc3.join("; ")})`);
+
+// Gli intervalli di parlato: solo le scene NON mute con una battuta.
+const iv = intervalliParlato([
+  { tipo: "scena", scena_id: 1 },                    // parla (8s)
+  { tipo: "testo", testo: "card", durata: 3 },        // non parla
+  { tipo: "scena", scena_id: 2, muta: true },         // muta: non parla
+  { tipo: "scena", scena_id: 2 },                     // parla (5s)
+], scene);
+ok(iv.length === 2, `intervalli di parlato: ${iv.length}, attesi 2`);
+ok(Math.abs(iv[0].da - 0) < 0.01 && Math.abs(iv[0].a - 8) < 0.01, "il primo intervallo copre la prima clip");
+ok(Math.abs(iv[1].da - 16) < 0.01, `il secondo parte dopo card e muta (${iv[1].da})`);
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

@@ -17,12 +17,30 @@ export type Segmento =
       a?: number | null;
       /** true = la clip va muta (resta la voce unica o il silenzio) */
       muta?: boolean;
+      /** come si entra in questo segmento: netto (default) o morbido (dissolvenza da nero) */
+      stacco?: "netto" | "morbido";
     }
   | {
       tipo: "testo";
       testo: string;
       durata: number;
     };
+
+/**
+ * La musica di sottofondo: la TUA traccia, caricata da te.
+ *
+ * Niente catalogo incluso: una traccia senza licenza in un'ad è un reclamo
+ * Meta, quindi la musica entra solo come file che il cliente possiede. Due
+ * volumi, non uno: sotto il parlato la musica si ABBASSA (ducking) invece di
+ * competere con la voce — è la differenza fra un sottofondo e un disturbo.
+ */
+export type Musica = {
+  url: string;
+  /** volume dove nessuno parla (0–1) */
+  volume: number;
+  /** volume sotto il parlato (0–1, tipicamente più basso) */
+  sotto_parlato: number;
+};
 
 export type Overlay = {
   testo: string;
@@ -37,7 +55,33 @@ export type Montaggio = {
   segmenti: Segmento[];
   overlay: Overlay[];
   sottotitoli: boolean;
+  /** assente/null = nessuna musica */
+  musica?: Musica | null;
 };
+
+/**
+ * Gli intervalli (in secondi sul tempo del montaggio) in cui qualcuno PARLA:
+ * i segmenti-scena non muti. È la mappa su cui la musica si abbassa — la
+ * calcola una funzione sola perché anteprima e render devono abbassarla negli
+ * stessi punti, o l'anteprima mentirebbe sul suono.
+ */
+export function intervalliParlato(
+  segmenti: Segmento[],
+  scene: ScenaPerMontaggio[],
+): { da: number; a: number }[] {
+  const perId = new Map(scene.map((s) => [s.id, s]));
+  const out: { da: number; a: number }[] = [];
+  let t = 0;
+  for (const seg of segmenti) {
+    const scena = seg.tipo === "scena" ? perId.get(seg.scena_id) ?? null : null;
+    const durata = durataSegmento(seg, scena);
+    if (seg.tipo === "scena" && !seg.muta && (scena?.speech ?? "").trim()) {
+      out.push({ da: t, a: t + durata });
+    }
+    t += durata;
+  }
+  return out;
+}
 
 export type ScenaPerMontaggio = {
   id: number;
@@ -104,7 +148,12 @@ export function normalizzaMontaggio(
       const da = Math.min(Math.max(0, Number(s.da) || 0), base - 0.2);
       const aRaw = s.a == null ? null : Number(s.a);
       const a = aRaw == null || !Number.isFinite(aRaw) ? null : Math.min(Math.max(aRaw, da + 0.2), base);
-      segmenti.push({ tipo: "scena", scena_id: scena.id, ...(da > 0 ? { da } : {}), ...(a != null && a < base ? { a } : {}), ...(s.muta ? { muta: true } : {}) });
+      segmenti.push({
+        tipo: "scena", scena_id: scena.id,
+        ...(da > 0 ? { da } : {}), ...(a != null && a < base ? { a } : {}),
+        ...(s.muta ? { muta: true } : {}),
+        ...(s.stacco === "morbido" ? { stacco: "morbido" as const } : {}),
+      });
       continue;
     }
     scartati.push("segmento di tipo ignoto");
@@ -120,6 +169,19 @@ export function normalizzaMontaggio(
     overlay.push({ testo, da, a, pos: o?.pos === "alto" || o?.pos === "centro" ? o.pos : "basso" });
   }
 
+  // La musica non si crede sulla parola: URL http vero, volumi fra 0 e 1, e
+  // il «sotto parlato» non può stare SOPRA il volume normale — un ducking
+  // che alza è un errore di battitura, non una scelta.
+  let musica: Musica | null = null;
+  const gm = (g as { musica?: unknown }).musica as Partial<Musica> | null | undefined;
+  if (gm && typeof gm.url === "string" && /^https?:\/\//i.test(gm.url)) {
+    const vol = Math.min(1, Math.max(0, Number(gm.volume) || 0.18));
+    const sotto = Math.min(vol, Math.max(0, Number(gm.sotto_parlato) || 0.07));
+    musica = { url: gm.url, volume: vol, sotto_parlato: sotto };
+  } else if (gm) {
+    scartati.push("musica senza un URL valido");
+  }
+
   return {
     montaggio: {
       versione: 1,
@@ -128,6 +190,7 @@ export function normalizzaMontaggio(
       segmenti: segmenti.length ? segmenti : montaggioDaScene(scene).segmenti,
       overlay,
       sottotitoli: g.sottotitoli !== false,
+      musica,
     },
     scartati,
   };

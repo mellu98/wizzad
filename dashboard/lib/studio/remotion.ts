@@ -1,5 +1,5 @@
 import "server-only";
-import { durataSegmento, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
+import { durataSegmento, intervalliParlato, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montaggio, che finora finiva a mano in CapCut.
 //
@@ -149,6 +149,7 @@ export function costruisciPacchetto(opts: {
           speech: (s?.speech ?? "").trim(),
           sottotitoli: righe,
           esatti: false,
+          fade: seg.stacco === "morbido",
         };
       }).filter((s) => s.tipo === "testo" ? !!s.speech : !!s.src || !!s.speech)
     : null;
@@ -199,11 +200,29 @@ export function costruisciPacchetto(opts: {
   };
 
   const durataTotale = props.scene.reduce((t, s) => t + s.durata, 0);
+
+  // La musica del montaggio: la traccia del cliente coi due volumi, e gli
+  // intervalli di parlato in FRAME. Con la voce unica il parlato copre tutto
+  // (la presa non ha buchi dichiarati): la musica resta bassa dall'inizio
+  // alla fine, che è comunque il comportamento giusto sotto una narrazione.
+  const musica = mont?.musica
+    ? {
+        src: mont.musica.url,
+        volume: mont.musica.volume,
+        sottoParlato: mont.musica.sotto_parlato,
+        parlato: opts.voceUnica
+          ? [{ da: 0, a: durataTotale }]
+          : intervalliParlato(mont.segmenti, opts.scene as unknown as ScenaPerMontaggio[])
+              .map((iv) => ({ da: Math.round(iv.da * FPS), a: Math.round(iv.a * FPS) })),
+      }
+    : null;
+
+  const propsCompleti = { ...props, musica };
   const slug = opts.nome.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "ad";
 
   const files: Record<string, string> = {
-    "props.json": JSON.stringify(props, null, 2),
+    "props.json": JSON.stringify(propsCompleti, null, 2),
 
     "package.json": JSON.stringify({
       name: `onyx-${slug}`,
@@ -281,10 +300,14 @@ export type Scena = {
   sottotitoli: Sottotitolo[];
   /** true se i tempi vengono dalla voce vera, non da una stima */
   esatti?: boolean;
+  /** true = si entra con una dissolvenza da nero (stacco morbido dell'editor) */
+  fade?: boolean;
 };
 export type Voce = { src: string; durata: number } | null;
 export type Scritta = { testo: string; da: number; durata: number; pos: "alto" | "centro" | "basso" };
-export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[]; voce: Voce; overlay?: Scritta[] };
+/** la musica di sottofondo: si abbassa da sola negli intervalli di parlato */
+export type Musica = { src: string; volume: number; sottoParlato: number; parlato: { da: number; a: number }[] } | null;
+export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[]; voce: Voce; overlay?: Scritta[]; musica?: Musica };
 
 // I sottotitoli sono la parte che fa la differenza sul feed: chi guarda senza
 // audio deve poter seguire lo stesso. Grandi, in basso ma non sul bordo, con
@@ -375,7 +398,28 @@ const Scritte: React.FC<{ righe: Scritta[] }> = ({ righe }) => (
   </>
 );
 
-export const Ad: React.FC<Props> = ({ scene, voce, overlay }) => {
+// La dissolvenza da nero: lo stacco morbido dell'editor. Otto frame, poi
+// sparisce — è un respiro fra due mondi visivi, non un effetto.
+const FadeIn: React.FC = () => {
+  const frame = useCurrentFrame();
+  const alpha = interpolate(frame, [0, 8], [1, 0], { extrapolateRight: "clamp" });
+  if (alpha <= 0) return null;
+  return <AbsoluteFill style={{ background: "#000", opacity: alpha }} />;
+};
+
+// La musica di sottofondo si ABBASSA sotto il parlato invece di competere
+// con la voce: gli intervalli arrivano dai props, calcolati dalla stessa
+// funzione che governa l'anteprima — i due devono abbassarla negli stessi
+// punti, o l'anteprima mentirebbe sul suono.
+const MusicaSotto: React.FC<{ m: NonNullable<Musica> }> = ({ m }) => (
+  <Audio
+    src={m.src}
+    loop
+    volume={(f) => (m.parlato.some((iv) => f >= iv.da && f < iv.a) ? m.sottoParlato : m.volume)}
+  />
+);
+
+export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica }) => {
   const { fps } = useVideoConfig();
   let da = 0;
 
@@ -384,6 +428,7 @@ export const Ad: React.FC<Props> = ({ scene, voce, overlay }) => {
       {/* La presa unica sta sopra tutto e non si taglia: è lei l'orologio.
           Le clip sotto sono mute e cambiano ai suoi tempi. */}
       {voce ? <Audio src={voce.src} /> : null}
+      {musica ? <MusicaSotto m={musica} /> : null}
 
       {scene.map((s) => {
         const inizio = da;
@@ -403,6 +448,7 @@ export const Ad: React.FC<Props> = ({ scene, voce, overlay }) => {
                 ha generato un audio che non ti convince. */}
             {s.audio ? <Audio src={s.audio} /> : null}
 
+            {s.fade ? <FadeIn /> : null}
             <Sottotitoli righe={s.sottotitoli} />
           </Sequence>
         );
@@ -449,6 +495,9 @@ for (const s of props.scene) {
   if (s.src) s.src = await porta(s.src, \`scena-\${n}\`);
   if (s.audio) s.audio = await porta(s.audio, \`voce-\${n}\`);
 }
+// Anche le tracce di TUTTA l'ad: la voce unica e la musica di sottofondo.
+if (props.voce?.src) props.voce.src = await porta(props.voce.src, "voce-unica");
+if (props.musica?.src) props.musica.src = await porta(props.musica.src, "musica");
 
 await writeFile("props.json", JSON.stringify(props, null, 2));
 console.log(\`\\n\${scaricati} file in public/\${falliti ? \`, \${falliti} non scaricati (restano remoti)\` : ""}\`);

@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  durataSegmento, montaggioDaScene,
+  durataSegmento, montaggioDaScene, intervalliParlato,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
 import { useT } from "@/components/LinguaProvider";
@@ -68,6 +68,7 @@ export default function StudioEditor({
   const [primaAI, setPrimaAI] = useState<Montaggio | null>(null);
   const [notaAI, setNotaAI] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const musRef = useRef<HTMLAudioElement>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ── La scaletta risolta: ogni segmento con la sua durata e il suo inizio ──
@@ -120,6 +121,25 @@ export default function StudioEditor({
     if (playing && v.paused) void v.play().catch(() => null);
     if (!playing && !v.paused) v.pause();
   }, [playing, playhead, attivo, corrente.offset]);
+
+  // La musica in anteprima segue lo STESSO clock e si abbassa negli STESSI
+  // intervalli del render: gli intervalli vengono dalla stessa funzione pura,
+  // o l'anteprima mentirebbe sul suono.
+  const parlato = useMemo(() => intervalliParlato(mont.segmenti, scene), [mont.segmenti, scene]);
+  useEffect(() => {
+    const a = musRef.current;
+    const mus = mont.musica;
+    if (!a || !mus) return;
+    const inParlato = parlato.some((iv) => playhead >= iv.da && playhead < iv.a);
+    a.volume = Math.min(1, Math.max(0, inParlato ? mus.sotto_parlato : mus.volume));
+    const durA = a.duration || 0;
+    if (durA > 0) {
+      const atteso = playhead % durA;
+      if (Math.abs(a.currentTime - atteso) > 0.6) a.currentTime = atteso;
+    }
+    if (playing && a.paused) void a.play().catch(() => null);
+    if (!playing && !a.paused) a.pause();
+  }, [playing, playhead, mont.musica, parlato]);
 
   // ── Le modifiche ──────────────────────────────────────────────────────────
   const aggiornaSeg = (i: number, patch: Partial<Segmento>) =>
@@ -180,6 +200,62 @@ export default function StudioEditor({
     cambia((m) => ({ ...m, overlay: m.overlay.map((o, j) => j === i ? { ...o, ...patch } : o) }));
 
   // ── Server ────────────────────────────────────────────────────────────────
+  /**
+   * La traccia si carica DRITTA sullo storage con l'URL firmato (le funzioni
+   * serverless hanno limiti di body che una canzone supera facilmente) e poi
+   * entra nel documento coi due volumi di default: sottofondo 18%, sotto il
+   * parlato 7% — si parte da valori che accompagnano, non che coprono.
+   */
+  async function caricaMusica(file: File) {
+    setBusy("musica"); setMsg(null);
+    try {
+      const firma = await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "firma", nome: file.name, content_type: file.type }),
+      }).then((r) => r.json());
+      if (!firma.ok) { setMsg(firma.error ?? t("upload non firmato")); return; }
+      const put = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": file.type || "audio/mpeg", "x-upsert": "true" }, body: file });
+      if (!put.ok) { setMsg(`${t("caricamento fallito")} (HTTP ${put.status})`); return; }
+      const pub = await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
+      }).then((r) => r.json());
+      if (!pub.ok) { setMsg(pub.error ?? t("URL non risolto")); return; }
+      cambia((m) => ({ ...m, musica: { url: String(pub.url), volume: 0.18, sotto_parlato: 0.07 } }));
+    } finally { setBusy(null); }
+  }
+
+  /**
+   * «Monta da solo»: la proposta del montatore, applicata e salvata, e il
+   * render accodato — un gesto solo, per chi non vuole nemmeno aprire i
+   * blocchi. Ogni passo dichiara il suo esito: se il piano non include
+   * l'autoediting è la rotta a dirlo, non un bottone sparito.
+   */
+  async function montaDaSolo() {
+    setBusy("solo"); setMsg(null);
+    try {
+      const ai = await fetch("/api/studio/montaggio", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione, montaggio: mont }),
+      }).then((r) => r.json());
+      if (!ai.ok) { setMsg(ai.error ?? t("il montatore non ha proposto")); return; }
+      setPrimaAI(mont); setNotaAI(ai.nota || null);
+      const sv = await fetch("/api/studio/montaggio", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "salva", progetto_id: progettoId, montaggio: ai.montaggio }),
+      }).then((r) => r.json());
+      if (!sv.ok) { setMsg(sv.error ?? t("proposta non salvata")); return; }
+      setMont(sv.montaggio); setSporco(false); setPlayhead(0); setSel(0);
+      const rd = await fetch("/api/studio/render", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "crea", progetto_id: progettoId }),
+      }).then((r) => r.json());
+      setMsg(rd.ok
+        ? t("Montato, salvato e in coda di render: l'MP4 arriva nella tab Finale. La bozza resta qui — «Torna a com'era» annulla.")
+        : `${t("Montato e salvato.")} ${rd.error ?? ""}`);
+    } finally { setBusy(null); }
+  }
+
   async function salva() {
     setBusy("salva"); setMsg(null);
     try {
@@ -219,7 +295,7 @@ export default function StudioEditor({
         <div>
           <h2>{t("Montaggio")} — {nome}</h2>
           <p className="tk-muted">
-            {t("Qui si decide: ordine, tagli, card e scritte. Il render lo fa il pacchetto Remotion (o CapCut) col montaggio già dentro.")}
+            {t("Qui si decide: ordine, tagli, stacchi, card, scritte e musica. Il render lo fa il pacchetto Remotion (o CapCut) col montaggio già dentro.")}
             {voceUnica && ` ${t("Attenzione: c'è la voce unica — riordinare o tagliare le scene la scombina.")}`}
           </p>
         </div>
@@ -258,10 +334,15 @@ export default function StudioEditor({
             ) : (
               <div className="ve-card-testo"><span>{attivo?.scena?.speech ?? t("vuoto")}</span></div>
             )}
+            {/* Lo stacco morbido, come nel render: dissolvenza da nero in testa. */}
+            {attivo?.seg.tipo === "scena" && attivo.seg.stacco === "morbido" && corrente.offset < 0.27 && (
+              <div className="ve-fade" style={{ opacity: Math.max(0, 1 - corrente.offset / 0.27) }} />
+            )}
             {overlayAttivi.map((o, i) => (
               <div key={i} className={`ve-scritta ${o.pos}`}>{o.testo}</div>
             ))}
             {sott && <div className="ve-sott">{sott}</div>}
+            {mont.musica && <audio ref={musRef} src={mont.musica.url} loop preload="auto" />}
           </div>
 
           <div className="ve-trasporto">
@@ -289,6 +370,10 @@ export default function StudioEditor({
               placeholder={t("es. apri con la scena più forte, asciuga la parte centrale, chiudi con una card coi tre numeri")} />
             <button className="sb-all" type="button" disabled={busy !== null} onClick={() => void montaAI()}>
               {busy === "ai" ? t("Il montatore lavora…") : `✦ ${t("Proponi un montaggio")}`}
+            </button>
+            <button className="skl-ghost" type="button" disabled={busy !== null} onClick={() => void montaDaSolo()}
+              title={t("Proposta AI + salvataggio + render in coda, in un gesto (piani con l'autoediting)")}>
+              {busy === "solo" ? t("Monto…") : `⚙ ${t("Monta da solo (MP4)")}`}
             </button>
           </div>
 
@@ -335,6 +420,11 @@ export default function StudioEditor({
                             onChange={(e) => aggiornaSeg(corrente.i, { muta: e.target.checked || undefined } as Partial<Segmento>)} />
                           <span>{t("Muta: la clip va senza il suo audio")}</span>
                         </label>
+                        <label className="ve-check">
+                          <input type="checkbox" checked={seg.stacco === "morbido"}
+                            onChange={(e) => aggiornaSeg(corrente.i, { stacco: e.target.checked ? "morbido" : undefined } as Partial<Segmento>)} />
+                          <span>{t("Stacco morbido: si entra con una dissolvenza da nero")}</span>
+                        </label>
                       </>
                     );
                   })()}
@@ -345,6 +435,12 @@ export default function StudioEditor({
                 <button className="skl-ghost" type="button" onClick={() => sposta(corrente.i, -1)} title={t("Sposta prima")}>◀</button>
                 <button className="skl-ghost" type="button" onClick={() => sposta(corrente.i, 1)} title={t("Sposta dopo")}>▶</button>
                 <button className="skl-ghost" type="button" onClick={tagliaQui}>✂ {t("Taglia qui")}</button>
+                <button className="skl-ghost" type="button" title={t("Una copia identica, subito dopo: la base per un B-roll ripetuto o un eco")}
+                  onClick={() => cambia((m) => {
+                    const segs = [...m.segmenti];
+                    segs.splice(corrente.i + 1, 0, JSON.parse(JSON.stringify(segs[corrente.i])) as Segmento);
+                    return { ...m, segmenti: segs };
+                  })}>⧉ {t("Duplica")}</button>
                 <button className="skl-ghost fg-del" type="button" onClick={() => rimuovi(corrente.i)}>✕ {t("Togli")}</button>
               </div>
             </div>
@@ -376,6 +472,38 @@ export default function StudioEditor({
                 onChange={(e) => cambia((m) => ({ ...m, sottotitoli: e.target.checked }))} />
               <span>{t("Sottotitoli automatici dalle battute")}</span>
             </label>
+          </div>
+
+          {/* ── La musica ─────────────────────────────────────────────────── */}
+          <div className="ve-blocco">
+            <div className="ve-blocco-testa">
+              <b>{t("Musica di sottofondo")}</b>
+              <span className="tk-muted">{t("la TUA traccia: qui non c'è un catalogo, una musica senza licenza è un reclamo")}</span>
+            </div>
+            {mont.musica ? (
+              <>
+                <p className="tk-muted" style={{ fontSize: 12, wordBreak: "break-all" }}>♪ {mont.musica.url.split("/").pop()}</p>
+                <label className="ve-riga">
+                  <span>{t("Volume")} {(mont.musica.volume * 100).toFixed(0)}%</span>
+                  <input type="range" min={0.02} max={1} step={0.02} value={mont.musica.volume}
+                    onChange={(e) => cambia((m) => ({ ...m, musica: m.musica ? { ...m.musica, volume: Number(e.target.value) } : m.musica }))} />
+                </label>
+                <label className="ve-riga">
+                  <span>{t("Sotto il parlato")} {(mont.musica.sotto_parlato * 100).toFixed(0)}%</span>
+                  <input type="range" min={0} max={1} step={0.02} value={mont.musica.sotto_parlato}
+                    onChange={(e) => cambia((m) => ({ ...m, musica: m.musica ? { ...m.musica, sotto_parlato: Number(e.target.value) } : m.musica }))} />
+                </label>
+                <p className="tk-muted" style={{ fontSize: 12 }}>{t("Dove qualcuno parla la musica scende da sola al secondo volume: un sottofondo accompagna, non compete.")}</p>
+                <button className="skl-ghost fg-del" type="button"
+                  onClick={() => cambia((m) => ({ ...m, musica: null }))}>✕ {t("Togli la musica")}</button>
+              </>
+            ) : (
+              <label className="skl-ghost ve-musica-carica">
+                {busy === "musica" ? t("Carico…") : `＋ ${t("Carica la traccia (mp3/wav)")}`}
+                <input type="file" accept="audio/*" style={{ display: "none" }}
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaMusica(f); e.target.value = ""; }} />
+              </label>
+            )}
           </div>
         </div>
       </div>

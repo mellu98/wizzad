@@ -12272,6 +12272,8 @@ a.clh-av:hover { border-color: var(--accent); }
   position: relative; aspect-ratio: var(--ar, 9 / 16); max-height: 62vh; margin: 0 auto;
   background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong);
 }
+.ve-fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.ve-musica-carica { display: inline-block; cursor: pointer; }
 .ve-schermo video, .ve-schermo img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .ve-card-testo { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
   padding: 10%; background: #0b0b12; }
