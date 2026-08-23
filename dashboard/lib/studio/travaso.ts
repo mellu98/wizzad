@@ -146,10 +146,18 @@ export async function sweepTravaso(limite = 12): Promise<EsitoSweep> {
     }
   }
 
-  // 2) La libreria. audit-tenant: ok — stessa manutenzione cross-brand, nessuna lettura verso un tenant
-  const { data: asRes } = await supabase.from("studio_assets")
+  // 2) La libreria. Qui il filtro «non nostro» sta in SQL: `url` non è mai
+  //    NULL su un asset, quindi la logica a tre valori non morde — e senza
+  //    questo filtro la finestra del limite si riempie di righe già a posto
+  //    e le più vecchie non vengono mai raggiunte (successo dal vivo: lo
+  //    sweep dichiarava «finito» con 254 file ancora fuori).
+  // audit-tenant: ok — stessa manutenzione cross-brand, nessuna lettura verso un tenant
+  const nostroHost = (() => { try { return new URL(process.env.SUPABASE_URL ?? "").host; } catch { return ""; } })();
+  let asQ = supabase.from("studio_assets")
     .select("id, brand, url").like("url", "http%")
     .order("id", { ascending: false }).limit(400);
+  if (nostroHost) asQ = asQ.not("url", "ilike", `%${nostroHost}%`);
+  const { data: asRes } = await asQ;
   for (const a of ((asRes as { id: number; brand: string; url: string }[]) ?? [])) {
     if (budget <= 0) break;
     if (!daTravasare(a.url)) continue;
