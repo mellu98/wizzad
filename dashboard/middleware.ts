@@ -26,7 +26,13 @@ const FIRMATI = ["/api/webhooks/whop"];
 // né cookie né password del browser. Ha la sua autenticazione nel path — un
 // token derivato dal segreto di firma — e non restituisce dati: accetta un
 // `taskId` e va a chiedere al fornitore com'è andata.
-const PREFISSI_PUBBLICI = ["/api/mcp", "/api/auth", "/api/studio/callback", ...PREFISSI_SITO];
+// I cron li chiama lo scheduler di Vercel, che non ha una sessione: senza
+// questa esclusione il gate rispondeva 401 PRIMA del loro controllo, e
+// l'erogazione non sarebbe mai potuta girare nemmeno con CRON_SECRET a posto.
+// Ogni rotta cron fa rispettare da sé la sua politica: l'erogazione rifiuta
+// senza segreto (regala valore), il battito della coda gira comunque (non ha
+// niente da regalare né da leggere).
+const PREFISSI_PUBBLICI = ["/api/mcp", "/api/auth", "/api/studio/callback", "/api/cron", ...PREFISSI_SITO];
 
 // La radice è la vetrina: pubblica per costruzione.
 const PAGINE_PUBBLICHE = ["/"];
