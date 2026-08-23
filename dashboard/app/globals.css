@@ -7307,6 +7307,47 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; font-size: 13px; font-weight: 600;
 }
 .sb-all:disabled { opacity: 0.6; cursor: default; }
+/* ── Il sentiero di onboarding ─────────────────────────────────────────── */
+.onb {
+  border: 1px solid var(--border-strong); border-radius: 14px;
+  background: var(--surface); padding: 16px 18px; margin-bottom: 16px;
+}
+.onb-testa { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.onb-testa b { font-size: 14px; color: var(--ink); }
+.onb-conto { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.onb-barra {
+  flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2);
+  overflow: hidden; border: 1px solid var(--border);
+}
+.onb-barra i {
+  display: block; height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 400ms ease;
+}
+.onb-sentiero { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.onb-tappa { display: flex; gap: 12px; position: relative; padding-bottom: 10px; }
+/* il filo che lega i nodi: è un sentiero, non una lista */
+.onb-tappa:not(:last-child)::before {
+  content: ""; position: absolute; left: 15px; top: 32px; bottom: -2px;
+  width: 2px; background: var(--border);
+}
+.onb-tappa.fatta:not(:last-child)::before { background: var(--good); }
+.onb-nodo {
+  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px; border: 2px solid var(--border-strong);
+  background: var(--surface-2); z-index: 1;
+}
+.onb-tappa.fatta .onb-nodo { background: var(--good); border-color: var(--good); color: #fff; font-weight: 700; }
+.onb-tappa.corrente .onb-nodo { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.onb-tappa.futura { opacity: 0.55; }
+.onb-corpo { min-width: 0; padding-top: 5px; }
+.onb-titolo { font-size: 13px; font-weight: 600; color: var(--ink); }
+.onb-tappa.fatta .onb-titolo { color: var(--ink-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
+.onb-premio { margin: 4px 0 0; font-size: 13px; color: var(--ink-secondary); max-width: 62ch; }
+.onb-come { margin: 2px 0 8px; font-size: 12px; color: var(--ink-muted); max-width: 62ch; }
+.onb-cta { display: inline-block; text-decoration: none; }
+
 .sb-ghost {
   padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 12.5px;
   border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-secondary);

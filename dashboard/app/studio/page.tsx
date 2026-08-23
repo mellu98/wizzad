@@ -11,6 +11,8 @@ import { statoAd, contaScene } from "@/lib/studio/stato-ad";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
 import Testata from "@/components/Testata";
+import OnboardingPercorso from "@/components/OnboardingPercorso";
+import { percorsoOnboarding } from "@/lib/onboarding";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +43,7 @@ export default async function StudioPage() {
   const t = await tradutt();
   const supabase = getServerSupabase();
   const BRAND = await brandAttivo();
+  const percorso = await percorsoOnboarding();
   // La settimana parte da lunedì: è la settimana di chi lavora, non sette
   // giorni all'indietro da adesso.
   const lunedi = new Date();
@@ -162,6 +165,11 @@ export default async function StudioPage() {
   return (
     <>
       <Testata titolo={t("Le tue ads")} aiuto={<><b>{t("Dall'angolo alla clip montata, senza uscire da qui")}</b>{" — "}{t("Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna, si generano i frame e le clip, si fa una voce unica per tutta l'ad e si esce con un progetto di montaggio pronto.")}</>} />
+
+      {/* Il sentiero di avvio: si accende dai dati e sparisce da solo a
+          percorso completo. Sta sopra tutto perché per un account nuovo È
+          la pagina — chi ha già finito il percorso non lo vede mai. */}
+      <OnboardingPercorso percorso={percorso} />
 
       {/* ── I tre ingressi ─────────────────────────────────────────────── */}
       {/* Il gesto principale, grosso e inequivocabile: come «Crea un

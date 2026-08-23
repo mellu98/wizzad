@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // Il tavolo di consegna. Quando le clip sono pronte il lavoro non finisce
 // dentro Jarvis: finisce in CapCut. Qui il materiale sta in ordine di
@@ -42,6 +42,19 @@ export default function StudioFinale({
   type RenderJob = { stato: string; video_url: string | null; errore: string | null };
   const [renderJob, setRenderJob] = useState<RenderJob | null>(null);
   const [renderBusy, setRenderBusy] = useState(false);
+
+  // Un render lasciato a metà si RITROVA: la coda vive sul server, e chi
+  // riapre la pagina deve vedere l'MP4 pronto (o il lavoro in corso) senza
+  // ripremere niente.
+  useEffect(() => {
+    if (!progettoId) return;
+    fetch("/api/studio/render", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "stato", progetto_id: progettoId }),
+    }).then((x) => x.json()).then((st) => {
+      if (st?.ok && st.job) setRenderJob(st.job as RenderJob);
+    }).catch(() => {});
+  }, [progettoId]);
 
   // «Montalo per me»: accoda il render e resta a guardare finché l'MP4
   // arriva. La coda vive sul server: chiudere la pagina non ferma niente —
