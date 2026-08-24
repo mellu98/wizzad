@@ -12269,7 +12269,11 @@ a.clh-av:hover { border-color: var(--accent); }
 
 .ve-player { display: flex; flex-direction: column; gap: 8px; }
 .ve-schermo {
-  position: relative; aspect-ratio: var(--ar, 9 / 16); max-height: 62vh; margin: 0 auto;
+  /* L'altezza è il vincolo e il ratio ricava la larghezza: con le clip
+     impilate in assoluto non c'è più un figlio in flusso a dare la misura,
+     e «margin auto» in flex faceva shrink-to-fit → riquadro 0×0. */
+  position: relative; height: 62vh; max-width: 100%;
+  aspect-ratio: var(--ar, 9 / 16); margin: 0 auto;
   background: #000; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong);
 }
 .ve-fade { position: absolute; inset: 0; background: #000; pointer-events: none; }
