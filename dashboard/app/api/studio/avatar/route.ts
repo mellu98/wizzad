@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
     azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto" | "genera_scena" | "genera_immagine";
-    id?: number; nome?: string; descrizione?: string; voce?: string; voce_kie?: string; url?: string; prompt?: string;
+    id?: number; nome?: string; descrizione?: string; voce?: string; voce_kie?: string; voce_descrizione?: string; url?: string; prompt?: string;
     stile?: string; formato?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -62,6 +62,9 @@ export async function POST(req: Request) {
     if (body.voce !== undefined) patch.voice_id = body.voce || null;
     // La voce KIE del personaggio: quella che parla IN clip col lip-sync.
     if (body.voce_kie !== undefined) patch.kie_voice_id = String(body.voce_kie ?? "").trim() || null;
+    // La scheda VOCE: 2-3 tratti ricopiati verbatim in ogni clip parlata —
+    // stessa regola della scheda del volto, per la stessa ragione.
+    if (body.voce_descrizione !== undefined) patch.voce_descrizione = String(body.voce_descrizione ?? "").trim().slice(0, 300) || null;
     const { error } = await supabase.from("studio_avatars").update(patch).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });

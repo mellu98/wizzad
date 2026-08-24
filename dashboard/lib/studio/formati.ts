@@ -255,6 +255,29 @@ export type FonteIdentita = "foto" | "frame" | "testo";
  * il modello non sa quale parte dell'immagine deve tenere. E quando le foto non
  * ci sono affatto, la descrizione non è un aiuto: è tutta l'identità.
  */
+/**
+ * La scheda VOCE: l'identità sonora del personaggio, gemella della scheda
+ * del volto e con le stesse regole ferme.
+ *
+ * Ogni generazione è a sé: il modello non ricorda la voce della clip prima
+ * più di quanto ricordi la faccia. Una voce che deve restare LA STESSA va
+ * ri-descritta parola per parola in ogni prompt — due o tre tratti (timbro,
+ * età, cadenza), mai di più: una scheda lunga viene compressa dal modello,
+ * e ogni generazione ne comprime una parte diversa — che è esattamente come
+ * si ottiene un personaggio che cambia voce. E due parafrasi della stessa
+ * voce sono due voci.
+ */
+export function schedaVoce(nome: string, voce: string | null | undefined): string {
+  const v = (voce ?? "").trim();
+  if (!v) return "";
+  return `VOICE IDENTITY of ${nome} — reproduce EXACTLY this voice, identical in every clip: ${v}. Do not reinterpret it: same timbre, same age, same cadence every time this character speaks.`;
+}
+
+/** La regola delle voci quando i personaggi sono più d'uno: distinte fra
+    loro, e ciascuna fedele al proprio corpo. Entra in ogni clip parlata. */
+export const VOCI_DISTINTE =
+  "If more than one character speaks, each has a clearly DISTINCT voice that matches their body, age and personality — never the same voice on two characters, and never a narrator voice replacing a character's own.";
+
 export function descriviPersonaggio(
   nome: string,
   descrizione: string | null,

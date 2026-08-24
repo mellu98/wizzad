@@ -14,7 +14,7 @@
 // Solo dati e funzioni pure: questo file attraversa il confine client/server.
 
 import { lingua, LINGUA_DEFAULT } from "@/lib/lingue";
-import { NON_DERIVARE } from "@/lib/studio/formati";
+import { NON_DERIVARE, VOCI_DISTINTE } from "@/lib/studio/formati";
 
 // ── 1. Il budget di parole ────────────────────────────────────────────────
 // Tabella dal riferimento. Non è lineare: le clip lunghe reggono un parlato
@@ -411,6 +411,8 @@ export function promptVideoDettaglio(opts: {
   regia: string; speech?: string | null; mani?: Mani | null; stileVideo?: string | null;
   selfie?: boolean; personaggio?: string | null; riferimenti?: string | null;
   movimento?: boolean; lingua?: string | null; max?: number | null;
+  /** la scheda VOCE del personaggio (schedaVoce): ricopiata verbatim, come quella del volto */
+  voce?: string | null;
 }): Compresso {
   const speech = (opts.speech ?? "").trim();
   const mani = opts.mani ?? "non_specificato";
@@ -442,6 +444,11 @@ export function promptVideoDettaglio(opts: {
           // italiano si sente subito. Madrelingua, prosodia giusta, una voce
           // sola per tutta la clip.
           `VOICE: a NATIVE ${nomeLinguaPrompt(opts.lingua)} speaker with natural conversational delivery — correct prosody, stress and rhythm, matching the character's age and gender. Delivery is BRISK and energetic: the quick, confident pace of real conversation — never slow, never sing-song, no dramatic pauses between words. No foreign accent, no flat robotic text-to-speech cadence. One consistent voice for the whole clip.\n` +
+          // L'identità sonora, quando c'è: ricopiata verbatim come la scheda
+          // del volto — è l'unico modo di avvicinare la STESSA voce fra clip
+          // diverse. E con più personaggi, ognuno ha la sua.
+          (opts.voce?.trim() ? `${opts.voce.trim()}\n` : "") +
+          `${VOCI_DISTINTE}\n` +
           `No burned-in subtitles or captions.`
         : "",
     },

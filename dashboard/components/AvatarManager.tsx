@@ -18,7 +18,7 @@ import { VideoShade, ImgShade } from "@/components/Shade";
 //
 // Ogni cosa ha il suo cestino: se una generazione è venuta male, si butta.
 
-type Avatar = { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null; kie_voice_id?: string | null };
+type Avatar = { id: number; name: string; description: string | null; voce_descrizione?: string | null; reference_urls: string[]; voice_id: string | null; kie_voice_id?: string | null };
 type VoceEleven = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
 
@@ -314,6 +314,15 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                 className="av-descr-edit" defaultValue={a.description ?? ""}
                 placeholder="Descrizione: età, aspetto, come si veste, dove vive… (serve per generare il ritratto)"
                 onBlur={(e) => salvaDescrizione(a, e.target.value.trim())}
+              />
+
+              {/* La scheda VOCE: gemella di quella del volto. Due o tre
+                  tratti, ricopiati parola per parola in ogni clip parlata —
+                  senza, lo stesso personaggio cambia voce a ogni clip. */}
+              <textarea
+                className="av-descr-edit" rows={2} defaultValue={a.voce_descrizione ?? ""}
+                placeholder="La sua voce, in 2–3 tratti: es. «voce maschile calda e profonda, ~40 anni, parlata sicura e veloce». Entra in ogni clip in cui parla."
+                onBlur={(e) => { const v = e.target.value.trim(); if ((a.voce_descrizione ?? "") !== v) { void post({ azione: "salva", id: a.id, voce_descrizione: v }); setAvatars((cur) => cur.map((x) => x.id === a.id ? { ...x, voce_descrizione: v || null } : x)); } }}
               />
 
               <div className="av-sez">Foto di riferimento — il volto, bloccato</div>

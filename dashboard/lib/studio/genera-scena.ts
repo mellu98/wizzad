@@ -10,7 +10,7 @@ import { risolviModello, slotRiferimenti } from "@/lib/studio/models";
 import { allocaSlot, perderebbeIlVolto, contestoEffettivo, descriviAmbiente, cartaTesto, ancoraIdentita } from "@/lib/studio/coerenza";
 import type { Riferimento, CartaIdentita, Ambiente } from "@/lib/studio/coerenza";
 import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech } from "@/lib/studio/prompting";
-import { descriviPersonaggio, etichettaRiferimenti } from "@/lib/studio/formati";
+import { descriviPersonaggio, etichettaRiferimenti, schedaVoce } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
 import { promptEmozione } from "@/lib/studio/emozioni";
 
@@ -413,14 +413,21 @@ export async function generaVideoScena(
   // Chi è il personaggio va ridetto anche qui: la clip parte dal frame, ma
   // il modello video puo' comunque farlo derivare se non glielo ripeti.
   let chiE: string | null = null;
+  let voceE: string | null = null;
   const avId = (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
   if (avId) {
-    const av = await supabase.from("studio_avatars").select("name, description").eq("id", avId).maybeSingle();
-    const a = av.data as { name: string; description: string | null } | null;
+    const av = await supabase.from("studio_avatars").select("name, description, voce_descrizione").eq("id", avId).maybeSingle();
+    const a = av.data as { name: string; description: string | null; voce_descrizione: string | null } | null;
     // «frame» e non «foto»: in image-to-video l'unica immagine allegata è il
     // fotogramma di partenza. Chiedere continuità con foto che non sono
     // allegate insegna al modello a immaginarsele.
-    if (a) chiE = descriviPersonaggio(a.name, a.description, "frame");
+    if (a) {
+      chiE = descriviPersonaggio(a.name, a.description, "frame");
+      // La scheda VOCE, gemella di quella del volto: ricopiata verbatim in
+      // ogni clip in cui questo personaggio parla — è l'unico modo di
+      // avvicinare la STESSA voce fra generazioni che non si ricordano.
+      voceE = schedaVoce(a.name, a.voce_descrizione);
+    }
   }
 
   // Il limite del prompt è del MODELLO, e va conosciuto prima di montarlo:
@@ -457,6 +464,7 @@ export async function generaVideoScena(
     // La lingua del parlato: quella del progetto, non un «ITALIAN» fisso —
     // detta sbagliata, il modello storpia la pronuncia della battuta.
     lingua: await linguaProgetto(Number(sc.project_id), BRAND),
+    voce: voceE,
   });
   const testo = montato.testo;
 
