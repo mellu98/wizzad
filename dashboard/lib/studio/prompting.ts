@@ -34,6 +34,12 @@ const TABELLA: { sec: number; max: number }[] = [
 /** Il minimo consigliato: sotto, la clip resta con del vuoto in coda. */
 const QUOTA_MIN = 0.78;
 
+/** La correzione di ritmo sul parlato: +10% di parole per secondo rispetto
+    alla tabella base. Misurata, non teorica: a 2,6 parole/s le clip uscivano
+    lente e cantilenate. Una manopola sola, dichiarata — non tre numeri
+    ritoccati in tre posti. */
+const RITMO = 1.1;
+
 // La tabella viene da un riferimento in INGLESE, e nessun'altra lingua ha lo
 // stesso ritmo: in italiano le parole sono piu' lunghe, in tedesco molto di
 // piu', in spagnolo meno. Senza questa correzione il sistema direbbe "hai
@@ -65,7 +71,13 @@ export function parolePerDurata(secondi: number, id: string = LINGUA_DEFAULT): B
     max = Math.round(a.max + q * (b.max - a.max));
   }
 
-  max = Math.round(max * lingua(id).densita);
+  // Il RITMO corregge la tabella verso il parlato VERO: misurata sull'uscita,
+  // la cadenza base (2,6 parole/s) produceva clip lente e cantilenate — il
+  // modello riempie i secondi che gli dai. Più parole nello stesso secondo =
+  // durate più strette scelte da `durataPerSpeech` = consegna più veloce e
+  // naturale (e clip più corte, che costano meno). Il prompt spinge nello
+  // stesso verso con la direzione di ritmo nel blocco VOICE.
+  max = Math.round(max * lingua(id).densita * RITMO);
   return { min: Math.max(1, Math.round(max * QUOTA_MIN)), max, esatto };
 }
 
@@ -429,7 +441,7 @@ export function promptVideoDettaglio(opts: {
           // consegna un parlato piatto da TTS con l'accento sbagliato — e in
           // italiano si sente subito. Madrelingua, prosodia giusta, una voce
           // sola per tutta la clip.
-          `VOICE: a NATIVE ${nomeLinguaPrompt(opts.lingua)} speaker with natural conversational delivery — correct prosody, stress and rhythm, matching the character's age and gender. No foreign accent, no flat robotic text-to-speech cadence. One consistent voice for the whole clip.\n` +
+          `VOICE: a NATIVE ${nomeLinguaPrompt(opts.lingua)} speaker with natural conversational delivery — correct prosody, stress and rhythm, matching the character's age and gender. Delivery is BRISK and energetic: the quick, confident pace of real conversation — never slow, never sing-song, no dramatic pauses between words. No foreign accent, no flat robotic text-to-speech cadence. One consistent voice for the whole clip.\n` +
           `No burned-in subtitles or captions.`
         : "",
     },
