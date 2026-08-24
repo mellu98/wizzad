@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { FLOWS, durataFlow, battuteFlow } from "@/lib/studio/flows";
+import { LINGUE } from "@/lib/lingue";
 
 // Nuova ad GUIDATA, in tre passi: stile → informazioni → struttura. Prima era
 // un modulo unico con i dettagli richiusi, e i dettagli richiusi restavano
@@ -45,6 +46,10 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   const [formato, setFormato] = useState("9:16");
   const [cartella, setCartella] = useState<string>("");
   const [flow, setFlow] = useState("");
+  // Lingua parlata e mercato di vendita: due cose diverse. Il caso che li
+  // separa: girare in inglese (il TTS rende meglio) per doppiare in italiano.
+  const [linguaAd, setLinguaAd] = useState("");
+  const [mercato, setMercato] = useState("");
   const [busy, setBusy] = useState(false);
   const [fase, setFase] = useState<string | null>(null);
   // Il copy scritto subito è il default: un'ad che nasce con le scene vuote
@@ -104,7 +109,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
       }
       const r = await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: flowScelto === "", folder_id: cartella ? Number(cartella) : undefined }),
+        body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: flowScelto === "", folder_id: cartella ? Number(cartella) : undefined, ...(linguaAd ? { lingua: linguaAd } : {}), ...(mercato ? { mercato } : {}) }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "errore");
@@ -271,6 +276,25 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                     </datalist>
                   )}
                 </div>
+                <div className="snp-fields">
+                  <select value={linguaAd} onChange={(e) => setLinguaAd(e.target.value)}
+                    title={t("In che lingua PARLANO le clip: comanda voce, prompt e budget di parole")}>
+                    <option value="">🗣 {t("Lingua parlata — quella del brand")}</option>
+                    {LINGUE.map((l) => <option key={l.id} value={l.id}>🗣 {l.bandiera} {l.nome}</option>)}
+                  </select>
+                  <select value={mercato} onChange={(e) => setMercato(e.target.value)}
+                    title={t("A CHI si vende: valuta, prezzi e riferimenti restano del mercato anche se la lingua è un'altra (es. giri in inglese e doppi in italiano)")}>
+                    <option value="">🎯 {t("Mercato — come la lingua")}</option>
+                    {LINGUE.map((l) => <option key={l.id} value={l.id}>🎯 {l.bandiera} {l.nome}</option>)}
+                  </select>
+                </div>
+                {linguaAd && mercato && linguaAd !== mercato && (
+                  <p className="snp-nota">
+                    {t("Lingua e mercato diversi: le clip parlano")} {LINGUE.find((l) => l.id === linguaAd)?.nome ?? linguaAd},{" "}
+                    {t("ma valuta, prezzi e riferimenti restano del mercato")} {LINGUE.find((l) => l.id === mercato)?.nome ?? mercato}.{" "}
+                    {t("È la strada del doppiaggio: giri nella lingua che rende meglio, poi ridoppi.")}
+                  </p>
+                )}
                 <button type="button" className="snp-opzioni" aria-expanded={opzioni}
                   onClick={() => setOpzioni((v) => !v)}>
                   {opzioni ? "▾" : "▸"} {t("Opzioni")} <em>{t("flow di vendita, angolo, cartella — hanno già un default che funziona")}</em>

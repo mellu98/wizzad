@@ -13,7 +13,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio" | "ambiente"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; asset_ids?: number[]; ambiente_id?: number | null };
+  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio" | "ambiente"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; mercato?: string; asset_ids?: number[]; ambiente_id?: number | null };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -121,6 +121,10 @@ export async function POST(req: Request) {
     // La lingua si congela alla nascita: cambiare l'impostazione dell'account
     // dopo non deve spostare un'ad già cominciata.
     lingua: LINGUE.some((l) => l.id === body.lingua) ? body.lingua : await linguaBrand(),
+    // Il mercato è A CHI si vende, la lingua è COME si parla: separati per il
+    // caso «giro in inglese, doppio in italiano» — lingua en, mercato it.
+    // Vuoto significa «come la lingua», il default giusto per il caso comune.
+    mercato: LINGUE.some((l) => l.id === body.mercato) ? body.mercato : null,
     status: "draft",
   }).select("id").single();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

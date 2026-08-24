@@ -196,12 +196,13 @@ export async function POST(req: Request) {
     if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
 
     const pr = await supabase.from("studio_projects")
-      .select("id, name, angle, brief, style, flow, reference_transcript, avatar_id, host_avatar_id")
+      .select("id, name, angle, brief, style, flow, reference_transcript, avatar_id, host_avatar_id, mercato")
       .eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
     const prog = pr.data as {
       id: number; name: string; angle: string | null; brief: string | null;
       style: string | null; flow: string | null; reference_transcript: string | null;
       avatar_id: number | null; host_avatar_id: number | null;
+      mercato: string | null;
     } | null;
     if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
 
@@ -375,6 +376,13 @@ export async function POST(req: Request) {
       "IL MECCANISMO È UNICO: il problema ha un meccanismo preciso e la soluzione pure. «Funziona meglio» non è un argomento; «tiene la mandibola avanti, così la via aerea resta aperta» lo è. Se il meccanismo non sta nel contesto, scrivi la sezione in modo che regga senza inventarlo.",
       "Lo speech è ciò che il pubblico SENTE: parlato vero, frasi corte, nessuna promessa che il prodotto non mantiene. Il visivo può essere estremo, il copy resta sobrio: la metafora è la controfigura della promessa.",
       istruzioneLingua(LING),
+      // Lingua e mercato possono divergere di proposito (si gira in inglese e
+      // si doppia in italiano): il parlato segue la lingua, ma valuta, prezzi
+      // e riferimenti restano del mercato — un'ad in inglese che parla in
+      // dollari a un pubblico italiano si tradisce alla prima cifra.
+      ...(prog.mercato && prog.mercato !== LING
+        ? [`IL MERCATO È ${nomeLingua(prog.mercato).toUpperCase()}: la lingua del parlato è un'altra di proposito (verrà doppiata), ma valuta, prezzi, riferimenti culturali e contesto d'acquisto restano quelli del mercato ${nomeLingua(prog.mercato)}. Non convertire gli euro, non spostare la scena in un altro paese.`]
+        : []),
       "Il budget di parole è un vincolo tecnico, non un consiglio: oltre quel numero il modello video accelera il parlato o taglia la frase.",
       "Quando una sezione è spezzata in più battute, ognuna svolge il SUO compito dichiarato nel briefing e le battute insieme sono un discorso solo: chi le ascolta di fila non deve sentire il punto di giuntura.",
       "La regia è per i modelli video e va in INGLESE. Mai descrivere il volto: ci pensano le foto dell'avatar.",
