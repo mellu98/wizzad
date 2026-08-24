@@ -425,6 +425,11 @@ export function promptVideoDettaglio(opts: {
       testo: speech
         ? `Their mouth movements must perfectly sync to them saying the exact words, in ${nomeLinguaPrompt(opts.lingua)}: "${speech}".\n` +
           `Dialogue / audio script: "${speech}".\n` +
+          // La qualità della voce va DETTA: senza direzione, il modello
+          // consegna un parlato piatto da TTS con l'accento sbagliato — e in
+          // italiano si sente subito. Madrelingua, prosodia giusta, una voce
+          // sola per tutta la clip.
+          `VOICE: a NATIVE ${nomeLinguaPrompt(opts.lingua)} speaker with natural conversational delivery — correct prosody, stress and rhythm, matching the character's age and gender. No foreign accent, no flat robotic text-to-speech cadence. One consistent voice for the whole clip.\n` +
           `No burned-in subtitles or captions.`
         : "",
     },
