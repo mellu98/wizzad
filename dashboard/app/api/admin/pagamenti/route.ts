@@ -78,8 +78,14 @@ export async function POST(req: Request) {
       if (!whopId || !target || !["abbonamento", "crediti"].includes(tipo)) {
         return NextResponse.json({ ok: false, error: "whop_id, tipo (abbonamento|crediti) e target obbligatori" }, { status: 400 });
       }
+      // Il link di checkout è facoltativo, ma se c'è dev'essere un URL https:
+      // finisce in un <a> della plancia e viene copiato ai clienti.
+      const checkout = String(body.checkout_url ?? "").trim();
+      if (checkout && !/^https:\/\//.test(checkout)) {
+        return NextResponse.json({ ok: false, error: "il link di checkout deve iniziare con https://" }, { status: 400 });
+      }
       const { error } = await supabase.from("whop_prodotti")
-        .upsert({ whop_id: whopId, tipo, target, nota: (body.nota as string) || null }, { onConflict: "whop_id" });
+        .upsert({ whop_id: whopId, tipo, target, checkout_url: checkout || null, nota: (body.nota as string) || null }, { onConflict: "whop_id" });
       if (error) throw error;
       await traccia(`whop:${whopId}`, { tipo, target });
       return NextResponse.json({ ok: true, verified: true });

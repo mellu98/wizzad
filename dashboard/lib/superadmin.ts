@@ -246,5 +246,6 @@ export const NOME_PROBLEMA: Record<string, string> = {
   job_fallito: "Generazione fallita",
   prenotazione_appesa: "Budget prenotato e mai chiuso",
   tetto_ai_zero: "Tetto AI a zero",
+  tetto_fuori_piano: "Tetto AI diverso dal piano",
   pagamento_insoluto: "Pagamento insoluto",
 };

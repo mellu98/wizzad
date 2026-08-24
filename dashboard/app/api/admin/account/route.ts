@@ -211,8 +211,10 @@ export async function POST(req: Request) {
       if (!Number.isFinite(cap) || cap < 0) {
         return NextResponse.json({ ok: false, error: "tetto non valido" }, { status: 400 });
       }
+      // Origine 'manuale': è una scelta del superadmin, e la spia
+      // «tetto fuori piano» deve tacere su una divergenza voluta.
       const { error } = await supabase.from("ai_budget")
-        .upsert({ brand, daily_cap: cap, updated_at: new Date().toISOString() }, { onConflict: "brand" });
+        .upsert({ brand, daily_cap: cap, origine: "manuale", updated_at: new Date().toISOString() }, { onConflict: "brand" });
       if (error) throw error;
       const { data: riletto } = await supabase.from("ai_budget").select("brand, daily_cap").eq("brand", brand).maybeSingle();
       await traccia("limite_cambiato", brand, { tetto_ai: cap });

@@ -39,8 +39,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: false, error: "brand e tetto (≥ 0) obbligatori" }, { status: 400 });
       }
       const supabase = getServerSupabase();
+      // Origine 'manuale': è una scelta del superadmin, e la spia
+      // «tetto fuori piano» deve tacere su una divergenza voluta.
       const { error } = await supabase.from("ai_budget")
-        .upsert({ brand, daily_cap: tetto }, { onConflict: "brand" });
+        .upsert({ brand, daily_cap: tetto, origine: "manuale" }, { onConflict: "brand" });
       if (error) throw error;
       // Rilettura: una scrittura non verificata è una speranza.
       const { data } = await supabase.from("ai_budget").select("daily_cap").eq("brand", brand).maybeSingle();

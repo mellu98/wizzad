@@ -13018,3 +13018,14 @@ a.clh-av:hover { border-color: var(--accent); }
 .ve-scritta { pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
 .ve-scritta:active { cursor: grabbing; }
 .ve-scritta.libera { left: auto; right: auto; bottom: auto; position: absolute; width: max-content; max-width: 88%; }
+
+/* ── Abbonamenti: una scheda per piano (plancia Pagamenti) ── */
+.abw-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 4px; }
+.abw-card { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--panel-2, transparent); }
+.abw-testa { display: flex; flex-direction: column; gap: 2px; }
+.abw-testa b { font-size: 14px; }
+.abw-riga { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; flex-wrap: wrap; }
+.abw-riga code { font-size: 11px; word-break: break-all; }
+.abw-azioni { display: flex; gap: 8px; margin-top: 2px; }
+.abw-azioni a, .abw-azioni button { font-size: 11.5px; padding: 4px 10px; }
+.abw-nota { font-size: 11.5px; line-height: 1.5; margin: 0; }

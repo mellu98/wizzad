@@ -21,6 +21,7 @@ const SPIEGA: Record<string, string> = {
   job_fallito: "Una generazione non è arrivata in fondo. La prenotazione di budget viene rilasciata, ma il cliente non ha il suo file.",
   prenotazione_appesa: "Budget prenotato e mai consolidato: sta occupando il tetto giornaliero di quel tenant senza motivo.",
   tetto_ai_zero: "Con il tetto a zero nessuna generazione può partire. Per un account attivo di solito è una dimenticanza.",
+  tetto_fuori_piano: "Il tetto AI non corrisponde a quello del piano sottoscritto: o il piano è cambiato e il tetto no, o è stato toccato senza dichiararlo. Si riallinea dalla scheda account; un override voluto si dichiara impostandolo a mano (origine manuale) e la spia tace.",
   pagamento_insoluto: "Il pagamento risulta insoluto: decidi se sospendere o dare tempo.",
   margine_eroso: "La generazione di questo cliente si sta mangiando il suo canone. Non e' un errore tecnico: e' un prezzo sbagliato o un uso fuori scala, e si risolve alzando il piano o abbassando il tetto.",
   rubinetto_chiuso: "Il cliente paga un piano che eroga crediti ogni settimana e non ne ha mai ricevuto uno: manca la data di inizio ciclo. Si avvia dalla Crescita, con «avvia prova» o mettendo la data a mano.",

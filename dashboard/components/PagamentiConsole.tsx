@@ -17,7 +17,7 @@ type Pack = { slug: string; nome: string; descrizione: string | null; prezzo_eur
 type Ordine = { id: number; brand: string; pack_slug: string | null; prezzo_eur: number; valore_eur: number; provider: string; stato: string; creato_il: string };
 type Conto = { brand: string; name: string; modo: string; saldo: number; accreditato: number; consumato: number; whop: string | null };
 type Evento = { webhook_id: string; tipo: string; esito: string; errore: string | null; brand: string | null; ricevuto_il: string };
-type Prodotto = { whop_id: string; tipo: string; target: string; nota: string | null };
+type Prodotto = { whop_id: string; tipo: string; target: string; nota: string | null; checkout_url: string | null };
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 const giorno = (v: string) => new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" });
@@ -229,6 +229,8 @@ export default function PagamentiConsole({
                 <optgroup label="Pacchetti">{pacchetti.map((p) => <option key={p.slug} value={p.slug}>{p.nome}</option>)}</optgroup>
               </select>
             </label>
+            <label><span>Link di checkout (facoltativo)</span>
+              <input name="checkout_url" type="url" placeholder="https://whop.com/checkout/…" /></label>
           </div>
           <button className="lp2-cta" type="submit" disabled={busy === "wm"}>{busy === "wm" ? "…" : "Mappa"}</button>
         </form>
@@ -237,6 +239,9 @@ export default function PagamentiConsole({
             {prodotti.map((p) => (
               <span className="cre-codice" key={p.whop_id}>
                 <code>{p.whop_id}</code> → {p.tipo} · {p.target}
+                {p.checkout_url && (
+                  <a href={p.checkout_url} target="_blank" rel="noreferrer" style={{ marginLeft: 8 }}>link ↗</a>
+                )}
                 <button className="skl-ghost" style={{ marginLeft: 8, padding: "2px 8px", fontSize: 10.5 }}
                   onClick={() => invia({ azione: "whop_mappa_elimina", whop_id: p.whop_id }, `wd${p.whop_id}`, "Mappatura rimossa")}>
                   ✕

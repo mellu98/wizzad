@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { soloSuperadmin } from "@/lib/auth";
 import { registra, ipDi } from "@/lib/audit";
+import { applicaTettoDelPiano } from "@/lib/crescita";
 
 export const dynamic = "force-dynamic";
 
@@ -92,8 +93,25 @@ export async function POST(req: Request) {
       if (body.piano_prossimo !== undefined) patch.piano_prossimo = body.piano_prossimo || null;
       const { error } = await supabase.from("accounts").update(patch).eq("brand", brand);
       if (error) throw error;
+      // Cambiare piano cambia anche il tetto: chi passa a un piano più alto
+      // non deve restare col tetto di quello vecchio.
+      if (body.plan) await applicaTettoDelPiano(brand, String(body.plan));
       await traccia(brand, patch);
       return NextResponse.json({ ok: true, verified: true });
+    }
+
+    // ── Riallineare il tetto al piano ───────────────────────────────────────
+    if (azione === "tetto_riallinea") {
+      if (!brand) return NextResponse.json({ ok: false, error: "brand mancante" }, { status: 400 });
+      const { data: a } = await supabase.from("accounts").select("plan").eq("brand", brand).maybeSingle();
+      const piano = (a as { plan: string | null } | null)?.plan;
+      if (!piano) return NextResponse.json({ ok: false, error: "l'account non ha un piano" }, { status: 400 });
+      const applicato = await applicaTettoDelPiano(brand, piano);
+      if (applicato === null) {
+        return NextResponse.json({ ok: false, error: `il piano «${piano}» non dichiara un tetto AI` }, { status: 400 });
+      }
+      await traccia(brand, { tetto_riallineato: applicato, piano });
+      return NextResponse.json({ ok: true, verified: true, tetto: applicato });
     }
 
     // ── Estendere la prova ──────────────────────────────────────────────────
@@ -168,14 +186,11 @@ export async function POST(req: Request) {
         ciclo_iniziato_il: new Date().toISOString().slice(0, 10),
         prova_fino_al: fino, sospeso_motivo: null, updated_at: new Date().toISOString(),
       };
-      const tetto = (p as { tetto_ai: number | null } | null)?.tetto_ai;
       const { error } = await supabase.from("accounts").update(patch).eq("brand", brand);
       if (error) throw error;
       // Il tetto AI del piano si applica adesso: una prova «con tutto acceso»
       // e il tetto a zero è una prova che non fa provare niente.
-      if (tetto != null) {
-        await supabase.from("ai_budget").upsert({ brand, daily_cap: tetto }, { onConflict: "brand" });
-      }
+      await applicaTettoDelPiano(brand, String(body.plan ?? "beta"));
       await traccia(brand, { prova_fino_al: fino, giorni });
       return NextResponse.json({ ok: true, verified: true, prova_fino_al: fino });
     }

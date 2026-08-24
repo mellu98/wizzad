@@ -31,10 +31,12 @@ const RAMI: { id: string; nome: string; ic: string; cosa: string }[] = [
   { id: "commerce", nome: "Commerce", ic: "⇄", cosa: "i connettori Shopify, Meta e WiDrop" },
 ];
 
-export default function AccountAzioni({ account, membri, moduliPiano }: {
+export default function AccountAzioni({ account, membri, moduliPiano, tettoPiano }: {
   account: Account; membri: Membro[];
   /** cosa comprende il PIANO: serve a mostrare da cosa ci si sta scostando */
   moduliPiano: string[];
+  /** il tetto AI che il piano prevede: serve a vedere e chiudere lo scarto */
+  tettoPiano?: number | null;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -210,8 +212,30 @@ export default function AccountAzioni({ account, membri, moduliPiano }: {
           <p className="tk-muted">
             È il freno vero: la spesa viene prenotata prima di partire, quindi un tetto basso
             ferma il lavoro invece di generare una sorpresa a fine mese. Zero significa fermo.
+            Impostarlo qui è un override dichiarato: la spia «tetto fuori piano» tace.
           </p>
         </form>
+        {tettoPiano != null && Number(account.tetto_ai ?? 0) !== Number(tettoPiano) && (
+          <p className="tk-muted" style={{ marginTop: 8 }}>
+            Il piano «{account.plan}» prevede <b>{tettoPiano} €/giorno</b>.{" "}
+            <button className="skl-ghost" type="button" disabled={busy === "riallinea"}
+              onClick={async () => {
+                setBusy("riallinea"); setErrore(null); setOk(null);
+                try {
+                  const r = await fetch("/api/admin/crescita", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ azione: "tetto_riallinea", brand: account.brand }),
+                  });
+                  const j = await r.json();
+                  if (!j.ok) setErrore(j.error ?? "Non riuscito");
+                  else { setOk(`Tetto riallineato a ${j.tetto} €/giorno`); router.refresh(); }
+                } catch (e) { setErrore((e as Error).message); }
+                finally { setBusy(null); }
+              }}>
+              {busy === "riallinea" ? "…" : "Riallinea al piano"}
+            </button>
+          </p>
+        )}
       </div>
 
       {/* ── Pagamenti ── */}

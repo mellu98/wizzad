@@ -53,6 +53,22 @@ export type Richiesta = {
   nota: string | null; chiesto_da: string | null; chiesto_il: string;
 };
 
+/**
+ * La scheda di un piano nella plancia: il prodotto Whop che lo vende, il link
+ * di checkout, e cosa è successo davvero su quel prodotto. Ogni numero viene
+ * dagli eventi registrati — non da un contatore scritto a parte.
+ */
+export type PianoWhop = {
+  slug: string; nome: string; prezzo_mese: number; tetto_ai: number | null;
+  attivo: boolean; gratuito: boolean;
+  /** il prodotto Whop mappato su questo piano, se c'è */
+  whop_id: string | null; checkout_url: string | null;
+  /** account con questo piano: tutti, e quelli agganciati a Whop */
+  abbonati: number; via_whop: number;
+  /** l'attività del prodotto: eventi totali, ultimi 30 giorni, errori, ultimo evento */
+  eventi: number; eventi_30g: number; errori: number; ultimo_evento: string | null;
+};
+
 export type Pagamenti = {
   pool: Pool | null;
   ricariche: { id: number; fornitore: string; pagato_eur: number; valore_eur: number; nota: string | null; fatta_il: string }[];
@@ -61,8 +77,10 @@ export type Pagamenti = {
   ordini: { id: number; brand: string; pack_slug: string | null; prezzo_eur: number; valore_eur: number; provider: string; stato: string; creato_il: string }[];
   conti: ContoCrediti[];
   eventi: EventoRiga[];
-  prodotti: { whop_id: string; tipo: string; target: string; nota: string | null }[];
+  prodotti: { whop_id: string; tipo: string; target: string; nota: string | null; checkout_url: string | null }[];
   piani: { slug: string; nome: string }[];
+  /** una scheda per piano: prodotto, link, e attività misurata dagli eventi */
+  pianiWhop: PianoWhop[];
   /** l'imbuto per pacchetto: la prima casella e' l'intento, non il pagamento */
   imbuto: Imbuto[];
   /** cosa i clienti hanno chiesto e nessuno ha ancora evaso */
@@ -74,24 +92,28 @@ export type Pagamenti = {
 export async function leggiPagamenti(): Promise<Pagamenti> {
   const vuoto: Pagamenti = {
     pool: null, ricariche: [], margine: null, pacchetti: [], ordini: [],
-    conti: [], eventi: [], prodotti: [], piani: [], imbuto: [], richieste: [],
+    conti: [], eventi: [], prodotti: [], piani: [], pianiWhop: [], imbuto: [], richieste: [],
     whopConfigurato: false,
   };
   try {
     const supabase = getServerSupabase();
-    const [poolRes, ricRes, margRes, packRes, ordRes, accRes, saldoRes, evRes, prodRes, pianiRes, imbRes, richRes] = await Promise.all([
+    const [poolRes, ricRes, margRes, packRes, ordRes, accRes, saldoRes, evRes, prodRes, pianiRes, imbRes, richRes, attRes] = await Promise.all([
       supabase.from("v_pool_stato").select("*").limit(1).maybeSingle(),
       supabase.from("pool_ricariche").select("*").order("id", { ascending: false }).limit(40),
       supabase.from("v_crediti_margine").select("*").limit(1).maybeSingle(),
       supabase.from("credit_packs").select("*").order("sort"),
       supabase.from("credit_orders").select("*").order("id", { ascending: false }).limit(60),
-      supabase.from("accounts").select("brand, name, crediti_modo, whop_membership_id").order("brand"),
+      supabase.from("accounts").select("brand, name, crediti_modo, whop_membership_id, plan, status, pagamento_metodo").order("brand"),
       supabase.from("v_credit_saldo").select("*"),
       supabase.from("whop_eventi").select("webhook_id, tipo, esito, errore, brand, ricevuto_il").order("ricevuto_il", { ascending: false }).limit(50),
       supabase.from("whop_prodotti").select("*").order("whop_id"),
-      supabase.from("billing_plans").select("slug, nome").order("sort"),
+      supabase.from("billing_plans").select("slug, nome, prezzo_mese, tetto_ai, attivo, gratuito").order("sort"),
       supabase.from("v_credit_funnel").select("*"),
       supabase.from("crediti_richieste").select("*").eq("stato", "aperta").order("chiesto_il", { ascending: false }),
+      // L'attività Whop per prodotto: la vista estrae dal payload quale
+      // prodotto ha generato l'evento. 2000 righe coprono mesi; oltre, i
+      // totali di una scheda diventano «almeno», non sbagliati.
+      supabase.from("v_whop_attivita").select("prodotto, esito, ricevuto_il").order("ricevuto_il", { ascending: false }).limit(2000),
     ]);
 
     const p = poolRes.data as Record<string, unknown> | null;
@@ -128,6 +150,31 @@ export async function leggiPagamenti(): Promise<Pagamenti> {
       };
     });
 
+    // Le schede per piano: la mappa Whop più l'attività misurata dagli eventi.
+    // Nessun contatore scritto: si conta da whop_eventi e da accounts, adesso.
+    const prodottiRighe = ((prodRes.data as Pagamenti["prodotti"]) ?? []);
+    const pianiRighe = ((pianiRes.data as { slug: string; nome: string; prezzo_mese: number | null; tetto_ai: number | null; attivo: boolean; gratuito: boolean }[]) ?? []);
+    const attivita = ((attRes.data as { prodotto: string | null; esito: string | null; ricevuto_il: string }[]) ?? []);
+    const accountsRighe = ((accRes.data as Record<string, unknown>[]) ?? []);
+    const trentaGiorniFa = Date.now() - 30 * 24 * 3600 * 1000;
+    const pianiWhop: PianoWhop[] = pianiRighe.map((p) => {
+      const mappa = prodottiRighe.find((m) => m.tipo === "abbonamento" && m.target === p.slug) ?? null;
+      const ev = mappa ? attivita.filter((a) => a.prodotto === mappa.whop_id) : [];
+      const attivi = accountsRighe.filter((a) => String(a.plan ?? "") === p.slug && String(a.status ?? "") === "active");
+      return {
+        slug: p.slug, nome: p.nome, prezzo_mese: Number(p.prezzo_mese ?? 0),
+        tetto_ai: p.tetto_ai === null ? null : Number(p.tetto_ai),
+        attivo: !!p.attivo, gratuito: !!p.gratuito,
+        whop_id: mappa?.whop_id ?? null, checkout_url: mappa?.checkout_url ?? null,
+        abbonati: attivi.length,
+        via_whop: attivi.filter((a) => String(a.pagamento_metodo ?? "") === "whop" || !!a.whop_membership_id).length,
+        eventi: ev.length,
+        eventi_30g: ev.filter((a) => new Date(a.ricevuto_il).getTime() >= trentaGiorniFa).length,
+        errori: ev.filter((a) => a.esito === "errore" || a.esito === "da_abbinare").length,
+        ultimo_evento: ev[0]?.ricevuto_il ?? null,
+      };
+    });
+
     return {
       pool,
       ricariche: ((ricRes.data as Pagamenti["ricariche"]) ?? []),
@@ -136,8 +183,9 @@ export async function leggiPagamenti(): Promise<Pagamenti> {
       ordini: ((ordRes.data as Pagamenti["ordini"]) ?? []),
       conti,
       eventi: ((evRes.data as EventoRiga[]) ?? []),
-      prodotti: ((prodRes.data as Pagamenti["prodotti"]) ?? []),
-      piani: ((pianiRes.data as { slug: string; nome: string }[]) ?? []),
+      prodotti: prodottiRighe,
+      piani: pianiRighe.map((p) => ({ slug: p.slug, nome: p.nome })),
+      pianiWhop,
       imbuto: ((imbRes.data as Imbuto[]) ?? []).sort((a, b) => (b.pagati - a.pagati) || (b.aperti - a.aperti)),
       richieste: ((richRes.data as Richiesta[]) ?? []),
       // Non si legge il segreto, si legge se esiste: un valore così non deve

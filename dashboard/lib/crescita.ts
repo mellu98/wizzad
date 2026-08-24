@@ -12,6 +12,26 @@ import { quote, costoPerGiro, prezzoDelPeriodo, canone, type Premio, type Quota 
 // piani, la probabilità si calcola dai pesi, il costo atteso dalle probabilità.
 // Un valore salvato è un valore che smette di essere vero al primo cambio.
 
+/**
+ * Il tetto AI del piano, applicato all'account. È la regola «il tetto segue
+ * l'abbonamento»: si chiama quando il piano parte o cambia (prova, attivazione
+ * da Whop, cambio dalla console). Marca l'origine come 'piano', così un tetto
+ * toccato a mano ('manuale') resta una scelta dichiarata e la spia
+ * `tetto_fuori_piano` sa quando tacere. Un piano senza tetto non tocca niente:
+ * azzerare il budget perché il piano non lo dichiara sarebbe inventare.
+ */
+export async function applicaTettoDelPiano(brand: string, planSlug: string): Promise<number | null> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("billing_plans")
+    .select("tetto_ai").eq("slug", planSlug).maybeSingle();
+  const tetto = (data as { tetto_ai: number | null } | null)?.tetto_ai;
+  if (tetto == null) return null;
+  const { error } = await supabase.from("ai_budget")
+    .upsert({ brand, daily_cap: tetto, origine: "piano", updated_at: new Date().toISOString() }, { onConflict: "brand" });
+  if (error) throw error;
+  return Number(tetto);
+}
+
 export type Piano = {
   slug: string; nome: string; descrizione: string | null;
   prezzo_mese: number; prezzo_anno: number | null; prova_giorni: number;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AdminNav from "@/components/AdminNav";
 import PagamentiConsole from "@/components/PagamentiConsole";
+import AbbonamentiWhop from "@/components/AbbonamentiWhop";
 import CreditiPlancia from "@/components/CreditiPlancia";
 import { leggiPagamenti } from "@/lib/pagamenti";
 import Testata from "@/components/Testata";
@@ -115,6 +116,8 @@ export default async function PagamentiPage() {
           </p>
         </div>
       )}
+
+      <AbbonamentiWhop piani={p.pianiWhop} />
 
       <CreditiPlancia imbuto={p.imbuto} richieste={p.richieste} />
 

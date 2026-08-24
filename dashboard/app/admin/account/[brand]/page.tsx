@@ -37,7 +37,7 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
   const [accRes, pianoRes, adsRes, avRes2, sceneRes, contiRes] = await Promise.all([
     supabase.from("accounts").select("moduli").eq("brand", brand).maybeSingle(),
     account?.plan
-      ? supabase.from("billing_plans").select("moduli").eq("slug", account.plan).maybeSingle()
+      ? supabase.from("billing_plans").select("moduli, tetto_ai").eq("slug", account.plan).maybeSingle()
       : Promise.resolve({ data: null }),
     // Le ads di QUESTO account, con quanto materiale portano dietro: è il
     // numero che dice se una copia costa zero o va rigenerata.
@@ -238,6 +238,7 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
               }}
               membri={membri.map((m) => ({ id: m.id, email: m.email, role: m.role }))}
               moduliPiano={moduliPiano}
+              tettoPiano={(pianoRes.data as { tetto_ai: number | null } | null)?.tetto_ai ?? null}
             />
           </div>
 

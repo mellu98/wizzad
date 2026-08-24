@@ -178,6 +178,20 @@ export async function POST(req: Request) {
         updated_at: new Date().toISOString(),
       };
       if (map?.tipo === "abbonamento") patch.plan = map.target;
+      // Il tetto AI segue il piano che si è appena attivato: senza questo, un
+      // cliente pagante partiva col tetto a zero e la prima generazione
+      // rifiutava. L'origine 'piano' lascia parlare la spia se poi diverge.
+      if (map?.tipo === "abbonamento") {
+        const { data: pn } = await supabase.from("billing_plans")
+          .select("tetto_ai").eq("slug", map.target).maybeSingle();
+        const tetto = (pn as { tetto_ai: number | null } | null)?.tetto_ai;
+        if (tetto != null) {
+          await supabase.from("ai_budget").upsert(
+            { brand, daily_cap: tetto, origine: "piano", updated_at: new Date().toISOString() },
+            { onConflict: "brand" },
+          );
+        }
+      }
       // Il ciclo del rubinetto parte quando l'abbonamento parte, e SOLO se non
       // e' gia' partito: rimetterlo a ogni riattivazione regalerebbe una
       // settimana grossa in piu' ogni volta che Whop rimanda l'evento.
