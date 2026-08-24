@@ -381,6 +381,7 @@ export async function POST(req: Request) {
     const durata = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     const r = await avviaVideo({
       prompt, immagineIniziale: urlSorgente, aspectRatio: formato, durata,
+      parla: !!speech,
       projectId: progettoId, avatarId,
       stile: stile.id, parentId: radice, op: "anima",
     });

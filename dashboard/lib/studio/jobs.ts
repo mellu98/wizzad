@@ -196,12 +196,19 @@ export async function avviaVideo(opts: {
   projectId?: number | null; sceneId?: number | null; avatarId?: number | null; stile?: string | null;
   parentId?: number | null; op?: string | null;
   modello?: string | number | null;
+  parla?: boolean;
 }): Promise<AvvioJob> {
+  // Una clip parlata si chiede al fornitore un secondo più lunga della durata
+  // creativa: il TTS riempie tutta la clip e senza coda l'ultima frase viene
+  // tagliata — e una battuta mozzata rende la clip inutilizzabile. Il budget
+  // di parole resta calcolato sulla durata nominale, così il secondo in più è
+  // respiro e non spazio per altro testo.
+  const durata = opts.durata != null ? opts.durata + (opts.parla ? 1 : 0) : undefined;
   return avvia(
     "video",
     {
       prompt: opts.prompt, immagine_iniziale: opts.immagineIniziale,
-      aspect_ratio: opts.aspectRatio, durata: opts.durata, style: opts.stile ?? null,
+      aspect_ratio: opts.aspectRatio, durata, style: opts.stile ?? null,
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
     },
     // Il prompt montato si persiste anche qui: sui job video restava NULL e
@@ -209,7 +216,7 @@ export async function avviaVideo(opts: {
     { projectId: opts.projectId, sceneId: opts.sceneId, avatarId: opts.avatarId, modello: opts.modello, prompt: opts.prompt },
     async () => generaVideo({
       prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
-      aspectRatio: opts.aspectRatio, durata: opts.durata,
+      aspectRatio: opts.aspectRatio, durata,
       modello: opts.modello, progettoId: opts.projectId,
       callbackUrl: (await urlCallback()) ?? undefined,
     })

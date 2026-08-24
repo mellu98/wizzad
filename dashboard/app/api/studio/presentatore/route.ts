@@ -332,7 +332,7 @@ export async function POST(req: Request) {
         prompt: promptClip((s.speech as string).trim()),
         immagineIniziale: base.url,
         aspectRatio: prog.aspect_ratio,
-        durata,
+        durata, parla: true,
         projectId: pid, avatarId, stile: stile.id,
         // scene_id resta vuoto DI PROPOSITO: queste clip sono un livello di
         // montaggio, non il girato della scena — agganciarle sovrascriverebbe

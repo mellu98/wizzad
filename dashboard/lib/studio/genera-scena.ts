@@ -526,6 +526,7 @@ export async function generaVideoScena(
     prompt: testo, immagineIniziale: String(sc.start_image_url),
     aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
     durata: Number(sc.duration_s) || 8,
+    parla: !muta && !!speech,
     projectId: Number(sc.project_id), sceneId: sid, avatarId: avId,
   });
   if (!r.ok) return { ok: false, error: r.error, status: 400 };

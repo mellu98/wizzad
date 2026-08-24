@@ -596,6 +596,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
         prompt: promptVideo, immagineIniziale: String(sc.start_image_url),
         aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
         durata: Number(sc.duration_s) || 8,
+        parla: !!speech,
         projectId: Number(sc.project_id), sceneId: sid,
         modello: (args.modello as string) ?? null,
       });
