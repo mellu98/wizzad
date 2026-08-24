@@ -142,7 +142,11 @@ export function costruisciPacchetto(opts: {
         return {
           idx: i + 1, beat: s?.beat ?? "", tipo,
           src: s?.video_url ?? s?.start_image_url ?? null,
-          audio: seg.muta || opts.voceUnica ? null : (s?.audio_url ?? null),
+          // «Muta» spegne l'audio NATIVO della clip, non la traccia voce
+          // della scena: quella è nostra, e muta+voce è esattamente il
+          // DOPPIAGGIO — la via delle voci nei cartoni, dove le bocche
+          // rubber-hose perdonano e il lip-sync non serve.
+          audio: opts.voceUnica ? null : (s?.audio_url ?? null),
           taglioDa: Math.round(Math.max(0, seg.da ?? 0) * FPS),
           muto: seg.muta === true || !!opts.voceUnica,
           durata: durataFrame,
