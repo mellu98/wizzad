@@ -50,11 +50,31 @@ export type Overlay = {
   pos: "alto" | "centro" | "basso";
 };
 
+/**
+ * Dove e come stanno i sottotitoli: posizione in % dello schermo, scala e
+ * font. `null` = il classico (in basso, centrato, il font di casa) — che
+ * resta il default giusto per il feed.
+ */
+export type StileSottotitoli = {
+  /** centro orizzontale, 2–98 % */
+  x: number;
+  /** centro verticale, 2–98 % */
+  y: number;
+  /** moltiplicatore della dimensione, 0.5–2 */
+  size: number;
+  font: string;
+};
+
+/** I font ammessi: pochi e sicuri — un font che il render non ha è un render
+    diverso dall'anteprima, che è la bugia che questo editor non dice. */
+export const FONT_SOTTOTITOLI = ["Inter", "Georgia", "Courier New", "Arial Black", "Trebuchet MS"] as const;
+
 export type Montaggio = {
   versione: 1;
   segmenti: Segmento[];
   overlay: Overlay[];
   sottotitoli: boolean;
+  sottotitoli_stile?: StileSottotitoli | null;
   /** assente/null = nessuna musica */
   musica?: Musica | null;
 };
@@ -244,6 +264,24 @@ export function normalizzaMontaggio(
     scartati.push("musica senza un URL valido");
   }
 
+  // Lo stile dei sottotitoli: posizioni riportate dentro lo schermo, scala
+  // sensata, font solo dalla lista — un font sconosciuto torna al primo.
+  let sottStile: StileSottotitoli | null = null;
+  const gs = (g as { sottotitoli_stile?: unknown }).sottotitoli_stile as Partial<StileSottotitoli> | null | undefined;
+  if (gs && typeof gs === "object") {
+    const clampa = (v: unknown, min: number, max: number, def: number) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+    };
+    sottStile = {
+      x: clampa(gs.x, 2, 98, 50),
+      y: clampa(gs.y, 2, 98, 82),
+      size: clampa(gs.size, 0.5, 2, 1),
+      font: FONT_SOTTOTITOLI.includes(String(gs.font) as typeof FONT_SOTTOTITOLI[number])
+        ? String(gs.font) : FONT_SOTTOTITOLI[0],
+    };
+  }
+
   return {
     montaggio: {
       versione: 1,
@@ -252,6 +290,7 @@ export function normalizzaMontaggio(
       segmenti: segmenti.length ? segmenti : montaggioDaScene(scene).segmenti,
       overlay,
       sottotitoli: g.sottotitoli !== false,
+      sottotitoli_stile: sottStile,
       musica,
     },
     scartati,

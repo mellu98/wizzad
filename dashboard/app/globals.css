@@ -12996,3 +12996,13 @@ a.clh-av:hover { border-color: var(--accent); }
 .tl-onda { height: 34px; border-radius: 6px; background: color-mix(in srgb, #7ea4f0 10%, var(--surface-2)); overflow: hidden; cursor: pointer; flex: none; }
 .tl-onda-canvas { height: 100%; display: block; }
 .tl-playhead { position: absolute; top: 0; bottom: 4px; width: 2px; background: #f2c14e; z-index: 4; pointer-events: none; box-shadow: 0 0 6px rgba(242,193,78,0.7); margin-left: 20px; }
+
+/* Sottotitoli liberi: si trascinano, le guide del centro agganciano. */
+.ve-sott.libera { right: auto; bottom: auto; max-width: 88%; width: max-content;
+  pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
+.ve-sott.libera:active { cursor: grabbing; }
+.ve-guida { position: absolute; background: rgba(122, 162, 247, 0.9); z-index: 4; pointer-events: none; }
+.ve-guida.v { left: 50%; top: 0; bottom: 0; width: 1px; }
+.ve-guida.h { top: 50%; left: 0; right: 0; height: 1px; }
+.ve-sott-stile { display: flex; flex-direction: column; gap: 4px; }
+.tl-playhead { cursor: ew-resize; }

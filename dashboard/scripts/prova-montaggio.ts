@@ -113,5 +113,18 @@ const stCorto = stringiSulParlato({ versione: 1, segmenti: [{ tipo: "scena", sce
 const sgc = stCorto.montaggio.segmenti[0];
 ok(stCorto.strette === 0 && sgc.tipo === "scena" && sgc.a === 0.5, "un taglio più corto del parlato non si allunga");
 
+// ── Lo stile dei sottotitoli ──────────────────────────────────────────────
+const { montaggio: m5 } = normalizzaMontaggio({
+  versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }], overlay: [], sottotitoli: true,
+  sottotitoli_stile: { x: 150, y: -10, size: 9, font: "Comic Sans MS" },
+}, scene);
+ok(m5.sottotitoli_stile?.x === 98 && m5.sottotitoli_stile?.y === 2, "posizioni riportate dentro lo schermo (2–98)");
+ok(m5.sottotitoli_stile?.size === 2, `scala riportata al tetto (${m5.sottotitoli_stile?.size})`);
+ok(m5.sottotitoli_stile?.font === "Inter", "un font fuori lista torna al primo: un font che il render non ha è un render diverso dall'anteprima");
+const { montaggio: m6 } = normalizzaMontaggio({
+  versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }], overlay: [], sottotitoli: true,
+}, scene);
+ok(m6.sottotitoli_stile === null, "senza stile resta il classico (null), non un default inventato");
+
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

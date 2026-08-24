@@ -221,7 +221,7 @@ export function costruisciPacchetto(opts: {
       }
     : null;
 
-  const propsCompleti = { ...props, musica };
+  const propsCompleti = { ...props, musica, sottotitoliStile: mont?.sottotitoli_stile ?? null };
   const slug = opts.nome.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "ad";
 
@@ -309,14 +309,15 @@ export type Scena = {
 };
 export type Voce = { src: string; durata: number } | null;
 export type Scritta = { testo: string; da: number; durata: number; pos: "alto" | "centro" | "basso" };
+export type SottStile = { x: number; y: number; size: number; font: string } | null;
 /** la musica di sottofondo: si abbassa da sola negli intervalli di parlato */
 export type Musica = { src: string; volume: number; sottoParlato: number; parlato: { da: number; a: number }[] } | null;
-export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[]; voce: Voce; overlay?: Scritta[]; musica?: Musica };
+export type Props = { titolo: string; fps: number; width: number; height: number; scene: Scena[]; voce: Voce; overlay?: Scritta[]; musica?: Musica; sottotitoliStile?: SottStile };
 
 // I sottotitoli sono la parte che fa la differenza sul feed: chi guarda senza
 // audio deve poter seguire lo stesso. Grandi, in basso ma non sul bordo, con
 // il contorno scuro perché il testo bianco su un frame chiaro sparisce.
-const Sottotitoli: React.FC<{ righe: Sottotitolo[] }> = ({ righe }) => {
+const Sottotitoli: React.FC<{ righe: Sottotitolo[]; stile?: SottStile }> = ({ righe, stile }) => {
   const frame = useCurrentFrame();
   const riga = righe.find((r) => frame >= r.da && frame < r.da + r.durata);
   if (!riga) return null;
@@ -325,18 +326,33 @@ const Sottotitoli: React.FC<{ righe: Sottotitolo[] }> = ({ righe }) => {
     extrapolateLeft: "clamp", extrapolateRight: "clamp",
   });
 
+  const testoStile: React.CSSProperties = {
+    maxWidth: "86%", textAlign: "center",
+    fontFamily: stile ? \`\${stile.font}, Inter, Helvetica, Arial, sans-serif\` : "Inter, Helvetica, Arial, sans-serif",
+    fontWeight: 800, fontSize: Math.round(74 * (stile?.size ?? 1)), lineHeight: 1.15, color: "#fff",
+    textShadow: "0 4px 18px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)",
+    letterSpacing: "-0.02em",
+  };
+
+  // Con uno stile dell'editor la posizione è un punto (x, y in %): la stessa
+  // geometria dell'anteprima, o l'anteprima mentirebbe sul render.
+  if (stile) {
+    return (
+      <AbsoluteFill>
+        <div style={{
+          position: "absolute", left: \`\${stile.x}%\`, top: \`\${stile.y}%\`,
+          transform: \`translate(-50%, -50%) scale(\${entrata})\`,
+          ...testoStile, width: "max-content",
+        }}>
+          {riga.testo}
+        </div>
+      </AbsoluteFill>
+    );
+  }
+
   return (
     <AbsoluteFill style={{ justifyContent: "flex-end", alignItems: "center", paddingBottom: "14%" }}>
-      <div
-        style={{
-          transform: \`scale(\${entrata})\`,
-          maxWidth: "86%", textAlign: "center",
-          fontFamily: "Inter, Helvetica, Arial, sans-serif",
-          fontWeight: 800, fontSize: 74, lineHeight: 1.15, color: "#fff",
-          textShadow: "0 4px 18px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)",
-          letterSpacing: "-0.02em",
-        }}
-      >
+      <div style={{ transform: \`scale(\${entrata})\`, ...testoStile }}>
         {riga.testo}
       </div>
     </AbsoluteFill>
@@ -423,7 +439,7 @@ const MusicaSotto: React.FC<{ m: NonNullable<Musica> }> = ({ m }) => (
   />
 );
 
-export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica }) => {
+export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica, sottotitoliStile }) => {
   const { fps } = useVideoConfig();
   let da = 0;
 
@@ -453,7 +469,7 @@ export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica }) => {
             {s.audio ? <Audio src={s.audio} /> : null}
 
             {s.fade ? <FadeIn /> : null}
-            <Sottotitoli righe={s.sottotitoli} />
+            <Sottotitoli righe={s.sottotitoli} stile={sottotitoliStile} />
           </Sequence>
         );
       })}

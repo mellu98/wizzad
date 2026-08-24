@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
+  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, FONT_SOTTOTITOLI,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
 import { useT } from "@/components/LinguaProvider";
@@ -129,8 +129,11 @@ function Onda({ url, da, durata, larghezza, muta }: {
           for (let j = i * passo; j < (i + 1) * passo; j += 32) m = Math.max(m, Math.abs(dati[j] ?? 0));
           picchi.push(m);
         }
-        const max = Math.max(0.01, ...picchi);
-        cacheOnda.set(url, { picchi: picchi.map((p) => p / max), durata: audio.duration });
+        // NIENTE normalizzazione per clip: il guadagno è fisso, così il
+        // silenzio è piatto e il parlato è pieno IN OGNI clip — normalizzare
+        // sul massimo della singola clip gonfiava il rumore delle clip
+        // quiete e i buchi sparivano.
+        cacheOnda.set(url, { picchi, durata: audio.duration });
         if (vivo) setPronta(true);
       } catch { /* niente onda: la traccia resta una barra */ }
     })();
@@ -153,7 +156,10 @@ function Onda({ url, da, durata, larghezza, muta }: {
     const vis = picchi.slice(i0, Math.max(i0 + 1, i1));
     const w = c.width / vis.length;
     vis.forEach((p, i) => {
-      const h = Math.max(2, p * (c.height - 6));
+      // Guadagno fisso con compressione morbida: il parlato riempie, il
+      // silenzio resta UNA linea — il buco si vede netto, come in un editor.
+      const v = p < 0.02 ? 0 : Math.min(1, Math.pow(p * 3.2, 0.8));
+      const h = Math.max(1, v * (c.height - 6));
       g.fillRect(i * w + 1, (c.height - h) / 2, Math.max(1, w - 2), h);
     });
   }, [url, larghezza, pronta, muta, da, durata]);
@@ -181,6 +187,8 @@ export default function StudioEditor({
   const [busy, setBusy] = useState<string | null>(null);
   const [istruzione, setIstruzione] = useState("");
   const [primaAI, setPrimaAI] = useState<Montaggio | null>(null);
+  const [guide, setGuide] = useState<{ v: boolean; h: boolean } | null>(null);
+  const [suSegmento, setSuSegmento] = useState(false);
   const [notaAI, setNotaAI] = useState<string | null>(null);
   const videoMap = useRef(new Map<string, HTMLVideoElement>());
   const musRef = useRef<HTMLAudioElement>(null);
@@ -277,6 +285,31 @@ export default function StudioEditor({
     if (!playing && !a.paused) a.pause();
   }, [playing, playhead, mont.musica, parlato]);
 
+  // I tasti di un editor vero: SPAZIO parte e ferma, B divide al playhead —
+  // le stesse dita di CapCut. Mai dentro un campo di testo: lì lo spazio è
+  // uno spazio.
+  useEffect(() => {
+    const giu = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      if (e.code === "Space") { e.preventDefault(); setPlaying((p) => !p); }
+      if (e.key === "b" || e.key === "B") { e.preventDefault(); tagliaQui(); }
+    };
+    window.addEventListener("keydown", giu);
+    return () => window.removeEventListener("keydown", giu);
+  });
+
+  /** Il seek col trascinamento: preme, trascina, il playhead segue il dito. */
+  function trascinaSeek(e: React.PointerEvent<HTMLElement>, riferimento?: HTMLElement | null) {
+    const base = (riferimento ?? e.currentTarget).getBoundingClientRect();
+    const posiziona = (clientX: number) =>
+      setPlayhead(Math.max(0, Math.min(durataTot, (clientX - base.left) / PX_SEC)));
+    posiziona(e.clientX);
+    const muovi = (ev: PointerEvent) => posiziona(ev.clientX);
+    const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
+    window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
+  }
+
   // ── Le modifiche ──────────────────────────────────────────────────────────
   const aggiornaSeg = (i: number, patch: Partial<Segmento>) =>
     cambia((m) => ({ ...m, segmenti: m.segmenti.map((s, j) => j === i ? ({ ...s, ...patch } as Segmento) : s) }));
@@ -372,7 +405,7 @@ export default function StudioEditor({
     try {
       const ai = await fetch("/api/studio/montaggio", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione, montaggio: mont }),
+        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: mont }),
       }).then((r) => r.json());
       if (!ai.ok) { setMsg(ai.error ?? t("il montatore non ha proposto")); return; }
       setPrimaAI(mont); setNotaAI(ai.nota || null);
@@ -405,12 +438,23 @@ export default function StudioEditor({
     } finally { setBusy(null); }
   }
 
+  /** L'istruzione, mirata al segmento selezionato quando la spunta è accesa:
+      il montatore riceve CHI è il bersaglio, e il vincolo di non toccare
+      il resto — selezionare e descrivere, come in una chat. */
+  function istruzioneMirata(): string {
+    if (!suSegmento || !attivo) return istruzione;
+    const chi = attivo.seg.tipo === "testo"
+      ? `la card di testo "${attivo.seg.testo.slice(0, 40)}"`
+      : `la scena ${attivo.scena?.idx} ("${(attivo.scena?.speech ?? "").slice(0, 60)}…")`;
+    return `Intervieni SOLO sul segmento ${corrente.i + 1} — ${chi} — e non toccare gli altri segmenti. ${istruzione}`;
+  }
+
   async function montaAI() {
     setBusy("ai"); setMsg(null);
     try {
       const j = await fetch("/api/studio/montaggio", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione, montaggio: mont }),
+        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: mont }),
       }).then((r) => r.json());
       if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
       setPrimaAI(mont);
@@ -489,7 +533,43 @@ export default function StudioEditor({
             {overlayAttivi.map((o, i) => (
               <div key={i} className={`ve-scritta ${o.pos}`}>{o.testo}</div>
             ))}
-            {sott && <div className="ve-sott">{sott}</div>}
+            {sott && (() => {
+              const st = mont.sottotitoli_stile;
+              const x = st?.x ?? 50, y = st?.y ?? 82, size = st?.size ?? 1, font = st?.font ?? "Inter";
+              return (
+                <div
+                  className="ve-sott libera"
+                  style={{ left: `${x}%`, top: `${y}%`, transform: `translate(-50%,-50%) scale(${size})`, fontFamily: font }}
+                  title={t("Trascina per spostare i sottotitoli: le guide al centro agganciano")}
+                  onPointerDown={(e) => {
+                    e.preventDefault(); e.stopPropagation();
+                    const schermo = e.currentTarget.parentElement!.getBoundingClientRect();
+                    const muovi = (ev: PointerEvent) => {
+                      let nx = ((ev.clientX - schermo.left) / schermo.width) * 100;
+                      let ny = ((ev.clientY - schermo.top) / schermo.height) * 100;
+                      // Le guide del centro AGGANCIANO: vicino a metà, si
+                      // scatta esattamente a metà — allineare a occhio è il
+                      // lavoro che un editor fa al posto tuo.
+                      const vicinoV = Math.abs(nx - 50) < 2.5;
+                      const vicinoH = Math.abs(ny - 50) < 2.5;
+                      if (vicinoV) nx = 50;
+                      if (vicinoH) ny = 50;
+                      setGuide({ v: vicinoV, h: vicinoH });
+                      const px = Math.min(98, Math.max(2, Math.round(nx * 10) / 10));
+                      const py = Math.min(98, Math.max(2, Math.round(ny * 10) / 10));
+                      cambia((m) => ({ ...m, sottotitoli_stile: { x: px, y: py, size, font } }));
+                    };
+                    const su = () => {
+                      setGuide(null);
+                      window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su);
+                    };
+                    window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
+                  }}
+                >{sott}</div>
+              );
+            })()}
+            {guide?.v && <div className="ve-guida v" />}
+            {guide?.h && <div className="ve-guida h" />}
             {mont.musica && <audio ref={musRef} src={mont.musica.url} loop preload="auto" />}
           </div>
 
@@ -516,6 +596,10 @@ export default function StudioEditor({
             </div>
             <textarea rows={2} value={istruzione} onChange={(e) => setIstruzione(e.target.value)}
               placeholder={t("es. apri con la scena più forte, asciuga la parte centrale, chiudi con una card coi tre numeri")} />
+            <label className="ve-check" style={{ margin: "4px 0" }}>
+              <input type="checkbox" checked={suSegmento} onChange={(e) => setSuSegmento(e.target.checked)} />
+              <span>{t("Riferita SOLO al segmento selezionato")}{attivo ? ` (n. ${corrente.i + 1}${attivo.scena ? ` · ${t("scena")} ${attivo.scena.idx}` : ""})` : ""}</span>
+            </label>
             <button className="sb-all" type="button" disabled={busy !== null} onClick={() => void montaAI()}>
               {busy === "ai" ? t("Il montatore lavora…") : `✦ ${t("Proponi un montaggio")}`}
             </button>
@@ -630,6 +714,37 @@ export default function StudioEditor({
                 onChange={(e) => cambia((m) => ({ ...m, sottotitoli: e.target.checked }))} />
               <span>{t("Sottotitoli automatici dalle battute")}</span>
             </label>
+            {mont.sottotitoli && (
+              <div className="ve-sott-stile">
+                <p className="tk-muted" style={{ fontSize: 12, margin: "6px 0 4px" }}>
+                  {t("Trascinali direttamente sull'anteprima — le guide del centro agganciano — o regola qui:")}
+                </p>
+                <label className="ve-riga"><span>X {(mont.sottotitoli_stile?.x ?? 50).toFixed(0)}%</span>
+                  <input type="range" min={2} max={98} step={0.5} value={mont.sottotitoli_stile?.x ?? 50}
+                    onChange={(e) => cambia((m) => ({ ...m, sottotitoli_stile: { x: Number(e.target.value), y: m.sottotitoli_stile?.y ?? 82, size: m.sottotitoli_stile?.size ?? 1, font: m.sottotitoli_stile?.font ?? "Inter" } }))} />
+                </label>
+                <label className="ve-riga"><span>Y {(mont.sottotitoli_stile?.y ?? 82).toFixed(0)}%</span>
+                  <input type="range" min={2} max={98} step={0.5} value={mont.sottotitoli_stile?.y ?? 82}
+                    onChange={(e) => cambia((m) => ({ ...m, sottotitoli_stile: { x: m.sottotitoli_stile?.x ?? 50, y: Number(e.target.value), size: m.sottotitoli_stile?.size ?? 1, font: m.sottotitoli_stile?.font ?? "Inter" } }))} />
+                </label>
+                <label className="ve-riga"><span>{t("Dimensione")} ×{(mont.sottotitoli_stile?.size ?? 1).toFixed(2)}</span>
+                  <input type="range" min={0.5} max={2} step={0.05} value={mont.sottotitoli_stile?.size ?? 1}
+                    onChange={(e) => cambia((m) => ({ ...m, sottotitoli_stile: { x: m.sottotitoli_stile?.x ?? 50, y: m.sottotitoli_stile?.y ?? 82, size: Number(e.target.value), font: m.sottotitoli_stile?.font ?? "Inter" } }))} />
+                </label>
+                <label className="ve-riga"><span>{t("Font")}</span>
+                  <select value={mont.sottotitoli_stile?.font ?? "Inter"}
+                    onChange={(e) => cambia((m) => ({ ...m, sottotitoli_stile: { x: m.sottotitoli_stile?.x ?? 50, y: m.sottotitoli_stile?.y ?? 82, size: m.sottotitoli_stile?.size ?? 1, font: e.target.value } }))}>
+                    {FONT_SOTTOTITOLI.map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
+                  </select>
+                </label>
+                {mont.sottotitoli_stile && (
+                  <button className="skl-ghost" type="button"
+                    onClick={() => cambia((m) => ({ ...m, sottotitoli_stile: null }))}>
+                    ↺ {t("Torna al classico (basso, centrato)")}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* ── La musica ─────────────────────────────────────────────────── */}
@@ -673,11 +788,8 @@ export default function StudioEditor({
           di CapCut, sul nostro documento. */}
       <div className="tl-scroll">
         <div className="tl-mondo" style={{ width: Math.max(300, durataTot * PX_SEC + 40) }}>
-          {/* righello: un click è un seek */}
-          <div className="tl-righello" onPointerDown={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            setPlayhead(Math.max(0, Math.min(durataTot, (e.clientX - r.left) / PX_SEC)));
-          }}>
+          {/* righello: click = seek, e il trascinamento fa scrubbing */}
+          <div className="tl-righello" onPointerDown={(e) => trascinaSeek(e)}>
             {Array.from({ length: Math.ceil(durataTot) + 1 }, (_, s) => (
               <span key={s} className={`tl-tacca ${s % 5 === 0 ? "grossa" : ""}`} style={{ left: s * PX_SEC }}>
                 {s % 5 === 0 ? <i>{mmss(s)}</i> : null}
@@ -755,8 +867,9 @@ export default function StudioEditor({
             })}
           </div>
 
-          {/* il playhead attraversa tutto */}
-          <div className="tl-playhead" style={{ left: Math.min(playhead, durataTot) * PX_SEC }} />
+          {/* il playhead attraversa tutto — e si TRASCINA, non solo si clicca */}
+          <div className="tl-playhead" style={{ left: Math.min(playhead, durataTot) * PX_SEC }}
+            onPointerDown={(e) => { e.stopPropagation(); trascinaSeek(e, e.currentTarget.parentElement); }} />
         </div>
       </div>
       <div className="ve-timeline" style={{ borderTop: "none", paddingTop: 0 }}>
