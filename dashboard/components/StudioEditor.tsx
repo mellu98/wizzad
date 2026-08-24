@@ -45,6 +45,121 @@ function sottotitolo(speech: string, offset: number, durata: number): string | n
   return gruppi[gruppi.length - 1].join(" ");
 }
 
+// ── La timeline in stile tavolo di montaggio ────────────────────────────────
+// Scala fissa (px per secondo) e scroll orizzontale: come CapCut, la durata
+// SI VEDE — una clip lunga è lunga. Filmstrip di fotogrammi veri catturati
+// dalla clip, forma d'onda decodificata dall'audio, maniglie ai bordi per
+// tagliare o riallungare. Le catture e le onde si calcolano una volta per URL
+// e restano in cache di modulo: riaprire l'editor non rifà il lavoro.
+
+const PX_SEC = 46;
+
+const cacheStrip = new Map<string, string[]>();
+const cacheOnda = new Map<string, { picchi: number[]; durata: number }>();
+
+/** I fotogrammi della clip, catturati da un video fuori schermo. */
+function Filmstrip({ url, poster, da, durata, larghezza }: {
+  url: string; poster: string | null; da: number; durata: number; larghezza: number;
+}) {
+  const [frames, setFrames] = useState<string[] | null>(cacheStrip.get(url) ?? null);
+  useEffect(() => {
+    if (cacheStrip.has(url)) { setFrames(cacheStrip.get(url)!); return; }
+    let vivo = true;
+    const v = document.createElement("video");
+    v.crossOrigin = "anonymous"; v.preload = "auto"; v.muted = true; v.src = url;
+    const cattura = async () => {
+      try {
+        await new Promise<void>((res, rej) => {
+          v.addEventListener("loadedmetadata", () => res(), { once: true });
+          v.addEventListener("error", () => rej(new Error("video")), { once: true });
+        });
+        const n = 6;
+        const out: string[] = [];
+        const c = document.createElement("canvas");
+        c.width = 90; c.height = 160;
+        const g = c.getContext("2d");
+        for (let i = 0; i < n; i++) {
+          const t = ((i + 0.5) / n) * (v.duration || durata);
+          await new Promise<void>((res) => { v.addEventListener("seeked", () => res(), { once: true }); v.currentTime = t; });
+          g?.drawImage(v, 0, 0, c.width, c.height);
+          out.push(c.toDataURL("image/jpeg", 0.5));
+        }
+        cacheStrip.set(url, out);
+        if (vivo) setFrames(out);
+      } catch { /* resta il poster: meglio di un buco */ }
+    };
+    void cattura();
+    return () => { vivo = false; v.src = ""; };
+  }, [url, durata]);
+
+  const lista = frames ?? (poster ? [poster] : []);
+  return (
+    <div className="tl-strip" style={{ width: larghezza }}>
+      {Array.from({ length: Math.max(1, Math.ceil(larghezza / 46)) }, (_, i) => {
+        const src = lista.length ? lista[Math.floor((i / Math.max(1, Math.ceil(larghezza / 46))) * lista.length)] : null;
+        // eslint-disable-next-line @next/next/no-img-element
+        return src ? <img key={i} src={src} alt="" draggable={false} /> : <span key={i} />;
+      })}
+      <span className="tl-strip-tempo">{durata.toFixed(1)}s{da > 0 ? ` · da ${da.toFixed(1)}` : ""}</span>
+    </div>
+  );
+}
+
+/** La forma d'onda dell'audio della clip, decodificata una volta per URL. */
+function Onda({ url, da, durata, larghezza, muta }: {
+  url: string; da: number; durata: number; larghezza: number; muta: boolean;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [pronta, setPronta] = useState(cacheOnda.has(url));
+  useEffect(() => {
+    if (cacheOnda.has(url)) { setPronta(true); return; }
+    let vivo = true;
+    void (async () => {
+      try {
+        const buf = await fetch(url).then((r) => r.arrayBuffer());
+        const ac = new AudioContext();
+        const audio = await ac.decodeAudioData(buf);
+        void ac.close();
+        const dati = audio.getChannelData(0);
+        const n = Math.max(60, Math.round(audio.duration * 14));
+        const passo = Math.floor(dati.length / n);
+        const picchi: number[] = [];
+        for (let i = 0; i < n; i++) {
+          let m = 0;
+          for (let j = i * passo; j < (i + 1) * passo; j += 32) m = Math.max(m, Math.abs(dati[j] ?? 0));
+          picchi.push(m);
+        }
+        const max = Math.max(0.01, ...picchi);
+        cacheOnda.set(url, { picchi: picchi.map((p) => p / max), durata: audio.duration });
+        if (vivo) setPronta(true);
+      } catch { /* niente onda: la traccia resta una barra */ }
+    })();
+    return () => { vivo = false; };
+  }, [url]);
+  useEffect(() => {
+    const c = ref.current;
+    const onda = cacheOnda.get(url);
+    if (!c || !onda) return;
+    const picchi = onda.picchi;
+    c.width = Math.max(10, Math.round(larghezza * 2)); c.height = 56;
+    const g = c.getContext("2d");
+    if (!g) return;
+    g.clearRect(0, 0, c.width, c.height);
+    g.fillStyle = muta ? "rgba(148,163,184,0.35)" : "#7ea4f0";
+    // La finestra dell'onda segue il TAGLIO: si disegna il pezzo che si sente.
+    const durTot = onda.durata;
+    const i0 = Math.floor((da / Math.max(0.1, durTot)) * picchi.length);
+    const i1 = Math.min(picchi.length, Math.ceil(((da + durata) / Math.max(0.1, durTot)) * picchi.length));
+    const vis = picchi.slice(i0, Math.max(i0 + 1, i1));
+    const w = c.width / vis.length;
+    vis.forEach((p, i) => {
+      const h = Math.max(2, p * (c.height - 6));
+      g.fillRect(i * w + 1, (c.height - h) / 2, Math.max(1, w - 2), h);
+    });
+  }, [url, larghezza, pronta, muta, da, durata]);
+  return <canvas ref={ref} className="tl-onda-canvas" style={{ width: larghezza }} />;
+}
+
 export default function StudioEditor({
   progettoId, nome, formato, scene, montaggioIniziale, voceUnica,
 }: {
@@ -551,27 +666,100 @@ export default function StudioEditor({
         </div>
       </div>
 
-      {/* ── La timeline ───────────────────────────────────────────────────── */}
-      <div className="ve-timeline" role="list" aria-label={t("Scaletta")}>
-        {scaletta.map((s, i) => (
-          <button
-            key={i} role="listitem" type="button"
-            className={`ve-tl-seg ${i === corrente.i ? "ora" : ""} ${i === sel ? "sel" : ""} ${s.seg.tipo}`}
-            style={{ flexGrow: s.durata, minWidth: 52 }}
-            title={s.seg.tipo === "testo" ? s.seg.testo : `${t("scena")} ${s.scena?.idx} · ${s.durata.toFixed(1)}s`}
-            onClick={() => { setSel(i); setPlayhead(s.inizio + 0.01); }}
-          >
-            {s.seg.tipo === "testo" ? (
-              <span className="ve-tl-testo">T</span>
-            ) : s.scena?.start_image_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={s.scena.start_image_url} alt="" loading="lazy" />
-            ) : (
-              <span className="ve-tl-testo">{s.scena?.idx ?? "?"}</span>
-            )}
-            <em>{s.durata.toFixed(1)}s{s.seg.tipo === "scena" && ((s.seg.da ?? 0) > 0 || s.seg.a != null) ? " ✂" : ""}</em>
-          </button>
-        ))}
+      {/* ── La timeline: il tavolo di montaggio ─────────────────────────────
+          Scala fissa (la durata SI VEDE), righello cliccabile, playhead,
+          filmstrip di fotogrammi veri, onda dell'audio, e le MANIGLIE ai
+          bordi per tagliare o riallungare col trascinamento — il linguaggio
+          di CapCut, sul nostro documento. */}
+      <div className="tl-scroll">
+        <div className="tl-mondo" style={{ width: Math.max(300, durataTot * PX_SEC + 40) }}>
+          {/* righello: un click è un seek */}
+          <div className="tl-righello" onPointerDown={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setPlayhead(Math.max(0, Math.min(durataTot, (e.clientX - r.left) / PX_SEC)));
+          }}>
+            {Array.from({ length: Math.ceil(durataTot) + 1 }, (_, s) => (
+              <span key={s} className={`tl-tacca ${s % 5 === 0 ? "grossa" : ""}`} style={{ left: s * PX_SEC }}>
+                {s % 5 === 0 ? <i>{mmss(s)}</i> : null}
+              </span>
+            ))}
+          </div>
+
+          {/* traccia video */}
+          <div className="tl-traccia video" role="list" aria-label={t("Scaletta")}>
+            {scaletta.map((s, i) => {
+              const w = Math.max(34, s.durata * PX_SEC);
+              const base = Math.max(1, s.scena?.duration_s || 8);
+              // Il narrowing non sopravvive alle closure: si fissa qui.
+              const segScena = s.seg.tipo === "scena" ? s.seg : null;
+              return (
+                <div
+                  key={i} role="listitem"
+                  className={`tl-seg ${i === corrente.i ? "ora" : ""} ${i === sel ? "sel" : ""} ${s.seg.tipo}`}
+                  style={{ width: w }}
+                  title={s.seg.tipo === "testo" ? s.seg.testo : `${t("scena")} ${s.scena?.idx} · ${s.durata.toFixed(1)}s`}
+                  onClick={() => { setSel(i); setPlayhead(s.inizio + 0.01); }}
+                >
+                  {s.seg.tipo === "scena" && s.scena?.video_url ? (
+                    <Filmstrip url={s.scena.video_url} poster={s.scena.start_image_url}
+                      da={s.seg.da ?? 0} durata={s.durata} larghezza={w} />
+                  ) : s.seg.tipo === "testo" ? (
+                    <span className="tl-card">T · {s.seg.testo.slice(0, 22)}</span>
+                  ) : (
+                    <span className="tl-card">{s.scena?.idx ?? "?"}</span>
+                  )}
+                  {segScena && (
+                    <>
+                      {/* le maniglie: sinistra = da, destra = a. Trascinare
+                          oltre il bordo RIALLUNGA, dentro la clip taglia. */}
+                      <span className="tl-mano sx" onPointerDown={(e) => {
+                        e.stopPropagation(); e.preventDefault();
+                        const seg = segScena; const x0 = e.clientX; const da0 = seg.da ?? 0;
+                        const muovi = (ev: PointerEvent) => {
+                          const da = Math.min(Math.max(0, da0 + (ev.clientX - x0) / PX_SEC), (seg.a ?? base) - 0.3);
+                          aggiornaSeg(i, { da: Math.round(da * 10) / 10 } as Partial<Segmento>);
+                        };
+                        const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
+                        window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
+                      }} />
+                      <span className="tl-mano dx" onPointerDown={(e) => {
+                        e.stopPropagation(); e.preventDefault();
+                        const seg = segScena; const x0 = e.clientX; const a0 = seg.a ?? base;
+                        const muovi = (ev: PointerEvent) => {
+                          const a = Math.max((seg.da ?? 0) + 0.3, Math.min(base, a0 + (ev.clientX - x0) / PX_SEC));
+                          aggiornaSeg(i, { a: a >= base ? null : Math.round(a * 10) / 10 } as Partial<Segmento>);
+                        };
+                        const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
+                        window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
+                      }} />
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* traccia audio: l'onda di ciò che si sente */}
+          <div className="tl-traccia audio">
+            {scaletta.map((s, i) => {
+              const w = Math.max(34, s.durata * PX_SEC);
+              return (
+                <div key={i} className="tl-onda" style={{ width: w }}
+                  onClick={() => { setSel(i); setPlayhead(s.inizio + 0.01); }}>
+                  {s.seg.tipo === "scena" && s.scena?.video_url ? (
+                    <Onda url={s.scena.video_url} da={s.seg.da ?? 0} durata={s.durata}
+                      larghezza={w} muta={s.seg.muta === true} />
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* il playhead attraversa tutto */}
+          <div className="tl-playhead" style={{ left: Math.min(playhead, durataTot) * PX_SEC }} />
+        </div>
+      </div>
+      <div className="ve-timeline" style={{ borderTop: "none", paddingTop: 0 }}>
         <div className="ve-tl-aggiungi">
           <button className="skl-ghost" type="button" onClick={aggiungiTesto}>＋ {t("card di testo")}</button>
           {fuoriScaletta.length > 0 && (
