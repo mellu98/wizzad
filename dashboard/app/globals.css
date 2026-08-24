@@ -12290,6 +12290,9 @@ a.clh-av:hover { border-color: var(--accent); }
 .ve-scritta.centro { top: 50%; transform: translateY(-50%); }
 .ve-scritta.basso { bottom: 22%; }
 .ve-sott { position: absolute; left: 6%; right: 6%; bottom: 9%; text-align: center; font-weight: 800;
+  /* lo stesso stack del render: senza, il browser ripiegava sul serif e
+     l'anteprima mentiva sul font */
+  font-family: Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   font-size: clamp(13px, 2vw, 21px); color: #fff; pointer-events: none;
   text-shadow: 0 3px 14px rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9); }
 
@@ -13006,3 +13009,12 @@ a.clh-av:hover { border-color: var(--accent); }
 .ve-guida.h { top: 50%; left: 0; right: 0; height: 1px; }
 .ve-sott-stile { display: flex; flex-direction: column; gap: 4px; }
 .tl-playhead { cursor: ew-resize; }
+
+/* La maniglia di ridimensionamento: un punto d'angolo che si vede al passaggio. */
+.ve-grip { position: absolute; right: -12px; bottom: -12px; width: 16px; height: 16px;
+  border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+  cursor: nwse-resize; opacity: 0; transition: opacity 120ms; }
+.ve-sott.libera:hover .ve-grip, .ve-scritta:hover .ve-grip { opacity: 1; }
+.ve-scritta { pointer-events: auto; cursor: grab; user-select: none; touch-action: none; }
+.ve-scritta:active { cursor: grabbing; }
+.ve-scritta.libera { left: auto; right: auto; bottom: auto; position: absolute; width: max-content; max-width: 88%; }

@@ -169,6 +169,8 @@ export function costruisciPacchetto(opts: {
     overlay: (mont?.overlay ?? []).map((o) => ({
       testo: o.testo, da: Math.round(o.da * FPS),
       durata: Math.max(6, Math.round((o.a - o.da) * FPS)), pos: o.pos,
+      ...(o.x != null && o.y != null ? { x: o.x, y: o.y } : {}),
+      ...(o.size != null ? { size: o.size } : {}),
     })),
     scene: sceneMontate ?? scene.map((s) => {
       const durataFrame = Math.max(FPS, Math.round((s.duration_s || 8) * FPS));
@@ -308,7 +310,7 @@ export type Scena = {
   fade?: boolean;
 };
 export type Voce = { src: string; durata: number } | null;
-export type Scritta = { testo: string; da: number; durata: number; pos: "alto" | "centro" | "basso" };
+export type Scritta = { testo: string; da: number; durata: number; pos: "alto" | "centro" | "basso"; x?: number; y?: number; size?: number };
 export type SottStile = { x: number; y: number; size: number; font: string } | null;
 /** la musica di sottofondo: si abbassa da sola negli intervalli di parlato */
 export type Musica = { src: string; volume: number; sottoParlato: number; parlato: { da: number; a: number }[] } | null;
@@ -396,25 +398,39 @@ const Immagine: React.FC<{ src: string; durata: number }> = ({ src, durata }) =>
 // bianche col contorno, come i sottotitoli — su un frame chiaro spariscono.
 const Scritte: React.FC<{ righe: Scritta[] }> = ({ righe }) => (
   <>
-    {righe.map((o, i) => (
-      <Sequence key={i} from={o.da} durationInFrames={o.durata}>
-        <AbsoluteFill style={{
-          justifyContent: o.pos === "alto" ? "flex-start" : o.pos === "centro" ? "center" : "flex-end",
-          alignItems: "center",
-          paddingTop: o.pos === "alto" ? "10%" : 0,
-          paddingBottom: o.pos === "basso" ? "26%" : 0,
-        }}>
-          <div style={{
-            maxWidth: "84%", textAlign: "center",
-            fontFamily: "Inter, Helvetica, Arial, sans-serif",
-            fontWeight: 800, fontSize: 64, lineHeight: 1.15, color: "#fff",
-            textShadow: "0 4px 18px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)",
+    {righe.map((o, i) => {
+      const testoStile: React.CSSProperties = {
+        maxWidth: "84%", textAlign: "center",
+        fontFamily: "Inter, Helvetica, Arial, sans-serif",
+        fontWeight: 800, fontSize: Math.round(64 * (o.size ?? 1)), lineHeight: 1.15, color: "#fff",
+        textShadow: "0 4px 18px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)",
+      };
+      // Posizione libera dell'editor (x, y in %): stessa geometria
+      // dell'anteprima. Senza, restano le tre fasce di sempre.
+      if (o.x != null && o.y != null) {
+        return (
+          <Sequence key={i} from={o.da} durationInFrames={o.durata}>
+            <AbsoluteFill>
+              <div style={{ position: "absolute", left: \`\${o.x}%\`, top: \`\${o.y}%\`, transform: "translate(-50%, -50%)", ...testoStile, width: "max-content" }}>
+                {o.testo}
+              </div>
+            </AbsoluteFill>
+          </Sequence>
+        );
+      }
+      return (
+        <Sequence key={i} from={o.da} durationInFrames={o.durata}>
+          <AbsoluteFill style={{
+            justifyContent: o.pos === "alto" ? "flex-start" : o.pos === "centro" ? "center" : "flex-end",
+            alignItems: "center",
+            paddingTop: o.pos === "alto" ? "10%" : 0,
+            paddingBottom: o.pos === "basso" ? "26%" : 0,
           }}>
-            {o.testo}
-          </div>
-        </AbsoluteFill>
-      </Sequence>
-    ))}
+            <div style={testoStile}>{o.testo}</div>
+          </AbsoluteFill>
+        </Sequence>
+      );
+    })}
   </>
 );
 

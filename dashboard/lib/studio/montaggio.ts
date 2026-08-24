@@ -48,7 +48,21 @@ export type Overlay = {
   da: number;
   a: number;
   pos: "alto" | "centro" | "basso";
+  /** posizione libera in % (centro dell'oggetto): quando c'è, vince su `pos` */
+  x?: number;
+  y?: number;
+  /** moltiplicatore della dimensione, 0.5–2.5 */
+  size?: number;
 };
+
+/**
+ * Lo stack di fallback di un font: la stessa catena in anteprima e in render.
+ * «Inter» da solo non esiste sulla macchina di quasi nessuno — il browser
+ * ripiegava sul serif di default e l'anteprima mentiva sul font.
+ */
+export function fontStack(font: string): string {
+  return `${font}, Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif`;
+}
 
 /**
  * Dove e come stanno i sottotitoli: posizione in % dello schermo, scala e
@@ -248,7 +262,18 @@ export function normalizzaMontaggio(
     const da = Math.max(0, Number(o?.da) || 0);
     const a = Math.max(da + 0.3, Number(o?.a) || da + 3);
     if (!testo) { scartati.push("scritta vuota"); continue; }
-    overlay.push({ testo, da, a, pos: o?.pos === "alto" || o?.pos === "centro" ? o.pos : "basso" });
+    // La posizione libera vale solo COMPLETA (x e y insieme): mezza posizione
+    // sarebbe un oggetto che salta fra due sistemi di coordinate.
+    const haXY = Number.isFinite(Number(o?.x)) && Number.isFinite(Number(o?.y));
+    overlay.push({
+      testo, da, a,
+      pos: o?.pos === "alto" || o?.pos === "centro" ? o.pos : "basso",
+      ...(haXY ? {
+        x: Math.min(98, Math.max(2, Number(o.x))),
+        y: Math.min(98, Math.max(2, Number(o.y))),
+      } : {}),
+      ...(Number.isFinite(Number(o?.size)) ? { size: Math.min(2.5, Math.max(0.5, Number(o.size))) } : {}),
+    });
   }
 
   // La musica non si crede sulla parola: URL http vero, volumi fra 0 e 1, e

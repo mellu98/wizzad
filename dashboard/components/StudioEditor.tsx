@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, FONT_SOTTOTITOLI,
+  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, FONT_SOTTOTITOLI, fontStack,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
 import { useT } from "@/components/LinguaProvider";
@@ -463,7 +463,6 @@ export default function StudioEditor({
     } finally { setBusy(null); }
   }
 
-  const overlayAttivi = mont.overlay.filter((o) => playhead >= o.da && playhead < o.a);
   const sott = mont.sottotitoli && attivo?.seg.tipo === "scena"
     ? sottotitolo(attivo.scena?.speech ?? "", corrente.offset, attivo.durata)
     : null;
@@ -530,16 +529,56 @@ export default function StudioEditor({
             {attivo?.seg.tipo === "scena" && attivo.seg.stacco === "morbido" && corrente.offset < 0.27 && (
               <div className="ve-fade" style={{ opacity: Math.max(0, 1 - corrente.offset / 0.27) }} />
             )}
-            {overlayAttivi.map((o, i) => (
-              <div key={i} className={`ve-scritta ${o.pos}`}>{o.testo}</div>
-            ))}
+            {mont.overlay.map((o, io) => {
+              if (!(playhead >= o.da && playhead < o.a)) return null;
+              const libera = o.x != null && o.y != null;
+              const oSize = o.size ?? 1;
+              const stilePos = libera
+                ? { left: `${o.x}%`, top: `${o.y}%`, transform: `translate(-50%,-50%) scale(${oSize})` }
+                : { transform: `scale(${oSize})` };
+              return (
+                <div key={io} className={`ve-scritta ${libera ? "libera" : o.pos}`} style={stilePos}
+                  title={t("Trascina per spostare la scritta; la maniglia ridimensiona")}
+                  onPointerDown={(e) => {
+                    e.preventDefault(); e.stopPropagation();
+                    const schermo = e.currentTarget.parentElement!.getBoundingClientRect();
+                    const muovi = (ev: PointerEvent) => {
+                      let nx = ((ev.clientX - schermo.left) / schermo.width) * 100;
+                      let ny = ((ev.clientY - schermo.top) / schermo.height) * 100;
+                      const vicinoV = Math.abs(nx - 50) < 2.5;
+                      const vicinoH = Math.abs(ny - 50) < 2.5;
+                      if (vicinoV) nx = 50;
+                      if (vicinoH) ny = 50;
+                      setGuide({ v: vicinoV, h: vicinoH });
+                      const px = Math.min(98, Math.max(2, Math.round(nx * 10) / 10));
+                      const py = Math.min(98, Math.max(2, Math.round(ny * 10) / 10));
+                      aggiornaOverlay(io, { x: px, y: py });
+                    };
+                    const su = () => { setGuide(null); window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
+                    window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
+                  }}>
+                  {o.testo}
+                  <span className="ve-grip" title={t("Trascina per ridimensionare")}
+                    onPointerDown={(e) => {
+                      e.preventDefault(); e.stopPropagation();
+                      const x0 = e.clientX; const s0 = oSize;
+                      const muovi = (ev: PointerEvent) => {
+                        const ns = Math.min(2.5, Math.max(0.5, s0 + (ev.clientX - x0) / 160));
+                        aggiornaOverlay(io, { size: Math.round(ns * 100) / 100 });
+                      };
+                      const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
+                      window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
+                    }} />
+                </div>
+              );
+            })}
             {sott && (() => {
               const st = mont.sottotitoli_stile;
               const x = st?.x ?? 50, y = st?.y ?? 82, size = st?.size ?? 1, font = st?.font ?? "Inter";
               return (
                 <div
                   className="ve-sott libera"
-                  style={{ left: `${x}%`, top: `${y}%`, transform: `translate(-50%,-50%) scale(${size})`, fontFamily: font }}
+                  style={{ left: `${x}%`, top: `${y}%`, transform: `translate(-50%,-50%) scale(${size})`, fontFamily: fontStack(font) }}
                   title={t("Trascina per spostare i sottotitoli: le guide al centro agganciano")}
                   onPointerDown={(e) => {
                     e.preventDefault(); e.stopPropagation();
@@ -565,7 +604,22 @@ export default function StudioEditor({
                     };
                     window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
                   }}
-                >{sott}</div>
+                >
+                  {sott}
+                  {/* la maniglia d'angolo: trascina per RIDIMENSIONARE —
+                      orizzontale, prevedibile, con i limiti del documento. */}
+                  <span className="ve-grip" title={t("Trascina per ridimensionare")}
+                    onPointerDown={(e) => {
+                      e.preventDefault(); e.stopPropagation();
+                      const x0 = e.clientX; const s0 = size;
+                      const muovi = (ev: PointerEvent) => {
+                        const ns = Math.min(2, Math.max(0.5, s0 + (ev.clientX - x0) / 160));
+                        cambia((m) => ({ ...m, sottotitoli_stile: { x, y, size: Math.round(ns * 100) / 100, font } }));
+                      };
+                      const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
+                      window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
+                    }} />
+                </div>
               );
             })()}
             {guide?.v && <div className="ve-guida v" />}

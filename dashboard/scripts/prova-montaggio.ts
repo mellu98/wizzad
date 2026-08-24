@@ -126,5 +126,22 @@ const { montaggio: m6 } = normalizzaMontaggio({
 }, scene);
 ok(m6.sottotitoli_stile === null, "senza stile resta il classico (null), non un default inventato");
 
+// ── Le scritte con posizione e scala libere ───────────────────────────────
+const { montaggio: m7 } = normalizzaMontaggio({
+  versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }], sottotitoli: true,
+  overlay: [
+    { testo: "Fuori scala", da: 0, a: 2, pos: "alto", x: 150, y: -10, size: 9 },
+    { testo: "Solo x", da: 0, a: 2, pos: "alto", x: 40 },          // coppia incompleta
+    { testo: "Classica", da: 0, a: 2, pos: "basso" },               // senza estensioni
+  ],
+}, scene);
+const o0 = m7.overlay[0];
+ok(o0.x === 98 && o0.y === 2, `posizione della scritta riportata dentro lo schermo (${o0.x},${o0.y})`);
+ok(o0.size === 2.5, `scala della scritta riportata al tetto (${o0.size})`);
+const o1 = m7.overlay[1];
+ok(o1.x === undefined && o1.y === undefined, "una coppia incompleta (solo x) si ignora: mezza posizione è la posizione sbagliata");
+const o2 = m7.overlay[2];
+ok(o2.x === undefined && o2.size === undefined, "una scritta classica resta classica: niente campi inventati");
+
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);
