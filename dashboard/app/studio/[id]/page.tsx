@@ -26,6 +26,8 @@ type Progetto = {
   ambiente_id: number | null;
   /** chi conduce, nei formati a due voci */
   host_avatar_id: number | null;
+  /** la lingua parlata dell'ad: la usa il «Traduci» per proporre le altre */
+  lingua: string | null;
 };
 
 export default async function StudioProgettoPage({ params }: { params: Promise<{ id: string }> }) {
@@ -194,6 +196,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         setNota={progetto.set_nota ?? null}
         videoRiferimento={progetto.reference_video_url}
         transcript={progetto.reference_transcript}
+        lingua={progetto.lingua ?? "it"}
         traduzione={progetto.reference_translation}
         parole={progetto.reference_words}
         stileNome={`${stile.icon} ${stile.nome}`}

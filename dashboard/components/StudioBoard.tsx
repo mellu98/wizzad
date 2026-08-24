@@ -11,6 +11,7 @@ import StudioLavagna from "@/components/StudioLavagna";
 import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
 import StudioVariante from "@/components/StudioVariante";
+import StudioTraduci from "@/components/StudioTraduci";
 import RegiaIdea from "@/components/RegiaIdea";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
@@ -58,7 +59,7 @@ const eur = (v: number) => v.toFixed(2).replace(".", ",") + " €";
 export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, maxPrompt = null, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, hostAvatarId, dueVoci, setUrl, setNota, audioModo: audioModoIn, ambienteId, vocePreset: vocePresetIn, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
-  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa,
+  modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa, lingua = "it",
 }: {
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
   /** `ai_models.prompt_max` del motore video di questa ad: il muro del provider */
@@ -81,6 +82,8 @@ export default function StudioBoard({
   flow: string | null; angolo: string | null; angoliBibbia: string[]; avatarId: number | null;
   voceUnica: { url: string; durata: number } | null;
   spesa: SpesaProgetto | null;
+  /** la lingua parlata dell'ad: serve al «Traduci» per proporre le altre */
+  lingua?: string;
 }) {
   const router = useRouter();
   const t = useT();
@@ -916,6 +919,11 @@ export default function StudioBoard({
               farla guardando un'ad finita, non da un menu altrove. */}
           {scene.some((s) => (s.speech ?? "").trim()) && (
             <StudioVariante progettoId={progettoId} nome={nomeProgetto} />
+          )}
+          {/* La traduzione vive accanto alla variante: stessa filosofia —
+              il materiale pagato si riusa, si rifà solo ciò che cambia. */}
+          {scene.some((s) => s.video_url) && (
+            <StudioTraduci progettoId={progettoId} linguaAttuale={lingua} />
           )}
           <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
             {busy.tutto ? t("In lavorazione…") : `▶ ${t("Genera tutto")}`}

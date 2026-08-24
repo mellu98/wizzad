@@ -131,15 +131,31 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
   // prima di tutto — lo stesso avatar, la stessa voce, in ogni clip.
   const vAvL = await vociAvatar();
   const voceKie = (vAvL.kie_voice_id ?? sc.studio_projects?.kie_voice_id ?? "").trim();
-  const audioScena = String(sc.audio_url ?? "").trim();
+  let audioScena = String(sc.audio_url ?? "").trim();
   if (voceKie && !speechL) {
     return { ok: false, status: 400, error: "Con la voce KIE serve lo speech: è il testo che la voce legge." };
   }
-  if (!voceKie && !audioScena) {
-    return { ok: false, status: 400, error: "Serve una voce: imposta l'id della voce KIE nella barra Motori, oppure genera prima la voce della scena (♪) per sincronizzare su quella." };
-  }
   // La lingua della voce KIE: dal codice progetto ("pt-BR" → "pt").
   const lingId = await linguaProgetto(Number(sc.project_id), BRAND);
+  if (!voceKie && !audioScena) {
+    // Il ridoppio si fa l'audio da solo: ElevenLabs legge la battuta con la
+    // voce della scena (o dell'avatar, o del progetto) e le labbra si rifanno
+    // su quella. Prima questo passo era a carico di chi premeva il bottone —
+    // e «Ridoppia le clip» falliva su scene perfettamente ridoppiabili.
+    if (!speechL) {
+      return { ok: false, status: 400, error: "La scena non ha né una battuta né una traccia audio: non c'è niente da doppiare." };
+    }
+    const svL = await sintetizzaVoce({
+      testo: speechL,
+      voiceId: (sc.voice_id as string | null) ?? vAvL.voice_id ?? sc.studio_projects?.voice_id ?? null,
+      sceneId: sid,
+      lingua: lingId,
+    });
+    if (!svL.ok) {
+      return { ok: false, status: 400, error: `Serve una voce per il ridoppio — voce KIE nella barra Motori, oppure ElevenLabs: ${svL.error}` };
+    }
+    audioScena = svL.url;
+  }
   const rl = await avviaLipSync({
     videoUrl,
     ...(voceKie ? { testo: speechL, voiceId: voceKie, linguaVoce: lingId.split("-")[0] } : { audioUrl: audioScena }),
