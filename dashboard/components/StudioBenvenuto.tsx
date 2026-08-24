@@ -28,13 +28,18 @@ export default function StudioBenvenuto() {
   const vivo = useRef(true);
   useEffect(() => () => { vivo.current = false; }, []);
 
+  const [senzaMotore, setSenzaMotore] = useState(false);
+
   // Già usato? Si riparte da dove si era: il regalo è uno, il risultato resta.
+  // E se il motore manca, lo si dice al passo 1 — non alla fine.
   useEffect(() => {
     void fetch("/api/studio/benvenuto", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "stato" }),
     }).then((r) => r.json()).then((j) => {
-      if (j?.ok && j.usato) { setProgettoId(j.progetto_id); setPasso(3); }
+      if (!j?.ok) return;
+      if (j.usato) { setProgettoId(j.progetto_id); setPasso(3); }
+      if (j.motore === false) setSenzaMotore(true);
     }).catch(() => {});
   }, []);
 
@@ -95,6 +100,12 @@ export default function StudioBenvenuto() {
 
       {passo === 1 && (
         <section className="bnv-card">
+          {senzaMotore && (
+            <p className="fg-msg">
+              {t("Prima serve il motore: collega la tua chiave KIE in Integrazioni (2 minuti), poi torna qui — la clip è pronta a partire.")}{" "}
+              <Link href="/integrazioni">{t("Vai a Integrazioni")} →</Link>
+            </p>
+          )}
           <h1>{t("Facciamo subito una cosa vera")} ✨</h1>
           <p>{t("Carica una tua foto — un ritratto, anche dal telefono — e in un paio di minuti ti mostriamo la tua prima clip: tu, in uno studio podcast, che dai il benvenuto. Te la regaliamo noi.")}</p>
           <label className="sb-all bnv-cta">

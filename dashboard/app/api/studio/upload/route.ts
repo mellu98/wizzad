@@ -23,7 +23,10 @@ export async function POST(req: Request) {
 
   if (body.azione === "firma") {
     const est = (body.nome ?? "file").split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
-    const path = `upload/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${est}`;
+    // Il path porta il BRAND della sessione: gli upload di un tenant stanno
+    // nella sua cartella — l'attribuzione e la pulizia per-tenant diventano
+    // un prefisso, non una caccia. I path vecchi senza brand restano validi.
+    const path = `upload/${await brandAttivo()}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${est}`;
     const { data, error } = await supabase.storage.from("studio").createSignedUploadUrl(path);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true, url: data.signedUrl, path });

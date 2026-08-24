@@ -40,7 +40,15 @@ export async function POST(req: Request) {
 
   if (body.azione === "stato") {
     const pid = await progettoEsistente();
-    return NextResponse.json({ ok: true, usato: !!pid, progetto_id: pid });
+    // Il motore c'è? Meglio dirlo al passo 1 che scoprirlo alla fine: una
+    // chiave KIE collegata, oppure i crediti Jarvis del piano.
+    const [kie, acc] = await Promise.all([
+      supabase.from("integration_settings").select("brand", { count: "exact", head: true })
+        .eq("brand", BRAND).eq("connector", "kie"),
+      supabase.from("accounts").select("crediti_modo").eq("brand", BRAND).maybeSingle(),
+    ]);
+    const motore = (kie.count ?? 0) > 0 || (acc.data as { crediti_modo: string | null } | null)?.crediti_modo === "jarvis";
+    return NextResponse.json({ ok: true, usato: !!pid, progetto_id: pid, motore });
   }
 
   if (body.azione === "anteprima") {
@@ -63,6 +71,13 @@ export async function POST(req: Request) {
     }
     const path = String(body.path ?? "").trim();
     if (!path) return NextResponse.json({ ok: false, error: "Carica prima la foto." }, { status: 400 });
+    // Solo il prefisso degli upload: un path arbitrario punterebbe dentro
+    // qualunque cartella dello storage. Gli URL sono pubblici comunque, ma il
+    // confine si scrive anche dove oggi non farebbe danni — è così che regge
+    // domani.
+    if (!/^upload\//.test(path) || path.includes("..")) {
+      return NextResponse.json({ ok: false, error: "Percorso foto non valido: ricarica l'immagine." }, { status: 400 });
+    }
 
     const gia = await progettoEsistente();
     if (gia) return NextResponse.json({ ok: false, error: "Il benvenuto è già stato usato: è un regalo, e i regali non si ripetono. Il progetto è nello Studio.", progetto_id: gia }, { status: 409 });
@@ -70,7 +85,7 @@ export async function POST(req: Request) {
     const fotoUrl = supabase.storage.from("studio").getPublicUrl(path).data.publicUrl;
     const acc = await supabase.from("accounts").select("name, crediti_modo, lingua").eq("brand", BRAND).maybeSingle();
     const conto = acc.data as { name: string | null; crediti_modo: string | null; lingua: string | null } | null;
-    const nome = String(body.nome ?? "").trim() || (conto?.name ?? "io").split("·")[0].trim();
+    const nome = (String(body.nome ?? "").trim() || (conto?.name ?? "io").split("·")[0].trim()).slice(0, 60);
 
     // Il bonus, prima della generazione e UNA volta sola: in modo jarvis la
     // clip la regaliamo davvero — 1 € nel libro mastro, non uno sconto muto.
