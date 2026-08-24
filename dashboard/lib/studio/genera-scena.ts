@@ -130,18 +130,13 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
   // La voce KIE del personaggio vince su quella del progetto: coerenza
   // prima di tutto — lo stesso avatar, la stessa voce, in ogni clip.
   const vAvL = await vociAvatar();
-  const voceKie = (vAvL.kie_voice_id ?? sc.studio_projects?.kie_voice_id ?? "").trim();
   let audioScena = String(sc.audio_url ?? "").trim();
-  if (voceKie && !speechL) {
-    return { ok: false, status: 400, error: "Con la voce KIE serve lo speech: è il testo che la voce legge." };
-  }
-  // La lingua della voce KIE: dal codice progetto ("pt-BR" → "pt").
   const lingId = await linguaProgetto(Number(sc.project_id), BRAND);
-  if (!voceKie && !audioScena) {
+  if (!audioScena) {
     // Il ridoppio si fa l'audio da solo: ElevenLabs legge la battuta con la
     // voce della scena (o dell'avatar, o del progetto) e le labbra si rifanno
-    // su quella. Prima questo passo era a carico di chi premeva il bottone —
-    // e «Ridoppia le clip» falliva su scene perfettamente ridoppiabili.
+    // su quella. Il vecchio modo «testo + voce KIE» non esiste più: il
+    // lip-sync del market è solo audio-driven, e l'audio di qualità è questo.
     if (!speechL) {
       return { ok: false, status: 400, error: "La scena non ha né una battuta né una traccia audio: non c'è niente da doppiare." };
     }
@@ -152,13 +147,12 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
       lingua: lingId,
     });
     if (!svL.ok) {
-      return { ok: false, status: 400, error: `Serve una voce per il ridoppio — voce KIE nella barra Motori, oppure ElevenLabs: ${svL.error}` };
+      return { ok: false, status: 400, error: `Il ridoppio parte dall'audio, e l'audio lo fa ElevenLabs: ${svL.error}` };
     }
     audioScena = svL.url;
   }
   const rl = await avviaLipSync({
-    videoUrl,
-    ...(voceKie ? { testo: speechL, voiceId: voceKie, linguaVoce: lingId.split("-")[0] } : { audioUrl: audioScena }),
+    videoUrl, audioUrl: audioScena,
     projectId: Number(sc.project_id), sceneId: sid,
     avatarId: (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null,
     stile: stile.id,
@@ -167,7 +161,7 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
   await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
   return {
     ok: true, job_id: rl.job_id, stima: rl.stima, residuo: rl.residuo,
-    modello: rl.modello, modo: voceKie ? "voce_kie" : "audio_scena",
+    modello: rl.modello, modo: "audio_scena",
   };
 }
 

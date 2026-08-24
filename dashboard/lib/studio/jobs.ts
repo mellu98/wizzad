@@ -308,7 +308,7 @@ export async function avviaLipSync(opts: {
   stile?: string | null;
 }): Promise<AvvioJob> {
   const supabase = getServerSupabase();
-  const scelta = await risolviModello({ kind: "video", richiesto: "kling/lip-sync" });
+  const scelta = await risolviModello({ kind: "video", richiesto: "volcengine/video-to-video-lip-sync" });
   if (!scelta.ok) return { ok: false, error: scelta.error };
   const m = scelta.modello;
   const stima = m.stima;
@@ -317,7 +317,7 @@ export async function avviaLipSync(opts: {
   if (!capL.parte) return { ok: false, error: capL.avviso ?? "Il conto del fornitore non copre questa generazione." };
 
   const p = await prenota(stima, {
-    provider: m.provider, kind: "video", note: "adatta lip-sync (kling)",
+    provider: m.provider, kind: "video", note: "adatta lip-sync (volcengine)",
     modelRef: m.id, projectId: opts.projectId ?? null,
   });
   if (!p.ok) return { ok: false, error: p.error };

@@ -340,13 +340,14 @@ export async function generaParlante(opts: {
 }
 
 /**
- * Il lip-sync di Kling: ridoppia una clip ESISTENTE. Due modi:
- *   - testo + voce KIE (voice_id del market Kling): la voce la fa KIE, più
- *     naturale di una TTS piatta, e le labbra si rifanno su quella;
- *   - audio: la traccia è già pronta (es. ElevenLabs) e si sincronizzano
- *     solo le labbra.
- * I nomi dei campi sono quelli del market KIE: se cambiano, l'errore del
- * provider arriva verbatim e il model_id si corregge dal catalogo.
+ * Il lip-sync del market: ridoppia una clip ESISTENTE — labbra rifatte
+ * sull'audio nuovo, il resto della recitazione resta.
+ *
+ * Il modello è `volcengine/video-to-video-lip-sync` ed è SOLO audio-driven:
+ * il vecchio modo «testo + voce KIE» non esiste sul market (il model id
+ * kling/lip-sync veniva rifiutato con "model name not supported" — scoperto
+ * al primo ridoppio vero). La traccia la fa ElevenLabs a monte, che è anche
+ * la strada di qualità: la voce la scegli, non la subisci.
  */
 export async function generaLipSync(opts: {
   videoUrl: string;
@@ -356,26 +357,28 @@ export async function generaLipSync(opts: {
   audioUrl?: string | null;
   callbackUrl?: string;
 }): Promise<Generazione> {
-  const r = await risolviModello({ kind: "video", richiesto: "kling/lip-sync" });
+  const r = await risolviModello({ kind: "video", richiesto: "volcengine/video-to-video-lip-sync" });
   if (!r.ok) return { ok: false, error: r.error };
   const m = r.modello;
 
-  const testo = (opts.testo ?? "").trim();
-  const voce = (opts.voiceId ?? "").trim();
   const audio = (opts.audioUrl ?? "").trim();
-
-  let input: Record<string, unknown>;
-  if (voce && testo) {
-    input = {
-      video_url: opts.videoUrl, audio_type: "text",
-      text: testo.slice(0, 2000), voice_id: voce,
-      ...(opts.linguaVoce ? { voice_language: opts.linguaVoce } : {}),
-    };
-  } else if (audio) {
-    input = { video_url: opts.videoUrl, audio_type: "audio", audio_url: audio };
-  } else {
-    return { ok: false, error: "Serve una voce KIE (con lo speech) oppure una traccia audio già pronta." };
+  if (!audio) {
+    return { ok: false, error: "Il lip-sync del market è audio-driven: serve la traccia audio (dalla battuta la genera ElevenLabs). Il modo testo con voce KIE non esiste più sul market." };
   }
+
+  const input: Record<string, unknown> = {
+    // «basic» è la corsia di qualità; «lite» esiste ma su un'ad che vende
+    // il labiale è la cosa che si guarda.
+    mode: "basic",
+    video_url: opts.videoUrl,
+    audio_url: audio,
+    // La traccia è già solo voce (ElevenLabs): separare le vocali non serve.
+    separate_vocal: false,
+    open_scenedet: false,
+    // La durata dell'output segue l'audio: con la clip che ha il secondo di
+    // respiro in coda, l'allineamento evita code mute.
+    align_audio: true,
+  };
 
   const t = await kieCreateTask(m.model_id, input, opts.callbackUrl);
   return t.ok ? { ...t, modelloId: m.id } : t;
