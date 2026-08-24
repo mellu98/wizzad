@@ -67,7 +67,7 @@ export default function StudioEditor({
   const [istruzione, setIstruzione] = useState("");
   const [primaAI, setPrimaAI] = useState<Montaggio | null>(null);
   const [notaAI, setNotaAI] = useState<string | null>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const videoMap = useRef(new Map<string, HTMLVideoElement>());
   const musRef = useRef<HTMLAudioElement>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -112,15 +112,36 @@ export default function StudioEditor({
     return () => { if (tickRef.current) clearInterval(tickRef.current); tickRef.current = null; };
   }, [playing, durataTot]);
 
-  // Il video segue il clock, non il contrario: risincronizzato se deriva.
+  /** Le clip distinte della scaletta: precaricate tutte, una volta. */
+  const videoUrls = useMemo(
+    () => [...new Set(scaletta.map((s) => s.scena?.video_url).filter((u): u is string => !!u))],
+    [scaletta],
+  );
+  const attivoUrl = attivo?.seg.tipo === "scena" ? (attivo.scena?.video_url ?? null) : null;
+
+  // I video seguono il clock, non il contrario: l'ATTIVO viene tenuto in
+  // sincrono (e risincronizzato se deriva), gli altri restano in pausa già
+  // bufferizzati — così il cambio segmento non ricarica niente. La clip del
+  // segmento SUCCESSIVO viene pre-posizionata sul suo punto d'attacco: al
+  // confine parte dal frame giusto, senza seek visibile.
   useEffect(() => {
-    const v = videoRef.current;
-    if (!v || !attivo || attivo.seg.tipo !== "scena" || !attivo.scena?.video_url) return;
-    const atteso = (attivo.seg.da ?? 0) + corrente.offset;
-    if (Math.abs(v.currentTime - atteso) > 0.35) v.currentTime = atteso;
-    if (playing && v.paused) void v.play().catch(() => null);
-    if (!playing && !v.paused) v.pause();
-  }, [playing, playhead, attivo, corrente.offset]);
+    for (const [u, v] of videoMap.current) {
+      if (u === attivoUrl && attivo?.seg.tipo === "scena") {
+        const atteso = (attivo.seg.da ?? 0) + corrente.offset;
+        if (Math.abs(v.currentTime - atteso) > 0.35) v.currentTime = atteso;
+        if (playing && v.paused) void v.play().catch(() => null);
+        if (!playing && !v.paused) v.pause();
+      } else {
+        if (!v.paused) v.pause();
+      }
+    }
+    const prossimo = scaletta[corrente.i + 1];
+    if (prossimo?.seg.tipo === "scena" && prossimo.scena?.video_url && prossimo.scena.video_url !== attivoUrl) {
+      const vp = videoMap.current.get(prossimo.scena.video_url);
+      const attacco = prossimo.seg.da ?? 0;
+      if (vp && Math.abs(vp.currentTime - attacco) > 0.3) vp.currentTime = attacco;
+    }
+  }, [playing, playhead, attivo, attivoUrl, corrente.offset, corrente.i, scaletta]);
 
   // La musica in anteprima segue lo STESSO clock e si abbassa negli STESSI
   // intervalli del render: gli intervalli vengono dalla stessa funzione pura,
@@ -323,17 +344,29 @@ export default function StudioEditor({
         {/* ── Il player ─────────────────────────────────────────────────── */}
         <div className="ve-player">
           <div className="ve-schermo" style={{ ["--ar" as string]: ar }}>
+            {/* TUTTE le clip stanno montate e precaricate, una sopra l'altra:
+                visibile solo quella attiva. Prima c'era UN <video> che
+                cambiava src a ogni segmento — e cambiare src è ricaricare:
+                schermo nero, buffering, l'anteprima «a blocchi». Ora il
+                cambio di segmento è un cambio di opacità: istantaneo. */}
+            {videoUrls.map((u) => (
+              <video
+                key={u}
+                ref={(el) => { if (el) videoMap.current.set(u, el); else videoMap.current.delete(u); }}
+                src={u} playsInline preload="auto"
+                muted={attivoUrl !== u || (attivo?.seg.tipo === "scena" && attivo.seg.muta === true)}
+                className="ve-clip"
+                style={{ opacity: attivoUrl === u ? 1 : 0, pointerEvents: "none" }}
+              />
+            ))}
             {attivo?.seg.tipo === "testo" ? (
-              <div className="ve-card-testo"><span>{attivo.seg.testo}</span></div>
-            ) : attivo?.scena?.video_url ? (
-              <video ref={videoRef} src={attivo.scena.video_url} playsInline preload="auto"
-                muted={attivo.seg.tipo === "scena" && attivo.seg.muta === true} />
-            ) : attivo?.scena?.start_image_url ? (
+              <div className="ve-card-testo ve-sopra"><span>{attivo.seg.testo}</span></div>
+            ) : !attivo?.scena?.video_url && attivo?.scena?.start_image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={attivo.scena.start_image_url} alt="" />
-            ) : (
-              <div className="ve-card-testo"><span>{attivo?.scena?.speech ?? t("vuoto")}</span></div>
-            )}
+              <img className="ve-sopra" src={attivo.scena.start_image_url} alt="" />
+            ) : !attivo?.scena?.video_url ? (
+              <div className="ve-card-testo ve-sopra"><span>{attivo?.scena?.speech ?? t("vuoto")}</span></div>
+            ) : null}
             {/* Lo stacco morbido, come nel render: dissolvenza da nero in testa. */}
             {attivo?.seg.tipo === "scena" && attivo.seg.stacco === "morbido" && corrente.offset < 0.27 && (
               <div className="ve-fade" style={{ opacity: Math.max(0, 1 - corrente.offset / 0.27) }} />

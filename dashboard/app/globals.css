@@ -12964,3 +12964,7 @@ a.clh-av:hover { border-color: var(--accent); }
 @keyframes bnv-pulsa { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
 .bnv-azioni { display: flex; gap: 10px; align-items: center; }
 .bnv-azioni a { text-decoration: none; }
+
+/* Le clip precaricate dell'anteprima: impilate, visibile solo l'attiva. */
+.ve-schermo .ve-clip { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity 80ms linear; }
+.ve-schermo .ve-sopra { position: absolute; inset: 0; z-index: 2; }
