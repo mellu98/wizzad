@@ -92,6 +92,9 @@ export type ScenaPerMontaggio = {
   video_url: string | null;
   start_image_url: string | null;
   audio_url: string | null;
+  /** i tempi VERI della voce unica, quando c'è: inizio e fine del parlato in secondi */
+  vo_start?: number | null;
+  vo_end?: number | null;
 };
 
 /** Il montaggio di partenza: tutte le scene, in ordine, intere. */
@@ -114,6 +117,65 @@ export function durataSegmento(seg: Segmento, scena: ScenaPerMontaggio | null): 
   const da = Math.max(0, seg.da ?? 0);
   const a = seg.a == null ? base : Math.min(base, seg.a);
   return Math.max(0.2, a - da);
+}
+
+/** Il ritmo medio del parlato italiano: 2,6 parole al secondo — è la stessa
+    tabella durata→parole del prompting (5s→13). Dichiarato, non nascosto. */
+const PAROLE_AL_SECONDO = 2.6;
+
+/**
+ * Stringe le clip sul PARLATO: via i buchi in coda, dove la battuta è finita
+ * ma la clip continua a respirare a vuoto.
+ *
+ * La durata del parlato viene da due fonti, e la differenza si dichiara:
+ *  - i tempi VERI della voce unica (`vo_start`/`vo_end`), quando ci sono;
+ *  - altrimenti una STIMA dalle parole della battuta, a 2,6 parole/secondo.
+ *
+ * Tre regole ferme:
+ *  - si ACCORCIA soltanto, mai allungare: se la clip è già più corta del
+ *    parlato stimato, non si tocca — la stima non ha l'autorità di
+ *    allungare un taglio deciso da una persona;
+ *  - le clip MUTE e le card non si toccano: senza parlato non c'è un buco
+ *    di parlato;
+ *  - il margine di respiro è dichiarato (0,4s): un taglio esattamente
+ *    sull'ultima sillaba si sente quanto un buco.
+ */
+export function stringiSulParlato(
+  mont: Montaggio,
+  scene: ScenaPerMontaggio[],
+  opts: { margine?: number } = {},
+): { montaggio: Montaggio; strette: number; su_stima: number } {
+  const margine = Math.max(0.1, opts.margine ?? 0.4);
+  const perId = new Map(scene.map((s) => [s.id, s]));
+  let strette = 0;
+  let suStima = 0;
+
+  const segmenti = mont.segmenti.map((seg): Segmento => {
+    if (seg.tipo !== "scena" || seg.muta) return seg;
+    const scena = perId.get(seg.scena_id);
+    const battuta = (scena?.speech ?? "").trim();
+    if (!scena || !battuta) return seg;
+
+    const veri = scena.vo_start != null && scena.vo_end != null && scena.vo_end > scena.vo_start;
+    const parlato = veri
+      ? (scena.vo_end! - scena.vo_start!)
+      : battuta.split(/\s+/).filter(Boolean).length / PAROLE_AL_SECONDO;
+
+    const base = Math.max(1, scena.duration_s || 8);
+    const da = Math.max(0, seg.da ?? 0);
+    const fineAttuale = seg.a == null ? base : Math.min(base, seg.a);
+    // Il parlato vive sul tempo della CLIP: comincia al suo frame zero, non
+    // al punto di taglio. La fine giusta è «dove la battuta finisce» più il
+    // respiro — e mai prima dell'inizio del segmento.
+    const fineParlato = Math.min(base, Math.max(da + 0.2, parlato + margine));
+
+    if (fineParlato >= fineAttuale - 0.05) return seg; // niente da stringere
+    strette += 1;
+    if (!veri) suStima += 1;
+    return { ...seg, a: fineParlato };
+  });
+
+  return { montaggio: { ...mont, segmenti }, strette, su_stima: suStima };
 }
 
 /**

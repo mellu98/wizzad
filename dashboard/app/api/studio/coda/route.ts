@@ -68,7 +68,7 @@ export async function POST(req: Request) {
   // stato (default): rispondere E spingere. Il polling della pagina è uno dei
   // tre motori della coda, e farlo qui invece che in un worker separato è ciò
   // che tiene l'architettura dentro il serverless che c'è.
-  const giro = await avanzaCoda(4);
+  const giro = await avanzaCoda(6);
   const stato = await statoCodaProgetto(pid, typeof body.da === "string" ? body.da : null);
   return NextResponse.json({ ok: true, ...stato, giro });
 }

@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  durataSegmento, montaggioDaScene, intervalliParlato,
+  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
 import { useT } from "@/components/LinguaProvider";
@@ -374,6 +374,16 @@ export default function StudioEditor({
             <button className="skl-ghost" type="button" disabled={busy !== null} onClick={() => void montaDaSolo()}
               title={t("Proposta AI + salvataggio + render in coda, in un gesto (piani con l'autoediting)")}>
               {busy === "solo" ? t("Monto…") : `⚙ ${t("Monta da solo (MP4)")}`}
+            </button>
+            <button className="skl-ghost" type="button"
+              title={t("Via i buchi: ogni clip finisce dove finisce la battuta, più 0,4s di respiro. Coi tempi veri della voce unica quando ci sono, a stima (2,6 parole/s) altrimenti. Accorcia soltanto, mai allunga.")}
+              onClick={() => {
+                const r = stringiSulParlato(mont, scene);
+                if (r.strette === 0) { setMsg(t("Niente da stringere: le clip finiscono già col parlato.")); return; }
+                cambia(() => r.montaggio);
+                setMsg(`✂ ${r.strette} ${t("clip strette sul parlato")}${r.su_stima ? ` (${r.su_stima} ${t("a stima: senza voce unica i tempi sono calcolati dalle parole")})` : ""}. ${t("Guarda l'anteprima e salva.")}`);
+              }}>
+              ⏱ {t("Stringi sul parlato")}
             </button>
           </div>
 

@@ -16,7 +16,7 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
   const [pRes, sRes] = await Promise.all([
     supabase.from("studio_projects").select("id, name, aspect_ratio, montaggio, vo_url").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes")
-      .select("id, idx, beat, speech, duration_s, video_url, start_image_url, audio_url")
+      .select("id, idx, beat, speech, duration_s, video_url, start_image_url, audio_url, vo_start, vo_end")
       .eq("project_id", pid).eq("brand", BRAND).order("idx"),
   ]);
   const prog = pRes.data as { id: number; name: string; aspect_ratio: string | null; montaggio: unknown; vo_url: string | null } | null;

@@ -1,6 +1,6 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
-import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, type ScenaPerMontaggio } from "../lib/studio/montaggio";
+import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, type ScenaPerMontaggio } from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -81,6 +81,37 @@ const iv = intervalliParlato([
 ok(iv.length === 2, `intervalli di parlato: ${iv.length}, attesi 2`);
 ok(Math.abs(iv[0].da - 0) < 0.01 && Math.abs(iv[0].a - 8) < 0.01, "il primo intervallo copre la prima clip");
 ok(Math.abs(iv[1].da - 16) < 0.01, `il secondo parte dopo card e muta (${iv[1].da})`);
+
+// ── Stringi sul parlato ───────────────────────────────────────────────────
+// Scena 1: 8s di clip, "Prima battuta." = 2 parole → parlato stimato 0.77s.
+const daStringere = {
+  versione: 1 as const,
+  segmenti: [
+    { tipo: "scena" as const, scena_id: 1 },                    // 8s, da stringere
+    { tipo: "scena" as const, scena_id: 1, muta: true },        // muta: non si tocca
+    { tipo: "testo" as const, testo: "card", durata: 4 },        // card: non si tocca
+  ],
+  overlay: [], sottotitoli: true,
+};
+const st = stringiSulParlato(daStringere, scene);
+const sg0 = st.montaggio.segmenti[0];
+ok(st.strette === 1 && st.su_stima === 1, `stringe solo la parlata (${st.strette} strette, ${st.su_stima} su stima)`);
+ok(sg0.tipo === "scena" && sg0.a != null && Math.abs(sg0.a - (2 / 2.6 + 0.4)) < 0.02,
+  `la fine è parlato+margine (${sg0.tipo === "scena" ? sg0.a : "?"})`);
+const sg1 = st.montaggio.segmenti[1];
+ok(sg1.tipo === "scena" && sg1.a == null, "la muta resta intera");
+
+// Con i tempi VERI della voce unica vincono quelli, non la stima.
+const sceneVo: ScenaPerMontaggio[] = [{ ...scene[0], vo_start: 0, vo_end: 3.1 }];
+const stVo = stringiSulParlato({ versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }], overlay: [], sottotitoli: true }, sceneVo);
+const sgv = stVo.montaggio.segmenti[0];
+ok(stVo.su_stima === 0 && sgv.tipo === "scena" && Math.abs((sgv.a ?? 0) - 3.5) < 0.02,
+  `coi tempi veri: fine a 3.5 (${sgv.tipo === "scena" ? sgv.a : "?"}), zero stime`);
+
+// Non allunga MAI: un taglio umano più corto del parlato resta suo.
+const stCorto = stringiSulParlato({ versione: 1, segmenti: [{ tipo: "scena", scena_id: 1, a: 0.5 }], overlay: [], sottotitoli: true }, scene);
+const sgc = stCorto.montaggio.segmenti[0];
+ok(stCorto.strette === 0 && sgc.tipo === "scena" && sgc.a === 0.5, "un taglio più corto del parlato non si allunga");
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

@@ -69,6 +69,8 @@ ESENTI = ("app/admin/", "lib/superadmin.ts", "lib/mercato.ts", "app/api/admin/",
           # nella select e l'audit le lascerebbe passare comunque, il che e'
           # peggio di un'esenzione scritta.
           "lib/utilizzo.ts",
+          # La stanza delle spie: misure aggregate su tutti i tenant, di proposito.
+          "lib/salute.ts",
           # Il costo per tipo di output si misura su TUTTE le generazioni della
           # piattaforma: e' la domanda «quanto costa fare una clip», che non ha
           # senso per un tenant solo. Vive nel superadmin, come le altre tre

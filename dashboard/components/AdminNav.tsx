@@ -17,6 +17,7 @@ import { useT } from "@/components/LinguaProvider";
 const VOCI = [
   { href: "/admin", label: "Tenant", esatta: true },
   { href: "/admin/problemi", label: "Problemi" },
+  { href: "/admin/salute", label: "Salute" },
   { href: "/admin/registro", label: "Registro" },
   { href: "/admin/mercato", label: "Mercato" },
   { href: "/admin/skills", label: "Skills" },

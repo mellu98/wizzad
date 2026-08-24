@@ -54,7 +54,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   // batch a scheda chiusa — il fornitore stesso spinge, a ogni consegna.
   // Un errore del giro non deve sporcare il 200 al fornitore: il suo callback
   // ha fatto il suo mestiere, il resto è nostro.
-  const giro = await avanzaCoda(4).catch(() => null);
+  const giro = await avanzaCoda(6).catch(() => null);
 
   return NextResponse.json({ ok: true, esito, job_id: jobId, coda: giro?.avviate ?? 0 });
 }

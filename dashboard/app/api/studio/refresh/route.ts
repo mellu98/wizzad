@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   // del fornitore non arriva (host locale, rete), la coda avanza comunque
   // finché una pagina è aperta — che è esattamente il funzionamento di prima,
   // quindi il caso peggiore non perde niente.
-  await avanzaCoda(4).catch(() => {});
+  await avanzaCoda(6).catch(() => {});
   if (!pid) {
     const supabase = getServerSupabase();
     const { data } = await supabase.from("studio_jobs").select("id")

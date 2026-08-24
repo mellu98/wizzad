@@ -82,10 +82,10 @@ export async function percorsoOnboarding(): Promise<Percorso> {
       fatto: n(bibbia) >= 3,
     },
     {
-      id: "volto", emoji: "🙂", titolo: "Dai un volto alle ad",
-      premio: "Lo stesso volto in tutte le clip: è la differenza fra un brand e un collage.",
-      come: "Carica 3–6 ritratti in Avatar. Con gli stili senza attori (animazione, carta) si salta: basta creare l'ad.",
-      href: "/studio/avatar", cta: "Crea l'avatar",
+      id: "volto", emoji: "🎁", titolo: "La tua prima clip (regalo)",
+      premio: "Da una tua foto a te che parli in uno studio podcast: la vedi in due minuti, la paghiamo noi.",
+      come: "Carica un ritratto, conferma i diritti, premi. Diventa anche il tuo avatar per le ad vere.",
+      href: "/studio/benvenuto", cta: "Fatti la clip di benvenuto",
       // Fatta anche quando si è andati avanti senza: gli stili senza attori
       // non ne hanno bisogno, e un sentiero che blocca su una tappa
       // facoltativa non è una guida, è un pedaggio.
