@@ -14617,14 +14617,45 @@ body:has(.lp2) { background: #faf9f6; }
 }
 
 /* 2. Dove sono, se navigo da tastiera.
-   Cinquantasette `outline: none` contro quattro `:focus-visible`: chi si
-   muove col Tab non vedeva su cosa stava. `:focus-visible` non scatta col
-   mouse, quindi questa regola non cambia niente per l'uso normale — è
-   esattamente la differenza fra togliere l'anello brutto del clic e togliere
-   l'unico modo di orientarsi senza mouse. `:where()` ha specificità zero: la
-   scavalca qualunque stile di focus scritto apposta per un componente. */
-:where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible {
+   Cinquantasette `outline: none` contro quattro `:focus-visible`: chi si muove
+   col Tab non vedeva su cosa stava.
+
+   I CAMPI DI TESTO E I MENU SONO ESCLUSI, e non è una dimenticanza: nel
+   progetto ci sono 31 regole `input/textarea:focus` e 13 `select:focus` che
+   accendono già il bordo del campo. Un anello in più, staccato di due pixel,
+   ci finiva SOPRA — il doppio bordo che si vedeva sulla barra di generazione,
+   e che a ogni carattere si riaccendeva come un impulso perché il textarea si
+   ridimensiona mentre scrivi. In un campo di testo il cursore che lampeggia e
+   il bordo acceso dicono già dove sei; l'anello serve dove non c'è nessuna
+   delle due cose, cioè sui link e sui bottoni.
+
+   `:focus-visible` non scatta col mouse, quindi per l'uso normale non cambia
+   niente; `:where()` ha specificità zero, così qualunque stile di focus
+   scritto apposta per un componente lo scavalca. */
+:where(a, button, summary, [role="button"], [tabindex]):focus-visible {
   outline: 2px solid var(--accent) !important;
   outline-offset: 2px;
   border-radius: 5px;
+}
+
+/* ── «Per chi è»: le proporzioni della griglia ──────────────────────────────
+   Le card avevano 40px di padding attorno a un paragrafo da 13,5px, e in una
+   riga si allungano tutte all'altezza della più alta: il risultato era più
+   aria che testo, con un vuoto sotto ogni paragrafo corto. Due leve nella
+   stessa direzione — meno cornice, testo più grande — e la card torna a
+   essere della misura di quello che dice.
+   Il testo sale a 14,5px con interlinea più stretta: in una colonna da ~380px
+   13,5px con 1.7 era la misura di una didascalia, non di un paragrafo che
+   qualcuno legge davvero. */
+.lp2-chi { margin-top: 40px; }
+.lp2-chi-c { padding: 26px 26px 28px; gap: 8px; }
+.lp2-chi-n { font-size: 10.5px; letter-spacing: .2em; }
+.lp2-chi-c b { font-size: 16.5px; line-height: 1.3; }
+.lp2-chi-c p { font-size: 14.5px; line-height: 1.6; }
+
+/* Sotto i 600px la card è larga quanto lo schermo: lì il respiro va tolto ai
+   lati, non sopra e sotto, o il testo tocca il bordo. */
+@media (max-width: 600px) {
+  .lp2-chi-c { padding: 22px 20px 24px; }
+  .lp2-chi-c p { font-size: 14px; }
 }
