@@ -1,4 +1,5 @@
 import StudioNav from "@/components/StudioNav";
+import StudioRail from "@/components/StudioRail";
 import Sidebar from "@/components/Sidebar";
 import { leggiConto } from "@/lib/account";
 import { brandAttivo } from "@/lib/brand";
@@ -43,8 +44,9 @@ export default async function StudioLayout({ children }: { children: React.React
   }
 
   return (
-    <div className="studio-app">
+    <div className="studio-app con-rail">
       <StudioNav />
+      <StudioRail />
       <main className="studio-main">{children}</main>
     </div>
   );

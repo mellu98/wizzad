@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import StudioReference from "@/components/StudioReference";
 import StudioSet from "@/components/StudioSet";
@@ -925,6 +926,10 @@ export default function StudioBoard({
           {scene.some((s) => s.video_url) && (
             <StudioTraduci progettoId={progettoId} linguaAttuale={lingua} />
           )}
+          <Link className="sb-ghost" href={`/studio/${progettoId}/flusso`}
+            title={t("L'ad come canvas a nodi: copione, frame, clip e voce con i loro controlli")}>
+            ⧉ {t("Flusso")}
+          </Link>
           <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
             {busy.tutto ? t("In lavorazione…") : `▶ ${t("Genera tutto")}`}
           </button>
