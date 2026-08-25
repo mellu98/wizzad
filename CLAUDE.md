@@ -626,6 +626,64 @@ Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte),
 
 I due tool di generazione accettano `modello`: il `model_id` esatto restituito da `studio_modelli`. Vuoto significa modello del progetto, poi predefinito.
 
+### La Direzione — il passo zero di ogni ad
+
+Le impostazioni che valgono per l'ad INTERA stanno nel primo passo della pipeline (`Direzione`), non sparse sopra ogni schermata: come parla, in che mondo, con che volti, con che motori. Le altre schermate fanno una cosa sola — il copione, la regia, le clip.
+
+La Direzione apre con la **diagnosi**: quante scene senza volto, senza luogo, senza mani, senza voce — e un bottone che le riempie. Il calcolo sta in `lib/studio/completa-direzione.ts` (**puro**, prove in `scripts/prova-direzione.ts`) perché «di chi è questa battuta» non ammette una risposta che cambia a ogni chiamata.
+
+Le regole del completamento, in ordine di quanto costa sbagliarle:
+
+1. **il volto** lo dice il beat (Domanda → conduce, Risposta → ospite); dove manca, l'alternanza dei turni **ancorata all'ultimo volto visto** — le scene già assegnate a mano fanno da àncora;
+2. **luogo e ambiente** scendono dal progetto (o dal luogo dominante dell'ad);
+3. **le mani** prendono il default dichiarato, `libere`: senza, il modello ci mette un oggetto a caso — quasi sempre un prodotto che non è il nostro;
+4. **la voce** segue il volto; **il frame** segue la camera di chi parla.
+
+Un campo già valorizzato non si tocca **mai**: è la differenza fra compilarsi da solo e decidere al posto tuo. Quello che il completamento non può decidere (due voci uguali, nessun personaggio, nessun luogo, nessun set) resta **dichiarato**, non indovinato.
+
+Un dialogo si riconosce anche quando il progetto non dichiara nessun conduttore ma le scene usano già due volti diversi; in quel caso `host_avatar_id` viene **scritto sul progetto**, o ogni scena nuova ripartirebbe da zero.
+
+Il completamento scatta **da solo** dove nascono scene vuote: dopo l'import di un copione e dopo che l'AI ha scritto il copy — il secondo è anche il momento giusto, perché chi parla è appena stato deciso battuta per battuta.
+
+Nella Direzione vivono anche il **cast** (chi recita, con che voce, con quale inquadratura fissa) e i **b-roll**. La camera fissa si sceglie fra i frame già generati in quell'ad, vive sul progetto (`studio_projects.camere`) e si applica subito alle scene di quell'avatar senza frame.
+
+### «Come si gira qui» — il preset del brand
+
+Misurato su 31 ads reali: il formato era **sempre** lo stesso, il set mancava in **29 su 31**, l'ambiente in tutte, il motore immagini in 30. Ogni impostazione era o sempre uguale — e allora chiederla a ogni ad è rumore — o sempre vuota, e allora è il buco della coerenza che si scopre in montaggio.
+
+`studio_preset` (migration 0120) tiene: come si presenta il brand (stile, formato, lingua, mercato), chi recita (protagonista, chi conduce, voci), dove e con che vestiti (luogo, set bloccato, nota), come parla (modo, tono), i motori, come si scrive (struttura, durata clip, b-roll sì/no, **stile degli inserti**, e le regole che valgono sempre).
+
+Due regole ferme:
+
+- il preset **riempie e non impone**: quello che la singola ad dichiara vince;
+- quello che è stato ereditato viene **dichiarato** nella risposta — ereditare in silenzio è lo stesso problema di non ereditare.
+
+Codice: `lib/studio/preset.ts`, pagina `/studio/preset`.
+
+### I b-roll: clip separate, appese alla loro battuta
+
+Un inserto non è la continuazione della clip che lo precede: è girato a parte e in montaggio va sopra il parlato, in mezzo schermo, o non va affatto. Per questo è una scena **figlia** (`parent_scene_id`, migration 0119): resta attaccata alla battuta che illustra, **non entra nel conto del copione**, e si butta senza toccare il parlato.
+
+Dove metterli lo decide una regola, non l'entusiasmo: un inserto serve dove c'è qualcosa da **far vedere** (oggetto, numero, gesto, prima/dopo); su una battuta emotiva toglie la faccia di chi parla, che in un'ad è la cosa che vende. `lib/studio/broll.ts` ne propone pochi, **mai due di fila**, e dichiara perché ha scartato gli altri.
+
+**Gli inserti hanno un mondo visivo proprio** (`studio_projects.stile_broll`, migration 0121; catalogo in `lib/studio/stili-broll.ts`): il presentatore in clay e l'anatomia in 3D. Il contrasto è ciò che fa capire che quello è una prova e non un'altra battuta — una sezione anatomica in plastilina non dimostra niente. Sei stili, ognuno col suo «mai» (niente diagrammi da libro di scuola per l'anatomia, niente volti che parlano, niente scritte). Lo stile **apre** il prompt dell'inserto, come ovunque.
+
+### I framework guidati
+
+Percorsi che bloccano il **materiale prima del copione**, perché in un'ad a più clip la continuità si rompe in silenzio e si scopre in montaggio.
+
+**Conversazione podcast** (`/studio/nuovo/podcast`), tre modi: uno in campo (le domande sono voce fuori campo e la clip mostra l'ospite che ascolta, muta — una bocca che si muove su una voce non sua butta l'ad), due in campo, due più b-roll. Tappe: i due protagonisti con voce e look → il set generato **vuoto** (una foto con dentro qualcuno diventa un riferimento ambiguo) → le due camere dentro quel set → il copione → l'ad.
+
+**Autority** (`/studio/nuovo/autority`): un volto che spiega e sotto la prova. Il parlante si genera **su greenscreen** perché la stessa clip si monta in mezzo schermo, in un angolo o sopra l'inserto — con lo sfondo cotto dentro quella clip fa una cosa sola; il prompt dichiara bordi netti e niente green spill, perché è girato per essere scontornato. La posa diventa il **fotogramma di partenza di ogni sua clip**. `lib/studio/autority.ts` è **puro** (prove in `scripts/prova-autority.ts`): toglie due inserti di fila, segnala quando più di metà battute ne ha uno, tiene le durate dentro il motore.
+
+**Chi parla in un copione a due voci** si legge, non si indovina: `lib/studio/copione-dialogo.ts` (**puro**, prove in `scripts/prova-dialogo.ts`) riconosce «Marco:», «HOST:», «D:»; il modello interviene solo quando non c'è niente da leggere, e il suo output **rientra dalla stessa porta** — si ricompone un copione marcato e lo rilegge la funzione pura, così durate, spezzamenti e avvisi restano gli stessi.
+
+### Il copy si legge tutto
+
+`lib/studio/copy-interprete.ts`: un copione vero è pieno di indicazioni senza forma — «(mostra il bite in mano)», «tono stanco», «in cucina», «B-ROLL: la confezione». Buttarle significa pagare una clip in cui il prodotto non c'è; tenerle nella battuta è peggio, perché il modello le **recita**. L'AI separa ciò che si sente da ciò che si vede e traduce il visto nelle impostazioni che la scena ha già: mani, emozione, parlato o b-roll, luogo, aspetto, chi parla.
+
+Il parlato resta **verbatim** — il copy è del CEO, l'AI ne è il lettore. Quello che torna si valida (emozioni dal catalogo, durate nei limiti) e il parser di forma (`importa-copione.ts`) resta il fallback: senza Claude si importa comunque, con meno informazione e senza bugie. La risposta dichiara **come** ha letto.
+
 ### Studio — la fabbrica creativa
 
 Tabelle: `studio_avatars`, `studio_projects`, `studio_scenes`, `studio_assets`, `studio_jobs`.
