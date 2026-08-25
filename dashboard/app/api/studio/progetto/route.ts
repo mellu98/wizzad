@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { leggiPreset, applicaPreset } from "@/lib/studio/preset";
 import { getServerSupabase } from "@/lib/supabase";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { brandAttivo } from "@/lib/brand";
@@ -109,44 +110,75 @@ export async function POST(req: Request) {
 
   const nome = (body.nome ?? "").trim();
   if (!nome) return NextResponse.json({ ok: false, error: "Nome mancante" }, { status: 400 });
+  // Il preset del brand riempie quello che il wizard non ha dichiarato: è
+  // la differenza fra un'ad che nasce già impostata e una che riparte da
+  // zero ogni volta. Riempie SOLO i vuoti — quello che hai scelto vince.
+  const preset = await leggiPreset();
+  const { valori: b, ereditati } = applicaPreset({
+    stile: body.stile, formato: body.formato, lingua: body.lingua, mercato: body.mercato,
+    avatar_id: body.avatar_id, host_avatar_id: body.host_avatar_id, voce: body.voce,
+  } as Record<string, unknown>, preset);
+
   const { data, error } = await supabase.from("studio_projects").insert({
     brand: (await brandAttivo()), name: nome.slice(0, 160),
     folder_id: Number(body.folder_id) || null,
     angle: body.angolo?.trim() || null,
     brief: body.brief?.trim() || null,
-    aspect_ratio: ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato : "9:16",
-    avatar_id: Number(body.avatar_id) || null,
+    aspect_ratio: ["9:16", "1:1", "16:9"].includes(String(b.formato ?? "")) ? String(b.formato) : "9:16",
+    avatar_id: Number(b.avatar_id) || null,
     // Chi conduce: nelle interviste sono due volti, e l'AI che scrive assegna
     // le battute all'uno o all'altro. Senza, l'intervista la fa una persona
     // sola che si risponde da sola — e si vede al primo stacco.
-    host_avatar_id: Number(body.host_avatar_id) || null,
-    voice_id: body.voce?.trim() || null,
-    style: STILI_AD.some((x) => x.id === body.stile) ? body.stile : STILE_DEFAULT,
+    host_avatar_id: Number(b.host_avatar_id) || null,
+    voice_id: String(b.voce ?? "").trim() || null,
+    style: STILI_AD.some((x) => x.id === b.stile) ? String(b.stile) : STILE_DEFAULT,
     // La lingua si congela alla nascita: cambiare l'impostazione dell'account
     // dopo non deve spostare un'ad già cominciata.
-    lingua: LINGUE.some((l) => l.id === body.lingua) ? body.lingua : await linguaBrand(),
+    lingua: LINGUE.some((l) => l.id === b.lingua) ? String(b.lingua) : await linguaBrand(),
     // Il mercato è A CHI si vende, la lingua è COME si parla: separati per il
     // caso «giro in inglese, doppio in italiano» — lingua en, mercato it.
     // Vuoto significa «come la lingua», il default giusto per il caso comune.
-    mercato: LINGUE.some((l) => l.id === body.mercato) ? body.mercato : null,
+    mercato: LINGUE.some((l) => l.id === b.mercato) ? String(b.mercato) : null,
     status: "draft",
   }).select("id").single();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   const id = (data as { id: number }).id;
 
+  // Le impostazioni che il wizard non chiede nemmeno — set, luogo, ambiente,
+  // motori, tono — scendono dal preset appena il progetto esiste: è quello
+  // che rende un'ad «già impostata» invece di «da impostare».
+  const daPreset: Record<string, unknown> = {};
+  if (preset.set_url) { daPreset.set_url = preset.set_url; daPreset.set_nota = preset.set_nota; }
+  if (preset.ambiente_id) daPreset.ambiente_id = preset.ambiente_id;
+  if (preset.image_model_id) daPreset.image_model_id = preset.image_model_id;
+  if (preset.video_model_id) daPreset.video_model_id = preset.video_model_id;
+  if (preset.audio_modo) daPreset.audio_modo = preset.audio_modo;
+  if (preset.voce_preset) daPreset.voce_preset = preset.voce_preset;
+  if (preset.kie_voice_id) daPreset.kie_voice_id = preset.kie_voice_id;
+  if (Object.keys(daPreset).length > 0) {
+    await supabase.from("studio_projects").update(daPreset).eq("id", id).eq("brand", (await brandAttivo()));
+  }
+
   if (body.scheletro !== false) {
     const brandCorrente = await brandAttivo();
     await supabase.from("studio_scenes").insert(BEAT_DEFAULT.map((beat, i) => ({
-      brand: brandCorrente, project_id: id, idx: i + 1, beat, duration_s: 8, status: "draft",
+      brand: brandCorrente, project_id: id, idx: i + 1, beat,
+      // La durata delle clip è una preferenza di brand: chi gira ads da 5
+      // secondi non vuole riscriverlo su ogni scena di ogni ad.
+      duration_s: Math.min(15, Math.max(2, preset.durata_clip ?? 8)),
+      status: "draft",
       // Il default dichiarato, dalla nascita: vedi flow/route.ts.
       shot: "libere",
       // Il volto del progetto scende subito sulla scena: una scena che non lo
       // eredita finisce a chiedersi chi è, e in un dialogo prende quello
       // sbagliato.
-      avatar_id: Number(body.avatar_id) || null,
+      avatar_id: Number(b.avatar_id) || null,
+      luogo_id: preset.luogo_id ?? null,
     })));
   }
-  return NextResponse.json({ ok: true, id });
+  // Cosa è stato ereditato si DICE: ereditare in silenzio è lo stesso
+  // problema di non ereditare — non sai cosa hai in mano.
+  return NextResponse.json({ ok: true, id, dal_preset: [...ereditati, ...Object.keys(daPreset).length ? ["set e motori"] : []] });
 }
 
 /**

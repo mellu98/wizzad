@@ -18,6 +18,7 @@ const VOCI: { href: string; ic: string; eti: string; match: (p: string) => boole
   { href: "/studio/avatar", ic: "◉", eti: "Avatar", match: (p) => p.startsWith("/studio/avatar") },
   { href: "/studio/framework", ic: "✎", eti: "Framework", match: (p) => p.startsWith("/studio/framework") },
   { href: "/studio/statiche", ic: "▦", eti: "Statiche", match: (p) => p.startsWith("/studio/statiche") },
+  { href: "/studio/preset", ic: "◎", eti: "Come si gira qui", match: (p) => p.startsWith("/studio/preset") },
   { href: "/studio/motori", ic: "⚙", eti: "Motori e budget", match: (p) => p.startsWith("/studio/motori") },
 ];
 

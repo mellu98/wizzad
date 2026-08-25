@@ -14321,3 +14321,30 @@ body:has(.lp2) { background: #faf9f6; }
 .sb-broll-dur { font-size: 11.5px; color: var(--ink-muted); }
 .sb-broll-mini { width: 34px; height: 44px; object-fit: cover; border-radius: 6px; }
 .sb-broll-ok { font-size: 11.5px; color: var(--good); }
+
+/* «Come si gira qui»: le impostazioni di partenza del brand. */
+.prs { display: flex; flex-direction: column; gap: 16px; }
+.prs-stato {
+  display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px;
+  background: rgba(240, 180, 60, .1); border: 1px solid rgba(240, 180, 60, .3);
+}
+.prs-stato.ok { background: rgba(52, 211, 153, .09); border-color: rgba(52, 211, 153, .3); }
+.prs-stato b { font-size: 13.5px; }
+.prs-stato span { font-size: 12px; color: var(--ink-muted); }
+.prs-blocchi { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.prs-blocco {
+  display: flex; flex-direction: column; gap: 9px; padding: 15px;
+  border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface);
+}
+.prs-blocco h4 { margin: 0; font-size: 14.5px; }
+.prs-blocco > p { margin: 0 0 4px; font-size: 12px; line-height: 1.55; color: var(--ink-muted); }
+.prs-blocco label { display: flex; flex-direction: column; gap: 3px; }
+.prs-blocco label > span { font-size: 11.5px; font-weight: 600; color: var(--ink-secondary); }
+.prs-blocco select, .prs-blocco input, .prs-blocco textarea {
+  width: 100%; padding: 8px 10px; border-radius: 9px; font: inherit; font-size: 12.5px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+}
+.prs-check { flex-direction: row !important; align-items: flex-start; gap: 9px !important; }
+.prs-check input { width: auto; }
+.prs-check b { font-size: 12.5px; display: block; }
+.prs-check em { font-style: normal; font-size: 11.5px; line-height: 1.45; color: var(--ink-muted); }

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { completaProgetto } from "@/lib/studio/direzione";
+import { leggiPreset } from "@/lib/studio/preset";
+import { proponiBroll } from "@/lib/studio/broll";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
@@ -493,11 +495,23 @@ export async function POST(req: Request) {
     // luogo vanno sulle scene — non dopo, quando le clip sono già partite.
     const dir = await completaProgetto(pid).catch(() => null);
 
+    // I b-roll, se il brand li vuole sempre: l'unica cosa che il preset può
+    // dire qui è «cercali», non «mettili» — dove servono lo decide comunque
+    // la regola, e su una battuta emotiva un inserto toglie la faccia di chi
+    // parla. Non blocca la risposta: è un di più che arriva o non arriva.
+    const pres = await leggiPreset().catch(() => null);
+    let brollCreati: number | null = null;
+    if (pres?.broll) {
+      const r = await proponiBroll(pid, pres.broll_max ?? 4).catch(() => null);
+      brollCreati = r?.ok ? r.creati : null;
+    }
+
     return NextResponse.json({
       ok: true, scritte: esito.length, esito, tokens,
       angolo: angolo || null, angolo_da: angoloDa || null,
       fuori_budget: esito.filter((e) => e.stato === "lungo").length,
       direzione: dir ? { completate: dir.scritte, resta: dir.resta, bloccanti: dir.bloccanti } : null,
+      broll: brollCreati,
     });
   }
 
