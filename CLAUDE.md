@@ -935,6 +935,10 @@ Tre regole:
 
 Il costo si moltiplica, quindi si dichiara prima di partire: quante immagini, quanto costano, e se il tetto giornaliero non le regge, quante ce ne starebbero.
 
+Un lotto non finisce quando le immagini escono: finisce quando hai deciso quali valgono. Ogni immagine fatta si tiene o si scarta (`esito`), «Rifai le scartate» crea un secondo tentativo **solo** per quelle — riusando la struttura del riferimento, che non dipende dal fatto che l'immagine sia venuta male — e le righe scartate restano dove sono: la storia dei tentativi è ciò che dice se il problema è il riferimento o il prompt. Una scartata che ha già un secondo tentativo non ne genera un terzo. Si scarica solo quello che è stato tenuto.
+
+Il motore predefinito qui è **GPT Image 2**, e la ragione è la terza regola: su una statica il testo è dentro l'immagine, e un hook con una lettera storta non si pubblica. Per tenere un **volto**, Nano Banana resta più fedele — la scelta è dichiarata accanto al selettore, non nascosta in un default.
+
 Le righe di `studio_static_items` esistono **prima** delle immagini e il lotto avanza a gruppi: interromperlo lascia un lotto che dice quante fatte, quante no e perché, invece di sparire. Eliminare un lotto non tocca le immagini prodotte: sono state pagate.
 
 Tabelle: `studio_static_batches`, `studio_static_items`. Codice: `lib/studio/statiche.ts`, `app/api/studio/statiche/`.
@@ -1173,6 +1177,25 @@ Il **tetto** giornaliero limita la *velocità*, il **saldo** il *totale*. La col
 Il saldo si somma dal libro mastro, sempre. Un accredito è una riga, e uno **storno è una riga negativa, non una cancellazione**: cancellare toglierebbe la prova che quei soldi sono passati, e la somma tornerebbe giusta senza che nessuno sappia perché.
 
 Codice: `lib/utilizzo.ts`, `lib/utilizzo-conti.ts`, `app/admin/utilizzo/`, `app/api/admin/utilizzo/`. `lib/utilizzo.ts` è dichiarato fra le esenzioni di `audit-tenant.py`: confronta i tenant fra loro di proposito, e un'esenzione scritta vale più di un audit che tace per caso.
+
+## Brandtracker — i brand che studi
+
+Pagina `/studio/brandtracker`, codice `lib/studio/brandtracker.ts` e `lib/studio/reftracker-conti.ts` (**puro**, prove in `scripts/prova-reftracker.ts`).
+
+Il segnale di un'ad altrui non è quanti like ha: è **da quanto tempo gira**. Nessuno tiene in aria per sei settimane un'inserzione che non paga. Ma quella durata si misura solo guardando più volte, e da lì scendono tutte le regole.
+
+- **un avvistamento è una riga**, non l'aggiornamento di un contatore. `prima_vista`/`ultima_vista` sono una comodità di lettura; la storia sta in `ref_avvistamenti`, e due fotografie nello stesso giorno sono la stessa fotografia (indice unico);
+- **una fotografia sola non è una durata.** Un'ad appena aggiunta ha zero giorni, e zero giorni non significa «appena lanciata»: significa «non l'ho ancora guardata due volte». `segnale()` la chiama `nuova` e dichiara che non è una prova;
+- **quello che non guardi smette di crescere.** `daFotografare()` elenca le ads ferme da più di una settimana: è l'unico modo in cui questo tracker può mentire, quindi lo dice invece di aspettare che qualcuno se ne accorga;
+- **spenta non è un fallimento**: spenta dopo due mesi resta una prova (ha pagato finché è girata), spenta dopo tre giorni non prova niente;
+- **l'insight è una lettura datata**, non una colonna. Rileggere un'ad ritoccata non cancella cosa diceva prima: quel confronto è metà del valore;
+- **l'angolo si ordina per giorni, non per occorrenze.** Sei ads da due giorni sono un test in corso; due ads da due mesi sono la cosa che gli sta pagando l'account.
+
+La lettura costa due chiamate con prezzi diversi: la prima **guarda l'immagine** ed è quella cara (`leggiRiferimento`, la stessa delle statiche); la seconda riceve la struttura come testo e ne ricava angolo, leva, promessa. Separarle vuol dire poter rileggere l'interpretazione senza ripagare lo sguardo — e la struttura letta qui **si riusa nel lotto di statiche**: la lettura cara si paga una volta per immagine, non una volta per funzione.
+
+**Nessuno scraping, e non è una mancanza temporanea**: le librerie ads non hanno un accesso pubblico lecito per le inserzioni commerciali, e i servizi che le prendono lo fanno violando i termini. Le ads si incollano o si caricano, e ogni riga dichiara la sua `fonte` — stessa posizione già presa per gli account seguiti nel Clipping.
+
+Tabelle: `ref_brands`, `ref_ads`, `ref_avvistamenti`, `ref_letture`. View: `v_ref_ad_longevita`, `v_ref_brand_stato`, `v_ref_angoli`.
 
 ## Clipping — da lungo a verticale
 

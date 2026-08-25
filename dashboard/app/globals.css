@@ -14481,3 +14481,100 @@ body:has(.lp2) { background: #faf9f6; }
   border: 1.5px dashed var(--border-strong); color: var(--ink-muted);
 }
 .pgd-foto-add:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ══════════════════════════════════════════════════════════════
+   BRANDTRACKER — i brand che studi
+   Il numero che si legge per primo è la DURATA, non la miniatura:
+   il livello sta accanto ai giorni, e il colore è la scala di
+   quanto ci puoi contare. Un'ad da confermare resta grigia di
+   proposito — un badge colorato su una fotografia sola sarebbe
+   una certezza che non abbiamo.
+   ══════════════════════════════════════════════════════════════ */
+.bt { display: flex; flex-direction: column; gap: 16px; }
+
+.bt-errore, .bt-msg, .bt-onesta, .bt-stantie {
+  border-radius: 12px; padding: 11px 14px; font-size: 12px; line-height: 1.5;
+  border: 1px solid var(--border); background: var(--surface); }
+.bt-errore { border-color: var(--bad); color: var(--bad); }
+.bt-onesta { color: var(--ink-muted); }
+.bt-onesta b { color: var(--ink); }
+.bt-stantie { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border-color: color-mix(in srgb, var(--warn, #f59e0b) 45%, var(--border)); }
+.bt-stantie span { flex: 1 1 320px; color: var(--ink-muted); }
+.bt-stantie b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.bt-nuovo { display: flex; }
+.bt-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px;
+  width: 100%; padding: 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.bt-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; }
+.bt-form label span { color: var(--ink-muted); }
+.bt-form input { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--ink); font-size: 12.5px; }
+.bt-largo { grid-column: 1 / -1; }
+.bt-form-az { grid-column: 1 / -1; display: flex; gap: 8px; }
+
+.bt-vuoto { font-size: 12.5px; color: var(--ink-muted); padding: 6px 2px; }
+
+.bt-brand { border-radius: 14px; border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+.bt-brand-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%;
+  padding: 13px 16px; background: none; border: 0; cursor: pointer; text-align: left; color: var(--ink); }
+.bt-brand-h b { font-size: 14px; }
+.bt-brand-h .tk-muted { font-size: 11.5px; margin-left: auto; }
+.bt-tag { font-size: 10px; letter-spacing: .05em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: 6px; background: var(--surface-2); color: var(--ink-muted); }
+.bt-spia { font-size: 10px; padding: 2px 7px; border-radius: 6px;
+  background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+
+.bt-corpo { padding: 0 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+
+.bt-angoli h3 { font-size: 12.5px; margin: 0 0 3px; }
+.bt-angoli .tk-muted { font-size: 11px; line-height: 1.5; margin: 0 0 9px; }
+.bt-angoli-l { display: flex; gap: 8px; flex-wrap: wrap; }
+.bt-angolo { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px;
+  border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.bt-angolo b { font-size: 12px; }
+.bt-angolo span { font-size: 10.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+.bt-addad { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bt-addad input { flex: 1 1 200px; min-width: 0; padding: 8px 10px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--ink); font-size: 12.5px; }
+.bt-data { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-muted); }
+.bt-data input { flex: none; }
+.bt-nota { font-size: 11px; color: var(--ink-muted); margin: -6px 0 0; line-height: 1.5; }
+
+.bt-ads { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; }
+.bt-ad { display: flex; gap: 11px; padding: 10px; border-radius: 12px;
+  background: var(--bg); border: 1px solid var(--border); }
+.bt-ad.regge { border-color: color-mix(in srgb, var(--good) 55%, var(--border)); }
+.bt-ad.pilastro { border-color: var(--good); }
+.bt-ad.spenta { opacity: .6; }
+.bt-ad-img { flex: none; width: 76px; height: 95px; border-radius: 9px; overflow: hidden; background: var(--surface-2); display: block; }
+.bt-ad-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bt-ad-c { min-width: 0; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.bt-ad-t { display: flex; align-items: center; gap: 7px; }
+.bt-ad-t b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-liv { flex: none; font-size: 9.5px; letter-spacing: .05em; text-transform: uppercase;
+  padding: 2px 6px; border-radius: 5px; background: var(--surface-2); color: var(--ink-muted); }
+.bt-liv.regge { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
+.bt-liv.pilastro { background: var(--good); color: #06231a; }
+.bt-liv.spenta { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.bt-perche { font-style: normal; font-size: 11px; line-height: 1.45; color: var(--ink-muted); }
+.bt-dett { font-size: 10.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.bt-ins { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; padding: 7px 9px;
+  border-radius: 9px; background: var(--surface); border: 1px solid var(--border); }
+.bt-ins b { font-size: 11.5px; }
+.bt-ins span { font-size: 10.5px; color: var(--ink-muted); line-height: 1.45; }
+.bt-ad-az { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+.bt-ad-az .skl-ghost { font-size: 11px; padding: 4px 9px; }
+.bt-elimina { background: none; border: 1px solid var(--border); border-radius: 8px;
+  padding: 4px 9px; font-size: 11px; color: var(--ink-muted); cursor: pointer; }
+.bt-elimina:hover { border-color: var(--bad); color: var(--bad); }
+
+.bt-brand-az { display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+  padding-top: 4px; border-top: 1px solid var(--border); }
+.bt-brand-az .bt-elimina { margin-left: auto; }
+
+@media (max-width: 640px) {
+  .bt-ads { grid-template-columns: 1fr; }
+  .bt-brand-h .tk-muted { margin-left: 0; flex-basis: 100%; }
+}

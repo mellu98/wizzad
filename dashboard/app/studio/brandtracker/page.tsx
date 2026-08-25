@@ -1,78 +1,61 @@
-import Link from "next/link";
+import Brandtracker from "@/components/Brandtracker";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
-// Brandtracker — la pagina esiste PRIMA della funzione, di proposito: dice
-// cosa arriva e cosa si può già fare oggi, invece di lasciare una voce di
-// menu che non porta da nessuna parte. Nessun dato finto: quando la
-// funzione non c'è, si dichiara — la stessa regola di /domande.
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Brandtracker — Studio" };
 
-export default function BrandtrackerPage() {
+// Il Brandtracker.
+//
+// La pagina non calcola niente: le durate stanno nelle view, il giudizio su
+// quanto vale una durata sta in `reftracker-conti.ts` (puro). Qui si raccoglie
+// e si passa — compreso il giorno di oggi, che una funzione pura non può
+// chiedere da sola.
+
+type BrandStato = {
+  id: number; nome: string; sito: string | null; mercato: string | null;
+  library_url: string | null; perche: string | null; attivo: boolean;
+  ads: number; ads_attive: number; giorni_max: number;
+  ultima_fotografia: string | null; ads_lette: number; mai_fotografata: boolean;
+};
+type AdRiga = {
+  id: number; ref_brand_id: number; url: string; tipo: string; titolo: string | null;
+  attiva: boolean; prima_vista: string; ultima_vista: string;
+  giorni: number; avvistamenti: number; letture: number; angolo: string | null;
+};
+type AngoloRiga = { ref_brand_id: number; angolo: string; ads: number; giorni_totali: number; giorni_max: number };
+
+export default async function BrandtrackerPage() {
+  const BRAND = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const [brandsRes, adsRes, angoliRes, letRes] = await Promise.all([
+    supabase.from("v_ref_brand_stato").select("*").eq("brand", BRAND).order("giorni_max", { ascending: false }),
+    supabase.from("v_ref_ad_longevita").select("*").eq("brand", BRAND).order("giorni", { ascending: false }).limit(400),
+    supabase.from("v_ref_angoli").select("*").eq("brand", BRAND),
+    // L'ultima lettura per ad: è l'insight che si mostra sotto la miniatura.
+    supabase.from("ref_letture").select("ref_ad_id, angolo, leva, promessa, pubblico, meccanismo, letta_il, errore")
+      .eq("brand", BRAND).order("letta_il", { ascending: false }).limit(600),
+  ]);
+
+  const letture = new Map<number, { angolo: string | null; leva: string | null; promessa: string | null; pubblico: string | null; meccanismo: string | null; errore: string | null }>();
+  for (const l of ((letRes.data as Record<string, unknown>[]) ?? [])) {
+    const k = Number(l.ref_ad_id);
+    if (letture.has(k)) continue; // la prima è la più recente: l'ordine è già quello
+    letture.set(k, {
+      angolo: (l.angolo as string) ?? null, leva: (l.leva as string) ?? null,
+      promessa: (l.promessa as string) ?? null, pubblico: (l.pubblico as string) ?? null,
+      meccanismo: (l.meccanismo as string) ?? null, errore: (l.errore as string) ?? null,
+    });
+  }
+
   return (
-    <>
-      <div className="tc-head">
-        <div className="tc-kicker">IN SVILUPPO · USCIRÀ A BREVE</div>
-        <h1 className="tc-title">Brandtracker — segui i brand che stanno vincendo.</h1>
-        <p className="tc-sub">
-          Agganci i brand da studiare e Jarvis ti tiene d&apos;occhio le loro ads: quali girano,
-          da quanto tempo, quali meritano di diventare un modello per le tue.
-        </p>
-      </div>
-
-      <section className="tc-grid">
-        <div className="tc-card">
-          <div className="tc-card-top"><span className="tc-ic">◉</span><span className="tc-count">A BREVE</span></div>
-          <h2 className="tc-card-title">Brand seguiti</h2>
-          <p className="tc-card-sub">La tua lista di brand da tenere d&apos;occhio.</p>
-          <ul className="tc-list">
-            <li>· Aggiungi un brand e vedi le sue ads attive</li>
-            <li>· Lo storico nel tempo: cosa accende, cosa spegne</li>
-            <li>· Novità segnalate, senza aprire dieci librerie ads</li>
-          </ul>
-        </div>
-        <div className="tc-card">
-          <div className="tc-card-top"><span className="tc-ic">◷</span><span className="tc-count">A BREVE</span></div>
-          <h2 className="tc-card-title">Le ads che reggono</h2>
-          <p className="tc-card-sub">Il segnale vero è la durata, non i like.</p>
-          <ul className="tc-list">
-            <li>· Un&apos;ad che spende da settimane sta pagando</li>
-            <li>· Ordinate per longevità, non per data</li>
-            <li>· Formato, angle e struttura a colpo d&apos;occhio</li>
-          </ul>
-        </div>
-        <div className="tc-card">
-          <div className="tc-card-top"><span className="tc-ic">▤</span><span className="tc-count">A BREVE</span></div>
-          <h2 className="tc-card-title">Da ad a modello</h2>
-          <p className="tc-card-sub">Il ponte con lo Studio che hai già.</p>
-          <ul className="tc-list">
-            <li>· Un&apos;ad che regge diventa un framework</li>
-            <li>· La ricrei col tuo prodotto e il tuo avatar</li>
-            <li>· Struttura loro, parole e volto tuoi</li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="tc-head" style={{ marginTop: 34 }}>
-        <div className="tc-kicker">NEL FRATTEMPO</div>
-        <h2 className="tc-title" style={{ fontSize: 22 }}>Il ponte esiste già: parte da un&apos;ad che hai visto tu.</h2>
-        <p className="tc-sub">
-          Se hai già trovato un&apos;ad che funziona — nella libreria ads di Meta, nel feed — puoi
-          scomporla e ricrearla oggi, senza aspettare il tracker.
-        </p>
-      </div>
-      <section className="tc-grid">
-        <Link className="tc-card" href="/studio/framework">
-          <div className="tc-card-top"><span className="tc-ic">▤</span><span className="tc-count">OGGI</span></div>
-          <h2 className="tc-card-title">Framework</h2>
-          <p className="tc-card-sub">Scomponi un&apos;ad di riferimento sezione per sezione e scrivi la tua sulla sua struttura.</p>
-          <span className="tc-open">Apri →</span>
-        </Link>
-        <Link className="tc-card" href="/studio/statiche">
-          <div className="tc-card-top"><span className="tc-ic">▦</span><span className="tc-count">OGGI</span></div>
-          <h2 className="tc-card-title">Statiche</h2>
-          <p className="tc-card-sub">Da un&apos;ad statica che già funziona: riferimenti × lingue × varianti in blocco.</p>
-          <span className="tc-open">Apri →</span>
-        </Link>
-      </section>
-    </>
+    <Brandtracker
+      brands={((brandsRes.data as BrandStato[]) ?? [])}
+      ads={((adsRes.data as AdRiga[]) ?? [])}
+      angoli={((angoliRes.data as AngoloRiga[]) ?? [])}
+      letture={Object.fromEntries(letture)}
+      oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })}
+    />
   );
 }

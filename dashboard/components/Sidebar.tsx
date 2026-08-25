@@ -190,7 +190,7 @@ function navPerPiano(piano: string): typeof NAV {
         { label: "Avatar", ic: "◐", href: "/studio/avatar" },
         // Le due stanze in costruzione stanno in menu di proposito: la pagina
         // dice cosa arriva e cosa si può già fare oggi con Framework e Genera.
-        { label: "Brandtracker", ic: "◉", href: "/studio/brandtracker", badge: "A BREVE" },
+        { label: "Brandtracker", ic: "◉", href: "/studio/brandtracker" },
         { label: "Discovery", ic: "☄", href: "/studio/discovery", badge: "A BREVE" },
         { label: "Motori e budget", ic: "◫", href: "/studio/motori" },
         { label: "Claude via MCP", ic: "✳", href: "/studio/collegamenti" },

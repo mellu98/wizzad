@@ -12,6 +12,7 @@ import {
   leggiRiferimento, scriviCopy, componiPrompt, chiaveClaude, contestoMarca, proponiAngoli,
   avviaImmagine, type Struttura, type Copy,
 } from "@/lib/studio/statiche";
+import { strutturaGiaLetta } from "@/lib/studio/brandtracker";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -132,13 +133,25 @@ export async function POST(req: Request) {
       if (error) throw error;
       const bid = (creato as { id: number }).id;
 
+      // La lettura cara si paga una volta per IMMAGINE, non una volta per
+      // funzione: se quest'ad è già stata studiata nel Brandtracker, la sua
+      // struttura arriva da lì e il lotto salta la sola chiamata che guarda
+      // l'immagine. Con cinque riferimenti già studiati sono cinque letture
+      // risparmiate su un lotto solo.
+      const gia = new Map<string, Struttura | null>();
+      for (const s of sorgenti) gia.set(s.url, await strutturaGiaLetta(BRAND, s.url));
+
       const righe: Record<string, unknown>[] = [];
       const leve = angoli.length ? angoli.map((a) => `${a.nome}: ${a.leva}`) : [(body.angolo as string)?.trim() || ""];
       for (const s of sorgenti) {
         for (const l of valide) {
           for (const ang of leve) {
             for (let v = 1; v <= varianti; v += 1) {
-              righe.push({ batch_id: bid, brand: BRAND, ref_asset_id: s.asset_id, ref_url: s.url, lingua: l, variante: v, angolo: ang || null });
+              righe.push({
+                batch_id: bid, brand: BRAND, ref_asset_id: s.asset_id, ref_url: s.url,
+                lingua: l, variante: v, angolo: ang || null,
+                struttura: gia.get(s.url) ?? null,
+              });
             }
           }
         }

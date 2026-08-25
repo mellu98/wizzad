@@ -20,7 +20,7 @@ const VOCI: { label: string; href: string; esatta?: boolean; badge?: string }[] 
   { label: "Avatar", href: "/studio/avatar" },
   // In costruzione: la voce c'è perché la pagina dichiara cosa arriva e cosa
   // si può già fare oggi — non una porta chiusa, una data di apertura.
-  { label: "Brandtracker", href: "/studio/brandtracker", badge: "A BREVE" },
+  { label: "Brandtracker", href: "/studio/brandtracker" },
   { label: "Discovery", href: "/studio/discovery", badge: "A BREVE" },
   { label: "Motori e budget", href: "/studio/motori" },
   { label: "Claude via MCP", href: "/studio/collegamenti" },
