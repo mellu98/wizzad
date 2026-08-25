@@ -12,7 +12,7 @@ export async function GET() {
 }
 
 const NUMERICI = new Set(["avatar_id", "host_avatar_id", "luogo_id", "ambiente_id", "image_model_id", "video_model_id", "durata_clip", "broll_max"]);
-const TESTUALI = new Set(["style", "aspect_ratio", "lingua", "mercato", "voice_id", "kie_voice_id", "set_url", "set_nota", "audio_modo", "voce_preset", "flow", "regole"]);
+const TESTUALI = new Set(["style", "aspect_ratio", "lingua", "mercato", "voice_id", "kie_voice_id", "set_url", "set_nota", "audio_modo", "voce_preset", "flow", "stile_broll", "regole"]);
 
 export async function POST(req: Request) {
   let body: Record<string, unknown>;

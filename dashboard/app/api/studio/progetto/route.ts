@@ -150,6 +150,7 @@ export async function POST(req: Request) {
   const daPreset: Record<string, unknown> = {};
   if (preset.set_url) { daPreset.set_url = preset.set_url; daPreset.set_nota = preset.set_nota; }
   if (preset.ambiente_id) daPreset.ambiente_id = preset.ambiente_id;
+  if (preset.stile_broll) daPreset.stile_broll = preset.stile_broll;
   if (preset.image_model_id) daPreset.image_model_id = preset.image_model_id;
   if (preset.video_model_id) daPreset.video_model_id = preset.video_model_id;
   if (preset.audio_modo) daPreset.audio_modo = preset.audio_modo;

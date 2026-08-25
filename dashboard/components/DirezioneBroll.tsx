@@ -14,7 +14,8 @@
 // schermo, o non andare affatto — sono clip separate, non la continuazione
 // della clip che le precede.
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { useT } from "@/components/LinguaProvider";
 
 export default function DirezioneBroll({ progettoId, onAggiorna }: {
@@ -24,6 +25,27 @@ export default function DirezioneBroll({ progettoId, onAggiorna }: {
   const [quanti, setQuanti] = useState(4);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // Lo stile degli inserti, separato da quello di chi parla: è la scelta che
+  // rende usabile un'ad divulgativa — il presentatore in clay e l'anatomia in
+  // 3D. Una sezione anatomica in plastilina non dimostra niente.
+  const [stile, setStile] = useState("");
+
+  const carica = useCallback(async () => {
+    const j = await fetch(`/api/studio/cast?progetto=${progettoId}`).then((r) => r.json()).catch(() => null);
+    if (j?.ok) setStile(j.stileBroll ?? "");
+  }, [progettoId]);
+  useEffect(() => { void carica(); }, [carica]);
+
+  async function salvaStile(id: string) {
+    setStile(id); setBusy(true);
+    try {
+      await fetch("/api/studio/cast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "stile_broll", progetto_id: progettoId, stile: id }),
+      });
+      onAggiorna?.();
+    } finally { setBusy(false); }
+  }
 
   async function proponi() {
     setBusy(true); setMsg(null);
@@ -47,6 +69,15 @@ export default function DirezioneBroll({ progettoId, onAggiorna }: {
         <b>{t("B-roll aggiuntivi")}</b>
         <span>{t("clip separate, mute, appese alla battuta che illustrano — in montaggio vanno sopra il parlato o in mezzo schermo")}</span>
       </div>
+      <label className="cst-campo">
+        <span>{t("Mondo visivo degli inserti")}</span>
+        <select value={stile} disabled={busy} onChange={(e) => salvaStile(e.target.value)}>
+          <option value="">{t("— come il resto dell'ad")}</option>
+          {STILI_BROLL.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        </select>
+      </label>
+      {stile && <p className="cst-nota">{STILI_BROLL.find((x) => x.id === stile)?.quando}</p>}
+
       <div className="pgd-azioni">
         <div className="apf-quante">
           <button type="button" onClick={() => setQuanti((q) => Math.max(1, q - 1))}>−</button>

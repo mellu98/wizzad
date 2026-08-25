@@ -34,6 +34,7 @@ export type Preset = {
   image_model_id: number | null;
   video_model_id: number | null;
   flow: string | null;
+  stile_broll: string | null;
   durata_clip: number | null;
   broll: boolean;
   broll_max: number;
@@ -45,7 +46,7 @@ export const PRESET_VUOTO: Preset = {
   avatar_id: null, host_avatar_id: null, voice_id: null, kie_voice_id: null,
   luogo_id: null, ambiente_id: null, set_url: null, set_nota: null,
   audio_modo: null, voce_preset: null, image_model_id: null, video_model_id: null,
-  flow: null, durata_clip: null, broll: false, broll_max: 4, regole: null,
+  flow: null, stile_broll: null, durata_clip: null, broll: false, broll_max: 4, regole: null,
 };
 
 export async function leggiPreset(brand?: string): Promise<Preset> {

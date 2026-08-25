@@ -24,7 +24,7 @@ export async function GET(req: Request) {
 
   const [pRes, sRes, aRes] = await Promise.all([
     supabase.from("studio_projects")
-      .select("id, avatar_id, host_avatar_id, camere, set_url, ambiente_id, voice_id")
+      .select("id, avatar_id, host_avatar_id, camere, set_url, ambiente_id, voice_id, stile_broll")
       .eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes")
       .select("id, idx, avatar_id, start_image_url, speech, audio_mode, parent_scene_id")
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
       .select("id, name, reference_urls, voice_id, description").eq("brand", BRAND).order("id"),
   ]);
   if (!pRes.data) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
-  const prog = pRes.data as { avatar_id: number | null; host_avatar_id: number | null; camere: Record<string, string> | null; set_url: string | null; ambiente_id: number | null; voice_id: string | null };
+  const prog = pRes.data as { avatar_id: number | null; host_avatar_id: number | null; camere: Record<string, string> | null; set_url: string | null; ambiente_id: number | null; voice_id: string | null; stile_broll: string | null };
   const scene = (sRes.data as { id: number; idx: number; avatar_id: number | null; start_image_url: string | null; speech: string | null; audio_mode: string | null; parent_scene_id: number | null }[]) ?? [];
   const tutti = (aRes.data as { id: number; name: string; reference_urls: string[] | null; voice_id: string | null; description: string | null }[]) ?? [];
 
@@ -66,21 +66,33 @@ export async function GET(req: Request) {
   return NextResponse.json({
     ok: true, cast,
     setUrl: prog.set_url, ambienteId: prog.ambiente_id, voceProgetto: prog.voice_id,
+    stileBroll: prog.stile_broll,
     avatarsDisponibili: tutti.map((a) => ({ id: a.id, name: a.name, foto: (a.reference_urls ?? [])[0] ?? null })),
     scene: scene.filter((s) => !s.parent_scene_id).length,
   });
 }
 
 export async function POST(req: Request) {
-  let body: { azione?: string; progetto_id?: number; avatar_id?: number; url?: string | null };
+  let body: { azione?: string; progetto_id?: number; avatar_id?: number; url?: string | null; stile?: string };
   try { body = await req.json(); }
   catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const pid = Number(body.progetto_id);
-  const aid = Number(body.avatar_id);
-  if (!pid || !aid) return NextResponse.json({ ok: false, error: "progetto_id e avatar_id obbligatori" }, { status: 400 });
-
+  if (!pid) return NextResponse.json({ ok: false, error: "progetto_id obbligatorio" }, { status: 400 });
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
+
+  // Il mondo visivo degli inserti: vale per tutta l'ad, quindi sta sul
+  // progetto e non sulla singola scena.
+  if (body.azione === "stile_broll") {
+    const { error } = await supabase.from("studio_projects")
+      .update({ stile_broll: String(body.stile ?? "").trim() || null, updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
+  const aid = Number(body.avatar_id);
+  if (!aid) return NextResponse.json({ ok: false, error: "avatar_id obbligatorio" }, { status: 400 });
 
   if (body.azione === "camera") {
     const pr = await supabase.from("studio_projects").select("camere").eq("id", pid).eq("brand", BRAND).maybeSingle();

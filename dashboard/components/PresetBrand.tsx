@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
 import { STILI_AD } from "@/lib/studio/styles";
 import { FLOWS } from "@/lib/studio/flows";
+import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { LINGUE } from "@/lib/lingue";
 import { PRESET_VOCE } from "@/lib/voce/preset";
 
@@ -196,6 +197,12 @@ export default function PresetBrand({
             <select value={s("durata_clip")} onChange={(e) => salva("durata_clip", e.target.value ? Number(e.target.value) : null)}>
               <option value="">{t("— 8 secondi")}</option>
               {[3, 5, 8, 10].map((d) => <option key={d} value={d}>{d} {t("secondi")}</option>)}
+            </select>
+          </label>
+          <label><span>{t("Mondo visivo degli inserti")}</span>
+            <select value={s("stile_broll")} onChange={(e) => salva("stile_broll", e.target.value || null)}>
+              <option value="">{t("— come il resto dell'ad")}</option>
+              {STILI_BROLL.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
             </select>
           </label>
           <label className="prs-check">

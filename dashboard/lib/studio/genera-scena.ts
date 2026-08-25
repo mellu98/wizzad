@@ -43,6 +43,8 @@ type Scena = Record<string, unknown> & {
     aspect_ratio: string; avatar_id: number | null; ambiente_id?: number | null;
     voice_id: string | null; style: string | null; kie_voice_id: string | null;
     set_url?: string | null; set_nota?: string | null;
+    /** lo stile degli inserti: gli inserti hanno il loro mondo visivo */
+    stile_broll?: string | null;
   };
 };
 
@@ -63,13 +65,23 @@ async function contestoScena(sid: number): Promise<Contesto | { ok: false; error
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ambiente_id, ref_urls, layout, mood, audio_mode, direttive, studio_projects(aspect_ratio, avatar_id, ambiente_id, voice_id, style, kie_voice_id, set_url, set_nota)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ambiente_id, ref_urls, layout, mood, audio_mode, direttive, parent_scene_id, studio_projects(aspect_ratio, avatar_id, ambiente_id, voice_id, style, kie_voice_id, set_url, set_nota, stile_broll)")
     .eq("id", sid).eq("brand", BRAND).maybeSingle();
   const sc = data as Scena | null;
   if (!sc) return { ok: false, error: "Scena inesistente", status: 404 };
   // Lo stile del progetto entra in OGNI generazione: è il pacchetto di regole
   // che tiene le sette scene nello stesso mondo visivo.
-  const stile = await stileEffettivo(sc.studio_projects?.style, BRAND);
+  //
+  // Con una sola eccezione, ed è quella che rende usabili le ads
+  // divulgative: un INSERTO ha il suo mondo. Il presentatore sta in clay e
+  // l'anatomia in 3D — il contrasto è ciò che fa capire che quello è una
+  // PROVA e non un'altra battuta della storia. Una sezione anatomica in
+  // plastilina non dimostra niente.
+  const eInserto = !!sc.parent_scene_id || sc.audio_mode === "muta";
+  const stileBroll = sc.studio_projects?.stile_broll ?? null;
+  const stile = eInserto && stileBroll
+    ? await stileEffettivo(stileBroll, BRAND).catch(() => stileEffettivo(sc.studio_projects?.style, BRAND))
+    : await stileEffettivo(sc.studio_projects?.style, BRAND);
 
   // La catena di coerenza della voce: scena (scelta esplicita) → AVATAR della
   // scena → progetto. La voce è identità del personaggio quanto il volto:
