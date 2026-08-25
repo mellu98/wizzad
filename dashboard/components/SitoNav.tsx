@@ -47,6 +47,14 @@ export default function SitoNav() {
 
   return (
     <div className="lp2-navwrap">
+      {/* L'announcement bar: una riga sola, un messaggio solo, un link solo.
+          Vive qui perché la vetrina è tutta pagine diverse con la stessa
+          testa — e un annuncio che appare solo in home non è un annuncio. */}
+      <Link className="lp2-annuncio" href="/prezzi">
+        <span className="lp2-annuncio-tag">Nuovo</span>
+        Traduci un&apos;ad in un&apos;altra lingua tenendo le clip: si ridoppia, non si rigira
+        <b>14 giorni di prova →</b>
+      </Link>
       <nav className="lp2-nav">
         <Link className="lp2-logo" href="/">◈ Jarvis</Link>
 

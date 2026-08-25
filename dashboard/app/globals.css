@@ -13159,3 +13159,21 @@ a.clh-av:hover { border-color: var(--accent); }
 .lp2-sunto { padding-top: 0; }
 .lp2-sunto p { max-width: 720px; margin: 0 auto; text-align: center;
   font-size: 14px; line-height: 1.9; color: var(--ink-muted); }
+
+/* ── Vetrina: lo sfondo arriva fino in cima + l'announcement bar ── */
+/* Il body dell'app è scuro: sopra la vetrina chiara sbucava come una
+   striscia nera. Quando nella pagina c'è la vetrina, il fondo è il suo. */
+body:has(.lp2) { background: #faf9f6; }
+.lp2-annuncio {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 9px 16px; font-size: 12.5px; color: #fff; text-decoration: none;
+  background: linear-gradient(90deg, #6d5ae6, #a44fd0 55%, #d84fa4);
+  letter-spacing: .01em; text-align: center; flex-wrap: wrap;
+}
+.lp2-annuncio b { font-weight: 650; white-space: nowrap; }
+.lp2-annuncio:hover b { text-decoration: underline; }
+.lp2-annuncio-tag {
+  font-size: 10px; letter-spacing: .14em; font-weight: 700; padding: 2px 9px;
+  border-radius: 999px; background: rgba(255, 255, 255, .18); text-transform: uppercase;
+}
+@media (max-width: 640px) { .lp2-annuncio { font-size: 11.5px; gap: 8px; } }
