@@ -13881,3 +13881,65 @@ body:has(.lp2) { background: #faf9f6; }
 .lp2-ticker { padding: 18px 0 30px; }
 .lp2-conta { padding: 150px 24px 96px; }
 .lp2-conta-kicker { margin-bottom: 30px; }
+
+/* ── Il ciclo: la motion graphic dell'anello di produzione ────────────────
+   Componente components/SitoCiclo.tsx. Una cometa (SMIL animateMotion, 14s)
+   percorre l'anello: andata in alto per le sei stazioni, ritorno in basso
+   dove il giro si chiude. Le stazioni si accendono al passaggio — i delay
+   sono calcolati sulla lunghezza del percorso — e la didascalia sotto
+   racconta le tre fasi in sincrono. Tutto disegnato, niente asset. */
+.lp2-ciclo { padding: 0 24px 90px; text-align: center; }
+.lp2-ciclo-scorri { overflow-x: auto; }
+.lp2-ciclo-svg {
+  width: min(1000px, 100%); min-width: 760px; height: auto;
+  margin: 0 auto; display: block;
+}
+.cic-binario {
+  fill: none; stroke: color-mix(in srgb, var(--accent) 26%, transparent);
+  stroke-width: 2; stroke-dasharray: 1 7; stroke-linecap: round;
+}
+.cic-freccia { fill: color-mix(in srgb, var(--accent) 35%, transparent); }
+.cic-pallino {
+  fill: #fff; stroke: color-mix(in srgb, var(--accent) 45%, transparent); stroke-width: 2;
+}
+.cic-ic { font-size: 20px; }
+.cic-nome { font-size: 15px; font-weight: 650; fill: var(--ink); letter-spacing: -.01em; }
+.cic-st.ritorno .cic-nome { font-size: 13px; font-weight: 600; fill: var(--ink-muted); }
+/* L'accensione al passaggio della cometa: il pallino si riempie e il nome
+   si scalda, poi tornano quieti — ogni 14s, il tempo di un giro. */
+.cic-st { animation: cic-accende 14s ease-out infinite; }
+@keyframes cic-accende {
+  0%, 4% { opacity: .55; }
+  6%, 12% { opacity: 1; }
+  22%, 100% { opacity: .55; }
+}
+.cic-st .cic-pallino { animation: cic-pallino 14s ease-out infinite; animation-delay: inherit; }
+@keyframes cic-pallino {
+  0%, 4% { fill: #fff; }
+  6%, 12% { fill: var(--accent); stroke: var(--accent); }
+  22%, 100% { fill: #fff; }
+}
+.cic-cometa { fill: var(--accent); }
+.cic-scia { fill: color-mix(in srgb, var(--accent) 30%, transparent); }
+/* Le tre fasi: si alternano sul giro della cometa. */
+.lp2-ciclo-fasi { position: relative; height: 3.2em; max-width: 720px; margin: 18px auto 0; }
+.cic-fase {
+  position: absolute; inset: 0; margin: 0; opacity: 0;
+  font-size: 14px; line-height: 1.6; color: var(--ink-secondary);
+  animation: cic-fase 14s ease-in-out infinite;
+}
+.cic-fase b { color: var(--ink); }
+.cic-fase.f2 { animation-delay: 4.66s; }
+.cic-fase.f3 { animation-delay: 9.33s; }
+@keyframes cic-fase {
+  0%, 3% { opacity: 0; }
+  8%, 30% { opacity: 1; }
+  36%, 100% { opacity: 0; }
+}
+@media (max-width: 640px) { .lp2-ciclo { padding-bottom: 64px; } }
+@media (prefers-reduced-motion: reduce) {
+  .cic-cometa, .cic-scia { display: none; }
+  .cic-st, .cic-st .cic-pallino { animation: none; opacity: 1; }
+  .cic-fase { animation: none; position: static; opacity: 1; margin-bottom: 6px; }
+  .lp2-ciclo-fasi { height: auto; }
+}

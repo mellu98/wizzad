@@ -4,6 +4,7 @@ import SitoFooter from "@/components/SitoFooter";
 import SitoChat from "@/components/SitoChat";
 import SitoReveal from "@/components/SitoReveal";
 import SitoContatori from "@/components/SitoContatori";
+import SitoCiclo from "@/components/SitoCiclo";
 import SitoHeroFilm from "@/components/SitoHeroFilm";
 
 export const dynamic = "force-static";
@@ -133,6 +134,9 @@ export default function Home() {
 
       {/* ── Il tabellone: i numeri della piattaforma che sfogliano ──── */}
       <SitoContatori />
+
+      {/* ── Il ciclo: la motion graphic dell'anello di produzione ───── */}
+      <SitoCiclo />
 
       {/* ── I motori: i migliori modelli, in un posto solo ──────────── */}
       <section className="lp2-sez" id="modelli">
