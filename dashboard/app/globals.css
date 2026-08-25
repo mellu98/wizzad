@@ -13831,3 +13831,44 @@ body:has(.lp2) { background: #faf9f6; }
 .lp2-ticker-riga i { gap: 9px; margin-right: 0; }
 .lp2-ticker-riga i em { margin: 0 26px; opacity: .35; font-weight: 300; }
 .lp2-ticker-riga b { color: var(--ink); font-weight: 600; }
+
+/* ── Ticker → contatori: niente filetto, più aria ────────────────────────
+   Il divisorio sotto la barra dei loghi staccava due cose che sono lo
+   stesso respiro; e la plancia dei contatori vive meglio con più cielo. */
+.lp2-ticker { border-block: 0; padding: 30px 0; }
+.lp2-conta { padding: 88px 24px 72px; }
+.lp2-conta-kicker { margin-bottom: 34px; }
+
+/* ── I motori come bento grid ─────────────────────────────────────────────
+   Kling è la tile 2×2 (le clip parlate sono la cosa cara e difficile),
+   Nano Banana la 2×1 (ogni ad parte dai frame), il resto a mosaico:
+   4+2+6 celle = tre righe esatte su quattro colonne, nessun orfano.
+   La sigla grande in filigrana è la texture della tile. */
+.lp2-motori.bento {
+  display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 128px;
+  gap: 12px; margin-top: 44px;
+}
+.lp2-motori.bento .lp2-motore {
+  position: relative; overflow: hidden; display: flex; flex-direction: column;
+  justify-content: flex-end; gap: 6px; padding: 18px 20px; border-radius: 18px;
+}
+.lp2-motori.bento .lp2-motore.xl { grid-column: span 2; grid-row: span 2; }
+.lp2-motori.bento .lp2-motore.largo { grid-column: span 2; }
+.lp2-mt-sigla {
+  position: absolute; top: 6px; right: 14px; text-decoration: none;
+  font-size: 64px; font-weight: 800; letter-spacing: -.04em; line-height: 1;
+  color: color-mix(in srgb, var(--accent) 16%, transparent); pointer-events: none;
+}
+.lp2-motore.xl .lp2-mt-sigla { font-size: 140px; top: 10px; right: 20px; }
+.lp2-motore.xl b { font-size: 20px; }
+.lp2-motore.xl span { font-size: 14px; max-width: 32ch; }
+.lp2-motori.bento .lp2-motore.xl {
+  background:
+    linear-gradient(rgba(255, 255, 255, .72), rgba(255, 255, 255, .58)) padding-box,
+    linear-gradient(135deg, rgba(109, 90, 230, .5), rgba(216, 79, 164, .35)) border-box;
+  border: 1px solid transparent;
+}
+@media (max-width: 900px) {
+  .lp2-motori.bento { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 118px; }
+  .lp2-motori.bento .lp2-motore.xl { grid-column: span 2; }
+}

@@ -34,15 +34,18 @@ export const metadata = {
 // I motori: quello che c'è davvero nel catalogo, non una parete di loghi.
 // Il catalogo vive in tabella (ai_models): un modello nuovo si aggiunge
 // senza deploy, e ogni riga dichiara come vuole l'input.
-const MOTORI: { nome: string; cosa: string }[] = [
-  { nome: "Kling 3.0", cosa: "clip con dialogo nativo e lip-sync" },
-  { nome: "Nano Banana 2", cosa: "frame e scene con riferimenti del volto" },
-  { nome: "ElevenLabs", cosa: "voci, cloni e doppiaggio" },
-  { nome: "InfiniTalk", cosa: "il personaggio parla sulla TUA traccia audio" },
-  { nome: "Volcengine", cosa: "ridoppio: labbra rifatte sull'audio nuovo" },
-  { nome: "Sora 2", cosa: "image-to-video alternativo, a catalogo" },
-  { nome: "Higgsfield", cosa: "il tuo account, collegato come motore" },
-  { nome: "Whisper / Scribe", cosa: "trascrizioni coi tempi delle parole" },
+// La bento: Kling è la tile grande (le clip sono la cosa cara e difficile),
+// Nano Banana la larga (ogni ad parte dai frame), il resto a mosaico pieno —
+// 4+2+6 celle = tre righe esatte su quattro colonne, nessun orfano.
+const MOTORI: { nome: string; cosa: string; sigla: string; taglia?: "xl" | "largo" }[] = [
+  { nome: "Kling 3.0", sigla: "K", taglia: "xl", cosa: "clip con dialogo nativo e lip-sync: il motore delle scene parlate" },
+  { nome: "Nano Banana 2", sigla: "G", taglia: "largo", cosa: "frame e scene con riferimenti del volto" },
+  { nome: "ElevenLabs", sigla: "II", cosa: "voci, cloni e doppiaggio" },
+  { nome: "InfiniTalk", sigla: "∞", cosa: "il personaggio parla sulla TUA traccia audio" },
+  { nome: "Volcengine", sigla: "V", cosa: "ridoppio: labbra rifatte sull'audio nuovo" },
+  { nome: "Sora 2", sigla: "S", cosa: "image-to-video alternativo, a catalogo" },
+  { nome: "Higgsfield", sigla: "H", cosa: "il tuo account, collegato come motore" },
+  { nome: "Whisper / Scribe", sigla: "II", cosa: "trascrizioni coi tempi delle parole" },
 ];
 
 // Il segnaposto dei media: un riquadro che DICE cosa ci va dentro — così la
@@ -140,9 +143,10 @@ export default function Home() {
           giusto non si intuisce: qui il catalogo vive in tabella, il prompt lo monta il
           sistema, e ogni generazione resta in libreria col suo costo scritto.
         </p>
-        <div className="lp2-motori" data-reveal>
+        <div className="lp2-motori bento" data-reveal>
           {MOTORI.map((m) => (
-            <div className="lp2-motore" key={m.nome}>
+            <div className={`lp2-motore ${m.taglia ?? ""}`} key={m.nome}>
+              <u className="lp2-mt-sigla">{m.sigla}</u>
               <b>{m.nome}</b>
               <span>{m.cosa}</span>
             </div>
