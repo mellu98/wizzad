@@ -30,10 +30,14 @@ const PASSI = [
   { n: 5, eti: "Crea l'ad", guida: "Le scene nascono col volto giusto per il ruolo, il fotogramma della loro camera e la voce del loro avatar. Poi è uno Storyboard normale." },
 ] as const;
 
-export default function PodcastGuidato({ avatars, luoghi = [] }: {
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+
+export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
   avatars: Avatar[];
   /** i luoghi già bloccati del brand: riusarne uno è gratis e coerente */
   luoghi?: { id: number; name: string; reference_urls: string[] }[];
+  /** quanto costa un'immagine: qui si paga PRIMA del copione, e va detto */
+  costoImg?: number;
 }) {
   const router = useRouter();
   const query = useSearchParams();
@@ -522,6 +526,7 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
                     <button className="tk-btn" type="button" disabled={busy || attesa !== null || !id}
                       onClick={() => genera(`look-${ruolo}` as Cosa)}>
                       {attesa === `look-${ruolo}` ? "Genero il look…" : "✦ Genera il look"}
+                      {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
                     </button>
                     <label className="pgd-carica">
                       Carica una foto
@@ -603,8 +608,11 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
             <textarea rows={3} value={luogoDesc} onChange={(e) => { setLuogoDesc(e.target.value); setLuogoId(null); }}
               placeholder="Dove siete: «studio caldo, due poltrone, microfoni a braccio, libreria dietro, luce morbida di lato». Vuoto = uno studio podcast standard." />
             <div className="pgd-azioni">
+              {/* Il prezzo sta SUL bottone che spende, non in fondo alla
+                  pagina: è lì che si decide. */}
               <button className="sb-all" type="button" disabled={busy || attesa !== null} onClick={() => genera("luogo")}>
                 {attesa === "luogo" ? "Genero il set…" : luogoUrl ? "↻ Rigenera il set" : "✦ Genera il set"}
+                {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
               </button>
               {luogoUrl && <span className="pgd-ok">Set pronto — entra in ogni generazione di questa ad.</span>}
             </div>
@@ -643,6 +651,7 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
                   <button className="tk-btn" type="button" disabled={busy || attesa !== null || !luogoUrl}
                     onClick={() => genera(ruolo)}>
                     {attesa === ruolo ? "Genero…" : url ? "↻ Un'altra prova" : "✦ Genera l'inquadratura"}
+                    {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
                   </button>
                   {(prove[ruolo] ?? []).length > 1 && (
                     <div className="pgd-prove">
@@ -665,7 +674,11 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
 
         {passo === 4 && (
           <div className="pgd-gen">
-            <textarea rows={10} value={testo} onChange={(e) => setTesto(e.target.value)}
+            {/* Riscrivere il copione butta la lettura: creare l'ad con le
+                battute di un testo che non esiste più è il modo di ritrovarsi
+                un'intervista che nessuno ha scritto. */}
+            <textarea rows={10} value={testo}
+              onChange={(e) => { setTesto(e.target.value); if (battute.length) { setBattute([]); setVia(null); setAvvisi([]); } }}
               placeholder={`Incolla il copione. Se dice chi parla è meglio:\n\n${nomeDi(idConduce) || "Giulia"}: Partiamo dall'inizio — perché succede?\n${nomeDi(idOspite) || "Marco"}: Perché la mandibola scivola indietro…`} />
             <div className="pgd-azioni">
               <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={interpreta}>

@@ -1,5 +1,6 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { stimaCosto } from "@/lib/studio/providers";
 import { Suspense } from "react";
 import PodcastGuidato from "@/components/PodcastGuidato";
 
@@ -23,6 +24,10 @@ export default async function Pagina() {
   const { data: luoghi } = await supabase.from("studio_luoghi")
     .select("id, name, reference_urls").eq("brand", BRAND).order("id", { ascending: false }).limit(30);
 
+  // Qui si PAGA prima del copione: il set, i due look, le due inquadrature.
+  // Cinque immagini messe insieme senza che nessuna dicesse quanto costa.
+  const costoImg = await stimaCosto("image");
+
   // Suspense perché il guidato legge ?modo= dalla query: è il confine che
   // Next chiede per useSearchParams, e senza il build lo dichiara.
   return (
@@ -31,6 +36,7 @@ export default async function Pagina() {
       avatars={(data as { id: number; name: string; reference_urls: string[] | null; voice_id: string | null }[]) ?? []}
       luoghi={((luoghi as { id: number; name: string; reference_urls: string[] | null }[]) ?? [])
         .map((l) => ({ id: l.id, name: l.name, reference_urls: l.reference_urls ?? [] }))}
+      costoImg={costoImg}
     />
     </Suspense>
   );

@@ -14506,6 +14506,12 @@ body:has(.lp2) { background: #faf9f6; }
   text-overflow: ellipsis; white-space: nowrap; }
 .pgd-volto em { font-style: normal; font-size: 11px; color: var(--ink-muted); flex: none; }
 
+/* Il prezzo sul bottone che spende. Piccolo e in coda al testo: deve essere
+   leggibile senza rubare la scena all'azione — è un'informazione per decidere,
+   non un avviso. */
+.pgd-prezzo { font-style: normal; margin-left: 7px; font-size: 11px; opacity: .75;
+  font-variant-numeric: tabular-nums; }
+
 /* Il formato nel primo passo: una riga larga quanto la griglia dei due ruoli. */
 .pgd-largo { grid-column: 1 / -1; }
 .pgd-riga em { font-style: normal; font-size: 11px; color: var(--ink-muted); }

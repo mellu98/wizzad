@@ -247,8 +247,11 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
               <p className="pgd-nota">Il formato è bloccato: la posa è già stata generata in {formato}. Per cambiarlo, riparti da un&apos;ad nuova.</p>
             )}
             <div className="pgd-azioni">
+              {/* Il prezzo sta sul bottone che spende: è lì che si decide, non
+                  in fondo alla pagina. */}
               <button className="sb-all" type="button" disabled={busy || attesa || !idAvatar} onClick={generaParlante}>
                 {attesa ? "Genero la posa…" : frame ? "↻ Un'altra posa" : "✦ Genera la posa"}
+                {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
               </button>
               {frame && <span className="pgd-ok">Da qui parte ogni clip di questa ad.</span>}
             </div>
