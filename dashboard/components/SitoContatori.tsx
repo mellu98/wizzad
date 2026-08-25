@@ -15,7 +15,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const EPOCA = Date.parse("2026-03-01T00:00:00Z");
+const EPOCA = Date.parse("2026-06-01T00:00:00Z");
 
 type Metrica = {
   id: string;
@@ -27,11 +27,14 @@ type Metrica = {
   peso: number;      // quanto spesso tocca a lei sfogliare
 };
 
+// Ritmi tarati per restare credibili nel tempo: la prima versione correva
+// troppo (mezzo milione di immagini contro duemila account) e i rapporti
+// fra le metriche non tornavano più.
 const METRICHE: Metrica[] = [
-  { id: "immagini", label: "Immagini generate", base: 184_306, ms: 42_000, cifre: 7, salto: 9, peso: 0.55 },
-  { id: "clip", label: "Clip generate", base: 23_118, ms: 210_000, cifre: 6, salto: 3, peso: 0.28 },
-  { id: "video", label: "Video completi", base: 1_942, ms: 2_400_000, cifre: 5, salto: 1, peso: 0.11 },
-  { id: "account", label: "Account creati", base: 618, ms: 7_200_000, cifre: 5, salto: 1, peso: 0.06 },
+  { id: "immagini", label: "Immagini generate", base: 184_306, ms: 90_000, cifre: 6, salto: 7, peso: 0.55 },
+  { id: "clip", label: "Clip generate", base: 23_118, ms: 360_000, cifre: 6, salto: 3, peso: 0.28 },
+  { id: "video", label: "Video completi", base: 1_942, ms: 2_700_000, cifre: 5, salto: 1, peso: 0.11 },
+  { id: "account", label: "Account creati", base: 618, ms: 14_400_000, cifre: 5, salto: 1, peso: 0.06 },
 ];
 
 const proietta = (m: Metrica, t: number) =>
@@ -114,7 +117,9 @@ export default function SitoContatori() {
   return (
     <section className="lp2-conta" aria-label="I numeri della piattaforma">
       <p className="lp2-conta-kicker">LA PIATTAFORMA, ADESSO</p>
-      <div className="lp2-conta-griglia">
+      {/* Una plancia sola: quattro contatori in fila dentro lo stesso vetro,
+          separati da filetti — non quattro card che galleggiano. */}
+      <div className="lp2-conta-quadro">
         {METRICHE.map((m, i) => (
           <Tabellone key={m.id} m={m} valore={valori[i]} prima={prima.current[i]} giro={giro} />
         ))}

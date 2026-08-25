@@ -13769,3 +13769,41 @@ body:has(.lp2) { background: #faf9f6; }
   -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 100%);
   mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 100%);
 }
+
+/* ── Il tabellone, secondo giro: una plancia, non quattro card ───────────
+   Quattro board slegate finivano 3+1 con l'orfano centrato sotto — la
+   stessa malattia della griglia dei cinque passi. Ora è UNA plancia di
+   vetro: i quattro contatori stanno in fila separati da filetti, le cifre
+   sono più compatte e la cerniera si vede. Sotto i 1080px la plancia
+   diventa una 2×2 dichiarata, mai un avanzo. */
+.lp2-conta-quadro {
+  display: inline-flex; align-items: stretch;
+  padding: 22px 10px; border-radius: 22px;
+  background: rgba(255, 255, 255, .62);
+  border: 1px solid var(--border-strong);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow: 0 16px 44px rgba(24, 22, 14, .09);
+  max-width: 100%;
+}
+.lp2-conta-uno { padding: 0 26px; gap: 14px; }
+.lp2-conta-uno + .lp2-conta-uno { border-left: 1px solid color-mix(in srgb, var(--border-strong) 70%, transparent); }
+.lp2-conta-eti { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-secondary); }
+/* Le cifre dentro la plancia: niente doppio vetro. */
+.sfl {
+  padding: 0; border: 0; background: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none;
+  gap: 4px;
+}
+.sfl-c { --sfl-h: 46px; width: 30px; }
+.sfl-c b { font-size: 24px; }
+.sfl-c::after { background: rgba(255, 255, 255, .16); height: 1px; }
+@media (max-width: 1080px) {
+  .lp2-conta-quadro { display: grid; grid-template-columns: 1fr 1fr; row-gap: 24px; padding: 22px 6px; }
+  .lp2-conta-uno:nth-child(3) { border-left: 0; }
+}
+@media (max-width: 560px) {
+  .lp2-conta-quadro { grid-template-columns: 1fr; }
+  .lp2-conta-uno { border-left: 0 !important; padding: 0 18px; }
+  .sfl-c { --sfl-h: 40px; width: 26px; }
+  .sfl-c b { font-size: 21px; }
+}
