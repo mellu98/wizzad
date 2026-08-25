@@ -170,7 +170,19 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
           { id: "ambiente", eti: "Nel suo ambiente", sub: "Sfondo reale cotto nella clip: più immediato, ma quella clip fa una cosa sola." },
         ] as const).map((m) => (
           <button key={m.id} type="button" role="radio" aria-checked={modo === m.id}
-            className={`pgd-modo ${modo === m.id ? "on" : ""}`} onClick={() => setModo(m.id)}>
+            className={`pgd-modo ${modo === m.id ? "on" : ""}`}
+            onClick={() => {
+              if (m.id === modo) return;
+              setModo(m.id);
+              // La posa è legata al fondo con cui è stata generata: tenerla
+              // dopo aver cambiato modo vorrebbe dire clip descritte in un
+              // ambiente reale che partono da un fotogramma su fondo verde.
+              // Non si butta — resta fra le prove, e costava — ma si scollega,
+              // e questo riapre il passo della posa invece di lasciar
+              // proseguire con un materiale che non corrisponde più.
+              if (frame) { setFrame(null); setErr(null); }
+              if (attesa) { setAttesa(false); setFase(null); }
+            }}>
             <b>{m.eti}</b><em>{m.sub}</em>
           </button>
         ))}
@@ -228,6 +240,9 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
                 <option value="16:9">16:9 orizzontale</option>
               </select>
             </div>
+            {prove.length > 0 && !frame && (
+              <p className="pgd-nota">Hai già delle pose qui sotto, ma sono di un altro fondo: scegline una o generane una nuova per questo modo.</p>
+            )}
             {prove.length > 0 && (
               <p className="pgd-nota">Il formato è bloccato: la posa è già stata generata in {formato}. Per cambiarlo, riparti da un&apos;ad nuova.</p>
             )}
@@ -268,7 +283,12 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
 
         {passo === 3 && (
           <div className="pgd-gen">
-            <textarea rows={10} value={testo} onChange={(e) => setTesto(e.target.value)}
+            {/* Cambiare il copione butta la lettura precedente: tenerla
+                significherebbe creare l'ad con le battute di un testo che non
+                esiste più — e il conto in fondo direbbe un numero che non
+                corrisponde a niente. */}
+            <textarea rows={10} value={testo}
+              onChange={(e) => { setTesto(e.target.value); if (battute.length) { setBattute([]); setAvvisi([]); } }}
               placeholder={"Incolla il copione. Le indicazioni visive diventano le prove:\n\nIl russamento non è un problema di naso.\n[ON SCREEN: la via aerea che si stringe]\nLa mandibola scivola indietro e la lingua segue."} />
             <div className="pgd-azioni">
               <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={leggi}>

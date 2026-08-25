@@ -144,7 +144,7 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
       <div className="pgd-modi">
         {MODI.map((m) => (
           <button key={m.id} type="button" className={`pgd-modo ${modo === m.id ? "on" : ""}`}
-            onClick={() => setModo(m.id)}>
+            onClick={() => { setModo(m.id); setScene([]); }}>
             <b>{m.titolo}</b>
             <em>{m.nota}</em>
           </button>
@@ -183,7 +183,7 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
                 </button>
                 <label className="pgd-riga">
                   <span>Torna in campo ogni</span>
-                  <select value={ogniQuante} onChange={(e) => setOgniQuante(Number(e.target.value))}>
+                  <select value={ogniQuante} onChange={(e) => { setOgniQuante(Number(e.target.value)); setScene([]); }}>
                     <option value={1}>ogni scena</option>
                     <option value={2}>una scena sì e una no</option>
                     <option value={3}>una ogni tre</option>
@@ -222,7 +222,11 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
 
         {passo === 2 && (
           <div className="pgd-gen">
-            <textarea rows={10} value={testo} onChange={(e) => setTesto(e.target.value)}
+            {/* Il piano è figlio del copione: se il copione cambia, il piano
+                che hai davanti descrive un'altra ad. Si butta e si ricalcola —
+                guardarlo non costa niente. */}
+            <textarea rows={10} value={testo}
+              onChange={(e) => { setTesto(e.target.value); if (scene.length) setScene([]); }}
               placeholder="Incolla il racconto, così come lo diresti a voce. Si taglia dove la voce respira — a fine frase — e ogni clip dura quanto il pezzo che copre." />
             <div className="pgd-azioni">
               <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={calcola}>
