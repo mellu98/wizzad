@@ -23,7 +23,7 @@ const ANELLO = `M ${X0} ${SU} H ${X1} A ${R} ${R} 0 0 1 ${X1} ${GIU} H ${X0} A $
 const LUNGHEZZA = (X1 - X0) * 2 + Math.PI * R * 2;
 const GIRO = 16; // secondi
 const quando = (d: number) => (GIRO * d) / LUNGHEZZA;
-const ALTEZZA = 430;
+const ALTEZZA = 470;
 
 // L'obiettivo, non la funzione: cosa hai in mano quando lo step è finito.
 const STAZIONI = [
@@ -81,7 +81,7 @@ export default function SitoCiclo() {
               </g>
             ))}
 
-            <text x={500} y={280} textAnchor="middle" className="cic-eti">IL GIRO RIPARTE — SENZA RIPAGARE LE CLIP</text>
+            <text x={500} y={446} textAnchor="middle" className="cic-eti">IL GIRO RIPARTE — SENZA RIPAGARE LE CLIP</text>
 
             {RITORNO.map((r) => (
               <g key={r.nome} className="cic-st ritorno" style={{ animationDelay: `${quando(LUNGHEZZA / 2 + (X1 - r.x)).toFixed(2)}s` }}>

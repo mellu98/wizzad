@@ -13927,7 +13927,7 @@ body:has(.lp2) { background: #faf9f6; }
 /* Le card: una per stazione, titolo e obiettivo. Quiete finché la cometa
    non arriva, poi si alzano — il ritmo racconta l'ordine del lavoro. */
 .cic-card {
-  position: absolute; top: 41%; transform: translateX(-50%);
+  position: absolute; top: 37.4%; transform: translateX(-50%);
   width: 13.2%; text-align: left;
   padding: 1.1cqw 1.15cqw; border-radius: 1.1cqw;
   background: #fff; border: 1px solid var(--border);
