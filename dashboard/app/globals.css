@@ -13444,3 +13444,59 @@ body:has(.lp2) { background: #faf9f6; }
 .lp2-navwrap.scuro .sn2-mega .sn2-voce:hover { background: rgba(255, 255, 255, .08); }
 @media (max-width: 860px) { .sn2-mega { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sn2-mega { animation: none; } }
+
+/* ── I cinque passi come percorso, non come catalogo ──────────────────────
+   Cinque card in una griglia da quattro colonne lasciano SEMPRE un'orfana
+   sulla seconda riga: il problema era la forma, non il contenuto. Un
+   processo si legge in verticale — una spina che collega i pallini, ogni
+   passo una riga con il testo largo e la sua figura a destra. La sequenza
+   torna a essere una sequenza, e il quinto passo è l'arrivo, non l'avanzo. */
+.lp2-flusso {
+  display: flex; flex-direction: column; gap: 0;
+  max-width: 880px; margin: 52px auto 0; position: relative;
+}
+.lp2-flusso::before {
+  content: ""; position: absolute; left: 16px; top: 28px; bottom: 28px; width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg,
+    rgba(109, 90, 230, 0), rgba(109, 90, 230, .45) 10%,
+    rgba(164, 79, 208, .45) 90%, rgba(164, 79, 208, 0));
+}
+.lp2-fl, .lp2-fl:hover {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 240px;
+  grid-template-areas: "n tit fig" "n testo fig";
+  column-gap: 26px; row-gap: 8px; align-content: center;
+  padding: 26px 0; border-radius: 0;
+  background: transparent; border: 0; box-shadow: none; transform: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.lp2-fl + .lp2-fl { border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent); }
+.lp2-fl-n {
+  grid-area: n; position: static; align-self: start; margin-top: 2px;
+  box-shadow: 0 0 0 6px #faf9f6, 0 6px 16px rgba(109, 90, 230, .25);
+}
+.lp2-fl b { grid-area: tit; font-size: 17px; font-weight: 650; letter-spacing: -.01em; align-self: end; }
+.lp2-fl p { grid-area: testo; font-size: 13.5px; max-width: 54ch; align-self: start; }
+.lp2-fl-fig {
+  grid-area: fig; height: 96px; align-self: center; border-radius: 14px;
+  background: rgba(255, 255, 255, .62); border: 1px solid var(--border-strong);
+  transition: border-color .25s ease, box-shadow .25s ease;
+}
+.lp2-fl:hover .lp2-fl-fig {
+  border-color: rgba(124, 108, 240, .45);
+  box-shadow: 0 10px 26px rgba(109, 90, 230, .12);
+}
+/* L'ultimo pallino è l'arrivo: si accende del verde della consegna. */
+.lp2-fl:last-child .lp2-fl-n {
+  background: linear-gradient(135deg, #2eaf7d, #4fd0a4);
+  box-shadow: 0 0 0 6px #faf9f6, 0 6px 16px rgba(46, 175, 125, .3);
+}
+@media (max-width: 720px) {
+  .lp2-fl, .lp2-fl:hover {
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-areas: "n tit" "n testo" "n fig";
+    padding: 22px 0;
+  }
+  .lp2-fl-fig { width: 100%; margin-top: 8px; height: 84px; }
+}
