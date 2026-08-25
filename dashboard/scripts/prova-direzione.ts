@@ -19,7 +19,7 @@ const conBeat = [
   base(0, { beat: "Domanda" }), base(1, { beat: "Risposta" }),
   base(2, { beat: "Domanda" }), base(3, { beat: "Risposta" }),
 ];
-const a = completaDirezione(conBeat, { avatarId: 5, hostAvatarId: 8, luogoId: 3, ambienteId: null, voci: { 5: "voceOspite", 8: "voceHost" } });
+const a = completaDirezione(conBeat, { avatarId: 5, hostAvatarId: 8, luogoId: 3, ambienteId: null, setUrl: "https://x/set.jpg", voci: { 5: "voceOspite", 8: "voceHost" } });
 ok(a.dueVoci, "due volti distinti = dialogo");
 ok(a.patch.length === 4, `quattro patch, ${a.patch.length}`);
 ok(a.patch[0].campi.avatar_id === 8, "Domanda → chi conduce");
@@ -97,6 +97,12 @@ ok(v.get(102) === 29, `dopo 29 e 28 la terza torna a 29: ${v.get(102)}`);
 ok(v.get(103) === 28, `e la quarta a 28: ${v.get(103)}`);
 ok(v.get(104) === 29 && v.get(105) === 28, "l'alternanza prosegue oltre il cambio di beat");
 ok(r.bloccanti.some((x) => x.includes("dedotto dalle scene")), "e si dice che il progetto non dichiara chi conduce");
+
+// ── 10. Il set: senza, i vestiti cambiano fra una clip e l'altra ─────────
+const senzaSet = completaDirezione([base(0)], { avatarId: 5, hostAvatarId: null, luogoId: 3, ambienteId: null });
+ok(senzaSet.bloccanti.some((x) => x.includes("set bloccato")), "il set mancante si dichiara");
+const conSet = completaDirezione([base(0)], { avatarId: 5, hostAvatarId: null, luogoId: 3, ambienteId: null, setUrl: "https://x/s.jpg" });
+ok(!conSet.bloccanti.some((x) => x.includes("set bloccato")), "col set non si dice niente");
 
 console.log(ko === 0 ? "OK — tutte le prove passate" : `${ko} prove fallite`);
 process.exit(ko === 0 ? 0 : 1);

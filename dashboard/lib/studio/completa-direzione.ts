@@ -41,6 +41,8 @@ export type ContestoProgetto = {
   /** i fotogrammi di partenza per ruolo, quando esistono (podcast) */
   frameOspite?: string | null;
   frameConduce?: string | null;
+  /** il set bloccato del progetto: la foto che tiene vestiti, luce e stanza */
+  setUrl?: string | null;
 };
 
 export type Patch = {
@@ -201,6 +203,12 @@ export function completaDirezione(scene: ScenaDaCompletare[], ctx: ContestoProge
   }
   if (!ctx.luogoId && !ctx.ambienteId) {
     bloccanti.push("Nessun luogo né ambiente sulla serie: ogni scena inventerà la sua stanza.");
+  }
+  // Il SET è l'unica cosa che tiene i vestiti fra due generazioni che non si
+  // ricordano fra loro: senza, il maglione cambia colore fra la clip 2 e la 3
+  // e l'ad si scopre da rifare in montaggio.
+  if (!ctx.setUrl && scene.some((s) => (s.speech ?? "").trim())) {
+    bloccanti.push("Nessun set bloccato: vestiti, luce e posizione della camera cambieranno da una clip all'altra.");
   }
 
   return {

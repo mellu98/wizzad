@@ -5,6 +5,7 @@ import { importaCopione } from "@/lib/studio/importa-copione";
 import { scriviRegie } from "@/lib/studio/regia-ai";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { interpretaCopy, type ScenaInterpretata } from "@/lib/studio/copy-interprete";
+import { completaProgetto } from "@/lib/studio/direzione";
 
 export const dynamic = "force-dynamic";
 // Le regie sono una chiamata di testo con tutto il copione: costa millesimi
@@ -130,6 +131,12 @@ export async function POST(req: Request) {
   if (eIns) return NextResponse.json({ ok: false, error: eIns.message }, { status: 500 });
   const create = (nuove as { id: number; idx: number }[]) ?? [];
 
+  // La direzione si completa da sola, subito: volto, luogo, mani e voce
+  // scendono sulle scene appena nate. È il momento in cui servono — un'ad
+  // importata con quindici scene senza volto è un'ad che si scopre
+  // incoerente dopo aver pagato quindici clip.
+  const dir = await completaProgetto(pid).catch(() => null);
+
   // Le regie, subito: la battuta è del copywriter e non si tocca — quello
   // che manca è la traduzione visiva, e l'indicazione ON SCREEN è il brief.
   const perIdx = new Map<number, { indicazione: string | null }>(
@@ -151,5 +158,6 @@ export async function POST(req: Request) {
     durata_totale: daAI ? letto.scene.reduce((t, s) => t + s.durata, 0) : esito.durataTotale,
     avvisi: daAI ? [...letto.avvisi, ...esito.avvisi] : [...esito.avvisi, ...(letto.error ? [letto.error] : [])],
     regie: regie.ok ? { scritte: regie.scritte } : { errore: regie.error },
+    direzione: dir ? { completate: dir.scritte, resta: dir.resta, bloccanti: dir.bloccanti } : null,
   });
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { completaProgetto } from "@/lib/studio/direzione";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
@@ -127,12 +128,20 @@ export async function POST(req: Request) {
       return Array.from({ length: n }, (_, k) => ({
         brand: brandCorrente, project_id: pid, idx: ++idx,
         section: s.id, beat: n > 1 ? `${s.label} · ${k + 1}/${n}` : s.label,
+        // Le mani dichiarate alla nascita: è il default documentato, e senza
+        // il modello ci mette un oggetto a caso — quasi sempre un prodotto
+        // che non è il nostro. Lasciarlo vuoto significava 28 scene su 28
+        // senza dichiarazione, che è come misurarlo sui dati veri.
+        shot: "libere",
         duration_s: s.durata, status: "draft",
       }));
     });
     const ins = await supabase.from("studio_scenes").insert(righe);
     if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
     await supabase.from("studio_projects").update({ flow: flow.id, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", (await brandAttivo()));
+    // Le scene di un flow nascono vuote per costruzione: la direzione le
+    // riempie subito con quello che il progetto già sa.
+    await completaProgetto(pid).catch(() => null);
 
     const back = await supabase.from("studio_scenes").select("id").eq("project_id", pid).eq("brand", (await brandAttivo()));
     return NextResponse.json({ ok: true, n: righe.length, totale: ((back.data as unknown[]) ?? []).length, flow: flow.nome });
@@ -159,6 +168,7 @@ export async function POST(req: Request) {
       Array.from({ length: n }, (_, k) => ({
         brand: brandQui, project_id: pid, idx: dopo + k + 1,
         section: sez.id, beat: n > 1 ? `${sez.label} · ${k + 1}/${n}` : sez.label,
+        shot: "libere",
         duration_s: sez.durata, status: "draft",
       })),
     ).select("id");
@@ -478,10 +488,16 @@ export async function POST(req: Request) {
 
     const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
 
+    // Scritto il copy, la direzione si chiude da sola: chi parla è appena
+    // stato deciso battuta per battuta, ed è il momento in cui volto, voce e
+    // luogo vanno sulle scene — non dopo, quando le clip sono già partite.
+    const dir = await completaProgetto(pid).catch(() => null);
+
     return NextResponse.json({
       ok: true, scritte: esito.length, esito, tokens,
       angolo: angolo || null, angolo_da: angoloDa || null,
       fuori_budget: esito.filter((e) => e.stato === "lungo").length,
+      direzione: dir ? { completate: dir.scritte, resta: dir.resta, bloccanti: dir.bloccanti } : null,
     });
   }
 

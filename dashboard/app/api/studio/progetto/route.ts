@@ -138,6 +138,12 @@ export async function POST(req: Request) {
     const brandCorrente = await brandAttivo();
     await supabase.from("studio_scenes").insert(BEAT_DEFAULT.map((beat, i) => ({
       brand: brandCorrente, project_id: id, idx: i + 1, beat, duration_s: 8, status: "draft",
+      // Il default dichiarato, dalla nascita: vedi flow/route.ts.
+      shot: "libere",
+      // Il volto del progetto scende subito sulla scena: una scena che non lo
+      // eredita finisce a chiedersi chi è, e in un dialogo prende quello
+      // sbagliato.
+      avatar_id: Number(body.avatar_id) || null,
     })));
   }
   return NextResponse.json({ ok: true, id });
