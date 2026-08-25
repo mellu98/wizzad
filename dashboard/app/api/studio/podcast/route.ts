@@ -23,11 +23,11 @@ export async function POST(req: Request) {
     // interpreta
     testo?: string; conduce?: string; ospite?: string; progetto_id?: number;
     // genera_luogo / genera_inquadratura
-    descrizione?: string; formato?: string; luogo_url?: string; aspetto?: string;
+    descrizione?: string; formato?: string; luogo_url?: string; aspetto?: string; look_url?: string;
     ruolo?: "conduce" | "ospite"; avatar_id?: number;
     // applica
     battute?: { ruolo?: string; speech?: string; durata?: number; indicazione?: string | null }[];
-    avatar_conduce?: number; avatar_ospite?: number;
+    avatar_conduce?: number; avatar_ospite?: number; modo?: string;
     frame_conduce?: string; frame_ospite?: string; luogo_id?: number;
     sostituisci?: boolean;
   };
@@ -67,6 +67,45 @@ export async function POST(req: Request) {
       : NextResponse.json({ ok: false, error: r.error }, { status: 400 });
   }
 
+  // ── Il look: come è vestito, come referenza e non come frase ──────────
+  //
+  // «Maglione blu» scritto nel prompt è un'intenzione: ogni generazione lo
+  // interpreta a modo suo e alla terza clip il blu è un altro blu. Una FOTO
+  // del look invece si ri-allega identica, ed è l'unica cosa che tiene il
+  // vestiario fra due generazioni che non si ricordano fra loro.
+  if (body.azione === "genera_look") {
+    const ruolo = body.ruolo === "conduce" ? "conduce" : "ospite";
+    const avatarId = Number(body.avatar_id) || null;
+    let foto: string[] = [];
+    let nome = ruolo === "conduce" ? "the host" : "the guest";
+    if (avatarId) {
+      const { data } = await supabase.from("studio_avatars")
+        .select("name, reference_urls").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
+      const a = data as { name: string; reference_urls: string[] | null } | null;
+      if (a) { nome = a.name; foto = (a.reference_urls ?? []).slice(0, 4); }
+    }
+    if (foto.length === 0) {
+      return NextResponse.json({ ok: false, error: "Questo avatar non ha foto di riferimento: senza, il look nascerebbe su un volto inventato." }, { status: 400 });
+    }
+    const aspetto = String(body.aspetto ?? "").trim();
+    const r = await avviaImmagine({
+      prompt: [
+        `Photorealistic upper-body portrait of ${nome} against a plain neutral background.`,
+        aspetto ? `Wardrobe: ${aspetto}.` : "Wardrobe: a simple, well-fitting outfit suitable for a filmed interview.",
+        "Standing straight, arms relaxed, neutral expression, even soft studio light.",
+        "The purpose of this image is to LOCK the wardrobe: garment, colour and details must be clearly visible.",
+        "No text, no logos, no watermarks.",
+      ].join(" "),
+      aspectRatio: formato,
+      riferimenti: foto,
+      riferimentiEtichettati: foto.map((u) => ({ url: u, ruolo: "avatar", etichetta: `the face of ${nome}` })),
+      op: `podcast-look-${ruolo}`,
+    });
+    return r.ok
+      ? NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima })
+      : NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+  }
+
   // ── Le due inquadrature: la persona seduta in QUEL luogo ──────────────
   if (body.azione === "genera_inquadratura") {
     const ruolo = body.ruolo === "conduce" ? "conduce" : "ospite";
@@ -86,15 +125,20 @@ export async function POST(req: Request) {
     if (!luogoUrl) {
       return NextResponse.json({ ok: false, error: "Prima il luogo: senza il set allegato le due camere finiscono in due stanze diverse." }, { status: 400 });
     }
+    // Il look, quando c'è, è il terzo riferimento: volto dalle foto, stanza
+    // dal set, VESTITI da qui. Sono tre cose diverse e vanno etichettate,
+    // altrimenti il modello le fonde in una media di tutte e tre.
+    const lookUrl = String(body.look_url ?? "").startsWith("http") ? String(body.look_url) : null;
     const r = await avviaImmagine({
       prompt: promptInquadratura(
         { ruolo, avatarId, nome, aspetto: String(body.aspetto ?? "") },
         String(body.descrizione ?? ""), formato,
       ),
       aspectRatio: formato,
-      riferimenti: [luogoUrl, ...foto],
+      riferimenti: [luogoUrl, ...(lookUrl ? [lookUrl] : []), ...foto],
       riferimentiEtichettati: [
         { url: luogoUrl, ruolo: "luogo", etichetta: "the room: keep walls, furniture and lighting identical" },
+        ...(lookUrl ? [{ url: lookUrl, ruolo: "look", etichetta: `the exact wardrobe of ${nome}: same garment, same colour` }] : []),
         ...foto.map((u) => ({ url: u, ruolo: "avatar", etichetta: `the face of ${nome}` })),
       ],
       projectId: body.progetto_id ?? null,
@@ -153,8 +197,11 @@ export async function POST(req: Request) {
       for (const a of (data as { id: number; voice_id: string | null }[]) ?? []) voci.set(a.id, a.voice_id);
     }
 
+    const modo = ["singolo", "conversazione", "conversazione_broll"].includes(String(body.modo))
+      ? (body.modo as "singolo" | "conversazione" | "conversazione_broll")
+      : "conversazione";
     const esito = await creaScenePodcast({
-      progettoId: pid, battute,
+      progettoId: pid, modo, battute,
       avatarConduce, avatarOspite,
       frameConduce: String(body.frame_conduce ?? "").startsWith("http") ? String(body.frame_conduce) : null,
       frameOspite: String(body.frame_ospite ?? "").startsWith("http") ? String(body.frame_ospite) : null,
@@ -169,9 +216,13 @@ export async function POST(req: Request) {
     // comunque, con l'errore vero in mano.
     const { data: nuove } = await supabase.from("studio_scenes")
       .select("id, idx").eq("project_id", pid).eq("brand", BRAND).order("idx");
-    const regie = await scriviRegie(pid, ((nuove as { id: number; idx: number }[]) ?? []).map((s) => ({
-      id: s.id,
-      indicazione: battute[s.idx]?.indicazione ?? null,
+    // L'indicazione per la regia si rilegge dalla scena, non dall'indice
+    // della battuta: in modalità b-roll le scene sono più delle battute, e
+    // l'indice si sposta.
+    const { data: perRegia } = await supabase.from("studio_scenes")
+      .select("id, direttive").eq("project_id", pid).eq("brand", BRAND).order("idx");
+    const regie = await scriviRegie(pid, ((perRegia as { id: number; direttive: string | null }[]) ?? []).map((s) => ({
+      id: s.id, indicazione: s.direttive,
     })));
 
     return NextResponse.json({

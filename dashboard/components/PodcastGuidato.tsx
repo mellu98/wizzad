@@ -30,6 +30,9 @@ const PASSI = [
 export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
   const router = useRouter();
   const [passo, setPasso] = useState<1 | 2 | 3 | 4 | 5>(1);
+  // I tre modi: cambia cosa si VEDE mentre si sente una battuta, quindi
+  // cambia quante camere servono e quante clip si pagano.
+  const [modo, setModo] = useState<"singolo" | "conversazione" | "conversazione_broll">("conversazione");
   const [nome, setNome] = useState("");
   const [formato, setFormato] = useState("9:16");
 
@@ -38,17 +41,29 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
   const [aspettoConduce, setAspettoConduce] = useState("");
   const [aspettoOspite, setAspettoOspite] = useState("");
 
+  // Il LOOK di ciascuno: una foto di riferimento (caricata o generata) che
+  // vale come «così deve essere vestito». Tre strade — la carichi, la
+  // descrivi, o te la fai generare e scegli fra le prove — perché il
+  // vestiario è la cosa che cambia in silenzio da una clip all'altra.
+  const [lookConduce, setLookConduce] = useState<string | null>(null);
+  const [lookOspite, setLookOspite] = useState<string | null>(null);
+
   const [luogoDesc, setLuogoDesc] = useState("");
   const [luogoUrl, setLuogoUrl] = useState<string | null>(null);
   const [frameConduce, setFrameConduce] = useState<string | null>(null);
   const [frameOspite, setFrameOspite] = useState<string | null>(null);
+  // Le prove: ogni generazione si aggiunge invece di sostituire, così si
+  // sceglie fra quelle fatte. Una generazione buttata è una generazione
+  // pagata, e rigenerare «finché non esce» è il modo più caro di lavorare.
+  const [prove, setProve] = useState<Record<string, string[]>>({});
 
   const [testo, setTesto] = useState("");
   const [battute, setBattute] = useState<Battuta[]>([]);
   const [avvisi, setAvvisi] = useState<string[]>([]);
   const [via, setVia] = useState<"lettura" | "modello" | null>(null);
 
-  const [attesa, setAttesa] = useState<"luogo" | "conduce" | "ospite" | null>(null);
+  type Cosa = "luogo" | "conduce" | "ospite" | "look-conduce" | "look-ospite";
+  const [attesa, setAttesa] = useState<Cosa | null>(null);
   const [busy, setBusy] = useState(false);
   const [fase, setFase] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -59,6 +74,30 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const nomeDi = (id: string) => avatars.find((a) => String(a.id) === id)?.name ?? "";
+
+  // Il look caricato a mano: una foto vale più di qualunque descrizione,
+  // perché si ri-allega identica invece di essere reinterpretata ogni volta.
+  async function caricaLook(ruolo: "conduce" | "ospite", file: File) {
+    setBusy(true); setErr(null);
+    try {
+      const firma = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "firma", nome: file.name }),
+      })).json();
+      if (!firma.ok) throw new Error(firma.error);
+      const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
+      if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
+      const pub = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
+      })).json();
+      if (!pub.ok) throw new Error(pub.error);
+      if (ruolo === "conduce") setLookConduce(pub.url); else setLookOspite(pub.url);
+      setProve((pv) => ({ ...pv, [`look-${ruolo}`]: [pub.url, ...(pv[`look-${ruolo}`] ?? [])].slice(0, 6) }));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
   const avatarConduce = avatars.find((a) => String(a.id) === idConduce) ?? null;
   const avatarOspite = avatars.find((a) => String(a.id) === idOspite) ?? null;
 
@@ -67,7 +106,9 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
   useEffect(() => {
     if (!attesa) return;
     let vivo = true;
-    const op = attesa === "luogo" ? "podcast-luogo" : `podcast-inquadratura-${attesa}`;
+    const op = attesa === "luogo" ? "podcast-luogo"
+      : attesa.startsWith("look-") ? `podcast-look-${attesa.slice(5)}`
+        : `podcast-inquadratura-${attesa}`;
     const giro = async () => {
       if (!vivo) return;
       await fetch("/api/studio/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
@@ -75,9 +116,12 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
       const trovato = (j?.feed ?? []).find((a: { id: number; op: string | null; url: string; kind: string }) =>
         a.kind === "image" && a.op === op && a.id > daId.current && a.url);
       if (trovato) {
+        setProve((p) => ({ ...p, [attesa]: [trovato.url, ...(p[attesa] ?? [])].slice(0, 6) }));
         if (attesa === "luogo") setLuogoUrl(trovato.url);
         else if (attesa === "conduce") setFrameConduce(trovato.url);
-        else setFrameOspite(trovato.url);
+        else if (attesa === "ospite") setFrameOspite(trovato.url);
+        else if (attesa === "look-conduce") setLookConduce(trovato.url);
+        else setLookOspite(trovato.url);
         setAttesa(null); setFase(null);
         return;
       }
@@ -92,23 +136,33 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
     daId.current = (j?.feed ?? []).reduce((m: number, a: { id: number }) => Math.max(m, a.id), 0);
   }
 
-  async function genera(cosa: "luogo" | "conduce" | "ospite") {
+  async function genera(cosa: Cosa) {
     setBusy(true); setErr(null);
     try {
       await segnaFeed();
+      const ruolo = cosa.replace("look-", "") as "conduce" | "ospite";
       const body = cosa === "luogo"
         ? { azione: "genera_luogo", descrizione: luogoDesc, formato }
-        : {
-          azione: "genera_inquadratura", ruolo: cosa, formato,
-          avatar_id: Number(cosa === "conduce" ? idConduce : idOspite) || undefined,
-          aspetto: cosa === "conduce" ? aspettoConduce : aspettoOspite,
-          luogo_url: luogoUrl, descrizione: luogoDesc,
-        };
+        : cosa.startsWith("look-")
+          ? {
+            azione: "genera_look", ruolo, formato,
+            avatar_id: Number(ruolo === "conduce" ? idConduce : idOspite) || undefined,
+            aspetto: ruolo === "conduce" ? aspettoConduce : aspettoOspite,
+          }
+          : {
+            azione: "genera_inquadratura", ruolo, formato,
+            avatar_id: Number(ruolo === "conduce" ? idConduce : idOspite) || undefined,
+            aspetto: ruolo === "conduce" ? aspettoConduce : aspettoOspite,
+            look_url: ruolo === "conduce" ? lookConduce : lookOspite,
+            luogo_url: luogoUrl, descrizione: luogoDesc,
+          };
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
       }).then((x) => x.json());
       if (!r.ok) throw new Error(r.error ?? "non partita");
-      setFase(cosa === "luogo" ? "Genero il set… (un minuto)" : "Genero l'inquadratura… (un minuto)");
+      setFase(cosa === "luogo" ? "Genero il set… (un minuto)"
+        : cosa.startsWith("look-") ? "Genero il look… (un minuto)"
+          : "Genero l'inquadratura… (un minuto)");
       setAttesa(cosa);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -162,7 +216,7 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
       const a = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          azione: "applica", progetto_id: p.id, battute,
+          azione: "applica", progetto_id: p.id, modo, battute,
           avatar_conduce: Number(idConduce) || undefined,
           avatar_ospite: Number(idOspite) || undefined,
           frame_conduce: frameConduce, frame_ospite: frameOspite,
@@ -180,7 +234,9 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
 
   const ok1 = idConduce !== "" && idOspite !== "" && idConduce !== idOspite;
   const ok2 = !!luogoUrl;
-  const ok3 = !!frameConduce && !!frameOspite;
+  // In modalità singola la seconda camera non esiste: chiederla sarebbe una
+  // clip pagata per una persona che non entra mai in campo.
+  const ok3 = modo === "singolo" ? !!frameOspite : (!!frameConduce && !!frameOspite);
   const ok4 = battute.length > 0;
   const puoi = (n: number) => n === 1 || (n === 2 && ok1) || (n === 3 && ok1 && ok2) || (n === 4 && ok3) || (n === 5 && ok4);
 
@@ -189,6 +245,19 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
       <div className="pgd-head">
         <h1>🎙 Conversazione podcast</h1>
         <p>Il formato più facile da rovinare: due persone, un posto solo, e ogni clip deve sembrare girata nello stesso minuto delle altre. Qui il materiale si blocca prima delle parole.</p>
+      </div>
+
+      <div className="pgd-modi" role="radiogroup" aria-label="Come è fatta la conversazione">
+        {([
+          { id: "singolo", eti: "Uno in campo", sub: "Si vede solo l'ospite; le domande sono voce fuori campo. Una camera sola, meno clip da pagare." },
+          { id: "conversazione", eti: "Due in campo", sub: "Due camere fisse, si stacca da uno all'altro. Stesso luogo, stessi vestiti, stessa inquadratura." },
+          { id: "conversazione_broll", eti: "Due + b-roll", sub: "Come sopra, e ogni indicazione del copione diventa un inserto muto da montare sopra il parlato." },
+        ] as const).map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={modo === m.id}
+            className={`pgd-modo ${modo === m.id ? "on" : ""}`} onClick={() => setModo(m.id)}>
+            <b>{m.eti}</b><em>{m.sub}</em>
+          </button>
+        ))}
       </div>
 
       <div className="pgd-passi" role="tablist">
@@ -233,6 +302,36 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
                   ) : null}
                   <textarea rows={2} value={asp} onChange={(e) => setAsp(e.target.value)}
                     placeholder="Com'è vestito: «maglione blu a collo alto, orologio nero» — resta identico in tutte le clip" />
+                  {/* Le tre strade del look: descriverlo (sopra), generarlo o
+                      caricarne una foto. Le ultime due producono un
+                      RIFERIMENTO, che è l'unica cosa che tiene il vestiario
+                      fra due generazioni che non si ricordano fra loro. */}
+                  <div className="pgd-azioni">
+                    <button className="tk-btn" type="button" disabled={busy || attesa !== null || !id}
+                      onClick={() => genera(`look-${ruolo}` as Cosa)}>
+                      {attesa === `look-${ruolo}` ? "Genero il look…" : "✦ Genera il look"}
+                    </button>
+                    <label className="pgd-carica">
+                      Carica una foto
+                      <input type="file" accept="image/*" hidden disabled={busy}
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) caricaLook(ruolo, f); e.target.value = ""; }} />
+                    </label>
+                  </div>
+                  {(prove[`look-${ruolo}`] ?? []).length > 0 && (
+                    <div className="pgd-prove">
+                      {(prove[`look-${ruolo}`] ?? []).map((u) => {
+                        const scelto = (ruolo === "conduce" ? lookConduce : lookOspite) === u;
+                        return (
+                          <button key={u} type="button" className={`pgd-prova ${scelto ? "on" : ""}`}
+                            onClick={() => (ruolo === "conduce" ? setLookConduce(u) : setLookOspite(u))}
+                            title={scelto ? "È il look scelto" : "Scegli questo look"}>
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={u} alt="" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -275,7 +374,7 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
 
         {passo === 3 && (
           <div className="pgd-due">
-            {(["ospite", "conduce"] as const).map((ruolo) => {
+            {(modo === "singolo" ? (["ospite"] as const) : (["ospite", "conduce"] as const)).map((ruolo) => {
               const url = ruolo === "conduce" ? frameConduce : frameOspite;
               const chi = ruolo === "conduce" ? avatarConduce : avatarOspite;
               return (
@@ -288,8 +387,20 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
                     : <div className="pgd-vuoto">Non ancora generata</div>}
                   <button className="tk-btn" type="button" disabled={busy || attesa !== null || !luogoUrl}
                     onClick={() => genera(ruolo)}>
-                    {attesa === ruolo ? "Genero…" : url ? "↻ Rigenera" : "✦ Genera l'inquadratura"}
+                    {attesa === ruolo ? "Genero…" : url ? "↻ Un'altra prova" : "✦ Genera l'inquadratura"}
                   </button>
+                  {(prove[ruolo] ?? []).length > 1 && (
+                    <div className="pgd-prove">
+                      {(prove[ruolo] ?? []).map((u) => (
+                        <button key={u} type="button" className={`pgd-prova ${url === u ? "on" : ""}`}
+                          onClick={() => (ruolo === "conduce" ? setFrameConduce(u) : setFrameOspite(u))}
+                          title="Scegli questa inquadratura">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={u} alt="" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               );
             })}
