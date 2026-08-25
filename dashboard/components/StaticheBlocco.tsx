@@ -345,6 +345,9 @@ export default function StaticheBlocco({
             <select value={modello} onChange={(e) => setModello(e.target.value)}>
               {modelli.map((m) => <option key={m.id} value={m.model_id}>{m.label} · {eur(m.stima)}</option>)}
             </select>
+            <em className="stb-nota">
+              {t("Su una statica il testo è dentro l'immagine: il primo della lista è il motore che scrive meglio. Per tenere un volto, Nano Banana resta più fedele.")}
+            </em>
           </label>
           <label><span>{t("Formato")}</span>
             <select value={formato} onChange={(e) => setFormato(e.target.value)}>

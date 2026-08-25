@@ -57,7 +57,14 @@ export default async function StatichePage() {
       stili={stili.filter((s) => s.attivo !== false).map((s) => ({ id: s.id, nome: s.nome, icon: s.icon }))}
       // Un motore senza riferimenti non serve qui: tutto il lotto nasce da
       // un'immagine di partenza, e chi non la accetta produrrebbe altro.
-      modelli={modelli.filter((m) => m.enabled && m.ref_field).map((m) => ({ id: m.id, label: m.label, model_id: m.model_id, stima: m.stima }))}
+      // Qui il testo va DENTRO l'immagine, ed è l'unico posto dello Studio dove
+      // è così: per le clip le scritte sono un livello del montaggio. Il motore
+      // che sbaglia una lettera in un hook rende l'immagine impubblicabile, per
+      // questo davanti va quello che scrive — resta cambiabile, e la scelta è
+      // dichiarata, non nascosta in un default.
+      modelli={modelli.filter((m) => m.enabled && m.ref_field)
+        .sort((a, b) => Number(b.model_id.startsWith("gpt-image")) - Number(a.model_id.startsWith("gpt-image")))
+        .map((m) => ({ id: m.id, label: m.label, model_id: m.model_id, stima: m.stima }))}
       lotti={((lottiRes.data as Record<string, unknown>[]) ?? []).map((l) => ({
         id: Number(l.id), nome: String(l.nome), stato: String(l.stato),
         lingue: (l.lingue as string[]) ?? [], varianti: Number(l.varianti),
