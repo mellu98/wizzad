@@ -96,12 +96,6 @@ export default function ModelliGallery({ organici, ads, oltre }: Props) {
         </button>
       </div>
 
-      {lista.length === 0 && (
-        <p className="mdl-vuoto">
-          {t("Qui non c'è ancora niente. I modelli si aggiungono dalla curatela: una card senza video di riferimento non aiuta nessuno, quindi resta nascosta finché il video non c'è.")}
-        </p>
-      )}
-
       <div className="mdl-griglia">
         {lista.map((m) => (
           <button key={m.id} type="button" className="mdl-card" onClick={() => { setAperto(m); setErrore(null); }}>

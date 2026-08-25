@@ -12226,8 +12226,12 @@ a.clh-av:hover { border-color: var(--accent); }
   border: 1px solid var(--border-strong);
 }
 .fg-piu.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+/* Il campo vive dentro un guscio: è il guscio che porta le due luci, perché
+   `.luci` disegna sul proprio bordo e un textarea con un pseudo-elemento
+   dentro non esiste. Il raggio deve stare qui — `.luci` lo eredita. */
+.fg-campo { flex: 1; min-width: 0; border-radius: 12px; display: flex; }
 .fg-riga1 textarea {
-  flex: 1; resize: none; min-height: 38px; max-height: 120px;
+  flex: 1; resize: none; min-height: 38px; max-height: 120px; width: 100%;
   background: var(--bg); color: var(--ink); border: 1px solid var(--border);
   border-radius: 12px; padding: 9px 12px; font-size: 13.5px; font-family: inherit;
   line-height: 1.45; outline: none;
@@ -14467,6 +14471,20 @@ body:has(.lp2) { background: #faf9f6; }
 @media (prefers-reduced-motion: reduce) {
   .luci::before, .luci::after { animation: none; }
 }
+/* Il bottone che apre il picker dei volti: mostra la faccia scelta, non il
+   nome. È l'unica informazione che serve per sapere se hai scelto giusto. */
+.pgd-volto { display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer;
+  padding: 7px 12px 7px 7px; border-radius: 12px; text-align: left;
+  background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink);
+  transition: border-color .15s ease; }
+.pgd-volto:hover { border-color: var(--accent); }
+.pgd-volto img, .pgd-volto-v { width: 34px; height: 34px; border-radius: 9px; flex: none;
+  object-fit: cover; display: flex; align-items: center; justify-content: center;
+  background: var(--surface-2); font-size: 15px; }
+.pgd-volto > span { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.pgd-volto em { font-style: normal; font-size: 11px; color: var(--ink-muted); flex: none; }
+
 /* Le foto da usare: selezionabili, al massimo due per persona. */
 .pgd-eti { font-size: 11.5px; font-weight: 600; color: var(--ink-secondary); }
 .pgd-eti em { font-style: normal; color: var(--ink-muted); font-weight: 500; }

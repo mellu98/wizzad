@@ -15,6 +15,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import AvatarPicker from "@/components/AvatarPicker";
 import { LINGUE } from "@/lib/lingue";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
@@ -48,6 +49,7 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   const [formato, setFormato] = useState("9:16");
 
   const [idConduce, setIdConduce] = useState("");
+  const [picker, setPicker] = useState<"conduce" | "ospite" | null>(null);
   const [idOspite, setIdOspite] = useState("");
   const [aspettoConduce, setAspettoConduce] = useState("");
   const [aspettoOspite, setAspettoOspite] = useState("");
@@ -379,8 +381,12 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
       </div>
       <p className="pgd-guida">{PASSI[passo - 1].guida}</p>
 
-      <div className={`pgd-corpo luci ${attesa || busy ? "in-corsa" : ""}`}
-        style={{ "--giro": attesa || busy ? "1.6s" : "11s", "--spessore": "1px" } as React.CSSProperties}>
+      {/* Le due luci giravano intorno a QUESTO blocco, che è alto quanto la
+          pagina: a quella misura i due archi del gradiente si leggono come
+          due poligoni che attraversano lo schermo, non come un bordo. Un
+          effetto pensato per una barra non regge una tela — è stato spostato
+          dove la sua misura è giusta, il campo del prompt in /studio/genera. */}
+      <div className={`pgd-corpo ${attesa || busy ? "in-corsa" : ""}`}>
         {passo === 1 && (
           <div className="pgd-due">
             {(["conduce", "ospite"] as const).map((ruolo) => {
@@ -393,10 +399,17 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
                 <div className="pgd-card" key={ruolo}>
                   <b>{ruolo === "conduce" ? "🎤 Chi conduce" : "💬 Chi risponde"}</b>
                   <em>{ruolo === "conduce" ? "Fa le domande, apre e chiude." : "L'esperto: è il volto che vende."}</em>
-                  <select value={id} onChange={(e) => { setId(e.target.value); setNuovo(null); }}>
-                    <option value="">Scegli un avatar…</option>
-                    {lista.map((a) => <option key={a.id} value={a.id}>{a.name}{a.reference_urls?.length ? "" : " (senza foto)"}</option>)}
-                  </select>
+                  {/* Il volto si sceglie guardandolo: in un podcast a due, i
+                      due volti sono la scelta che decide l'ad — e da una
+                      tendina di nomi non si vede se si somigliano. */}
+                  <button type="button" className="pgd-volto" onClick={() => setPicker(ruolo)}>
+                    {av?.reference_urls?.[0]
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={av.reference_urls[0]} alt="" />
+                      : <span className="pgd-volto-v">👤</span>}
+                    <span>{av ? av.name : "Scegli un avatar…"}</span>
+                    <em>{av ? "cambia" : "scegli"}</em>
+                  </button>
                   {/* Se il protagonista non esiste ancora si crea qui, e la
                       faccia arriva da una descrizione o da una foto: senza
                       riferimenti l'avatar cambia volto a ogni clip. */}
@@ -717,6 +730,20 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
           </button>
         )}
       </div>
+
+      {picker && (
+        <AvatarPicker
+          avatars={lista}
+          scelto={Number(picker === "conduce" ? idConduce : idOspite) || null}
+          titolo={picker === "conduce" ? "Chi conduce" : "Chi risponde"}
+          nota="le sue foto entrano in ogni clip: quello che scegli è quello che uscirà"
+          onScegli={(id) => {
+            (picker === "conduce" ? setIdConduce : setIdOspite)(id ? String(id) : "");
+            setNuovo(null);
+          }}
+          onChiudi={() => setPicker(null)}
+        />
+      )}
     </div>
   );
 }

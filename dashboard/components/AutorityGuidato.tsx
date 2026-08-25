@@ -15,6 +15,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import AvatarPicker from "@/components/AvatarPicker";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { LINGUE } from "@/lib/lingue";
@@ -34,6 +35,7 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
   const [passo, setPasso] = useState<1 | 2 | 3 | 4>(1);
   const [modo, setModo] = useState<"greenscreen" | "ambiente">("greenscreen");
   const [idAvatar, setIdAvatar] = useState("");
+  const [picker, setPicker] = useState(false);
   const [aspetto, setAspetto] = useState("");
   const [stile, setStile] = useState(STILE_DEFAULT);
   const [stileBroll, setStileBroll] = useState("anatomia_3d");
@@ -171,14 +173,25 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
       </div>
       <p className="pgd-guida">{PASSI[passo - 1].guida}</p>
 
-      <div className={`pgd-corpo luci ${attesa || busy ? "in-corsa" : ""}`}
-        style={{ "--giro": attesa || busy ? "1.6s" : "11s", "--spessore": "1px" } as React.CSSProperties}>
+      {/* Le due luci giravano intorno a QUESTO blocco, che è alto quanto la
+          pagina: a quella misura i due archi del gradiente si leggono come
+          due poligoni che attraversano lo schermo, non come un bordo. Un
+          effetto pensato per una barra non regge una tela — è stato spostato
+          dove la sua misura è giusta, il campo del prompt in /studio/genera. */}
+      <div className={`pgd-corpo ${attesa || busy ? "in-corsa" : ""}`}>
         {passo === 1 && (
           <div className="pgd-gen">
-            <select value={idAvatar} onChange={(e) => setIdAvatar(e.target.value)}>
-              <option value="">Chi parla — scegli un avatar…</option>
-              {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}{a.reference_urls?.length ? "" : " (senza foto)"}</option>)}
-            </select>
+            {/* Il volto si sceglie guardandolo: un nome in una tendina chiede
+                di ricordare a memoria quale faccia gli corrisponde, e la
+                faccia è la cosa che decide l'ad. */}
+            <button type="button" className="pgd-volto" onClick={() => setPicker(true)}>
+              {av?.reference_urls?.[0]
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={av.reference_urls[0]} alt="" />
+                : <span className="pgd-volto-v">👤</span>}
+              <span>{av ? av.name : "Chi parla — scegli un avatar…"}</span>
+              <em>{av ? "cambia" : "scegli"}</em>
+            </button>
             {av && !av.reference_urls?.length && (
               <p className="pgd-warn">Questo avatar non ha foto: il volto cambierà a ogni clip. Generane un ritratto dalla sua pagina prima di continuare.</p>
             )}
@@ -288,6 +301,16 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
             onClick={() => setPasso((p) => (p + 1) as 1 | 2 | 3 | 4)}>Avanti →</button>
         )}
       </div>
+
+      {picker && (
+        <AvatarPicker
+          avatars={avatars} scelto={Number(idAvatar) || null}
+          titolo="Chi parla"
+          nota="le sue foto entrano in ogni clip: quello che scegli è quello che uscirà"
+          onScegli={(id) => setIdAvatar(id ? String(id) : "")}
+          onChiudi={() => setPicker(false)}
+        />
+      )}
     </div>
   );
 }

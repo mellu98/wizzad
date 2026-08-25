@@ -281,12 +281,21 @@ export default function StudioGenera({
           <button className={`fg-piu ${refs.length ? "on" : ""}`} type="button"
             title={t("Riferimenti: avatar, prodotto, immagini tue")}
             onClick={() => setPannelloRef((v) => !v)}>+</button>
-          <textarea
-            value={prompt} rows={1}
-            placeholder={t("Descrivi la scena che immagini — il prompt è tuo parola per parola")}
-            onChange={(e) => setPrompt(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void genera(); } }}
-          />
+          {/* Le due luci intorno al campo: lente e sottili mentre aspetta —
+              dicono che la macchina è accesa senza chiedere attenzione — e
+              veloci mentre genera, con la velocità che sale con le copie
+              chieste: quattro immagini si VEDONO che sono quattro, senza
+              leggere un contatore. Il bordo è la misura giusta per questo
+              effetto; su un blocco grande diventa geometria che vola. */}
+          <div className={`fg-campo luci ${busy ? "in-corsa" : ""}`}
+            style={{ "--giro": busy ? `${Math.max(0.9, 3.2 - quante * 0.5)}s` : "9s" } as React.CSSProperties}>
+            <textarea
+              value={prompt} rows={1}
+              placeholder={t("Descrivi la scena che immagini — il prompt è tuo parola per parola")}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void genera(); } }}
+            />
+          </div>
           <button className="fg-vai" type="button" disabled={busy || !prompt.trim()} onClick={() => void genera()}>
             {busy ? "…" : `${t("Genera")} ✦ ${quante}`}
           </button>
