@@ -26,7 +26,7 @@ export default async function Pagina() {
 
   // Qui si PAGA prima del copione: il set, i due look, le due inquadrature.
   // Cinque immagini messe insieme senza che nessuna dicesse quanto costa.
-  const costoImg = await stimaCosto("image");
+  const [costoImg, costoClip] = await Promise.all([stimaCosto("image"), stimaCosto("video")]);
 
   // Suspense perché il guidato legge ?modo= dalla query: è il confine che
   // Next chiede per useSearchParams, e senza il build lo dichiara.
@@ -36,7 +36,7 @@ export default async function Pagina() {
       avatars={(data as { id: number; name: string; reference_urls: string[] | null; voice_id: string | null }[]) ?? []}
       luoghi={((luoghi as { id: number; name: string; reference_urls: string[] | null }[]) ?? [])
         .map((l) => ({ id: l.id, name: l.name, reference_urls: l.reference_urls ?? [] }))}
-      costoImg={costoImg}
+      costoImg={costoImg} costoClip={costoClip}
     />
     </Suspense>
   );

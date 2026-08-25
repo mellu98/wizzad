@@ -17,6 +17,7 @@ import { useRef, useState } from "react";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { useRouter } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
+import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { LINGUE } from "@/lib/lingue";
@@ -58,6 +59,8 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
   const [err, setErr] = useState<string | null>(null);
   /** L'ad creata quando le scene non sono partite: la porta resta aperta. */
   const [creata, setCreata] = useState<number | null>(null);
+  /** L'ad appena creata di cui si sta guardando la prima scena. */
+  const [prova, setProva] = useState<number | null>(null);
   const daId = useRef(0);
 
   const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
@@ -141,7 +144,10 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
         setCreata(p.id); setBusy(false); setFase(null);
         return;
       }
-      router.push(`/studio/${p.id}`);
+      // Non si va allo Storyboard: si va alla PROVA. Una immagine sola dice
+      // se il sistema ha capito l'ad che avevi in testa, e scoprirlo adesso
+      // costa quanto un frame invece che quanto un'ad intera.
+      setProva(p.id); setBusy(false); setFase(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -156,6 +162,20 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
    *  pagata, gli inserti hanno un frame proprio più la loro clip. */
   const costo = battute.length * costoClip + conProva * (costoImg + costoClip);
 
+
+  // Quando la prova è aperta, la pagina è la prova: tornare indietro ai passi
+  // dopo che l'ad esiste non ha più senso — si corregge nello Storyboard.
+  if (prova !== null) {
+    return (
+      <div className="pgd">
+        <h1 className="pgd-titolo">🎓 {nome.trim() || "La tua ad"}</h1>
+        <ProvaPilota
+          progettoId={prova} titolo={nome.trim() || "Autority"}
+          scene={battute.length + conProva} costoClip={costoClip} costoImg={costoImg}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="pgd">

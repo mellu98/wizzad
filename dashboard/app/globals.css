@@ -14747,3 +14747,28 @@ body:has(.lp2) { background: #faf9f6; }
 .pgd-lista-d { font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--ink-muted); padding-top: 2px; }
 .pgd-lista-t { min-width: 0; }
 .pgd-lista li em { grid-column: 2; font-style: normal; font-size: 11px; color: var(--warn, #e5b158); }
+
+/* ── La prova pilota ────────────────────────────────────────────────────────
+   Il quadro è grande di proposito: è il momento in cui si decide se il sistema
+   ha capito l'ad, e su una miniatura non si decide niente. Le tre azioni
+   stanno sotto in ordine di quanto costano — procedere, rifare, correggere. */
+.plt { display: flex; flex-direction: column; gap: 14px; }
+.plt-testa { display: flex; flex-direction: column; gap: 4px; }
+.plt-testa b { font-size: 15px; }
+.plt-testa span { font-size: 12.5px; line-height: 1.6; color: var(--ink-secondary); max-width: 70ch; }
+
+.plt-quadro { position: relative; border-radius: 16px; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border-strong);
+  min-height: 320px; display: flex; align-items: center; justify-content: center; }
+.plt-quadro img { display: block; max-width: 100%; max-height: 62vh; object-fit: contain; }
+.plt-vuoto { padding: 40px 24px; font-size: 13px; color: var(--ink-muted); text-align: center; }
+/* Mentre aspetta il quadro respira: dice che sta lavorando senza una barra
+   che finge di sapere quanto manca. */
+.plt-quadro.attesa { animation: plt-respira 2.4s ease-in-out infinite; }
+@keyframes plt-respira {
+  0%, 100% { border-color: var(--border-strong); }
+  50% { border-color: color-mix(in srgb, var(--accent) 65%, var(--border-strong)); }
+}
+@media (prefers-reduced-motion: reduce) { .plt-quadro.attesa { animation: none; } }
+
+.plt-azioni { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

@@ -15,6 +15,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
+import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { LINGUE } from "@/lib/lingue";
 
@@ -70,6 +71,8 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
   const [err, setErr] = useState<string | null>(null);
   /** L'ad creata quando le scene non sono partite: la porta resta aperta. */
   const [creata, setCreata] = useState<number | null>(null);
+  /** L'ad appena creata di cui si sta guardando la prima scena. */
+  const [prova, setProva] = useState<number | null>(null);
 
   const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
 
@@ -123,7 +126,9 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
         setCreata(p.id); setBusy(false); setFase(null);
         return;
       }
-      router.push(`/studio/${p.id}`);
+      // Alla PROVA, non allo Storyboard: una immagine dice se ha capito, e
+      // scoprirlo adesso costa un frame invece di un'ad intera.
+      setProva(p.id); setBusy(false); setFase(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -131,6 +136,18 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
   }
 
   const ok1 = modo === "broll" || !!idAvatar;
+
+  if (prova !== null) {
+    return (
+      <div className="pgd">
+        <h1 className="pgd-titolo">🎙️ {nome.trim() || "La tua ad"}</h1>
+        <ProvaPilota
+          progettoId={prova} titolo={nome.trim() || "Voce fuori campo"}
+          scene={scene.length} costoClip={costoClip} costoImg={costoImg}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="pgd">

@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
+import ProvaPilota from "@/components/ProvaPilota";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { LINGUE } from "@/lib/lingue";
 
@@ -32,12 +33,14 @@ const PASSI = [
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
 
-export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
+export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, costoClip = 0 }: {
   avatars: Avatar[];
   /** i luoghi già bloccati del brand: riusarne uno è gratis e coerente */
   luoghi?: { id: number; name: string; reference_urls: string[] }[];
   /** quanto costa un'immagine: qui si paga PRIMA del copione, e va detto */
   costoImg?: number;
+  /** quanto costa una clip: serve al conto della prova pilota */
+  costoClip?: number;
 }) {
   const router = useRouter();
   const query = useSearchParams();
@@ -105,6 +108,8 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
   const [err, setErr] = useState<string | null>(null);
   /** L'ad creata quando le scene non sono partite: la porta resta aperta. */
   const [creata, setCreata] = useState<number | null>(null);
+  /** L'ad appena creata di cui si sta guardando la prima scena. */
+  const [prova, setProva] = useState<number | null>(null);
   // L'id più alto del feed prima di lanciare: il risultato è il primo asset
   // con la stessa operazione nato DOPO questo — senza, si raccoglierebbe una
   // generazione vecchia e si crederebbe finita quella nuova.
@@ -340,7 +345,10 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
         setCreata(p.id); setBusy(false); setFase(null);
         return;
       }
-      router.push(`/studio/${p.id}`);
+      // Alla prova: qui il materiale è già stato bloccato passo per passo, ma
+      // la prima scena è il primo posto in cui si vede tutto insieme —
+      // volto, set, inquadratura e regia nella stessa immagine.
+      setProva(p.id); setBusy(false); setFase(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setBusy(false);
@@ -361,6 +369,22 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
   const ok3 = modo === "singolo" ? !!frameOspite : (!!frameConduce && !!frameOspite);
   const ok4 = battute.length > 0;
   const puoi = (n: number) => n === 1 || (n === 2 && ok1) || (n === 3 && ok1 && ok2) || (n === 4 && ok3) || (n === 5 && ok4);
+
+  if (prova !== null) {
+    return (
+      <div className="pgd">
+        <div className="pgd-head">
+          <h1>🎙 {nome.trim() || "La tua ad"}</h1>
+          <p>Il materiale l&apos;hai bloccato passo per passo; questa è la prima volta che si vede
+            tutto insieme — volto, set, inquadratura e regia nella stessa immagine.</p>
+        </div>
+        <ProvaPilota
+          progettoId={prova} titolo={nome.trim() || "Podcast"}
+          scene={battute.length} costoClip={costoClip} costoImg={costoImg}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="pgd">
