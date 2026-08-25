@@ -13343,3 +13343,38 @@ body:has(.lp2) { background: #faf9f6; }
 .lp2-navwrap.scuro .sn2-trig { color: #fff; }
 .lp2-navwrap.scuro .lp2-links a:hover,
 .lp2-navwrap.scuro .sn2-trig:hover { color: rgba(255, 255, 255, .8); }
+
+/* ── La nav non scatta: il cambio chiaro/scuro è una dissolvenza ── */
+.lp2-nav { transition: background .4s ease, border-color .4s ease, box-shadow .4s ease; }
+.lp2-logo, .lp2-links a, .sn2-trig { transition: color .3s ease; }
+
+/* ── Le bande scure diventano ISOLE: arrotondate, staccate dai bordi,
+     con più respiro in testa — il taglio netto a tutta larghezza
+     sbatteva contro il chiaro. ── */
+.lp2 .lp2-scura {
+  width: calc(100vw - 40px);
+  margin-left: calc(50% - 50vw + 20px);
+  border-radius: 36px;
+  padding-top: clamp(90px, 13vh, 150px);
+  padding-bottom: clamp(90px, 13vh, 150px);
+  padding-left: max(32px, calc(50vw - 580px));
+  padding-right: max(32px, calc(50vw - 580px));
+  margin-top: clamp(40px, 7vh, 80px);
+  margin-bottom: clamp(40px, 7vh, 80px);
+}
+
+/* ── Il ritmo che dà impatto: titolo, sottotitolo, poi ARIA, poi i blocchi ── */
+.lp2-sez { padding-top: clamp(90px, 14vh, 160px); padding-bottom: clamp(90px, 14vh, 160px); }
+.lp2-sez > h2 { margin-bottom: 20px; }
+.lp2-sez > .lp2-sez-sub { margin-bottom: 16px; }
+.lp2-chi { margin-top: 56px; }
+.lp2-chi-c { padding: 40px 34px; gap: 12px; }
+.lp2-chi-n { color: rgba(255, 255, 255, .45); font-weight: 600; }
+.lp2-chi-c b { font-size: 18px; }
+.lp2-chi-c:hover { background: rgba(255, 255, 255, .07); }
+.lp2-chi-c { transition: background .25s ease; }
+.lp2-tre { margin-top: 52px; gap: 18px; }
+.lp2-scura .lp2-tre > div, .lp2-scura .lp2-regole > div { padding: 30px 28px; }
+.lp2-stanze { margin-top: 48px; }
+.lp2-addon { margin-top: 48px; }
+.lp2-perchi { margin-top: 48px; }
