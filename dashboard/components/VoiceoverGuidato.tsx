@@ -64,6 +64,8 @@ function Corpo({ avatars }: { avatars: Avatar[] }) {
   const [busy, setBusy] = useState(false);
   const [fase, setFase] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** L'ad creata quando le scene non sono partite: la porta resta aperta. */
+  const [creata, setCreata] = useState<number | null>(null);
 
   const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
 
@@ -107,9 +109,16 @@ function Corpo({ avatars }: { avatars: Avatar[] }) {
           luogo: luogo.trim() || undefined,
         }),
       }).then((r) => r.json());
-      // Un passo di testo non si porta via il progetto già creato: si dice e
-      // si va avanti, la regia si scrive a mano nello Storyboard.
-      if (!a.ok) setErr(`Ad creata; le scene non sono partite: ${a.error ?? ""}`);
+      // L'ad è creata comunque: il progetto esiste e il lavoro fatto non si
+      // butta. Ma se le scene non sono partite NON si naviga via — il
+      // messaggio sparirebbe con la pagina, e da dentro lo Storyboard vuoto
+      // sembrerebbe che il percorso guidato non abbia fatto niente. Si dice
+      // cosa è successo e si lascia la porta aperta.
+      if (!a.ok) {
+        setErr(`Ad creata, ma le scene non sono partite: ${a.error ?? "motivo non dichiarato"}`);
+        setCreata(p.id); setBusy(false); setFase(null);
+        return;
+      }
       router.push(`/studio/${p.id}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -148,6 +157,12 @@ function Corpo({ avatars }: { avatars: Avatar[] }) {
       </div>
 
       {err && <p className="pgd-warn">{err}</p>}
+      {creata !== null && (
+        <p className="pgd-nota">
+          <a className="pgd-link" href={`/studio/${creata}`}>Apri l&apos;ad comunque →</a>
+          {" "}Le scene si scrivono a mano nello Storyboard, e il materiale già fatto resta.
+        </p>
+      )}
 
       <div className="pgd-corpo">
         {passo === 1 && (

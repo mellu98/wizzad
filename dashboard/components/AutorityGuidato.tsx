@@ -13,7 +13,8 @@
 // clip serve per tre montaggi diversi. Con lo sfondo cotto dentro, quella
 // clip fa una cosa sola.
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { useRouter } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
@@ -51,36 +52,32 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
   const [busy, setBusy] = useState(false);
   const [fase, setFase] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** L'ad creata quando le scene non sono partite: la porta resta aperta. */
+  const [creata, setCreata] = useState<number | null>(null);
   const daId = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
 
-  useEffect(() => {
-    if (!attesa) return;
-    let vivo = true;
-    const giro = async () => {
-      if (!vivo) return;
-      await fetch("/api/studio/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
-      const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
-      const trovato = (j?.feed ?? []).find((a: { id: number; op: string | null; url: string; kind: string }) =>
-        a.kind === "image" && (a.op ?? "").startsWith("autority-parlante") && a.id > daId.current && a.url);
-      if (trovato) {
-        setProve((p) => [trovato.url, ...p].slice(0, 6));
-        setFrame(trovato.url); setAttesa(false); setFase(null);
-        return;
-      }
-      timer.current = setTimeout(giro, 5000);
-    };
-    timer.current = setTimeout(giro, 4000);
-    return () => { vivo = false; if (timer.current) clearTimeout(timer.current); };
-  }, [attesa]);
+  // L'attesa vive in un hook solo (`useAttesaImmagine`): ha una fine
+  // dichiarata, legge l'errore vero del provider quando c'è, e rallenta man
+  // mano. Prima era un ciclo infinito copiato in tre file.
+  useAttesaImmagine({
+    op: attesa ? `autority-parlante-${modo}` : null,
+    daId: daId.current,
+    onTrovata: (url) => {
+      setProve((p) => [url, ...p].slice(0, 6));
+      setFrame(url); setAttesa(false); setFase(null);
+    },
+    onFinita: (motivo) => {
+      setAttesa(false); setFase(null);
+      setErr(`La posa non è arrivata: ${motivo}`);
+    },
+  });
 
   async function generaParlante() {
     setBusy(true); setErr(null);
     try {
-      const j0 = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
-      daId.current = (j0?.feed ?? []).reduce((m: number, a: { id: number }) => Math.max(m, a.id), 0);
+      daId.current = await ultimoIdFeed();
       const j = await fetch("/api/studio/autority", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "genera_parlante", modo, formato, avatar_id: Number(idAvatar) || undefined, descrizione: aspetto }),
@@ -130,7 +127,16 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
           avatar_id: Number(idAvatar) || undefined, stile_broll: stileBroll || undefined,
         }),
       }).then((r) => r.json());
-      if (!a.ok) setErr(`Ad creata; le scene non sono partite: ${a.error ?? ""}`);
+      // L'ad è creata comunque: il progetto esiste e il lavoro fatto non si
+      // butta. Ma se le scene non sono partite NON si naviga via — il
+      // messaggio sparirebbe con la pagina, e da dentro lo Storyboard vuoto
+      // sembrerebbe che il percorso guidato non abbia fatto niente. Si dice
+      // cosa è successo e si lascia la porta aperta.
+      if (!a.ok) {
+        setErr(`Ad creata, ma le scene non sono partite: ${a.error ?? "motivo non dichiarato"}`);
+        setCreata(p.id); setBusy(false); setFase(null);
+        return;
+      }
       router.push(`/studio/${p.id}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -292,6 +298,12 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
         )}
 
         {err && <p className="pgd-err">{err}</p>}
+        {creata !== null && (
+          <p className="pgd-nota">
+            <a className="pgd-link" href={`/studio/${creata}`}>Apri l&apos;ad comunque →</a>
+            {" "}Le scene si scrivono a mano nello Storyboard, e il materiale già fatto resta.
+          </p>
+        )}
       </div>
 
       <div className="pgd-piede">

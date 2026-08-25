@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
+import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { LINGUE } from "@/lib/lingue";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
@@ -98,11 +99,12 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   const [busy, setBusy] = useState(false);
   const [fase, setFase] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  /** L'ad creata quando le scene non sono partite: la porta resta aperta. */
+  const [creata, setCreata] = useState<number | null>(null);
   // L'id più alto del feed prima di lanciare: il risultato è il primo asset
   // con la stessa operazione nato DOPO questo — senza, si raccoglierebbe una
   // generazione vecchia e si crederebbe finita quella nuova.
   const daId = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     void fetch("/api/studio/voci").then((r) => r.json())
@@ -144,40 +146,33 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   const avatarConduce = lista.find((a) => String(a.id) === idConduce) ?? null;
   const avatarOspite = lista.find((a) => String(a.id) === idOspite) ?? null;
 
-  // Il polling delle generazioni: il feed della generazione libera è dove
-  // finiscono queste immagini, perché il progetto ancora non esiste.
-  useEffect(() => {
-    if (!attesa) return;
-    let vivo = true;
-    const op = attesa === "luogo" ? "podcast-luogo"
+  // L'attesa: un hook solo per tutti e tre i percorsi guidati. Ha una fine
+  // dichiarata e legge l'errore vero del provider — prima era un ciclo
+  // infinito, e una generazione fallita lasciava «genero…» per sempre.
+  const opAttesa = !attesa ? null
+    : attesa === "luogo" ? "podcast-luogo"
       : attesa.startsWith("look-") ? `podcast-look-${attesa.slice(5)}`
         : `podcast-inquadratura-${attesa}`;
-    const giro = async () => {
-      if (!vivo) return;
-      await fetch("/api/studio/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
-      const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
-      const trovato = (j?.feed ?? []).find((a: { id: number; op: string | null; url: string; kind: string }) =>
-        a.kind === "image" && a.op === op && a.id > daId.current && a.url);
-      if (trovato) {
-        setProve((p) => ({ ...p, [attesa]: [trovato.url, ...(p[attesa] ?? [])].slice(0, 6) }));
-        if (attesa === "luogo") setLuogoUrl(trovato.url);
-        else if (attesa === "conduce") setFrameConduce(trovato.url);
-        else if (attesa === "ospite") setFrameOspite(trovato.url);
-        else if (attesa === "look-conduce") setLookConduce(trovato.url);
-        else setLookOspite(trovato.url);
-        setAttesa(null); setFase(null);
-        return;
-      }
-      timer.current = setTimeout(giro, 5000);
-    };
-    timer.current = setTimeout(giro, 4000);
-    return () => { vivo = false; if (timer.current) clearTimeout(timer.current); };
-  }, [attesa]);
+  useAttesaImmagine({
+    op: opAttesa,
+    daId: daId.current,
+    onTrovata: (url) => {
+      if (!attesa) return;
+      setProve((p) => ({ ...p, [attesa]: [url, ...(p[attesa] ?? [])].slice(0, 6) }));
+      if (attesa === "luogo") setLuogoUrl(url);
+      else if (attesa === "conduce") setFrameConduce(url);
+      else if (attesa === "ospite") setFrameOspite(url);
+      else if (attesa === "look-conduce") setLookConduce(url);
+      else setLookOspite(url);
+      setAttesa(null); setFase(null);
+    },
+    onFinita: (motivo) => {
+      setAttesa(null); setFase(null);
+      setErr(`Non è arrivata: ${motivo}`);
+    },
+  });
 
-  async function segnaFeed() {
-    const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
-    daId.current = (j?.feed ?? []).reduce((m: number, a: { id: number }) => Math.max(m, a.id), 0);
-  }
+  async function segnaFeed() { daId.current = await ultimoIdFeed(); }
 
   // La voce si assegna all'AVATAR, non al progetto: così vale anche per la
   // prossima ad, e il cast resta quello ovunque.
@@ -331,9 +326,16 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
           luogo_id: luogoId ?? undefined,
         }),
       }).then((x) => x.json());
-      // L'ad esiste comunque: si arriva sullo Storyboard con l'errore vero in
-      // mano, non su una pagina bianca.
-      if (!a.ok) setErr(`Ad creata; le scene non sono partite: ${a.error ?? ""}`);
+      // L'ad esiste comunque — il progetto è creato e il set è salvato — ma se
+      // le scene non sono partite NON si naviga via: il messaggio sparirebbe
+      // con la pagina, e da dentro uno Storyboard vuoto sembrerebbe che il
+      // percorso guidato non abbia fatto niente. Si dice cosa è successo e si
+      // lascia la porta aperta.
+      if (!a.ok) {
+        setErr(`Ad creata, ma le scene non sono partite: ${a.error ?? "motivo non dichiarato"}`);
+        setCreata(p.id); setBusy(false); setFase(null);
+        return;
+      }
       router.push(`/studio/${p.id}`);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -718,6 +720,12 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
         )}
 
         {err && <p className="pgd-err">{err}</p>}
+        {creata !== null && (
+          <p className="pgd-nota">
+            <a className="pgd-link" href={`/studio/${creata}`}>Apri l&apos;ad comunque →</a>
+            {" "}Le scene si scrivono a mano nello Storyboard, e il materiale già fatto resta.
+          </p>
+        )}
       </div>
 
       <div className="pgd-piede">

@@ -26,7 +26,7 @@ export const maxDuration = 120;
 
 const FORMATI = new Set(["9:16", "1:1", "16:9", "3:4", "4:3"]);
 
-export async function GET() {
+export async function GET(req: Request) {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [feedRes, jobRes, budget] = await Promise.all([
@@ -38,19 +38,36 @@ export async function GET() {
       .eq("brand", BRAND).is("project_id", null).is("avatar_id", null)
       .in("kind", ["image", "video"])
       .order("id", { ascending: false }).limit(80),
+    // Anche gli `error`, e non è un dettaglio: un job fallito è l'unica cosa
+    // che spiega perché l'immagine non arriva. Il feed della pagina Genera
+    // continua a filtrare solo i suoi (queued/running), quindi lì non cambia
+    // niente — cambia che adesso l'errore è LEGGIBILE da chi lo aspetta.
     supabase.from("studio_jobs")
       .select("id, kind, status, progress, error, cost_estimate, created_at, input")
-      .eq("brand", BRAND).in("status", ["queued", "running"])
-      .is("project_id", null).order("id", { ascending: false }).limit(20),
+      .eq("brand", BRAND).in("status", ["queued", "running", "error"])
+      .is("project_id", null).order("id", { ascending: false }).limit(30),
     leggiBudget(),
   ]);
+  // I job che il chiamante sta aspettando, chiesti per prefisso di `op`.
+  //
+  // Serve ai percorsi guidati: aspettavano l'immagine guardando SOLO il feed,
+  // quindi una generazione fallita — crediti finiti, prompt rifiutato — non
+  // arrivava mai e la pagina restava a «genero…» per sempre. Un errore che non
+  // si vede è peggio di un errore: sembra un blocco del sistema.
+  const cerca = new URL(req.url).searchParams.get("op")?.trim();
+  const attesi = cerca
+    ? (jobRes.data ?? []).filter((j) => String((j as { input: { op?: string } | null }).input?.op ?? "").startsWith(cerca))
+    : [];
+
   return NextResponse.json({
     ok: true,
     feed: feedRes.data ?? [],
     jobs: (jobRes.data ?? []).filter((j) => {
-      const inp = (j as { input: { op?: string } | null }).input;
-      return inp?.op === "freeform" || inp?.op === "anima";
+      const j2 = j as { status: string; input: { op?: string } | null };
+      if (j2.status === "error") return false; // la pagina Genera mostra ciò che è in volo
+      return j2.input?.op === "freeform" || j2.input?.op === "anima";
     }),
+    attesi,
     residuo: budget.residuo,
   });
 }
