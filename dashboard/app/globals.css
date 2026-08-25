@@ -13636,3 +13636,91 @@ body:has(.lp2) { background: #faf9f6; }
 .sn2-mega { transition: opacity .22s ease, transform .22s ease; }
 .sn2-mega.via { opacity: 0; transform: translateX(-50%) translateY(-8px); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .sn2-mega { transition: none; } }
+
+/* ── Mega-menu, terzo giro: vende il risultato, e cambia colore col fondo ─
+   La griglia piatta di voci lasciava buchi e diceva le funzioni, non cosa
+   ci esce. Ora: prima riga = lo Studio raccontato per risultati (mini-VSL,
+   UGC, animate…) più la card «col tuo Claude fa tutto da solo»; seconda
+   riga = le altre stanze, quattro su quattro colonne, senza orfani. E il
+   pannello fa lo stesso fade chiaro/scuro dell'header: transizioni sulle
+   superfici e sui testi, non solo la classe. */
+.sn2-mega { display: flex; flex-direction: column; gap: 8px; }
+.sn2-mega-su { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; }
+.sn2-mega-giu { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sn2-feat {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px;
+  border-radius: 16px; background: rgba(124, 108, 240, .07);
+}
+.sn2-feat-eti { font-size: 10px; font-weight: 800; letter-spacing: .16em; color: var(--accent); }
+.sn2-feat-tit { font-size: 15px; font-weight: 700; color: var(--ink); letter-spacing: -.01em; }
+.sn2-feat-usi { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
+.sn2-uso {
+  display: flex; gap: 9px; align-items: flex-start; padding: 8px 9px;
+  border-radius: 11px; text-decoration: none; transition: background .15s ease;
+}
+.sn2-uso:hover { background: rgba(124, 108, 240, .13); }
+.sn2-uso i { font-style: normal; font-size: 15px; line-height: 1.4; }
+.sn2-uso span { display: flex; flex-direction: column; gap: 1px; }
+.sn2-uso b { font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.sn2-uso em { font-style: normal; font-size: 11px; line-height: 1.45; color: var(--ink-secondary); }
+.sn2-claude {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px;
+  border-radius: 16px; text-decoration: none;
+  background: linear-gradient(135deg, rgba(109, 90, 230, .14), rgba(216, 79, 164, .12));
+  border: 1px solid rgba(124, 108, 240, .28);
+  transition: border-color .2s ease, box-shadow .2s ease, background .4s ease;
+}
+.sn2-claude:hover { border-color: rgba(124, 108, 240, .55); box-shadow: 0 10px 26px rgba(109, 90, 230, .14); }
+.sn2-claude > em { font-style: normal; font-size: 12px; line-height: 1.55; color: var(--ink-secondary); }
+.sn2-claude-cta { font-size: 12.5px; font-weight: 650; color: var(--accent); margin-top: auto; }
+/* Il fade col fondo: stesse superfici e stessi testi della nav, in .4s. */
+.sn2-mega {
+  transition: opacity .22s ease, transform .22s ease,
+    background .4s ease, border-color .4s ease, box-shadow .4s ease;
+}
+.sn2-feat, .sn2-feat-tit, .sn2-uso b, .sn2-uso em, .sn2-claude > em,
+.sn2-mega .sn2-copy b, .sn2-mega .sn2-copy em, .sn2-mega .sn2-ic, .sn2-mega .sn2-tutte {
+  transition: color .4s ease, background .4s ease, border-color .4s ease;
+}
+.lp2-navwrap.scuro .sn2-feat { background: rgba(255, 255, 255, .07); }
+.lp2-navwrap.scuro .sn2-feat-tit, .lp2-navwrap.scuro .sn2-uso b { color: #fff; }
+.lp2-navwrap.scuro .sn2-uso em, .lp2-navwrap.scuro .sn2-claude > em { color: rgba(255, 255, 255, .65); }
+.lp2-navwrap.scuro .sn2-uso:hover { background: rgba(255, 255, 255, .09); }
+.lp2-navwrap.scuro .sn2-claude {
+  background: linear-gradient(135deg, rgba(109, 90, 230, .28), rgba(216, 79, 164, .2));
+  border-color: rgba(255, 255, 255, .18);
+}
+.lp2-navwrap.scuro .sn2-mega .sn2-tutte { border-top-color: rgba(255, 255, 255, .14); }
+@media (max-width: 1080px) {
+  .sn2-mega-su { grid-template-columns: 1fr; }
+  .sn2-mega-giu { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ── Hero, quarto giro: la catena di montaggio come sfondo ────────────────
+   Le righe non sono una vetrina dentro la colonna: sono lo sfondo. Zero
+   spazio fra le righe (gli smussi disegnano i rombi della catena), il
+   nastro corre fino al bordo destro dello schermo, e a sinistra un blob
+   sfumato color pagina copre l'ingresso: i risultati sembrano uscire da
+   sotto la pagina. Niente mask: il taglio a destra è il viewport. */
+.lp2 { overflow-x: clip; }
+.lp2-film-hero { gap: 0; -webkit-mask-image: none; mask-image: none; }
+.lp2-film-zona { border-radius: 0; }
+.lp2-hero-mock.film {
+  position: relative; align-self: stretch;
+  display: flex; align-items: center;
+  /* Fino al bordo dello schermo: la hero è centrata (max 1160, padding 24),
+     quindi la distanza dal bordo è calcolabile — e ai viewport stretti
+     resta il padding. */
+  margin-right: calc(-1 * max(24px, (100vw - 1160px) / 2 + 24px));
+}
+.lp2-hero-mock.film::before {
+  content: ""; position: absolute; z-index: 2; pointer-events: none;
+  top: -70px; bottom: -70px; left: -160px; width: 460px;
+  background: radial-gradient(ellipse 62% 58% at 30% 50%,
+    #faf9f6 26%, rgba(250, 249, 246, .9) 44%,
+    rgba(238, 231, 255, .5) 60%, rgba(255, 236, 246, .25) 70%, transparent 78%);
+}
+@media (max-width: 900px) {
+  .lp2-hero-mock.film { margin-left: -24px; margin-right: -24px; }
+  .lp2-hero-mock.film::before { left: -80px; width: 300px; }
+}

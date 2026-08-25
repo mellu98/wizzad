@@ -141,15 +141,52 @@ export default function SitoNav() {
           col mouse, Esc e il clic fuori chiudono. */}
       {menu && (
         <div className={`sn2-mega ${esce ? "via" : ""}`} onMouseEnter={apriMega} onMouseLeave={() => chiudiMega()} role="menu" aria-label="Capacità">
-          {CAPACITA.map((c) => (
-            <Link className="sn2-voce" key={c.slug} href={`/capacita/${c.slug}`} onClick={() => setMenu(false)}>
-              <span className="sn2-ic">{c.icona}</span>
-              <span className="sn2-copy">
-                <b>{c.nome}</b>
-                <em>{c.menu}</em>
-              </span>
+          {/* La prima riga vende il risultato, non la funzione: a sinistra
+              cosa esce dallo Studio (mini-VSL, UGC, animate…), a destra il
+              pilota automatico col proprio Claude. */}
+          <div className="sn2-mega-su">
+            <div className="sn2-feat">
+              <span className="sn2-feat-eti">▶ STUDIO — LA FABBRICA DELLE ADS</span>
+              <b className="sn2-feat-tit">Cosa ci fai: ads pronte da pubblicare</b>
+              <div className="sn2-feat-usi">
+                {([
+                  { ic: "🎬", nome: "Mini-VSL e VSL", cosa: "copione lungo sui flow di vendita, b-roll dove serve" },
+                  { ic: "👤", nome: "UGC col tuo avatar", cosa: "video reali con la stessa faccia in ogni clip" },
+                  { ic: "🧱", nome: "Ads animate", cosa: "claymation, cartoon, il monologo del cattivo" },
+                  { ic: "🖼", nome: "Statiche in blocco", cosa: "riferimenti × lingue × varianti, costo dichiarato" },
+                  { ic: "🌍", nome: "Stessa ad, altra lingua", cosa: "si ridoppia, non si rigira: un decimo del costo" },
+                  { ic: "🎞", nome: "Montaggio pronto", cosa: "editor con tracce, sottotitoli sui tempi veri" },
+                ] as const).map((u) => (
+                  <Link className="sn2-uso" key={u.nome} href="/capacita/studio" onClick={() => setMenu(false)}>
+                    <i>{u.ic}</i>
+                    <span><b>{u.nome}</b><em>{u.cosa}</em></span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+            <Link className="sn2-claude" href="/#claude" onClick={() => setMenu(false)}>
+              <span className="sn2-feat-eti">✳ COL TUO CLAUDE, IN AUTOMATICO</span>
+              <b className="sn2-feat-tit">Un messaggio, e fa tutto da solo</b>
+              <em>
+                «Fammi un&apos;ad sul processo ai tre modelli»: dal tuo Claude legge la
+                Bibbia del brand, crea il progetto, scrive il copione e avvia scene e
+                clip — con gli strumenti veri di Jarvis.
+              </em>
+              <span className="sn2-claude-cta">Guarda come si collega →</span>
             </Link>
-          ))}
+          </div>
+          {/* Le altre stanze: una riga piena, senza buchi. */}
+          <div className="sn2-mega-giu">
+            {CAPACITA.filter((c) => c.slug !== "studio").map((c) => (
+              <Link className="sn2-voce" key={c.slug} href={`/capacita/${c.slug}`} onClick={() => setMenu(false)}>
+                <span className="sn2-ic">{c.icona}</span>
+                <span className="sn2-copy">
+                  <b>{c.nome}</b>
+                  <em>{c.menu}</em>
+                </span>
+              </Link>
+            ))}
+          </div>
           <Link className="sn2-tutte" href="/capacita" onClick={() => setMenu(false)}>Vedile tutte insieme →</Link>
         </div>
       )}
