@@ -14659,3 +14659,16 @@ body:has(.lp2) { background: #faf9f6; }
   .lp2-chi-c { padding: 22px 20px 24px; }
   .lp2-chi-c p { font-size: 14px; }
 }
+
+/* ── Le card gemelle: la stessa misura in tutta la pagina ───────────────────
+   «Per chi è» aveva 40px di cornice e 13,5px di testo; le card di «Le regole»
+   e delle terne ne avevano 30 e 13,5. Erano lo stesso difetto in tre gradi
+   diversi, e la conseguenza peggiore non è l'aria: è che nella stessa pagina
+   il corpo del testo cambiava misura da una sezione all'altra — 14,5px nei
+   blocchi larghi, 13,5px dentro le card — e la pagina si legge come due
+   documenti diversi montati insieme.
+   Qui il corpo si allinea a 14px e la cornice a 26px: la stessa misura per le
+   card che fanno lo stesso mestiere. */
+.lp2-scura .lp2-tre > div, .lp2-scura .lp2-regole > div { padding: 26px 26px 28px; }
+.lp2-tre p, .lp2-regole > div { font-size: 14px; line-height: 1.62; }
+.lp2-tre b, .lp2-regole > div b { font-size: 16px; }
