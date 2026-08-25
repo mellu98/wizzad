@@ -3,8 +3,8 @@ import SitoNav from "@/components/SitoNav";
 import SitoFooter from "@/components/SitoFooter";
 import SitoChat from "@/components/SitoChat";
 import SitoReveal from "@/components/SitoReveal";
-import VideoSito from "@/components/VideoSito";
 import SitoContatori from "@/components/SitoContatori";
+import SitoHeroFilm from "@/components/SitoHeroFilm";
 
 export const dynamic = "force-static";
 
@@ -28,31 +28,8 @@ export const metadata = {
     "La piattaforma creativa AI verticale su ads e organici: i migliori modelli video e voce in un posto solo, il copione col metodo di vendita, il personaggio che non cambia faccia, il montaggio in uscita. 14 giorni di prova.",
 };
 
-// La striscia degli stili non è un elenco: è LA PROVA. Lo stesso avatar
-// (Lorenzo, generato nello Studio) in venti stili — stessa faccia, mondi
-// diversi. Immagini statiche: gli URL dei provider scadono.
-const STRISCIA: { file: string; label: string }[] = [
-  { file: "ugc", label: "UGC reale" },
-  { file: "podcast", label: "Podcast clip" },
-  { file: "clay-puppet", label: "Claymation" },
-  { file: "skeleton-cinema", label: "Scheletro cinematografico" },
-  { file: "paper-collage", label: "Collage editoriale" },
-  { file: "miniatura", label: "Miniatura tilt-shift" },
-  { file: "animation2d", label: "2D animato" },
-  { file: "feltro", label: "Feltro e lana" },
-  { file: "unboxing", label: "Unboxing" },
-  { file: "skeleton-vestito", label: "Scheletro vestito" },
-  { file: "clay-pulita", label: "Clay pulita" },
-  { file: "paper-origami", label: "Origami" },
-  { file: "asmr", label: "ASMR macro" },
-  { file: "paper-cutout", label: "Ritaglio piatto" },
-  { file: "talking-object", label: "Oggetto parlante" },
-  { file: "skeleton-mascotte", label: "Mascotte tenera" },
-  { file: "singing", label: "Jingle cantato" },
-  { file: "tipografia", label: "Tipografia cinetica" },
-  { file: "paper-stopmotion", label: "Stop-motion di carta" },
-  { file: "clay-premium", label: "Plasticine da studio" },
-];
+// La prova visiva — lo stesso avatar in venti stili — ora vive nella hero:
+// components/SitoHeroFilm.tsx, quattro righe trascinabili.
 
 // I motori: quello che c'è davvero nel catalogo, non una parete di loghi.
 // Il catalogo vive in tabella (ai_models): un modello nuovo si aggiunge
@@ -116,51 +93,32 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="lp2-hero-mock">
-          <VideoSito nome="hero.mp4" ratio="4 / 5" label="La demo dello Studio">
-          <div className="lp2-mock sb">
-            <div className="lp2-mock-bar">
-              <span className="lp2-mock-dot" /><span className="lp2-mock-dot" /><span className="lp2-mock-dot" />
-              <b>Anti-russamento · UGC reale</b>
-            </div>
-            <div className="lp2-mock-body">
-              <div className="lp2-mock-scena">
-                <div className="lp2-mock-frame f1"><span className="lp2-mock-dur">8s</span></div>
-                <div className="lp2-mock-copy">
-                  <span className="lp2-mock-tag">HOOK</span>
-                  <p>«Se russi, non è il naso. È la mandibola che scivola indietro.»</p>
-                  <div className="lp2-mock-chips"><i /><i /><i /></div>
-                </div>
-              </div>
-              <div className="lp2-mock-scena">
-                <div className="lp2-mock-frame f2"><span className="lp2-mock-dur">5s</span></div>
-                <div className="lp2-mock-copy">
-                  <span className="lp2-mock-tag">PROBLEMA</span>
-                  <p>«Le fascette non tengono la bocca chiusa: tengono il naso aperto.»</p>
-                  <div className="lp2-mock-chips"><i /><i /></div>
-                </div>
-              </div>
-              <div className="lp2-mock-scena">
-                <div className="lp2-mock-frame f3"><span className="lp2-mock-dur">10s</span></div>
-                <div className="lp2-mock-copy">
-                  <span className="lp2-mock-tag">DIMOSTRAZIONE</span>
-                  <p>«Il bite tiene la mandibola avanti. Le vie aeree restano aperte.»</p>
-                  <div className="lp2-mock-chips"><i /><i /><i /></div>
-                </div>
-              </div>
-            </div>
-          </div>
-          </VideoSito>
+        {/* I risultati veri al posto del mock: quattro righe di stili che
+            scorrono in versi alternati, attaccati senza spazi, con gli angoli
+            tagliati — e si trascinano col drag. */}
+        <div className="lp2-hero-mock film">
+          <SitoHeroFilm />
         </div>
       </header>
 
-      {/* ── Il ticker dei motori: scorre, come sulle piattaforme vere ── */}
+      {/* ── Il ticker dei motori: ogni nome col suo loghino ──────────── */}
       <div className="lp2-ticker" aria-label="I motori con cui si lavora">
         <div className="lp2-ticker-riga">
           {[0, 1].map((giro) => (
             <span key={giro} aria-hidden={giro === 1}>
-              {["Kling 3.0", "Nano Banana 2", "Nano Banana Pro", "ElevenLabs", "InfiniTalk", "Volcengine Lip-Sync", "Sora 2", "Higgsfield Soul", "Scribe", "Claude"].map((m) => (
-                <i key={m}><b>{m}</b><em>·</em></i>
+              {([
+                { n: "Kling 3.0", s: "K", c: "linear-gradient(135deg, #23d18b, #0a9a68)" },
+                { n: "Nano Banana 2", s: "NB", c: "linear-gradient(135deg, #ffd23f, #ff9d00)" },
+                { n: "Nano Banana Pro", s: "NB", c: "linear-gradient(135deg, #ffb340, #ff7043)" },
+                { n: "ElevenLabs", s: "II", c: "#101014" },
+                { n: "InfiniTalk", s: "∞", c: "linear-gradient(135deg, #6d5ae6, #4f8ef7)" },
+                { n: "Volcengine Lip-Sync", s: "V", c: "#165dff" },
+                { n: "Sora 2", s: "S", c: "#1b1b1f" },
+                { n: "Higgsfield Soul", s: "H", c: "linear-gradient(135deg, #a44fd0, #6d5ae6)" },
+                { n: "Scribe", s: "Sc", c: "#2b2733" },
+                { n: "Claude", s: "✳", c: "#d97757" },
+              ] as const).map((m) => (
+                <i key={m.n}><u className="lp2-tk-logo" style={{ background: m.c }}>{m.s}</u><b>{m.n}</b></i>
               ))}
             </span>
           ))}
@@ -169,22 +127,6 @@ export default function Home() {
 
       {/* ── Il tabellone: i numeri della piattaforma che sfogliano ──── */}
       <SitoContatori />
-
-      {/* ── La striscia: la prova visiva ────────────────────────────── */}
-      <section className="lp2-striscia" aria-label="Lo stesso avatar in venti stili">
-        <p className="lp2-striscia-eti">Lo stesso avatar. Venti stili. Generato qui dentro.</p>
-        <div className="lp2-marquee">
-          <div className="lp2-marquee-riga film">
-            {[...STRISCIA, ...STRISCIA].map((x, i) => (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <figure className="lp2-film" key={i} style={{ animationDelay: `${(i % 5) * -1.3}s` }}>
-                <img src={`/sito/marquee/${x.file}.webp`} alt={`Avatar Lorenzo in stile ${x.label}`} loading="lazy" width={158} height={280} />
-                <figcaption>{x.label}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ── I motori: i migliori modelli, in un posto solo ──────────── */}
       <section className="lp2-sez" id="modelli">

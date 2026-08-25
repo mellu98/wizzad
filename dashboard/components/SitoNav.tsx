@@ -32,14 +32,24 @@ export default function SitoNav() {
   // bianchi — il contrasto è un requisito, non un tema.
   const [suScuro, setSuScuro] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
-  // Il mega-menu si apre in hover e si chiude con un attimo di grazia: fra
-  // la pill e il pannello c'è un vuoto di 10px, e senza il timer il menu
-  // sparirebbe a metà strada del puntatore.
+  // Il mega-menu si apre in hover e si chiude in due tempi: un attimo di
+  // grazia (fra la pill e il pannello c'è un vuoto di 10px, e senza il timer
+  // il menu sparirebbe a metà strada del puntatore), poi un fade di uscita —
+  // smontarlo di colpo era lo scatto che si vedeva togliendo l'hover.
+  const [esce, setEsce] = useState(false);
   const chiudiT = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const apriMega = () => { if (chiudiT.current) clearTimeout(chiudiT.current); setMenu(true); };
-  const chiudiMega = () => {
+  const fineT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fermaTimer = () => {
     if (chiudiT.current) clearTimeout(chiudiT.current);
-    chiudiT.current = setTimeout(() => setMenu(false), 160);
+    if (fineT.current) clearTimeout(fineT.current);
+  };
+  const apriMega = () => { fermaTimer(); setEsce(false); setMenu(true); };
+  const chiudiMega = (subito = false) => {
+    fermaTimer();
+    chiudiT.current = setTimeout(() => {
+      setEsce(true);
+      fineT.current = setTimeout(() => { setMenu(false); setEsce(false); }, 220);
+    }, subito ? 0 : 160);
   };
 
   useEffect(() => {
@@ -72,9 +82,9 @@ export default function SitoNav() {
   useEffect(() => {
     if (!menu) return;
     const giu = (e: MouseEvent) => {
-      if (wrap.current && !wrap.current.contains(e.target as Node)) setMenu(false);
+      if (wrap.current && !wrap.current.contains(e.target as Node)) chiudiMega(true);
     };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") chiudiMega(true); };
     document.addEventListener("mousedown", giu);
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", giu); document.removeEventListener("keydown", esc); };
@@ -101,8 +111,8 @@ export default function SitoNav() {
           <div className="sn2-wrap">
             <button type="button" className={`sn2-trig ${attiva("/capacita") ? "on" : ""} ${menu ? "aperto" : ""}`}
               aria-expanded={menu}
-              onClick={() => setMenu((m) => !m)}
-              onMouseEnter={apriMega} onMouseLeave={chiudiMega}>
+              onClick={() => (menu ? chiudiMega(true) : apriMega())}
+              onMouseEnter={apriMega} onMouseLeave={() => chiudiMega()}>
               Capacità
               <svg className={`sn2-caret ${menu ? "up" : ""}`} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
                 <path d="M2 3.4 L5 6.4 L8 3.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -130,7 +140,7 @@ export default function SitoNav() {
           grazia per attraversare il vuoto; il clic resta per chi non passa
           col mouse, Esc e il clic fuori chiudono. */}
       {menu && (
-        <div className="sn2-mega" onMouseEnter={apriMega} onMouseLeave={chiudiMega} role="menu" aria-label="Capacità">
+        <div className={`sn2-mega ${esce ? "via" : ""}`} onMouseEnter={apriMega} onMouseLeave={() => chiudiMega()} role="menu" aria-label="Capacità">
           {CAPACITA.map((c) => (
             <Link className="sn2-voce" key={c.slug} href={`/capacita/${c.slug}`} onClick={() => setMenu(false)}>
               <span className="sn2-ic">{c.icona}</span>

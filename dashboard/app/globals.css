@@ -13590,3 +13590,49 @@ body:has(.lp2) { background: #faf9f6; }
   .sfl-flap-su { animation: none; transform: rotateX(-90deg); }
   .sfl-flap-giu { animation: none; transform: rotateX(0); }
 }
+
+/* ── Hero, terzo giro: i risultati al posto del mock ──────────────────────
+   La parte destra non è più una finestra finta: sono quattro righe di
+   risultati veri, uno attaccato all'altro senza spazi, con gli angoli
+   tagliati, che scorrono in versi alternati e si trascinano col drag
+   (components/SitoHeroFilm.tsx). Le sfumature ai lati le fa la mask:
+   le righe «entrano» da destra e si dissolvono verso il testo. */
+.lp2-hero-mock.film { perspective: none; }
+.lp2-film-hero {
+  display: flex; flex-direction: column; gap: 8px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 88%, transparent);
+}
+.lp2-film-zona {
+  overflow: hidden; cursor: grab; touch-action: pan-y;
+  border-radius: 4px;
+}
+.lp2-film-zona.in-drag { cursor: grabbing; }
+.lp2-film-nastro { display: flex; width: max-content; will-change: transform; }
+.lp2-film-nastro img {
+  display: block; width: 112px; height: 148px; object-fit: cover;
+  flex-shrink: 0; user-select: none; -webkit-user-drag: none;
+  /* Gli angoli tagliati: lo smusso mostra il fondo nei quattro spigoli,
+     e con le immagini attaccate il taglio disegna i rombi fra una e l'altra. */
+  clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 9px, 100% calc(100% - 9px),
+    calc(100% - 9px) 100%, 9px 100%, 0 calc(100% - 9px), 0 9px);
+}
+@media (max-width: 980px) {
+  .lp2-film-nastro img { width: 92px; height: 122px; }
+}
+
+/* ── Il ticker, secondo giro: via il divisorio alto, dentro i loghini ──── */
+.lp2-ticker { border-top: 0; }
+.lp2-ticker-riga i { gap: 10px; margin-right: 34px; }
+.lp2-tk-logo {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 27px; height: 27px; border-radius: 8px; flex-shrink: 0;
+  font-size: 11.5px; font-weight: 800; font-style: normal; text-decoration: none;
+  color: #fff; letter-spacing: 0; line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18), 0 2px 6px rgba(24, 22, 14, .12);
+}
+
+/* ── Mega-menu: l'uscita è un fade, non uno smontaggio ──────────────────── */
+.sn2-mega { transition: opacity .22s ease, transform .22s ease; }
+.sn2-mega.via { opacity: 0; transform: translateX(-50%) translateY(-8px); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .sn2-mega { transition: none; } }
