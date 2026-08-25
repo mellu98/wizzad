@@ -73,13 +73,13 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
   const [pRes, sRes] = await Promise.all([
     supabase.from("studio_projects").select("id, name, angle, brief, style, flow")
       .eq("id", progettoId).eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_scenes").select("id, idx, beat, section, speech, prompt, duration_s, shot, mood")
+    supabase.from("studio_scenes").select("id, idx, beat, section, speech, prompt, duration_s, shot, mood, audio_mode")
       .eq("project_id", progettoId).eq("brand", BRAND).order("idx"),
   ]);
   const prog = pRes.data as { id: number; name: string; angle: string | null; brief: string | null; style: string | null; flow: string | null } | null;
   if (!prog) return { ok: false, scritte: 0, tokens: 0, error: "Progetto inesistente" };
 
-  type S = { id: number; idx: number; beat: string | null; section: string | null; speech: string | null; prompt: string | null; duration_s: number; shot: string | null; mood: string | null };
+  type S = { id: number; idx: number; beat: string | null; section: string | null; speech: string | null; prompt: string | null; duration_s: number; shot: string | null; mood: string | null; audio_mode: string | null };
   const scene = ((sRes.data as S[]) ?? []);
   const daScrivere = scene.filter((s) => sceneIds.includes(s.id));
   if (daScrivere.length === 0) return { ok: true, scritte: 0, tokens: 0 };
@@ -106,6 +106,9 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
     const ind = indicazioneDi.get(s.id) ?? "";
     return [
       `— id ${s.id} · scena ${s.idx} · ${s.duration_s}s`,
+      // Un b-roll è un inserto: la regia mostra la cosa, non il personaggio
+      // che parla — la battuta arriva in voce fuori campo dal montaggio.
+      s.audio_mode === "muta" ? "  B-ROLL: la regia descrive l'INSERTO (prodotto, schermata, dettaglio, metafora) — MAI il personaggio che parla in camera; nessuna bocca in movimento." : "",
       sez ? `  cosa deve ottenere: ${sez.obiettivo}` : "",
       sez ? `  clip consigliata: ${sez.clip}` : "",
       ind ? `  indicazione visiva dal copione (la regia la realizza, non la ignora): ${ind}` : "",

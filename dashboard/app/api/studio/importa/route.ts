@@ -61,7 +61,9 @@ export async function POST(req: Request) {
     // ma qui si scrive già dentro il limite — l'avviso l'ha dichiarato.
     duration_s: Math.min(15, Math.max(2, s.durata)),
     shot: "libere",
-    audio_mode: s.speech ? "auto" : "muta",
+    // Una scena con l'indicazione ON SCREEN è un B-ROLL: l'inserto si vede,
+    // la battuta va in voce fuori campo — la clip nasce muta.
+    audio_mode: s.indicazione ? "muta" : s.speech ? "auto" : "muta",
     // L'indicazione visiva entra nel prompt della clip come direttiva.
     direttive: s.indicazione,
     status: "draft",

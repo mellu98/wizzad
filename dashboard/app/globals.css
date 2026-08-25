@@ -13102,3 +13102,37 @@ a.clh-av:hover { border-color: var(--accent); }
   border-radius: 12px; padding: 10px 14px; font-size: 12.5px; }
 .imp-esito ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px;
   color: var(--warn, #e5b158); font-size: 11.5px; line-height: 1.5; }
+
+/* ══ Vetrina — raffinamento tipografico (riferimento: promptwise) ══════
+   La pagina era urlata: pesi 800, titoli enormi, sezioni attaccate. Il
+   professionale sta nell'aria e nella misura: pesi medi, titoli contenuti,
+   il DOPPIO di spazio fra le sezioni, etichette piccole e distanziate.
+   Questo blocco chiude il file di proposito: in cascata vince lui. */
+.lp2 h1, .lp2 h2, .lp2 h3 { font-weight: 650; letter-spacing: -.022em; }
+.lp2-hero { padding-top: clamp(64px, 12vh, 150px); padding-bottom: clamp(56px, 9vh, 110px); gap: 64px; }
+.lp2-hero h1 { font-size: clamp(36px, 4.6vw, 58px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 24px; }
+.lp2-sub { font-size: 16px; line-height: 1.75; max-width: 540px; }
+.lp2-eyebrow { font-size: 10.5px; letter-spacing: .16em; font-weight: 600; }
+.lp2-proof { font-size: 12.5px; gap: 28px; margin-top: 40px; }
+.lp2-proof b { font-weight: 650; }
+.lp2-sez { padding: clamp(84px, 14vh, 150px) 24px; max-width: 1120px; }
+.lp2-sez h2 { font-size: clamp(26px, 3.3vw, 40px); line-height: 1.14; margin: 0 0 24px; letter-spacing: -.02em; }
+.lp2-sez-sub { font-size: 15.5px; line-height: 1.75; max-width: 620px; }
+.lp2-kicker { font-size: 10.5px; letter-spacing: .18em; font-weight: 600; margin-bottom: 16px; }
+.lp2-fine h2 { font-size: clamp(30px, 3.8vw, 46px); font-weight: 650; letter-spacing: -.022em; }
+.lp2-fine { padding: clamp(84px, 14vh, 150px) 24px; }
+.lp2-cta { font-size: 14.5px; font-weight: 600; box-shadow: 0 6px 18px rgba(124,108,240,.18); }
+.lp2-cta.big { font-size: 15.5px; padding: 15px 30px; }
+.lp2-numeri b { font-size: 40px; font-weight: 650; }
+.lp2-numeri { gap: 20px; margin-top: 40px; }
+.lp2-striscia-eti { font-size: 10.5px; letter-spacing: .18em; font-weight: 600; }
+.lp2-uc-card, .lp2-p3, .lp2-motore { border-radius: 18px; }
+.lp2-uc-card { padding: 26px; gap: 12px; }
+.lp2-uc-card b { font-size: 15.5px; font-weight: 650; }
+.lp2-p3 { padding: 28px; }
+.lp2-p3 > b { font-size: 27px; font-weight: 650; }
+.lp2-motore { padding: 16px 18px; }
+.lp2-tre b, .lp2-regole b, .lp2-stanza b { font-weight: 650; }
+.lp2-faq summary { font-size: 15px; font-weight: 600; }
+.lp2-faq p { font-size: 14px; line-height: 1.75; }
+.lp2-pagehero h1 { font-size: clamp(30px, 4vw, 50px); font-weight: 650; letter-spacing: -.022em; }

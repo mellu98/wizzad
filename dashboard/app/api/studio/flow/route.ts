@@ -23,7 +23,7 @@ export const maxDuration = 120;
 // la REGOLA con cui si scrive, il CONCETTO che deve passare e il budget di
 // parole che la durata regge. Con quello in mano non produce riempitivo.
 
-type VarianteAI = { speech?: string; regia?: string; mani?: string; emozione?: string; chi?: string };
+type VarianteAI = { speech?: string; regia?: string; mani?: string; emozione?: string; chi?: string; ripresa?: string };
 
 /** Gli angoli disponibili: quello scritto a mano vince, altrimenti la Bibbia
  *  — quella della cartella del progetto, se ne ha una propria. */
@@ -347,6 +347,10 @@ export async function POST(req: Request) {
                         type: "string", enum: EMOZIONI.map((e) => e.id),
                         description: "Lo stato d'animo visibile addosso a chi parla in questa scena.",
                       },
+                      ripresa: {
+                        type: "string", enum: ["parlato", "broll"],
+                        description: "Come si vede la scena: «parlato» è il personaggio in camera che dice la battuta; «broll» è un INSERTO — prodotto, schermata, dettaglio, metafora visiva — con la battuta in voce fuori campo. Scegli «broll» quando l'argomento si DIMOSTRA meglio di quanto si dica (il prodotto in azione, il prima/dopo, il meccanismo, una prova a schermo): un'ad tutta in camera è un monologo, gli inserti sono il respiro. Non più di un broll ogni 2-3 scene parlate.",
+                      },
                       ...(due ? {
                         chi: {
                           type: "string", enum: ["conduce", "risponde"],
@@ -354,7 +358,7 @@ export async function POST(req: Request) {
                         },
                       } : {}),
                     },
-                    required: ["speech", "regia", "mani", "emozione", ...(due ? ["chi"] : [])],
+                    required: ["speech", "regia", "mani", "emozione", "ripresa", ...(due ? ["chi"] : [])],
                   },
                 },
               },
@@ -375,6 +379,7 @@ export async function POST(req: Request) {
       "LA LINGUA È QUELLA DEL CLIENTE: dove la Bibbia riporta le parole con cui il cliente descrive il suo problema (avatar, recensioni), usa QUELLE — la lingua del cliente convince, quella da azienda no.",
       "IL MECCANISMO È UNICO: il problema ha un meccanismo preciso e la soluzione pure. «Funziona meglio» non è un argomento; «tiene la mandibola avanti, così la via aerea resta aperta» lo è. Se il meccanismo non sta nel contesto, scrivi la sezione in modo che regga senza inventarlo.",
       "Lo speech è ciò che il pubblico SENTE: parlato vero, frasi corte, nessuna promessa che il prodotto non mantiene. Il visivo può essere estremo, il copy resta sobrio: la metafora è la controfigura della promessa.",
+      "IL B-ROLL È UNA DECISIONE, NON UN CASO: quando l'argomento si dimostra meglio di quanto si dica — il prodotto in azione, il meccanismo, una schermata, il prima/dopo — la scena è «broll»: l'inserto si vede, la battuta va in voce fuori campo, e la regia descrive l'INSERTO (mai il personaggio che parla). Il resto resta «parlato» in camera.",
       istruzioneLingua(LING),
       // Lingua e mercato possono divergere di proposito (si gira in inglese e
       // si doppia in italiano): il parlato segue la lingua, ma valuta, prezzi
@@ -452,6 +457,10 @@ export async function POST(req: Request) {
         prompt: (prima.regia ?? "").trim(),
         shot: maniOk ? prima.mani : "libere",
         mood: emoOk ? prima.emozione : null,
+        // Il b-roll deciso da chi scrive: la clip nasce MUTA (l'inserto si
+        // vede, nessuno parla in camera) e la battuta va in voce fuori campo
+        // — voce unica o traccia di scena, dal montaggio.
+        audio_mode: prima.ripresa === "broll" ? "muta" : "auto",
         ...(avatarScena ? { avatar_id: avatarScena } : {}),
         variants: varianti,
         updated_at: new Date().toISOString(),

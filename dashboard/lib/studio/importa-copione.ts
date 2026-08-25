@@ -162,6 +162,9 @@ export function importaCopione(testo: string, lingua: string = "it"): EsitoImpor
     if (!speech && indicazione) {
       avvisi.push(`Scena ${idx}: solo indicazione visiva, nessuna battuta — nascerà muta.`);
     }
+    if (speech && indicazione) {
+      avvisi.push(`Scena ${idx}: B-ROLL (${indicazione.slice(0, 60)}…) — clip muta, la battuta va in voce fuori campo.`);
+    }
 
     scene.push({ idx, da: b.da, a: b.a, durata, stimata, speech, indicazione, blocco: b.blocco });
   }
