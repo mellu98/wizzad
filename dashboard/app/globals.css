@@ -13872,3 +13872,12 @@ body:has(.lp2) { background: #faf9f6; }
   .lp2-motori.bento { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 118px; }
   .lp2-motori.bento .lp2-motore.xl { grid-column: span 2; }
 }
+
+/* ── Ticker e contatori: due cose, due distanze ──────────────────────────
+   Sembravano un blocco unico: il ticker è la coda della hero (i motori
+   con cui si lavora), la plancia è una sezione a sé. Il ticker si stringe
+   verso l'alto, i contatori prendono molto più cielo — la distanza è ciò
+   che dichiara il confine, senza bisogno di un'altra riga. */
+.lp2-ticker { padding: 18px 0 30px; }
+.lp2-conta { padding: 150px 24px 96px; }
+.lp2-conta-kicker { margin-bottom: 30px; }
