@@ -344,6 +344,9 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   }
 
   const ok1 = idConduce !== "" && idOspite !== "" && idConduce !== idOspite;
+  /** C'è già almeno un'immagine pagata in questo formato: cambiarlo adesso la
+   *  renderebbe inutile, e lo scopriresti in montaggio. */
+  const girato = !!(luogoUrl || frameConduce || frameOspite || lookConduce || lookOspite);
   const ok2 = !!luogoUrl;
   // In modalità singola la seconda camera non esiste: chiederla sarebbe una
   // clip pagata per una persona che non entra mai in campo.
@@ -560,6 +563,23 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
                   : `${!avatarConduce?.voice_id ? nomeDi(idConduce) : nomeDi(idOspite)} non ha una voce assegnata: prenderà quella del progetto. Assegnagliela dalla libreria avatar per tenere il cast separato.`}
               </p>
             )}
+            {/* Il formato sta QUI e non alla fine, ed è la correzione di un
+                errore che costava davvero: da qui in poi si generano il set,
+                i due look e le due inquadrature — cinque immagini — tutte nel
+                formato scelto. Sceglierlo all'ultimo passo voleva dire pagarle
+                verticali e poi montare un'ad quadrata. Quando la prima è stata
+                generata si blocca. */}
+            <label className="pgd-riga pgd-largo">
+              <span>Formato dell&apos;ad</span>
+              <select value={formato} disabled={girato}
+                onChange={(e) => setFormato(e.target.value)}
+                title={girato ? "C'è già materiale generato in questo formato" : "Vale per tutte le immagini di questa ad"}>
+                <option value="9:16">9:16 verticale (Reels, TikTok)</option>
+                <option value="1:1">1:1 quadrato</option>
+                <option value="16:9">16:9 orizzontale</option>
+              </select>
+              {girato && <em>bloccato: c&apos;è già materiale in {formato}</em>}
+            </label>
           </div>
         )}
 
@@ -679,11 +699,7 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
           <div className="pgd-gen">
             <input value={nome} onChange={(e) => setNome(e.target.value)}
               placeholder={`Nome dell'ad (es. Podcast — ${nomeDi(idOspite) || "l'intervista"})`} />
-            <select value={formato} onChange={(e) => setFormato(e.target.value)}>
-              <option value="9:16">9:16 verticale (Reels, TikTok)</option>
-              <option value="1:1">1:1 quadrato</option>
-              <option value="16:9">16:9 orizzontale</option>
-            </select>
+
             {/* Lingua e mercato: due cose diverse. Si gira nella lingua che
                 il motore rende meglio, e si vende dove si vende — valuta,
                 prezzi e riferimenti restano del mercato. */}

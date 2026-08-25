@@ -31,7 +31,11 @@ const PASSI = [
   { n: 4, eti: "Crea l'ad", guida: "Il parlato diventa le scene, le prove i loro inserti. Nessun frame viene pagato: si rivede tutto nello Storyboard." },
 ] as const;
 
-export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+
+export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
+  avatars: Avatar[]; costoImg: number; costoClip: number;
+}) {
   const router = useRouter();
   const [passo, setPasso] = useState<1 | 2 | 3 | 4>(1);
   const [modo, setModo] = useState<"greenscreen" | "ambiente">("greenscreen");
@@ -148,6 +152,10 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
   const ok3 = battute.length > 0;
   const puoi = (n: number) => n === 1 || (n === 2 && ok1) || (n === 3 && ok1) || (n === 4 && ok3);
   const conProva = battute.filter((b) => b.prova).length;
+  /** Quanto costerà generarla tutta: le clip parlate partono dalla posa già
+   *  pagata, gli inserti hanno un frame proprio più la loro clip. */
+  const costo = battute.length * costoClip + conProva * (costoImg + costoClip);
+
 
   return (
     <div className="pgd">
@@ -203,9 +211,26 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
             )}
             <textarea rows={2} value={aspetto} onChange={(e) => setAspetto(e.target.value)}
               placeholder="Come si presenta: «camicia bianca, capelli raccolti, orologio» — resta identico in tutte le clip" />
-            <select value={stile} onChange={(e) => setStile(e.target.value)}>
-              {STILI_AD.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.nome}</option>)}
-            </select>
+            <div className="pgd-fields">
+              <select value={stile} onChange={(e) => setStile(e.target.value)}>
+                {STILI_AD.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.nome}</option>)}
+              </select>
+              {/* Il formato sta QUI e non alla fine: è il formato con cui la
+                  posa viene generata. Sceglierlo dopo voleva dire pagare un
+                  ritratto verticale e poi montare un'ad quadrata. Una volta
+                  che la posa esiste si blocca — cambiarlo renderebbe inutile
+                  l'immagine appena pagata, e lo scopriresti in montaggio. */}
+              <select value={formato} disabled={prove.length > 0}
+                onChange={(e) => setFormato(e.target.value)}
+                title={prove.length > 0 ? "La posa è già stata generata in questo formato" : "Il formato dell'ad"}>
+                <option value="9:16">9:16 verticale</option>
+                <option value="1:1">1:1 quadrato</option>
+                <option value="16:9">16:9 orizzontale</option>
+              </select>
+            </div>
+            {prove.length > 0 && (
+              <p className="pgd-nota">Il formato è bloccato: la posa è già stata generata in {formato}. Per cambiarlo, riparti da un&apos;ad nuova.</p>
+            )}
             <div className="pgd-azioni">
               <button className="sb-all" type="button" disabled={busy || attesa || !idAvatar} onClick={generaParlante}>
                 {attesa ? "Genero la posa…" : frame ? "↻ Un'altra posa" : "✦ Genera la posa"}
@@ -275,11 +300,6 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
           <div className="pgd-gen">
             <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad" />
             <div className="pgd-fields">
-              <select value={formato} onChange={(e) => setFormato(e.target.value)}>
-                <option value="9:16">9:16 verticale</option>
-                <option value="1:1">1:1</option>
-                <option value="16:9">16:9</option>
-              </select>
               <select value={lingua} onChange={(e) => setLingua(e.target.value)}>
                 <option value="">🗣 Lingua — quella del brand</option>
                 {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
@@ -289,8 +309,17 @@ export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
               <div><b>{battute.length}</b><span>clip parlate</span></div>
               <div><b>{conProva}</b><span>inserti</span></div>
               <div><b>{battute.reduce((t, b) => t + b.durata, 0)}s</b><span>durata</span></div>
-              <div><b>{modo === "greenscreen" ? "verde" : "reale"}</b><span>fondo</span></div>
+              <div><b>{eur(costo)}</b><span>a generarla tutta</span></div>
             </div>
+            {/* Il conto si dichiara prima, come ovunque: creare l'ad non paga
+                niente — le clip sì, e sono quelle il numero che decide se
+                questa ad si fa adesso o si accorcia. Il parlato riusa la posa
+                già pagata; ogni inserto è un frame nuovo più la sua clip. */}
+            <p className="pgd-nota">
+              Creare l&apos;ad non costa niente: {eur(costo)} è quanto costerà generare tutte le
+              clip, ai prezzi di oggi. Il parlato riparte dalla posa che hai già pagato;
+              ogni inserto è un frame nuovo più la sua clip.
+            </p>
             <button className="sb-all" type="button" disabled={busy || !ok3} onClick={crea}>
               {busy ? (fase ?? "Creo…") : "✦ Crea l'ad e vai allo Storyboard"}
             </button>

@@ -14492,6 +14492,24 @@ body:has(.lp2) { background: #faf9f6; }
 @media (prefers-reduced-motion: reduce) {
   .luci::before { animation: none; }
 }
+/* Il bottone che apre il picker dei volti: mostra la faccia scelta, non il
+   nome. È l'unica informazione che serve per sapere se hai scelto giusto. */
+.pgd-volto { display: flex; align-items: center; gap: 10px; width: 100%; cursor: pointer;
+  padding: 7px 12px 7px 7px; border-radius: 12px; text-align: left;
+  background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink);
+  transition: border-color .15s ease; }
+.pgd-volto:hover { border-color: var(--accent); }
+.pgd-volto img, .pgd-volto-v { width: 34px; height: 34px; border-radius: 9px; flex: none;
+  object-fit: cover; display: flex; align-items: center; justify-content: center;
+  background: var(--surface-2); font-size: 15px; }
+.pgd-volto > span { flex: 1; min-width: 0; font-size: 13.5px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+.pgd-volto em { font-style: normal; font-size: 11px; color: var(--ink-muted); flex: none; }
+
+/* Il formato nel primo passo: una riga larga quanto la griglia dei due ruoli. */
+.pgd-largo { grid-column: 1 / -1; }
+.pgd-riga em { font-style: normal; font-size: 11px; color: var(--ink-muted); }
+
 /* Le foto da usare: selezionabili, al massimo due per persona. */
 .pgd-eti { font-size: 11.5px; font-weight: 600; color: var(--ink-secondary); }
 .pgd-eti em { font-style: normal; color: var(--ink-muted); font-weight: 500; }

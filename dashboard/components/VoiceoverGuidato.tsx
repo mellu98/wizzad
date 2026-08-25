@@ -19,6 +19,8 @@ import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { LINGUE } from "@/lib/lingue";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
+const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
+
 type Scena = { idx: number; testo: string; durata: number; parole: number; conVolto: boolean; avviso?: string };
 
 const MODI = [
@@ -36,15 +38,17 @@ const MODI = [
 
 // `useSearchParams` va avvolto in Suspense o il build si ferma: la pagina è
 // dinamica e Next vuole saperlo esplicitamente.
-export default function VoiceoverGuidato({ avatars }: { avatars: Avatar[] }) {
+export default function VoiceoverGuidato({ avatars, costoImg, costoClip }: {
+  avatars: Avatar[]; costoImg: number; costoClip: number;
+}) {
   return (
     <Suspense fallback={null}>
-      <Corpo avatars={avatars} />
+      <Corpo avatars={avatars} costoImg={costoImg} costoClip={costoClip} />
     </Suspense>
   );
 }
 
-function Corpo({ avatars }: { avatars: Avatar[] }) {
+function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: number; costoClip: number }) {
   const cercato = useSearchParams().get("modo");
   const router = useRouter();
   const [passo, setPasso] = useState<1 | 2 | 3>(1);
@@ -235,9 +239,13 @@ function Corpo({ avatars }: { avatars: Avatar[] }) {
               <p className="pgd-nota">Prima incolla il copione e premi «Conta le clip».</p>
             ) : (
               <>
+                {/* Il conto prima di premere: ogni clip è un frame più la sua
+                    animazione, e qui non c'è un frame da riusare — ogni scena
+                    è un'inquadratura diversa. */}
                 <p className="pgd-conto">
                   <b>{scene.length}</b> clip · <b>{secondi}s</b> di ad
                   {modo === "racconto" ? <> · <b>{scene.filter((s) => s.conVolto).length}</b> con lui in campo</> : null}
+                  {" · "}<b>{eur(scene.length * (costoImg + costoClip))}</b> a generarla tutta
                 </p>
                 {avvisi.map((a, i) => <p className="pgd-warn" key={i}>{a}</p>)}
                 <ol className="pgd-lista">
