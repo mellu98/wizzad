@@ -24,6 +24,8 @@ export async function POST(req: Request) {
     testo?: string; conduce?: string; ospite?: string; progetto_id?: number;
     // genera_luogo / genera_inquadratura
     descrizione?: string; formato?: string; luogo_url?: string; aspetto?: string; look_url?: string;
+    /** le foto scelte per QUESTA ad: vincono su tutte quelle dell'avatar */
+    foto?: string[];
     ruolo?: "conduce" | "ospite"; avatar_id?: number;
     // applica
     battute?: { ruolo?: string; speech?: string; durata?: number; indicazione?: string | null }[];
@@ -67,6 +69,12 @@ export async function POST(req: Request) {
       : NextResponse.json({ ok: false, error: r.error }, { status: 400 });
   }
 
+  // Le foto da allegare: quelle scelte per QUESTA ad vincono su tutte quelle
+  // dell'avatar. Con sei ritratti allegati il modello ne fa una media e la
+  // faccia si ammorbidisce; sceglierne una o due è il modo di dire «questa
+  // angolazione, questa luce» invece di «questa persona, più o meno».
+  const scelte = (body.foto ?? []).map(String).filter((u) => u.startsWith("http")).slice(0, 3);
+
   // ── Il look: come è vestito, come referenza e non come frase ──────────
   //
   // «Maglione blu» scritto nel prompt è un'intenzione: ogni generazione lo
@@ -82,7 +90,7 @@ export async function POST(req: Request) {
       const { data } = await supabase.from("studio_avatars")
         .select("name, reference_urls").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
       const a = data as { name: string; reference_urls: string[] | null } | null;
-      if (a) { nome = a.name; foto = (a.reference_urls ?? []).slice(0, 4); }
+      if (a) { nome = a.name; foto = scelte.length ? scelte : (a.reference_urls ?? []).slice(0, 4); }
     }
     if (foto.length === 0) {
       return NextResponse.json({ ok: false, error: "Questo avatar non ha foto di riferimento: senza, il look nascerebbe su un volto inventato." }, { status: 400 });
@@ -119,7 +127,7 @@ export async function POST(req: Request) {
       const { data } = await supabase.from("studio_avatars")
         .select("name, reference_urls").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
       const a = data as { name: string; reference_urls: string[] | null } | null;
-      if (a) { nome = a.name; foto = (a.reference_urls ?? []).slice(0, 4); }
+      if (a) { nome = a.name; foto = scelte.length ? scelte : (a.reference_urls ?? []).slice(0, 4); }
     }
     const luogoUrl = String(body.luogo_url ?? "").startsWith("http") ? String(body.luogo_url) : null;
     if (!luogoUrl) {

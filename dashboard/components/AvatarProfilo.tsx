@@ -199,7 +199,11 @@ export default function AvatarProfilo({ avatar: iniziale, assets: assetsIniziali
           chiude mai. Cosa si genera è la prima scelta, perché cambia tutto:
           il ritratto tocca l'identità, la scena la usa, l'immagine libera non
           la riguarda. */}
-      <div className="apf-barra">
+      {/* Le due luci intorno alla barra: lente quando aspetta, veloci e
+          accese mentre genera — e la velocità sale con le copie chieste,
+          così quattro immagini si VEDONO che sono quattro. */}
+      <div className={`apf-barra luci ${busy || inVolo > 0 ? "in-corsa" : ""}`}
+        style={{ "--giro": `${busy || inVolo > 0 ? Math.max(0.9, 3.2 - quante * 0.5) : 9}s` } as React.CSSProperties}>
         <div className="apf-tipi">
           {([
             { id: "scena", eti: t("Scena con lui"), nota: t("Le sue foto vengono allegate: è la stessa persona, in un'altra situazione.") },

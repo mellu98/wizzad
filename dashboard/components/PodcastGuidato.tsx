@@ -71,6 +71,11 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   // vestiario è la cosa che cambia in silenzio da una clip all'altra.
   const [lookConduce, setLookConduce] = useState<string | null>(null);
   const [lookOspite, setLookOspite] = useState<string | null>(null);
+  // Le foto scelte per QUESTA ad, una o due per persona. Con sei ritratti
+  // allegati il modello ne fa una media e la faccia si ammorbidisce;
+  // sceglierne una o due dice «questa angolazione, questa luce» invece di
+  // «questa persona, più o meno». Vuoto = tutte quelle dell'avatar.
+  const [foto, setFoto] = useState<Record<string, string[]>>({});
 
   const [luogoDesc, setLuogoDesc] = useState("");
   const [luogoUrl, setLuogoUrl] = useState<string | null>(null);
@@ -245,12 +250,14 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
             azione: "genera_look", ruolo, formato,
             avatar_id: Number(ruolo === "conduce" ? idConduce : idOspite) || undefined,
             aspetto: ruolo === "conduce" ? aspettoConduce : aspettoOspite,
+            foto: foto[ruolo] ?? [],
           }
           : {
             azione: "genera_inquadratura", ruolo, formato,
             avatar_id: Number(ruolo === "conduce" ? idConduce : idOspite) || undefined,
             aspetto: ruolo === "conduce" ? aspettoConduce : aspettoOspite,
             look_url: ruolo === "conduce" ? lookConduce : lookOspite,
+            foto: foto[ruolo] ?? [],
             luogo_url: luogoUrl, descrizione: luogoDesc,
           };
       const r = await fetch("/api/studio/podcast", {
@@ -372,7 +379,8 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
       </div>
       <p className="pgd-guida">{PASSI[passo - 1].guida}</p>
 
-      <div className="pgd-corpo">
+      <div className={`pgd-corpo luci ${attesa || busy ? "in-corsa" : ""}`}
+        style={{ "--giro": attesa || busy ? "1.6s" : "11s", "--spessore": "1px" } as React.CSSProperties}>
         {passo === 1 && (
           <div className="pgd-due">
             {(["conduce", "ospite"] as const).map((ruolo) => {
@@ -434,14 +442,58 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
                   {av && !av.reference_urls?.length && (
                     <p className="pgd-warn">Questo avatar non ha foto di riferimento: il volto cambierà da una clip all&apos;altra. Generane un ritratto dalla libreria avatar prima di continuare.</p>
                   )}
-                  {av?.reference_urls?.length ? (
+                  {av?.reference_urls?.length ? (<>
+                    <span className="pgd-eti">
+                      Quali foto usare <em>{(foto[ruolo] ?? []).length ? `${(foto[ruolo] ?? []).length}/2 scelte` : "tutte"}</em>
+                    </span>
                     <div className="pgd-foto">
-                      {av.reference_urls.slice(0, 3).map((u) => (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img key={u} src={u} alt="" />
-                      ))}
+                      {[...(av.reference_urls ?? []), ...(foto[ruolo] ?? [])]
+                        .filter((u, i, a) => a.indexOf(u) === i).slice(0, 8).map((u) => {
+                          const on = (foto[ruolo] ?? []).includes(u);
+                          return (
+                            <button type="button" key={u} className={`pgd-foto-b ${on ? "on" : ""}`}
+                              title={on ? "tolta dalla scelta" : "usa questa foto"}
+                              onClick={() => setFoto((f) => {
+                                const ora = f[ruolo] ?? [];
+                                // Al massimo due: la terza scalza la più vecchia
+                                // invece di rifiutare il clic in silenzio.
+                                const nuove = ora.includes(u) ? ora.filter((x) => x !== u) : [...ora, u].slice(-2);
+                                return { ...f, [ruolo]: nuove };
+                              })}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={u} alt="" />
+                            </button>
+                          );
+                        })}
+                      <label className="pgd-foto-add" title="carica un'altra foto solo per quest'ad">
+                        ＋
+                        <input type="file" accept="image/*" hidden disabled={busy}
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0]; e.target.value = "";
+                            if (!f) return;
+                            setBusy(true); setErr(null);
+                            try {
+                              const firma = await (await fetch("/api/studio/upload", {
+                                method: "POST", headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ azione: "firma", nome: f.name }),
+                              })).json();
+                              if (!firma.ok) throw new Error(firma.error);
+                              const up = await fetch(firma.url, { method: "PUT", body: f, headers: { "Content-Type": f.type || "image/jpeg" } });
+                              if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
+                              const pub = await (await fetch("/api/studio/upload", {
+                                method: "POST", headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
+                              })).json();
+                              if (!pub.ok) throw new Error(pub.error);
+                              setFoto((x) => ({ ...x, [ruolo]: [...(x[ruolo] ?? []), pub.url].slice(-2) }));
+                            } catch (e2) {
+                              setErr(e2 instanceof Error ? e2.message : String(e2));
+                            } finally { setBusy(false); }
+                          }} />
+                      </label>
                     </div>
-                  ) : null}
+                    <p className="pgd-nota">Vuoto = tutte le sue foto. Sceglierne una o due dà una faccia più definita: allegandone sei, il modello ne fa una media.</p>
+                  </>) : null}
                   <textarea rows={2} value={asp} onChange={(e) => setAsp(e.target.value)}
                     placeholder="Com'è vestito: «maglione blu a collo alto, orologio nero» — resta identico in tutte le clip" />
                   {/* Le tre strade del look: descriverlo (sopra), generarlo o
