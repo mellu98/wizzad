@@ -91,7 +91,7 @@ export default function StudioBoard({
   const [aperto, setAperto] = useState<number | null>(null);
   const [audioModo, setAudioModo] = useState(audioModoIn ?? "clone");
   const [vocePreset, setVocePreset] = useState(vocePresetIn ?? "conversazionale");
-  const [tab, setTab] = useState<"lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "presentatore" | "finale">(
+  const [tab, setTab] = useState<"direzione" | "lavagna" | "storyboard" | "riferimento" | "immagini" | "video" | "presentatore" | "finale">(
     // Si parte da dove c'è lavoro da fare: progetto vergine → riferimento
     // (è il primo gesto del flusso), scene senza copy → lavagna, poi storyboard.
     sceneIniziali.length === 0 && !videoRiferimento ? "riferimento"
@@ -786,25 +786,35 @@ export default function StudioBoard({
   // gesto del flusso, non una nota.
   const passi: Passo[] = [
     {
-      n: 1, tab: "riferimento", label: "Riferimento",
+      // La Direzione è il passo zero: tutte le impostazioni che valgono per
+      // TUTTA l'ad — chi parla, con che voce, in che mondo, con che motori.
+      // Stavano sparse sopra le tab, e sopra ogni tab: una fascia di dodici
+      // controlli davanti al copione non è controllo, è rumore. Qui si
+      // decidono una volta, e le altre schermate tornano a fare una cosa sola.
+      n: 1, tab: "direzione", label: "Direzione",
+      spiega: "Le impostazioni di tutta l'ad: voce, ambiente, motori, personaggi",
+      stato: (avatarId || voce || ambienteProgetto) ? "fatto" : "corso",
+    },
+    {
+      n: 2, tab: "riferimento", label: "Riferimento",
       spiega: "Facoltativo ma consigliato: l'ad da cui parti, trascritta e smontata in frame",
       stato: frames.length > 0 ? "fatto" : (videoRiferimento || (transcript ?? "").trim()) ? "corso" : "dafare",
       conta: frames.length ? String(frames.length) : undefined,
     },
-    { n: 2, tab: "lavagna", label: "Copione", spiega: "Cosa si dice, scena per scena: lo scrivi tu o lo sviluppa l'AI dal flow", stato: stato(conCopy, nScene), conta: nScene ? `${conCopy}/${nScene}` : undefined },
-    { n: 3, tab: "storyboard", label: "Storyboard", spiega: "Come si vede ogni scena: regia, volto, luogo, emozione, mani", stato: stato(conRegia, nScene), conta: nScene ? `${conRegia}/${nScene}` : undefined },
-    { n: 4, tab: "immagini", label: "Immagini", spiega: "Il frame di partenza di ogni clip: è quello che tiene fermo il personaggio", stato: stato(conFrame, nScene), conta: nScene ? `${conFrame}/${nScene}` : undefined },
-    { n: 5, tab: "finale", label: "Voce unica", spiega: "Una presa sola per tutta l'ad: fissa le durate vere e i sottotitoli", stato: voceUnica ? "fatto" : "dafare" },
-    { n: 6, tab: "video", label: "Clip", spiega: "Il video di ogni scena, generato dal suo frame", stato: stato(conClip, nScene), conta: nScene ? `${conClip}/${nScene}` : undefined },
+    { n: 3, tab: "lavagna", label: "Copione", spiega: "Cosa si dice, scena per scena: lo scrivi tu o lo sviluppa l'AI dal flow", stato: stato(conCopy, nScene), conta: nScene ? `${conCopy}/${nScene}` : undefined },
+    { n: 4, tab: "storyboard", label: "Storyboard", spiega: "Come si vede ogni scena: regia, volto, luogo, emozione, mani", stato: stato(conRegia, nScene), conta: nScene ? `${conRegia}/${nScene}` : undefined },
+    { n: 5, tab: "immagini", label: "Immagini", spiega: "Il frame di partenza di ogni clip: è quello che tiene fermo il personaggio", stato: stato(conFrame, nScene), conta: nScene ? `${conFrame}/${nScene}` : undefined },
+    { n: 6, tab: "finale", label: "Voce unica", spiega: "Una presa sola per tutta l'ad: fissa le durate vere e i sottotitoli", stato: voceUnica ? "fatto" : "dafare" },
+    { n: 7, tab: "video", label: "Clip", spiega: "Il video di ogni scena, generato dal suo frame", stato: stato(conClip, nScene), conta: nScene ? `${conClip}/${nScene}` : undefined },
     // Il presentatore è la RIFINITURA: si fa dopo clip e copy completi —
     // l'omino che racconta l'ad dall'angolo, per tutta la durata.
     {
-      n: 7, tab: "presentatore", label: "Presentatore",
+      n: 8, tab: "presentatore", label: "Presentatore",
       spiega: "Rifinitura: la figura autorità che racconta l'ad intera in una presa",
       stato: assets.some((a) => a.op === "presentatore_lungo" && a.kind === "video") ? "fatto"
         : assets.some((a) => (a.op ?? "").startsWith("presentatore")) ? "corso" : "dafare",
     },
-    { n: 8, tab: "finale", label: "Consegna", spiega: "Materiale in ordine di montaggio, copy accanto alle clip, pacchetto da scaricare", stato: conClip === nScene && nScene > 0 && daRidoppiare.length === 0 ? "corso" : "dafare" },
+    { n: 9, tab: "finale", label: "Consegna", spiega: "Materiale in ordine di montaggio, copy accanto alle clip, pacchetto da scaricare", stato: conClip === nScene && nScene > 0 && daRidoppiare.length === 0 ? "corso" : "dafare" },
   ];
 
   // La prossima azione: una sola, calcolata, col bottone che porta lì.
@@ -879,43 +889,6 @@ export default function StudioBoard({
           ))}
         </div>
         <div className="sb-right">
-          {/* Come parla l'ad. Il modo viene prima della voce: con «muta» non
-              serve nemmeno sceglierla, e con «reale» la voce è la tua vera. */}
-          <select className="sb-voice" value={audioModo ?? "clone"} title="Come parla questa ad"
-            onChange={(e) => { setAudioModo(e.target.value); void post("/api/studio/progetto", { azione: "audio", id: progettoId, modo: e.target.value }); }}>
-            <option value="clone">🎙 Voce clonata</option>
-            <option value="reale">👤 La mia voce vera</option>
-            <option value="muto">🔇 Senza parlato</option>
-          </select>
-          {audioModo !== "muto" && (
-            <select className="sb-voice" value={vocePreset ?? "conversazionale"} title="Come si parla: il tono di tutte le scene"
-              onChange={(e) => { setVocePreset(e.target.value); void post("/api/studio/progetto", { azione: "audio", id: progettoId, preset: e.target.value }); }}>
-              {PRESET_VOCE.map((p) => <option key={p.id} value={p.id}>{p.icon} {p.nome}</option>)}
-            </select>
-          )}
-          {/* Come si gira questa serie: si sceglie qui una volta e vale per
-              tutte le scene. È il motivo per cui venti clip nascono nello
-              stesso mondo invece che in venti mondi diversi. */}
-          <select className="sb-voice" value={ambienteProgetto ?? ""}
-            title="Vestiti, luogo, luce e inquadratura di tutta la serie"
-            onChange={(e) => {
-              const v = e.target.value === "__nuovo" ? null : (e.target.value ? Number(e.target.value) : null);
-              if (e.target.value === "__nuovo") { setAmbientePopup("progetto"); return; }
-              setAmbienteProgetto(v);
-              void post("/api/studio/progetto", { azione: "ambiente", id: progettoId, ambiente_id: v });
-            }}>
-            <option value="">👕 Ambiente della serie…</option>
-            {ambienti.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            <option value="__nuovo">＋ Gestisci ambienti…</option>
-          </select>
-          <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs) — scegliendola la senti">
-            <option value="">{voci.length ? "Voce del progetto…" : "Voci: configura ElevenLabs"}</option>
-            {voci.map((v) => <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>)}
-          </select>
-          {voce && voci.find((x) => x.voice_id === voce)?.preview_url && (
-            <button className="sb-voice-play" type="button" title="Risenti il provino di questa voce"
-              onClick={() => provaVoce(voce)}>▶</button>
-          )}
           {/* La variante vive qui, accanto a «Genera tutto»: si decide di
               farla guardando un'ad finita, non da un menu altrove. */}
           {scene.some((s) => (s.speech ?? "").trim()) && (
@@ -965,7 +938,54 @@ export default function StudioBoard({
         )}
       </div>
 
-      <div className="sb-check">
+      {tab === "direzione" && (
+        <div className="sb-dir">
+          <p className="sb-dir-guida">
+            {t("Quello che vale per TUTTA l'ad si decide qui, una volta: come parla, in che mondo, con che volti e con che motori. Le altre schermate tornano a fare una cosa sola — il copione, la regia, le clip.")}
+          </p>
+          <div className="sb-dir-riga">
+          {/* Come parla l'ad. Il modo viene prima della voce: con «muta» non
+              serve nemmeno sceglierla, e con «reale» la voce è la tua vera. */}
+          <select className="sb-voice" value={audioModo ?? "clone"} title="Come parla questa ad"
+            onChange={(e) => { setAudioModo(e.target.value); void post("/api/studio/progetto", { azione: "audio", id: progettoId, modo: e.target.value }); }}>
+            <option value="clone">🎙 Voce clonata</option>
+            <option value="reale">👤 La mia voce vera</option>
+            <option value="muto">🔇 Senza parlato</option>
+          </select>
+          {audioModo !== "muto" && (
+            <select className="sb-voice" value={vocePreset ?? "conversazionale"} title="Come si parla: il tono di tutte le scene"
+              onChange={(e) => { setVocePreset(e.target.value); void post("/api/studio/progetto", { azione: "audio", id: progettoId, preset: e.target.value }); }}>
+              {PRESET_VOCE.map((p) => <option key={p.id} value={p.id}>{p.icon} {p.nome}</option>)}
+            </select>
+          )}
+          {/* Come si gira questa serie: si sceglie qui una volta e vale per
+              tutte le scene. È il motivo per cui venti clip nascono nello
+              stesso mondo invece che in venti mondi diversi. */}
+          <select className="sb-voice" value={ambienteProgetto ?? ""}
+            title="Vestiti, luogo, luce e inquadratura di tutta la serie"
+            onChange={(e) => {
+              const v = e.target.value === "__nuovo" ? null : (e.target.value ? Number(e.target.value) : null);
+              if (e.target.value === "__nuovo") { setAmbientePopup("progetto"); return; }
+              setAmbienteProgetto(v);
+              void post("/api/studio/progetto", { azione: "ambiente", id: progettoId, ambiente_id: v });
+            }}>
+            <option value="">👕 Ambiente della serie…</option>
+            {ambienti.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            <option value="__nuovo">＋ Gestisci ambienti…</option>
+          </select>
+          <select className="sb-voice" value={voce} onChange={(e) => salvaVoce(e.target.value)} title="Voce del progetto (ElevenLabs) — scegliendola la senti">
+            <option value="">{voci.length ? "Voce del progetto…" : "Voci: configura ElevenLabs"}</option>
+            {voci.map((v) => <option key={v.voice_id} value={v.voice_id}>{v.name}{v.category === "cloned" ? " · clone" : ""}</option>)}
+          </select>
+          {voce && voci.find((x) => x.voice_id === voce)?.preview_url && (
+            <button className="sb-voice-play" type="button" title="Risenti il provino di questa voce"
+              onClick={() => provaVoce(voce)}>▶</button>
+          )}
+          </div>
+        </div>
+      )}
+
+      {tab === "direzione" && <div className="sb-check">
         <span className="sb-check-stile">{stileNome}</span>
         {checklist.map((c) => (
           <a key={c.label} className={`sb-check-item ${c.ok ? "ok" : "ko"}`}
@@ -982,16 +1002,18 @@ export default function StudioBoard({
               : "Budget a zero — impostalo"}
           </a>
         )}
-      </div>
+      </div>}
 
-      <StudioModelli
-        progettoId={progettoId} modelli={modelli}
-        immagine={imageModelId} video={videoModelId}
-        avatars={avatars} avatarId={avatarId}
-        hostAvatarId={hostAvatarId} dueVoci={dueVoci}
-        voceKie={voceKie}
-      />
-      <StileRegole stileId={stileId} />
+      {tab === "direzione" && (<>
+        <StudioModelli
+          progettoId={progettoId} modelli={modelli}
+          immagine={imageModelId} video={videoModelId}
+          avatars={avatars} avatarId={avatarId}
+          hostAvatarId={hostAvatarId} dueVoci={dueVoci}
+          voceKie={voceKie}
+        />
+        <StileRegole stileId={stileId} />
+      </>)}
       {msg && <div className="sb-msg">{msg}</div>}
       {tuttoLog && <pre className="sb-log">{tuttoLog}</pre>}
 

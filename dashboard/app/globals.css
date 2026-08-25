@@ -14143,3 +14143,16 @@ body:has(.lp2) { background: #faf9f6; }
 .pgd-voce select { flex: 1; }
 .pgd-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 760px) { .pgd-fields { grid-template-columns: 1fr; } }
+
+/* La Direzione: il passo zero del progetto. Tutto ciò che vale per l'ad
+   intera sta qui, in una schermata sola — prima era una fascia di dodici
+   controlli davanti al copione, che è il modo più rapido di non far capire
+   da dove si comincia. */
+.sb-dir { display: flex; flex-direction: column; gap: 12px; margin: 12px 0 6px; }
+.sb-dir-guida {
+  margin: 0; padding: 12px 14px; border-radius: 12px;
+  background: var(--accent-soft); border: 1px solid rgba(124, 108, 240, .25);
+  font-size: 13px; line-height: 1.6; color: var(--ink-secondary); max-width: 90ch;
+}
+.sb-dir-riga { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sb-dir-riga .sb-voice { min-width: 190px; }
