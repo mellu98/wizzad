@@ -203,7 +203,7 @@ export default function AvatarProfilo({ avatar: iniziale, assets: assetsIniziali
           accese mentre genera — e la velocità sale con le copie chieste,
           così quattro immagini si VEDONO che sono quattro. */}
       <div className={`apf-barra luci ${busy || inVolo > 0 ? "in-corsa" : ""}`}
-        style={{ "--giro": `${busy || inVolo > 0 ? Math.max(0.9, 3.2 - quante * 0.5) : 9}s` } as React.CSSProperties}>
+        style={{ "--respiro": `${busy || inVolo > 0 ? Math.max(0.7, 2.4 - quante * 0.35) : 6}s` } as React.CSSProperties}>
         <div className="apf-tipi">
           {([
             { id: "scena", eti: t("Scena con lui"), nota: t("Le sue foto vengono allegate: è la stessa persona, in un'altra situazione.") },

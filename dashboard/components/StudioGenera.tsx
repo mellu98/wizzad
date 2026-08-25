@@ -288,7 +288,7 @@ export default function StudioGenera({
               leggere un contatore. Il bordo è la misura giusta per questo
               effetto; su un blocco grande diventa geometria che vola. */}
           <div className={`fg-campo luci ${busy ? "in-corsa" : ""}`}
-            style={{ "--giro": busy ? `${Math.max(0.9, 3.2 - quante * 0.5)}s` : "9s" } as React.CSSProperties}>
+            style={{ "--respiro": busy ? `${Math.max(0.7, 2.4 - quante * 0.35)}s` : "6s" } as React.CSSProperties}>
             <textarea
               value={prompt} rows={1}
               placeholder={t("Descrivi la scena che immagini — il prompt è tuo parola per parola")}
