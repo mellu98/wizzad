@@ -351,6 +351,10 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
   /** C'è già almeno un'immagine pagata in questo formato: cambiarlo adesso la
    *  renderebbe inutile, e lo scopriresti in montaggio. */
   const girato = !!(luogoUrl || frameConduce || frameOspite || lookConduce || lookOspite);
+  /** Chi non entra mai in campo: nel modo singolo il conduttore è solo una
+   *  voce, e tutto ciò che riguarda il suo aspetto è un'immagine pagata per
+   *  qualcuno che non si vedrà. */
+  const soloVoce = (ruolo: "conduce" | "ospite") => modo === "singolo" && ruolo === "conduce";
   const ok2 = !!luogoUrl;
   // In modalità singola la seconda camera non esiste: chiederla sarebbe una
   // clip pagata per una persona che non entra mai in campo.
@@ -405,9 +409,15 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
               const setAsp = ruolo === "conduce" ? setAspettoConduce : setAspettoOspite;
               const av = avatars.find((a) => String(a.id) === id);
               return (
-                <div className="pgd-card" key={ruolo}>
+                <div className={`pgd-card ${soloVoce(ruolo) ? "solo-voce" : ""}`} key={ruolo}>
                   <b>{ruolo === "conduce" ? "🎤 Chi conduce" : "💬 Chi risponde"}</b>
-                  <em>{ruolo === "conduce" ? "Fa le domande, apre e chiude." : "L'esperto: è il volto che vende."}</em>
+                  <em>
+                    {ruolo === "conduce"
+                      ? (modo === "singolo"
+                        ? "Fa le domande fuori campo: non si vede mai. Di lui serve solo la VOCE."
+                        : "Fa le domande, apre e chiude.")
+                      : "L'esperto: è il volto che vende."}
+                  </em>
                   {/* Il volto si sceglie guardandolo: in un podcast a due, i
                       due volti sono la scelta che decide l'ad — e da una
                       tendina di nomi non si vede se si somigliano. */}
@@ -461,10 +471,10 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
                       )}
                     </div>
                   )}
-                  {av && !av.reference_urls?.length && (
+                  {!soloVoce(ruolo) && av && !av.reference_urls?.length && (
                     <p className="pgd-warn">Questo avatar non ha foto di riferimento: il volto cambierà da una clip all&apos;altra. Generane un ritratto dalla libreria avatar prima di continuare.</p>
                   )}
-                  {av?.reference_urls?.length ? (<>
+                  {!soloVoce(ruolo) && av?.reference_urls?.length ? (<>
                     <span className="pgd-eti">
                       Quali foto usare <em>{(foto[ruolo] ?? []).length ? `${(foto[ruolo] ?? []).length}/2 scelte` : "tutte"}</em>
                     </span>
@@ -516,18 +526,36 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0 }: {
                     </div>
                     <p className="pgd-nota">Vuoto = tutte le sue foto. Sceglierne una o due dà una faccia più definita: allegandone sei, il modello ne fa una media.</p>
                   </>) : null}
-                  <textarea rows={2} value={asp} onChange={(e) => setAsp(e.target.value)}
-                    placeholder="Com'è vestito: «maglione blu a collo alto, orologio nero» — resta identico in tutte le clip" />
+                  {/* Tutto ciò che riguarda l'ASPETTO sparisce per chi non
+                      entra in campo: nel modo singolo del conduttore serve
+                      solo la voce, e chiedergli i vestiti è far compilare un
+                      campo che non finirà in nessuna immagine. */}
+                  {!soloVoce(ruolo) ? (
+                    <textarea rows={2} value={asp} onChange={(e) => setAsp(e.target.value)}
+                      placeholder="Com'è vestito: «maglione blu a collo alto, orologio nero» — resta identico in tutte le clip" />
+                  ) : (
+                    <p className="pgd-nota">
+                      Di lui conta solo la voce: sceglila dalla libreria avatar. Vestiti,
+                      foto e inquadratura non servono — non comparirà in nessuna clip.
+                    </p>
+                  )}
                   {/* Le tre strade del look: descriverlo (sopra), generarlo o
                       caricarne una foto. Le ultime due producono un
                       RIFERIMENTO, che è l'unica cosa che tiene il vestiario
                       fra due generazioni che non si ricordano fra loro. */}
                   <div className="pgd-azioni">
-                    <button className="tk-btn" type="button" disabled={busy || attesa !== null || !id}
-                      onClick={() => genera(`look-${ruolo}` as Cosa)}>
-                      {attesa === `look-${ruolo}` ? "Genero il look…" : "✦ Genera il look"}
-                      {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
-                    </button>
+                    {/* Nel modo singolo il conduttore non entra MAI in campo:
+                        generargli un look è pagare un'immagine di una persona
+                        che non si vedrà. Il bottone sparisce, e al suo posto
+                        si dice perché — un tasto disabilitato senza spiegazione
+                        fa cercare l'errore altrove. */}
+                    {!soloVoce(ruolo) && (
+                      <button className="tk-btn" type="button" disabled={busy || attesa !== null || !id}
+                        onClick={() => genera(`look-${ruolo}` as Cosa)}>
+                        {attesa === `look-${ruolo}` ? "Genero il look…" : "✦ Genera il look"}
+                        {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
+                      </button>
+                    )}
                     <label className="pgd-carica">
                       Carica una foto
                       <input type="file" accept="image/*" hidden disabled={busy}
