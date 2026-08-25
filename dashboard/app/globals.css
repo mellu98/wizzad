@@ -14246,3 +14246,19 @@ body:has(.lp2) { background: #faf9f6; }
 @media (max-width: 640px) { .apf-genera { margin-left: 0; width: 100%; } }
 .av-nome-link { font-size: 15px; font-weight: 700; color: var(--ink); text-decoration: none; }
 .av-nome-link:hover { color: var(--accent); }
+
+/* La diagnosi della Direzione: il buco si vede prima di pagarlo. */
+.dgn {
+  display: flex; flex-direction: column; gap: 8px; padding: 13px 15px;
+  border-radius: 14px; border: 1px solid rgba(240, 180, 60, .35);
+  background: rgba(240, 180, 60, .09);
+}
+.dgn.ok { border-color: rgba(52, 211, 153, .35); background: rgba(52, 211, 153, .08); }
+.dgn-riga { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dgn-riga > b { font-size: 14px; }
+.dgn-conta { font-size: 12px; color: var(--ink-muted); }
+.dgn-riga .sb-all { margin-left: auto; }
+.dgn-buchi { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-secondary); }
+.dgn-buchi b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.dgn-blocca { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-secondary); }
+.dgn-msg { margin: 0; font-size: 12.5px; color: var(--good); }

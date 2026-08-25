@@ -10,6 +10,7 @@ import StudioFinale from "@/components/StudioFinale";
 import StudioLavagna from "@/components/StudioLavagna";
 import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
+import DirezioneDiagnosi from "@/components/DirezioneDiagnosi";
 import StudioVariante from "@/components/StudioVariante";
 import StudioTraduci from "@/components/StudioTraduci";
 import StudioImporta from "@/components/StudioImporta";
@@ -940,6 +941,9 @@ export default function StudioBoard({
 
       {tab === "direzione" && (
         <div className="sb-dir">
+          {/* Prima di tutto: cosa manca perché l'ad sia coerente. È la
+              domanda che si faceva solo dopo aver pagato le clip. */}
+          <DirezioneDiagnosi progettoId={progettoId} onFatto={() => void refresh()} />
           <p className="sb-dir-guida">
             {t("Quello che vale per TUTTA l'ad si decide qui, una volta: come parla, in che mondo, con che volti e con che motori. Le altre schermate tornano a fare una cosa sola — il copione, la regia, le clip.")}
           </p>
