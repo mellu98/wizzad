@@ -278,6 +278,54 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ── Il tuo Claude, dentro: l'MCP ─────────────────────────────── */}
+      <section className="lp2-sez" id="claude">
+        <p className="lp2-kicker">IL TUO CLAUDE, DENTRO</p>
+        <h2>Collegalo a Claude:<br /><em>un messaggio, e fa tutto da solo.</em></h2>
+        <p className="lp2-sez-sub">
+          Jarvis espone un server MCP: dal tuo Claude scrivi «fammi un&apos;ad sul processo
+          ai tre modelli» e lui legge la Bibbia del brand, crea il progetto, scrive il
+          copione, avvia frame e clip — con gli strumenti veri di Jarvis, non a parole.
+          Il ragionamento lo paga il tuo abbonamento Claude, non i tuoi crediti.
+        </p>
+        <div className="lp2-tre">
+          <div className="lp2-t">
+            <span className="lp2-t-ic">💬</span>
+            <b>Parli, non clicchi</b>
+            <p>
+              Un messaggio in chat diventa progetto, copione, regie e generazioni in coda.
+              Claude usa gli stessi tool dell&apos;interfaccia: quello che fa lui lo vedi
+              apparire nello Studio, in tempo reale.
+            </p>
+          </div>
+          <div className="lp2-t">
+            <span className="lp2-t-ic">🛡</span>
+            <b>La spesa resta governata</b>
+            <p>
+              Ogni generazione che Claude avvia viene prenotata sul tuo tetto giornaliero
+              prima di partire, e il risultato entra in libreria con prompt e costo
+              scritti. L&apos;AI non ha più autorità del bottone.
+            </p>
+          </div>
+          <div className="lp2-t">
+            <span className="lp2-t-ic">⚡</span>
+            <b>Si collega in tre passi</b>
+            <p>
+              Generi la chiave (si vede una volta sola), copi la configurazione già
+              pronta, verifichi. Da lì il tuo Claude vede il business, la Bibbia e lo
+              Studio del tuo brand — e solo del tuo.
+            </p>
+          </div>
+        </div>
+        <div className="lp2-ph-riga">
+          <Segnaposto tipo="video" ratio="21 / 9"
+            cosa="Screen recording (30s, split): a sinistra Claude Desktop con il messaggio «crea un'ad in stile tribunale per la lezione gratuita», a destra lo Studio dove il progetto appare, il copione si scrive e le prime generazioni partono da sole." />
+        </div>
+        <p className="lp2-inline">
+          <Link href="/capacita/agenti">Come funziona il collegamento MCP →</Link>
+        </p>
+      </section>
+
       {/* ── Per chi è: sei profili, numerati ─────────────────────────── */}
       <section className="lp2-sez lp2-scura" id="perchi">
         <p className="lp2-kicker">PER CHI È</p>
@@ -486,6 +534,10 @@ export default function Home() {
           <details>
             <summary>Posso usare la mia faccia?</summary>
             <p>Sì: l&apos;avatar nasce dalle tue foto di riferimento, e sono quelle a entrare in ogni generazione. È il caso dell&apos;infobusiness: il personaggio sei tu, anche quando non giri tu.</p>
+          </details>
+          <details>
+            <summary>Posso comandarlo dal mio Claude?</summary>
+            <p>Sì: Jarvis espone un server MCP. Colleghi Claude in tre passi (chiave, configurazione, verifica) e da lì un messaggio in chat crea progetti, scrive copioni e avvia generazioni con gli strumenti veri di Jarvis. Il ragionamento lo paga il tuo abbonamento Claude; la spesa generativa resta prenotata sul tuo tetto, come sempre.</p>
           </details>
           <details>
             <summary>E se ho già Higgsfield o un altro generatore?</summary>
