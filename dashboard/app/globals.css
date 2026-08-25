@@ -13177,3 +13177,77 @@ body:has(.lp2) { background: #faf9f6; }
   border-radius: 999px; background: rgba(255, 255, 255, .18); text-transform: uppercase;
 }
 @media (max-width: 640px) { .lp2-annuncio { font-size: 11.5px; gap: 8px; } }
+
+/* ══ Vetrina — il pass grafico sezione per sezione (rif. promptwise) ═══
+   Le regole del riferimento: titoli di sezione CENTRATI col sottotitolo
+   stretto, blocchi come CARD morbide su fondo tenue (superficie bianca,
+   raggio 20, bordo tenue, ombra che si accende al passaggio), numeri in
+   pallino, e aria fra un gruppo e l'altro. Un blocco solo, in coda:
+   in cascata vince lui. */
+
+/* I titoli di sezione: centrati, col sottotitolo stretto al centro. */
+.lp2-sez .lp2-kicker, .lp2-sez > h2 { text-align: center; }
+.lp2-sez > .lp2-sez-sub { text-align: center; margin-left: auto; margin-right: auto; margin-bottom: 8px; }
+.lp2-hero .lp2-kicker { text-align: left; }
+
+/* Le card, una grammatica sola. */
+.lp2-motore, .lp2-numeri > div, .lp2-regole > div, .lp2-fl, .lp2-faq details {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+  box-shadow: 0 1px 2px rgba(24, 22, 14, .04);
+  transition: box-shadow .18s ease, transform .18s ease;
+}
+.lp2-motore:hover, .lp2-numeri > div:hover, .lp2-fl:hover, .lp2-stanza:hover {
+  box-shadow: 0 14px 34px rgba(24, 22, 14, .09); transform: translateY(-2px);
+}
+
+/* Le regole ferme: da colonne di testo a card vere. */
+.lp2-regole { gap: 16px; margin-top: 40px; }
+.lp2-regole > div { padding: 24px 26px; font-size: 13.5px; line-height: 1.7; border-left: 1px solid var(--border); }
+.lp2-regole > div b { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+/* Nelle bande scure le card restano scure: superficie propria, non bianca. */
+.lp2-scura .lp2-regole > div, .lp2-scura .lp2-tre > div, .lp2-scura .lp2-chi-c {
+  background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1);
+  border-radius: 20px; box-shadow: none;
+}
+
+/* I cinque passi: card col numero in pallino, come il rail del riferimento. */
+.lp2-flusso { gap: 16px; margin-top: 44px; }
+.lp2-fl { padding: 26px 24px; }
+.lp2-fl-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: linear-gradient(135deg, #6d5ae6, #a44fd0); color: #fff; letter-spacing: 0;
+}
+
+/* I motori e i numeri del catalogo. */
+.lp2-motori { gap: 14px; margin-top: 44px; }
+.lp2-motore { padding: 20px 22px; }
+.lp2-numeri { margin-top: 44px; }
+.lp2-numeri > div { padding: 28px 26px; }
+
+/* Le stanze: superficie piena e raggio largo. */
+.lp2-stanza { background: var(--surface); border-radius: 20px; }
+
+/* I prezzi: la card scelta si stacca col bordo sfumato. */
+.lp2-prezzi3 { gap: 18px; margin-top: 48px; }
+.lp2-p3 { background: var(--surface); border-radius: 22px; box-shadow: 0 1px 2px rgba(24,22,14,.04); }
+.lp2-p3.forte {
+  border: 1px solid transparent; box-shadow: 0 18px 44px rgba(109, 90, 230, .16);
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(135deg, #6d5ae6, #d84fa4) border-box;
+}
+.lp2-p3 .lp2-p-tag { letter-spacing: .16em; font-size: 10px; }
+
+/* Le FAQ: card con più fiato. */
+.lp2-faq { display: grid; gap: 12px; margin-top: 40px; max-width: 760px; margin-left: auto; margin-right: auto; }
+.lp2-faq details { padding: 18px 24px; }
+.lp2-faq summary { cursor: pointer; }
+
+/* Il mock dell'hero: una finestra vera, con l'ombra di una finestra. */
+.lp2-hero-mock .lp2-mock, .lp2-hero-mock video {
+  border-radius: 20px; box-shadow: 0 30px 70px rgba(24, 22, 14, .16);
+}
+
+/* La striscia: più fiato sopra e sotto. */
+.lp2-striscia { padding: 34px 0 44px; }
