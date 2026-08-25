@@ -20,6 +20,7 @@ import { statoAbbonamento } from "@/lib/abbonamento";
 // server ne aveva dodici, questo file dieci. `import type` sparisce in
 // compilazione, quindi il "server-only" di quel modulo non arriva al browser.
 import type { Piano } from "@/lib/crescita";
+import type { Rilievo } from "@/lib/piani-coerenza";
 type Abbonato = {
   brand: string; name: string; plan: string; status: string;
   prova_fino_al: string | null; rinnovo_il: string | null; pagamento_stato: string;
@@ -60,10 +61,10 @@ const giorno = (v: string | null) => (v ? new Date(v).toLocaleDateString("it-IT"
 const TIPI = ["niente", "crediti", "ricarica", "coupon", "servizio", "consulenza"];
 
 export default function CrescitaConsole({
-  piani, abbonati, referral, codici, premi, costoGiro, giri, daConsegnare, ticketLiberi,
+  piani, rilievi, abbonati, referral, codici, premi, costoGiro, giri, daConsegnare, ticketLiberi,
   coupons, valute,
 }: {
-  piani: Piano[]; abbonati: Abbonato[]; referral: Referral[];
+  piani: Piano[]; rilievi: Rilievo[]; abbonati: Abbonato[]; referral: Referral[];
   codici: Codice[];
   premi: PremioRiga[]; costoGiro: number; giri: Giro[];
   daConsegnare: Premiato[]; ticketLiberi: Record<string, number>;
@@ -98,6 +99,28 @@ export default function CrescitaConsole({
     <div className="cre">
       {errore && <div className="mk-errore">{errore}</div>}
       {ok && <div className="adm-ok">{ok}</div>}
+
+      {/* ── Quello che il listino promette e non mantiene ──
+          Un piano sbagliato non fallisce: vende, e il cliente scopre il buco
+          dopo aver pagato. Sta in cima ai piani perché è il posto dove si
+          corregge — una riga di tabella, non un deploy. */}
+      {rilievi.length > 0 && (
+        <div className="panel cre-rilievi" style={{ marginTop: 18 }}>
+          <div className="panel-head">
+            <h3>Il listino non torna</h3>
+            <span className="tk-muted">{rilievi.filter((r) => r.gravita === "blocca").length} bloccano un cliente</span>
+          </div>
+          <ul>
+            {rilievi.map((r, i) => (
+              <li key={i} className={r.gravita}>
+                <b>{r.slug}</b>
+                <span>{r.cosa}</span>
+                <em>{r.rimedio}</em>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* ── I piani ── */}
       <div className="panel" style={{ marginTop: 18 }}>

@@ -1,6 +1,7 @@
 import Brandtracker from "@/components/Brandtracker";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { haFunzione } from "@/lib/funzioni";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Brandtracker — Studio" };
@@ -29,7 +30,8 @@ export default async function BrandtrackerPage() {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
 
-  const [brandsRes, adsRes, angoliRes, letRes] = await Promise.all([
+  const [abilitato, brandsRes, adsRes, angoliRes, letRes] = await Promise.all([
+    haFunzione("metatracker", BRAND),
     supabase.from("v_ref_brand_stato").select("*").eq("brand", BRAND).order("giorni_max", { ascending: false }),
     supabase.from("v_ref_ad_longevita").select("*").eq("brand", BRAND).order("giorni", { ascending: false }).limit(400),
     supabase.from("v_ref_angoli").select("*").eq("brand", BRAND),
@@ -56,6 +58,7 @@ export default async function BrandtrackerPage() {
       angoli={((angoliRes.data as AngoloRiga[]) ?? [])}
       letture={Object.fromEntries(letture)}
       oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })}
+      abilitato={abilitato}
     />
   );
 }

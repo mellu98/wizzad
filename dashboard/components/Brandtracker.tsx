@@ -35,10 +35,10 @@ const ETICHETTA: Record<string, string> = {
 };
 
 export default function Brandtracker({
-  brands, ads, angoli, letture, oggi,
+  brands, ads, angoli, letture, oggi, abilitato,
 }: {
   brands: BrandStato[]; ads: AdRiga[]; angoli: AngoloRiga[];
-  letture: Record<number, Lettura>; oggi: string;
+  letture: Record<number, Lettura>; oggi: string; abilitato: boolean;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(brands[0]?.id ?? null);
@@ -76,6 +76,14 @@ export default function Brandtracker({
           ogni fotografia è una riga, e la storia è ciò che rende il numero credibile.
         </p>
       </div>
+
+      {!abilitato && (
+        <div className="bt-piano">
+          <b>Il Brandtracker è dei piani con il metatracker.</b> Puoi guardare, non scrivere.
+          Col tuo piano parti comunque da un&apos;ad che hai visto tu: incollala in
+          <a href="/studio/statiche"> Statiche in blocco</a> o nel wizard di una nuova ad.
+        </div>
+      )}
 
       {errore && <div className="bt-errore">{errore}</div>}
       {msg && <div className="bt-msg">{msg}</div>}

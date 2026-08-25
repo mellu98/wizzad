@@ -31,6 +31,29 @@ export type Funzione =
   | "corsia_preferenziale"
   | "sconto_agency";
 
+/**
+ * Le funzioni che nel codice sono un INTERRUTTORE, e dove.
+ *
+ * Serve al controllo di coerenza del listino: una funzione scritta in un piano
+ * che nessuna rotta guarda è un'etichetta, e un'etichetta venduta come una
+ * funzione è la stessa famiglia di bugie di un audit che tace. `metatracker`
+ * è stato per settimane esattamente questo — dichiarato da tre piani e
+ * controllato da nessuno.
+ *
+ * Le altre non sono buchi: sono consegnate da persone (onboarding, call,
+ * corso, whatsapp, sconto) e le fa rispettare chi le consegna, non un `if`.
+ */
+export const FUNZIONI_CON_GATE: Record<string, string> = {
+  autoediting: "il render MP4 sul server (/api/studio/render, /api/studio/montaggio)",
+  corsia_preferenziale: "il turno nella coda delle generazioni (lib/studio/coda.ts)",
+  metatracker: "il Brandtracker (/api/studio/brandtracker)",
+};
+
+/** Consegnate da una persona: l'assenza di un gate è voluta, non un buco. */
+export const FUNZIONI_UMANE = new Set([
+  "onboarding", "call_founder", "corso", "whatsapp", "sconto_agency",
+]);
+
 /** Le funzioni del piano del brand. Vuoto quando il piano non ne ha o non esiste. */
 export async function funzioniDelBrand(brand?: string): Promise<Set<string>> {
   const b = brand ?? (await brandAttivo());

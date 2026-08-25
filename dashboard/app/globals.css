@@ -14578,3 +14578,17 @@ body:has(.lp2) { background: #faf9f6; }
   .bt-ads { grid-template-columns: 1fr; }
   .bt-brand-h .tk-muted { margin-left: 0; flex-basis: 100%; }
 }
+.bt-piano { border-radius: 12px; padding: 11px 14px; font-size: 12px; line-height: 1.55;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface)); color: var(--ink-muted); }
+.bt-piano b { color: var(--ink); }
+.bt-piano a { color: var(--accent); }
+
+/* Il listino che non torna — sta sopra i piani, perché è lì che si corregge. */
+.cre-rilievi ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.cre-rilievi li { display: grid; grid-template-columns: 96px 1fr; gap: 3px 12px;
+  padding: 10px 14px; background: var(--surface); font-size: 12px; line-height: 1.5; }
+.cre-rilievi li b { grid-row: span 2; font-size: 11.5px; color: var(--ink-muted);
+  padding-left: 9px; border-left: 2px solid var(--border); align-self: start; }
+.cre-rilievi li.blocca b { border-left-color: var(--bad); color: var(--bad); }
+.cre-rilievi li em { font-style: normal; font-size: 11px; color: var(--ink-muted); }

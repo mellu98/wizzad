@@ -1151,6 +1151,21 @@ L'ordine dei controlli conta: sospensione → gratuito → disdetta → pagament
 
 `prova_estendi` **sposta** la data, non riavvia il conteggio: partire da oggi significherebbe che due estensioni da sette giorni regalano due prove intere.
 
+### Il listino si controlla da solo
+
+`lib/piani-coerenza.ts` (**puro**, prove in `scripts/prova-piani.ts`) legge i piani e dice cosa non torna, in cima alla console Crescita — nel posto dove si corregge, che è una riga di tabella e non un deploy.
+
+I piani stanno in tabella e si cambiano senza deploy: è la regola giusta, e ha un prezzo — una riga sbagliata non la vede nessun typecheck. Un piano pubblicato col tetto AI a zero, o col P&L acceso e nessuna integrazione che possa riempirlo, **non fallisce: vende**, e il cliente scopre il buco dopo aver pagato.
+
+Cosa guarda: moduli vuoti su un piano in vendita, `numeri` senza `commerce` (il P&L si apre e non ha da dove riempirsi), prova con tetto a zero, rubinetto su un ciclo diverso da 28 giorni, rubinetto su un piano gratuito, funzioni dichiarate che nessuna rotta controlla, funzioni con gate che nessun piano vende, e **un piano più caro che apre meno stanze di uno più economico**.
+
+Due regole contro i falsi positivi, perché un controllo che grida sempre smette di essere guardato:
+
+- le funzioni **consegnate da persone** (onboarding, call, corso, whatsapp, sconto) non sono un buco: le fa rispettare chi le consegna, non un `if`. Stanno dichiarate in `FUNZIONI_UMANE`;
+- la **prova gratuita non è un gradino** della scala: ha tutto acceso apposta. Confrontarci i piani a pagamento produceva un rilievo su ognuno.
+
+`FUNZIONI_CON_GATE` (in `lib/funzioni.ts`) dichiara quali funzioni nel codice accendono davvero qualcosa e dove. Serve al controllo, e serve a non ripetere il caso da cui è nato: `metatracker` è stato per settimane un'etichetta scritta in tre piani che non accendeva niente — è il gate del **Brandtracker**.
+
 ### Il ricarico si calcola, non si scrive
 
 Tre parole per tre soldi diversi, e confonderle è il modo più rapido per credere di guadagnare:

@@ -81,6 +81,7 @@ export default async function CrescitaPage() {
 
       <CrescitaConsole
         piani={c.piani}
+        rilievi={c.rilievi}
         abbonati={c.abbonati}
         referral={c.referral}
         codici={c.codici}

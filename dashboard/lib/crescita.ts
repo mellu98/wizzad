@@ -1,6 +1,8 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { quote, costoPerGiro, prezzoDelPeriodo, canone, type Premio, type Quota } from "@/lib/ruota";
+import { rilieviListino, type Rilievo } from "@/lib/piani-coerenza";
+import { FUNZIONI_CON_GATE, FUNZIONI_UMANE } from "@/lib/funzioni";
 
 // Il quadro della crescita: abbonamenti, affiliati, ruota.
 //
@@ -43,6 +45,8 @@ export type Piano = {
   /** quanto eroga ogni settimana. Il totale del ciclo e' la somma, non una colonna */
   crediti_settimane: number[];
   funzioni: string[];
+  moduli: string[];
+  gratuito: boolean;
   max_modelli_organici: number | null;
   max_modelli_ads: number | null;
 };
@@ -95,6 +99,8 @@ export type ValutaRiga = { codice: string; nome: string; tasso: number; attiva: 
 
 export type Crescita = {
   piani: Piano[];
+  /** i rilievi sul listino: un piano sbagliato non fallisce, vende */
+  rilievi: Rilievo[];
   abbonati: Abbonato[];
   referral: Referral[];
   codici: Codice[];
@@ -119,7 +125,7 @@ const giorniA = (data: string | null): number | null => {
 
 export async function leggiCrescita(): Promise<Crescita> {
   const vuoto: Crescita = {
-    piani: [], abbonati: [], referral: [], codici: [], premi: [], costoGiro: 0,
+    piani: [], rilievi: [], abbonati: [], referral: [], codici: [], premi: [], costoGiro: 0,
     giri: [], daConsegnare: [], ticketLiberi: {}, mrr: 0, mrrLordo: 0,
     coupons: [], valute: [],
   };
@@ -149,6 +155,8 @@ export async function leggiCrescita(): Promise<Crescita> {
       ciclo_giorni: Number(p.ciclo_giorni ?? 28),
       crediti_settimane: ((p.crediti_settimane as unknown[]) ?? []).map(Number),
       funzioni: ((p.funzioni as string[]) ?? []),
+      moduli: ((p.moduli as string[]) ?? []),
+      gratuito: !!p.gratuito,
       max_modelli_organici: p.max_modelli_organici === null || p.max_modelli_organici === undefined ? null : Number(p.max_modelli_organici),
       max_modelli_ads: p.max_modelli_ads === null || p.max_modelli_ads === undefined ? null : Number(p.max_modelli_ads),
     }));
@@ -226,7 +234,7 @@ export async function leggiCrescita(): Promise<Crescita> {
     }
 
     return {
-      piani, abbonati, referral,
+      piani, rilievi: rilieviListino(piani, FUNZIONI_CON_GATE, FUNZIONI_UMANE), abbonati, referral,
       codici: ((codRes.data as Record<string, unknown>[]) ?? []).map((c) => ({
         codice: String(c.codice), brand: String(c.brand), attivo: !!c.attivo,
         usi: usiDi[String(c.codice)] ?? 0,

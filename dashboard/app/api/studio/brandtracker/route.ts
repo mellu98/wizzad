@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { studiaAd, fotografa } from "@/lib/studio/brandtracker";
+import { haFunzione } from "@/lib/funzioni";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -18,6 +19,17 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const azione = String(body.azione ?? "");
   const testo = (k: string) => (body[k] as string)?.trim() || null;
+
+  // Il gate sta sulla ROTTA e non sui bottoni: un tasto sparito lascia
+  // credere che la funzione non esista, un no dichiarato dice che esiste e
+  // come si prende. `metatracker` era un'etichetta scritta nei piani che non
+  // accendeva niente — è questa la funzione che nominava.
+  if (!(await haFunzione("metatracker", BRAND))) {
+    return NextResponse.json({
+      ok: false,
+      error: "Il Brandtracker è dei piani con il metatracker. Col tuo piano puoi comunque partire da un'ad che hai visto tu: incollala in Statiche in blocco o nel wizard di una nuova ad.",
+    }, { status: 403 });
+  }
 
   try {
     // ── Un brand da seguire ────────────────────────────────────────────────
