@@ -14262,3 +14262,62 @@ body:has(.lp2) { background: #faf9f6; }
 .dgn-buchi b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .dgn-blocca { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-secondary); }
 .dgn-msg { margin: 0; font-size: 12.5px; color: var(--good); }
+
+/* ── Il cast della Direzione, e i b-roll appesi alla loro battuta ────────── */
+.cst {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 15px;
+  border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface);
+}
+.cst-testa { display: flex; flex-direction: column; gap: 2px; }
+.cst-testa > b { font-size: 14px; }
+.cst-testa > span { font-size: 12px; color: var(--ink-muted); }
+.cst-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.cst-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  border-radius: 12px; border: 1px solid var(--border); background: var(--bg);
+}
+.cst-head { display: flex; align-items: center; gap: 10px; }
+.cst-foto { width: 44px; height: 44px; border-radius: 999px; object-fit: cover; border: 1px solid var(--border-strong); }
+.cst-foto-no { display: flex; align-items: center; justify-content: center; background: var(--surface-2); color: var(--ink-muted); }
+.cst-nome { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cst-nome a { font-size: 13.5px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.cst-nome a:hover { color: var(--accent); }
+.cst-nome span { font-size: 11.5px; color: var(--ink-muted); }
+.cst-campo { display: flex; flex-direction: column; gap: 3px; }
+.cst-campo > span { font-size: 11.5px; font-weight: 600; color: var(--ink-secondary); }
+.cst-campo select {
+  width: 100%; padding: 7px 9px; border-radius: 9px; font: inherit; font-size: 12.5px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink);
+}
+.cst-camera { display: flex; flex-direction: column; gap: 6px; }
+.cst-eti { font-size: 11.5px; font-weight: 600; color: var(--ink-secondary); }
+.cst-scelta { display: flex; align-items: center; gap: 8px; }
+.cst-scelta img { width: 56px; height: 74px; object-fit: cover; border-radius: 8px; border: 1px solid var(--accent); }
+.cst-nota { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-muted); }
+
+/* Il b-roll: attaccato alla sua battuta da una linea, perché è di quella —
+   ma è una clip SEPARATA, e in montaggio può andare sopra il parlato o in
+   mezzo schermo. Rientrato e più stretto: non è una scena del copione. */
+.sb-broll {
+  position: relative; display: flex; gap: 10px; align-items: flex-start;
+  margin: 6px 0 0 34px; padding: 10px 12px;
+  border-radius: 10px; border: 1px dashed var(--border-strong); background: var(--surface-2);
+}
+.sb-broll::before {
+  content: ""; position: absolute; left: -18px; top: -6px; bottom: 50%;
+  width: 18px; border-left: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--border-strong); border-bottom-left-radius: 8px;
+}
+.sb-broll-eti {
+  font-size: 9.5px; font-weight: 800; letter-spacing: .12em; color: var(--accent);
+  padding: 3px 7px; border-radius: 6px; background: var(--accent-soft); white-space: nowrap;
+}
+.sb-broll-corpo { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.sb-broll-txt {
+  width: 100%; padding: 7px 9px; border-radius: 8px; font: inherit; font-size: 12.5px; resize: vertical;
+  border: 1px solid var(--border); background: var(--bg); color: var(--ink);
+}
+.sb-broll-riga { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sb-broll-dur { font-size: 11.5px; color: var(--ink-muted); }
+.sb-broll-mini { width: 34px; height: 44px; object-fit: cover; border-radius: 6px; }
+.sb-broll-ok { font-size: 11.5px; color: var(--good); }

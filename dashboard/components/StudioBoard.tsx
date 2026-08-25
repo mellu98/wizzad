@@ -11,6 +11,8 @@ import StudioLavagna from "@/components/StudioLavagna";
 import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
 import DirezioneDiagnosi from "@/components/DirezioneDiagnosi";
+import DirezioneCast from "@/components/DirezioneCast";
+import DirezioneBroll from "@/components/DirezioneBroll";
 import StudioVariante from "@/components/StudioVariante";
 import StudioTraduci from "@/components/StudioTraduci";
 import StudioImporta from "@/components/StudioImporta";
@@ -40,6 +42,8 @@ type Scena = {
   id: number; idx: number; beat: string | null; section?: string | null; variants?: { speech?: string; regia?: string }[] | null; speech: string | null; prompt: string | null; direttive?: string | null;
   duration_s: number; shot?: string | null; avatar_id?: number | null; luogo_id?: number | null; ambiente_id?: number | null; ref_urls?: string[] | null; layout?: LayoutScena | null; mood?: string | null; audio_mode?: string | null; voice_id?: string | null; start_image_url: string | null; end_image_url: string | null;
   video_url: string | null; audio_url: string | null; status: string; error: string | null;
+  /** la scena madre, quando questa è un b-roll appeso a una battuta */
+  parent_scene_id?: number | null;
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
 type Voce = { voice_id: string; name: string; category: string | null; preview_url: string | null };
@@ -760,11 +764,16 @@ export default function StudioBoard({
   //
   // La voce unica sta PRIMA delle clip di proposito: fissa le durate vere
   // delle scene, e una clip generata sulla durata sbagliata è pagata due volte.
-  const conCopy = scene.filter((s) => (s.speech ?? "").trim()).length;
-  const conRegia = scene.filter((s) => (s.prompt ?? "").trim()).length;
+  // Il COPIONE sono le battute, non gli inserti: contare i b-roll fra le
+  // scene farebbe sembrare l'ad più lunga di quello che è e il copione più
+  // incompleto di quello che è. Il materiale (frame, clip) invece si conta
+  // tutto: anche un inserto va generato e pagato.
+  const battute = scene.filter((s) => !s.parent_scene_id);
+  const conCopy = battute.filter((s) => (s.speech ?? "").trim()).length;
+  const conRegia = battute.filter((s) => (s.prompt ?? "").trim()).length;
   const conFrame = scene.filter((s) => s.start_image_url || s.video_url).length;
   const conClip = scene.filter((s) => s.video_url).length;
-  const nScene = scene.length;
+  const nScene = battute.length;
   const inCoda = scene.some((s) => s.status === "generating");
   // Le scene arrivate da una variante nella banda del «ritocco»: hanno la clip,
   // ma quella clip pronuncia la battuta di prima. Il materiale c'è, la voce no.
@@ -944,6 +953,11 @@ export default function StudioBoard({
           {/* Prima di tutto: cosa manca perché l'ad sia coerente. È la
               domanda che si faceva solo dopo aver pagato le clip. */}
           <DirezioneDiagnosi progettoId={progettoId} onFatto={() => void refresh()} />
+          {/* Chi recita e come si vede: voce, vestiti, inquadratura fissa.
+              Una domanda sola, in un posto solo. */}
+          <DirezioneCast progettoId={progettoId} onAggiorna={() => void refresh()} />
+          {/* Gli inserti: pochi e dove servono, mai ovunque. */}
+          <DirezioneBroll progettoId={progettoId} onAggiorna={() => void refresh()} />
           <p className="sb-dir-guida">
             {t("Quello che vale per TUTTA l'ad si decide qui, una volta: come parla, in che mondo, con che volti e con che motori. Le altre schermate tornano a fare una cosa sola — il copione, la regia, le clip.")}
           </p>
@@ -1033,7 +1047,11 @@ export default function StudioBoard({
               </span>
             </div>
           )}
-          {scene.map((s) => (
+          {/* Solo le scene del copione: gli inserti vivono appesi alla loro
+              battuta, poco più sotto. Metterli in fila fra le battute
+              cambierebbe il conto del copione e farebbe sembrare l'ad più
+              lunga di quello che è. */}
+          {scene.filter((x) => !x.parent_scene_id).map((s) => (
             <div key={s.id} className={`sb-scene ${s.status === "error" ? "err" : ""}`}>
               <div className="sb-scene-head">
                 <span className="sb-n">{t("Scena")} {s.idx}</span>
@@ -1581,6 +1599,49 @@ export default function StudioBoard({
                   </span>
                 )}
               </div>
+
+              {/* I B-ROLL di questa battuta: clip separate, mute, collegate da
+                  una linea perché appartengono a lei. Non seguono la sua clip
+                  — in montaggio vanno sopra il parlato, in mezzo schermo, o
+                  non vanno affatto: è una decisione dell'editing, non della
+                  generazione. */}
+              {scene.filter((b) => b.parent_scene_id === s.id).map((b) => (
+                <div className="sb-broll" key={b.id}>
+                  <span className="sb-broll-eti">B-ROLL</span>
+                  <div className="sb-broll-corpo">
+                    <textarea
+                      className="sb-broll-txt" rows={2} defaultValue={b.direttive ?? b.prompt ?? ""}
+                      placeholder={t("Cosa si vede nell'inserto")}
+                      onBlur={(e) => {
+                        patchScena(b.id, { direttive: e.target.value });
+                        void post("/api/studio/scene", { azione: "salva", scena_id: b.id, direttive: e.target.value });
+                      }} />
+                    <div className="sb-broll-riga">
+                      <span className="sb-broll-dur">{b.duration_s}s · {t("muta")}</span>
+                      {b.start_image_url && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img className="sb-broll-mini" src={b.start_image_url} alt="" />
+                      )}
+                      {b.video_url && <span className="sb-broll-ok">✓ {t("clip pronta")}</span>}
+                      <button className="sb-btn" type="button"
+                        disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
+                        onClick={() => genera(b, "immagine")}>
+                        🖼 {t("Frame")}
+                      </button>
+                      {b.start_image_url && (
+                        <button className="sb-btn" type="button"
+                          disabled={busy[`${b.id}-video`] || b.status === "generating"}
+                          onClick={() => genera(b, "video")}>
+                          ▶ {t("Clip")}
+                        </button>
+                      )}
+                      <button className="pgd-link" type="button" onClick={() => azioneScena(b.id, "elimina")}>
+                        {t("togli l'inserto")}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           ))}
           <button className="sb-add" onClick={aggiungiScena} type="button">＋ {t("Aggiungi scena")}</button>
