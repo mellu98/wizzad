@@ -13755,3 +13755,17 @@ body:has(.lp2) { background: #faf9f6; }
   mask-image: linear-gradient(90deg,
     transparent 0, rgba(0, 0, 0, .3) 14%, rgba(0, 0, 0, .75) 26%, #000 38%, #000 100%);
 }
+
+/* ── Hero, sesto giro: il velo non era il fade, era la larghezza ─────────
+   .lp2-hero-mock.film è un flex container, quindi il film — flex item —
+   si dimensionava sul CONTENUTO: ~2600px di nastro, quasi tutto fuori
+   schermo. La mask si spalmava su quella larghezza invisibile e la parte
+   visibile cadeva tutta nella zona sfumata: da qui il velo uniforme.
+   Larghezza inchiodata al contenitore, e la mask torna un fade di bordo:
+   le immagini si vedono piene, appaiono e scompaiono solo sull'orlo. */
+.lp2-film-hero { width: 100%; min-width: 0; }
+.lp2-film-zona { width: 100%; }
+.lp2-film-hero {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 16%, #000 100%);
+}
