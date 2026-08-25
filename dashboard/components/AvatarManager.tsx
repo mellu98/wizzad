@@ -305,7 +305,10 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
           return (
             <div key={a.id} className="av-card">
               <div className="av-head">
-                <b>{a.name}</b>
+                {/* Il nome porta al PROFILO: da lì si genera e si guarda tutto
+                    quello che ha fatto, senza il popup che si chiude a ogni
+                    giro. La card resta la scorciatoia, non l'unica strada. */}
+                <Link className="av-nome-link" href={`/studio/avatar/${a.id}`}>{a.name} →</Link>
                 <span className="av-conta">{mie.length} in libreria</span>
                 <button className="rf-del" onClick={() => elimina(a)} type="button" title="Elimina l'avatar">🗑</button>
               </div>
