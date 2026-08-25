@@ -47,6 +47,12 @@ const RIGHE = [0, 1, 2, 3].map((r) =>
 // px al secondo della deriva; il verso si alterna per riga.
 const VELOCITA = [22, -17, 19, -24];
 
+// Quante volte la sequenza si ripete nel nastro. Con due sole copie il
+// full-bleed scopriva il bordo: una copia (~520px) era più stretta del
+// contenitore, e appena la deriva avanzava restavano i buchi a destra.
+// Cinque copie coprono anche gli ultrawide; il modulo resta su UNA copia.
+const COPIE = 5;
+
 export default function SitoHeroFilm() {
   const righe = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -60,8 +66,7 @@ export default function SitoHeroFilm() {
     const applica = (i: number) => {
       const el = righe.current[i];
       if (!el) return;
-      // Una copia del nastro è metà della larghezza totale (contenuto x2).
-      const copia = el.scrollWidth / 2;
+      const copia = el.scrollWidth / COPIE;
       if (copia > 0) {
         pos[i] = ((pos[i] % copia) + copia) % copia;
         el.style.transform = `translateX(${-pos[i]}px)`;
@@ -123,7 +128,7 @@ export default function SitoHeroFilm() {
       {RIGHE.map((riga, r) => (
         <div className="lp2-film-zona" key={r}>
           <div className="lp2-film-nastro" ref={(el) => { righe.current[r] = el; }}>
-            {[...riga, ...riga].map((x, i) => (
+            {Array.from({ length: COPIE }, () => riga).flat().map((x, i) => (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img key={i} src={`/sito/marquee/${x.file}.webp`} alt={i < riga.length ? `Stile ${x.label}` : ""}
                 loading={r < 2 ? "eager" : "lazy"} draggable={false} width={112} height={150} />
