@@ -14592,3 +14592,39 @@ body:has(.lp2) { background: #faf9f6; }
   padding-left: 9px; border-left: 2px solid var(--border); align-self: start; }
 .cre-rilievi li.blocca b { border-left-color: var(--bad); color: var(--bad); }
 .cre-rilievi li em { font-style: normal; font-size: 11px; color: var(--ink-muted); }
+
+/* ══════════════════════════════════════════════════════════════
+   DUE CHIUSURE, IN CODA PERCHÉ L'ORDINE È LA CASCATA
+   ══════════════════════════════════════════════════════════════ */
+
+/* 1. Il movimento, per chi ha chiesto di non averne.
+   Nel file ci sono 68 animazioni e diciassette blocchi che le spengono
+   nominandole una per una: ogni animazione nuova nasceva scoperta, e nessuno
+   se ne accorgeva — chi ha attivato «riduci il movimento» nel sistema
+   operativo di solito lo ha fatto perché il movimento gli fa stare male, e
+   non torna a dirtelo. Questa regola vale per tutto, comprese le animazioni
+   che scriveremo domani. Le durate quasi-zero (non zero) fanno comunque
+   scattare `animationend`, così le logiche appese a quell'evento non si
+   bloccano; `iteration-count: 1` porta un'animazione infinita al suo stato
+   finale invece di lasciarla ferma a metà. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 2. Dove sono, se navigo da tastiera.
+   Cinquantasette `outline: none` contro quattro `:focus-visible`: chi si
+   muove col Tab non vedeva su cosa stava. `:focus-visible` non scatta col
+   mouse, quindi questa regola non cambia niente per l'uso normale — è
+   esattamente la differenza fra togliere l'anello brutto del clic e togliere
+   l'unico modo di orientarsi senza mouse. `:where()` ha specificità zero: la
+   scavalca qualunque stile di focus scritto apposta per un componente. */
+:where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
