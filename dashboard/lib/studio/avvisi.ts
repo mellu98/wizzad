@@ -39,7 +39,7 @@ export async function avvisiStudio(): Promise<Avviso[]> {
     supabase.from("studio_jobs").select("id, kind, created_at")
       .eq("brand", BRAND).in("status", ["queued", "running"]).order("id", { ascending: false }).limit(20),
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
-    supabase.from("bibbia_proposals").select("id, path, created_at")
+    supabase.from("bibbia_proposals").select("id, section_path, created_at")
       .eq("brand", BRAND).eq("status", "pending").order("id", { ascending: false }).limit(5),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND),
     supabase.from("studio_jobs").select("id, kind, created_at")
@@ -99,12 +99,12 @@ export async function avvisiStudio(): Promise<Avviso[]> {
   }
 
   // ── Le proposte per la Bibbia: aspettano te ─────────────────────────────
-  const prop = ((proposte.data as { id: number; path: string; created_at: string }[]) ?? []);
+  const prop = ((proposte.data as { id: number; section_path: string; created_at: string }[]) ?? []);
   if (prop.length > 0) {
     out.push({
       id: "proposte", gravita: "attenzione",
       titolo: `${prop.length} ${prop.length === 1 ? "proposta" : "proposte"} per la Bibbia`,
-      testo: `In attesa della tua approvazione: ${prop.map((p) => p.path).slice(0, 3).join(", ")}.`,
+      testo: `In attesa della tua approvazione: ${prop.map((p) => p.section_path).slice(0, 3).join(", ")}.`,
       quando: prop[0].created_at, href: "/hermes/approvazioni",
     });
   }

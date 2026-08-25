@@ -66,9 +66,13 @@ export async function salute(): Promise<Salute> {
     supabase.from("ai_spend").select("actual, reserved, status").gt("created_at", new Date(ora - 24 * 3600_000).toISOString()),
     supabase.from("ai_spend").select("id", { count: "exact", head: true }).eq("status", "reserved")
       .lt("created_at", new Date(ora - 2 * 3600_000).toISOString()),
-    supabase.from("audit_log").select("created_at").eq("azione", "crediti_erogati")
-      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
-    supabase.from("whop_eventi").select("created_at").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    // Le colonne del tempo qui si chiamano `creato_il` e `ricevuto_il`: con
+    // `created_at` la query fallisce e la spia mostrava «mai girato» per
+    // sempre — cioè un pannello di salute che dà l'allarme su una cosa sana,
+    // che è il modo più rapido di far smettere di guardarlo.
+    supabase.from("audit_log").select("creato_il").eq("azione", "crediti_erogati")
+      .order("creato_il", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("whop_eventi").select("ricevuto_il").order("ricevuto_il", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("credit_orders").select("id", { count: "exact", head: true }).eq("stato", "da_abbinare"),
   ]);
 
@@ -144,7 +148,7 @@ export async function salute(): Promise<Salute> {
   });
 
   // ── Cron e pagamenti ──────────────────────────────────────────────────────
-  const erogTs = (ultimaErogazione.data as { created_at: string } | null)?.created_at;
+  const erogTs = (ultimaErogazione.data as { creato_il: string } | null)?.creato_il;
   const erogOre = erogTs ? Math.round((ora - new Date(erogTs).getTime()) / 3600_000) : null;
   spia({
     id: "erogazione", nome: "Cron del rubinetto",
@@ -152,7 +156,7 @@ export async function salute(): Promise<Salute> {
     valore: erogOre == null ? "mai girato" : `ultimo giro ${erogOre} ore fa`,
     soglia: "rosso oltre le 26 ore o mai girato: senza, i piani a crediti non erogano (serve CRON_SECRET su Vercel)",
   });
-  const whopTs = (whopUltimo.data as { created_at: string } | null)?.created_at;
+  const whopTs = (whopUltimo.data as { ricevuto_il: string } | null)?.ricevuto_il;
   spia({
     id: "whop", nome: "Webhook Whop",
     stato: N(whopDaAbbinare) === 0 ? "verde" : "giallo",

@@ -1421,6 +1421,14 @@ Una tabella nuova che non è in elenco non viene mai segnalata, e un audit che t
 
 Le esenzioni sono dichiarate e sono tre famiglie: la plancia superadmin (aggrega tutti i tenant di proposito), le rotte di piattaforma (accesso, brand, audit, webhook Whop — che scrive prima di sapere di chi è l'evento) e le due rotte pubbliche di Track'em. Le letture del **cliente** non stanno mai in un file esente: per questo `leggiInvito` vive in `lib/invito.ts` e non in `lib/crescita.ts`.
 
+### Le colonne che non esistono
+
+`scripts/audit-colonne.py` genera una query SQL: ogni riga che torna è una `.select()` che **fallisce a runtime**.
+
+Serve perché TypeScript non guarda dentro le stringhe. `supabase.from("audit_log").select("created_at")` compila, passa il build, e in produzione torna un errore che quasi sempre viene inghiottito da un `?? null`: la funzione non esplode, **mente**. Il pannello di salute dichiarava «il cron del rubinetto non ha mai girato» perché quella colonna si chiama `creato_il` — e un pannello che dà l'allarme su una cosa sana è il modo più rapido di far smettere di guardarlo.
+
+Nella prima passata ha trovato tre casi veri: `audit_log.created_at`, `whop_eventi.created_at`, `bibbia_proposals.path`.
+
 ### Database
 
 La RLS attiva su tutte le tabelle **non chiude le viste**. Una vista viene eseguita con i diritti di chi l'ha creata, non di chi la interroga: la RLS sulle tabelle sottostanti non viene nemmeno guardata.
