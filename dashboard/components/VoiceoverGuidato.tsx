@@ -1,0 +1,269 @@
+"use client";
+
+// Il framework «voce fuori campo»: una voce racconta, e sotto scorre qualcosa.
+//
+// È il formato più economico dello Studio, e la ragione è tecnica prima che
+// estetica: nessuna clip parla. Il lip-sync è la parte cara e fragile della
+// generazione — e qui non c'è, perché la voce è UNA, incisa dopo sul copione
+// intero. Le clip sotto sono mute: costano meno, si rifanno senza toccare
+// l'audio, e non possono andare fuori sincrono perché non c'è niente da
+// sincronizzare.
+//
+// Due versioni, e la differenza non è di stile: cambia cosa si vede mentre la
+// voce parla — la cosa di cui parla, oppure la persona a cui è successa.
+
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import AvatarPicker from "@/components/AvatarPicker";
+import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
+import { LINGUE } from "@/lib/lingue";
+
+type Avatar = { id: number; name: string; reference_urls: string[] | null };
+type Scena = { idx: number; testo: string; durata: number; parole: number; conVolto: boolean; avviso?: string };
+
+const MODI = [
+  {
+    id: "broll" as const,
+    titolo: "Solo quello di cui parla",
+    nota: "Prodotto, mani, oggetti, numeri, luoghi. Nessuna persona in campo: la prova sta nella cosa, non in chi la racconta.",
+  },
+  {
+    id: "racconto" as const,
+    titolo: "La storia, con chi l'ha vissuta",
+    nota: "Il protagonista compare mentre la storia gli succede — ma non parla in camera: la voce ci va sopra.",
+  },
+];
+
+// `useSearchParams` va avvolto in Suspense o il build si ferma: la pagina è
+// dinamica e Next vuole saperlo esplicitamente.
+export default function VoiceoverGuidato({ avatars }: { avatars: Avatar[] }) {
+  return (
+    <Suspense fallback={null}>
+      <Corpo avatars={avatars} />
+    </Suspense>
+  );
+}
+
+function Corpo({ avatars }: { avatars: Avatar[] }) {
+  const cercato = useSearchParams().get("modo");
+  const router = useRouter();
+  const [passo, setPasso] = useState<1 | 2 | 3>(1);
+  const [modo, setModo] = useState<"broll" | "racconto">(cercato === "racconto" ? "racconto" : "broll");
+  const [idAvatar, setIdAvatar] = useState("");
+  const [picker, setPicker] = useState(false);
+  const [ogniQuante, setOgniQuante] = useState(2);
+  const [luogo, setLuogo] = useState("");
+  const [stile, setStile] = useState(STILE_DEFAULT);
+  const [formato, setFormato] = useState("9:16");
+  const [lingua, setLingua] = useState("");
+  const [nome, setNome] = useState("");
+  const [testo, setTesto] = useState("");
+  const [scene, setScene] = useState<Scena[]>([]);
+  const [secondi, setSecondi] = useState(0);
+  const [avvisi, setAvvisi] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [fase, setFase] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
+
+  /** Il piano non scrive e non costa: si guarda quante volte si vuole. */
+  async function calcola() {
+    setBusy(true); setErr(null); setFase("Conto le clip…");
+    try {
+      const j = await fetch("/api/studio/voiceover", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "piano", modo, testo, lingua: lingua || undefined, ogni_quante: ogniQuante }),
+      }).then((r) => r.json());
+      if (!j.ok) throw new Error(j.error ?? "piano non calcolato");
+      setScene(j.scene ?? []); setSecondi(j.secondi ?? 0); setAvvisi(j.avvisi ?? []);
+      if ((j.scene ?? []).length > 0) setPasso(3);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); setFase(null); }
+  }
+
+  async function crea() {
+    setBusy(true); setErr(null); setFase("Creo l'ad…");
+    try {
+      const p = await fetch("/api/studio/progetto", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nome: nome.trim() || `Voce fuori campo — ${modo === "racconto" ? (av?.name ?? "racconto") : "b-roll"}`,
+          stile, formato, scheletro: false,
+          avatar_id: modo === "racconto" ? Number(idAvatar) || undefined : undefined,
+          ...(lingua ? { lingua } : {}),
+        }),
+      }).then((r) => r.json());
+      if (!p.ok) throw new Error(p.error ?? "progetto non creato");
+
+      setFase("Scrivo le scene e le regie…");
+      const a = await fetch("/api/studio/voiceover", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          azione: "applica", progetto_id: p.id, modo, testo,
+          lingua: lingua || undefined, ogni_quante: ogniQuante,
+          avatar_id: modo === "racconto" ? Number(idAvatar) || undefined : undefined,
+          luogo: luogo.trim() || undefined,
+        }),
+      }).then((r) => r.json());
+      // Un passo di testo non si porta via il progetto già creato: si dice e
+      // si va avanti, la regia si scrive a mano nello Storyboard.
+      if (!a.ok) setErr(`Ad creata; le scene non sono partite: ${a.error ?? ""}`);
+      router.push(`/studio/${p.id}`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  const ok1 = modo === "broll" || !!idAvatar;
+
+  return (
+    <div className="pgd">
+      <h1 className="pgd-titolo">🎙️ Voce fuori campo</h1>
+      <p className="pgd-intro">
+        Una voce racconta e sotto scorrono le clip. Nessuna clip parla: la voce è una sola,
+        incisa dopo sul copione intero — costa meno, si rifà senza toccare l&apos;audio, e non
+        può andare fuori sincrono perché non c&apos;è niente da sincronizzare.
+      </p>
+
+      <div className="pgd-modi">
+        {MODI.map((m) => (
+          <button key={m.id} type="button" className={`pgd-modo ${modo === m.id ? "on" : ""}`}
+            onClick={() => setModo(m.id)}>
+            <b>{m.titolo}</b>
+            <em>{m.nota}</em>
+          </button>
+        ))}
+      </div>
+
+      <div className="pgd-passi">
+        {[1, 2, 3].map((n) => (
+          <button key={n} type="button" className={`pgd-passo ${passo === n ? "on" : ""}`}
+            onClick={() => setPasso(n as 1 | 2 | 3)}>
+            <i>{n}</i> {n === 1 ? "Come si racconta" : n === 2 ? "Il copione" : "Crea l'ad"}
+          </button>
+        ))}
+      </div>
+
+      {err && <p className="pgd-warn">{err}</p>}
+
+      <div className="pgd-corpo">
+        {passo === 1 && (
+          <div className="pgd-gen">
+            {modo === "racconto" ? (
+              <>
+                <button type="button" className="pgd-volto" onClick={() => setPicker(true)}>
+                  {av?.reference_urls?.[0]
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={av.reference_urls[0]} alt="" />
+                    : <span className="pgd-volto-v">👤</span>}
+                  <span>{av ? av.name : "Chi è il protagonista…"}</span>
+                  <em>{av ? "cambia" : "scegli"}</em>
+                </button>
+                <label className="pgd-riga">
+                  <span>Torna in campo ogni</span>
+                  <select value={ogniQuante} onChange={(e) => setOgniQuante(Number(e.target.value))}>
+                    <option value={1}>ogni scena</option>
+                    <option value={2}>una scena sì e una no</option>
+                    <option value={3}>una ogni tre</option>
+                  </select>
+                </label>
+                <p className="pgd-nota">
+                  Il protagonista in ogni inquadratura è un ritratto lungo: alternare lui e ciò di
+                  cui parla è quello che tiene sveglio chi guarda — e costa meno, perché una clip
+                  senza volto non ha bisogno dei suoi riferimenti.
+                </p>
+              </>
+            ) : (
+              <p className="pgd-nota">
+                In questa versione non compare nessuno. È la scelta giusta quando la prova sta
+                nella cosa — il prodotto, il numero, il prima e dopo — e non in chi la racconta.
+              </p>
+            )}
+            <input value={luogo} onChange={(e) => setLuogo(e.target.value)}
+              placeholder="Dove siamo, se conta: «cucina di casa, luce del mattino»" />
+            <div className="pgd-riga3">
+              <select value={stile} onChange={(e) => setStile(e.target.value)}>
+                {STILI_AD.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.nome}</option>)}
+              </select>
+              <select value={formato} onChange={(e) => setFormato(e.target.value)}>
+                <option value="9:16">9:16 — verticale</option>
+                <option value="1:1">1:1 — quadrato</option>
+                <option value="16:9">16:9 — orizzontale</option>
+              </select>
+              <select value={lingua} onChange={(e) => setLingua(e.target.value)}>
+                <option value="">Lingua del brand</option>
+                {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
+              </select>
+            </div>
+          </div>
+        )}
+
+        {passo === 2 && (
+          <div className="pgd-gen">
+            <textarea rows={10} value={testo} onChange={(e) => setTesto(e.target.value)}
+              placeholder="Incolla il racconto, così come lo diresti a voce. Si taglia dove la voce respira — a fine frase — e ogni clip dura quanto il pezzo che copre." />
+            <div className="pgd-azioni">
+              <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={calcola}>
+                {busy ? "…" : "Conta le clip"}
+              </button>
+              <span className="tk-muted">Guardare il piano non costa e non scrive niente.</span>
+            </div>
+          </div>
+        )}
+
+        {passo === 3 && (
+          <div className="pgd-gen">
+            {scene.length === 0 ? (
+              <p className="pgd-nota">Prima incolla il copione e premi «Conta le clip».</p>
+            ) : (
+              <>
+                <p className="pgd-conto">
+                  <b>{scene.length}</b> clip · <b>{secondi}s</b> di ad
+                  {modo === "racconto" ? <> · <b>{scene.filter((s) => s.conVolto).length}</b> con lui in campo</> : null}
+                </p>
+                {avvisi.map((a, i) => <p className="pgd-warn" key={i}>{a}</p>)}
+                <ol className="pgd-lista">
+                  {scene.map((s) => (
+                    <li key={s.idx} className={s.conVolto ? "con-volto" : ""}>
+                      <span className="pgd-lista-d">{s.durata}s</span>
+                      <span className="pgd-lista-t">{s.testo}</span>
+                      {s.avviso && <em>{s.avviso}</em>}
+                    </li>
+                  ))}
+                </ol>
+                <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Come si chiama questa ad" />
+                <div className="pgd-azioni">
+                  <button className="sb-all" type="button" disabled={busy || !ok1} onClick={crea}>
+                    {busy ? (fase ?? "…") : "✦ Crea l'ad"}
+                  </button>
+                  {!ok1 && <span className="tk-muted">Scegli il protagonista nel primo passo.</span>}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="pgd-piede">
+        {passo > 1 && <button className="tk-btn" type="button" onClick={() => setPasso((p) => (p - 1) as 1 | 2 | 3)}>← Indietro</button>}
+        {passo < 3 && (
+          <button className="sb-all" type="button" disabled={passo === 1 && !ok1}
+            onClick={() => setPasso((p) => (p + 1) as 1 | 2 | 3)}>Avanti →</button>
+        )}
+      </div>
+
+      {picker && (
+        <AvatarPicker
+          avatars={avatars} scelto={Number(idAvatar) || null}
+          titolo="Il protagonista"
+          nota="compare mentre la storia gli succede, ma non parla in camera"
+          onScegli={(id) => setIdAvatar(id ? String(id) : "")}
+          onChiudi={() => setPicker(false)}
+        />
+      )}
+    </div>
+  );
+}

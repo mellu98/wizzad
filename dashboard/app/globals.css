@@ -14117,7 +14117,10 @@ body:has(.lp2) { background: #faf9f6; }
 }
 
 /* I tre modi della conversazione, e le prove da scegliere. */
-.pgd-modi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px; }
+/* auto-fit e non repeat(3): questo blocco serve anche ai formati con DUE
+   modi, e tre colonne fisse lasciavano una colonna vuota accanto a due card
+   strette. */
+.pgd-modi { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 18px; }
 .pgd-modo {
   display: flex; flex-direction: column; gap: 4px; text-align: left; cursor: pointer;
   padding: 13px 15px; border-radius: 14px; font: inherit;
@@ -14694,3 +14697,25 @@ body:has(.lp2) { background: #faf9f6; }
 .lp2-scura .lp2-tre > div, .lp2-scura .lp2-regole > div { padding: 26px 26px 28px; }
 .lp2-tre p, .lp2-regole > div { font-size: 14px; line-height: 1.62; }
 .lp2-tre b, .lp2-regole > div b { font-size: 16px; }
+
+/* ── Voce fuori campo: il piano prima di pagare ─────────────────────────────
+   La lista delle clip non è un riepilogo estetico: è il preventivo. Ogni riga
+   porta la durata a sinistra, perché è quello che si somma, e il pezzo di
+   racconto che copre — così si vede subito dove la voce corre e dove si può
+   accorpare, che è l'unico momento in cui correggere costa zero. */
+.pgd-titolo { font-size: 24px; letter-spacing: -.02em; margin: 0 0 6px; }
+.pgd-intro { margin: 0 0 18px; font-size: 13.5px; line-height: 1.65; color: var(--ink-secondary); max-width: 74ch; }
+.pgd-riga { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink-secondary); }
+.pgd-riga3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 9px; }
+.pgd-conto { margin: 0; font-size: 14px; color: var(--ink-secondary); }
+.pgd-conto b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pgd-lista { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.pgd-lista li { display: grid; grid-template-columns: 46px 1fr; gap: 3px 12px;
+  padding: 9px 12px; background: var(--bg); border-left: 2px solid var(--border);
+  font-size: 13px; line-height: 1.55; }
+/* La scena in cui il protagonista è in campo si riconosce dal bordo: in un
+   racconto «chi si vede adesso» è la domanda che si fa scorrendo la lista. */
+.pgd-lista li.con-volto { border-left-color: var(--accent); }
+.pgd-lista-d { font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--ink-muted); padding-top: 2px; }
+.pgd-lista-t { min-width: 0; }
+.pgd-lista li em { grid-column: 2; font-style: normal; font-size: 11px; color: var(--warn, #e5b158); }

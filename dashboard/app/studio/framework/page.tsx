@@ -96,6 +96,24 @@ export default async function FrameworkPage() {
           <p>{t("Una persona credibile parla per tutta la durata; ogni cosa dimostrabile diventa un inserto nel SUO mondo visivo — anatomia 3D, macro, schermo. Su fondo verde la stessa clip si monta in tre modi diversi.")}</p>
           <span className="fw-pod-cta">{t("Parti guidato")} →</span>
         </Link>
+        {/* Il formato più economico dello Studio, e la ragione è tecnica: qui
+            NESSUNA clip parla. La voce è una, incisa dopo sul copione intero,
+            e le clip sotto sono mute — niente lip-sync da pagare e niente da
+            mandare fuori sincrono. */}
+        <Link className="fw-pod" href="/studio/nuovo/voiceover?modo=broll">
+          <span className="fw-pod-ic">🎙️</span>
+          <b>{t("Voce fuori campo — b-roll")}</b>
+          <span className="fw-pod-sub">{t("Nessuno in campo")}</span>
+          <p>{t("Una voce racconta e sotto scorre quello di cui parla: prodotto, mani, numeri, luoghi. Le clip sono mute, quindi costano meno e non possono andare fuori sincrono — non c'è niente da sincronizzare.")}</p>
+          <span className="fw-pod-cta">{t("Parti guidato")} →</span>
+        </Link>
+        <Link className="fw-pod" href="/studio/nuovo/voiceover?modo=racconto">
+          <span className="fw-pod-ic">📖</span>
+          <b>{t("Voce fuori campo — storia")}</b>
+          <span className="fw-pod-sub">{t("Il protagonista in campo")}</span>
+          <p>{t("La stessa voce, ma si vede la persona a cui la storia è successa — che però NON parla in camera: una bocca che si muove su una voce fuori campo butta l'ad. Lui e ciò di cui parla si alternano.")}</p>
+          <span className="fw-pod-cta">{t("Parti guidato")} →</span>
+        </Link>
       </div>
 
       {/* Le strutture nude, sotto: chi sa gia' che sequenza vuole non ha
