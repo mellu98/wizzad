@@ -262,6 +262,16 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
                   ))}
                 </ol>
                 <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Come si chiama questa ad" />
+                {/* Cosa succede DOPO, detto prima: in questo formato l'ad non
+                    esiste finché non c'è la voce, e le clip mute da sole non
+                    lo dicono. Senza questa riga si arriva allo Storyboard, si
+                    generano venti clip e si scopre in montaggio che nessuno
+                    parla. */}
+                <p className="pgd-nota">
+                  Poi, nell&apos;ordine: incidi la voce dalla tab <b>Presentatore</b> — è una
+                  traccia sola per tutta l&apos;ad — e genera le clip. Le clip sono mute per
+                  costruzione: la voce ci va sopra in montaggio.
+                </p>
                 <div className="pgd-azioni">
                   <button className="sb-all" type="button" disabled={busy || !ok1} onClick={crea}>
                     {busy ? (fase ?? "…") : "✦ Crea l'ad"}

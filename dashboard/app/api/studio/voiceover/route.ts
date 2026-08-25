@@ -94,6 +94,11 @@ export async function POST(req: Request) {
   // audio sbagliato genera clip parlate sotto una voce fuori campo, ed è
   // esattamente il difetto che questo formato esiste per evitare.
   const { error: eAudio } = await supabase.from("studio_projects")
+    // Solo il modo audio. La tentazione era lasciare un promemoria nel
+    // `brief` del progetto — ma quel campo entra nei PROMPT («Prodotto: …»):
+    // una nota operativa lì dentro diventerebbe la descrizione del prodotto
+    // nelle generazioni dei b-roll. Il promemoria sta nella pagina, e
+    // `audio_modo = muto` è già l'informazione che lo Storyboard legge.
     .update({ audio_modo: "muto", updated_at: new Date().toISOString() })
     .eq("id", pid).eq("brand", BRAND);
   if (eAudio) {
