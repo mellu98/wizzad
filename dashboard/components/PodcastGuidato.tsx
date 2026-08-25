@@ -15,6 +15,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { LINGUE } from "@/lib/lingue";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
 type Battuta = { ruolo: "conduce" | "ospite"; speech: string; durata: number; indicazione: string | null; spezzata?: boolean };
@@ -51,6 +52,19 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   const [aspettoConduce, setAspettoConduce] = useState("");
   const [aspettoOspite, setAspettoOspite] = useState("");
 
+  // Le voci ElevenLabs disponibili: la voce è metà della recitazione, e due
+  // volti diversi con la stessa voce sono una persona sola che si risponde.
+  const [voci, setVoci] = useState<{ voice_id: string; name: string; category: string | null; preview_url: string | null }[]>([]);
+  const [lista, setLista] = useState<Avatar[]>(avatars);
+  // La lingua parlata e il mercato: le stesse due cose della nuova ad, perché
+  // un'intervista girata in inglese per l'Italia è un caso normale.
+  const [linguaAd, setLinguaAd] = useState("");
+  const [mercato, setMercato] = useState("");
+  // Creare un protagonista che non esiste ancora, senza uscire dal percorso.
+  const [nuovo, setNuovo] = useState<null | "conduce" | "ospite">(null);
+  const [nuovoNome, setNuovoNome] = useState("");
+  const [nuovaDesc, setNuovaDesc] = useState("");
+
   // Il LOOK di ciascuno: una foto di riferimento (caricata o generata) che
   // vale come «così deve essere vestito». Tre strade — la carichi, la
   // descrivi, o te la fai generare e scegli fra le prove — perché il
@@ -83,7 +97,19 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   const daId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const nomeDi = (id: string) => avatars.find((a) => String(a.id) === id)?.name ?? "";
+  useEffect(() => {
+    void fetch("/api/studio/voci").then((r) => r.json())
+      .then((j) => { if (j?.ok) setVoci(j.voci ?? []); }).catch(() => null);
+  }, []);
+
+  // La lista degli avatar si ricarica dopo aver creato o cambiato qualcosa:
+  // il percorso non deve mai chiedere di uscire e tornare.
+  async function ricaricaAvatar() {
+    const j = await fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null);
+    if (j?.ok && Array.isArray(j.avatars)) setLista(j.avatars as Avatar[]);
+  }
+
+  const nomeDi = (id: string) => lista.find((a) => String(a.id) === id)?.name ?? "";
 
   // Il look caricato a mano: una foto vale più di qualunque descrizione,
   // perché si ri-allega identica invece di essere reinterpretata ogni volta.
@@ -108,8 +134,8 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
       setErr(e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }
   }
-  const avatarConduce = avatars.find((a) => String(a.id) === idConduce) ?? null;
-  const avatarOspite = avatars.find((a) => String(a.id) === idOspite) ?? null;
+  const avatarConduce = lista.find((a) => String(a.id) === idConduce) ?? null;
+  const avatarOspite = lista.find((a) => String(a.id) === idOspite) ?? null;
 
   // Il polling delle generazioni: il feed della generazione libera è dove
   // finiscono queste immagini, perché il progetto ancora non esiste.
@@ -144,6 +170,67 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
   async function segnaFeed() {
     const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
     daId.current = (j?.feed ?? []).reduce((m: number, a: { id: number }) => Math.max(m, a.id), 0);
+  }
+
+  // La voce si assegna all'AVATAR, non al progetto: così vale anche per la
+  // prossima ad, e il cast resta quello ovunque.
+  async function assegnaVoce(avatarId: number, voiceId: string) {
+    setBusy(true); setErr(null);
+    try {
+      const r = await fetch("/api/studio/avatar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "salva", id: avatarId, voce: voiceId }),
+      }).then((x) => x.json());
+      if (!r.ok) throw new Error(r.error ?? "voce non salvata");
+      await ricaricaAvatar();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
+
+  // Un protagonista che non esiste ancora: si crea qui, e la sua faccia
+  // arriva da una descrizione o da una foto — mai da niente, perché un
+  // avatar senza riferimenti cambia volto a ogni clip.
+  async function creaAvatar(ruolo: "conduce" | "ospite", con: "descrizione" | "foto", file?: File) {
+    if (!nuovoNome.trim()) { setErr("Serve un nome per il personaggio."); return; }
+    if (con === "descrizione" && !nuovaDesc.trim()) { setErr("Descrivi il personaggio: età, aspetto, come si veste."); return; }
+    setBusy(true); setErr(null);
+    try {
+      const c = await fetch("/api/studio/avatar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "crea", nome: nuovoNome.trim(), descrizione: nuovaDesc.trim() }),
+      }).then((x) => x.json());
+      if (!c.ok) throw new Error(c.error ?? "avatar non creato");
+
+      if (con === "foto" && file) {
+        const firma = await (await fetch("/api/studio/upload", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "firma", nome: file.name }),
+        })).json();
+        if (!firma.ok) throw new Error(firma.error);
+        const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
+        if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
+        const reg = await (await fetch("/api/studio/upload", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "registra_avatar", avatar_id: c.id, path: firma.path }),
+        })).json();
+        if (!reg.ok) throw new Error(reg.error);
+      } else {
+        // Il ritratto diventa un riferimento BLOCCATO dell'avatar: è la foto
+        // che verrà allegata a ogni generazione, per sempre.
+        const g = await fetch("/api/studio/avatar", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "genera_ritratto", id: c.id }),
+        }).then((x) => x.json());
+        if (!g.ok) throw new Error(g.error ?? "ritratto non partito");
+        setFase("Genero il ritratto… (un minuto). Poi scegli il look.");
+      }
+      if (ruolo === "conduce") setIdConduce(String(c.id)); else setIdOspite(String(c.id));
+      setNuovo(null); setNuovoNome(""); setNuovaDesc("");
+      await ricaricaAvatar();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
   }
 
   async function genera(cosa: Cosa) {
@@ -209,6 +296,8 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
           stile: "podcast", formato, scheletro: false,
           avatar_id: Number(idOspite) || undefined,
           host_avatar_id: Number(idConduce) || undefined,
+          ...(linguaAd ? { lingua: linguaAd } : {}),
+          ...(mercato ? { mercato } : {}),
         }),
       }).then((x) => x.json());
       if (!p.ok) throw new Error(p.error ?? "progetto non creato");
@@ -296,10 +385,52 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
                 <div className="pgd-card" key={ruolo}>
                   <b>{ruolo === "conduce" ? "🎤 Chi conduce" : "💬 Chi risponde"}</b>
                   <em>{ruolo === "conduce" ? "Fa le domande, apre e chiude." : "L'esperto: è il volto che vende."}</em>
-                  <select value={id} onChange={(e) => setId(e.target.value)}>
+                  <select value={id} onChange={(e) => { setId(e.target.value); setNuovo(null); }}>
                     <option value="">Scegli un avatar…</option>
-                    {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}{a.reference_urls?.length ? "" : " (senza foto)"}</option>)}
+                    {lista.map((a) => <option key={a.id} value={a.id}>{a.name}{a.reference_urls?.length ? "" : " (senza foto)"}</option>)}
                   </select>
+                  {/* Se il protagonista non esiste ancora si crea qui, e la
+                      faccia arriva da una descrizione o da una foto: senza
+                      riferimenti l'avatar cambia volto a ogni clip. */}
+                  {nuovo !== ruolo ? (
+                    <button className="pgd-link" type="button" onClick={() => { setNuovo(ruolo); setNuovoNome(""); setNuovaDesc(""); }}>
+                      ＋ Non c&apos;è: crealo adesso
+                    </button>
+                  ) : (
+                    <div className="pgd-nuovo">
+                      <input value={nuovoNome} onChange={(e) => setNuovoNome(e.target.value)} placeholder="Nome del personaggio" />
+                      <textarea rows={2} value={nuovaDesc} onChange={(e) => setNuovaDesc(e.target.value)}
+                        placeholder="Chi è: età, corporatura, capelli, come si veste, che aria ha. Serve a generare il volto — o lascia vuoto se carichi una foto." />
+                      <div className="pgd-azioni">
+                        <button className="tk-btn" type="button" disabled={busy}
+                          onClick={() => creaAvatar(ruolo, "descrizione")}>✦ Crea dalla descrizione</button>
+                        <label className="pgd-carica">
+                          Crea da una foto
+                          <input type="file" accept="image/*" hidden disabled={busy}
+                            onChange={(e) => { const f = e.target.files?.[0]; if (f) creaAvatar(ruolo, "foto", f); e.target.value = ""; }} />
+                        </label>
+                        <button className="pgd-link" type="button" onClick={() => setNuovo(null)}>Annulla</button>
+                      </div>
+                    </div>
+                  )}
+                  {/* La voce: si assegna all'avatar, quindi vale anche per le
+                      prossime ads. Due volti con la stessa voce sono una
+                      persona sola, e si sente al primo stacco. */}
+                  {av && (
+                    <div className="pgd-voce">
+                      <select value={av.voice_id ?? ""} disabled={busy || voci.length === 0}
+                        onChange={(e) => e.target.value && assegnaVoce(av.id, e.target.value)}>
+                        <option value="">{voci.length ? "🔊 Voce — scegline una" : "🔊 Voci: collega ElevenLabs"}</option>
+                        {voci.map((x) => <option key={x.voice_id} value={x.voice_id}>{x.name}{x.category === "cloned" ? " · clone" : ""}</option>)}
+                      </select>
+                      {av.voice_id && voci.find((x) => x.voice_id === av.voice_id)?.preview_url && (
+                        <button className="pgd-link" type="button"
+                          onClick={() => { const u = voci.find((x) => x.voice_id === av.voice_id)?.preview_url; if (u) void new Audio(u).play(); }}>
+                          ▶ Ascolta
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {av && !av.reference_urls?.length && (
                     <p className="pgd-warn">Questo avatar non ha foto di riferimento: il volto cambierà da una clip all&apos;altra. Generane un ritratto dalla libreria avatar prima di continuare.</p>
                   )}
@@ -486,6 +617,28 @@ export default function PodcastGuidato({ avatars, luoghi = [] }: {
               <option value="1:1">1:1 quadrato</option>
               <option value="16:9">16:9 orizzontale</option>
             </select>
+            {/* Lingua e mercato: due cose diverse. Si gira nella lingua che
+                il motore rende meglio, e si vende dove si vende — valuta,
+                prezzi e riferimenti restano del mercato. */}
+            <div className="pgd-fields">
+              <select value={linguaAd} onChange={(e) => setLinguaAd(e.target.value)}
+                title="In che lingua PARLANO le clip">
+                <option value="">🗣 Lingua parlata — quella del brand</option>
+                {LINGUE.map((l) => <option key={l.id} value={l.id}>🗣 {l.bandiera} {l.nome}</option>)}
+              </select>
+              <select value={mercato} onChange={(e) => setMercato(e.target.value)}
+                title="A CHI si vende: valuta e riferimenti restano suoi anche se la lingua è un'altra">
+                <option value="">🎯 Mercato — come la lingua</option>
+                {LINGUE.map((l) => <option key={l.id} value={l.id}>🎯 {l.bandiera} {l.nome}</option>)}
+              </select>
+            </div>
+            {linguaAd && mercato && linguaAd !== mercato && (
+              <p className="pgd-nota">
+                Le clip parlano {LINGUE.find((l) => l.id === linguaAd)?.nome ?? linguaAd}, ma valuta, prezzi e
+                riferimenti restano del mercato {LINGUE.find((l) => l.id === mercato)?.nome ?? mercato}: è la
+                strada del doppiaggio — si gira dove rende meglio, poi si ridoppia.
+              </p>
+            )}
             <div className="pgd-riepilogo">
               <div><b>{battute.length}</b><span>clip</span></div>
               <div><b>{battute.reduce((t, b) => t + b.durata, 0)}s</b><span>durata</span></div>
