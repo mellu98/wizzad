@@ -13500,3 +13500,93 @@ body:has(.lp2) { background: #faf9f6; }
   }
   .lp2-fl-fig { width: 100%; margin-top: 8px; height: 84px; }
 }
+
+/* ── Mega-menu, secondo giro: il loghino sopra, la freccia che gira bene ──
+   Le voci col loghino di fianco leggevano come una lista; col loghino sopra,
+   in un chip tinto, leggono come le app che sono. E la caret non è più un
+   glifo di testo che ribaltava fuori asse: è un SVG centrato sulla riga che
+   ruota di 180° con una transizione, nello stesso verso del pannello. */
+.sn2-trig { display: inline-flex; align-items: center; gap: 6px; }
+.sn2-caret { display: block; transition: transform .25s ease; }
+.sn2-caret.up { transform: rotate(180deg); }
+.sn2-mega .sn2-voce { flex-direction: column; align-items: flex-start; gap: 10px; padding: 16px; }
+.sn2-mega .sn2-ic {
+  width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 11px; font-size: 17px; line-height: 1;
+  background: rgba(124, 108, 240, .12); color: var(--accent);
+}
+.lp2-navwrap.scuro .sn2-mega .sn2-ic { background: rgba(255, 255, 255, .1); color: #fff; }
+
+/* ── Il tabellone split-flap: i numeri della piattaforma ──────────────────
+   Come i tabelloni delle stazioni (e il contatore Shopify di riferimento):
+   cifre su carte nere che si ribaltano a metà. Il flip è in due tempi — la
+   metà alta vecchia cade, la metà bassa nuova le va dietro — e la cerniera
+   in mezzo è una riga d'ombra. I numeri sono una proiezione del tempo più
+   scatti casuali in pagina: il componente è components/SitoContatori.tsx. */
+.lp2-conta { padding: 40px 24px 8px; text-align: center; }
+.lp2-conta-kicker {
+  margin: 0 0 26px; font-size: 11px; font-weight: 700; letter-spacing: .18em;
+  color: var(--accent);
+}
+.lp2-conta-griglia {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 22px 44px;
+  max-width: 1080px; margin: 0 auto;
+}
+.lp2-conta-uno { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.lp2-conta-eti { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--ink-muted); }
+.sfl {
+  display: inline-flex; gap: 5px; padding: 10px 12px; border-radius: 14px;
+  background: rgba(255, 255, 255, .62); border: 1px solid var(--border-strong);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: 0 10px 30px rgba(24, 22, 14, .08);
+}
+.sfl-c {
+  --sfl-h: 50px;
+  position: relative; width: 33px; height: var(--sfl-h);
+  perspective: 260px; border-radius: 7px;
+}
+/* La cerniera: la riga d'ombra a metà carta. */
+.sfl-c::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px;
+  transform: translateY(-50%); background: rgba(0, 0, 0, .55); z-index: 4;
+  border-radius: 1px;
+}
+.sfl-c b {
+  position: absolute; left: 0; right: 0; height: 50%; overflow: hidden;
+  font-weight: 800; font-size: 27px; text-align: center; color: #fff;
+  font-variant-numeric: tabular-nums;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.sfl-c b i {
+  display: block; height: var(--sfl-h); line-height: var(--sfl-h); font-style: normal;
+}
+.sfl-alta, .sfl-flap-su {
+  top: 0; border-radius: 7px 7px 0 0;
+  background: linear-gradient(180deg, #262133, #1a1626);
+}
+.sfl-bassa, .sfl-flap-giu {
+  bottom: 0; border-radius: 0 0 7px 7px;
+  background: linear-gradient(180deg, #171322, #100d18);
+}
+.sfl-bassa i, .sfl-flap-giu i { transform: translateY(calc(var(--sfl-h) / -2)); }
+/* Il giro: la metà alta vecchia si ribalta (ease-in: accelera cadendo), poi
+   la metà bassa nuova le cade dietro (ease-out: atterra). */
+.sfl-flap-su {
+  z-index: 3; transform-origin: center bottom;
+  animation: sfl-cade .28s ease-in forwards;
+}
+.sfl-flap-giu {
+  z-index: 2; transform-origin: center top; transform: rotateX(90deg);
+  animation: sfl-atterra .28s ease-out .28s forwards;
+}
+@keyframes sfl-cade { to { transform: rotateX(-90deg); } }
+@keyframes sfl-atterra { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+@media (max-width: 640px) {
+  .sfl-c { --sfl-h: 40px; width: 26px; }
+  .sfl-c b { font-size: 21px; }
+  .lp2-conta-griglia { gap: 18px 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfl-flap-su { animation: none; transform: rotateX(-90deg); }
+  .sfl-flap-giu { animation: none; transform: rotateX(0); }
+}

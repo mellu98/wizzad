@@ -4,6 +4,7 @@ import SitoFooter from "@/components/SitoFooter";
 import SitoChat from "@/components/SitoChat";
 import SitoReveal from "@/components/SitoReveal";
 import VideoSito from "@/components/VideoSito";
+import SitoContatori from "@/components/SitoContatori";
 
 export const dynamic = "force-static";
 
@@ -165,6 +166,9 @@ export default function Home() {
           ))}
         </div>
       </div>
+
+      {/* ── Il tabellone: i numeri della piattaforma che sfogliano ──── */}
+      <SitoContatori />
 
       {/* ── La striscia: la prova visiva ────────────────────────────── */}
       <section className="lp2-striscia" aria-label="Lo stesso avatar in venti stili">

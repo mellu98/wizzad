@@ -103,7 +103,10 @@ export default function SitoNav() {
               aria-expanded={menu}
               onClick={() => setMenu((m) => !m)}
               onMouseEnter={apriMega} onMouseLeave={chiudiMega}>
-              Capacità <span className={`sn2-caret ${menu ? "up" : ""}`}>⌄</span>
+              Capacità
+              <svg className={`sn2-caret ${menu ? "up" : ""}`} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                <path d="M2 3.4 L5 6.4 L8 3.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
           </div>
 
