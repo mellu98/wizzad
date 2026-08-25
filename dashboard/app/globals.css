@@ -13402,3 +13402,45 @@ body:has(.lp2) { background: #faf9f6; }
 .lp2-uso b { font-size: 17px; font-weight: 650; margin-top: 8px; letter-spacing: -.01em; }
 .lp2-uso p { margin: 0 0 6px; font-size: 13.5px; line-height: 1.65; color: var(--ink-secondary); }
 @media (max-width: 760px) { .lp2-usi { grid-template-columns: 1fr; } }
+
+/* ── Il mega-menu delle Capacità: un header sotto l'header ── */
+/* Ancorato alla navwrap (sticky ⇒ posizionata): largo quanto la pill,
+   staccato di 10px, stesso vetro. Il vecchio menu era centrato sul
+   BOTTONE e usciva sbilenco. */
+.sn2-mega {
+  position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  width: min(1080px, calc(100vw - 32px));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px;
+  padding: 14px; border-radius: 24px;
+  background: rgba(255, 255, 255, .7);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, .65);
+  box-shadow: 0 24px 60px rgba(24, 22, 14, .14);
+  animation: sn2-scendi .18s ease;
+}
+@keyframes sn2-scendi { from { opacity: 0; transform: translateX(-50%) translateY(-6px); } }
+.sn2-mega .sn2-voce {
+  display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px;
+  border-radius: 14px; text-decoration: none; transition: background .15s ease;
+}
+.sn2-mega .sn2-voce:hover { background: rgba(124, 108, 240, .1); }
+.sn2-mega .sn2-ic { font-size: 20px; line-height: 1.3; }
+.sn2-mega .sn2-copy { display: flex; flex-direction: column; gap: 2px; }
+.sn2-mega .sn2-copy b { font-size: 13.5px; font-weight: 650; color: var(--ink); }
+.sn2-mega .sn2-copy em { font-style: normal; font-size: 12px; line-height: 1.5; color: var(--ink-secondary); }
+.sn2-mega .sn2-tutte {
+  grid-column: 1 / -1; text-align: center; padding: 10px; font-size: 12.5px; font-weight: 600;
+  color: var(--accent); text-decoration: none; border-top: 1px solid var(--border); margin-top: 4px;
+}
+/* Il trigger dice che è lui: si accende quando il pannello è aperto. */
+.sn2-trig.aperto { color: var(--accent); }
+/* Sulla banda scura il pannello segue la nav: vetro scuro, testi chiari. */
+.lp2-navwrap.scuro .sn2-mega {
+  background: rgba(12, 12, 20, .72); border-color: rgba(255, 255, 255, .14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+}
+.lp2-navwrap.scuro .sn2-mega .sn2-copy b { color: #fff; }
+.lp2-navwrap.scuro .sn2-mega .sn2-copy em { color: rgba(255, 255, 255, .65); }
+.lp2-navwrap.scuro .sn2-mega .sn2-voce:hover { background: rgba(255, 255, 255, .08); }
+@media (max-width: 860px) { .sn2-mega { display: none; } }
+@media (prefers-reduced-motion: reduce) { .sn2-mega { animation: none; } }

@@ -32,6 +32,15 @@ export default function SitoNav() {
   // bianchi — il contrasto è un requisito, non un tema.
   const [suScuro, setSuScuro] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  // Il mega-menu si apre in hover e si chiude con un attimo di grazia: fra
+  // la pill e il pannello c'è un vuoto di 10px, e senza il timer il menu
+  // sparirebbe a metà strada del puntatore.
+  const chiudiT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const apriMega = () => { if (chiudiT.current) clearTimeout(chiudiT.current); setMenu(true); };
+  const chiudiMega = () => {
+    if (chiudiT.current) clearTimeout(chiudiT.current);
+    chiudiT.current = setTimeout(() => setMenu(false), 160);
+  };
 
   useEffect(() => {
     let raf = 0;
@@ -84,30 +93,18 @@ export default function SitoNav() {
         <span>Traduci un&apos;ad in un&apos;altra lingua tenendo le clip: si ridoppia, non si rigira</span>
         <b>14 giorni di prova →</b>
       </Link>
-    <div className={`lp2-navwrap ${suScuro ? "scuro" : ""}`}>
+    <div className={`lp2-navwrap ${suScuro ? "scuro" : ""}`} ref={wrap}>
       <nav className="lp2-nav">
         <Link className="lp2-logo" href="/">◈ Jarvis</Link>
 
         <div className="lp2-links">
-          <div className="sn2-wrap" ref={wrap}>
-            <button type="button" className={`sn2-trig ${attiva("/capacita") ? "on" : ""}`}
-              aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <div className="sn2-wrap">
+            <button type="button" className={`sn2-trig ${attiva("/capacita") ? "on" : ""} ${menu ? "aperto" : ""}`}
+              aria-expanded={menu}
+              onClick={() => setMenu((m) => !m)}
+              onMouseEnter={apriMega} onMouseLeave={chiudiMega}>
               Capacità <span className={`sn2-caret ${menu ? "up" : ""}`}>⌄</span>
             </button>
-            {menu && (
-              <div className="sn2-menu">
-                {CAPACITA.map((c) => (
-                  <Link className="sn2-voce" key={c.slug} href={`/capacita/${c.slug}`}>
-                    <span className="sn2-ic">{c.icona}</span>
-                    <span className="sn2-copy">
-                      <b>{c.nome}</b>
-                      <em>{c.menu}</em>
-                    </span>
-                  </Link>
-                ))}
-                <Link className="sn2-tutte" href="/capacita">Vedile tutte insieme →</Link>
-              </div>
-            )}
           </div>
 
           {VOCI.map((v) => (
@@ -123,6 +120,26 @@ export default function SitoNav() {
           {mobile ? "✕" : "☰"}
         </button>
       </nav>
+
+      {/* Il mega-menu: un secondo header staccato sotto la pill, largo quanto
+          lei — ancorato alla NAVWRAP, non al bottone (era il motivo dello
+          storto: centrato sul trigger, usciva sbilenco). Su hover, con la
+          grazia per attraversare il vuoto; il clic resta per chi non passa
+          col mouse, Esc e il clic fuori chiudono. */}
+      {menu && (
+        <div className="sn2-mega" onMouseEnter={apriMega} onMouseLeave={chiudiMega} role="menu" aria-label="Capacità">
+          {CAPACITA.map((c) => (
+            <Link className="sn2-voce" key={c.slug} href={`/capacita/${c.slug}`} onClick={() => setMenu(false)}>
+              <span className="sn2-ic">{c.icona}</span>
+              <span className="sn2-copy">
+                <b>{c.nome}</b>
+                <em>{c.menu}</em>
+              </span>
+            </Link>
+          ))}
+          <Link className="sn2-tutte" href="/capacita" onClick={() => setMenu(false)}>Vedile tutte insieme →</Link>
+        </div>
+      )}
 
       {mobile && (
         <div className="sn2-mob">
