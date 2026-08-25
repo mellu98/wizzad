@@ -12,7 +12,7 @@
 // per quante volte compaiono. Sei ads da due giorni sono un test in corso;
 // due ads da due mesi sono la cosa che gli sta pagando l'account.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { segnale, daFotografare, angoliOrdinati, GIORNI_STANTIO } from "@/lib/studio/reftracker-conti";
 
@@ -46,8 +46,54 @@ export default function Brandtracker({
   const [form, setForm] = useState({ nome: "", sito: "", mercato: "", library_url: "", perche: "" });
   const [adForm, setAdForm] = useState({ url: "", titolo: "", prima_vista: "", note: "" });
   const [busy, setBusy] = useState(false);
+  const [carico, setCarico] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+
+  /**
+   * L'immagine dell'ad: caricata o INCOLLATA.
+   *
+   * Di un'ad altrui non si ha un URL: si ha uno screenshot. Chiedere un link
+   * era chiedere l'unica cosa che chi guarda una libreria ads non ha in mano,
+   * e una funzione che si usa solo con un dato che non esiste non si usa.
+   * Il file va dritto allo storage con un URL firmato — le funzioni
+   * serverless hanno un tetto di pochi MB, e uno screenshot lo supera.
+   */
+  async function caricaImmagine(file: File) {
+    setCarico(true); setErrore(null);
+    try {
+      const firma = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "firma", nome: file.name || "ad.png", content_type: file.type }),
+      })).json();
+      if (!firma.ok) throw new Error(firma.error);
+      const put = await fetch(firma.url, {
+        method: "PUT", headers: { "content-type": file.type || "image/png" }, body: file,
+      });
+      if (!put.ok) throw new Error(`caricamento fallito (${put.status})`);
+      const pub = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
+      })).json();
+      if (!pub.ok) throw new Error(pub.error);
+      setAdForm((f) => ({ ...f, url: String(pub.url) }));
+      setMsg("Immagine caricata: dai un nome all'ad e aggiungila.");
+    } catch (e) {
+      setErrore("Immagine non caricata: " + (e as Error).message);
+    } finally { setCarico(false); }
+  }
+
+  /** Ctrl+V con uno screenshot negli appunti: il gesto vero di chi guarda una
+   *  libreria ads. Se negli appunti c'è testo, non si intercetta niente. */
+  function daAppunti(e: React.ClipboardEvent) {
+    const img = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
+    if (!img) return;
+    const file = img.getAsFile();
+    if (!file) return;
+    e.preventDefault();
+    void caricaImmagine(file);
+  }
 
   async function chiama(payload: Record<string, unknown>) {
     setBusy(true); setErrore(null);
@@ -186,9 +232,18 @@ export default function Brandtracker({
                 )}
 
                 {/* Aggiungere un'ad di questo brand. */}
-                <div className="bt-addad">
+                <div className="bt-addad" onPaste={daAppunti}>
+                  {adForm.url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="bt-anteprima" src={adForm.url} alt="" />
+                  )}
                   <input value={adForm.url} onChange={(e) => setAdForm({ ...adForm, url: e.target.value })}
-                    placeholder="link dell'immagine dell'ad (o del fotogramma)" />
+                    placeholder="incolla lo screenshot (Ctrl+V), o il link dell'immagine" />
+                  <input ref={fileRef} type="file" accept="image/*" hidden
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaImmagine(f); e.target.value = ""; }} />
+                  <button className="skl-ghost" disabled={carico} onClick={() => fileRef.current?.click()}>
+                    {carico ? "…" : "Carica"}
+                  </button>
                   <input value={adForm.titolo} onChange={(e) => setAdForm({ ...adForm, titolo: e.target.value })}
                     placeholder="come la chiami" />
                   <label className="bt-data">
@@ -206,7 +261,8 @@ export default function Brandtracker({
                     }}>Aggiungi l&apos;ad</button>
                 </div>
                 <p className="bt-nota">
-                  Se l&apos;hai notata settimane fa, metti quella data: la durata che ha già
+                  Fai uno screenshot dell&apos;ad e incollalo qui: non serve trovarne il link.
+                  E se l&apos;hai notata settimane fa, metti quella data — la durata che ha già
                   guadagnato è vera anche se hai cominciato a tracciarla oggi.
                 </p>
 

@@ -1208,6 +1208,8 @@ Il segnale di un'ad altrui non è quanti like ha: è **da quanto tempo gira**. N
 
 La lettura costa due chiamate con prezzi diversi: la prima **guarda l'immagine** ed è quella cara (`leggiRiferimento`, la stessa delle statiche); la seconda riceve la struttura come testo e ne ricava angolo, leva, promessa. Separarle vuol dire poter rileggere l'interpretazione senza ripagare lo sguardo — e la struttura letta qui **si riusa nel lotto di statiche**: la lettura cara si paga una volta per immagine, non una volta per funzione.
 
+Le ads si **incollano** — Ctrl+V con uno screenshot negli appunti carica il file e riempie il campo — o si caricano da disco. Di un'ad altrui non si ha un URL: si ha una schermata, e chiedere un link era chiedere l'unica cosa che chi guarda una libreria ads non ha in mano.
+
 **Nessuno scraping, e non è una mancanza temporanea**: le librerie ads non hanno un accesso pubblico lecito per le inserzioni commerciali, e i servizi che le prendono lo fanno violando i termini. Le ads si incollano o si caricano, e ogni riga dichiara la sua `fonte` — stessa posizione già presa per gli account seguiti nel Clipping.
 
 Tabelle: `ref_brands`, `ref_ads`, `ref_avvistamenti`, `ref_letture`. View: `v_ref_ad_longevita`, `v_ref_brand_stato`, `v_ref_angoli`.
