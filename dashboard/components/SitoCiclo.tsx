@@ -14,7 +14,10 @@
 // presentazione e l'interpolazione dà colori che nessuno ha scritto (i
 // pallini uscivano verdi). Qui i colori sono espliciti su ogni keyframe.
 
-const X0 = 70, X1 = 930, SU = 150, GIU = 330, R = 90;
+// Attenzione alla geometria: l'arco laterale sporge di R oltre il tratto
+// dritto, quindi X0 e X1 devono lasciargli quel margine dentro il viewBox.
+// Con X0=70 e R=90 l'anello arrivava a -20 e il bordo lo tranciava.
+const X0 = 96, X1 = 904, SU = 150, GIU = 330, R = 90;
 const ANELLO = `M ${X0} ${SU} H ${X1} A ${R} ${R} 0 0 1 ${X1} ${GIU} H ${X0} A ${R} ${R} 0 0 1 ${X0} ${SU} Z`;
 
 // Lunghezza del percorso: due tratti dritti più due semicerchi. I delay
