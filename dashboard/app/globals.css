@@ -13890,11 +13890,56 @@ body:has(.lp2) { background: #faf9f6; }
    racconta le tre fasi in sincrono. Tutto disegnato, niente asset. */
 .lp2-ciclo { padding: 0 24px 96px; }
 .lp2-ciclo-scorri { overflow-x: auto; }
-.lp2-ciclo-svg {
-  width: min(1020px, 100%); min-width: 720px; height: auto;
-  margin: 0 auto; display: block;
+/* La tela: le card sono HTML sopra l'SVG, e per stare in registro devono
+   condividere lo stesso riquadro. container-type le fa misurare in cqw,
+   così scalano con l'immagine invece di sfondare quando si stringe. */
+.lp2-ciclo-tela {
+  position: relative; width: min(1060px, 100%); min-width: 900px;
+  margin: 0 auto; container-type: inline-size;
 }
+.lp2-ciclo-svg { width: 100%; height: auto; display: block; }
 .lp2-ciclo-svg text { font-family: inherit; }
+
+/* Quello che entra da fuori: chip col bordo tratteggiato — non sono parte
+   della fabbrica, ci arrivano dentro. */
+.cic-chip { fill: #fff; stroke: rgba(109, 90, 230, .3); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.cic-chip-t { font-size: 12.5px; font-weight: 600; fill: #6f6a7d; }
+.cic-in.mcp .cic-chip { fill: #f8f6ff; stroke: rgba(109, 90, 230, .55); stroke-dasharray: none; }
+.cic-in.mcp .cic-chip-t { fill: #5b4bd4; font-weight: 700; }
+/* Il flusso in ingresso scorre: è così che si vede che sta entrando. */
+.cic-flusso {
+  fill: none; stroke: rgba(109, 90, 230, .32); stroke-width: 1.6;
+  stroke-dasharray: 5 7; stroke-linecap: round;
+  animation: cic-scorre 1.1s linear infinite;
+}
+.cic-in.mcp .cic-flusso { stroke: rgba(109, 90, 230, .5); }
+@keyframes cic-scorre { to { stroke-dashoffset: -24; } }
+
+/* Le diramazioni in uscita: da una ne escono tre. */
+.cic-ramo {
+  fill: none; stroke: rgba(109, 90, 230, .3); stroke-width: 1.5;
+  stroke-dasharray: 4 6; stroke-linecap: round;
+  animation: cic-scorre 1.4s linear infinite;
+}
+.cic-esito { fill: #fff; stroke: rgba(109, 90, 230, .38); stroke-width: 1.4; }
+.cic-esito-t { font-size: 9.5px; font-weight: 700; fill: #5b4bd4; letter-spacing: .04em; }
+
+/* Le card: una per stazione, titolo e obiettivo. Quiete finché la cometa
+   non arriva, poi si alzano — il ritmo racconta l'ordine del lavoro. */
+.cic-card {
+  position: absolute; top: 41%; transform: translateX(-50%);
+  width: 13.2%; text-align: left;
+  padding: 1.1cqw 1.15cqw; border-radius: 1.1cqw;
+  background: #fff; border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(24, 22, 14, .05);
+  opacity: .62; animation: cic-card 16s ease-out infinite;
+}
+.cic-card b { display: block; font-size: 1.35cqw; font-weight: 700; color: #2a2733; margin-bottom: .35cqw; letter-spacing: -.01em; }
+.cic-card span { display: block; font-size: 1.12cqw; line-height: 1.5; color: #6f6a7d; }
+@keyframes cic-card {
+  0%, 7% { opacity: 1; border-color: rgba(109, 90, 230, .45); box-shadow: 0 8px 22px rgba(109, 90, 230, .16); }
+  18%, 100% { opacity: .62; border-color: var(--border); box-shadow: 0 2px 8px rgba(24, 22, 14, .05); }
+}
 
 /* Il binario: l'andata è la corsia piena, il ritorno resta tratteggiato —
    la differenza dice che sopra si produce e sotto si ricicla. */
@@ -13904,38 +13949,25 @@ body:has(.lp2) { background: #faf9f6; }
 /* Le stazioni. Colori espliciti su OGNI keyframe: un valore dichiarato solo
    a metà animazione lascia il browser libero di interpolare da un colore
    che nessuno ha scritto — è così che i pallini erano usciti verdi. */
-.cic-st { color: #a9a4bb; animation: cic-accende 14s ease-out infinite; }
+.cic-st { color: #a9a4bb; animation: cic-accende 16s ease-out infinite; }
 .cic-pallino { fill: #fff; stroke: currentColor; stroke-width: 2; }
-.cic-ic { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.cic-ic circle, .cic-ic rect { fill: none; }
-.cic-nome { font-size: 14.5px; font-weight: 650; fill: #2a2733; letter-spacing: -.01em; }
+/* Le emoji dentro il pallino: sono il tono del prodotto, e a colori si
+   leggono meglio di qualunque icona a tratto in venti pixel. */
+.cic-ic { font-size: 20px; }
+.cic-nome { font-size: 13px; font-weight: 600; fill: #6f6a7d; letter-spacing: -.01em; }
 .cic-st.ritorno { color: #b7b2c6; }
-.cic-st.ritorno .cic-nome { font-size: 12.5px; font-weight: 600; fill: #6f6a7d; }
+/* L'accensione parte quando la cometa arriva — per questo lo stato acceso
+   è all'inizio del keyframe e non a metà: il delay è già l'arrivo. */
 @keyframes cic-accende {
-  0%, 3% { color: #a9a4bb; }
-  6%, 13% { color: #6d5ae6; }
-  24%, 100% { color: #a9a4bb; }
+  0%, 7% { color: #6d5ae6; }
+  18%, 100% { color: #a9a4bb; }
 }
-/* Il pallino si riempie mentre la cometa lo attraversa. */
-.cic-pallino { animation: cic-pallino 14s ease-out infinite; animation-delay: inherit; }
+.cic-pallino { animation: cic-pallino 16s ease-out infinite; animation-delay: inherit; }
 @keyframes cic-pallino {
-  0%, 3% { fill: #fff; }
-  6%, 13% { fill: #efeaff; }
-  24%, 100% { fill: #fff; }
+  0%, 7% { fill: #efeaff; }
+  18%, 100% { fill: #fff; }
 }
-
-/* Le tre fasi, dentro l'anello, in sincrono col giro. */
-.cic-fase { opacity: 0; animation: cic-fase 14s ease-in-out infinite; }
-.cic-fase.f2 { animation-delay: 4.66s; }
-.cic-fase.f3 { animation-delay: 9.33s; }
-.cic-fase-r1 { font-size: 16px; font-weight: 650; fill: #2a2733; letter-spacing: -.01em; }
-.cic-fase-r2 { font-size: 14.5px; fill: #6f6a7d; }
-@keyframes cic-fase {
-  0%, 2% { opacity: 0; }
-  7%, 29% { opacity: 1; }
-  34%, 100% { opacity: 0; }
-}
-.cic-eti { font-size: 10px; font-weight: 800; letter-spacing: .18em; fill: rgba(109, 90, 230, .55); }
+.cic-eti { font-size: 10px; font-weight: 800; letter-spacing: .18em; fill: rgba(109, 90, 230, .5); }
 
 /* La cometa: testa piena col suo alone, e la scia che la insegue. */
 .cic-cometa { fill: #6d5ae6; filter: drop-shadow(0 0 7px rgba(109, 90, 230, .75)); }
@@ -13944,7 +13976,7 @@ body:has(.lp2) { background: #faf9f6; }
 @media (max-width: 640px) { .lp2-ciclo { padding-bottom: 68px; } }
 @media (prefers-reduced-motion: reduce) {
   .cic-cometa, .cic-scia { display: none; }
-  .cic-st, .cic-pallino { animation: none; color: #6d5ae6; }
-  .cic-fase { animation: none; opacity: 0; }
-  .cic-fase.f1 { opacity: 1; }
+  .cic-st, .cic-pallino, .cic-card, .cic-flusso, .cic-ramo { animation: none; }
+  .cic-st { color: #6d5ae6; }
+  .cic-card { opacity: 1; }
 }
