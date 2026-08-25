@@ -13807,3 +13807,27 @@ body:has(.lp2) { background: #faf9f6; }
   .sfl-c { --sfl-h: 40px; width: 26px; }
   .sfl-c b { font-size: 21px; }
 }
+
+/* ── Nav: «Capacità» in asse con le altre voci ────────────────────────────
+   .lp2-links è flex SENZA align-items: i link si mettevano sulla riga di
+   testo col loro line-box, il bottone — inline-flex centrato — cadeva più
+   in basso. Centrando la riga e dando al trigger lo stesso line-height dei
+   link, le cinque voci stanno sulla stessa linea. */
+.lp2-links { align-items: center; }
+.sn2-wrap { display: flex; align-items: center; }
+.sn2-trig { line-height: 1.45; }
+.sn2-caret { margin-top: 1px; }
+
+/* ── Ticker in bianco e nero, come il riferimento ─────────────────────────
+   Via i chip colorati: sigla scura, nome, filetto verticale fra un motore
+   e l'altro. Quando arrivano i file dei loghi veri (public/sito/motori/)
+   la sigla lascia il posto all'immagine in scala di grigi. */
+.lp2-tk-logo {
+  width: auto; height: auto; min-width: 24px; border-radius: 0;
+  background: transparent; box-shadow: none; color: var(--ink);
+  font-size: 16px; font-weight: 800; letter-spacing: -.5px;
+}
+.lp2-tk-logo img { width: 22px; height: 22px; object-fit: contain; filter: grayscale(1); }
+.lp2-ticker-riga i { gap: 9px; margin-right: 0; }
+.lp2-ticker-riga i em { margin: 0 26px; opacity: .35; font-weight: 300; }
+.lp2-ticker-riga b { color: var(--ink); font-weight: 600; }

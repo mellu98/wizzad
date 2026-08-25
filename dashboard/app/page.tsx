@@ -106,19 +106,22 @@ export default function Home() {
         <div className="lp2-ticker-riga">
           {[0, 1].map((giro) => (
             <span key={giro} aria-hidden={giro === 1}>
+              {/* Stile riferimento: loghi in bianco e nero, nome, filetto.
+                  Quando esiste il file in /public/sito/motori/<slug>.(svg|png)
+                  la sigla lascia il posto al logo vero, in scala di grigi. */}
               {([
-                { n: "Kling 3.0", s: "K", c: "linear-gradient(135deg, #23d18b, #0a9a68)" },
-                { n: "Nano Banana 2", s: "NB", c: "linear-gradient(135deg, #ffd23f, #ff9d00)" },
-                { n: "Nano Banana Pro", s: "NB", c: "linear-gradient(135deg, #ffb340, #ff7043)" },
-                { n: "ElevenLabs", s: "II", c: "#101014" },
-                { n: "InfiniTalk", s: "∞", c: "linear-gradient(135deg, #6d5ae6, #4f8ef7)" },
-                { n: "Volcengine Lip-Sync", s: "V", c: "#165dff" },
-                { n: "Sora 2", s: "S", c: "#1b1b1f" },
-                { n: "Higgsfield Soul", s: "H", c: "linear-gradient(135deg, #a44fd0, #6d5ae6)" },
-                { n: "Scribe", s: "Sc", c: "#2b2733" },
-                { n: "Claude", s: "✳", c: "#d97757" },
-              ] as const).map((m) => (
-                <i key={m.n}><u className="lp2-tk-logo" style={{ background: m.c }}>{m.s}</u><b>{m.n}</b></i>
+                { n: "Kling 3.0", s: "K", slug: "kling" },
+                { n: "Nano Banana 2", s: "G", slug: "google" },
+                { n: "Nano Banana Pro", s: "G", slug: "google" },
+                { n: "ElevenLabs", s: "II", slug: "elevenlabs" },
+                { n: "InfiniTalk", s: "∞", slug: "infinitalk" },
+                { n: "Volcengine Lip-Sync", s: "V", slug: "volcengine" },
+                { n: "Sora 2", s: "S", slug: "openai" },
+                { n: "Higgsfield Soul", s: "H", slug: "higgsfield" },
+                { n: "Scribe", s: "II", slug: "elevenlabs" },
+                { n: "Claude", s: "✳", slug: "claude" },
+              ] as const).map((m, mi) => (
+                <i key={`${m.n}-${mi}`}><u className="lp2-tk-logo">{m.s}</u><b>{m.n}</b><em>|</em></i>
               ))}
             </span>
           ))}
