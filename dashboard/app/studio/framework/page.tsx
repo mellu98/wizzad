@@ -84,6 +84,20 @@ export default async function FrameworkPage() {
         ))}
       </div>
 
+      {/* Il formato che spiega: un volto e le sue prove. Sta accanto ai
+          podcast perché è la stessa famiglia — percorsi che bloccano il
+          materiale prima del copione — ma risolve un problema diverso:
+          dimostrare, non conversare. */}
+      <div className="fw-podcast" style={{ marginTop: -14 }}>
+        <Link className="fw-pod" href="/studio/nuovo/autority">
+          <span className="fw-pod-ic">🎓</span>
+          <b>{t("Autority — un volto che spiega")}</b>
+          <span className="fw-pod-sub">{t("Greenscreen e prove")}</span>
+          <p>{t("Una persona credibile parla per tutta la durata; ogni cosa dimostrabile diventa un inserto nel SUO mondo visivo — anatomia 3D, macro, schermo. Su fondo verde la stessa clip si monta in tre modi diversi.")}</p>
+          <span className="fw-pod-cta">{t("Parti guidato")} →</span>
+        </Link>
+      </div>
+
       {/* Le strutture nude, sotto: chi sa gia' che sequenza vuole non ha
           bisogno di guardare un video per sceglierla. */}
       <div className="mdl-sep">

@@ -1,0 +1,293 @@
+"use client";
+
+// Il formato «autority»: un volto che spiega, e sotto la prova.
+//
+// Quattro tappe, e l'ordine è quello che tiene: prima CHI parla (con la sua
+// posa, che diventa il fotogramma di ogni clip), poi in che MONDO stanno le
+// prove, poi il copione, poi si crea. Il materiale prima delle parole, come
+// nel podcast — per la stessa ragione: la continuità si rompe in silenzio e
+// si scopre in montaggio, cioè dopo aver pagato tutte le clip.
+//
+// Il greenscreen non è un vezzo: una clip su fondo verde si monta in mezzo
+// schermo, in un angolo, sopra l'inserto o dentro una cornice — la stessa
+// clip serve per tre montaggi diversi. Con lo sfondo cotto dentro, quella
+// clip fa una cosa sola.
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { STILI_BROLL } from "@/lib/studio/stili-broll";
+import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
+import { LINGUE } from "@/lib/lingue";
+
+type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
+type Battuta = { speech: string; durata: number; prova: string | null };
+
+const PASSI = [
+  { n: 1, eti: "Chi parla", guida: "Il volto e come si presenta. La sua posa diventa il fotogramma da cui parte OGNI clip: è ciò che rende quaranta clip la stessa ripresa invece di quaranta riprese." },
+  { n: 2, eti: "Il mondo delle prove", guida: "Gli inserti hanno un'estetica loro. Il contrasto è ciò che fa capire che quella è una PROVA e non un'altra battuta: una sezione anatomica in plastilina non dimostra niente." },
+  { n: 3, eti: "Il copione", guida: "Incollalo com'è. Le indicazioni visive diventano le prove da mostrare, e restano attaccate alla battuta che illustrano." },
+  { n: 4, eti: "Crea l'ad", guida: "Il parlato diventa le scene, le prove i loro inserti. Nessun frame viene pagato: si rivede tutto nello Storyboard." },
+] as const;
+
+export default function AutorityGuidato({ avatars }: { avatars: Avatar[] }) {
+  const router = useRouter();
+  const [passo, setPasso] = useState<1 | 2 | 3 | 4>(1);
+  const [modo, setModo] = useState<"greenscreen" | "ambiente">("greenscreen");
+  const [idAvatar, setIdAvatar] = useState("");
+  const [aspetto, setAspetto] = useState("");
+  const [stile, setStile] = useState(STILE_DEFAULT);
+  const [stileBroll, setStileBroll] = useState("anatomia_3d");
+  const [formato, setFormato] = useState("9:16");
+  const [lingua, setLingua] = useState("");
+  const [nome, setNome] = useState("");
+  const [frame, setFrame] = useState<string | null>(null);
+  const [prove, setProve] = useState<string[]>([]);
+  const [testo, setTesto] = useState("");
+  const [battute, setBattute] = useState<Battuta[]>([]);
+  const [avvisi, setAvvisi] = useState<string[]>([]);
+  const [attesa, setAttesa] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [fase, setFase] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const daId = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
+
+  useEffect(() => {
+    if (!attesa) return;
+    let vivo = true;
+    const giro = async () => {
+      if (!vivo) return;
+      await fetch("/api/studio/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+      const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
+      const trovato = (j?.feed ?? []).find((a: { id: number; op: string | null; url: string; kind: string }) =>
+        a.kind === "image" && (a.op ?? "").startsWith("autority-parlante") && a.id > daId.current && a.url);
+      if (trovato) {
+        setProve((p) => [trovato.url, ...p].slice(0, 6));
+        setFrame(trovato.url); setAttesa(false); setFase(null);
+        return;
+      }
+      timer.current = setTimeout(giro, 5000);
+    };
+    timer.current = setTimeout(giro, 4000);
+    return () => { vivo = false; if (timer.current) clearTimeout(timer.current); };
+  }, [attesa]);
+
+  async function generaParlante() {
+    setBusy(true); setErr(null);
+    try {
+      const j0 = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
+      daId.current = (j0?.feed ?? []).reduce((m: number, a: { id: number }) => Math.max(m, a.id), 0);
+      const j = await fetch("/api/studio/autority", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "genera_parlante", modo, formato, avatar_id: Number(idAvatar) || undefined, descrizione: aspetto }),
+      }).then((r) => r.json());
+      if (!j.ok) throw new Error(j.error ?? "non partita");
+      setFase("Genero la posa… (un minuto)"); setAttesa(true);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
+
+  async function leggi() {
+    setBusy(true); setErr(null); setFase("Leggo il copione…");
+    try {
+      const j = await fetch("/api/studio/autority", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "leggi", testo }),
+      }).then((r) => r.json());
+      if (!j.ok) throw new Error(j.error ?? "non letto");
+      setBattute((j.scene ?? []).map((s: { speech: string; durata: number; inserto: string | null }) =>
+        ({ speech: s.speech, durata: s.durata, prova: s.inserto })));
+      setAvvisi(j.avvisi ?? []);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); setFase(null); }
+  }
+
+  async function crea() {
+    setBusy(true); setErr(null); setFase("Creo l'ad…");
+    try {
+      const p = await fetch("/api/studio/progetto", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nome: nome.trim() || `Autority — ${av?.name ?? "spiegazione"}`,
+          stile, formato, scheletro: false,
+          avatar_id: Number(idAvatar) || undefined,
+          ...(lingua ? { lingua } : {}),
+        }),
+      }).then((r) => r.json());
+      if (!p.ok) throw new Error(p.error ?? "progetto non creato");
+
+      setFase("Scrivo scene, inserti e regie…");
+      const a = await fetch("/api/studio/autority", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          azione: "applica", progetto_id: p.id, battute, frame,
+          avatar_id: Number(idAvatar) || undefined, stile_broll: stileBroll || undefined,
+        }),
+      }).then((r) => r.json());
+      if (!a.ok) setErr(`Ad creata; le scene non sono partite: ${a.error ?? ""}`);
+      router.push(`/studio/${p.id}`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  const ok1 = !!idAvatar && !!frame;
+  const ok3 = battute.length > 0;
+  const puoi = (n: number) => n === 1 || (n === 2 && ok1) || (n === 3 && ok1) || (n === 4 && ok3);
+  const conProva = battute.filter((b) => b.prova).length;
+
+  return (
+    <div className="pgd">
+      <div className="pgd-head">
+        <h1>🎓 Autority — un volto che spiega</h1>
+        <p>Una persona credibile parla dritto in camera per tutta la durata, e ogni volta che dice qualcosa di dimostrabile parte un inserto: l&apos;anatomia, la macro, il numero. Il parlato non si interrompe — la prova ci va sopra.</p>
+      </div>
+
+      <div className="pgd-modi" role="radiogroup" aria-label="Come si presenta chi parla">
+        {([
+          { id: "greenscreen", eti: "Su greenscreen", sub: "Si monta in mezzo schermo, in un angolo, sopra l'inserto: la stessa clip serve per tre montaggi diversi." },
+          { id: "ambiente", eti: "Nel suo ambiente", sub: "Sfondo reale cotto nella clip: più immediato, ma quella clip fa una cosa sola." },
+        ] as const).map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={modo === m.id}
+            className={`pgd-modo ${modo === m.id ? "on" : ""}`} onClick={() => setModo(m.id)}>
+            <b>{m.eti}</b><em>{m.sub}</em>
+          </button>
+        ))}
+      </div>
+
+      <div className="pgd-passi" role="tablist">
+        {PASSI.map((p) => (
+          <button key={p.n} type="button" role="tab" aria-selected={passo === p.n}
+            className={`pgd-passo ${passo === p.n ? "on" : ""} ${passo > p.n ? "fatto" : ""}`}
+            disabled={!puoi(p.n)} onClick={() => puoi(p.n) && setPasso(p.n as 1 | 2 | 3 | 4)}>
+            <span className="pgd-n">{passo > p.n ? "✓" : p.n}</span> {p.eti}
+          </button>
+        ))}
+      </div>
+      <p className="pgd-guida">{PASSI[passo - 1].guida}</p>
+
+      <div className={`pgd-corpo luci ${attesa || busy ? "in-corsa" : ""}`}
+        style={{ "--giro": attesa || busy ? "1.6s" : "11s", "--spessore": "1px" } as React.CSSProperties}>
+        {passo === 1 && (
+          <div className="pgd-gen">
+            <select value={idAvatar} onChange={(e) => setIdAvatar(e.target.value)}>
+              <option value="">Chi parla — scegli un avatar…</option>
+              {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}{a.reference_urls?.length ? "" : " (senza foto)"}</option>)}
+            </select>
+            {av && !av.reference_urls?.length && (
+              <p className="pgd-warn">Questo avatar non ha foto: il volto cambierà a ogni clip. Generane un ritratto dalla sua pagina prima di continuare.</p>
+            )}
+            <textarea rows={2} value={aspetto} onChange={(e) => setAspetto(e.target.value)}
+              placeholder="Come si presenta: «camicia bianca, capelli raccolti, orologio» — resta identico in tutte le clip" />
+            <select value={stile} onChange={(e) => setStile(e.target.value)}>
+              {STILI_AD.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.nome}</option>)}
+            </select>
+            <div className="pgd-azioni">
+              <button className="sb-all" type="button" disabled={busy || attesa || !idAvatar} onClick={generaParlante}>
+                {attesa ? "Genero la posa…" : frame ? "↻ Un'altra posa" : "✦ Genera la posa"}
+              </button>
+              {frame && <span className="pgd-ok">Da qui parte ogni clip di questa ad.</span>}
+            </div>
+            {frame && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img className="pgd-anteprima" src={frame} alt="" />
+            )}
+            {prove.length > 1 && (
+              <div className="pgd-prove">
+                {prove.map((u) => (
+                  <button key={u} type="button" className={`pgd-prova ${frame === u ? "on" : ""}`} onClick={() => setFrame(u)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={u} alt="" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {passo === 2 && (
+          <div className="pgd-due">
+            {STILI_BROLL.map((x) => (
+              <button key={x.id} type="button" className={`pgd-modo ${stileBroll === x.id ? "on" : ""}`}
+                onClick={() => setStileBroll(x.id)}>
+                <b>{x.nome}</b><em>{x.quando}</em>
+              </button>
+            ))}
+            <p className="pgd-nota">Puoi anche non sceglierne nessuno: gli inserti nasceranno nello stesso mondo di chi parla. Funziona per le ads narrative, non per quelle che devono dimostrare.</p>
+          </div>
+        )}
+
+        {passo === 3 && (
+          <div className="pgd-gen">
+            <textarea rows={10} value={testo} onChange={(e) => setTesto(e.target.value)}
+              placeholder={"Incolla il copione. Le indicazioni visive diventano le prove:\n\nIl russamento non è un problema di naso.\n[ON SCREEN: la via aerea che si stringe]\nLa mandibola scivola indietro e la lingua segue."} />
+            <div className="pgd-azioni">
+              <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={leggi}>
+                {busy ? (fase ?? "Leggo…") : "✦ Leggi il copione"}
+              </button>
+              {battute.length > 0 && (
+                <span className="pgd-ok">{battute.length} battute · {conProva} prove da mostrare</span>
+              )}
+            </div>
+            {avvisi.map((a, i) => <p className="pgd-warn" key={i}>{a}</p>)}
+            {battute.length > 0 && (
+              <div className="pgd-turni">
+                {battute.map((b, i) => (
+                  <div className={`pgd-turno ${b.prova ? "ospite" : "conduce"}`} key={i}>
+                    <span className="pgd-chi">{b.prova ? "＋ prova" : "parlato"}</span>
+                    <p>
+                      {b.speech}
+                      {b.prova && <em style={{ display: "block", opacity: .7, fontSize: 12 }}>↳ {b.prova}</em>}
+                    </p>
+                    <span className="pgd-sec">{b.durata}s</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {passo === 4 && (
+          <div className="pgd-gen">
+            <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad" />
+            <div className="pgd-fields">
+              <select value={formato} onChange={(e) => setFormato(e.target.value)}>
+                <option value="9:16">9:16 verticale</option>
+                <option value="1:1">1:1</option>
+                <option value="16:9">16:9</option>
+              </select>
+              <select value={lingua} onChange={(e) => setLingua(e.target.value)}>
+                <option value="">🗣 Lingua — quella del brand</option>
+                {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
+              </select>
+            </div>
+            <div className="pgd-riepilogo">
+              <div><b>{battute.length}</b><span>clip parlate</span></div>
+              <div><b>{conProva}</b><span>inserti</span></div>
+              <div><b>{battute.reduce((t, b) => t + b.durata, 0)}s</b><span>durata</span></div>
+              <div><b>{modo === "greenscreen" ? "verde" : "reale"}</b><span>fondo</span></div>
+            </div>
+            <button className="sb-all" type="button" disabled={busy || !ok3} onClick={crea}>
+              {busy ? (fase ?? "Creo…") : "✦ Crea l'ad e vai allo Storyboard"}
+            </button>
+          </div>
+        )}
+
+        {err && <p className="pgd-err">{err}</p>}
+      </div>
+
+      <div className="pgd-piede">
+        {passo > 1 && <button className="tk-btn" type="button" onClick={() => setPasso((p) => (p - 1) as 1 | 2 | 3 | 4)}>← Indietro</button>}
+        {passo < 4 && (
+          <button className="sb-all" type="button" disabled={!puoi(passo + 1)}
+            onClick={() => setPasso((p) => (p + 1) as 1 | 2 | 3 | 4)}>Avanti →</button>
+        )}
+      </div>
+    </div>
+  );
+}
