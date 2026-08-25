@@ -103,5 +103,30 @@ const soloDeriva = comprimi([
 ], 450);
 ok(soloDeriva.testo.includes("No character drift"), "l'anti-deriva sopravvive nella versione corta");
 
+// Quando i blocchi che non si toccano riempiono da soli il limite.
+//
+// Prima qui non succedeva niente: la regia restava intera, `troncato` restava
+// falso, e il prompt partiva lungo il doppio verso un provider che lo rifiuta
+// — e il rifiuto arriva PRIMA che il job esista, quindi da fuori sembrava un
+// blocco del sistema.
+const impossibile = comprimi([
+  { nome: "battuta", testo: "y".repeat(500), peso: "sacro" },
+  { nome: "stile", testo: "z".repeat(400), peso: "sacro" },
+  { nome: "regia", testo: "x".repeat(900), peso: "sacro", troncabile: true },
+], 600);
+ok(impossibile.troncato, "col sacro già oltre il limite, la regia non resta intera");
+ok(!impossibile.testo.includes("x".repeat(900)), "la regia intera non passa più");
+ok(impossibile.testo.includes("y".repeat(500)), "la battuta resta: è a quelle parole che si aggancia il lip-sync");
+ok(impossibile.sfora, "e si DICHIARA che anche così non ci sta, invece di far finta");
+
+// Il caso opposto: un solo blocco troncabile e nessun altro. Buttarlo
+// lascerebbe un prompt vuoto, che non è una compressione ma una cancellazione.
+const unico = comprimi(
+  [{ nome: "regia", testo: "Una frase intera. Una seconda frase intera. Una terza che verrà tagliata.", peso: "sacro", troncabile: true } as Blocco],
+  60,
+);
+ok(unico.testo.trim().length > 0, "il blocco unico si taglia, non si butta");
+ok(unico.testo.length <= 60, `e sta nel limite: ${unico.testo.length}`);
+
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

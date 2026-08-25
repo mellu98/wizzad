@@ -561,7 +561,12 @@ export async function generaVideoScena(
       // Se il prompt è stato compresso va detto: una clip generata con la
       // regia accorciata non è la clip che hai scritto, e tacerlo fa cercare
       // per mezz'ora un errore che non c'è.
-      montato.troncato
+      // Anche dopo i sacrifici può non starci: il provider rifiuterà, e va
+      // detto PRIMA invece di lasciarlo scoprire da un errore che sembra un
+      // blocco del sistema.
+      montato.sfora
+        ? `Il prompt resta oltre il limite di ${maxPrompt} caratteri anche dopo aver accorciato tutto: battuta e stile da soli lo riempiono. Accorcia la battuta, o scegli un modello che accetta prompt più lunghi.`
+        : montato.troncato
         ? `La regia superava il limite di ${maxPrompt} caratteri del modello: è stata accorciata all'ultima frase intera. Accorciala tu per decidere cosa tenere.`
         : montato.tolti.length
           ? `Prompt oltre il limite di ${maxPrompt} caratteri: ho compattato ${montato.tolti.join(", ")}. La battuta e la regia sono intere.`

@@ -231,7 +231,12 @@ export type Blocco = {
   troncabile?: boolean;
 };
 
-export type Compresso = { testo: string; tolti: string[]; troncato: boolean };
+export type Compresso = {
+  testo: string; tolti: string[]; troncato: boolean;
+  /** vero quando nemmeno dopo i sacrifici il testo sta nel limite: il
+   *  provider rifiuterà, e va detto prima invece di scoprirlo dall'errore */
+  sfora: boolean;
+};
 
 /**
  * Monta i blocchi stando dentro `max` caratteri.
@@ -254,7 +259,7 @@ export function comprimi(blocchi: Blocco[], max?: number | null): Compresso {
   const vivi = blocchi.filter((b) => (b.testo ?? "").trim());
   const monta = (bs: Blocco[]) => bs.map((b) => b.testo.trim()).join("\n\n");
   if (!max || max <= 0 || monta(vivi).length <= max) {
-    return { testo: monta(vivi), tolti: [], troncato: false };
+    return { testo: monta(vivi), tolti: [], troncato: false, sfora: false };
   }
 
   let attuali = vivi.map((b) => ({ ...b }));
@@ -285,14 +290,28 @@ export function comprimi(blocchi: Blocco[], max?: number | null): Compresso {
       const senza = monta(attuali.filter((_, k) => k !== i)).length;
       // Lo spazio che resta, meno i due newline che lo separano dal resto.
       const spazio = max - senza - 2;
-      if (spazio > 80) {
-        attuali[i].testo = tagliaAllaFrase(attuali[i].testo, spazio);
-        troncato = true;
+      // Sotto gli 80 caratteri un troncone di regia non dice più niente: si
+      // butta. A meno che non sia rimasto solo lui — un prompt VUOTO non è una
+      // compressione, è una cancellazione, e in quel caso si taglia comunque.
+      const solo = attuali.length === 1;
+      if (spazio > 80 || solo) {
+        attuali[i].testo = tagliaAllaFrase(attuali[i].testo, Math.max(spazio, 1));
+      } else {
+        // I blocchi che non si toccano — battuta e stile — riempiono già da
+        // soli il limite. Prima qui non succedeva niente: la regia restava
+        // intera, `troncato` restava falso, e il prompt partiva lungo il
+        // doppio verso un provider che lo rifiuta. Tenerla non serviva a
+        // nessuno; toglierla lascia almeno le parole a cui si aggancia il
+        // lip-sync e il mondo visivo dell'ad.
+        attuali.splice(i, 1);
       }
+      troncato = true;
     }
   }
 
-  return { testo: monta(attuali), tolti, troncato };
+  // Anche così può non starci: quando succede si dichiara, invece di
+  // restituire un prompt lungo il doppio come se fosse a posto.
+  return { testo: monta(attuali), tolti, troncato, sfora: monta(attuali).length > max };
 }
 
 /** Taglia al punto o alla virgola più vicini, mai a metà di una parola. */
