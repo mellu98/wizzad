@@ -91,6 +91,10 @@ export default function Home() {
             <Link className="lp2-cta big" href="/contatti">Prova 14 giorni →</Link>
             <Link className="lp2-cta ghost big" href="/capacita/studio">Guarda lo Studio</Link>
           </div>
+          <p className="lp2-hero-prezzo">
+            <b>14 giorni di prova</b> senza carta · piani da <b>79,90 €/mese</b> con la
+            generazione inclusa ogni settimana
+          </p>
           <div className="lp2-proof">
             <span><b>26</b> stili pronti</span>
             <span><b>33</b> flow di vendita</span>
@@ -213,38 +217,82 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── I tre verticali ─────────────────────────────────────────── */}
-      <section className="lp2-sez lp2-scura" id="verticali">
+      {/* ── Come nasce un'ad: i cinque passi ────────────────────────── */}
+      <section className="lp2-sez" id="flusso">
+        <p className="lp2-kicker">COME NASCE UN&apos;AD</p>
+        <h2>Dall&apos;idea alla consegna,<br /><em>senza cambiare strumento.</em></h2>
+        <p className="lp2-sez-sub">
+          Cinque passi dentro la stessa schermata. Nessun rimbalzo fra sei tool, nessun
+          file che passa di mano, nessun prompt da inventare.
+        </p>
+        <div className="lp2-flusso">
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">01</span>
+            <div className="lp2-fl-fig lp2-fl-1"><i /><i /><i /></div>
+            <b>Porta dentro il riferimento</b>
+            <p>Un&apos;ad che gira già, o un copione scritto fuori: timestamp, direzioni ON SCREEN e battute diventano le scene da soli.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">02</span>
+            <div className="lp2-fl-fig lp2-fl-2"><i /><i /><i /><i /></div>
+            <b>Il copione, col metodo</b>
+            <p>33 flow di vendita, il budget parole di ogni clip, e la scelta parlato/b-roll fatta da chi scrive: gli inserti sono il respiro dell&apos;ad.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">03</span>
+            <div className="lp2-fl-fig lp2-fl-3"><i /><i /></div>
+            <b>La regia, da rileggere</b>
+            <p>Ogni scena ha la sua regia scritta in chiaro: si corregge il testo prima di pagare i frame — è l&apos;unico passo che costa zero.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">04</span>
+            <div className="lp2-fl-fig lp2-fl-4"><i /><i /></div>
+            <b>Gira col tuo personaggio</b>
+            <p>Frame e clip con le foto dell&apos;avatar allegate a ogni generazione, la voce per personaggio, il lip-sync sulle parole esatte.</p>
+          </div>
+          <div className="lp2-fl">
+            <span className="lp2-fl-n">05</span>
+            <div className="lp2-fl-fig lp2-fl-5"><i /><i /><i /></div>
+            <b>Monta e consegna</b>
+            <p>Editor con le tracce, sottotitoli sui tempi veri, musica col ducking — e l&apos;ad esce pronta, anche tradotta e ridoppiata in un&apos;altra lingua.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Per chi è: sei profili, numerati ─────────────────────────── */}
+      <section className="lp2-sez lp2-scura" id="perchi">
         <p className="lp2-kicker">PER CHI È</p>
-        <h2>Tre mestieri,<br /><em>una piattaforma verticale.</em></h2>
-        <div className="lp2-uc">
-          <div className="lp2-uc-card">
-            <span className="lp2-uc-eti">ECOMMERCE</span>
-            <b>Ads di prodotto che spiegano il meccanismo</b>
-            <p>
-              Parti dall&apos;ad che vuoi battere: trascritta, riscritta per il tuo mercato,
-              rigirata col tuo prodotto. Il visivo estremo lo porta la metafora (claymation,
-              scheletro, carta), il copy resta sobrio e verificabile — è l&apos;ad che regge
-              in moderazione. Varianti senza ripagare le clip già pagate.
-            </p>
+        <h2>Sei mestieri,<br /><em>una piattaforma verticale.</em></h2>
+        <div className="lp2-chi">
+          <div className="lp2-chi-c">
+            <span className="lp2-chi-n">01</span>
+            <b>Ecommerce e DTC</b>
+            <p>Ads di prodotto che spiegano il meccanismo: parti dall&apos;ad che vuoi battere, riscritta per il tuo mercato e rigirata col tuo prodotto. Varianti senza ripagare le clip.</p>
           </div>
-          <div className="lp2-uc-card">
-            <span className="lp2-uc-eti">INFOBUSINESS</span>
-            <b>La tua faccia in ogni clip, anche quando non giri tu</b>
-            <p>
-              L&apos;avatar sei tu: foto bloccate allegate a ogni generazione, la tua voce,
-              lip-sync sulle parole esatte. VSL, lezioni, podcast clip e i formati animati
-              dove il «pezzo noioso» — la spiegazione — diventa la parte più guardabile.
-            </p>
+          <div className="lp2-chi-c">
+            <span className="lp2-chi-n">02</span>
+            <b>Infobusiness e personal brand</b>
+            <p>L&apos;avatar sei tu: foto bloccate, la tua voce, lip-sync sulle parole esatte. VSL, lezioni e podcast clip — anche quando non giri tu.</p>
           </div>
-          <div className="lp2-uc-card">
-            <span className="lp2-uc-eti">VIDEO ORGANICI</span>
-            <b>Volume quotidiano senza girare ogni giorno</b>
-            <p>
-              Il long-form diventa verticali coi sottotitoli cronometrati sulle parole vere;
-              gli stili si ruotano prima che il feed li impari — il sistema conta gli ultimi
-              otto progetti e te lo dice. Un&apos;ad che non somiglia a niente ferma il pollice.
-            </p>
+          <div className="lp2-chi-c">
+            <span className="lp2-chi-n">03</span>
+            <b>Chi fa creative per altri</b>
+            <p>Ogni cliente è un brand a sé: dati, avatar, stili e Bibbia separati per costruzione. Si cambia brand e cambia tutto — un servizio vero per clienti veri.</p>
+          </div>
+          <div className="lp2-chi-c">
+            <span className="lp2-chi-n">04</span>
+            <b>Marketer e founder</b>
+            <p>Creative ad alto volume senza team video: il copione col metodo, il costo prenotato prima di spendere, e ogni generazione in libreria col suo prezzo scritto.</p>
+          </div>
+          <div className="lp2-chi-c">
+            <span className="lp2-chi-n">05</span>
+            <b>Contenuto quotidiano</b>
+            <p>Formati che fermano il pollice — claymation, carta, scheletro — e la rotazione degli stili prima che il feed li impari: il sistema conta gli ultimi otto progetti e te lo dice.</p>
+          </div>
+          <div className="lp2-chi-c">
+            <span className="lp2-chi-n">06</span>
+            <b>Chi parte da zero</b>
+            <p>Niente prompt da imparare: il prompt lo monta il sistema. Un percorso guidato, la prima clip in regalo, e la prima ad completa in un pomeriggio.</p>
           </div>
         </div>
       </section>
@@ -280,9 +328,10 @@ export default function Home() {
             <span className="lp2-t-ic">◉</span>
             <b>L&apos;avatar è un record, non un prompt</b>
             <p>
-              Ha le sue foto di riferimento bloccate, e vengono allegate a <b>ogni</b>
-              generazione insieme alla descrizione riscritta. «Lo stesso personaggio di prima»
-              non significa niente per un modello che non ricorda nulla fra due chiamate.
+              Ha le sue foto di riferimento bloccate, e vengono allegate a{" "}
+              <b>ogni generazione</b> insieme alla descrizione riscritta. «Lo stesso
+              personaggio di prima» non significa niente per un modello che non ricorda
+              nulla fra due chiamate.
             </p>
           </div>
           <div className="lp2-t">
@@ -424,6 +473,17 @@ export default function Home() {
             <p>Ogni brand ha i suoi dati, i suoi avatar e la sua Bibbia, separati per costruzione. Le regole complete e i limiti dichiarati stanno nella pagina <Link href="/trasparenza">Trasparenza</Link>.</p>
           </details>
         </div>
+      </section>
+
+      {/* ── Il riassunto in tre righe, per chi scorre fino in fondo ─── */}
+      <section className="lp2-sez lp2-sunto" aria-label="Cos'è Jarvis in breve">
+        <p>
+          Jarvis è la piattaforma creativa AI verticale su ads e video organici per
+          ecommerce e infobusiness: i migliori modelli video, immagine e voce dietro un
+          metodo — copione sui flow di vendita, personaggio che non cambia faccia,
+          traduzione col ridoppio, montaggio in uscita. Con la spesa prenotata prima di
+          partire e ogni generazione in libreria col suo costo scritto.
+        </p>
       </section>
 
       {/* ── Chiusura ────────────────────────────────────────────────── */}

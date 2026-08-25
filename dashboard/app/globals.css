@@ -13136,3 +13136,26 @@ a.clh-av:hover { border-color: var(--accent); }
 .lp2-faq summary { font-size: 15px; font-weight: 600; }
 .lp2-faq p { font-size: 14px; line-height: 1.75; }
 .lp2-pagehero h1 { font-size: clamp(30px, 4vw, 50px); font-weight: 650; letter-spacing: -.022em; }
+
+/* ── Vetrina: completamenti (riferimenti: promptwise + bootcamp) ── */
+/* Le bande scure a TUTTA larghezza: un box scuro dentro la pagina chiara
+   sembrava una toppa; la banda piena è il ritmo delle home fatte bene. */
+.lp2 .lp2-scura {
+  max-width: none; width: 100vw; margin-left: calc(50% - 50vw);
+  padding-left: max(24px, calc(50vw - 560px));
+  padding-right: max(24px, calc(50vw - 560px));
+}
+.lp2-hero-prezzo { font-size: 13px; color: var(--ink-muted); margin: 14px 0 0; }
+.lp2-hero-prezzo b { color: var(--ink); font-weight: 650; }
+/* La griglia «per chi è»: sei profili numerati, bordi sottili condivisi. */
+.lp2-chi { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-top: 40px; }
+.lp2-chi-c { padding: 34px 30px; border: 1px solid var(--border); margin: -1px 0 0 -1px;
+  display: flex; flex-direction: column; gap: 10px; }
+.lp2-chi-n { font-size: 11px; letter-spacing: .18em; color: var(--ink-muted); }
+.lp2-chi-c b { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.lp2-chi-c p { margin: 0; font-size: 13.5px; line-height: 1.7; color: var(--ink-secondary); }
+/* Il riassunto in fondo: piccolo, centrato, per chi scorre fino alla fine. */
+.lp2-sunto { padding-top: 0; }
+.lp2-sunto p { max-width: 720px; margin: 0 auto; text-align: center;
+  font-size: 14px; line-height: 1.9; color: var(--ink-muted); }
