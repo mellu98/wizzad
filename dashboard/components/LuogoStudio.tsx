@@ -23,11 +23,13 @@ export default function LuogoStudio({
 }: {
   stileId: string | null;
   formato: string;
-  progettoId: number;
+  /** null dalla Libreria: i luoghi vivono nel brand, non in un progetto */
+  progettoId: number | null;
   avatars: Avatar[];
   luogoAttivo: number | null;
   stimaImmagine: number;
-  onAssegna: (luogoId: number | null) => void;
+  /** assente in Libreria: lì non c'è una scena a cui assegnarli */
+  onAssegna?: (luogoId: number | null) => void;
   onChiudi: () => void;
 }) {
   const t = useT();
@@ -201,14 +203,26 @@ export default function LuogoStudio({
               </div>
             )}
 
-            <div className="an-azioni">
-              <button className="tk-btn" type="button" onClick={() => onAssegna(null)}>{t("Togli il luogo dalla scena")}</button>
-              <button className="sb-all" type="button" disabled={luogo.reference_urls.length === 0}
-                title={luogo.reference_urls.length === 0 ? t("Prima scegli almeno una prova come riferimento") : ""}
-                onClick={() => onAssegna(luogo.id)}>
-                ✓ {t("Usa in questa scena")}
-              </button>
-            </div>
+            {/* Dalla Libreria non c'è una scena a cui assegnare: il luogo si
+                crea e si blocca, e lo si sceglierà da dentro le ads. */}
+            {onAssegna ? (
+              <div className="an-azioni">
+                <button className="tk-btn" type="button" onClick={() => onAssegna(null)}>{t("Togli il luogo dalla scena")}</button>
+                <button className="sb-all" type="button" disabled={luogo.reference_urls.length === 0}
+                  title={luogo.reference_urls.length === 0 ? t("Prima scegli almeno una prova come riferimento") : ""}
+                  onClick={() => onAssegna(luogo.id)}>
+                  ✓ {t("Usa in questa scena")}
+                </button>
+              </div>
+            ) : (
+              <div className="an-azioni">
+                <span className="tk-muted" style={{ fontSize: 12 }}>
+                  {luogo.reference_urls.length === 0
+                    ? t("Genera una prova e scegline una: quella diventa il riferimento bloccato del luogo.")
+                    : t("Riferimento bloccato: da adesso ogni scena che sceglie questo luogo riparte da qui.")}
+                </span>
+              </div>
+            )}
           </div>
         )}
 

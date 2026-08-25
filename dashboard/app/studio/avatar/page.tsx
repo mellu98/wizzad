@@ -1,4 +1,5 @@
 import AvatarManager from "@/components/AvatarManager";
+import LuoghiLibreria from "@/components/LuoghiLibreria";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { tradutt } from "@/lib/i18n/attiva";
@@ -34,6 +35,20 @@ export default async function StudioAvatarPage() {
             <span className="tk-muted">{clip.length} scene e clip in libreria</span>
           </div>
           <AvatarManager avatars={avatars} clip={clip} lingua={linguaContenuti} />
+        </div>
+      </section>
+
+      {/* I luoghi, accanto agli avatar: stesso principio, altro asse. Il
+          volto lo tengono le foto dell'avatar, la stanza la tiene il luogo —
+          e senza, «lo stesso studio di prima» non significa niente per un
+          modello che non ricorda niente. */}
+      <section>
+        <div className="panel">
+          <div className="panel-head">
+            <h3>{t("I luoghi ricorrenti")}</h3>
+            <span className="tk-muted">{t("il «dove» come identità: si crea una volta e vale per tutte le ads")}</span>
+          </div>
+          <LuoghiLibreria avatars={avatars.map((a) => ({ id: a.id, name: a.name }))} stimaImmagine={0.03} />
         </div>
       </section>
     </>

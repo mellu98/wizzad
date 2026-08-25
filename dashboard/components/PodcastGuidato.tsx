@@ -14,7 +14,7 @@
 // la differenza che nasce già coerente.
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
 type Battuta = { ruolo: "conduce" | "ospite"; speech: string; durata: number; indicazione: string | null; spezzata?: boolean };
@@ -27,12 +27,22 @@ const PASSI = [
   { n: 5, eti: "Crea l'ad", guida: "Le scene nascono col volto giusto per il ruolo, il fotogramma della loro camera e la voce del loro avatar. Poi è uno Storyboard normale." },
 ] as const;
 
-export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
+export default function PodcastGuidato({ avatars, luoghi = [] }: {
+  avatars: Avatar[];
+  /** i luoghi già bloccati del brand: riusarne uno è gratis e coerente */
+  luoghi?: { id: number; name: string; reference_urls: string[] }[];
+}) {
   const router = useRouter();
+  const query = useSearchParams();
   const [passo, setPasso] = useState<1 | 2 | 3 | 4 | 5>(1);
   // I tre modi: cambia cosa si VEDE mentre si sente una battuta, quindi
   // cambia quante camere servono e quante clip si pagano.
-  const [modo, setModo] = useState<"singolo" | "conversazione" | "conversazione_broll">("conversazione");
+  const daUrl = query.get("modo");
+  const [modo, setModo] = useState<"singolo" | "conversazione" | "conversazione_broll">(
+    daUrl === "singolo" || daUrl === "conversazione_broll" ? daUrl : "conversazione");
+  // Il luogo scelto dalla libreria: se esiste già bloccato, non se ne genera
+  // un altro — due set «simili» sono due stanze diverse in montaggio.
+  const [luogoId, setLuogoId] = useState<number | null>(null);
   const [nome, setNome] = useState("");
   const [formato, setFormato] = useState("9:16");
 
@@ -220,6 +230,7 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
           avatar_conduce: Number(idConduce) || undefined,
           avatar_ospite: Number(idOspite) || undefined,
           frame_conduce: frameConduce, frame_ospite: frameOspite,
+          luogo_id: luogoId ?? undefined,
         }),
       }).then((x) => x.json());
       // L'ad esiste comunque: si arriva sullo Storyboard con l'errore vero in
@@ -356,7 +367,22 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
 
         {passo === 2 && (
           <div className="pgd-gen">
-            <textarea rows={3} value={luogoDesc} onChange={(e) => setLuogoDesc(e.target.value)}
+            {luoghi.length > 0 && (
+              <>
+                <p className="pgd-nota"><b>Hai già dei luoghi bloccati.</b> Riusarne uno costa zero ed è l&apos;unico modo di girare due ads nello stesso posto davvero.</p>
+                <div className="pgd-prove">
+                  {luoghi.filter((l) => l.reference_urls?.length).map((l) => (
+                    <button key={l.id} type="button" className={`pgd-prova ${luogoId === l.id ? "on" : ""}`}
+                      title={l.name}
+                      onClick={() => { setLuogoId(l.id); setLuogoUrl(l.reference_urls[0]); setLuogoDesc(l.name); }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={l.reference_urls[0]} alt={l.name} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            <textarea rows={3} value={luogoDesc} onChange={(e) => { setLuogoDesc(e.target.value); setLuogoId(null); }}
               placeholder="Dove siete: «studio caldo, due poltrone, microfoni a braccio, libreria dietro, luce morbida di lato». Vuoto = uno studio podcast standard." />
             <div className="pgd-azioni">
               <button className="sb-all" type="button" disabled={busy || attesa !== null} onClick={() => genera("luogo")}>
@@ -367,6 +393,17 @@ export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
             {luogoUrl && (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img className="pgd-anteprima" src={luogoUrl} alt="Il set" />
+            )}
+            {(prove.luogo ?? []).length > 1 && (
+              <div className="pgd-prove">
+                {(prove.luogo ?? []).map((u) => (
+                  <button key={u} type="button" className={`pgd-prova ${luogoUrl === u ? "on" : ""}`}
+                    onClick={() => { setLuogoUrl(u); setLuogoId(null); }} title="Scegli questo set">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={u} alt="" />
+                  </button>
+                ))}
+              </div>
             )}
             <p className="pgd-nota">Il set si genera <b>vuoto</b>, senza persone: una foto con qualcuno dentro diventa un riferimento ambiguo e il modello copia anche lui — le due inquadrature nascerebbero con la stessa faccia in due punti diversi.</p>
           </div>

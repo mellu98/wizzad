@@ -1,5 +1,6 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { Suspense } from "react";
 import PodcastGuidato from "@/components/PodcastGuidato";
 
 export const dynamic = "force-dynamic";
@@ -17,5 +18,20 @@ export default async function Pagina() {
     // filtrare su un valore che non esiste svuota la lista senza dirlo.
     .order("id", { ascending: false }).limit(50);
 
-  return <PodcastGuidato avatars={(data as { id: number; name: string; reference_urls: string[] | null; voice_id: string | null }[]) ?? []} />;
+  // I luoghi già bloccati del brand: riusarne uno è la strada più corta alla
+  // coerenza fra due ads girate «nello stesso posto».
+  const { data: luoghi } = await supabase.from("studio_luoghi")
+    .select("id, name, reference_urls").eq("brand", BRAND).order("id", { ascending: false }).limit(30);
+
+  // Suspense perché il guidato legge ?modo= dalla query: è il confine che
+  // Next chiede per useSearchParams, e senza il build lo dichiara.
+  return (
+    <Suspense fallback={null}>
+    <PodcastGuidato
+      avatars={(data as { id: number; name: string; reference_urls: string[] | null; voice_id: string | null }[]) ?? []}
+      luoghi={((luoghi as { id: number; name: string; reference_urls: string[] | null }[]) ?? [])
+        .map((l) => ({ id: l.id, name: l.name, reference_urls: l.reference_urls ?? [] }))}
+    />
+    </Suspense>
+  );
 }
