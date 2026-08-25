@@ -46,15 +46,17 @@ export default function SitoNav() {
   const attiva = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
   return (
-    <div className="lp2-navwrap">
+    <>
       {/* L'announcement bar: una riga sola, un messaggio solo, un link solo.
-          Vive qui perché la vetrina è tutta pagine diverse con la stessa
-          testa — e un annuncio che appare solo in home non è un annuncio. */}
+          Sta FUORI dalla navwrap — quella è una pill centrata e sticky, e
+          l'annuncio dentro ci si impilava di fianco. La banda è piena, scorre
+          via con la pagina; la nav resta appiccicata da sola. */}
       <Link className="lp2-annuncio" href="/prezzi">
         <span className="lp2-annuncio-tag">Nuovo</span>
-        Traduci un&apos;ad in un&apos;altra lingua tenendo le clip: si ridoppia, non si rigira
+        <span>Traduci un&apos;ad in un&apos;altra lingua tenendo le clip: si ridoppia, non si rigira</span>
         <b>14 giorni di prova →</b>
       </Link>
+    <div className="lp2-navwrap">
       <nav className="lp2-nav">
         <Link className="lp2-logo" href="/">◈ Jarvis</Link>
 
@@ -108,5 +110,6 @@ export default function SitoNav() {
         </div>
       )}
     </div>
+    </>
   );
 }

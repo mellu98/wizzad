@@ -13251,3 +13251,80 @@ body:has(.lp2) { background: #faf9f6; }
 
 /* La striscia: più fiato sopra e sotto. */
 .lp2-striscia { padding: 34px 0 44px; }
+
+/* ══ Vetrina — il glass unico, tech e dinamico ═════════════════════════
+   Una sola lingua per tutte le superfici sospese: vetro chiaro con blur,
+   bordo tenue, e il movimento dove serve — le sfere sfumate che derivano
+   dietro l'hero, la nav che si fa vetro, il bagliore sulle card. Tutto
+   spento per chi chiede il movimento ridotto. */
+
+/* L'annuncio: banda PIENA sopra la nav (stava dentro la pill e si
+   impilava di fianco), col riflesso che scorre piano. */
+.lp2-annuncio { width: 100%; position: relative; overflow: hidden; z-index: 41; }
+.lp2-annuncio::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.22) 50%, transparent 60%);
+  transform: translateX(-100%); animation: lp2-riflesso 6s ease-in-out infinite;
+}
+@keyframes lp2-riflesso { 45% { transform: translateX(100%); } 100% { transform: translateX(100%); } }
+
+/* La nav: vetro vero. */
+.lp2-nav {
+  background: rgba(255, 255, 255, .55);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, .65);
+  box-shadow: 0 8px 30px rgba(24, 22, 14, .08);
+}
+
+/* Le sfere che derivano dietro l'hero: il fondo si muove, il testo no. */
+.lp2-hero::before, .lp2-hero::after {
+  content: ""; position: absolute; z-index: -1; border-radius: 50%;
+  filter: blur(90px); opacity: .5; pointer-events: none;
+}
+.lp2-hero::before {
+  width: 480px; height: 480px; left: -120px; top: -60px;
+  background: radial-gradient(circle, #8b76ff, transparent 70%);
+  animation: lp2-deriva1 26s ease-in-out infinite alternate;
+}
+.lp2-hero::after {
+  width: 420px; height: 420px; right: -80px; bottom: -120px;
+  background: radial-gradient(circle, #ff7ac0, transparent 70%);
+  animation: lp2-deriva2 32s ease-in-out infinite alternate;
+}
+@keyframes lp2-deriva1 { to { transform: translate(90px, 60px) scale(1.15); } }
+@keyframes lp2-deriva2 { to { transform: translate(-70px, -50px) scale(1.1); } }
+
+/* Il vetro sulle superfici chiare: le card respirano il fondo. */
+.lp2-motore, .lp2-numeri > div, .lp2-regole > div, .lp2-fl, .lp2-faq details, .lp2-p3, .lp2-stanza {
+  background: rgba(255, 255, 255, .62);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.lp2-p3.forte {
+  background:
+    linear-gradient(rgba(255,255,255,.86), rgba(255,255,255,.86)) padding-box,
+    linear-gradient(135deg, #6d5ae6, #d84fa4) border-box;
+}
+/* Il bagliore tech al passaggio: il bordo si accende del gradiente. */
+.lp2-motore:hover, .lp2-fl:hover, .lp2-numeri > div:hover {
+  border-color: rgba(124, 108, 240, .45);
+  box-shadow: 0 14px 34px rgba(109, 90, 230, .14);
+}
+
+/* I segnaposto media: dicono cosa va girato, e si leggono come contenuto. */
+.lp2-ph {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: 24px; text-align: center; width: 100%;
+  border: 1.5px dashed rgba(124, 108, 240, .4); border-radius: 18px;
+  background: rgba(124, 108, 240, .05); color: var(--ink-secondary);
+}
+.lp2-ph-ic { font-size: 26px; }
+.lp2-ph b { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+.lp2-ph p { margin: 0; font-size: 12.5px; line-height: 1.6; max-width: 520px; }
+.lp2-ph-riga { margin-top: 36px; }
+.lp2-stanza .lp2-ph { margin-bottom: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp2-annuncio::after, .lp2-hero::before, .lp2-hero::after { animation: none; }
+}

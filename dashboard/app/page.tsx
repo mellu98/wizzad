@@ -67,6 +67,19 @@ const MOTORI: { nome: string; cosa: string }[] = [
   { nome: "Whisper / Scribe", cosa: "trascrizioni coi tempi delle parole" },
 ];
 
+// Il segnaposto dei media: un riquadro che DICE cosa ci va dentro — così la
+// pagina si legge già completa e chi produce i materiali sa esattamente cosa
+// girare o esportare. Quando il file esiste, si sostituisce il segnaposto.
+function Segnaposto({ tipo, cosa, ratio = "16 / 9" }: { tipo: "video" | "foto"; cosa: string; ratio?: string }) {
+  return (
+    <div className="lp2-ph" style={{ aspectRatio: ratio }} role="img" aria-label={cosa}>
+      <span className="lp2-ph-ic" aria-hidden>{tipo === "video" ? "🎬" : "🖼"}</span>
+      <b>{tipo === "video" ? "Video da inserire" : "Immagine da inserire"}</b>
+      <p>{cosa}</p>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <div className="lp2">
@@ -177,6 +190,10 @@ export default function Home() {
           Le chiavi dei provider restano tue e il loro costo resta visibile — oppure compri
           i crediti da noi e giri sul nostro conto. Le due strade convivono.
         </p>
+        <div className="lp2-ph-riga" data-reveal>
+          <Segnaposto tipo="video" ratio="21 / 9"
+            cosa="Screen recording muto (25-30s, loop): lo Studio che genera una scena — il copione a sinistra, il frame che appare, la clip che parte, la coda che avanza. Nessuna voce: parla l'interfaccia." />
+        </div>
       </section>
 
       {/* ── Gli strumenti dedicati ──────────────────────────────────── */}
@@ -185,12 +202,14 @@ export default function Home() {
         <h2>Non una chat.<br /><em>Stanze costruite per un lavoro.</em></h2>
         <div className="lp2-stanze">
           <Link className="lp2-stanza grande" href="/capacita/studio">
-            <div className="lp2-st-fig lp2-fig-lav"><i /><i /><i /><i /></div>
+            <Segnaposto tipo="foto" ratio="16 / 9"
+              cosa="Screenshot reale dello Storyboard: sei scene con copy, regia e frame visibili — l'ad del pelato o il tribunale." />
             <b>Studio — la fabbrica di ads</b>
             <p>Dal riferimento al montaggio senza cambiare strumento: copione sui flow di vendita, scene con regia e budget parole, clip col tuo personaggio, voce unica e sottotitoli sui tempi veri.</p>
           </Link>
           <Link className="lp2-stanza grande" href="/capacita/studio">
-            <div className="lp2-st-fig lp2-fig-story"><i /><i /><i /></div>
+            <Segnaposto tipo="video" ratio="16 / 9"
+              cosa="Screen recording (10-15s, loop): la timeline dell'editor — si accorcia una clip col trim, si trascina un sottotitolo con le guide, play con la barra spaziatrice." />
             <b>Editor di montaggio</b>
             <p>Timeline con le tracce, tagli, sottotitoli trascinabili, musica col ducking sul parlato, e il montatore AI che propone — mai applica. Il render esce come progetto pronto.</p>
           </Link>
@@ -307,6 +326,10 @@ export default function Home() {
           sezione per sezione — l&apos;AI non riceve «scrivi la scena 4», riceve il compito
           preciso di quella posizione nella vendita.
         </p>
+        <div className="lp2-ph-riga">
+          <Segnaposto tipo="foto" ratio="21 / 9"
+            cosa="Screenshot della Lavagna: la stessa sezione con due varianti di copy a confronto, i contatori delle parole verdi, e il costo in millesimi in evidenza." />
+        </div>
         <div className="lp2-numeri">
           <div><b>33</b><span>flow di vendita</span><i>dal «monologo del cattivo» al processo alle soluzioni fallite: ogni flow dice quando funziona</i></div>
           <div><b>72</b><span>sezioni di copione</span><i>ogni mattone dichiara obiettivo, regola di scrittura e che ripresa conviene</i></div>
