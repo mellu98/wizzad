@@ -26,6 +26,8 @@ type Riga = {
   id: number; lotto: number; lingua: string; variante: number; stato: string;
   errore: string | null; url: string | null; ref: string;
   copy: { blocchi?: { ruolo: string; testo: string }[] } | null;
+  esito: "tenuta" | "scartata" | null;
+  rigenerataDa: number | null;
 };
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
@@ -58,6 +60,67 @@ export default function StaticheBlocco({
   const [errore, setErrore] = useState<string | null>(null);
   const [inCorso, setInCorso] = useState<number | null>(null);
   const [aperto, setAperto] = useState<number | null>(lotti[0]?.id ?? null);
+  // La decisione si vede subito: il giro al server è una conferma, non
+  // l'istante in cui la griglia cambia. Un lotto da quaranta immagini si
+  // giudica a raffica, e aspettare la rilettura a ogni clic lo rende inusabile.
+  const [giudizi, setGiudizi] = useState<Record<number, "tenuta" | "scartata" | null>>({});
+  const [revisione, setRevisione] = useState<string | null>(null);
+
+  /** Tieni o scarta. Ripremere lo stesso verdetto lo toglie: un ripensamento
+   *  deve costare un clic, non un giro dalla pagina. */
+  async function giudica(ids: number[], esito: "tenuta" | "scartata" | null) {
+    setGiudizi((g) => ({ ...g, ...Object.fromEntries(ids.map((i) => [i, esito])) }));
+    const r = await fetch("/api/studio/statiche", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "giudica", ids, esito }),
+    });
+    const j = await r.json();
+    if (!j.ok) { setErrore(j.error ?? "Il verdetto non è stato scritto"); router.refresh(); }
+  }
+
+  /** Rigenerare le scartate: le righe scartate restano dove sono — la storia
+   *  dei tentativi è ciò che dice se il problema è il riferimento o il prompt. */
+  async function rigenera(id: number) {
+    setRevisione(null); setBusy(true);
+    try {
+      const r = await fetch("/api/studio/statiche", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "rigenera_scartate", id }),
+      });
+      const j = await r.json();
+      if (!j.ok) { setErrore(j.error ?? "Non è ripartito"); return; }
+      setRevisione(j.create ? `${j.create} da rifare: premi «Riprendi il lotto».` : (j.nota ?? null));
+      router.refresh();
+      if (j.create) await avanza(id);
+    } finally { setBusy(false); }
+  }
+
+  /** Scaricare davvero, non aprire una scheda. Se il provider non lo permette
+   *  si apre — e lo si dice, invece di far finta che sia andata. */
+  async function scaricaTenute(L: Lotto, mie: Riga[]) {
+    const da = mie.filter((r) => verdetto(r) === "tenuta" && r.url);
+    if (da.length === 0) { setRevisione("Non hai ancora tenuto niente."); return; }
+    setRevisione(`Scarico ${da.length}…`);
+    let ok = 0, aperti = 0;
+    for (const [i, r] of da.entries()) {
+      const est = (r.url!.split("?")[0].split(".").pop() ?? "png").slice(0, 4);
+      const nomeFile = `${L.nome.replace(/[^\w-]+/g, "-")}-${String(i + 1).padStart(2, "0")}-${r.lingua}.${est}`;
+      try {
+        const res = await fetch(r.url!);
+        if (!res.ok) throw new Error(String(res.status));
+        const blob = await res.blob();
+        const obj = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = obj; a.download = nomeFile; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(obj), 4000);
+        ok++;
+      } catch { window.open(r.url!, "_blank", "noreferrer"); aperti++; }
+    }
+    setRevisione(aperti ? `${ok} scaricate, ${aperti} aperte in una scheda (il provider non lascia salvare).` : `${ok} scaricate.`);
+  }
+
+  /** Il verdetto che vale: quello appena dato in pagina, altrimenti il DB. */
+  const verdetto = (r: Riga) => (r.id in giudizi ? giudizi[r.id] : r.esito);
   // La strada corta: una referenza, un numero, e parte tutto. Le impostazioni
   // buone ce le ha già il sistema (stile del brand, lingua di casa, formato
   // del feed): chiederle di nuovo a chi vuole solo «fammene dieci» è il modo
@@ -87,7 +150,7 @@ export default function StaticheBlocco({
     for (let giro = 0; giro < 200 && !fermo.current; giro += 1) {
       const r = await fetch("/api/studio/statiche", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "avanza", id, prodotto }),
+        body: JSON.stringify({ azione: "avanza", id }),
       });
       const j = await r.json();
       if (!j.ok) { setErrore(j.error ?? "Il lotto si è fermato"); break; }
@@ -113,7 +176,7 @@ export default function StaticheBlocco({
           riferimenti: [{ asset_id: rifRapido, url: riferimenti.find((x) => x.id === rifRapido)?.url }],
           lingue: [linguaCasa], varianti: 1, angoli: quanteVuoi,
           stile: stili[0]?.id ?? "", modello: modelli[0]?.model_id ?? "", formato: "4:5",
-          avatar_id: null, angolo: "", brief: "",
+          avatar_id: null, angolo: "", brief: "", prodotto: true,
         }),
       });
       const j = await r.json();
@@ -136,7 +199,7 @@ export default function StaticheBlocco({
           nome: nome.trim() || `Statiche ${new Date().toLocaleDateString("it-IT")}`,
           riferimenti: scelti.map((id) => ({ asset_id: id, url: riferimenti.find((x) => x.id === id)?.url })),
           lingue, varianti, angoli: angoliN, stile, modello, formato,
-          avatar_id: avatar || null, angolo, brief,
+          avatar_id: avatar || null, angolo, brief, prodotto,
         }),
       });
       const j = await r.json();
@@ -350,6 +413,9 @@ export default function StaticheBlocco({
         const mie = righe.filter((r) => r.lotto === L.id);
         const fatte = mie.filter((r) => r.stato === "fatta").length;
         const errate = mie.filter((r) => r.stato === "errore").length;
+        const tenute = mie.filter((r) => verdetto(r) === "tenuta").length;
+        const scartate = mie.filter((r) => verdetto(r) === "scartata").length;
+        const daDecidere = mie.filter((r) => r.stato === "fatta" && !verdetto(r)).length;
         const su = aperto === L.id;
         return (
           <section className="stb-lotto" key={L.id}>
@@ -378,9 +444,41 @@ export default function StaticheBlocco({
                     </span>
                   </div>
                 )}
+                {/* ── La revisione ──
+                    Un lotto non finisce quando le immagini escono: finisce
+                    quando hai deciso quali valgono. Da qui si rifà SOLO lo
+                    scarto e si consegna SOLO il tenuto — un lotto giudicato a
+                    metà lo dichiara invece di far finta di essere pronto. */}
+                {fatte > 0 && (
+                  <div className="stb-rev">
+                    <span className="stb-rev-n">
+                      <b className="tenuta">{tenute}</b> {t("tenute")} ·
+                      {" "}<b className="scartata">{scartate}</b> {t("scartate")}
+                      {daDecidere ? ` · ${daDecidere} ${t("ancora da decidere")}` : ""}
+                    </span>
+                    <button className="skl-ghost" disabled={busy || !scartate}
+                      onClick={() => rigenera(L.id)}>
+                      {t("Rifai le scartate")}
+                    </button>
+                    <button className="skl-ghost" disabled={!tenute}
+                      onClick={() => scaricaTenute(L, mie)}>
+                      {t("Scarica le tenute")}
+                    </button>
+                    {daDecidere > 0 && (
+                      <button className="stb-rev-tutte"
+                        onClick={() => giudica(mie.filter((r) => r.stato === "fatta" && !verdetto(r)).map((r) => r.id), "tenuta")}>
+                        {t("Tieni tutte le indecise")}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {revisione && <div className="stb-rev-msg">{revisione}</div>}
+
                 <div className="stb-esiti">
-                  {mie.map((r) => (
-                    <div className={`stb-esito ${r.stato}`} key={r.id}>
+                  {mie.map((r) => {
+                    const v = verdetto(r);
+                    return (
+                    <div className={`stb-esito ${r.stato} ${v ?? ""}`} key={r.id}>
                       {r.url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <a href={r.url} target="_blank" rel="noreferrer"><img src={r.url} alt="" loading="lazy" /></a>
@@ -389,14 +487,26 @@ export default function StaticheBlocco({
                           {r.stato === "errore" ? "✕" : r.stato === "in_corso" ? "…" : "·"}
                         </div>
                       )}
+                      {r.stato === "fatta" && (
+                        <div className="stb-giudizio">
+                          <button className={v === "tenuta" ? "on" : ""} title={t("Tieni")}
+                            onClick={() => giudica([r.id], v === "tenuta" ? null : "tenuta")}>✓</button>
+                          <button className={v === "scartata" ? "on scarto" : ""} title={t("Scarta")}
+                            onClick={() => giudica([r.id], v === "scartata" ? null : "scartata")}>✕</button>
+                        </div>
+                      )}
                       <div className="stb-esito-p">
-                        <b>{bandiera(r.lingua)} {nomeL(r.lingua)}{L.varianti > 1 ? ` · v${r.variante}` : ""}</b>
+                        <b>
+                          {bandiera(r.lingua)} {nomeL(r.lingua)}{L.varianti > 1 ? ` · v${r.variante}` : ""}
+                          {r.rigenerataDa ? <span className="stb-rifatta">{t("rifatta")}</span> : null}
+                        </b>
                         {r.errore
                           ? <em className="tk-bad">{r.errore}</em>
                           : <em>{r.copy?.blocchi?.[0]?.testo ?? "—"}</em>}
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </>
             )}

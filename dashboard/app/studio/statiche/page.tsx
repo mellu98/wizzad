@@ -30,7 +30,7 @@ export default async function StatichePage() {
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
     supabase.from("studio_static_batches").select("*").eq("brand", BRAND).order("id", { ascending: false }).limit(20),
     supabase.from("studio_static_items")
-      .select("id, batch_id, ref_url, lingua, variante, stato, errore, asset_id, copy")
+      .select("id, batch_id, ref_url, lingua, variante, stato, errore, asset_id, copy, esito, nota, rigenerata_da")
       .eq("brand", BRAND).order("id").limit(600),
     stiliEffettivi(BRAND),
     listaModelli("image"),
@@ -71,6 +71,8 @@ export default async function StatichePage() {
         url: i.asset_id ? (urlDi[Number(i.asset_id)] ?? null) : null,
         ref: String(i.ref_url),
         copy: (i.copy as { blocchi?: { ruolo: string; testo: string }[] } | null) ?? null,
+        esito: (i.esito as "tenuta" | "scartata" | null) ?? null,
+        rigenerataDa: i.rigenerata_da === null || i.rigenerata_da === undefined ? null : Number(i.rigenerata_da),
       }))}
       linguaCasa={ling}
       residuo={budget.residuo}

@@ -41,6 +41,7 @@ type Lotto = {
   avatar_id: number | null; formato: string; angolo: string | null; brief: string | null;
   lingue: string[]; varianti: number; stato: string; stima_eur: number | null;
   angoli: { nome: string; leva: string }[] | null;
+  prodotto: boolean;
 };
 
 async function lotto(id: number, brand: string): Promise<Lotto | null> {
@@ -121,6 +122,10 @@ export async function POST(req: Request) {
         formato: ["9:16", "4:5", "1:1", "16:9"].includes(String(body.formato)) ? String(body.formato) : "4:5",
         angolo: (body.angolo as string)?.trim() || null,
         brief: (body.brief as string)?.trim() || null,
+        // Se il prodotto va in mano decide l'immagine: sta sul lotto, non
+        // nello stato del browser, o riprenderlo domani cambierebbe le regole
+        // a metà blocco.
+        prodotto: body.prodotto !== false,
         lingue: valide, varianti, stato: "in_corso", stima_eur: stima,
         angoli: angoli.length ? angoli : null,
       }).select("id").single();
@@ -237,7 +242,7 @@ export async function POST(req: Request) {
             const { prompt, riferimenti } = await componiPrompt({
               struttura, copy: scritto.copy, linguaId: it.lingua,
               stileId: L.stile, brand: BRAND, avatar,
-              conProdotto: body.prodotto !== false, refUrl: it.ref_url,
+              conProdotto: L.prodotto !== false, refUrl: it.ref_url,
             });
 
             const r = await avviaImmagine({
@@ -276,6 +281,66 @@ export async function POST(req: Request) {
     }
 
     // ── Eliminare ───────────────────────────────────────────────────────────
+    // ── La revisione: tenuta o scartata ───────────────────────────────
+    //
+    // Un lotto da trenta immagini senza decisione è trenta immagini che
+    // restano lì. Decidere è ciò che rende il bulk usabile: si tiene, si
+    // scarta, si rigenera SOLO quello che è stato scartato — e si consegna
+    // solo quello che è stato tenuto.
+    if (azione === "giudica") {
+      const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Boolean);
+      const esito = body.esito === "tenuta" ? "tenuta" : body.esito === "scartata" ? "scartata" : null;
+      if (ids.length === 0) return NextResponse.json({ ok: false, error: "Nessuna immagine da giudicare" }, { status: 400 });
+      const { error } = await supabase.from("studio_static_items")
+        .update({ esito, nota: (body.nota as string)?.trim() || null })
+        .in("id", ids).eq("brand", BRAND);
+      if (error) throw error;
+      // Rilettura: la decisione dichiarata dev'essere quella scritta.
+      const { data } = await supabase.from("studio_static_items")
+        .select("id, esito").in("id", ids).eq("brand", BRAND);
+      return NextResponse.json({ ok: true, aggiornate: ((data as unknown[]) ?? []).length });
+    }
+
+    // Rigenerare le scartate: stesso riferimento, stessa lingua, prompt
+    // nuovo. Le righe scartate NON si toccano — la storia dei tentativi è
+    // ciò che dice se il problema è il riferimento o il prompt.
+    if (azione === "rigenera_scartate") {
+      const bid = Number(body.id);
+      const L = await lotto(bid, BRAND);
+      if (!L) return NextResponse.json({ ok: false, error: "Lotto inesistente" }, { status: 404 });
+
+      const { data: scartate } = await supabase.from("studio_static_items")
+        .select("*").eq("brand", BRAND).eq("batch_id", bid).eq("esito", "scartata");
+      const righe = (scartate as Riga[]) ?? [];
+      if (righe.length === 0) {
+        return NextResponse.json({ ok: true, create: 0, nota: "Nessuna immagine scartata: non c'è niente da rifare." });
+      }
+      // Una scartata che ha già un tentativo nuovo non ne genera un terzo:
+      // il conto delle copie deve restare quello che hai chiesto.
+      const { data: gia } = await supabase.from("studio_static_items")
+        .select("rigenerata_da").eq("brand", BRAND).eq("batch_id", bid).not("rigenerata_da", "is", null);
+      const rifatte = new Set(((gia as { rigenerata_da: number }[]) ?? []).map((x) => x.rigenerata_da));
+      const daRifare = righe.filter((r) => !rifatte.has(r.id));
+      if (daRifare.length === 0) {
+        return NextResponse.json({ ok: true, create: 0, nota: "Ogni scartata ha già un secondo tentativo in lotto." });
+      }
+
+      const nuove = daRifare.map((r) => ({
+        brand: BRAND, batch_id: bid,
+        ref_asset_id: r.ref_asset_id, ref_url: r.ref_url,
+        lingua: r.lingua, variante: r.variante, angolo: r.angolo,
+        // La struttura del riferimento si riusa: è la lettura cara, ed è
+        // quella che NON dipende dal fatto che l'immagine sia venuta male.
+        struttura: r.struttura,
+        stato: "attesa", rigenerata_da: r.id,
+      }));
+      const { error } = await supabase.from("studio_static_items").insert(nuove);
+      if (error) throw error;
+      await supabase.from("studio_static_batches")
+        .update({ stato: "in_corso", finito_il: null }).eq("id", bid).eq("brand", BRAND);
+      return NextResponse.json({ ok: true, create: nuove.length });
+    }
+
     if (azione === "elimina") {
       const bid = Number(body.id);
       if (!(await lotto(bid, BRAND))) return NextResponse.json({ ok: false, error: "Lotto inesistente" }, { status: 404 });
