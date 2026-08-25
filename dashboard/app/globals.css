@@ -13328,3 +13328,18 @@ body:has(.lp2) { background: #faf9f6; }
 @media (prefers-reduced-motion: reduce) {
   .lp2-annuncio::after, .lp2-hero::before, .lp2-hero::after { animation: none; }
 }
+
+/* ── La nav adattiva: aria sopra, e il contrasto come requisito ── */
+.lp2-navwrap { margin-top: 16px; }
+/* Sopra una banda scura la pill si scurisce e i testi diventano bianchi:
+   il vetro chiaro sul fondo scuro era fango con le scritte sparite. */
+.lp2-navwrap.scuro .lp2-nav {
+  background: rgba(12, 12, 20, .6);
+  border-color: rgba(255, 255, 255, .16);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .35);
+}
+.lp2-navwrap.scuro .lp2-logo,
+.lp2-navwrap.scuro .lp2-links a,
+.lp2-navwrap.scuro .sn2-trig { color: #fff; }
+.lp2-navwrap.scuro .lp2-links a:hover,
+.lp2-navwrap.scuro .sn2-trig:hover { color: rgba(255, 255, 255, .8); }

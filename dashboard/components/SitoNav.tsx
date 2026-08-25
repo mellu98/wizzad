@@ -26,7 +26,35 @@ export default function SitoNav() {
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
   const [mobile, setMobile] = useState(false);
+  // La nav è vetro: sopra una banda scura il vetro chiaro diventa fango e i
+  // testi scuri spariscono. Si guarda cosa c'è SOTTO la nav a ogni scroll e,
+  // quando è una sezione scura, la pill si scurisce e i testi diventano
+  // bianchi — il contrasto è un requisito, non un tema.
+  const [suScuro, setSuScuro] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let raf = 0;
+    const guarda = () => {
+      raf = 0;
+      const bande = document.querySelectorAll<HTMLElement>(".lp2-scura");
+      let scuro = false;
+      for (const b of bande) {
+        const r = b.getBoundingClientRect();
+        if (r.top < 96 && r.bottom > 24) { scuro = true; break; }
+      }
+      setSuScuro(scuro);
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(guarda); };
+    guarda();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   // Cambiando pagina si chiude tutto: un menu rimasto aperto sopra la pagina
   // nuova è il modo più veloce per sembrare rotti.
@@ -56,7 +84,7 @@ export default function SitoNav() {
         <span>Traduci un&apos;ad in un&apos;altra lingua tenendo le clip: si ridoppia, non si rigira</span>
         <b>14 giorni di prova →</b>
       </Link>
-    <div className="lp2-navwrap">
+    <div className={`lp2-navwrap ${suScuro ? "scuro" : ""}`}>
       <nav className="lp2-nav">
         <Link className="lp2-logo" href="/">◈ Jarvis</Link>
 
