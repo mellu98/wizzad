@@ -13980,3 +13980,98 @@ body:has(.lp2) { background: #faf9f6; }
   .cic-st { color: #6d5ae6; }
   .cic-card { opacity: 1; }
 }
+
+/* ── Il framework guidato «conversazione podcast» ────────────────────────
+   Cinque tappe in ordine: il materiale prima delle parole. La forma segue
+   quella regola — un passo per schermata, il minimo per proseguire è un
+   requisito visibile (il bottone «Avanti» resta spento e dice perché), e
+   ogni anteprima si guarda grande, perché è materiale che poi si paga. */
+.pgd { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
+.pgd-head h1 { font-size: 27px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 8px; }
+.pgd-head p { margin: 0 0 22px; font-size: 14.5px; line-height: 1.6; color: var(--ink-secondary); max-width: 70ch; }
+.pgd-passi { display: flex; flex-wrap: wrap; gap: 8px; }
+.pgd-passo {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px;
+  border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface);
+  font-size: 13px; font-weight: 600; color: var(--ink-secondary); cursor: pointer;
+}
+.pgd-passo:disabled { opacity: .45; cursor: not-allowed; }
+.pgd-passo.on { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+.pgd-passo.fatto .pgd-n { background: var(--good); color: #fff; }
+.pgd-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: var(--surface-2); color: var(--ink-secondary);
+}
+.pgd-guida { margin: 14px 0 18px; font-size: 13.5px; line-height: 1.6; color: var(--ink-secondary); max-width: 78ch; }
+.pgd-corpo { display: flex; flex-direction: column; gap: 14px; }
+.pgd-due { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pgd-due > .pgd-warn, .pgd-due > .pgd-nota { grid-column: 1 / -1; }
+.pgd-card {
+  display: flex; flex-direction: column; gap: 9px; padding: 16px;
+  border-radius: 16px; border: 1px solid var(--border-strong); background: var(--surface);
+}
+.pgd-card > b { font-size: 15px; }
+.pgd-card > em { font-style: normal; font-size: 12.5px; color: var(--ink-muted); }
+.pgd-card select, .pgd-card textarea, .pgd-gen textarea, .pgd-gen input, .pgd-gen select {
+  width: 100%; padding: 9px 11px; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+  font: inherit; font-size: 13.5px;
+}
+.pgd-gen { display: flex; flex-direction: column; gap: 12px; }
+.pgd-azioni { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pgd-foto { display: flex; gap: 6px; }
+.pgd-foto img { width: 54px; height: 54px; object-fit: cover; border-radius: 9px; border: 1px solid var(--border); }
+.pgd-anteprima { width: 100%; border-radius: 14px; border: 1px solid var(--border-strong); display: block; }
+.pgd-vuoto {
+  display: flex; align-items: center; justify-content: center; min-height: 150px;
+  border-radius: 14px; border: 1.5px dashed var(--border-strong);
+  color: var(--ink-muted); font-size: 12.5px;
+}
+.pgd-ok { font-size: 12.5px; font-weight: 600; color: var(--good); }
+.pgd-warn {
+  margin: 0; padding: 10px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.55;
+  background: var(--warn-soft, rgba(240, 180, 60, .12)); color: var(--ink-secondary);
+  border: 1px solid rgba(240, 180, 60, .3);
+}
+.pgd-nota { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-muted); }
+.pgd-err { margin: 0; font-size: 13px; color: var(--bad); }
+/* I turni: chi parla è un bottone, perché correggerlo deve costare un clic. */
+.pgd-turni { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; padding-right: 4px; }
+.pgd-turno {
+  display: grid; grid-template-columns: 150px 1fr auto; gap: 12px; align-items: start;
+  padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border);
+  background: var(--surface);
+}
+.pgd-turno.conduce { border-left: 3px solid var(--accent); }
+.pgd-turno.ospite { border-left: 3px solid var(--good); }
+.pgd-turno p { margin: 0; font-size: 13.5px; line-height: 1.55; }
+.pgd-chi {
+  border: 0; background: none; padding: 0; text-align: left; cursor: pointer;
+  font: inherit; font-size: 12.5px; font-weight: 700; color: var(--ink-secondary);
+}
+.pgd-chi:hover { color: var(--accent); text-decoration: underline; }
+.pgd-sec { font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.pgd-riepilogo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.pgd-riepilogo > div {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 14px;
+  border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface);
+}
+.pgd-riepilogo b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.pgd-riepilogo span { font-size: 11.5px; color: var(--ink-muted); }
+.pgd-piede { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+@media (max-width: 760px) {
+  .pgd-due, .pgd-riepilogo { grid-template-columns: 1fr; }
+  .pgd-turno { grid-template-columns: 1fr; gap: 4px; }
+}
+
+/* Il copy già scritto, dentro il wizard: la casella è grande perché ci si
+   incolla un copione intero, non una riga. */
+.snp-copy-mio { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+.snp-copy-mio > b { font-size: 13.5px; }
+.snp-copy-mio > em { font-style: normal; font-size: 12px; line-height: 1.55; color: var(--ink-muted); }
+.snp-copy-mio textarea {
+  width: 100%; padding: 10px 12px; border-radius: 10px; font: inherit; font-size: 13px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+  resize: vertical; min-height: 90px;
+}

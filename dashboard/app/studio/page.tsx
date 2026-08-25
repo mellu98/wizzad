@@ -183,6 +183,18 @@ export default async function StudioPage() {
       />
 
       <div className="clh-ingressi" style={{ marginBottom: 14 }}>
+        {/* Il primo framework GUIDATO: non una struttura da applicare, un
+            percorso che prepara luogo, inquadrature e voci prima del copione
+            — perché in un'intervista è la continuità a rompersi, e si scopre
+            in montaggio dopo aver pagato tutte le clip. */}
+        <Link className="clh-ing clh-ing-acceso" href="/studio/nuovo/podcast">
+          <span className="clh-ing-ic">🎙</span>
+          <span className="clh-ing-t">
+            <b>{t("Conversazione podcast")}</b>
+            <em>{t("Guidata: i due volti, il set, le due camere — poi incolli il copione e capisce chi parla")}</em>
+          </span>
+          <span className="clh-ing-f">›</span>
+        </Link>
         <Link className="clh-ing clh-ing-acceso" href="/studio/framework">
           <span className="clh-ing-ic">◫</span>
           <span className="clh-ing-t">

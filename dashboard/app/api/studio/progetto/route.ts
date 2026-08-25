@@ -13,7 +13,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio" | "ambiente"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; mercato?: string; asset_ids?: number[]; ambiente_id?: number | null };
+  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio" | "ambiente"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; host_avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; mercato?: string; asset_ids?: number[]; ambiente_id?: number | null };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -116,6 +116,10 @@ export async function POST(req: Request) {
     brief: body.brief?.trim() || null,
     aspect_ratio: ["9:16", "1:1", "16:9"].includes(body.formato ?? "") ? body.formato : "9:16",
     avatar_id: Number(body.avatar_id) || null,
+    // Chi conduce: nelle interviste sono due volti, e l'AI che scrive assegna
+    // le battute all'uno o all'altro. Senza, l'intervista la fa una persona
+    // sola che si risponde da sola — e si vede al primo stacco.
+    host_avatar_id: Number(body.host_avatar_id) || null,
     voice_id: body.voce?.trim() || null,
     style: STILI_AD.some((x) => x.id === body.stile) ? body.stile : STILE_DEFAULT,
     // La lingua si congela alla nascita: cambiare l'impostazione dell'account

@@ -1,0 +1,369 @@
+"use client";
+
+// Il framework guidato «conversazione podcast»: cinque tappe, in ordine.
+//
+// L'ordine non è estetico. In un'intervista la cosa che si rompe è la
+// CONTINUITÀ — vestiti, luce, stanza, volto — e si rompe in silenzio: te ne
+// accorgi in montaggio, cioè dopo aver pagato tutte le clip. Quindi il
+// materiale si blocca PRIMA del copione: il luogo, poi le due inquadrature
+// dentro quel luogo, e solo allora le parole.
+//
+// Ogni tappa dichiara perché serve, e non si passa avanti senza il minimo
+// per lavorare: è la differenza fra una guida e un modulo da compilare.
+// Alla fine l'ad è un'ad normale — stesso Storyboard, stessi controlli — con
+// la differenza che nasce già coerente.
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
+type Battuta = { ruolo: "conduce" | "ospite"; speech: string; durata: number; indicazione: string | null; spezzata?: boolean };
+
+const PASSI = [
+  { n: 1, eti: "I due protagonisti", guida: "Chi conduce e chi risponde. Ognuno porta le sue foto: sono quelle che tengono il volto uguale in tutte le clip." },
+  { n: 2, eti: "Il luogo", guida: "Una foto sola del set, che entra in ogni generazione. Il modello non ricorda la stanza di ieri: «lo stesso posto di prima» non significa niente per lui." },
+  { n: 3, eti: "Le due inquadrature", guida: "La camera dell'ospite e quella del conduttore, generate dentro quel luogo. Da qui parte ogni clip: è ciò che tiene vestiti, luce e posizione." },
+  { n: 4, eti: "Il copione", guida: "Incollalo com'è. Se dice chi parla («Marco:») lo legge; se non lo dice, lo deduce Claude e tu ricontrolli con un clic." },
+  { n: 5, eti: "Crea l'ad", guida: "Le scene nascono col volto giusto per il ruolo, il fotogramma della loro camera e la voce del loro avatar. Poi è uno Storyboard normale." },
+] as const;
+
+export default function PodcastGuidato({ avatars }: { avatars: Avatar[] }) {
+  const router = useRouter();
+  const [passo, setPasso] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [nome, setNome] = useState("");
+  const [formato, setFormato] = useState("9:16");
+
+  const [idConduce, setIdConduce] = useState("");
+  const [idOspite, setIdOspite] = useState("");
+  const [aspettoConduce, setAspettoConduce] = useState("");
+  const [aspettoOspite, setAspettoOspite] = useState("");
+
+  const [luogoDesc, setLuogoDesc] = useState("");
+  const [luogoUrl, setLuogoUrl] = useState<string | null>(null);
+  const [frameConduce, setFrameConduce] = useState<string | null>(null);
+  const [frameOspite, setFrameOspite] = useState<string | null>(null);
+
+  const [testo, setTesto] = useState("");
+  const [battute, setBattute] = useState<Battuta[]>([]);
+  const [avvisi, setAvvisi] = useState<string[]>([]);
+  const [via, setVia] = useState<"lettura" | "modello" | null>(null);
+
+  const [attesa, setAttesa] = useState<"luogo" | "conduce" | "ospite" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [fase, setFase] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  // L'id più alto del feed prima di lanciare: il risultato è il primo asset
+  // con la stessa operazione nato DOPO questo — senza, si raccoglierebbe una
+  // generazione vecchia e si crederebbe finita quella nuova.
+  const daId = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const nomeDi = (id: string) => avatars.find((a) => String(a.id) === id)?.name ?? "";
+  const avatarConduce = avatars.find((a) => String(a.id) === idConduce) ?? null;
+  const avatarOspite = avatars.find((a) => String(a.id) === idOspite) ?? null;
+
+  // Il polling delle generazioni: il feed della generazione libera è dove
+  // finiscono queste immagini, perché il progetto ancora non esiste.
+  useEffect(() => {
+    if (!attesa) return;
+    let vivo = true;
+    const op = attesa === "luogo" ? "podcast-luogo" : `podcast-inquadratura-${attesa}`;
+    const giro = async () => {
+      if (!vivo) return;
+      await fetch("/api/studio/refresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+      const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
+      const trovato = (j?.feed ?? []).find((a: { id: number; op: string | null; url: string; kind: string }) =>
+        a.kind === "image" && a.op === op && a.id > daId.current && a.url);
+      if (trovato) {
+        if (attesa === "luogo") setLuogoUrl(trovato.url);
+        else if (attesa === "conduce") setFrameConduce(trovato.url);
+        else setFrameOspite(trovato.url);
+        setAttesa(null); setFase(null);
+        return;
+      }
+      timer.current = setTimeout(giro, 5000);
+    };
+    timer.current = setTimeout(giro, 4000);
+    return () => { vivo = false; if (timer.current) clearTimeout(timer.current); };
+  }, [attesa]);
+
+  async function segnaFeed() {
+    const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
+    daId.current = (j?.feed ?? []).reduce((m: number, a: { id: number }) => Math.max(m, a.id), 0);
+  }
+
+  async function genera(cosa: "luogo" | "conduce" | "ospite") {
+    setBusy(true); setErr(null);
+    try {
+      await segnaFeed();
+      const body = cosa === "luogo"
+        ? { azione: "genera_luogo", descrizione: luogoDesc, formato }
+        : {
+          azione: "genera_inquadratura", ruolo: cosa, formato,
+          avatar_id: Number(cosa === "conduce" ? idConduce : idOspite) || undefined,
+          aspetto: cosa === "conduce" ? aspettoConduce : aspettoOspite,
+          luogo_url: luogoUrl, descrizione: luogoDesc,
+        };
+      const r = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }).then((x) => x.json());
+      if (!r.ok) throw new Error(r.error ?? "non partita");
+      setFase(cosa === "luogo" ? "Genero il set… (un minuto)" : "Genero l'inquadratura… (un minuto)");
+      setAttesa(cosa);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
+
+  async function interpreta() {
+    setBusy(true); setErr(null); setFase("Leggo chi parla…");
+    try {
+      const r = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "interpreta", testo, conduce: nomeDi(idConduce), ospite: nomeDi(idOspite) }),
+      }).then((x) => x.json());
+      if (!r.ok) throw new Error(r.error ?? "non interpretato");
+      setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); setFase(null); }
+  }
+
+  // Il ruolo di una battuta si corregge con un clic: l'attribuzione è la cosa
+  // che costa di più sbagliare, e deve costare zero rimetterla a posto.
+  const inverti = (i: number) => setBattute((b) => b.map((x, j) =>
+    j === i ? { ...x, ruolo: x.ruolo === "conduce" ? "ospite" : "conduce" } : x));
+
+  async function crea() {
+    setBusy(true); setErr(null);
+    try {
+      setFase("Creo l'ad…");
+      const p = await fetch("/api/studio/progetto", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nome: nome.trim() || `Podcast — ${nomeDi(idOspite) || "intervista"}`,
+          stile: "podcast", formato, scheletro: false,
+          avatar_id: Number(idOspite) || undefined,
+          host_avatar_id: Number(idConduce) || undefined,
+        }),
+      }).then((x) => x.json());
+      if (!p.ok) throw new Error(p.error ?? "progetto non creato");
+
+      // Il set sul progetto: da qui in poi entra in ogni immagine dell'ad,
+      // anche in quelle che aggiungerai domani dallo Storyboard.
+      if (luogoUrl) {
+        await fetch("/api/studio/progetto", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "set", id: p.id, url: luogoUrl, nota: luogoDesc.slice(0, 300) }),
+        }).catch(() => null);
+      }
+
+      setFase("Scrivo le scene e le regie… (mezzo minuto)");
+      const a = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          azione: "applica", progetto_id: p.id, battute,
+          avatar_conduce: Number(idConduce) || undefined,
+          avatar_ospite: Number(idOspite) || undefined,
+          frame_conduce: frameConduce, frame_ospite: frameOspite,
+        }),
+      }).then((x) => x.json());
+      // L'ad esiste comunque: si arriva sullo Storyboard con l'errore vero in
+      // mano, non su una pagina bianca.
+      if (!a.ok) setErr(`Ad creata; le scene non sono partite: ${a.error ?? ""}`);
+      router.push(`/studio/${p.id}`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+      setBusy(false);
+    }
+  }
+
+  const ok1 = idConduce !== "" && idOspite !== "" && idConduce !== idOspite;
+  const ok2 = !!luogoUrl;
+  const ok3 = !!frameConduce && !!frameOspite;
+  const ok4 = battute.length > 0;
+  const puoi = (n: number) => n === 1 || (n === 2 && ok1) || (n === 3 && ok1 && ok2) || (n === 4 && ok3) || (n === 5 && ok4);
+
+  return (
+    <div className="pgd">
+      <div className="pgd-head">
+        <h1>🎙 Conversazione podcast</h1>
+        <p>Il formato più facile da rovinare: due persone, un posto solo, e ogni clip deve sembrare girata nello stesso minuto delle altre. Qui il materiale si blocca prima delle parole.</p>
+      </div>
+
+      <div className="pgd-passi" role="tablist">
+        {PASSI.map((p) => (
+          <button key={p.n} type="button" role="tab" aria-selected={passo === p.n}
+            className={`pgd-passo ${passo === p.n ? "on" : ""} ${passo > p.n ? "fatto" : ""}`}
+            disabled={!puoi(p.n)}
+            onClick={() => puoi(p.n) && setPasso(p.n as 1 | 2 | 3 | 4 | 5)}>
+            <span className="pgd-n">{passo > p.n ? "✓" : p.n}</span> {p.eti}
+          </button>
+        ))}
+      </div>
+      <p className="pgd-guida">{PASSI[passo - 1].guida}</p>
+
+      <div className="pgd-corpo">
+        {passo === 1 && (
+          <div className="pgd-due">
+            {(["conduce", "ospite"] as const).map((ruolo) => {
+              const id = ruolo === "conduce" ? idConduce : idOspite;
+              const setId = ruolo === "conduce" ? setIdConduce : setIdOspite;
+              const asp = ruolo === "conduce" ? aspettoConduce : aspettoOspite;
+              const setAsp = ruolo === "conduce" ? setAspettoConduce : setAspettoOspite;
+              const av = avatars.find((a) => String(a.id) === id);
+              return (
+                <div className="pgd-card" key={ruolo}>
+                  <b>{ruolo === "conduce" ? "🎤 Chi conduce" : "💬 Chi risponde"}</b>
+                  <em>{ruolo === "conduce" ? "Fa le domande, apre e chiude." : "L'esperto: è il volto che vende."}</em>
+                  <select value={id} onChange={(e) => setId(e.target.value)}>
+                    <option value="">Scegli un avatar…</option>
+                    {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}{a.reference_urls?.length ? "" : " (senza foto)"}</option>)}
+                  </select>
+                  {av && !av.reference_urls?.length && (
+                    <p className="pgd-warn">Questo avatar non ha foto di riferimento: il volto cambierà da una clip all&apos;altra. Generane un ritratto dalla libreria avatar prima di continuare.</p>
+                  )}
+                  {av?.reference_urls?.length ? (
+                    <div className="pgd-foto">
+                      {av.reference_urls.slice(0, 3).map((u) => (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img key={u} src={u} alt="" />
+                      ))}
+                    </div>
+                  ) : null}
+                  <textarea rows={2} value={asp} onChange={(e) => setAsp(e.target.value)}
+                    placeholder="Com'è vestito: «maglione blu a collo alto, orologio nero» — resta identico in tutte le clip" />
+                </div>
+              );
+            })}
+            {idConduce !== "" && idConduce === idOspite && (
+              <p className="pgd-warn">Sono la stessa persona: un&apos;intervista con un avatar solo è qualcuno che si risponde da solo, e si vede al primo stacco.</p>
+            )}
+            {/* Il cast vocale: due volti con la stessa voce è lo stesso errore
+                dei due volti uguali, ma sull'audio — e si sente al primo
+                stacco, dopo aver pagato tutte le clip. */}
+            {ok1 && avatarConduce?.voice_id && avatarOspite?.voice_id && avatarConduce.voice_id === avatarOspite.voice_id && (
+              <p className="pgd-warn">I due hanno la <b>stessa voce</b>: l&apos;intervista suonerà come una persona sola. Cambiane una dalla libreria avatar.</p>
+            )}
+            {ok1 && (!avatarConduce?.voice_id || !avatarOspite?.voice_id) && (
+              <p className="pgd-warn">
+                {!avatarConduce?.voice_id && !avatarOspite?.voice_id
+                  ? "Nessuno dei due ha una voce assegnata: parleranno entrambi con la voce del progetto, cioè la stessa."
+                  : `${!avatarConduce?.voice_id ? nomeDi(idConduce) : nomeDi(idOspite)} non ha una voce assegnata: prenderà quella del progetto. Assegnagliela dalla libreria avatar per tenere il cast separato.`}
+              </p>
+            )}
+          </div>
+        )}
+
+        {passo === 2 && (
+          <div className="pgd-gen">
+            <textarea rows={3} value={luogoDesc} onChange={(e) => setLuogoDesc(e.target.value)}
+              placeholder="Dove siete: «studio caldo, due poltrone, microfoni a braccio, libreria dietro, luce morbida di lato». Vuoto = uno studio podcast standard." />
+            <div className="pgd-azioni">
+              <button className="sb-all" type="button" disabled={busy || attesa !== null} onClick={() => genera("luogo")}>
+                {attesa === "luogo" ? "Genero il set…" : luogoUrl ? "↻ Rigenera il set" : "✦ Genera il set"}
+              </button>
+              {luogoUrl && <span className="pgd-ok">Set pronto — entra in ogni generazione di questa ad.</span>}
+            </div>
+            {luogoUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img className="pgd-anteprima" src={luogoUrl} alt="Il set" />
+            )}
+            <p className="pgd-nota">Il set si genera <b>vuoto</b>, senza persone: una foto con qualcuno dentro diventa un riferimento ambiguo e il modello copia anche lui — le due inquadrature nascerebbero con la stessa faccia in due punti diversi.</p>
+          </div>
+        )}
+
+        {passo === 3 && (
+          <div className="pgd-due">
+            {(["ospite", "conduce"] as const).map((ruolo) => {
+              const url = ruolo === "conduce" ? frameConduce : frameOspite;
+              const chi = ruolo === "conduce" ? avatarConduce : avatarOspite;
+              return (
+                <div className="pgd-card" key={ruolo}>
+                  <b>{ruolo === "conduce" ? "Camera 2 — chi conduce" : "Camera 1 — chi risponde"}</b>
+                  <em>{chi?.name ?? "—"}: seduto in quel set, mezzo busto, microfono in basso.</em>
+                  {url
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    ? <img className="pgd-anteprima" src={url} alt="" />
+                    : <div className="pgd-vuoto">Non ancora generata</div>}
+                  <button className="tk-btn" type="button" disabled={busy || attesa !== null || !luogoUrl}
+                    onClick={() => genera(ruolo)}>
+                    {attesa === ruolo ? "Genero…" : url ? "↻ Rigenera" : "✦ Genera l'inquadratura"}
+                  </button>
+                </div>
+              );
+            })}
+            <p className="pgd-nota">Le foto dell&apos;avatar tengono il volto, il set tiene la stanza: vanno allegati <b>insieme</b>, o esce la faccia giusta in un&apos;altra stanza. Ogni clip di quella persona partirà da questo fotogramma.</p>
+          </div>
+        )}
+
+        {passo === 4 && (
+          <div className="pgd-gen">
+            <textarea rows={10} value={testo} onChange={(e) => setTesto(e.target.value)}
+              placeholder={`Incolla il copione. Se dice chi parla è meglio:\n\n${nomeDi(idConduce) || "Giulia"}: Partiamo dall'inizio — perché succede?\n${nomeDi(idOspite) || "Marco"}: Perché la mandibola scivola indietro…`} />
+            <div className="pgd-azioni">
+              <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={interpreta}>
+                {busy ? (fase ?? "Leggo…") : "✦ Leggi chi parla"}
+              </button>
+              {via && (
+                <span className="pgd-ok">
+                  {via === "lettura" ? "Letto dal copione: attribuzione certa." : "Dedotto da Claude: ricontrolla i turni qui sotto."}
+                </span>
+              )}
+            </div>
+            {avvisi.map((a, i) => <p className="pgd-warn" key={i}>{a}</p>)}
+            {battute.length > 0 && (
+              <div className="pgd-turni">
+                {battute.map((b, i) => (
+                  <div className={`pgd-turno ${b.ruolo}`} key={i}>
+                    <button type="button" className="pgd-chi" onClick={() => inverti(i)}
+                      title="Cambia chi parla">
+                      {b.ruolo === "conduce" ? `🎤 ${nomeDi(idConduce) || "Conduce"}` : `💬 ${nomeDi(idOspite) || "Ospite"}`}
+                    </button>
+                    <p>{b.speech}</p>
+                    <span className="pgd-sec">{b.durata}s{b.spezzata ? " · pezzo" : ""}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {passo === 5 && (
+          <div className="pgd-gen">
+            <input value={nome} onChange={(e) => setNome(e.target.value)}
+              placeholder={`Nome dell'ad (es. Podcast — ${nomeDi(idOspite) || "l'intervista"})`} />
+            <select value={formato} onChange={(e) => setFormato(e.target.value)}>
+              <option value="9:16">9:16 verticale (Reels, TikTok)</option>
+              <option value="1:1">1:1 quadrato</option>
+              <option value="16:9">16:9 orizzontale</option>
+            </select>
+            <div className="pgd-riepilogo">
+              <div><b>{battute.length}</b><span>clip</span></div>
+              <div><b>{battute.reduce((t, b) => t + b.durata, 0)}s</b><span>durata</span></div>
+              <div><b>{battute.filter((b) => b.ruolo === "conduce").length}</b><span>domande</span></div>
+              <div><b>{battute.filter((b) => b.ruolo === "ospite").length}</b><span>risposte</span></div>
+            </div>
+            <p className="pgd-nota">Adesso nascono solo le <b>scene</b>: testo, regia, volto e fotogramma di partenza. Nessun frame e nessuna clip vengono pagati — si rivede tutto nello Storyboard e si genera da lì.</p>
+            <button className="sb-all" type="button" disabled={busy || !ok4} onClick={crea}>
+              {busy ? (fase ?? "Creo…") : "✦ Crea l'ad e vai allo Storyboard"}
+            </button>
+          </div>
+        )}
+
+        {err && <p className="pgd-err">{err}</p>}
+      </div>
+
+      <div className="pgd-piede">
+        {passo > 1 && <button className="tk-btn" type="button" onClick={() => setPasso((p) => (p - 1) as 1 | 2 | 3 | 4 | 5)}>← Indietro</button>}
+        {passo < 5 && (
+          <button className="sb-all" type="button" disabled={!puoi(passo + 1)}
+            onClick={() => setPasso((p) => (p + 1) as 1 | 2 | 3 | 4 | 5)}
+            title={!puoi(passo + 1) ? "Completa questa tappa: serve per la continuità delle clip" : undefined}>
+            Avanti →
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

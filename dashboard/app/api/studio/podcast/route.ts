@@ -97,7 +97,10 @@ export async function POST(req: Request) {
         { url: luogoUrl, ruolo: "luogo", etichetta: "the room: keep walls, furniture and lighting identical" },
         ...foto.map((u) => ({ url: u, ruolo: "avatar", etichetta: `the face of ${nome}` })),
       ],
-      projectId: body.progetto_id ?? null, avatarId,
+      projectId: body.progetto_id ?? null,
+      // NON si aggancia all'avatar: un'inquadratura è il fotogramma di una
+      // scena, non un ritratto — finire fra le foto di riferimento bloccate
+      // dell'avatar cambierebbe la sua identità in tutte le altre ads.
       op: `podcast-inquadratura-${ruolo}`,
     });
     return r.ok

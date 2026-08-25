@@ -56,6 +56,12 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   // chiede al CEO di fare il lavoro che il sistema sa già fare — struttura dal
   // flow, parole dalla Bibbia. Chi vuole scrivere a mano lo spegne.
   const [copySubito, setCopySubito] = useState(true);
+  // Il copy già scritto: chi ce l'ha non deve farlo riscrivere all'AI. Il
+  // testo viene INTERPRETATO — timestamp, direzioni [ON SCREEN], separatori —
+  // e diventa scene con le durate vere e le regie scritte sopra le sue
+  // indicazioni. È l'import del copione, portato dov'era il buco: al momento
+  // in cui l'ad nasce, invece che dopo, dentro un dialog da cercare.
+  const [copyMio, setCopyMio] = useState("");
   const [err, setErr] = useState<string | null>(null);
 
   // L'anteprima di ogni stile: lo stesso avatar (Lorenzo) generato nello
@@ -122,6 +128,19 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
           body: JSON.stringify({ azione: "applica", progetto_id: j.id, flow: flowScelto }),
         });
       }
+      // Il copy incollato vince su tutto: se ce l'hai già scritto, l'AI non
+      // deve inventarne un altro — lo legge e lo trasforma in scene.
+      if (copyMio.trim()) {
+        setFase(t("Interpreto il tuo copy: scene, durate e regie…"));
+        const imp = await fetch("/api/studio/importa", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ progetto_id: j.id, testo: copyMio, sostituisci: true }),
+        }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+        if (!imp.ok) setErr(`${t("Ad creata; il copy incollato non è stato applicato:")} ${imp.error ?? ""}`);
+        router.push(`/studio/${j.id}`);
+        return;
+      }
+
       // E poi il copy, subito: vale sia col flow scelto sia coi 7 beat
       // standard — ogni scena sa comunque che posizione occupa nella vendita.
       // Su un progetto VUOTO non c'è niente da scrivere, e non si finge.
@@ -320,7 +339,14 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                     </div>
                   )}
                 </>)}
-                {flow !== "vuoto" && (
+                <label className="snp-copy-mio">
+                  <b>{t("Hai già il copy? Incollalo qui")}</b>
+                  <em>{t("L'AI lo interpreta: riconosce i timestamp come durate vere, le direzioni [ON SCREEN] come inserti b-roll, i separatori come blocchi — e scrive la regia di ogni scena sopra le tue indicazioni. Vuoto = scrive lei dalla Bibbia.")}</em>
+                  <textarea rows={4} value={copyMio} disabled={busy}
+                    onChange={(e) => setCopyMio(e.target.value)}
+                    placeholder={t("[00:00 – 00:03] [ON SCREEN: lo store vuoto]\nQuesto è un cimitero di soldi.\n\n[00:03 – 00:09]\nHo costruito un brand da zero e l'ho venduto…")} />
+                </label>
+                {flow !== "vuoto" && !copyMio.trim() && (
                   <label className="snp-copy">
                     <input type="checkbox" checked={copySubito} disabled={busy}
                       onChange={(e) => setCopySubito(e.target.checked)} />
@@ -346,7 +372,9 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                 ) : (
                   <button className="sb-all" onClick={crea} disabled={busy || !passo2ok} type="button"
                     title={!passo2ok ? t("Serve un nome — e l'avatar, se lo stile lo richiede") : undefined}>
-                    {busy ? (fase ?? t("Creo…")) : copySubito && flow !== "vuoto" ? `✍ ${t("Crea e scrivi l'ad")}` : `✦ ${t("Crea l'ad")}`}
+                    {busy ? (fase ?? t("Creo…"))
+                      : copyMio.trim() ? `✍ ${t("Crea l'ad dal mio copy")}`
+                        : copySubito && flow !== "vuoto" ? `✍ ${t("Crea e scrivi l'ad")}` : `✦ ${t("Crea l'ad")}`}
                   </button>
                 )}
               </div>
