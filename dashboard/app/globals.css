@@ -13143,3 +13143,13 @@ a.clh-av:hover { border-color: var(--accent); }
 .flx-lato-righe span { display: flex; justify-content: space-between; color: var(--muted); }
 .flx-lato .skl-ghost { text-align: center; }
 @media (max-width: 900px) { .flx-lato { display: none; } }
+
+/* ── Import copione ── */
+.imp-testo { width: 100%; font: 12px/1.6 ui-monospace, "SF Mono", Menlo, monospace;
+  background: color-mix(in srgb, var(--panel, #14161c) 60%, transparent);
+  border: 1px solid var(--border); border-radius: 12px; padding: 12px; resize: vertical; }
+.imp-testo:focus { outline: none; border-color: var(--accent); }
+.imp-esito { border: 1px solid color-mix(in srgb, var(--good, #3ecf8e) 45%, transparent);
+  border-radius: 12px; padding: 10px 14px; font-size: 12.5px; }
+.imp-esito ul { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px;
+  color: var(--warn, #e5b158); font-size: 11.5px; line-height: 1.5; }

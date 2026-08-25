@@ -13,6 +13,7 @@ import StileRegole from "@/components/StileRegole";
 import StudioModelli from "@/components/StudioModelli";
 import StudioVariante from "@/components/StudioVariante";
 import StudioTraduci from "@/components/StudioTraduci";
+import StudioImporta from "@/components/StudioImporta";
 import RegiaIdea from "@/components/RegiaIdea";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { MANI_OPZIONI } from "@/lib/studio/prompting";
@@ -930,6 +931,8 @@ export default function StudioBoard({
             title={t("L'ad come canvas a nodi: copione, frame, clip e voce con i loro controlli")}>
             ⧉ {t("Flusso")}
           </Link>
+          {/* L'import vive dove serve: un copione scritto fuori diventa l'ad. */}
+          <StudioImporta progettoId={progettoId} />
           <button className="sb-all" onClick={generaTutto} disabled={busy.tutto} type="button">
             {busy.tutto ? t("In lavorazione…") : `▶ ${t("Genera tutto")}`}
           </button>

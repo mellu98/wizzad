@@ -48,6 +48,12 @@ export type Richiesta = {
    * solo come contesto — ambiente, luce e palette restano quelli.
    */
   regiaPrima?: string | null;
+  /**
+   * L'indicazione visiva scritta NEL copione incollato ([ON SCREEN: …]).
+   * Non è una regia: è la volontà di chi ha scritto l'ad, e la regia deve
+   * realizzarla — non ignorarla e non ricopiarla com'è.
+   */
+  indicazione?: string | null;
 };
 
 export async function scriviRegie(progettoId: number, richieste: Richiesta[]): Promise<EsitoRegia> {
@@ -94,12 +100,15 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
       : `${riga}${(s.prompt ?? "").trim() ? `\n   regia (già girata, non si tocca): ${s.prompt!.trim()}` : ""}`;
   }).join("\n");
 
+  const indicazioneDi = new Map(richieste.map((r) => [r.id, (r.indicazione ?? "").trim()]));
   const briefing = daScrivere.map((s) => {
     const sez = sezioneDiScena(s.section, s.beat);
+    const ind = indicazioneDi.get(s.id) ?? "";
     return [
       `— id ${s.id} · scena ${s.idx} · ${s.duration_s}s`,
       sez ? `  cosa deve ottenere: ${sez.obiettivo}` : "",
       sez ? `  clip consigliata: ${sez.clip}` : "",
+      ind ? `  indicazione visiva dal copione (la regia la realizza, non la ignora): ${ind}` : "",
       s.shot ? `  mani: ${s.shot === "prodotto" ? "tiene il prodotto e lo mostra" : "libere, nessun oggetto in mano"}` : "",
       s.mood ? `  umore: ${s.mood}` : "",
       `  battuta (non modificabile): «${(s.speech ?? "").trim()}»`,
