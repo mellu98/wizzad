@@ -87,7 +87,7 @@ export const CAPACITA: Capacita[] = [
     nome: "Clipping",
     icona: "✂",
     tagline: "Un video lungo diventa dieci verticali, coi sottotitoli sui tempi veri",
-    menu: "Da long-form a clip verticali, e gli account che studi",
+    menu: "Il long-form diventa dieci clip verticali",
     titolo: "Il materiale che hai già,\ntagliato dove regge.",
     sottotitolo:
       "Lo Studio fabbrica ads dal nulla; il Clipping taglia i video che esistono già. Carichi un long-form — intervista, podcast, live — e ne escono i momenti che reggono staccati dal resto, montati coi sottotitoli precisi al fotogramma.",
@@ -137,7 +137,7 @@ export const CAPACITA: Capacita[] = [
     nome: "Analitica e Control Tower",
     icona: "◴",
     tagline: "Il P&L vero, e la soglia oltre cui un'inserzione perde soldi",
-    menu: "Il conto economico dagli ordini reali, e i verdetti sulle ads",
+    menu: "P&L reale e verdetti sulle ads",
     titolo: "I numeri che decidono,\ncalcolati dagli ordini veri.",
     sottotitolo:
       "Colleghi Meta e lo store e il conto si fa da solo: consegnato, giacenze, resi, incassato. Sopra ci sta la Control Tower, che dice fino a quanto puoi pagare un ordine e quali inserzioni stanno sotto il muro.",
@@ -186,7 +186,7 @@ export const CAPACITA: Capacita[] = [
     nome: "Track'em",
     icona: "◎",
     tagline: "Tracciamento first-party, e ogni ordine torna alla sua campagna",
-    menu: "Eventi dal tuo dominio, attribuzione onesta degli ordini veri",
+    menu: "Attribuzione onesta degli ordini veri",
     titolo: "Sai quale inserzione\nha pagato quell'ordine.",
     sottotitolo:
       "Lo script gira sul tuo dominio, quindi gli adblock non lo tolgono di mezzo. Gli eventi vanno a Meta con lo stesso identificativo del browser — niente doppi conteggi — e gli ordini veri tornano alla campagna che li ha generati.",
@@ -234,7 +234,7 @@ export const CAPACITA: Capacita[] = [
     nome: "Agenti e Bibbia",
     icona: "◈",
     tagline: "Esecuzioni verificate, e la conoscenza che alimenta tutto",
-    menu: "Hermes, task con prova di esecuzione, Bibbia del brand, MCP",
+    menu: "Hermes, la Bibbia del brand e l'MCP",
     titolo: "Un agente che dice «fatto»\nsolo dopo averlo riletto.",
     sottotitolo:
       "Hermes non produce piani da leggere: esegue, e ogni esecuzione lascia una traccia — quali strumenti ha usato, cosa ha scritto nel database, quanto è costata. La Bibbia del brand è la conoscenza da cui parte ogni cosa.",

@@ -150,12 +150,12 @@ export default function SitoNav() {
               <b className="sn2-feat-tit">Cosa ci fai: ads pronte da pubblicare</b>
               <div className="sn2-feat-usi">
                 {([
-                  { ic: "🎬", nome: "Mini-VSL e VSL", cosa: "copione lungo sui flow di vendita, b-roll dove serve" },
-                  { ic: "👤", nome: "UGC col tuo avatar", cosa: "video reali con la stessa faccia in ogni clip" },
-                  { ic: "🧱", nome: "Ads animate", cosa: "claymation, cartoon, il monologo del cattivo" },
-                  { ic: "🖼", nome: "Statiche in blocco", cosa: "riferimenti × lingue × varianti, costo dichiarato" },
-                  { ic: "🌍", nome: "Stessa ad, altra lingua", cosa: "si ridoppia, non si rigira: un decimo del costo" },
-                  { ic: "🎞", nome: "Montaggio pronto", cosa: "editor con tracce, sottotitoli sui tempi veri" },
+                  { ic: "🎬", nome: "Mini-VSL e VSL", cosa: "copione lungo sui flow di vendita" },
+                  { ic: "👤", nome: "UGC col tuo avatar", cosa: "la stessa faccia in ogni clip" },
+                  { ic: "🧱", nome: "Ads animate", cosa: "claymation, cartoon, plastilina" },
+                  { ic: "🖼", nome: "Statiche in blocco", cosa: "riferimenti × lingue × varianti" },
+                  { ic: "🌍", nome: "Stessa ad, altra lingua", cosa: "si ridoppia, non si rigira" },
+                  { ic: "🎞", nome: "Montaggio pronto", cosa: "sottotitoli sui tempi veri" },
                 ] as const).map((u) => (
                   <Link className="sn2-uso" key={u.nome} href="/capacita/studio" onClick={() => setMenu(false)}>
                     <i>{u.ic}</i>
@@ -168,9 +168,8 @@ export default function SitoNav() {
               <span className="sn2-feat-eti">✳ COL TUO CLAUDE, IN AUTOMATICO</span>
               <b className="sn2-feat-tit">Un messaggio, e fa tutto da solo</b>
               <em>
-                «Fammi un&apos;ad sul processo ai tre modelli»: dal tuo Claude legge la
-                Bibbia del brand, crea il progetto, scrive il copione e avvia scene e
-                clip — con gli strumenti veri di Jarvis.
+                Scrivi cosa vuoi dal tuo Claude: legge la Bibbia del brand, scrive il
+                copione e avvia scene e clip da solo.
               </em>
               <span className="sn2-claude-cta">Guarda come si collega →</span>
             </Link>
