@@ -153,6 +153,19 @@ export default function Home() {
         </div>
       </header>
 
+      {/* ── Il ticker dei motori: scorre, come sulle piattaforme vere ── */}
+      <div className="lp2-ticker" aria-label="I motori con cui si lavora">
+        <div className="lp2-ticker-riga">
+          {[0, 1].map((giro) => (
+            <span key={giro} aria-hidden={giro === 1}>
+              {["Kling 3.0", "Nano Banana 2", "Nano Banana Pro", "ElevenLabs", "InfiniTalk", "Volcengine Lip-Sync", "Sora 2", "Higgsfield Soul", "Scribe", "Claude"].map((m) => (
+                <i key={m}><b>{m}</b><em>·</em></i>
+              ))}
+            </span>
+          ))}
+        </div>
+      </div>
+
       {/* ── La striscia: la prova visiva ────────────────────────────── */}
       <section className="lp2-striscia" aria-label="Lo stesso avatar in venti stili">
         <p className="lp2-striscia-eti">Lo stesso avatar. Venti stili. Generato qui dentro.</p>
@@ -274,6 +287,42 @@ export default function Home() {
             <div className="lp2-fl-fig lp2-fl-5"><i /><i /><i /></div>
             <b>Monta e consegna</b>
             <p>Editor con le tracce, sottotitoli sui tempi veri, musica col ducking — e l&apos;ad esce pronta, anche tradotta e ridoppiata in un&apos;altra lingua.</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Dove finiscono i risultati ───────────────────────────────── */}
+      <section className="lp2-sez" id="usi">
+        <p className="lp2-kicker">DOVE LI USI</p>
+        <h2>Quello che esce da qui<br /><em>ha già un posto dove andare.</em></h2>
+        <p className="lp2-sez-sub">
+          Ogni formato nasce per la sua destinazione: verticale col montaggio pronto,
+          statiche col testo dentro, copione tagliato sulla durata che la piattaforma regge.
+        </p>
+        <div className="lp2-usi">
+          <div className="lp2-uso grande">
+            <Segnaposto tipo="video" ratio="16 / 10"
+              cosa="Un'ad claymation 9:16 che gira col telefono in mano: hook, sottotitoli grossi, CTA — 20s in loop, presa da una campagna vera." />
+            <b>Ads per Meta e TikTok</b>
+            <p>9:16 pronte dal montaggio: hook che ferma il pollice, sottotitoli sui tempi veri, varianti senza ripagare le clip.</p>
+          </div>
+          <div className="lp2-uso grande">
+            <Segnaposto tipo="video" ratio="16 / 10"
+              cosa="Il tribunale del pelato: 15s della VSL con i b-roll che entrano sul parlato — si vede che copione lungo e inserti convivono." />
+            <b>VSL e lezioni</b>
+            <p>Il copione lungo col metodo: voce unica per tutta l&apos;ad, b-roll dove l&apos;argomento si dimostra, import del copione scritto fuori.</p>
+          </div>
+          <div className="lp2-uso">
+            <Segnaposto tipo="foto" ratio="16 / 10"
+              cosa="Griglia 3×3 di statiche: stesso riferimento in tre lingue e tre varianti, col testo dentro l'immagine." />
+            <b>Statiche per il feed</b>
+            <p>Riferimenti × lingue × varianti, col testo dentro l&apos;immagine e il costo dichiarato prima di partire.</p>
+          </div>
+          <div className="lp2-uso">
+            <Segnaposto tipo="foto" ratio="16 / 10"
+              cosa="La stessa ad in due lingue affiancate: stesso girato, labiale rifatto — il fotogramma che racconta il ridoppio." />
+            <b>Mercati e lingue diverse</b>
+            <p>L&apos;ad che funziona passa di lingua tenendo le clip: transcreazione del copione e ridoppio, un decimo del costo di rigirare.</p>
           </div>
         </div>
       </section>
