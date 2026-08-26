@@ -1,7 +1,7 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
 import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
-  diagnosiMontaggio, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio } from "../lib/studio/montaggio";
+  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio } from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -189,6 +189,30 @@ ok(o2.x === undefined && o2.size === undefined, "una scritta classica resta clas
 
   ok(diagnosiMontaggio({ ...base, sottotitoli: false, overlay: [{ testo: "X", da: 99, a: 102, pos: "basso" }] }, sc)
       .rilievi[0].gravita === "blocca", "chi blocca viene prima di chi va verificato");
+}
+
+
+// Un rilievo deve portare DOVE si risolve: senza il bersaglio, chi legge deve
+// ricercarsi a mano quale scritta o quale scena. Ed è anche l'unico rimedio
+// che l'editor offre con un clic — perché «fuori tempo» non è una scelta di
+// chi monta, è l'effetto di un taglio fatto altrove.
+{
+  const sc: ScenaPerMontaggio[] = [
+    { id: 1, idx: 1, beat: null, speech: "Uno.", duration_s: 6, video_url: "https://v/1.mp4", start_image_url: null, audio_url: null },
+  ];
+  const m: Montaggio = { versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }], overlay: [{ testo: "X", da: 20, a: 24, pos: "basso" }], sottotitoli: true };
+  const d = diagnosiMontaggio(m, sc);
+  const r = d.rilievi.find((x) => x.su === "scritta");
+  ok(r?.dove === 0, "il rilievo punta all'indice della scritta");
+
+  const dentro = riportaDentro(m.overlay[0], d.durata);
+  ok(dentro.a <= d.durata + 0.001, `riportata dentro: finisce a ${dentro.a} su ${d.durata}`);
+  ok(Math.abs((dentro.a - dentro.da) - 4) < 0.001, "e la durata di 4s si conserva, perché ci sta");
+
+  // Quando NON ci sta, si accorcia invece di uscire dall'inizio: una scritta
+  // che comincia a -3 secondi è peggio di una scritta più corta.
+  const stretta = riportaDentro({ testo: "X", da: 20, a: 40, pos: "basso" }, 6);
+  ok(stretta.da >= 0 && stretta.a <= 6, `si accorcia invece di sforare: ${stretta.da}–${stretta.a}`);
 }
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);

@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio,
+  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio, riportaDentro,
   FONT_SOTTOTITOLI, fontStack,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
@@ -739,7 +739,29 @@ export default function StudioEditor({
               </div>
               <ul>
                 {diagnosi.rilievi.map((r, i) => (
-                  <li key={i} className={r.gravita}>{r.cosa}</li>
+                  <li key={i} className={r.gravita}>
+                    <span>{r.cosa}</span>
+                    {/* Ogni rilievo porta dove si risolve: un problema
+                        dichiarato che non ti ci porta è metà lavoro. */}
+                    {r.su === "segmento" && r.dove != null && (
+                      <button type="button" onClick={() => {
+                        setSel(r.dove!);
+                        setPlayhead(scaletta[r.dove!]?.inizio ?? 0);
+                        setApriDiagnosi(false);
+                      }}>{t("portami lì")}</button>
+                    )}
+                    {r.su === "scritta" && r.dove != null && (
+                      <button type="button" onClick={() => {
+                        // L'unico rimedio con un clic, e ha una ragione: «fuori
+                        // tempo» non è una scelta di chi monta — è l'effetto di
+                        // un taglio fatto altrove.
+                        cambia((m) => ({
+                          ...m,
+                          overlay: m.overlay.map((o, j) => j === r.dove ? riportaDentro(o, diagnosi.durata) : o),
+                        }));
+                      }}>{t("riportala dentro")}</button>
+                    )}
+                  </li>
                 ))}
               </ul>
             </div>

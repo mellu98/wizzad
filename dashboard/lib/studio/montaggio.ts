@@ -348,7 +348,27 @@ export type RilievoMontaggio = {
   cosa: string;
   /** l'indice del segmento o dell'overlay a cui si riferisce, quando ce n'è uno */
   dove?: number;
+  /** su cosa punta `dove`: un rilievo che dice il problema e non porta dove si
+   *  risolve è metà lavoro — è la stessa regola di /domande, dove ogni
+   *  risposta porta dove si AGISCE e non dove si guarda. */
+  su?: "segmento" | "scritta";
 };
+
+/**
+ * Riporta una scritta dentro il video.
+ *
+ * È l'unico rimedio che l'editor offre con un clic, e ha una ragione precisa:
+ * il tempo di un overlay vive sul montaggio, quindi «fuori tempo» non è una
+ * scelta di chi monta — è un effetto collaterale di un taglio fatto altrove.
+ * Riportarla dentro conserva la DURATA quando ci sta; se non ci sta, la
+ * accorcia invece di spostarla oltre l'inizio.
+ */
+export function riportaDentro(o: Overlay, durata: number): Overlay {
+  const lunga = Math.max(0.3, o.a - o.da);
+  const da = Math.max(0, Math.min(o.da, durata - Math.min(lunga, durata)));
+  const a = Math.min(durata, da + lunga);
+  return { ...o, da: Math.round(da * 10) / 10, a: Math.round(a * 10) / 10 };
+}
 
 export function diagnosiMontaggio(
   mont: Montaggio,
@@ -376,12 +396,12 @@ export function diagnosiMontaggio(
   mont.overlay.forEach((o, i) => {
     if (o.da >= durata) {
       out.push({
-        gravita: "blocca", dove: i,
+        gravita: "blocca", dove: i, su: "scritta",
         cosa: `La scritta «${o.testo.slice(0, 30)}» comincia al secondo ${o.da.toFixed(1)}, ma il video finisce a ${durata}: non si vedrà mai.`,
       });
     } else if (o.a > durata + 0.05) {
       out.push({
-        gravita: "verifica", dove: i,
+        gravita: "verifica", dove: i, su: "scritta",
         cosa: `La scritta «${o.testo.slice(0, 30)}» dovrebbe restare fino al secondo ${o.a.toFixed(1)}, ma il video finisce prima: verrà tagliata.`,
       });
     }
@@ -395,13 +415,13 @@ export function diagnosiMontaggio(
     if (!s) return; // già scartato dalla normalizzazione
     if (!s.video_url && !s.start_image_url) {
       out.push({
-        gravita: "verifica", dove: i,
+        gravita: "verifica", dove: i, su: "segmento",
         cosa: `La scena ${s.idx} non ha né clip né immagine: nel video diventerà una card di testo.`,
       });
     }
     if (durataSegmento(seg, s) > CLIP_LUNGA_S) {
       out.push({
-        gravita: "verifica", dove: i,
+        gravita: "verifica", dove: i, su: "segmento",
         cosa: `La scena ${s.idx} dura ${durataSegmento(seg, s).toFixed(0)}s di fila: sopra i ${CLIP_LUNGA_S} il ritmo si siede. Tagliala o spezzala.`,
       });
     }
@@ -414,7 +434,7 @@ export function diagnosiMontaggio(
     const s = perId.get(primo.scena_id);
     if (s && (primo.muta || !(s.speech ?? "").trim())) {
       out.push({
-        gravita: "verifica", dove: 0,
+        gravita: "verifica", dove: 0, su: "segmento",
         cosa: "L'ad si apre su una clip senza parlato: i primi due secondi decidono se qualcuno resta.",
       });
     }
