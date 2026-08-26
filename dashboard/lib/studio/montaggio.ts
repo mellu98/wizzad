@@ -321,3 +321,129 @@ export function normalizzaMontaggio(
     scartati,
   };
 }
+
+// ── La diagnosi del montaggio ───────────────────────────────────────────────
+//
+// Un montaggio può essere formalmente valido e sbagliato per un'ad: durare
+// due minuti quando il feed ne regge trenta secondi, aprirsi su una clip muta,
+// avere una scritta che comincia dopo la fine del video. Nessuna di queste
+// cose rompe il render — si scoprono guardando l'MP4, cioè dopo aver pagato
+// tutte le clip e aspettato il montaggio.
+//
+// Qui non si corregge niente: si DICHIARA. Il montaggio è una scelta del CEO,
+// e un editor che sistema da solo il lavoro di chi monta è un editor che gli
+// toglie il mestiere. Ma tacere su una scritta che non comparirà mai non è
+// rispetto: è un'omissione.
+
+/** Le durate che il feed regge davvero, in secondi. Oltre l'ultima, il pollice
+ *  scorre: non è una regola nostra, è come sono fatti i posizionamenti. */
+export const DURATE_TIPICHE = [15, 30, 60, 90] as const;
+
+/** Oltre questi secondi una singola clip diventa una pausa nel ritmo. */
+export const CLIP_LUNGA_S = 12;
+
+export type RilievoMontaggio = {
+  /** `blocca` = il video esce sbagliato. `verifica` = da guardare. */
+  gravita: "blocca" | "verifica";
+  cosa: string;
+  /** l'indice del segmento o dell'overlay a cui si riferisce, quando ce n'è uno */
+  dove?: number;
+};
+
+export function diagnosiMontaggio(
+  mont: Montaggio,
+  scene: ScenaPerMontaggio[],
+): { rilievi: RilievoMontaggio[]; durata: number } {
+  const perId = new Map(scene.map((s) => [s.id, s]));
+  const out: RilievoMontaggio[] = [];
+
+  let durata = 0;
+  for (const seg of mont.segmenti) {
+    const scena = seg.tipo === "scena" ? perId.get(seg.scena_id) ?? null : null;
+    durata += durataSegmento(seg, scena);
+  }
+  durata = Math.round(durata * 10) / 10;
+
+  if (mont.segmenti.length === 0) {
+    out.push({ gravita: "blocca", cosa: "Il montaggio è vuoto: non c'è niente da renderizzare." });
+    return { rilievi: out, durata };
+  }
+
+  // Le scritte che non compariranno MAI. È il difetto più silenzioso di tutti:
+  // il tempo di un overlay vive sul montaggio, e basta togliere un segmento o
+  // stringere una clip perché la scritta finisca oltre la fine del video —
+  // senza che niente cambi aspetto nell'editor.
+  mont.overlay.forEach((o, i) => {
+    if (o.da >= durata) {
+      out.push({
+        gravita: "blocca", dove: i,
+        cosa: `La scritta «${o.testo.slice(0, 30)}» comincia al secondo ${o.da.toFixed(1)}, ma il video finisce a ${durata}: non si vedrà mai.`,
+      });
+    } else if (o.a > durata + 0.05) {
+      out.push({
+        gravita: "verifica", dove: i,
+        cosa: `La scritta «${o.testo.slice(0, 30)}» dovrebbe restare fino al secondo ${o.a.toFixed(1)}, ma il video finisce prima: verrà tagliata.`,
+      });
+    }
+  });
+
+  // Un segmento che punta a una scena senza materiale: nel render diventa una
+  // card di testo, che è una scelta legittima — ma deve essere una scelta.
+  mont.segmenti.forEach((seg, i) => {
+    if (seg.tipo !== "scena") return;
+    const s = perId.get(seg.scena_id);
+    if (!s) return; // già scartato dalla normalizzazione
+    if (!s.video_url && !s.start_image_url) {
+      out.push({
+        gravita: "verifica", dove: i,
+        cosa: `La scena ${s.idx} non ha né clip né immagine: nel video diventerà una card di testo.`,
+      });
+    }
+    if (durataSegmento(seg, s) > CLIP_LUNGA_S) {
+      out.push({
+        gravita: "verifica", dove: i,
+        cosa: `La scena ${s.idx} dura ${durataSegmento(seg, s).toFixed(0)}s di fila: sopra i ${CLIP_LUNGA_S} il ritmo si siede. Tagliala o spezzala.`,
+      });
+    }
+  });
+
+  // L'apertura muta. I primi due secondi decidono se qualcuno resta, e
+  // aprire su una clip senza parlato li spende senza dire niente.
+  const primo = mont.segmenti[0];
+  if (primo?.tipo === "scena") {
+    const s = perId.get(primo.scena_id);
+    if (s && (primo.muta || !(s.speech ?? "").trim())) {
+      out.push({
+        gravita: "verifica", dove: 0,
+        cosa: "L'ad si apre su una clip senza parlato: i primi due secondi decidono se qualcuno resta.",
+      });
+    }
+  }
+
+  // La durata rispetto ai formati che il feed regge.
+  const tetto = DURATE_TIPICHE.find((d) => durata <= d + 0.5);
+  if (!tetto) {
+    out.push({
+      gravita: "verifica",
+      cosa: `Il montaggio dura ${durata}s: oltre i ${DURATE_TIPICHE[DURATE_TIPICHE.length - 1]}s non è più un'ad da feed. Stringi, o spezzala in due.`,
+    });
+  }
+
+  // I sottotitoli spenti su un'ad parlata: il feed gira senza audio, e senza
+  // sottotitoli l'ad parla a nessuno.
+  const parlate = mont.segmenti.filter((seg) => {
+    if (seg.tipo !== "scena" || seg.muta) return false;
+    return !!(perId.get(seg.scena_id)?.speech ?? "").trim();
+  }).length;
+  if (!mont.sottotitoli && parlate > 0) {
+    out.push({
+      gravita: "verifica",
+      cosa: "I sottotitoli sono spenti e ci sono clip parlate: nel feed la maggior parte guarda senza audio.",
+    });
+  }
+
+  return {
+    rilievi: out.sort((a, b) => Number(b.gravita === "blocca") - Number(a.gravita === "blocca")),
+    durata,
+  };
+}

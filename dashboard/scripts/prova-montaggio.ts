@@ -1,6 +1,7 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
-import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, type ScenaPerMontaggio } from "../lib/studio/montaggio";
+import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
+  diagnosiMontaggio, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio } from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -142,6 +143,53 @@ const o1 = m7.overlay[1];
 ok(o1.x === undefined && o1.y === undefined, "una coppia incompleta (solo x) si ignora: mezza posizione è la posizione sbagliata");
 const o2 = m7.overlay[2];
 ok(o2.x === undefined && o2.size === undefined, "una scritta classica resta classica: niente campi inventati");
+
+
+// ─────────────────────────────────────────────────────────────
+// LA DIAGNOSI: cosa è sbagliato per un'AD, non per il render
+// ─────────────────────────────────────────────────────────────
+
+{
+  const sc: ScenaPerMontaggio[] = [
+    { id: 1, idx: 1, beat: null, speech: "Ho provato tre bite.", duration_s: 6, video_url: "https://v/1.mp4", start_image_url: null, audio_url: null },
+    { id: 2, idx: 2, beat: null, speech: "Nessuno funzionava.", duration_s: 6, video_url: "https://v/2.mp4", start_image_url: null, audio_url: null },
+  ];
+  const base: Montaggio = { versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }, { tipo: "scena", scena_id: 2 }], overlay: [], sottotitoli: true };
+
+  const sano = diagnosiMontaggio(base, sc);
+  ok(sano.rilievi.length === 0, "un montaggio sano non produce rumore");
+  ok(sano.durata === 12, "e la durata è la somma dei segmenti");
+
+  // Il difetto più silenzioso: una scritta oltre la fine del video. Non rompe
+  // il render, non cambia aspetto nell'editor, e semplicemente non si vede.
+  const fuori = diagnosiMontaggio({ ...base, overlay: [{ testo: "Sconto oggi", da: 20, a: 24, pos: "basso" }] }, sc);
+  ok(fuori.rilievi.some((r) => r.gravita === "blocca" && /non si vedrà mai/.test(r.cosa)), "la scritta che comincia dopo la fine BLOCCA");
+
+  const tagliata = diagnosiMontaggio({ ...base, overlay: [{ testo: "Sconto", da: 10, a: 18, pos: "basso" }] }, sc);
+  ok(tagliata.rilievi.some((r) => r.gravita === "verifica" && /tagliata/.test(r.cosa)) &&
+    !tagliata.rilievi.some((r) => r.gravita === "blocca"), "la scritta che sfora solo in coda è da verificare, non blocca");
+
+  ok(diagnosiMontaggio({ ...base, segmenti: [{ tipo: "scena", scena_id: 1, muta: true }, base.segmenti[1]] }, sc)
+      .rilievi.some((r) => /primi due secondi/.test(r.cosa)), "l'apertura muta viene segnalata");
+
+  ok(diagnosiMontaggio({ ...base, sottotitoli: false }, sc).rilievi.some((r) => /senza audio/.test(r.cosa)), "i sottotitoli spenti su un'ad parlata vengono segnalati");
+  ok(!diagnosiMontaggio(
+      { ...base, sottotitoli: false, segmenti: base.segmenti.map((x) => ({ ...x, muta: true } as typeof x)) }, sc,
+    ).rilievi.some((r) => /senza audio/.test(r.cosa)), "ma NON su un'ad tutta muta: lì non c'è niente da sottotitolare");
+
+  const lunga: ScenaPerMontaggio[] = [{ ...sc[0], duration_s: 20 }];
+  ok(diagnosiMontaggio({ ...base, segmenti: [{ tipo: "scena", scena_id: 1 }] }, lunga)
+      .rilievi.some((r) => new RegExp(String(CLIP_LUNGA_S)).test(r.cosa)), "una clip che dura più di CLIP_LUNGA_S viene segnalata");
+
+  const infinita = diagnosiMontaggio(
+    { ...base, segmenti: Array.from({ length: 20 }, () => ({ tipo: "scena" as const, scena_id: 1 })) }, sc);
+  ok(infinita.rilievi.some((r) => /ad da feed/.test(r.cosa)), "oltre l'ultima durata tipica si dichiara che non è più un'ad da feed");
+
+  ok(diagnosiMontaggio({ ...base, segmenti: [] }, sc).rilievi.length === 1, "un montaggio vuoto blocca e si ferma lì");
+
+  ok(diagnosiMontaggio({ ...base, sottotitoli: false, overlay: [{ testo: "X", da: 99, a: 102, pos: "basso" }] }, sc)
+      .rilievi[0].gravita === "blocca", "chi blocca viene prima di chi va verificato");
+}
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

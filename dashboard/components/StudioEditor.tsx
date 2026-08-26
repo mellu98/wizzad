@@ -20,7 +20,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, FONT_SOTTOTITOLI, fontStack,
+  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio,
+  FONT_SOTTOTITOLI, fontStack,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
 import { useT } from "@/components/LinguaProvider";
@@ -184,6 +185,8 @@ export default function StudioEditor({
   const [playing, setPlaying] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [sporco, setSporco] = useState(false);
+  /** Il pannello dei rilievi: chiuso finché non lo apri, aperto finché serve. */
+  const [apriDiagnosi, setApriDiagnosi] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [istruzione, setIstruzione] = useState("");
   const [primaAI, setPrimaAI] = useState<Montaggio | null>(null);
@@ -206,6 +209,18 @@ export default function StudioEditor({
     });
   }, [mont.segmenti, perId]);
   const durataTot = scaletta.reduce((t2, s) => t2 + s.durata, 0);
+
+  /**
+   * Cosa non torna in questo montaggio — per un'AD, non per il render.
+   *
+   * Un montaggio può essere formalmente valido e sbagliato lo stesso: durare
+   * due minuti, aprirsi su una clip muta, avere una scritta che comincia dopo
+   * la fine del video. Niente di tutto ciò rompe il render: si scopre
+   * guardando l'MP4, cioè dopo aver pagato le clip e aspettato il montaggio.
+   * Qui non si corregge niente — il montaggio è una scelta di chi monta — ma
+   * tacere su una scritta che non comparirà mai non è rispetto: è omissione.
+   */
+  const diagnosi = useMemo(() => diagnosiMontaggio(mont, scene), [mont, scene]);
 
   /** In quale segmento cade un istante del montaggio, e a che punto dentro. */
   const dove = useCallback((tempo: number) => {
@@ -627,6 +642,21 @@ export default function StudioEditor({
             {mont.musica && <audio ref={musRef} src={mont.musica.url} loop preload="auto" />}
           </div>
 
+          {apriDiagnosi && diagnosi.rilievi.length > 0 && (
+            <div className="ve-diagnosi">
+              <div className="ve-diagnosi-h">
+                <b>{t("Cosa non torna")}</b>
+                <span className="tk-muted">{t("il render funzionerebbe lo stesso: sono cose che si vedono guardando l'ad")}</span>
+                <button type="button" onClick={() => setApriDiagnosi(false)} aria-label={t("Chiudi")}>✕</button>
+              </div>
+              <ul>
+                {diagnosi.rilievi.map((r, i) => (
+                  <li key={i} className={r.gravita}>{r.cosa}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
           <div className="ve-trasporto">
             <button className="ve-play" type="button" onClick={() => setPlaying((p) => !p)}>
               {playing ? "⏸" : "▶"}
@@ -635,6 +665,13 @@ export default function StudioEditor({
               onChange={(e) => { setPlayhead(Number(e.target.value)); }}
               aria-label={t("Posizione")} />
             <span className="ve-tempo">{mmss(playhead)} / {mmss(durataTot)}</span>
+            {diagnosi.rilievi.length > 0 && (
+              <button className={`ve-spia ${diagnosi.rilievi.some((r) => r.gravita === "blocca") ? "blocca" : ""}`}
+                type="button" title={t("Cosa non torna in questo montaggio")}
+                onClick={() => setApriDiagnosi((v) => !v)}>
+                ⚠ {diagnosi.rilievi.length}
+              </button>
+            )}
           </div>
           <p className="ve-nota-audio tk-muted">
             {t("L'anteprima suona l'audio nativo delle clip. Voce unica e tracce separate si sentono nel render.")}

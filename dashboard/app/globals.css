@@ -14833,3 +14833,30 @@ body:has(.lp2) { background: #faf9f6; }
 /* La card della strada corta: accesa, perché è quella che conviene provare. */
 .fw-auto { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
 .fw-auto .fw-pod-ic { color: var(--accent); }
+
+/* ── «Cosa non torna»: i rilievi del montaggio ───────────────────────────────
+   La spia sta nella barra di trasporto, accanto al tempo: è lì che l'occhio
+   torna fra una modifica e l'altra. Non blocca niente e non apre da sola —
+   un montaggio è una scelta di chi monta — ma il numero si vede sempre. */
+.ve-spia { margin-left: 8px; padding: 3px 9px; border-radius: 999px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--warn, #e5b158) 55%, var(--border));
+  background: color-mix(in srgb, var(--warn, #e5b158) 12%, transparent);
+  color: var(--warn, #e5b158); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.ve-spia.blocca { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.ve-spia:hover { filter: brightness(1.15); }
+
+.ve-diagnosi { margin: 0 0 10px; border-radius: 12px; overflow: hidden;
+  border: 1px solid var(--border-strong); background: var(--surface); }
+.ve-diagnosi-h { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
+.ve-diagnosi-h b { font-size: 12.5px; }
+.ve-diagnosi-h .tk-muted { font-size: 11px; flex: 1; }
+.ve-diagnosi-h button { background: none; border: 0; color: var(--ink-muted); cursor: pointer; font-size: 14px; }
+.ve-diagnosi ul { list-style: none; margin: 0; padding: 0 0 6px; display: flex; flex-direction: column; gap: 1px; }
+.ve-diagnosi li { padding: 8px 12px 8px 24px; font-size: 12px; line-height: 1.5;
+  color: var(--ink-secondary); position: relative; }
+/* Il pallino dice la gravità senza aggiungere una parola: chi blocca è rosso,
+   chi va verificato è ambra. */
+.ve-diagnosi li::before { content: ""; position: absolute; left: 12px; top: 13px;
+  width: 6px; height: 6px; border-radius: 999px; background: var(--warn, #e5b158); }
+.ve-diagnosi li.blocca::before { background: var(--bad); }
+.ve-diagnosi li.blocca { color: var(--ink); }
