@@ -876,7 +876,11 @@ Il pacchetto porta anche il proprio `CLAUDE.md`: chi lo apre con Claude Code tro
 
 Il clock dell'anteprima è il playhead, non il video: un interval avanza il tempo e il `<video>` viene risincronizzato quando deriva — così clip, immagini e card scorrono con lo stesso orologio e lo scrubbing è un'assegnazione sola. L'anteprima suona l'audio nativo delle clip; voce unica e tracce separate si sentono nel render.
 
-**Il montatore AI propone, non applica** (`lib/studio/montaggio-ai.ts`): riceve copione, durate e materiale più l'istruzione del CEO, restituisce un montaggio intero come BOZZA — si guarda nell'anteprima, la versione di prima resta a un clic. Non riscrive mai le battute: taglia e dispone, lo stesso confine della variante. La proposta passa da `normalizzaMontaggio` come qualunque cosa arrivi dal browser: id inesistenti scartati, tagli riportati dentro la clip — il modello non ha più autorità del client.
+****Un montaggio non è uno solo.** Un'ad si testa cambiando l'ordine, non il materiale: le clip sono già pagate e rimontarle costa zero — ma finché il montaggio era uno, provare la seconda idea voleva dire buttare la prima. Le versioni messe da parte stanno in `studio_montaggi`; `studio_projects.montaggio` resta l'**attivo**, l'unico che il render legge — non nasce una seconda verità, nasce una storia. «Usa questa» ri-normalizza sempre: una versione di tre giorni fa può puntare a scene che nel frattempo non ci sono più.
+
+**«Cosa non torna»** (`diagnosiMontaggio`, puro) elenca i difetti che il render NON trova, perché il render funzionerebbe lo stesso: una scritta che comincia dopo la fine del video e non si vedrà mai, l'apertura muta che spende i due secondi che decidono tutto, i sottotitoli spenti su clip parlate quando il feed gira senza audio, una clip che dura più di dodici secondi di fila. Non corregge niente — il montaggio è una scelta di chi monta — ma tacere su una scritta invisibile è omissione, non rispetto.
+
+Il montatore AI propone, non applica** (`lib/studio/montaggio-ai.ts`): riceve copione, durate e materiale più l'istruzione del CEO, restituisce un montaggio intero come BOZZA — si guarda nell'anteprima, la versione di prima resta a un clic. Non riscrive mai le battute: taglia e dispone, lo stesso confine della variante. La proposta passa da `normalizzaMontaggio` come qualunque cosa arrivi dal browser: id inesistenti scartati, tagli riportati dentro la clip — il modello non ha più autorità del client.
 
 ### Genera — il freeform
 

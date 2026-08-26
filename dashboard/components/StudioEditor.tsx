@@ -187,6 +187,10 @@ export default function StudioEditor({
   const [sporco, setSporco] = useState(false);
   /** Il pannello dei rilievi: chiuso finché non lo apri, aperto finché serve. */
   const [apriDiagnosi, setApriDiagnosi] = useState(false);
+  /** Le versioni messe da parte: si caricano quando apri il pannello, non
+   *  prima — sono una scelta rara, e caricarle sempre è una query per niente. */
+  type Versione = { id: number; nome: string; segmenti: number; durata_s: number | null; creato_il: string };
+  const [versioni, setVersioni] = useState<Versione[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [istruzione, setIstruzione] = useState("");
   const [primaAI, setPrimaAI] = useState<Montaggio | null>(null);
@@ -440,6 +444,46 @@ export default function StudioEditor({
     } finally { setBusy(null); }
   }
 
+  /** Una POST alla rotta del montaggio: la stessa porta per tutte le azioni. */
+  async function post(url: string, corpo: Record<string, unknown>) {
+    return fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+    }).then((r) => r.json()).catch((e) => ({ ok: false, error: String(e) }));
+  }
+
+  /** Apre o chiude l'elenco. La lista si legge adesso: è sempre corta. */
+  async function versioniApri() {
+    if (versioni) { setVersioni(null); return; }
+    const j = await post("/api/studio/montaggio", { azione: "versioni", progetto_id: progettoId });
+    setVersioni(j.ok ? (j.versioni as Versione[]) : []);
+  }
+
+  /** Mette da parte quello che hai DAVANTI, non quello che è salvato: è la
+   *  versione che stai guardando, e chiederti di salvarla prima sarebbe
+   *  chiederti di sovrascrivere proprio ciò che vuoi conservare. */
+  async function versioneMetti() {
+    const nome = window.prompt(t("Come si chiama questa versione?"), t("Apertura B"));
+    if (nome === null) return;
+    const j = await post("/api/studio/montaggio", {
+      azione: "metti_da_parte", progetto_id: progettoId, montaggio: mont, nome,
+    });
+    if (!j.ok) { setMsg(String(j.error ?? "")); return; }
+    setVersioni((v) => [j.versione as Versione, ...(v ?? [])]);
+    setMsg(t("Messa da parte. Il montaggio che stai guardando non è cambiato."));
+  }
+
+  /** Carica una versione nell'attivo. Il montaggio di adesso NON si perde per
+   *  sbaglio: se non l'hai messo da parte te lo si ricorda prima. */
+  async function versioneUsa(id: number, nomeVers: string) {
+    if (sporco && !window.confirm(t(`Il montaggio di adesso ha modifiche non salvate: caricando «${nomeVers}» si perdono. Procedo?`))) return;
+    const j = await post("/api/studio/montaggio", { azione: "usa", progetto_id: progettoId, versione_id: id });
+    if (!j.ok) { setMsg(String(j.error ?? "")); return; }
+    setMont(j.montaggio as Montaggio); setSporco(false); setSel(0); setPlayhead(0);
+    setMsg((j.scartati as string[])?.length
+      ? `${t("Caricata.")} ${t("Scartato:")} ${(j.scartati as string[]).join("; ")}`
+      : t("Caricata: adesso è questa l'ad che verrà renderizzata."));
+  }
+
   async function salva() {
     setBusy("salva"); setMsg(null);
     try {
@@ -497,6 +541,13 @@ export default function StudioEditor({
           <button className="skl-ghost" type="button" disabled={busy !== null || !sporco} onClick={() => void salva()}>
             {busy === "salva" ? t("Salvo…") : sporco ? `💾 ${t("Salva il montaggio")}` : t("Salvato")}
           </button>
+          {/* Le versioni: un'ad si testa cambiando il montaggio, e il materiale
+              è già pagato. Finché il montaggio era uno solo, provare la seconda
+              idea voleva dire buttare la prima. */}
+          <button className="skl-ghost" type="button" disabled={busy !== null}
+            onClick={() => void versioniApri()}>
+            🗂 {versioni ? t("Chiudi le versioni") : t("Versioni")}
+          </button>
           <Link className="sb-all" href={`/studio/${progettoId}`}>{t("Vai alla consegna")} →</Link>
         </div>
       </div>
@@ -509,6 +560,43 @@ export default function StudioEditor({
             <button type="button" className="skl-ghost" onClick={() => { setMont(primaAI); setPrimaAI(null); setNotaAI(null); setSporco(true); }}>
               ↩ {t("Torna a com'era")}
             </button>
+          )}
+        </div>
+      )}
+
+      {versioni && (
+        <div className="ve-versioni">
+          <div className="ve-versioni-h">
+            <b>{t("Le versioni di questo montaggio")}</b>
+            <span className="tk-muted">
+              {t("Le clip sono già pagate: provare un altro ordine costa zero. Quella attiva è ciò che il render legge.")}
+            </span>
+            <button className="skl-ghost" type="button" onClick={() => void versioneMetti()}>
+              ＋ {t("Metti da parte questa")}
+            </button>
+          </div>
+          {versioni.length === 0 ? (
+            <p className="tk-muted">{t("Nessuna ancora. Metti da parte quella che ti piace prima di provarne un'altra.")}</p>
+          ) : (
+            <ul>
+              {versioni.map((v) => (
+                <li key={v.id}>
+                  <b>{v.nome}</b>
+                  <span>{v.segmenti} {v.segmenti === 1 ? t("segmento") : t("segmenti")}
+                    {v.durata_s != null ? ` · ${Math.round(Number(v.durata_s))}s` : ""}
+                    {" · "}{new Date(v.creato_il).toLocaleDateString("it-IT")}</span>
+                  <button className="skl-ghost" type="button" onClick={() => void versioneUsa(v.id, v.nome)}>
+                    {t("Usa questa")}
+                  </button>
+                  <button className="fg-del skl-ghost" type="button"
+                    onClick={async () => {
+                      if (!window.confirm(t("Buttare questa versione?"))) return;
+                      const j = await post("/api/studio/montaggio", { azione: "scarta", progetto_id: progettoId, versione_id: v.id });
+                      if (j.ok) setVersioni((x) => (x ?? []).filter((y) => y.id !== v.id));
+                    }}>✕</button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}

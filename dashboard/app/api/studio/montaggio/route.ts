@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { montaggioAI } from "@/lib/studio/montaggio-ai";
 import { haFunzione } from "@/lib/funzioni";
-import { normalizzaMontaggio, montaggioDaScene, type ScenaPerMontaggio, type Montaggio } from "@/lib/studio/montaggio";
+import { normalizzaMontaggio, montaggioDaScene, diagnosiMontaggio, type ScenaPerMontaggio, type Montaggio } from "@/lib/studio/montaggio";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -19,7 +19,11 @@ export const maxDuration = 120;
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
-  let body: { azione?: "salva" | "ai"; progetto_id?: number; montaggio?: unknown; istruzione?: string };
+  let body: {
+    azione?: "salva" | "ai" | "versioni" | "metti_da_parte" | "usa" | "scarta";
+    progetto_id?: number; montaggio?: unknown; istruzione?: string;
+    nome?: string; versione_id?: number;
+  };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
   const pid = Number(body.progetto_id);
@@ -50,6 +54,58 @@ export async function POST(req: Request) {
     });
   }
 
+  // ── Le versioni messe da parte ──────────────────────────────────────────
+  //
+  // Un'ad si testa cambiando il montaggio, non il materiale: le clip sono già
+  // pagate e riordinarle costa zero. Ma finché il montaggio era uno solo, la
+  // seconda idea si provava buttando la prima — e chi monta non prova più.
+  //
+  // `studio_projects.montaggio` resta l'ATTIVO, l'unico che il render legge:
+  // qui non nasce una seconda verità, nasce una storia.
+
+  if (body.azione === "versioni") {
+    const { data } = await supabase.from("studio_montaggi")
+      .select("id, nome, segmenti, durata_s, creato_il")
+      .eq("project_id", pid).eq("brand", BRAND).order("creato_il", { ascending: false }).limit(20);
+    return NextResponse.json({ ok: true, versioni: data ?? [] });
+  }
+
+  if (body.azione === "metti_da_parte") {
+    // Si mette da parte quello che hai DAVANTI, non quello che è salvato: è la
+    // versione che stai guardando, e chiederti di salvarla prima sarebbe
+    // chiederti di sovrascrivere proprio ciò che vuoi conservare.
+    const { montaggio } = normalizzaMontaggio(body.montaggio ?? prog.montaggio, scene);
+    const { durata } = diagnosiMontaggio(montaggio, scene);
+    const { data, error } = await supabase.from("studio_montaggi").insert({
+      brand: BRAND, project_id: pid,
+      nome: String(body.nome ?? "").trim().slice(0, 80) || `Versione del ${new Date().toLocaleDateString("it-IT")}`,
+      doc: montaggio, segmenti: montaggio.segmenti.length, durata_s: durata,
+    }).select("id, nome, segmenti, durata_s, creato_il").single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, versione: data });
+  }
+
+  if (body.azione === "usa") {
+    const { data } = await supabase.from("studio_montaggi")
+      .select("doc").eq("id", Number(body.versione_id)).eq("project_id", pid).eq("brand", BRAND).maybeSingle();
+    if (!data) return NextResponse.json({ ok: false, error: "Versione inesistente" }, { status: 404 });
+    // Si ri-normalizza: una versione messa da parte tre giorni fa può puntare
+    // a scene che nel frattempo sono state eliminate.
+    const { montaggio, scartati } = normalizzaMontaggio((data as { doc: unknown }).doc, scene);
+    const { error } = await supabase.from("studio_projects")
+      .update({ montaggio, updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, montaggio, scartati });
+  }
+
+  if (body.azione === "scarta") {
+    const { error } = await supabase.from("studio_montaggi")
+      .delete().eq("id", Number(body.versione_id)).eq("project_id", pid).eq("brand", BRAND);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true });
+  }
+
   if (body.azione === "ai") {
     // L'autoediting è una FUNZIONE di piano (B e C), non un modulo: la stanza
     // del montaggio resta aperta a tutti — a mano si monta comunque — ma il
@@ -74,5 +130,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, montaggio: r.montaggio, nota: r.nota, scartati: r.scartati });
   }
 
-  return NextResponse.json({ ok: false, error: "azione non valida (salva | ai)" }, { status: 400 });
+  return NextResponse.json({ ok: false, error: "azione non valida (salva | ai | versioni | metti_da_parte | usa | scarta)" }, { status: 400 });
 }

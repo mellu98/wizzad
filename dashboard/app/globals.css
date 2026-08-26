@@ -14860,3 +14860,19 @@ body:has(.lp2) { background: #faf9f6; }
   width: 6px; height: 6px; border-radius: 999px; background: var(--warn, #e5b158); }
 .ve-diagnosi li.blocca::before { background: var(--bad); }
 .ve-diagnosi li.blocca { color: var(--ink); }
+
+/* ── Le versioni del montaggio ───────────────────────────────────────────────
+   Sta sotto la testata e non in un pannello laterale: si apre, si sceglie, si
+   chiude — è una decisione, non uno strumento che resta aperto mentre monti. */
+.ve-versioni { margin: 0 0 14px; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--border-strong); background: var(--surface); }
+.ve-versioni-h { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 11px 14px; }
+.ve-versioni-h b { font-size: 13px; }
+.ve-versioni-h .tk-muted { font-size: 11.5px; flex: 1; min-width: 200px; line-height: 1.5; }
+.ve-versioni > .tk-muted { display: block; padding: 0 14px 12px; font-size: 12px; }
+.ve-versioni ul { list-style: none; margin: 0; padding: 0 0 8px; display: flex; flex-direction: column; gap: 1px; }
+.ve-versioni li { display: flex; align-items: center; gap: 12px; padding: 9px 14px; background: var(--bg); }
+.ve-versioni li b { font-size: 12.5px; }
+/* I numeri della versione stanno in mezzo e spingono i bottoni a destra: si
+   sceglie leggendo «quanti segmenti, quanti secondi», non il nome. */
+.ve-versioni li span { flex: 1; font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
