@@ -68,7 +68,7 @@ export async function accodaProgetto(
   const supabase = getServerSupabase();
 
   const { data: scRes, error: e1 } = await supabase.from("studio_scenes")
-    .select("id, idx, prompt, start_image_url, video_url, status")
+    .select("id, idx, prompt, start_image_url, video_url, status, parent_scene_id")
     .eq("project_id", progettoId).eq("brand", BRAND).order("idx");
   if (e1) return { ok: false, error: e1.message };
   const scene = (scRes as ScenaCoda[]) ?? [];

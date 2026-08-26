@@ -229,5 +229,28 @@ prova("la soglia si può alzare per chi genera di più",
   statoPool(1500, 48, 200).livello === "quasi_finito");
 
 // ─────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────
+sezione("GLI INSERTI VENGONO DOPO LA LORO BATTUTA");
+
+// Un b-roll porta l'indice della MADRE — illustra quella battuta, non ne
+// occupa una propria — quindi senza correzione finirebbe alla pari con lei.
+// Se i crediti finiscono a metà batch è meglio avere il parlato senza inserti
+// che gli inserti senza parlato.
+{
+  const piano = pianoAccodamento([
+    { id: 10, idx: 1, prompt: "regia", start_image_url: null, video_url: null, status: "draft" },
+    { id: 11, idx: 1, prompt: "inserto", start_image_url: null, video_url: null, status: "draft", parent_scene_id: 10 },
+    { id: 12, idx: 2, prompt: "regia", start_image_url: null, video_url: null, status: "draft" },
+  ]);
+  const img = piano.filter((v) => v.tipo === "immagine").sort((a, b) => a.ordine - b.ordine);
+  prova("madre, poi il suo inserto, poi la scena dopo",
+    img.map((v) => v.scene_id).join(",") === "10,11,12");
+  prova("una scena che ha già il frame non si riaccoda",
+    pianoAccodamento([
+      { id: 20, idx: 1, prompt: "regia", start_image_url: "https://x/f.png", video_url: null, status: "draft" },
+    ]).every((v) => v.tipo !== "immagine"));
+}
+
 console.log(`\n${ko === 0 ? "Tutte le prove passano." : `${ko} prove FALLITE su ${ok + ko}.`}`);
 if (ko > 0) process.exit(1);

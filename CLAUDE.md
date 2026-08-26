@@ -947,6 +947,10 @@ Tre regole:
 2. **il copy si riscrive per ogni lingua.** Un hook tradotto non aggancia. Costa millesimi;
 3. **il testo va dentro l'immagine.** Per le clip vale il contrario — il girato resta pulito e le scritte sono un livello del montaggio — ma un'ad statica è il suo testo: si detta parola per parola con `promptStatica()`, o il modello consegna una foto che non vende.
 
+Le ad di partenza si **incollano** (Ctrl+V con uno screenshot), si caricano da disco — e chi carica la ritrova in libreria la volta dopo — oppure si prendono dalle ads che segui nel **Brandtracker**, dove spesso la struttura è già stata letta.
+
+E si guarda **cosa ci ha capito** prima di pagare: la lettura dell'ad di partenza si apre in chiaro — come è composta, cosa si vede, il ruolo di ogni testo — perché è quella lettura che il lotto riusa venti volte. Non si ripaga mai due volte: la struttura ha due memorie, `ref_letture` per le ads tracciate e `studio_assets.meta.struttura` per tutte le altre.
+
 Il costo si moltiplica, quindi si dichiara prima di partire: quante immagini, quanto costano, e se il tetto giornaliero non le regge, quante ce ne starebbero.
 
 Un lotto non finisce quando le immagini escono: finisce quando hai deciso quali valgono. Ogni immagine fatta si tiene o si scarta (`esito`), «Rifai le scartate» crea un secondo tentativo **solo** per quelle — riusando la struttura del riferimento, che non dipende dal fatto che l'immagine sia venuta male — e le righe scartate restano dove sono: la storia dei tentativi è ciò che dice se il problema è il riferimento o il prompt. Una scartata che ha già un secondo tentativo non ne genera un terzo. Si scarica solo quello che è stato tenuto.

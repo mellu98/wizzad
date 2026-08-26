@@ -135,11 +135,42 @@ export async function fotografa(opts: {
  * volta per immagine, non una volta per funzione.
  */
 export async function strutturaGiaLetta(brand: string, url: string): Promise<Struttura | null> {
-  const { data } = await getServerSupabase()
+  const supabase = getServerSupabase();
+  const { data } = await supabase
     .from("ref_letture")
     .select("struttura, ref_ads!inner(url, brand)")
     .eq("brand", brand).eq("ref_ads.url", url)
     .not("struttura", "is", null)
     .order("letta_il", { ascending: false }).limit(1).maybeSingle();
-  return ((data as { struttura: Struttura } | null)?.struttura) ?? null;
+  const dalTracker = ((data as { struttura: Struttura } | null)?.struttura) ?? null;
+  if (dalTracker) return dalTracker;
+
+  // Seconda memoria: l'immagine in libreria. Un riferimento che non viene dal
+  // Brandtracker — caricato, incollato, generato — la sua lettura la tiene
+  // sull'asset, che è già il posto dove quell'immagine vive. Senza, la
+  // chiamata cara si ripagherebbe a ogni lotto sulla stessa immagine.
+  // Il filtro sul campo jsonb si fa QUI e non nella query: la sintassi
+  // PostgREST per «meta->struttura non è null» è facile da scrivere in un modo
+  // che il server accetta e ignora, e un filtro ignorato non fallisce — fa
+  // finta. Cinque righe lette e controllate in memoria costano niente.
+  const { data: a } = await supabase.from("studio_assets")
+    .select("meta").eq("brand", brand).eq("url", url)
+    .order("id", { ascending: false }).limit(5);
+  for (const r of ((a as { meta: { struttura?: Struttura } | null }[]) ?? [])) {
+    if (r.meta?.struttura) return r.meta.struttura;
+  }
+  return null;
+}
+
+/** La lettura di un'immagine di libreria si ricorda dove l'immagine vive. */
+export async function ricordaStruttura(brand: string, url: string, struttura: Struttura): Promise<void> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("studio_assets")
+    .select("id, meta").eq("brand", brand).eq("url", url)
+    .order("id", { ascending: false }).limit(1).maybeSingle();
+  const a = data as { id: number; meta: Record<string, unknown> | null } | null;
+  if (!a) return; // un URL esterno senza asset: niente dove ricordarlo, e va bene
+  await supabase.from("studio_assets")
+    .update({ meta: { ...(a.meta ?? {}), struttura } })
+    .eq("id", a.id).eq("brand", brand);
 }

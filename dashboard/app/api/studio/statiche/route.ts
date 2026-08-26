@@ -12,7 +12,7 @@ import {
   leggiRiferimento, scriviCopy, componiPrompt, chiaveClaude, contestoMarca, proponiAngoli,
   avviaImmagine, type Struttura, type Copy,
 } from "@/lib/studio/statiche";
-import { strutturaGiaLetta } from "@/lib/studio/brandtracker";
+import { strutturaGiaLetta, ricordaStruttura } from "@/lib/studio/brandtracker";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -300,6 +300,29 @@ export async function POST(req: Request) {
     // restano lì. Decidere è ciò che rende il bulk usabile: si tiene, si
     // scarta, si rigenera SOLO quello che è stato scartato — e si consegna
     // solo quello che è stato tenuto.
+    // ── Cosa ci ha capito: la struttura di UN riferimento ────────────────
+    //
+    // È lo stesso gesto della prova pilota, applicato al lotto: prima di
+    // pagare venti immagini si guarda se il sistema ha letto l'ad di partenza
+    // per quello che è. La lettura è la chiamata cara — l'unica che guarda
+    // l'immagine — quindi si riusa quella già fatta: dal Brandtracker se l'ad
+    // è tracciata, dall'asset se è in libreria.
+    if (azione === "struttura") {
+      const url = String(body.url ?? "").trim();
+      if (!url) return NextResponse.json({ ok: false, error: "Serve l'immagine" }, { status: 400 });
+
+      const gia = await strutturaGiaLetta(BRAND, url);
+      if (gia) return NextResponse.json({ ok: true, struttura: gia, riusata: true });
+
+      const k = await chiaveClaude();
+      if (!k.ok) return NextResponse.json({ ok: false, error: k.error }, { status: 400 });
+      const letto = await leggiRiferimento(url, k.apiKey);
+      if (!letto.ok) return NextResponse.json({ ok: false, error: letto.error }, { status: 400 });
+      // Si ricorda dove l'immagine vive: il lotto che parte dopo non la ripaga.
+      await ricordaStruttura(BRAND, url, letto.struttura).catch(() => null);
+      return NextResponse.json({ ok: true, struttura: letto.struttura, riusata: false });
+    }
+
     if (azione === "giudica") {
       const ids = (Array.isArray(body.ids) ? body.ids : []).map(Number).filter(Boolean);
       const esito = body.esito === "tenuta" ? "tenuta" : body.esito === "scartata" ? "scartata" : null;

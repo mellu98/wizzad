@@ -18,6 +18,12 @@ import { LINGUE } from "@/lib/lingue";
 import { useT } from "@/components/LinguaProvider";
 
 type Rif = { id: number; url: string; op: string | null; source: string };
+/** Come il sistema legge un'ad di partenza: la stessa forma che poi riusa. */
+type Struttura = {
+  layout?: string; visivo?: string; perche_funziona?: string;
+  blocchi?: { ruolo: string; testo: string }[];
+  prove_usate?: string[];
+};
 type Avatar = { id: number; name: string; refs: number };
 type Stile = { id: string; nome: string; icon: string };
 type Modello = { id: number; label: string; model_id: string; stima: number };
@@ -35,14 +41,25 @@ const bandiera = (id: string) => LINGUE.find((l) => l.id === id)?.bandiera ?? "�
 const nomeL = (id: string) => LINGUE.find((l) => l.id === id)?.nome ?? id;
 
 export default function StaticheBlocco({
-  riferimenti, avatars, stili, modelli, lotti, righe, linguaCasa, residuo,
+  riferimenti, avatars, stili, modelli, lotti, righe, linguaCasa, residuo, tracciate = [],
 }: {
   riferimenti: Rif[]; avatars: Avatar[]; stili: Stile[]; modelli: Modello[];
   lotti: Lotto[]; righe: Riga[]; linguaCasa: string; residuo: number;
+  /** le ads seguite nel Brandtracker: riferimenti già scelti, spesso già letti */
+  tracciate?: { url: string; titolo: string | null; letta: boolean }[];
 }) {
   const router = useRouter();
   const t = useT();
   const [scelti, setScelti] = useState<number[]>([]);
+  /** I riferimenti che non stanno in libreria: un'ad tracciata, o una appena
+   *  incollata. Il lotto li accetta per URL — `asset_id` è una comodità, non
+   *  un requisito. */
+  const [esterni, setEsterni] = useState<string[]>([]);
+  const [carico, setCarico] = useState(false);
+  /** Cosa il sistema ha letto nell'ad di partenza: si guarda PRIMA di pagare
+   *  venti immagini costruite su quella lettura. */
+  const [letto, setLetto] = useState<{ url: string; struttura: Struttura; riusata: boolean } | null>(null);
+  const [leggendo, setLeggendo] = useState(false);
   const [lingue, setLingue] = useState<string[]>([linguaCasa]);
   const [varianti, setVarianti] = useState(1);
   // Quanti ANGOLI diversi testare. È il moltiplicatore che rende un lotto un
@@ -131,7 +148,9 @@ export default function StaticheBlocco({
   const fermo = useRef(false);
 
   const unitario = modelli.find((m) => m.model_id === modello)?.stima ?? 0;
-  const quante = scelti.length * Math.max(lingue.length, 1) * varianti * Math.max(angoliN, 1);
+  /** La prima ad di partenza scelta: è quella su cui si guarda la lettura. */
+  const primoScelto = esterni[0] ?? (scelti.length ? riferimenti.find((r) => r.id === scelti[0])?.url ?? null : null);
+  const quante = (scelti.length + esterni.length) * Math.max(lingue.length, 1) * varianti * Math.max(angoliN, 1);
   const costo = Number((unitario * quante).toFixed(2));
   const capiente = costo <= residuo;
   const ciStanno = unitario > 0 ? Math.floor(residuo / unitario) : quante;
@@ -162,6 +181,50 @@ export default function StaticheBlocco({
   }
 
   useEffect(() => () => { fermo.current = true; }, []);
+
+  /** La struttura di un riferimento: gratis se qualcuno l'ha già letta. */
+  async function leggiStruttura(url: string) {
+    setLeggendo(true); setErrore(null); setLetto(null);
+    try {
+      const j = await fetch("/api/studio/statiche", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "struttura", url }),
+      }).then((r) => r.json());
+      if (!j.ok) throw new Error(j.error);
+      setLetto({ url, struttura: j.struttura, riusata: !!j.riusata });
+    } catch (e) {
+      setErrore("Non l'ho letta: " + (e as Error).message);
+    } finally { setLeggendo(false); }
+  }
+
+  /**
+   * Un'ad di partenza caricata o incollata.
+   *
+   * Passa dallo storage con un URL firmato — le funzioni serverless hanno un
+   * tetto di pochi MB e uno screenshot lo supera — e viene REGISTRATA in
+   * libreria: così la ritrovi domani invece di ricaricarla.
+   */
+  async function caricaRif(file: File) {
+    setCarico(true); setErrore(null);
+    try {
+      const firma = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "firma", nome: file.name || "ad.png", content_type: file.type }),
+      })).json();
+      if (!firma.ok) throw new Error(firma.error);
+      const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/png" }, body: file });
+      if (!put.ok) throw new Error(`caricamento fallito (${put.status})`);
+      const reg = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "registra_libreria", path: firma.path }),
+      })).json();
+      if (!reg.ok) throw new Error(reg.error);
+      setEsterni((x) => [...new Set([...x, String(reg.url)])]);
+      router.refresh();
+    } catch (e) {
+      setErrore("Ad non caricata: " + (e as Error).message);
+    } finally { setCarico(false); }
+  }
 
   /** Una referenza, N angoli, il resto dai default: il lotto parte e basta. */
   async function lanciaRapido() {
@@ -197,7 +260,10 @@ export default function StaticheBlocco({
         body: JSON.stringify({
           azione: "crea",
           nome: nome.trim() || `Statiche ${new Date().toLocaleDateString("it-IT")}`,
-          riferimenti: scelti.map((id) => ({ asset_id: id, url: riferimenti.find((x) => x.id === id)?.url })),
+          riferimenti: [
+            ...scelti.map((id) => ({ asset_id: id, url: riferimenti.find((x) => x.id === id)?.url })),
+            ...esterni.map((url) => ({ asset_id: null, url })),
+          ],
           lingue, varianti, angoli: angoliN, stile, modello, formato,
           avatar_id: avatar || null, angolo, brief, prodotto,
         }),
@@ -281,9 +347,70 @@ export default function StaticheBlocco({
           <h2><span className="stb-num">1</span> {t("Le ad di partenza")}</h2>
           <span className="tk-muted">{scelti.length} / {riferimenti.length}</span>
         </div>
+        {/* Incolla o carica: un'ad che hai visto nel feed non sta in libreria,
+            e chiederle un posto in libreria prima di poterla usare è un giro
+            in più per il gesto più comune. Chi carica la ritrova comunque
+            fra i riferimenti la volta dopo. */}
+        <div className="stb-incolla" onPaste={(e) => {
+          const img = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"));
+          const f = img?.getAsFile();
+          if (f) { e.preventDefault(); void caricaRif(f); }
+        }}>
+          <input placeholder={t("Incolla qui uno screenshot (Ctrl+V), o il link di un'immagine")}
+            onPaste={(e) => {
+              const testo = e.clipboardData.getData("text").trim();
+              if (testo.startsWith("http")) { e.preventDefault(); setEsterni((x) => [...new Set([...x, testo])]); }
+            }} readOnly value="" />
+          <label className="skl-ghost">
+            {carico ? "…" : t("Carica un'ad")}
+            <input type="file" accept="image/*" hidden disabled={carico}
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaRif(f); e.target.value = ""; }} />
+          </label>
+        </div>
+
+        {esterni.length > 0 && (
+          <div className="stb-rif">
+            {esterni.map((u) => (
+              <button key={u} type="button" className="stb-card on"
+                title={t("Togli questo riferimento")}
+                onClick={() => setEsterni((x) => x.filter((y) => y !== u))}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt="" loading="lazy" />
+                <span className="stb-tick">✓</span>
+                <span className="stb-op">{t("incollata")}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Le ads che segui: le hai già scelte una volta, e di molte la
+            struttura è già stata letta — usarle qui non ripaga lo sguardo. */}
+        {tracciate.length > 0 && (
+          <>
+            <p className="stb-nota">
+              <b>{t("Dal Brandtracker")}</b> — {t("le ads che segui. Quelle già studiate non ripagano la lettura: la struttura letta lì viene riusata qui.")}
+            </p>
+            <div className="stb-rif">
+              {tracciate.map((a) => {
+                const on = esterni.includes(a.url);
+                return (
+                  <button key={a.url} type="button" className={`stb-card${on ? " on" : ""}`}
+                    title={a.titolo ?? ""}
+                    onClick={() => setEsterni((x) => on ? x.filter((y) => y !== a.url) : [...x, a.url])}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={a.url} alt="" loading="lazy" />
+                    <span className="stb-tick">{on ? "✓" : ""}</span>
+                    {a.letta && <span className="stb-op">{t("già letta")}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
         {riferimenti.length === 0 ? (
           <p className="tk-muted">
-            {t("La libreria è vuota. Carica i frame di un'ad dal tab Riferimento di un progetto, oppure genera qualcosa: tutto ciò che entra come immagine può fare da partenza.")}
+            {t("La libreria è vuota: incolla o carica qui sopra l'ad da cui partire. Tutto ciò che entra come immagine può fare da partenza.")}
           </p>
         ) : (
           <div className="stb-rif">
@@ -297,6 +424,40 @@ export default function StaticheBlocco({
                 {r.op && <span className="stb-op">{r.op}</span>}
               </button>
             ))}
+          </div>
+        )}
+        {/* Prima di pagare venti immagini costruite su una lettura, si guarda
+            la lettura. Se qualcuno l'ha già fatta — nel Brandtracker o in un
+            lotto precedente — non si ripaga, e lo dice. */}
+        {(primoScelto || letto) && (
+          <div className="stb-lettura">
+            <div className="stb-lettura-h">
+              <button className="skl-ghost" type="button" disabled={leggendo || !primoScelto}
+                onClick={() => primoScelto && leggiStruttura(primoScelto)}>
+                {leggendo ? "…" : letto ? t("Rileggi") : t("Cosa ci ha capito?")}
+              </button>
+              <span className="tk-muted">
+                {letto
+                  ? letto.riusata
+                    ? t("Letta in precedenza: non l'ho ripagata.")
+                    : t("Letta adesso. Resta salvata: il lotto non la ripagherà.")
+                  : t("Guarda come ha letto la prima ad di partenza, prima di lanciare il lotto.")}
+              </span>
+            </div>
+            {letto && (
+              <div className="stb-lettura-c">
+                {letto.struttura.layout && <p><b>{t("Come è composta")}</b> {letto.struttura.layout}</p>}
+                {letto.struttura.visivo && <p><b>{t("Cosa si vede")}</b> {letto.struttura.visivo}</p>}
+                {(letto.struttura.blocchi ?? []).length > 0 && (
+                  <ul>
+                    {(letto.struttura.blocchi ?? []).map((b, i) => (
+                      <li key={i}><i>{b.ruolo}</i> {b.testo}</li>
+                    ))}
+                  </ul>
+                )}
+                {letto.struttura.perche_funziona && <p className="stb-perche">{letto.struttura.perche_funziona}</p>}
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -393,7 +554,7 @@ export default function StaticheBlocco({
       <div className={`stb-conto${capiente ? "" : " ko"}`}>
         <div className="stb-conto-n">
           <b>{quante}</b>
-          <em>{scelti.length} riferimenti × {Math.max(lingue.length, 1)} lingue{angoliN > 1 ? ` × ${angoliN} ${t("angoli")}` : ""} × {varianti}</em>
+          <em>{scelti.length + esterni.length} riferimenti × {Math.max(lingue.length, 1)} lingue{angoliN > 1 ? ` × ${angoliN} ${t("angoli")}` : ""} × {varianti}</em>
         </div>
         <div className="stb-conto-e">
           <b>{eur(costo)}</b>

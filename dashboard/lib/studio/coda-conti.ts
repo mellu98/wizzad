@@ -222,6 +222,8 @@ export type ScenaCoda = {
   start_image_url: string | null;
   video_url: string | null;
   status: string | null;
+  /** l'inserto b-roll porta l'indice della madre: serve a metterlo DOPO di lei */
+  parent_scene_id?: number | null;
 };
 
 /**
@@ -247,8 +249,13 @@ export function pianoAccodamento(scene: ScenaCoda[]): { scene_id: number; tipo: 
       continue;
     }
     if (!conRegia) continue; // senza regia non c'è niente da girare: si salta, come nel batch
-    if (!s.start_image_url) voci.push({ scene_id: s.id, tipo: "immagine", ordine: s.idx });
-    if (!s.video_url) voci.push({ scene_id: s.id, tipo: "video", ordine: 1000 + s.idx });
+    // Un inserto porta l'indice della MADRE — illustra quella battuta, non ne
+    // occupa una propria — quindi a parità di indice finirebbe alla pari con
+    // lei. Mezzo posto dopo: se i crediti finiscono a metà batch è meglio
+    // avere il parlato senza inserti che gli inserti senza parlato.
+    const pos = s.idx + (s.parent_scene_id ? 0.5 : 0);
+    if (!s.start_image_url) voci.push({ scene_id: s.id, tipo: "immagine", ordine: pos });
+    if (!s.video_url) voci.push({ scene_id: s.id, tipo: "video", ordine: 1000 + pos });
   }
   return voci;
 }

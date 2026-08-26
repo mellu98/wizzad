@@ -38,6 +38,19 @@ export default async function StatichePage() {
     linguaBrand(BRAND),
   ]);
 
+  // Le ads del Brandtracker: sono riferimenti che hai già scelto di studiare, e
+  // di molte la struttura è GIÀ stata letta e pagata. Non comparivano fra le
+  // sorgenti di un lotto — e la lettura cara si sarebbe pagata due volte per la
+  // stessa immagine.
+  const [{ data: refAds }, { data: refLette }] = await Promise.all([
+    supabase.from("ref_ads")
+      .select("id, url, titolo, ref_brand_id").eq("brand", BRAND).eq("tipo", "statica")
+      .order("id", { ascending: false }).limit(60),
+    supabase.from("ref_letture")
+      .select("ref_ad_id").eq("brand", BRAND).not("struttura", "is", null),
+  ]);
+  const gia = new Set(((refLette as { ref_ad_id: number }[]) ?? []).map((r) => r.ref_ad_id));
+
   type Item = { id: number; batch_id: number; asset_id: number | null };
   const items = (itemRes.data as Item[]) ?? [];
 
@@ -81,6 +94,8 @@ export default async function StatichePage() {
         esito: (i.esito as "tenuta" | "scartata" | null) ?? null,
         rigenerataDa: i.rigenerata_da === null || i.rigenerata_da === undefined ? null : Number(i.rigenerata_da),
       }))}
+      tracciate={((refAds as { id: number; url: string; titolo: string | null }[]) ?? [])
+        .map((a) => ({ url: a.url, titolo: a.titolo, letta: gia.has(a.id) }))}
       linguaCasa={ling}
       residuo={budget.residuo}
     />
