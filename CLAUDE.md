@@ -666,6 +666,8 @@ Un inserto non è la continuazione della clip che lo precede: è girato a parte 
 
 Dove metterli lo decide una regola, non l'entusiasmo: un inserto serve dove c'è qualcosa da **far vedere** (oggetto, numero, gesto, prima/dopo); su una battuta emotiva toglie la faccia di chi parla, che in un'ad è la cosa che vende. `lib/studio/broll.ts` ne propone pochi, **mai due di fila**, e dichiara perché ha scartato gli altri.
 
+Un inserto si aggiunge anche **uno alla volta**, dalla battuta a cui appartiene («＋ inserto su questa battuta» nello Storyboard): le proposte in blocco sono il gesto giusto per un'ad intera e quello sbagliato quando ne serve uno su una riga sola.
+
 **Gli inserti hanno un mondo visivo proprio** (`studio_projects.stile_broll`, migration 0121; catalogo in `lib/studio/stili-broll.ts`): il presentatore in clay e l'anatomia in 3D. Il contrasto è ciò che fa capire che quello è una prova e non un'altra battuta — una sezione anatomica in plastilina non dimostra niente. Sei stili, ognuno col suo «mai» (niente diagrammi da libro di scuola per l'anatomia, niente volti che parlano, niente scritte). Lo stile **apre** il prompt dell'inserto, come ovunque.
 
 ### La prova pilota, e «metti solo il copy»

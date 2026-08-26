@@ -14389,6 +14389,24 @@ body:has(.lp2) { background: #faf9f6; }
   border: 1px solid var(--border); background: var(--bg); color: var(--ink);
 }
 .sb-broll-riga { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+/* Il frame con il suo ↻: rifare l'immagine si cerca SULL'immagine, non fra i
+   bottoni in fondo alla riga. Compare al passaggio del mouse per non pesare
+   quando non serve, e resta raggiungibile da tastiera. */
+.sb-broll-frame { position: relative; flex: none; line-height: 0; }
+.sb-broll-frame button { position: absolute; inset: 0; width: 100%; height: 100%;
+  border: 0; border-radius: 6px; cursor: pointer; font-size: 13px;
+  background: rgba(8, 8, 12, .62); color: #fff; opacity: 0;
+  transition: opacity .15s ease; }
+.sb-broll-frame:hover button, .sb-broll-frame button:focus-visible { opacity: 1; }
+/* «Togli» in fondo e discreto: è l'unica azione che porta via qualcosa. */
+.sb-broll-via { margin-left: auto; font-size: 11px; }
+/* Aggiungere un inserto: un invito, non un bottone pieno — l'azione della
+   scena resta il parlato, l'inserto è un'aggiunta. */
+.sb-broll-add { align-self: flex-start; margin: 2px 0 0 26px; padding: 4px 9px;
+  background: none; border: 1px dashed var(--border-strong); border-radius: 9px;
+  color: var(--ink-muted); font-size: 11.5px; cursor: pointer; }
+.sb-broll-add:hover { border-color: var(--accent); color: var(--accent); }
+.sb-broll-nuovo .sb-broll-txt { width: 100%; }
 .sb-broll-dur { font-size: 11.5px; color: var(--ink-muted); }
 .sb-broll-mini { width: 34px; height: 44px; object-fit: cover; border-radius: 6px; }
 .sb-broll-ok { font-size: 11.5px; color: var(--good); }

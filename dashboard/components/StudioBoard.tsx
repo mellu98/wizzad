@@ -217,6 +217,8 @@ export default function StudioBoard({
   // Il picker visivo del volto: gli avatar si scelgono guardando le facce,
   // non da un elenco di nomi. Il select resta per chi va di tastiera.
   const [voltoPicker, setVoltoPicker] = useState<number | null>(null);
+  /** La scena su cui si sta scrivendo un inserto nuovo. */
+  const [inserto, setInserto] = useState<number | null>(null);
   // Le regolazioni della scena (voce, audio, emozione, volto, luogo) stanno
   // chiuse finché non servono: sei select sempre aperti erano il muro che
   // faceva sembrare lo storyboard un pannello di controllo. Lo stato scelto
@@ -1616,32 +1618,80 @@ export default function StudioBoard({
                         patchScena(b.id, { direttive: e.target.value });
                         void post("/api/studio/scene", { azione: "salva", scena_id: b.id, direttive: e.target.value });
                       }} />
+                    {/* Una riga, UNA azione.
+                        Prima ce n'erano sei affiancate — durata, miniatura,
+                        «clip pronta», Frame, Clip, togli — e tre di loro
+                        chiedevano la stessa cosa in momenti diversi: senza il
+                        frame «Clip» non fa niente, col video fatto «Frame» lo
+                        butta. Un bottone che non è il passo giusto adesso è
+                        rumore che nasconde quello che lo è.
+                        Qui l'azione primaria è quella che serve in questo
+                        stato; rifare il frame resta possibile ma diventa un
+                        ↻ sulla miniatura, che è dove uno lo cerca. */}
                     <div className="sb-broll-riga">
-                      <span className="sb-broll-dur">{b.duration_s}s · {t("muta")}</span>
                       {b.start_image_url && (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img className="sb-broll-mini" src={b.start_image_url} alt="" />
+                        <span className="sb-broll-frame">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img className="sb-broll-mini" src={b.start_image_url} alt="" />
+                          <button type="button" title={t("Rifai il frame")}
+                            disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
+                            onClick={() => genera(b, "immagine")}>↻</button>
+                        </span>
                       )}
-                      {b.video_url && <span className="sb-broll-ok">✓ {t("clip pronta")}</span>}
-                      <button className="sb-btn" type="button"
-                        disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
-                        onClick={() => genera(b, "immagine")}>
-                        🖼 {t("Frame")}
-                      </button>
-                      {b.start_image_url && (
+                      <span className="sb-broll-dur">
+                        {b.duration_s}s · {t("muta")}
+                        {b.video_url ? <b> · ✓ {t("pronta")}</b> : null}
+                      </span>
+                      {!b.start_image_url ? (
+                        <button className="sb-btn" type="button"
+                          disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
+                          onClick={() => genera(b, "immagine")}>
+                          🖼 {t("Genera il frame")}
+                        </button>
+                      ) : !b.video_url ? (
                         <button className="sb-btn" type="button"
                           disabled={busy[`${b.id}-video`] || b.status === "generating"}
                           onClick={() => genera(b, "video")}>
-                          ▶ {t("Clip")}
+                          ▶ {t("Genera la clip")}
                         </button>
-                      )}
-                      <button className="pgd-link" type="button" onClick={() => azioneScena(b.id, "elimina")}>
-                        {t("togli l'inserto")}
+                      ) : null}
+                      <button className="pgd-link sb-broll-via" type="button" onClick={() => azioneScena(b.id, "elimina")}>
+                        {t("togli")}
                       </button>
                     </div>
                   </div>
                 </div>
               ))}
+
+              {/* Aggiungere UN inserto, su questa battuta.
+                  La rotta lo sapeva già fare — l'azione «aggiungi» esiste da
+                  quando esistono i figli — ma non la chiamava nessuno: l'unica
+                  strada erano le proposte in blocco dalla Direzione, che è il
+                  gesto giusto per un'ad intera e quello sbagliato quando ti
+                  serve un inserto SU QUESTA riga.
+                  Nessuna finestra: un inserto è una frase, e si scrive dove
+                  andrà a stare. Invio conferma, Esc annulla. */}
+              {inserto === s.id ? (
+                <div className="sb-broll sb-broll-nuovo">
+                  <span className="sb-broll-eti">B-ROLL</span>
+                  <input autoFocus className="sb-broll-txt" placeholder={t("Cosa si vede: «la confezione in mano, macro»")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") { setInserto(null); return; }
+                      if (e.key !== "Enter") return;
+                      const testo = (e.target as HTMLInputElement).value.trim();
+                      if (!testo) { setInserto(null); return; }
+                      setInserto(null);
+                      void post("/api/studio/broll", {
+                        azione: "aggiungi", progetto_id: progettoId, scena_id: s.id, testo,
+                      }).then((j) => { if (j.ok) router.refresh(); });
+                    }}
+                    onBlur={() => setInserto(null)} />
+                </div>
+              ) : (
+                <button className="sb-broll-add" type="button" onClick={() => setInserto(s.id)}>
+                  ＋ {t("inserto su questa battuta")}
+                </button>
+              )}
             </div>
           ))}
           <button className="sb-add" onClick={aggiungiScena} type="button">＋ {t("Aggiungi scena")}</button>
