@@ -124,7 +124,19 @@ export async function POST(req: Request) {
     shot: "libere", audio_mode: "muta", avatar_id: null,
     direttive: s.inserto, prompt: s.inserto, status: "draft",
   }] : []);
-  if (figli.length > 0) await supabase.from("studio_scenes").insert(figli);
+  // L'errore si guarda. È esattamente questo insert non controllato che ha
+  // tenuto nascosto per settimane il fatto che NESSUN inserto veniva creato:
+  // il vincolo lo rifiutava, la riga non nasceva, e l'ad usciva senza la metà
+  // che caratterizza il formato — senza che niente lo dicesse.
+  if (figli.length > 0) {
+    const { error: eF } = await supabase.from("studio_scenes").insert(figli);
+    if (eF) {
+      return NextResponse.json({
+        ok: false,
+        error: `Il parlato è stato scritto, ma gli inserti no: ${eF.message}. Aprili nello Storyboard e aggiungili a mano.`,
+      }, { status: 500 });
+    }
+  }
 
   // Il mondo visivo degli inserti, se scelto nel percorso.
   if (body.stile_broll) {

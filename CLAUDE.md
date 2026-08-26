@@ -668,6 +668,14 @@ Dove metterli lo decide una regola, non l'entusiasmo: un inserto serve dove c'è
 
 **Gli inserti hanno un mondo visivo proprio** (`studio_projects.stile_broll`, migration 0121; catalogo in `lib/studio/stili-broll.ts`): il presentatore in clay e l'anatomia in 3D. Il contrasto è ciò che fa capire che quello è una prova e non un'altra battuta — una sezione anatomica in plastilina non dimostra niente. Sei stili, ognuno col suo «mai» (niente diagrammi da libro di scuola per l'anatomia, niente volti che parlano, niente scritte). Lo stile **apre** il prompt dell'inserto, come ovunque.
 
+### La prova pilota, e «metti solo il copy»
+
+Il momento più caro di un percorso guidato non è la generazione: è scoprire **dopo** che il sistema aveva capito un'altra ad. Con venti scene lo scopri a valle di venti pagamenti, e rifarle costa quanto farle.
+
+Perciò i framework, creata l'ad, non vanno allo Storyboard: generano **la prima scena e basta** e la mostrano (`lib/studio/pilota.ts`, `components/ProvaPilota.tsx`). Tre scelte, in ordine di quanto costano: procedi, rifai questa, correggi la regia — e correggere costa zero perché è testo. Procedendo si accodano solo i **frame**: la revisione fra immagini e clip resta il salto più economico dello Studio, il pilota la anticipa e non la sostituisce. La prova giudica la prima scena **madre**, non un inserto: valutare l'ad da un b-roll è giudicarla dalla nota a piè di pagina.
+
+`/studio/nuovo/auto` è la strada corta: incolli il copy e il sistema sceglie formato, volto, stile e inquadratura. Il valore non è che decida — è che **dichiara ogni scelta col suo motivo**, e ogni riga è correggibile prima di spendere: una scelta automatica che non si vede è una scelta che non puoi correggere. Sceglie solo fra ciò che **esiste** (avatar del brand, stili del catalogo): un id inventato non fallisce, genera l'ad di nessuno. Il copy non si tocca. Il podcast resta guidato, e lo dice: richiede un set vuoto e due inquadrature bloccate prima del copione, cioè un ordine che dal testo non si indovina.
+
 ### I framework guidati
 
 Percorsi che bloccano il **materiale prima del copione**, perché in un'ad a più clip la continuità si rompe in silenzio e si scopre in montaggio.

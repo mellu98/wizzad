@@ -64,6 +64,19 @@ export default async function FrameworkPage() {
           Stanno qui perché è dove si sceglie da cosa partire, e perché la
           differenza fra i tre si spiega in una riga: cosa si vede mentre si
           sente una battuta. */}
+      {/* La strada corta, in cima: chi ha già il copy non deve attraversare
+          cinque schermate di domande per scoprire che il sistema aveva capito
+          un'altra ad. Qui decide lui, lo dichiara, e te lo fa vedere. */}
+      <div className="fw-podcast" style={{ marginBottom: 26 }}>
+        <Link className="fw-pod fw-auto" href="/studio/nuovo/auto">
+          <span className="fw-pod-ic">✦</span>
+          <b>{t("Metti solo il copy")}</b>
+          <span className="fw-pod-sub">{t("Decide lui, e ti dice perché")}</span>
+          <p>{t("Incolli il testo e basta: sceglie formato, volto, stile e inquadratura, dichiara il motivo di ogni scelta — che puoi correggere — e ti mostra la PRIMA immagine prima di generare il resto. Se ha capito, prosegui; se no, hai speso un frame.")}</p>
+          <span className="fw-pod-cta">{t("Parti dal copy")} →</span>
+        </Link>
+      </div>
+
       <div className="mdl-sep">
         <h2>{t("Scene podcast")}</h2>
         <p>{t("Guidate dall'inizio: i volti, il set e le inquadrature si bloccano PRIMA del copione — in un'intervista è la continuità a rompersi, e si scopre in montaggio.")}</p>
