@@ -16328,3 +16328,12 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
 }
 .ag-scheda-azioni .ag-butta { margin-left: auto; color: var(--bad); }
+
+/* Ogni voce dell'indice dice tre cose prima di aprirla: a quale tappa serve,
+   quanti template ha da copiare, se è già stata letta. */
+.kb-voce-tappa {
+  font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.kb-voce-tpl { font-size: 11.5px; color: var(--ink-muted); white-space: nowrap; }
