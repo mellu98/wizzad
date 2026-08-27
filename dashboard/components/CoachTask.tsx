@@ -31,7 +31,11 @@ const oggiISO = () => new Date().toISOString().slice(0, 10);
 const giorno = (v: string) =>
   new Date(v).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
 
-export default function CoachTask({ task, compatto }: { task: Task[]; compatto?: boolean }) {
+export default function CoachTask({ task, compatto, studenteId }: {
+  task: Task[]; compatto?: boolean;
+  /** quando la lista è quella di UNO studente, una task nuova nasce sua */
+  studenteId?: number;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<number | null>(null);
   const [nuova, setNuova] = useState(false);
@@ -105,7 +109,7 @@ export default function CoachTask({ task, compatto }: { task: Task[]; compatto?:
         <form className="ct-nuova" onSubmit={async (e) => {
           e.preventDefault();
           const f = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
-          if (await post({ azione: "task_crea", titolo: f.titolo, scadenza: f.scadenza || null })) setNuova(false);
+          if (await post({ azione: "task_crea", titolo: f.titolo, scadenza: f.scadenza || null, studente_id: studenteId ?? null })) setNuova(false);
         }}>
           <input name="titolo" placeholder="Cosa devi fare" required autoFocus />
           <input name="scadenza" type="date" />

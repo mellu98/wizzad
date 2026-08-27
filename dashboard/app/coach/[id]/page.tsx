@@ -48,12 +48,10 @@ export default async function CoachStudentePage({ params }: { params: Promise<{ 
     <>
       <CoachBarra nome={d.io.nome} />
       <main className="main co-solo">
-        {task.length > 0 && (
-          <section className="del-blocco">
-            <h2>Gli devi <span className="tk-muted">{task.length}</span></h2>
-            <CoachTask task={task} compatto />
-          </section>
-        )}
+        <section className="del-blocco">
+          <h2>Gli devi {task.length > 0 && <span className="tk-muted">{task.length}</span>}</h2>
+          <CoachTask task={task} studenteId={d.s.id} />
+        </section>
 
         <CoachStudente
           s={d.s}
