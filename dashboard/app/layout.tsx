@@ -14,6 +14,7 @@ import { utenteCorrente } from "@/lib/auth";
 import { leggiConto } from "@/lib/account";
 import { brandAttivo } from "@/lib/brand";
 import { dizionario, tagHtml } from "@/lib/i18n";
+import BarraOspite from "@/components/BarraOspite";
 
 export const metadata: Metadata = {
   title: "Jarvis — Ecommerce OS",
@@ -48,7 +49,12 @@ export default async function RootLayout({
   // e' un superadmin che non puo' fare assistenza.
   let moduli: string[] = [...TUTTI_I_MODULI];
   const io = await utenteCorrente();
-  if (io) {
+  // L'ospite è invitato a delle procedure, non al software: la sua pagina non
+  // porta la barra dell'app, il dock di Hermes, il muro dell'abbonamento né
+  // la prima domanda dell'onboarding. Non è cosmetica — una barra piena di
+  // link che rimbalzano racconta un prodotto a cui non è stato invitato.
+  const ospite = io?.ruolo === "ospite";
+  if (io && !ospite) {
     try {
       const conto = await leggiConto(await brandAttivo());
       // I moduli seguono il BRAND ATTIVO, superadmin compreso: dentro un
@@ -77,16 +83,25 @@ export default async function RootLayout({
           {/* Se l'ambiente è ancora aperto lo si legge in cima a ogni pagina
               dell'app. Sulla vetrina la barra non compare: lì è voluto. */}
           <AvvisoAccesso aperto={accessoNonConfigurato()} />
-          {/* Topbar globale: presente in ogni pagina, ancorata in alto a destra. */}
-          <Topbar />
-          {blocco && <BloccoAccesso titolo={blocco.titolo} spiegazione={blocco.spiegazione} />}
-          {!blocco && onboarding && <Onboarding nomeAccount={onboarding.nome} />}
-          {!blocco && <ConfiniModuli moduli={moduli} />}
-          {children}
-          {/* Hermes e' un addon: chi ha solo lo Studio non deve nemmeno
-              vederne il dock. Un widget sempre presente racconta un prodotto
-              che quel piano non contiene. */}
-          {moduli.includes("hermes") && <HermesDock />}
+          {ospite ? (
+            <>
+              <BarraOspite email={io?.email ?? ""} />
+              {children}
+            </>
+          ) : (
+            <>
+              {/* Topbar globale: presente in ogni pagina, ancorata in alto a destra. */}
+              <Topbar />
+              {blocco && <BloccoAccesso titolo={blocco.titolo} spiegazione={blocco.spiegazione} />}
+              {!blocco && onboarding && <Onboarding nomeAccount={onboarding.nome} />}
+              {!blocco && <ConfiniModuli moduli={moduli} />}
+              {children}
+              {/* Hermes e' un addon: chi ha solo lo Studio non deve nemmeno
+                  vederne il dock. Un widget sempre presente racconta un prodotto
+                  che quel piano non contiene. */}
+              {moduli.includes("hermes") && <HermesDock />}
+            </>
+          )}
         </LinguaProvider>
       </body>
     </html>

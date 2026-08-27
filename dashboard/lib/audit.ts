@@ -40,7 +40,11 @@ export type Azione =
   | "crediti_checkout"
   | "crediti_richiesta"
   | "crediti_evasa"
-  | "crediti_erogati";
+  | "crediti_erogati"
+  // Le procedure del team: dare accesso a documenti aziendali apre una porta,
+  // e le porte che si aprono restano scritte.
+  | "kb_invito"
+  | "kb_revoca";
 
 export type VoceAudit = {
   brand?: string | null;

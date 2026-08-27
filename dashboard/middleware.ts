@@ -37,6 +37,11 @@ const PREFISSI_PUBBLICI = ["/api/mcp", "/api/auth", "/api/studio/callback", "/ap
 // La radice è la vetrina: pubblica per costruzione.
 const PAGINE_PUBBLICHE = ["/"];
 
+// Dove può arrivare un ospite: le procedure, e la rotta che le serve. Basta.
+// Un elenco chiuso e non un elenco di divieti, perché i divieti dimenticano
+// sempre la pagina scritta dopo.
+const OSPITE_PUO = ["/procedure", "/api/kb"];
+
 /**
  * L'interruttore dell'accesso per utente.
  *
@@ -78,6 +83,20 @@ export async function middleware(req: NextRequest) {
   //    prima che l'interruttore sia acceso, così la puoi provare davvero.
   const sessione = await verifica(req.cookies.get(COOKIE_SESSIONE)?.value, segretoSessione());
   if (sessione) {
+    // L'ospite: invitato a delle procedure, non al software.
+    //
+    // È il confine più stretto del sistema, e vive QUI perché è l'unico posto
+    // che sta davanti a tutto: una pagina dimenticata, una rotta scritta
+    // domani, un link vecchio in una email finiscono comunque di fronte a
+    // questa riga. Il permesso sul singolo spazio lo decide poi `lib/kb`;
+    // questa è la porta di casa, quello è la porta della stanza.
+    if (sessione.ruolo === "ospite" && !OSPITE_PUO.some((p) => path === p || path.startsWith(p + "/"))) {
+      if (path.startsWith("/api/")) {
+        return NextResponse.json({ ok: false, error: "accesso limitato alle procedure" }, { status: 403 });
+      }
+      return NextResponse.redirect(new URL("/procedure", req.url));
+    }
+
     // La plancia superadmin è solo del superadmin, anche indovinando l'URL.
     if (path.startsWith("/admin") && sessione.ruolo !== "superadmin") {
       return NextResponse.redirect(new URL("/panoramica", req.url));

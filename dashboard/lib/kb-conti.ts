@@ -1,0 +1,315 @@
+// Le procedure del team: chi vede cosa, e a che punto è.
+//
+// File **puro** — nessuna query, nessun I/O — e non è una preferenza di stile:
+// qui si decide un CONFINE. Chi entra come ospite deve vedere il suo spazio e
+// nient'altro, e una decisione così si verifica riproducendola, non provandola
+// a mano una volta e sperando.
+//
+// Prove in `scripts/prova-kb.ts`.
+
+export type Spazio = {
+  id: number;
+  nome: string;
+  slug: string;
+  descrizione: string | null;
+  icona: string | null;
+  ordine: number;
+  /** un percorso si legge in ordine e si completa; un manuale si consulta */
+  percorso: boolean;
+};
+
+export type Pagina = {
+  id: number;
+  spazio_id: number;
+  parent_id: number | null;
+  titolo: string;
+  slug: string;
+  ordine: number;
+  pubblicata: boolean;
+};
+
+export type Accesso = {
+  spazio_id: number;
+  email: string;
+  ruolo: "lettore" | "redattore";
+};
+
+/** Chi sta guardando: la sessione ridotta a ciò che serve a decidere. */
+export type Chi = {
+  email: string | null;
+  /** owner | member | superadmin | ospite */
+  ruolo: string | null;
+  /** il brand della sessione: un ospite di un brand non entra in quello di un altro */
+  brand: string | null;
+};
+
+export type Permesso = {
+  puoLeggere: boolean;
+  puoScrivere: boolean;
+  /** perché: serve a scrivere un rifiuto che si capisce, non un 403 muto */
+  motivo: string;
+};
+
+const stessa = (a: string | null | undefined, b: string | null | undefined) =>
+  !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Cosa può fare questa persona su questo spazio.
+ *
+ * Tre regole, in ordine di quanto costa sbagliarle:
+ *
+ * 1. **il superadmin vede tutto**, ed è l'unica scorciatoia: è la chiave di
+ *    casa, e senza di lei non si potrebbe assistere nessuno;
+ * 2. **chi ha un posto nell'account vede gli spazi del suo brand.** Un owner
+ *    non deve farsi invitare alle procedure della propria azienda;
+ * 3. **tutti gli altri vedono SOLO ciò a cui sono stati invitati**, e con il
+ *    ruolo scritto sull'invito. Un accesso senza riga è un accesso che non
+ *    esiste — non «probabilmente sì»: no.
+ *
+ * L'ospite di un brand non entra nello spazio di un altro nemmeno con un
+ * invito rimasto lì: il brand si controlla PRIMA dell'invito, perché un invito
+ * è una riga e i brand sono aziende diverse.
+ */
+export function permesso(chi: Chi, spazio: Spazio, accessi: Accesso[], brandSpazio: string): Permesso {
+  if (chi.ruolo === "superadmin") {
+    return { puoLeggere: true, puoScrivere: true, motivo: "superadmin" };
+  }
+  if (!chi.email) {
+    return { puoLeggere: false, puoScrivere: false, motivo: "serve l'accesso: nessuna sessione" };
+  }
+  // Il confine fra aziende viene prima di tutto il resto.
+  if (!stessa(chi.brand, brandSpazio)) {
+    return { puoLeggere: false, puoScrivere: false, motivo: "questo spazio è di un altro account" };
+  }
+  if (chi.ruolo === "owner" || chi.ruolo === "member") {
+    return { puoLeggere: true, puoScrivere: chi.ruolo === "owner", motivo: `posto nell'account (${chi.ruolo})` };
+  }
+  const inv = accessi.find((a) => a.spazio_id === spazio.id && stessa(a.email, chi.email));
+  if (!inv) {
+    return { puoLeggere: false, puoScrivere: false, motivo: "nessun invito per questo spazio" };
+  }
+  return {
+    puoLeggere: true,
+    puoScrivere: inv.ruolo === "redattore",
+    motivo: `invitato come ${inv.ruolo}`,
+  };
+}
+
+/** Gli spazi che questa persona può aprire. È l'elenco che vede entrando. */
+export function spaziVisibili(chi: Chi, spazi: Spazio[], accessi: Accesso[], brand: string): Spazio[] {
+  return spazi
+    .filter((s) => permesso(chi, s, accessi, brand).puoLeggere)
+    .sort((a, b) => a.ordine - b.ordine || a.nome.localeCompare(b.nome));
+}
+
+export type Nodo = Pagina & { figli: Nodo[] };
+
+/**
+ * L'indice annidato di uno spazio.
+ *
+ * Le pagine orfane — quelle il cui padre è stato eliminato o sta in un altro
+ * spazio — risalgono alla radice invece di sparire: una procedura che non si
+ * vede più perché il suo capitolo è stato cancellato è peggio di una fuori
+ * posto, e chi legge non ha modo di sapere che esisteva.
+ */
+export function albero(pagine: Pagina[], opts: { soloPubblicate?: boolean } = {}): Nodo[] {
+  const vive = opts.soloPubblicate ? pagine.filter((p) => p.pubblicata) : pagine;
+  const perId = new Map(vive.map((p) => [p.id, { ...p, figli: [] as Nodo[] }]));
+  const radici: Nodo[] = [];
+  for (const n of perId.values()) {
+    const padre = n.parent_id != null ? perId.get(n.parent_id) : null;
+    if (padre && padre.id !== n.id) padre.figli.push(n);
+    else radici.push(n);
+  }
+  const ordina = (l: Nodo[]): Nodo[] =>
+    l.sort((a, b) => a.ordine - b.ordine || a.titolo.localeCompare(b.titolo))
+      .map((n) => ({ ...n, figli: ordina(n.figli) }));
+  return ordina(radici);
+}
+
+/** L'ordine di lettura di un percorso: l'indice, appiattito come si legge. */
+export function inOrdine(nodi: Nodo[]): Pagina[] {
+  const out: Pagina[] = [];
+  const giu = (l: Nodo[]) => l.forEach((n) => { out.push(n); giu(n.figli); });
+  giu(nodi);
+  return out;
+}
+
+export type Avanzamento = {
+  lette: number;
+  totali: number;
+  /** 0–100, arrotondata. `null` quando non c'è niente da leggere. */
+  percentuale: number | null;
+  /** la prossima da leggere: è l'unica cosa che serve a chi sta seguendo */
+  prossima: Pagina | null;
+};
+
+/**
+ * A che punto è una persona in questo spazio.
+ *
+ * Ha senso su un PERCORSO, dove le pagine si leggono in ordine e finiscono;
+ * su un manuale di consultazione una percentuale è un numero che non vuol
+ * dire niente — e infatti chi chiama decide se mostrarla.
+ *
+ * «La prossima» è la prima non letta nell'ordine dell'indice, non «una a
+ * caso fra quelle che mancano»: in un percorso l'ordine è il contenuto.
+ */
+export function avanzamento(pagine: Pagina[], lette: Set<number>): Avanzamento {
+  const ordinate = inOrdine(albero(pagine, { soloPubblicate: true }));
+  const totali = ordinate.length;
+  const quante = ordinate.filter((p) => lette.has(p.id)).length;
+  return {
+    lette: quante,
+    totali,
+    percentuale: totali === 0 ? null : Math.round((quante / totali) * 100),
+    prossima: ordinate.find((p) => !lette.has(p.id)) ?? null,
+  };
+}
+
+/** Uno slug stabile da un titolo: è la parte dell'URL, e non deve cambiare
+ *  aspetto a ogni salvataggio. */
+export function slug(titolo: string): string {
+  return titolo
+    .toLowerCase()
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60) || "senza-titolo";
+}
+
+// ── Il testo di una procedura ─────────────────────────────────────────────
+//
+// Una procedura si scrive in markdown, perché è come la gente scrive già.
+// Ma il testo lo scrivono ALTRE PERSONE — un fornitore invitato, un
+// collaboratore — quindi non diventa mai HTML: viene tradotto in blocchi
+// tipizzati che React disegna come elementi. Nessun `dangerouslySetInnerHTML`,
+// quindi nessuna superficie da bonificare: quello che non è previsto qui non
+// arriva in pagina, invece di arrivarci sbagliato.
+
+export type Inline =
+  | { t: "testo"; v: string }
+  | { t: "forte"; v: string }
+  | { t: "codice"; v: string }
+  | { t: "link"; v: string; href: string };
+
+export type Blocco =
+  | { b: "titolo"; livello: 1 | 2 | 3; testo: Inline[] }
+  | { b: "para"; testo: Inline[] }
+  | { b: "elenco"; ordinato: boolean; voci: Inline[][] }
+  | { b: "spunta"; voci: { fatta: boolean; testo: Inline[] }[] }
+  | { b: "citazione"; testo: Inline[] }
+  | { b: "codice"; lingua: string | null; testo: string }
+  | { b: "riga" };
+
+/**
+ * Un URL che si può cliccare senza rimpianti.
+ *
+ * `javascript:` in un link scritto da un invitato è la falla classica di
+ * ogni wiki: qui passano solo gli schemi che servono a una procedura, e
+ * tutto il resto diventa testo — non un link rotto, testo.
+ */
+function hrefSicuro(u: string): string | null {
+  const v = u.trim();
+  if (/^(https?:|mailto:)/i.test(v)) return v;
+  if (v.startsWith("/") || v.startsWith("#")) return v;
+  return null;
+}
+
+export function inline(riga: string): Inline[] {
+  const out: Inline[] = [];
+  const re = /`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let ultimo = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(riga))) {
+    if (m.index > ultimo) out.push({ t: "testo", v: riga.slice(ultimo, m.index) });
+    if (m[1] != null) out.push({ t: "codice", v: m[1] });
+    else if (m[2] != null) out.push({ t: "forte", v: m[2] });
+    else {
+      const href = hrefSicuro(m[4]);
+      out.push(href ? { t: "link", v: m[3], href } : { t: "testo", v: m[0] });
+    }
+    ultimo = m.index + m[0].length;
+  }
+  if (ultimo < riga.length) out.push({ t: "testo", v: riga.slice(ultimo) });
+  return out.length ? out : [{ t: "testo", v: "" }];
+}
+
+export function blocchi(corpo: string): Blocco[] {
+  const righe = corpo.replace(/\r\n/g, "\n").split("\n");
+  const out: Blocco[] = [];
+  let para: string[] = [];
+
+  const chiudiPara = () => {
+    if (!para.length) return;
+    out.push({ b: "para", testo: inline(para.join(" ")) });
+    para = [];
+  };
+
+  for (let i = 0; i < righe.length; i += 1) {
+    const r = righe[i];
+
+    // Il blocco di codice si prende le sue righe così come sono: dentro, il
+    // markdown non vale — è il punto di un blocco di codice.
+    const fence = r.match(/^```(\w+)?\s*$/);
+    if (fence) {
+      chiudiPara();
+      const dentro: string[] = [];
+      i += 1;
+      while (i < righe.length && !/^```/.test(righe[i])) { dentro.push(righe[i]); i += 1; }
+      out.push({ b: "codice", lingua: fence[1] ?? null, testo: dentro.join("\n") });
+      continue;
+    }
+
+    if (!r.trim()) { chiudiPara(); continue; }
+
+    const h = r.match(/^(#{1,3})\s+(.*)$/);
+    if (h) {
+      chiudiPara();
+      out.push({ b: "titolo", livello: h[1].length as 1 | 2 | 3, testo: inline(h[2]) });
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,})\s*$/.test(r)) { chiudiPara(); out.push({ b: "riga" }); continue; }
+
+    // Le spunte prima degli elenchi: `- [ ]` è anche `- `, e l'ordine dei
+    // controlli decide quale dei due vince.
+    const sp = r.match(/^\s*[-*]\s+\[([ xX])\]\s+(.*)$/);
+    if (sp) {
+      chiudiPara();
+      const voce = { fatta: sp[1].toLowerCase() === "x", testo: inline(sp[2]) };
+      const ult = out[out.length - 1];
+      if (ult?.b === "spunta") ult.voci.push(voce);
+      else out.push({ b: "spunta", voci: [voce] });
+      continue;
+    }
+
+    const li = r.match(/^\s*([-*]|\d+[.)])\s+(.*)$/);
+    if (li) {
+      chiudiPara();
+      const ordinato = !/^[-*]$/.test(li[1]);
+      const ult = out[out.length - 1];
+      if (ult?.b === "elenco" && ult.ordinato === ordinato) ult.voci.push(inline(li[2]));
+      else out.push({ b: "elenco", ordinato, voci: [inline(li[2])] });
+      continue;
+    }
+
+    const q = r.match(/^>\s?(.*)$/);
+    if (q) {
+      chiudiPara();
+      const ult = out[out.length - 1];
+      if (ult?.b === "citazione") ult.testo.push({ t: "testo", v: " " + q[1] });
+      else out.push({ b: "citazione", testo: inline(q[1]) });
+      continue;
+    }
+
+    para.push(r.trim());
+  }
+  chiudiPara();
+  return out;
+}
+
+/** Quanto ci si mette a leggerla: 200 parole al minuto, dichiarate. */
+export function minutiDiLettura(corpo: string): number {
+  const parole = corpo.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(parole / 200));
+}

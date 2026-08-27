@@ -1,0 +1,220 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
+import { registra, ipDi } from "@/lib/audit";
+import { apriSpazio, chiGuarda, segnaLetta, slugLibero } from "@/lib/kb";
+import { slug } from "@/lib/kb-conti";
+import { creaIdentita } from "@/lib/identita";
+
+export const dynamic = "force-dynamic";
+
+// Le procedure del team: scritture.
+//
+// Ogni azione passa dallo STESSO controllo di permesso della lettura
+// (`apriSpazio`), e non da un controllo scritto qui: un confine che vive in
+// due posti è un confine che prima o poi diverge. Chi non può leggere lo
+// spazio non può nemmeno sapere che esiste — le risposte sono 404, non 403.
+
+export async function POST(req: Request) {
+  const BRAND = await brandAttivo();
+  const supabase = getServerSupabase();
+  const chi = await chiGuarda();
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const azione = String(body.azione ?? "");
+  const testo = (k: string) => (body[k] as string)?.trim() || null;
+
+  try {
+    // ── Uno spazio nuovo: lo crea chi ha un posto nell'account ────────────
+    if (azione === "spazio_crea") {
+      if (chi.ruolo !== "owner" && chi.ruolo !== "superadmin") {
+        return NextResponse.json({ ok: false, error: "Solo chi possiede l'account può creare uno spazio." }, { status: 403 });
+      }
+      const nome = String(body.nome ?? "").trim();
+      if (!nome) return NextResponse.json({ ok: false, error: "Serve il nome dello spazio" }, { status: 400 });
+      const { data, error } = await supabase.from("kb_spazi").insert({
+        brand: BRAND, nome, slug: slug(nome),
+        descrizione: testo("descrizione"), icona: testo("icona"),
+        percorso: body.percorso === true,
+        ordine: Number(body.ordine) || 0,
+      }).select("id, slug").single();
+      if (error) {
+        if (error.code === "23505") return NextResponse.json({ ok: false, error: "Esiste già uno spazio con questo nome." }, { status: 409 });
+        throw error;
+      }
+      return NextResponse.json({ ok: true, ...(data as object) });
+    }
+
+    // Da qui in poi tutto passa per uno spazio, e il permesso è quello.
+    const slugSpazio = String(body.spazio ?? "").trim();
+    const aperto = slugSpazio ? await apriSpazio(slugSpazio) : null;
+    if (slugSpazio && !aperto) {
+      return NextResponse.json({ ok: false, error: "Spazio inesistente" }, { status: 404 });
+    }
+
+    if (azione === "letta") {
+      const id = Number(body.pagina_id);
+      if (!id || !aperto) return NextResponse.json({ ok: false, error: "pagina_id mancante" }, { status: 400 });
+      await segnaLetta(id);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (!aperto?.puoScrivere) {
+      return NextResponse.json({ ok: false, error: "Su questo spazio hai la sola lettura." }, { status: 403 });
+    }
+
+    // ── Le pagine ─────────────────────────────────────────────────────────
+    if (azione === "pagina_crea") {
+      const titolo = String(body.titolo ?? "").trim() || "Senza titolo";
+      const { data, error } = await supabase.from("kb_pagine").insert({
+        brand: BRAND, spazio_id: aperto.spazio.id,
+        parent_id: Number(body.parent_id) || null,
+        titolo, slug: await slugLibero(aperto.spazio.id, titolo, BRAND),
+        corpo: String(body.corpo ?? ""),
+        ordine: Number(body.ordine) || 0,
+        pubblicata: body.pubblicata !== false,
+        aggiornato_da: chi.email,
+      }).select("id, slug").single();
+      if (error) throw error;
+      return NextResponse.json({ ok: true, ...(data as object) });
+    }
+
+    if (azione === "pagina_salva") {
+      const id = Number(body.pagina_id);
+      if (!id) return NextResponse.json({ ok: false, error: "pagina_id mancante" }, { status: 400 });
+      const patch: Record<string, unknown> = {
+        aggiornato_il: new Date().toISOString(), aggiornato_da: chi.email,
+      };
+      if ("titolo" in body) patch.titolo = String(body.titolo ?? "").trim() || "Senza titolo";
+      if ("corpo" in body) patch.corpo = String(body.corpo ?? "");
+      if ("pubblicata" in body) patch.pubblicata = body.pubblicata !== false;
+      if ("ordine" in body) patch.ordine = Number(body.ordine) || 0;
+      if ("parent_id" in body) patch.parent_id = Number(body.parent_id) || null;
+      // Il vincolo dello spazio nella WHERE e non solo nella lettura: senza,
+      // un id di un altro spazio passerebbe il controllo del permesso e poi
+      // scriverebbe dove non deve.
+      const { error } = await supabase.from("kb_pagine").update(patch)
+        .eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    if (azione === "pagina_elimina") {
+      const id = Number(body.pagina_id);
+      const { error } = await supabase.from("kb_pagine")
+        .delete().eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── Gli inviti ────────────────────────────────────────────────────────
+    //
+    // Invitare è dare accesso a dei documenti aziendali: resta di chi possiede
+    // l'account, non di un redattore invitato.
+    if (azione === "invita" || azione === "revoca") {
+      if (chi.ruolo !== "owner" && chi.ruolo !== "superadmin") {
+        return NextResponse.json({ ok: false, error: "Gli inviti li gestisce chi possiede l'account." }, { status: 403 });
+      }
+      const email = String(body.email ?? "").trim().toLowerCase();
+      if (!email.includes("@")) return NextResponse.json({ ok: false, error: "Email non valida" }, { status: 400 });
+
+      if (azione === "revoca") {
+        const { error } = await supabase.from("kb_accessi")
+          .delete().eq("brand", BRAND).eq("spazio_id", aperto.spazio.id).ilike("email", email);
+        if (error) throw error;
+        // Revocare deve chiudere la porta, non solo togliere un link: un
+        // ospite senza più spazi resterebbe con le credenziali buone e una
+        // pagina vuota, cioè un accesso attivo che sembra revocato.
+        const chiuso = await chiudiSePiuNiente(email, BRAND);
+        await registra({
+          brand: BRAND, attore: chi.email, ruolo: chi.ruolo, azione: "kb_revoca",
+          oggetto: `${aperto.spazio.nome} · ${email}`,
+          dettaglio: { posto_rimosso: chiuso }, ip: ipDi(req),
+        });
+        return NextResponse.json({ ok: true, chiuso });
+      }
+
+      const { error } = await supabase.from("kb_accessi").insert({
+        brand: BRAND, spazio_id: aperto.spazio.id, email,
+        ruolo: body.ruolo === "redattore" ? "redattore" : "lettore",
+        nota: testo("nota"), invitato_da: chi.email,
+      });
+      if (error) {
+        if (error.code === "23505") return NextResponse.json({ ok: false, error: "Questa persona è già invitata qui." }, { status: 409 });
+        throw error;
+      }
+      // Un invito senza una porta da cui entrare non è un invito: chi non ha
+      // un posto nell'account non passa nemmeno dall'accesso. Qui gliene
+      // viene dato uno di tipo `ospite`, che vale SOLO per le procedure — il
+      // middleware non lo lascia arrivare da nessun'altra parte.
+      const porta = await apriLaPorta(email, BRAND);
+      // Un invito è un accesso a documenti aziendali: resta scritto nel
+      // registro, come le altre cose che aprono una porta.
+      await registra({
+        brand: BRAND, attore: chi.email, ruolo: chi.ruolo, azione: "kb_invito",
+        oggetto: `${aperto.spazio.nome} · ${email}`,
+        dettaglio: { ruolo: body.ruolo ?? "lettore", posto: porta.posto }, ip: ipDi(req),
+      });
+      // La password si vede UNA volta, adesso: non è salvata da nessuna parte.
+      return NextResponse.json({ ok: true, ...porta });
+    }
+
+    return NextResponse.json({ ok: false, error: `azione sconosciuta: ${azione}` }, { status: 400 });
+  } catch (e) {
+    return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
+  }
+}
+
+// ── La porta ──────────────────────────────────────────────────────────────
+//
+// Un ospite entra dalla STESSA porta di tutti: identità su Supabase Auth più
+// un posto in `account_members`. Non nasce un secondo sistema di accesso
+// perché un confine che si fa rispettare in due posti prima o poi si fa
+// rispettare in uno solo.
+//
+// Quello che cambia è il RUOLO: `ospite` non ha moduli, e il middleware lo
+// tiene dentro `/procedure`. Non vede il P&L, non vede lo Studio, non vede
+// gli altri spazi — vede le procedure a cui è stato invitato.
+
+type Porta = { posto: "esisteva" | "creato"; email?: string; password?: string; nota?: string };
+
+async function apriLaPorta(email: string, brand: string): Promise<Porta> {
+  const supabase = getServerSupabase();
+  const { data: acc } = await supabase.from("accounts").select("id").eq("brand", brand).maybeSingle();
+  const accountId = (acc as { id: string } | null)?.id;
+  if (!accountId) return { posto: "esisteva", nota: "Account non trovato: l'invito vale, ma il posto va dato a mano." };
+
+  const { data: gia } = await supabase.from("account_members")
+    .select("id").eq("account_id", accountId).ilike("email", email).maybeSingle();
+  if (gia) return { posto: "esisteva" };
+
+  const idt = await creaIdentita(email);
+  const { error } = await supabase.from("account_members")
+    .insert({ account_id: accountId, email, role: "ospite" });
+  if (error) return { posto: "esisteva", nota: `Posto non creato: ${error.message}` };
+
+  return idt.password
+    ? { posto: "creato", email, password: idt.password }
+    : { posto: "creato", email, nota: "Questa persona aveva già una password: entra con quella." };
+}
+
+/** Revocato l'ultimo spazio, il posto da ospite non ha più ragione di esistere. */
+async function chiudiSePiuNiente(email: string, brand: string): Promise<boolean> {
+  const supabase = getServerSupabase();
+  const { count } = await supabase.from("kb_accessi")
+    .select("id", { count: "exact", head: true }).eq("brand", brand).ilike("email", email);
+  if ((count ?? 0) > 0) return false;
+
+  const { data: acc } = await supabase.from("accounts").select("id").eq("brand", brand).maybeSingle();
+  const accountId = (acc as { id: string } | null)?.id;
+  if (!accountId) return false;
+
+  // Solo gli ospiti: un membro del team invitato a uno spazio non perde il
+  // posto nell'azienda perché gli è stato tolto un documento.
+  const { data: m } = await supabase.from("account_members")
+    .select("id, role").eq("account_id", accountId).ilike("email", email).maybeSingle();
+  const membro = m as { id: number; role: string } | null;
+  if (!membro || membro.role !== "ospite") return false;
+
+  await supabase.from("account_members").delete().eq("id", membro.id);
+  return true;
+}

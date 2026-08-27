@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { soloSuperadmin } from "@/lib/auth";
 import { registra, ipDi, type Azione } from "@/lib/audit";
+import { creaIdentita, generaPassword, trovaUtenteAuth } from "@/lib/identita";
 import { fondiEdEliminaAccount } from "@/lib/admin/fondi-account";
 import { TUTTI_I_MODULI } from "@/lib/moduli";
 
@@ -27,44 +28,6 @@ const CAMPI_ACCOUNT = [
 
 const NUMERICI = new Set(["monthly_price", "max_brand", "max_utenti"]);
 const DATE = new Set(["prova_fino_al", "attivato_il", "ultimo_pagamento", "rinnovo_il"]);
-
-// ── L'identità: Supabase Auth, gestita da qui ────────────────────────────
-//
-// Il posto (account_members) e l'identità (Auth) sono due cose diverse, e
-// finora la seconda andava creata a mano nella console. Queste funzioni la
-// gestiscono server-side con la service role. La password generata si vede
-// UNA volta nella risposta e non viene salvata da nessuna parte: chi la
-// perde ne genera un'altra.
-
-const ALFABETO_PW = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!%+*";
-function generaPassword(): string {
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(b, (x) => ALFABETO_PW[x % ALFABETO_PW.length]).join("");
-}
-
-async function trovaUtenteAuth(email: string) {
-  const supabase = getServerSupabase();
-  // L'admin API non filtra per email: si scorre. A questa scala (decine di
-  // utenti) sono una-due pagine.
-  for (let page = 1; page <= 5; page++) {
-    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(`Auth: ${error.message}`);
-    const u = data.users.find((x) => (x.email ?? "").toLowerCase() === email);
-    if (u) return u;
-    if (data.users.length < 200) break;
-  }
-  return null;
-}
-
-/** Crea l'identità se manca. La password torna solo se è stata creata ORA. */
-async function creaIdentita(email: string): Promise<{ password?: string; esisteva: boolean }> {
-  const esistente = await trovaUtenteAuth(email);
-  if (esistente) return { esisteva: true };
-  const password = generaPassword();
-  const { error } = await getServerSupabase().auth.admin.createUser({ email, password, email_confirm: true });
-  if (error) throw new Error(`Auth: ${error.message}`);
-  return { password, esisteva: false };
-}
 
 export async function POST(req: Request) {
   const guardia = await soloSuperadmin();
