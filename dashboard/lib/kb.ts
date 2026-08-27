@@ -199,3 +199,100 @@ export async function elencoInviti(spazio_id: number): Promise<Invito[] | null> 
   return ((inv.data as Omit<Invito, "lette">[]) ?? [])
     .map((i) => ({ ...i, lette: conta.get(i.email.toLowerCase()) ?? 0 }));
 }
+
+// ── Il registro delle visite ──────────────────────────────────────────────
+//
+// `kb_letture` è una dichiarazione («l'ho letta»); questo è cosa è successo.
+// I due numeri servono a domande diverse e non si sostituiscono: uno dice se
+// una persona si è presa la responsabilità di aver letto, l'altro dice se ha
+// aperto il documento e per quanto.
+
+/** Apre una visita e restituisce il suo id. `null` se non c'è nessuno da tracciare. */
+export async function apriVisita(
+  spazio_id: number, pagina_id: number | null, ip: string | null, ua: string | null,
+): Promise<number | null> {
+  const chi = await chiGuarda();
+  if (!chi.email) return null;
+  const { data } = await getServerSupabase().from("kb_visite").insert({
+    brand: await brandAttivo(), spazio_id, pagina_id,
+    email: chi.email.toLowerCase(), ip, ua: ua?.slice(0, 300) ?? null,
+  }).select("id").maybeSingle();
+  return (data as { id: number } | null)?.id ?? null;
+}
+
+/**
+ * Aggiorna i secondi di una visita.
+ *
+ * I secondi arrivano dal browser ed è l'unico posto da cui possono arrivare —
+ * il server non sa se la scheda è davanti a qualcuno. Per questo si applica
+ * un tetto: il battito è ogni 15 secondi, quindi un incremento più grande di
+ * 60 è un client che mente o un orologio che è andato a dormire, e in
+ * entrambi i casi non è lettura.
+ */
+export const BATTITO_MAX = 60;
+
+export async function aggiornaVisita(id: number, secondi: number, azione: string | null): Promise<void> {
+  const chi = await chiGuarda();
+  if (!chi.email) return;
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const { data } = await supabase.from("kb_visite")
+    .select("id, secondi, azioni, email").eq("brand", brand).eq("id", id).maybeSingle();
+  const v = data as { id: number; secondi: number; azioni: string[]; email: string } | null;
+  // La visita è di chi l'ha aperta: un id altrui non aggiorna niente.
+  if (!v || v.email.toLowerCase() !== chi.email.toLowerCase()) return;
+
+  const passo = Math.max(0, Math.min(BATTITO_MAX, Math.round(secondi)));
+  const azioni = azione && !v.azioni.includes(azione) ? [...v.azioni, azione] : v.azioni;
+  await supabase.from("kb_visite")
+    .update({ secondi: v.secondi + passo, ultimo_il: new Date().toISOString(), azioni })
+    .eq("id", id).eq("brand", brand);
+}
+
+export type Visita = {
+  id: number; email: string; entrato_il: string; secondi: number;
+  azioni: string[]; pagina_id: number | null; titolo?: string | null;
+};
+
+/** Chi è entrato in questo spazio, ultimo per primo. Solo per chi possiede l'account. */
+export async function registroVisite(spazio_id: number, limite = 200): Promise<Visita[] | null> {
+  const chi = await chiGuarda();
+  if (chi.ruolo !== "owner" && chi.ruolo !== "superadmin") return null;
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const { data } = await supabase.from("kb_visite")
+    .select("id, email, entrato_il, secondi, azioni, pagina_id")
+    .eq("brand", brand).eq("spazio_id", spazio_id)
+    .order("entrato_il", { ascending: false }).limit(limite);
+  const visite = ((data as Visita[]) ?? []);
+
+  const ids = [...new Set(visite.map((v) => v.pagina_id).filter((x): x is number => !!x))];
+  const { data: pg } = ids.length
+    ? await supabase.from("kb_pagine").select("id, titolo").eq("brand", brand).in("id", ids)
+    : { data: [] as { id: number; titolo: string }[] };
+  const titoli = new Map(((pg as { id: number; titolo: string }[]) ?? []).map((p) => [p.id, p.titolo]));
+  return visite.map((v) => ({ ...v, titolo: v.pagina_id ? titoli.get(v.pagina_id) ?? null : null }));
+}
+
+// ── I template ────────────────────────────────────────────────────────────
+
+export type Template = {
+  id: number; nome: string; tipo: string; corpo: string;
+  quando: string | null; modello: string | null; allega: string | null;
+  atteso: string | null; ordine: number; usato: number; pagina_id: number | null;
+};
+
+/** I template di una pagina, più quelli dello spazio che valgono ovunque. */
+export async function templateDi(spazio_id: number, pagina_id: number | null): Promise<Template[]> {
+  const brand = await brandAttivo();
+  let q = getServerSupabase().from("kb_template")
+    .select("id, nome, tipo, corpo, quando, modello, allega, atteso, ordine, usato, pagina_id")
+    .eq("brand", brand).eq("spazio_id", spazio_id);
+  // Quelli senza pagina valgono per tutto lo spazio: sono i messaggi che si
+  // mandano sempre, non quelli di una procedura sola.
+  q = pagina_id ? q.or(`pagina_id.eq.${pagina_id},pagina_id.is.null`) : q.is("pagina_id", null);
+  const { data } = await q.order("ordine");
+  return ((data as Template[]) ?? []);
+}

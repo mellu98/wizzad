@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { registra, ipDi } from "@/lib/audit";
-import { apriSpazio, chiGuarda, segnaLetta, slugLibero } from "@/lib/kb";
+import { apriSpazio, apriVisita, aggiornaVisita, chiGuarda, segnaLetta, slugLibero } from "@/lib/kb";
 import { slug } from "@/lib/kb-conti";
 import { creaIdentita } from "@/lib/identita";
 
@@ -49,6 +49,44 @@ export async function POST(req: Request) {
     const aperto = slugSpazio ? await apriSpazio(slugSpazio) : null;
     if (slugSpazio && !aperto) {
       return NextResponse.json({ ok: false, error: "Spazio inesistente" }, { status: 404 });
+    }
+
+    // ── Le visite ─────────────────────────────────────────────────────────
+    //
+    // Aprire una visita è un diritto di chiunque possa LEGGERE lo spazio: sta
+    // prima del controllo di scrittura, o un lettore non verrebbe mai contato
+    // — cioè proprio la persona che questo registro esiste per seguire.
+    if (azione === "visita_apri") {
+      if (!aperto) return NextResponse.json({ ok: false, error: "Spazio inesistente" }, { status: 404 });
+      const id = await apriVisita(
+        aperto.spazio.id, Number(body.pagina_id) || null,
+        ipDi(req), req.headers.get("user-agent"),
+      );
+      return NextResponse.json({ ok: true, visita: id });
+    }
+
+    if (azione === "visita_battito") {
+      const id = Number(body.visita);
+      if (!id) return NextResponse.json({ ok: false, error: "visita mancante" }, { status: 400 });
+      await aggiornaVisita(id, Number(body.secondi) || 0, typeof body.fatto === "string" ? body.fatto : null);
+      return NextResponse.json({ ok: true });
+    }
+
+    // Copiare un template è un gesto di chi LEGGE: il contatore sta prima
+    // del controllo di scrittura, o conterebbe solo chi le procedure le
+    // scrive — cioè quasi nessuno.
+    if (azione === "template_usato") {
+      if (!aperto) return NextResponse.json({ ok: false, error: "Spazio inesistente" }, { status: 404 });
+      const id = Number(body.template_id);
+      if (!id) return NextResponse.json({ ok: false, error: "template_id mancante" }, { status: 400 });
+      const { data } = await supabase.from("kb_template")
+        .select("usato").eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id).maybeSingle();
+      const usato = (data as { usato: number } | null)?.usato;
+      if (usato != null) {
+        await supabase.from("kb_template").update({ usato: usato + 1 })
+          .eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id);
+      }
+      return NextResponse.json({ ok: true });
     }
 
     if (azione === "letta") {
@@ -101,6 +139,47 @@ export async function POST(req: Request) {
     if (azione === "pagina_elimina") {
       const id = Number(body.pagina_id);
       const { error } = await supabase.from("kb_pagine")
+        .delete().eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── I template ────────────────────────────────────────────────────────
+    //
+    // La parte della procedura che non si legge: si copia. Un template si
+    // aggiorna senza riscrivere la pagina, e il contatore degli usi è il solo
+    // modo di sapere quali servono davvero.
+    if (azione === "template_crea") {
+      const { data, error } = await supabase.from("kb_template").insert({
+        brand: BRAND, spazio_id: aperto.spazio.id,
+        pagina_id: Number(body.pagina_id) || null,
+        nome: String(body.nome ?? "").trim() || "Senza nome",
+        tipo: String(body.tipo ?? "messaggio"),
+        corpo: String(body.corpo ?? ""),
+        quando: testo("quando"), modello: testo("modello"),
+        allega: testo("allega"), atteso: testo("atteso"),
+        ordine: Number(body.ordine) || 0,
+      }).select("id").single();
+      if (error) throw error;
+      return NextResponse.json({ ok: true, ...(data as object) });
+    }
+
+    if (azione === "template_salva") {
+      const id = Number(body.template_id);
+      if (!id) return NextResponse.json({ ok: false, error: "template_id mancante" }, { status: 400 });
+      const patch: Record<string, unknown> = { aggiornato_il: new Date().toISOString() };
+      for (const k of ["nome", "tipo", "quando", "modello", "allega", "atteso"]) if (k in body) patch[k] = testo(k);
+      if ("corpo" in body) patch.corpo = String(body.corpo ?? "");
+      if ("ordine" in body) patch.ordine = Number(body.ordine) || 0;
+      const { error } = await supabase.from("kb_template").update(patch)
+        .eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    if (azione === "template_elimina") {
+      const id = Number(body.template_id);
+      const { error } = await supabase.from("kb_template")
         .delete().eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id);
       if (error) throw error;
       return NextResponse.json({ ok: true });

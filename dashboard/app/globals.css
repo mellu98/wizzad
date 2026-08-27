@@ -15157,3 +15157,249 @@ body:has(.lp2) { background: #faf9f6; }
   .kb-avanz { flex-wrap: wrap; }
   .kb-passo { max-width: none; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   PROCEDURE — template, registro delle visite
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.kb-tpls { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--border); }
+.kb-tpls h3 { margin: 0 0 12px; font-size: 14px; }
+
+.kb-tpl { border: 1px solid var(--border); border-radius: 13px; margin-bottom: 8px; background: var(--surface); }
+.kb-tpl.on { border-color: var(--border-strong); }
+.kb-tpl-testa {
+  display: flex; align-items: center; gap: 11px; width: 100%; cursor: pointer;
+  padding: 12px 14px; background: none; border: 0; color: var(--ink); text-align: left; font-size: 13.5px;
+}
+.kb-tpl-ic { font-size: 15px; }
+.kb-tpl-testa b { flex: 1; font-weight: 600; }
+/* Quanti buchi restano è l'informazione che serve PRIMA di aprire. */
+.kb-tpl-buchi {
+  font-size: 11px; color: var(--series-3); white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--series-3) 40%, transparent);
+  padding: 1px 8px; border-radius: 999px;
+}
+.kb-tpl-frec { color: var(--ink-muted); font-size: 11px; }
+.kb-tpl-corpo { padding: 0 14px 14px; display: grid; gap: 12px; }
+
+.kb-tpl-meta { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
+.kb-tpl-meta dt { color: var(--ink-muted); }
+.kb-tpl-meta dd { margin: 0; color: var(--ink-secondary); }
+
+.kb-tpl-campi { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 9px; }
+.kb-tpl-campi label { display: grid; gap: 4px; }
+.kb-tpl-campi span { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+
+.kb-tpl-testo {
+  margin: 0; padding: 14px 16px; border-radius: 11px; overflow-x: auto;
+  background: var(--bg); border: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; color: var(--ink-secondary);
+  max-height: 460px; overflow-y: auto;
+}
+.kb-tpl-atteso { margin: 0; font-size: 12.5px; color: var(--ink-secondary); }
+.kb-tpl-atteso b { color: var(--ink); }
+.kb-tpl-azioni { display: flex; align-items: center; gap: 13px; }
+.kb-tpl-avviso { font-size: 12px; color: var(--series-3); }
+
+/* Il registro sta chiuso di default: aperto è un pannello di sorveglianza. */
+.kb-reg { margin-top: 28px; }
+.kb-reg-testa {
+  display: flex; align-items: center; gap: 11px; width: 100%; cursor: pointer;
+  padding: 12px 14px; border-radius: 13px; text-align: left;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+}
+.kb-reg-testa span { font-size: 12px; color: var(--ink-muted); }
+.kb-reg-testa b { font-size: 13.5px; }
+.kb-reg-testa .kb-tpl-frec { margin-left: auto; }
+
+.kb-reg-somma { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.kb-reg-somma li {
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  padding: 9px 13px; border-radius: 11px; background: var(--surface); font-size: 13px;
+}
+.kb-reg-somma li .kb-lista-e { flex: 1; }
+
+.kb-reg-righe { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 380px; overflow-y: auto; }
+.kb-reg-righe li {
+  display: grid; grid-template-columns: 110px 1fr 1fr 58px auto; gap: 10px; align-items: center;
+  padding: 6px 13px; font-size: 12px; color: var(--ink-secondary); border-radius: 8px;
+}
+.kb-reg-righe li:nth-child(odd) { background: var(--surface); }
+.kb-reg-q { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.kb-reg-e { color: var(--ink); }
+.kb-reg-s { text-align: right; font-variant-numeric: tabular-nums; }
+.kb-reg-a { color: var(--accent); font-size: 11px; }
+.kb-reg-nota { font-size: 11.5px; line-height: 1.55; color: var(--ink-muted); margin: 12px 0 0; max-width: 620px; }
+
+@media (max-width: 720px) {
+  .kb-reg-righe li { grid-template-columns: 1fr; gap: 2px; padding: 9px 13px; }
+  .kb-reg-s { text-align: left; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   DELIVERY — chi segue chi, e quanto matura
+
+   Densità da cruscotto, non da documento: qui si scorre per trovare la riga
+   che non va, non si legge dall'inizio alla fine.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.del-blocco { margin-bottom: 34px; }
+.del-blocco h2 {
+  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  font-size: 16px; margin: 0 0 12px; letter-spacing: -.01em;
+}
+.del-blocco h2 .tk-muted { font-weight: 400; }
+.del-blocco h2 .tk-btn { margin-left: auto; }
+
+.del-testa { display: flex; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.del-testa > div { flex: 1 1 320px; }
+.del-testa .tc-title { font-size: 26px; margin-bottom: 5px; }
+
+.del-male { color: var(--bad); }
+.del-bene { color: var(--good); }
+
+/* Gli allarmi: la sola parte della plancia in cui l'ordine è per gravità. */
+.del-allarmi { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.del-al {
+  display: grid; grid-template-columns: 160px 220px 1fr; gap: 14px; align-items: baseline;
+  padding: 12px 15px; border-radius: 13px; background: var(--surface);
+  border-left: 3px solid var(--border-strong); font-size: 13px;
+}
+.del-al.rosso { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad-soft) 60%, var(--surface)); }
+.del-al.giallo { border-left-color: var(--series-3); }
+.del-al-chi { font-weight: 650; color: var(--ink); text-decoration: none; }
+.del-al-chi:hover { color: var(--accent); }
+.del-al-cosa { color: var(--ink); }
+.del-al-fare { color: var(--ink-secondary); font-size: 12.5px; }
+
+.del-tab { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.del-tab table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.del-tab th {
+  text-align: left; padding: 10px 14px; font-size: 10.5px; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--ink-muted); font-weight: 500;
+  border-bottom: 1px solid var(--border); white-space: nowrap;
+}
+.del-tab td { padding: 11px 14px; border-bottom: 1px solid var(--border); color: var(--ink-secondary); }
+.del-tab tr:last-child td { border-bottom: 0; }
+.del-tab .n { text-align: right; font-variant-numeric: tabular-nums; }
+.del-tab td b { color: var(--ink); }
+.del-riga-male td { background: color-mix(in srgb, var(--bad-soft) 45%, transparent); }
+
+.del-coach { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 11px; margin-bottom: 12px; }
+.del-c {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+  padding: 14px 16px; border-radius: 14px; background: var(--surface);
+  border: 1px solid var(--border); text-decoration: none; color: var(--ink);
+  transition: border-color .18s ease, transform .18s ease;
+}
+.del-c:hover { border-color: var(--accent); transform: translateY(-2px); }
+.del-c b { flex: 1 1 100%; font-size: 14.5px; }
+
+/* Il residuo: un numero solo, grande, in cima. */
+.del-somma {
+  display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  padding: 18px 20px; border-radius: var(--radius); margin-bottom: 26px;
+  background: var(--surface); border: 1px solid var(--border);
+}
+.del-somma-n { font-size: 30px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.del-somma-l { font-size: 13px; color: var(--ink-secondary); }
+.del-somma .del-male { margin-left: auto; font-size: 12.5px; }
+
+.del-numeri { display: flex; gap: 26px; flex-wrap: wrap; margin-bottom: 24px; }
+.del-numeri span { font-size: 12.5px; color: var(--ink-secondary); }
+.del-numeri b { display: block; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.del-nota {
+  padding: 13px 16px; border-radius: 13px; margin-bottom: 20px; font-size: 13px; line-height: 1.6;
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  color: var(--ink-secondary);
+}
+.del-nota b { color: var(--ink); }
+
+/* La mappa: non un elenco di call, il percorso con sopra dove è arrivato. */
+.del-mappa { list-style: none; margin: 0; padding: 0; }
+.del-tappa { display: flex; gap: 13px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.del-tappa:last-child { border-bottom: 0; }
+.del-tappa-seg {
+  flex: none; width: 22px; height: 22px; border-radius: 50%; margin-top: 2px;
+  border: 1px solid var(--border-strong); font-size: 11px; line-height: 20px; text-align: center;
+  color: var(--ink-muted);
+}
+.del-tappa.fatta .del-tappa-seg { border-color: var(--good); color: var(--good); }
+.del-tappa.gate .del-tappa-seg { border-style: dashed; border-color: var(--series-3); color: var(--series-3); }
+.del-tappa.ko .del-tappa-seg { border-color: var(--bad); color: var(--bad); }
+.del-tappa-c { flex: 1; display: grid; gap: 5px; align-content: start; justify-items: start; }
+.del-tappa-c b { font-size: 14px; }
+.del-criteri {
+  font-size: 11.5px; color: var(--series-3); padding: 3px 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--series-3) 32%, transparent);
+}
+.del-call {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  font-size: 12.5px; color: var(--ink-secondary);
+  padding: 7px 11px; border-radius: 10px; background: var(--surface); width: 100%;
+}
+.del-call-form { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; width: 100%; }
+.del-call-form input, .del-call-form select { font-size: 12px; padding: 6px 9px; }
+
+.del-sciolte { margin-top: 18px; padding: 14px 16px; border-radius: 13px; background: var(--surface); font-size: 13px; }
+.del-sciolte b { display: block; margin-bottom: 3px; }
+.del-sciolte ul { margin: 9px 0 0; padding-left: 20px; color: var(--ink-secondary); font-size: 12.5px; }
+
+/* Il simulatore: azioni vere, prezzi ipotetici. */
+.del-sim { margin-top: 16px; padding: 16px 18px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border-strong); }
+.del-sim > b { display: block; margin-bottom: 12px; font-size: 13.5px; }
+.del-sim-campi { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-bottom: 13px; }
+.del-sim-campi label { display: grid; gap: 4px; }
+.del-sim-campi span { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.del-sim-out { margin: 0 0 6px; font-size: 15px; }
+.del-sim-out b { font-size: 21px; font-variant-numeric: tabular-nums; }
+
+.del-data { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--ink-muted); }
+
+/* Le lezioni da registrare: il numero che tiene basso il costo del delivery. */
+.del-lezioni {
+  padding: 16px 18px; border-radius: var(--radius); margin-bottom: 16px;
+  background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.del-lezioni > b { display: block; margin-bottom: 10px; font-size: 13.5px; }
+.del-lezioni ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.del-lezioni li { display: flex; gap: 11px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; }
+.del-lez-t { font-weight: 650; color: var(--ink); }
+
+/* Le proposte: il colore dice il tipo, e il conflitto non somiglia agli altri. */
+.del-prop {
+  padding: 16px 18px; border-radius: var(--radius); margin-bottom: 11px;
+  background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--border-strong);
+}
+.del-prop.add { border-left-color: var(--good); }
+.del-prop.prec { border-left-color: var(--series-4); }
+.del-prop.var { border-left-color: var(--series-3); }
+.del-prop.confl { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad-soft) 40%, var(--surface)); }
+.del-prop-testa { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 9px; }
+.del-prop-cosa { margin: 0 0 11px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.del-prop-nota { margin: 11px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--bad); }
+.del-prop .kb-nuovo-azioni { margin-top: 13px; }
+
+.del-trs { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.del-trs li { border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+.del-trs li.on { border-color: var(--border-strong); }
+.del-tr-testa {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; cursor: pointer;
+  padding: 12px 15px; background: none; border: 0; color: var(--ink); text-align: left; font-size: 13.5px;
+}
+.del-tr-testa b { flex: 1 1 auto; }
+.del-tr-corpo { padding: 0 15px 15px; display: grid; gap: 12px; font-size: 13.5px; line-height: 1.65; color: var(--ink-secondary); }
+.del-tr-corpo p { margin: 0; }
+.del-oss, .del-arg { padding: 12px 14px; border-radius: 11px; background: var(--bg); }
+.del-oss b, .del-arg b { display: block; margin-bottom: 7px; font-size: 12px; color: var(--ink); }
+.del-oss ul { margin: 0; padding-left: 20px; font-size: 12.5px; }
+.del-arg ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.del-arg li { display: flex; gap: 9px; align-items: center; font-size: 12.5px; }
+.del-arg li > span:first-child { flex: 1; }
+
+@media (max-width: 760px) {
+  .del-al { grid-template-columns: 1fr; gap: 4px; }
+  .del-numeri { gap: 18px; }
+}

@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apriPagina, apriSpazio } from "@/lib/kb";
+import { apriPagina, apriSpazio, templateDi } from "@/lib/kb";
 import { inOrdine } from "@/lib/kb-conti";
 import ProcedurePagina from "@/components/ProcedurePagina";
 import ProcedureShell from "@/components/ProcedureShell";
+import ProcedureTemplate from "@/components/ProcedureTemplate";
+import ProcedureVisita from "@/components/ProcedureVisita";
 
 export const dynamic = "force-dynamic";
 
@@ -26,10 +28,12 @@ export default async function PaginaPage({ params }: { params: Promise<{ spazio:
   const prima = i > 0 ? ordine[i - 1] : null;
   const dopo = i >= 0 && i < ordine.length - 1 ? ordine[i + 1] : null;
   const base = `/procedure/${aperta.spazio.slug}`;
+  const template = await templateDi(aperta.spazio.id, aperta.pagina.id);
 
   return (
     <ProcedureShell>
       <div className="kb kb-pagina">
+      <ProcedureVisita spazio={aperta.spazio.slug} paginaId={aperta.pagina.id} />
       <Link className="kb-back" href={base}>← {aperta.spazio.nome}</Link>
 
       <ProcedurePagina
@@ -37,6 +41,13 @@ export default async function PaginaPage({ params }: { params: Promise<{ spazio:
         pagina={aperta.pagina}
         puoScrivere={aperta.puoScrivere}
         giaLetta={spazio?.lette.has(aperta.pagina.id) ?? false}
+      />
+
+      <ProcedureTemplate
+        spazio={aperta.spazio.slug}
+        paginaId={aperta.pagina.id}
+        iniziali={template}
+        puoScrivere={aperta.puoScrivere}
       />
 
       <nav className="kb-passi">

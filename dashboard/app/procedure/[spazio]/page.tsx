@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apriSpazio, elencoInviti } from "@/lib/kb";
+import { apriSpazio, elencoInviti, registroVisite, templateDi } from "@/lib/kb";
 import type { Nodo } from "@/lib/kb-conti";
 import ProcedureNuovaPagina from "@/components/ProcedureNuovaPagina";
 import ProcedureInviti from "@/components/ProcedureInviti";
 import ProcedureShell from "@/components/ProcedureShell";
+import ProcedureRegistro from "@/components/ProcedureRegistro";
+import ProcedureTemplate from "@/components/ProcedureTemplate";
+import ProcedureVisita from "@/components/ProcedureVisita";
 
 export const dynamic = "force-dynamic";
 
@@ -46,11 +49,16 @@ export default async function SpazioPage({ params }: { params: Promise<{ spazio:
 
   const { spazio, indice, avanzamento: av, puoScrivere, lette } = aperto;
   const base = `/procedure/${spazio.slug}`;
-  const inviti = await elencoInviti(spazio.id);
+  const [inviti, visite, template] = await Promise.all([
+    elencoInviti(spazio.id),
+    registroVisite(spazio.id),
+    templateDi(spazio.id, null),
+  ]);
 
   return (
     <ProcedureShell>
       <div className="kb">
+      <ProcedureVisita spazio={spazio.slug} />
       <Link className="kb-back" href="/procedure">← procedure</Link>
 
       <div className="kb-testa">
@@ -89,6 +97,12 @@ export default async function SpazioPage({ params }: { params: Promise<{ spazio:
       )}
 
       {puoScrivere && <ProcedureNuovaPagina spazio={spazio.slug} />}
+
+      {/* I template dello spazio: quelli che valgono ovunque, non quelli di
+          una procedura sola. */}
+      <ProcedureTemplate spazio={spazio.slug} paginaId={null} iniziali={template} puoScrivere={puoScrivere} />
+
+      {visite && <ProcedureRegistro visite={visite} />}
 
       {inviti && <ProcedureInviti spazio={spazio.slug} nome={spazio.nome} iniziali={inviti} />}
       </div>
