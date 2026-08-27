@@ -19,18 +19,31 @@ export type Coach = {
 
 export type Contratto = {
   id: number; coach_id: number; valid_from: string; valid_to: string | null;
-  fisso_mensile: number; per_call: number; per_studente_mese: number;
-  bonus_gate: number; bonus_completamento: number; nota: string | null;
+  livello: number; tariffa_oraria: number;
+  upsell_pct: number; dfy_pct: number; garanzia_pct: number;
+  bonus_recensione: number; bonus_recensione_video: number;
+  soglia_call: number; soglia_punteggio: number;
+  nota: string | null;
 };
 
 export type CompensoMese = {
   coach_id: number; coach: string; mese: string;
-  fisso: number; call_fatte: number; da_call: number;
-  studenti_seguiti: number; da_studenti: number;
-  gate_passate: number; da_gate: number;
-  completamenti: number; da_completamenti: number;
+  livello: number | null; tariffa_oraria: number | null;
+  ore_a_ora: number; ore_dentro_fee: number; da_ore: number;
+  clienti_assegnati: number; da_tranche1: number;
+  percorsi_chiusi: number; da_tranche2: number;
+  da_bonus: number;
   dovuto: number; pagato: number; residuo: number;
   contratto_mancante: boolean;
+  /** il giorno del bonifico: il 5 del mese successivo */
+  liquidazione: string;
+  rendiconto_entro: string;
+};
+
+export type Livello = {
+  coach_id: number; livello: number; soglia_call: number; soglia_punteggio: number;
+  call_valutate: number; call_alte: number; mancanti: number;
+  ultima_alta_il: string | null; livello2_dal: string | null;
 };
 
 export type Studente = StatoStudente & {
@@ -103,7 +116,7 @@ function ordineTappa(codice: string): number {
 /** Un coach: contratti, studenti seguiti, compensi mese per mese. */
 export async function apriCoach(id: number): Promise<{
   coach: Coach; contratti: Contratto[]; studenti: Studente[];
-  compensi: CompensoMese[]; residuo: number;
+  compensi: CompensoMese[]; residuo: number; livello: Livello | null;
 } | null> {
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
@@ -113,12 +126,13 @@ export async function apriCoach(id: number): Promise<{
   const coach = data as Coach | null;
   if (!coach) return null;
 
-  const [ct, st, cm] = await Promise.all([
+  const [ct, st, cm, lv] = await Promise.all([
     supabase.from("del_contratti").select("*")
       .eq("brand", brand).eq("coach_id", id).order("valid_from", { ascending: false }),
     supabase.from("v_del_studente_stato").select("*").eq("brand", brand).eq("coach_id", id),
     supabase.from("v_del_compenso_mese").select("*")
       .eq("brand", brand).eq("coach_id", id).order("mese", { ascending: false }),
+    supabase.from("v_del_livello").select("*").eq("brand", brand).eq("coach_id", id).maybeSingle(),
   ]);
 
   const compensi = ((cm.data as CompensoMese[]) ?? []);
@@ -127,6 +141,7 @@ export async function apriCoach(id: number): Promise<{
     contratti: ((ct.data as Contratto[]) ?? []),
     studenti: ((st.data as Studente[]) ?? []),
     compensi,
+    livello: (lv.data as Livello | null) ?? null,
     // Il residuo di tutti i mesi: è il numero che si guarda a fine mese, e
     // sommarlo qui evita di farlo a occhio su una colonna.
     residuo: compensi.reduce((s, m) => s + eu(m.residuo), 0),

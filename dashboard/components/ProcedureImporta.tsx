@@ -50,8 +50,10 @@ export default function ProcedureImporta({ spazio }: { spazio: string }) {
     <div className="kb-nuovo">
       <b>Importa</b>
       <p className="tk-muted">
-        Incolla l&apos;HTML di un export di Notion o del testo in Markdown. I titoli diventano
-        pagine, e quanto scendere lo scegli dopo aver visto il conto.
+        Carica l&apos;HTML di un export di Notion, o incolla del Markdown. I titoli diventano
+        pagine, e quanto scendere lo scegli dopo aver visto il conto — per una procedura la
+        risposta giusta è quasi sempre «una pagina sola». Recap e prompt escono dal testo e
+        diventano template da copiare.
       </p>
 
       {/* Il file, non solo l'incolla: un export di Notion sono duecento
@@ -89,14 +91,20 @@ export default function ProcedureImporta({ spazio }: { spazio: string }) {
               onClick={() => setScelto(t.taglio)}
             >
               <b>{t.pagine} {t.pagine === 1 ? "pagina" : "pagine"}</b>
-              <span>tagliando ai titoli di livello {t.taglio}</span>
+              <span>
+                {t.taglio === 0
+                  ? "tutto in una pagina sola — è il caso di una procedura"
+                  : `tagliando ai titoli di livello ${t.taglio}`}
+              </span>
               <span className="kb-taglio-t">{t.titoli.join(" · ")}{t.pagine > t.titoli.length && " …"}</span>
             </button>
           ))}
-          <label className="kb-pub">
-            <input type="checkbox" checked={annida} onChange={(e) => setAnnida(e.target.checked)} />
-            annida i titoli più profondi come sottopagine
-          </label>
+          {scelto > 0 && (
+            <label className="kb-pub">
+              <input type="checkbox" checked={annida} onChange={(e) => setAnnida(e.target.checked)} />
+              annida i titoli più profondi come sottopagine
+            </label>
+          )}
         </div>
       )}
 
@@ -117,7 +125,10 @@ export default function ProcedureImporta({ spazio }: { spazio: string }) {
                   onClick={async () => {
                     const j = await post({ azione: "importa", testo, taglio: scelto, profondita: annida ? 3 : 1 });
                     if (!j) return;
-                    setFatto(`${j.pagine} pagine importate.`);
+                    setFatto(
+                      `${j.pagine} ${j.pagine === 1 ? "pagina importata" : "pagine importate"}`
+                      + (Number(j.template) > 0 ? `, ${j.template} template staccati (recap e prompt).` : "."),
+                    );
                     setTesto(""); setTagli(null); setNomeFile(null);
                     router.refresh();
                   }}>

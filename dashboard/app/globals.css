@@ -15609,3 +15609,18 @@ body:has(.lp2) { background: #faf9f6; }
   .co-testa { flex-direction: column; gap: 12px; }
   .co-conti span { text-align: left; }
 }
+
+/* Il livello del coach: non è una decisione, è un conteggio — e vederlo
+   salire è metà del valore per chi lo sta scalando. */
+.co-liv {
+  display: flex; align-items: center; gap: 15px; flex-wrap: wrap;
+  padding: 15px 18px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.co-liv-b {
+  font-size: 13px; font-weight: 650; padding: 5px 13px; border-radius: 999px;
+  border: 1px solid var(--border-strong); color: var(--ink-secondary); white-space: nowrap;
+}
+.co-liv-b.due { border-color: var(--good); color: var(--good); }
+.co-liv .kb-barra { flex: 1 1 160px; }
+.co-liv-n { font-size: 12.5px; color: var(--ink-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }

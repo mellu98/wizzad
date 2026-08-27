@@ -10,10 +10,12 @@
  */
 
 import {
-  PERCORSO, allarmi, daRegistrare, simulaContratto, segnaposti, compila,
+  PERCORSO, allarmi, daRegistrare, segnaposti, compila,
   consulenze, prossimaTappa, ordineCall, giorniNelPercorso,
+  punteggioCall, versoLivello2, tranche1, tranche2, ore,
+  bonusUpsell, bonusDfy, bonusRecensione, liquidazione, TARIFFE_SDM,
   GIORNI_FERMO, SOGLIA_LEZIONE, SGOCCIOLI,
-  type StatoStudente, type Argomento, type CallFatta, type Pacchetto,
+  type StatoStudente, type Argomento, type CallFatta, type Pacchetto, type Assegnazione,
 } from "../lib/delivery-conti";
 
 let ok = 0, ko = 0;
@@ -29,7 +31,10 @@ const st = (x: Partial<StatoStudente> = {}): StatoStudente => ({
 // ─────────────────────────────────────────────────────────────
 sezione("LA MAPPA DEL PERCORSO");
 
-prova("undici procedure più due gate", PERCORSO.length === 13);
+prova("undici procedure, due gate e la final review", PERCORSO.length === 14);
+// La final review vale la tranche 2: se non è una tappa, «percorso completo»
+// e «tranche 2 maturata» dicono due cose diverse.
+prova("la final review chiude il percorso", PERCORSO[PERCORSO.length - 1].codice === "11");
 prova("le due gate stanno dentro le fasi, non fra le fasi",
   PERCORSO.filter((t) => t.tipo === "gate").map((t) => t.fase).join(",") === "A,B");
 prova("ogni gate dichiara i suoi criteri numerici",
@@ -110,21 +115,6 @@ prova("la lezione dice in quali tappe serve, senza ripetere le tappe",
   conTappe[0].tappe.join(",") === "1,2");
 
 // ─────────────────────────────────────────────────────────────
-sezione("QUANTO COSTA UN CONTRATTO DIVERSO");
-
-const tariffe = { fisso_mensile: 500, per_call: 25, per_studente_mese: 40, bonus_gate: 50, bonus_completamento: 200 };
-const azioni = { call_fatte: 20, studenti_seguiti: 5, gate_passate: 2, completamenti: 1 };
-const s = simulaContratto(tariffe, azioni);
-
-prova("il totale è la somma delle voci, e le voci restano separate",
-  s.fisso === 500 && s.call === 500 && s.studenti === 200 && s.gate === 100 &&
-  s.completamenti === 200 && s.totale === 1500);
-prova("il costo per call è quello che si confronta col prezzo di vendita",
-  s.per_call_effettivo === 75);
-prova("zero call non produce una divisione per zero: produce «non lo so»",
-  simulaContratto(tariffe, { ...azioni, call_fatte: 0 }).per_call_effettivo === null);
-
-// ─────────────────────────────────────────────────────────────
 sezione("I SEGNAPOSTI DEI TEMPLATE");
 
 const recap = "Ciao [NOME CLIENTE], eccoti il recap di [DATA].\nBrand: [BRAND 1] · [BRAND 2]\nCiao [NOME CLIENTE].";
@@ -187,7 +177,7 @@ prova("tre giri sì, e si esce comunque",
 prova("e il perché dice a che giro siamo",
   prossimaTappa(PERCORSO, [c("0", 1), c("1", 2), c("2", 3)]).perche.includes("su tre"));
 
-const finito = PERCORSO.filter((t) => t.codice !== "10")
+const finito = PERCORSO.filter((t) => t.codice !== "10" && t.codice !== "11")
   .flatMap((t, i) => t.codice === "2" ? [c("2", i), c("2", i + 40), c("2", i + 80)] : [c(t.codice, i)]);
 prova("la (10) non si supera mai: è il regime di crociera",
   prossimaTappa(PERCORSO, finito).tappa?.codice === "10");
@@ -229,6 +219,121 @@ prova("senza data non si inventa uno zero", giorniNelPercorso(null, oggi) === nu
 prova("una data illeggibile nemmeno", giorniNelPercorso("boh", oggi) === null);
 prova("una data futura non produce giorni negativi",
   giorniNelPercorso("2026-06-01", oggi) === 0);
+
+// ─────────────────────────────────────────────────────────────
+sezione("IL PUNTEGGIO DI UNA CALL");
+
+const pt = (a: number, c: number, p: number, criticita = false) =>
+  ({ atteggiamento: a, competenza: c, procedura: p, criticita });
+
+prova("il totale è su dieci", punteggioCall(pt(3, 3, 4)).totale === 10);
+prova("otto è alta, sette no",
+  punteggioCall(pt(3, 2, 3)).alta && !punteggioCall(pt(2, 2, 3)).alta);
+
+// Le due condizioni stanno insieme: il contratto le mette sullo stesso piano.
+prova("un 9 con una criticità NON è una call alta",
+  punteggioCall(pt(3, 3, 3, true)).totale === 9 && !punteggioCall(pt(3, 3, 3, true)).alta);
+
+prova("una call non valutata torna null, non zero",
+  punteggioCall({ atteggiamento: null, competenza: null, procedura: null, criticita: false }).totale === null);
+prova("un punteggio fuori scala viene riportato dentro",
+  punteggioCall(pt(9, 9, 9)).totale === 10);
+
+// ─────────────────────────────────────────────────────────────
+sezione("IL PASSAGGIO AL LIVELLO 2");
+
+const call = (n: number, quando: string, alta = true, autonomia = "autonoma") =>
+  ({ autonomia, stato: "fatta", quando, punteggio: alta ? pt(3, 3, 4) : pt(1, 1, 1) });
+
+const dieci = Array.from({ length: 10 }, (_, i) =>
+  call(i, `2026-0${i < 9 ? 1 : 2}-${String(10 + i).padStart(2, "0")}T10:00:00Z`));
+
+prova("dieci call alte fanno scattare il livello", versoLivello2(dieci).raggiunto);
+prova("nove no, e dice quante ne mancano",
+  !versoLivello2(dieci.slice(0, 9)).raggiunto && versoLivello2(dieci.slice(0, 9)).mancanti === 1);
+
+// La regola che vale soldi: non è retroattivo.
+prova("decorre dal primo del mese SUCCESSIVO alla decima",
+  versoLivello2(dieci).dal === "2026-03-01");
+
+// Il contratto dice «condotte in autonomia»: l'affiancamento è formazione.
+const conAffiancate = [...dieci.slice(0, 9), call(99, "2026-02-20T10:00:00Z", true, "affiancata")];
+prova("le call in affiancamento non contano per il passaggio",
+  !versoLivello2(conAffiancate).raggiunto);
+
+prova("nemmeno quelle sotto soglia",
+  !versoLivello2([...dieci.slice(0, 9), call(99, "2026-02-20T10:00:00Z", false)]).raggiunto);
+
+// ─────────────────────────────────────────────────────────────
+sezione("LE DUE TRANCHE DELLA FEE");
+
+const a = (x: Partial<Assegnazione> = {}): Assegnazione => ({
+  fee: 200, stato: "chiuso", sessioni_erogate: 12, sessioni_previste: 12,
+  handover_ok: true, garanzia_estesa: false, ...x,
+});
+
+prova("al Livello 1 la fee non matura",
+  tranche1(a(), 1).importo === 0 && tranche2(a(), 1).importo === 0);
+prova("al Livello 2 sono metà e metà",
+  tranche1(a(), 2).importo === 100 && tranche2(a(), 2).importo === 100);
+
+// La regola che rende ordinato il passaggio di consegne.
+prova("senza handover la tranche 2 non è dovuta",
+  tranche2(a({ handover_ok: false }), 2).importo === 0);
+prova("ma la tranche 1 resta acquisita lo stesso",
+  tranche1(a({ handover_ok: false }), 2).importo === 100);
+
+const meta = tranche2(a({ stato: "interrotto", sessioni_erogate: 6 }), 2);
+prova("interrotto a metà: tranche 2 proporzionale", meta.importo === 50);
+prova("e il perché dice il conto", meta.perche.includes("6 sessioni su 12"));
+prova("più sessioni del previsto non fanno più del 100%",
+  tranche2(a({ stato: "interrotto", sessioni_erogate: 30 }), 2).importo === 100);
+prova("interrotto senza sapere quante sessioni prevedeva: non si inventa una quota",
+  tranche2(a({ stato: "interrotto", sessioni_previste: null }), 2).perche.includes("a mano"));
+
+prova("stornato: niente, né prima né seconda",
+  tranche1(a({ stato: "stornato" }), 2).importo === 0 &&
+  tranche2(a({ stato: "stornato" }), 2).importo === 0);
+prova("un percorso ancora in corso non fa maturare la seconda",
+  tranche2(a({ stato: "in corso" }), 2).importo === 0);
+
+prova("la garanzia estesa aggiunge il 50% della fee, una volta sola",
+  tranche2(a({ garanzia_estesa: true }), 2).importo === 200);
+prova("un Pack senza fee non produce niente",
+  tranche1(a({ fee: null }), 2).importo === 0 && tranche2(a({ fee: null }), 2).importo === 0);
+
+// ─────────────────────────────────────────────────────────────
+sezione("LE ORE, E LA NON CUMULABILITÀ");
+
+const o = ore([
+  { minuti: 60, clienteConFee: false },
+  { minuti: 90, clienteConFee: false },
+  { minuti: 120, clienteConFee: true },
+], 30);
+
+prova("si pagano solo le ore su clienti SENZA fee", o.ore_a_ora === 2.5 && o.importo === 75);
+// Sbagliare qui significa pagare due volte lo stesso lavoro.
+prova("le ore dentro la fee non spariscono: si contano a parte", o.ore_dentro_fee === 2);
+prova("le tariffe del contratto sono 20 e 30",
+  TARIFFE_SDM[1].tariffa_oraria === 20 && TARIFFE_SDM[2].tariffa_oraria === 30);
+prova("nessuna ora non produce un importo negativo", ore([], 30).importo === 0);
+
+// ─────────────────────────────────────────────────────────────
+sezione("I BONUS");
+
+// La lettura sbagliata che viene naturale: il differenziale invece del pieno.
+prova("l'upsell è sul prezzo PIENO del Pack nuovo", bonusUpsell(4000, 2.5) === 100);
+prova("e sul netto incassato, se ci sono commissioni",
+  bonusUpsell(4000, 2.5, 200) === 95);
+prova("il DFY è il 10% del ticket netto", bonusDfy(1500, 10) === 150);
+
+const tar = { bonus_recensione: 25, bonus_recensione_video: 75 };
+prova("recensione scritta: venticinque", bonusRecensione(false, tar) === 25);
+// L'altra lettura sbagliata che viene naturale: sommarli.
+prova("scritta più video è settantacinque, non cento", bonusRecensione(true, tar) === 75);
+
+prova("il maturato di un mese si liquida il 5 del successivo",
+  liquidazione("2026-08") === "2026-09-05" && liquidazione("2026-12-01") === "2027-01-05");
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);

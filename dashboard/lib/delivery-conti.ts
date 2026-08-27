@@ -42,6 +42,12 @@ export const PERCORSO: Tappa[] = [
   { codice: "8", nome: "Creators", fase: "C", settimana_da: 9, settimana_a: null, tipo: "asincrona", maturita: "in evoluzione", durata_min: null },
   { codice: "9", nome: "Setup BM", fase: "C", settimana_da: 9, settimana_a: 9, tipo: "call", maturita: "consolidata", durata_min: 60 },
   { codice: "10", nome: "Review + miglioramenti", fase: "C", settimana_da: 10, settimana_a: null, tipo: "loop", maturita: "consolidata", durata_min: 60 },
+  // La final review non è una formalità: il contratto dice che il percorso è
+  // chiuso quando c'è l'ultima sessione PIÙ la final review compilata, e da
+  // lì matura la tranche 2. Senza questa tappa, «percorso completo» e
+  // «tranche 2 maturata» dicevano due cose diverse.
+  { codice: "11", nome: "Final review", fase: "C", settimana_da: null, settimana_a: null, tipo: "call", maturita: "da scrivere", durata_min: 60,
+    criteri: "Chiude il percorso: senza la final review compilata la tranche 2 non matura." },
 ];
 
 // ── Dove sta uno studente, e se è fermo ───────────────────────────────────
@@ -197,52 +203,6 @@ export function daRegistrare(argomenti: Argomento[], soglia = SOGLIA_LEZIONE): D
     });
   }
   return out.sort((a, b) => b.volte - a.volte || a.tema.localeCompare(b.tema));
-}
-
-// ── Quanto costerebbe un contratto diverso ────────────────────────────────
-
-export type Tariffe = {
-  fisso_mensile: number;
-  per_call: number;
-  per_studente_mese: number;
-  bonus_gate: number;
-  bonus_completamento: number;
-};
-
-export type Azioni = {
-  call_fatte: number;
-  studenti_seguiti: number;
-  gate_passate: number;
-  completamenti: number;
-};
-
-/**
- * Il costo di un mese con tariffe IPOTETICHE.
- *
- * Attenzione a cosa NON è: non è il numero che si paga. Quello lo dice
- * `v_del_compenso_mese`, che legge il contratto in vigore quel mese — e due
- * sorgenti dello stesso euro sono due euro diversi il giorno in cui una
- * delle due non viene aggiornata.
- *
- * Questo serve a una domanda diversa e legittima: «se cambio la tariffa per
- * call, quanto mi cambia il mese scorso?». Le AZIONI arrivano dalla vista,
- * già contate: qui si cambiano solo i prezzi.
- */
-export function simulaContratto(t: Tariffe, a: Azioni) {
-  const voci = {
-    fisso: t.fisso_mensile,
-    call: a.call_fatte * t.per_call,
-    studenti: a.studenti_seguiti * t.per_studente_mese,
-    gate: a.gate_passate * t.bonus_gate,
-    completamenti: a.completamenti * t.bonus_completamento,
-  };
-  const totale = Object.values(voci).reduce((s, v) => s + v, 0);
-  return {
-    ...voci,
-    totale,
-    /** quanto costa una call in media: è il numero che si confronta col prezzo di vendita */
-    per_call_effettivo: a.call_fatte > 0 ? totale / a.call_fatte : null,
-  };
 }
 
 // ── I placeholder di un template ──────────────────────────────────────────
@@ -429,4 +389,226 @@ export function giorniNelPercorso(iniziato: string | null | undefined, oggi = ne
   const da = new Date(iniziato + (iniziato.length === 10 ? "T00:00:00Z" : ""));
   if (Number.isNaN(da.getTime())) return null;
   return Math.max(0, Math.floor((oggi.getTime() - da.getTime()) / 86_400_000));
+}
+
+// ── Il compenso del coach ─────────────────────────────────────────────────
+//
+// Le regole vengono dal contratto, non da una supposizione. Stanno qui —
+// pure, con le prove — perché sono le uniche del sistema che decidono quanto
+// si deve a una persona: una risposta che cambia a ogni chiamata, lì, non è
+// un bug, è un debito.
+//
+// Il maturato VERO lo calcola `v_del_compenso_mese`, che tocca cinque
+// tabelle. Queste funzioni lavorano sui numeri già contati e servono a due
+// cose che il SQL non fa: dire «quanto cambierebbe se…» senza toccare il
+// conto, e tenere una definizione sola di regole che altrimenti vivrebbero
+// solo dentro una query.
+
+export type Livello = 1 | 2;
+
+export type Tariffe = {
+  livello: Livello;
+  /** € per ora erogata */
+  tariffa_oraria: number;
+  upsell_pct: number;
+  dfy_pct: number;
+  garanzia_pct: number;
+  bonus_recensione: number;
+  bonus_recensione_video: number;
+  soglia_call: number;
+  soglia_punteggio: number;
+};
+
+/** Le tariffe del contratto SDM, come punto di partenza di un coach nuovo. */
+export const TARIFFE_SDM: Record<Livello, Pick<Tariffe, "livello" | "tariffa_oraria">> = {
+  1: { livello: 1, tariffa_oraria: 20 },
+  2: { livello: 2, tariffa_oraria: 30 },
+};
+
+// ── Il punteggio di una call ──────────────────────────────────────────────
+
+export type Punteggio = {
+  atteggiamento: number | null;
+  competenza: number | null;
+  procedura: number | null;
+  criticita: boolean;
+};
+
+export const MASSIMI = { atteggiamento: 3, competenza: 3, procedura: 4 } as const;
+
+/**
+ * Il totale su dieci, e se la call è «di livello alto».
+ *
+ * Alto significa due cose insieme, non una: punteggio sopra la soglia **e**
+ * nessuna criticità segnalata dal cliente o dal team. Un 9/10 con una
+ * criticità non è una call alta — il contratto le mette sullo stesso piano, e
+ * separarle darebbe il livello a chi ha fatto arrabbiare un cliente.
+ *
+ * Una call non ancora valutata torna `null`, non zero: zero è un giudizio,
+ * `null` è l'assenza di un giudizio.
+ */
+export function punteggioCall(p: Punteggio, soglia = 8): { totale: number | null; alta: boolean } {
+  if (p.atteggiamento == null && p.competenza == null && p.procedura == null) {
+    return { totale: null, alta: false };
+  }
+  const dentro = (v: number | null, max: number) => Math.max(0, Math.min(max, Math.round(v ?? 0)));
+  const totale = dentro(p.atteggiamento, MASSIMI.atteggiamento)
+    + dentro(p.competenza, MASSIMI.competenza)
+    + dentro(p.procedura, MASSIMI.procedura);
+  return { totale, alta: !p.criticita && totale >= soglia };
+}
+
+export type Avanzamento2 = {
+  alte: number;
+  mancanti: number;
+  raggiunto: boolean;
+  /** il primo del mese successivo all'ultima call che chiude il conto */
+  dal: string | null;
+};
+
+/**
+ * A che punto è un coach verso il Livello 2.
+ *
+ * Contano solo le call condotte **in autonomia**: una call in affiancamento
+ * è formazione, e il contratto lo dice. La decorrenza è il primo giorno del
+ * mese SUCCESSIVO a quella che chiude il conto, e non è retroattiva — chi
+ * arriva a dieci il 3 del mese non si riscrive il mese appena passato.
+ */
+export function versoLivello2(
+  call: { autonomia: string; stato: string; quando: string; punteggio: Punteggio }[],
+  soglia = 10, sogliaPunti = 8,
+): Avanzamento2 {
+  const alte = call
+    .filter((c) => c.stato === "fatta" && c.autonomia === "autonoma")
+    .filter((c) => punteggioCall(c.punteggio, sogliaPunti).alta)
+    .sort((a, b) => a.quando.localeCompare(b.quando));
+
+  if (alte.length < soglia) {
+    return { alte: alte.length, mancanti: soglia - alte.length, raggiunto: false, dal: null };
+  }
+  const decisiva = new Date(alte[soglia - 1].quando);
+  const dal = new Date(Date.UTC(decisiva.getUTCFullYear(), decisiva.getUTCMonth() + 1, 1));
+  return { alte: alte.length, mancanti: 0, raggiunto: true, dal: dal.toISOString().slice(0, 10) };
+}
+
+// ── Le due tranche della fee ──────────────────────────────────────────────
+
+export type Assegnazione = {
+  /** la fee del Pack, intera. `null` quando il Pack non ne prevede una */
+  fee: number | null;
+  stato: "in corso" | "chiuso" | "interrotto" | "stornato";
+  sessioni_erogate: number;
+  sessioni_previste: number | null;
+  handover_ok: boolean;
+  garanzia_estesa: boolean;
+};
+
+export type Tranche = { importo: number; perche: string };
+
+/** Tranche 1: metà della fee, il giorno dell'assegnazione. */
+export function tranche1(a: Assegnazione, livello: Livello): Tranche {
+  if (livello < 2) return { importo: 0, perche: "la fee per Pack parte dal Livello 2" };
+  if (!a.fee) return { importo: 0, perche: "questo Pack non prevede una fee" };
+  if (a.stato === "stornato") return { importo: 0, perche: "percorso stornato: niente è dovuto" };
+  return { importo: a.fee * 0.5, perche: "metà della fee, matura all'assegnazione" };
+}
+
+/**
+ * Tranche 2: metà della fee alla chiusura, con tre eccezioni che contano.
+ *
+ * 1. **senza handover non è dovuta.** Il contratto è esplicito, ed è la sola
+ *    leva che rende ordinato il passaggio di consegne;
+ * 2. **percorso interrotto: proporzionale** alle sessioni erogate su quelle
+ *    previste. La tranche 1 resta acquisita, questa si riduce;
+ * 3. **storno o rimborso: zero**, e quello già corrisposto si compensa sui
+ *    mesi successivi.
+ *
+ * La garanzia estesa si somma qui, una volta sola: il cliente continua a
+ * essere seguito, e quel lavoro è nuovo.
+ */
+export function tranche2(a: Assegnazione, livello: Livello, garanziaPct = 50): Tranche {
+  if (livello < 2) return { importo: 0, perche: "la fee per Pack parte dal Livello 2" };
+  if (!a.fee) return { importo: 0, perche: "questo Pack non prevede una fee" };
+  if (a.stato === "stornato") return { importo: 0, perche: "percorso stornato: niente è dovuto" };
+  if (!a.handover_ok) return { importo: 0, perche: "handover non eseguito: la tranche 2 non è dovuta" };
+
+  const extra = a.garanzia_estesa ? a.fee * (garanziaPct / 100) : 0;
+
+  if (a.stato === "interrotto") {
+    if (!a.sessioni_previste) {
+      // Senza il denominatore non si inventa una proporzione: si dichiara.
+      return { importo: extra, perche: "interrotto, ma il Pack non dichiara quante sessioni prevede: la quota va decisa a mano" };
+    }
+    const quota = Math.min(1, a.sessioni_erogate / a.sessioni_previste);
+    return {
+      importo: a.fee * 0.5 * quota + extra,
+      perche: `interrotto: ${a.sessioni_erogate} sessioni su ${a.sessioni_previste}, tranche 2 proporzionale`,
+    };
+  }
+  if (a.stato !== "chiuso") return { importo: 0, perche: "il percorso non è ancora chiuso" };
+  return {
+    importo: a.fee * 0.5 + extra,
+    perche: a.garanzia_estesa ? "chiuso, più la garanzia estesa" : "chiuso: ultima sessione e final review",
+  };
+}
+
+// ── Le ore ────────────────────────────────────────────────────────────────
+
+export type OraSuCliente = { minuti: number; clienteConFee: boolean };
+
+/**
+ * Quali ore si pagano a ora.
+ *
+ * **La fee del Pack non è cumulabile con il compenso orario per le medesime
+ * ore.** È la regola più facile da sbagliare di tutto il contratto, e
+ * sbagliarla significa pagare due volte lo stesso lavoro.
+ *
+ * Le ore dentro la fee non spariscono: si contano a parte. Sapere quante sono
+ * è l'unico modo di scoprire se una fee è tarata bene o se un Pack sta
+ * costando più di quello che rende.
+ */
+export function ore(righe: OraSuCliente[], tariffaOraria: number) {
+  const min = (f: boolean) => righe.filter((r) => r.clienteConFee === f).reduce((s, r) => s + Math.max(0, r.minuti), 0);
+  const aOra = min(false) / 60;
+  const dentroFee = min(true) / 60;
+  return {
+    ore_a_ora: Math.round(aOra * 100) / 100,
+    ore_dentro_fee: Math.round(dentroFee * 100) / 100,
+    importo: Math.round(aOra * tariffaOraria * 100) / 100,
+  };
+}
+
+// ── I bonus ───────────────────────────────────────────────────────────────
+
+/**
+ * L'upsell: percentuale sul **prezzo pieno** del Pack nuovo, non sul
+ * differenziale rispetto al precedente. E sul **netto incassato**: se il
+ * cliente paga a rate con commissioni a carico della società, il bonus si
+ * calcola su quello che è entrato davvero.
+ */
+export function bonusUpsell(prezzoPieno: number, pct: number, commissioni = 0): number {
+  const netto = Math.max(0, prezzoPieno - Math.max(0, commissioni));
+  return Math.round(netto * (pct / 100) * 100) / 100;
+}
+
+/** Il DFY: percentuale sul ticket netto, e matura all'incasso, non alla consegna. */
+export function bonusDfy(ticketNetto: number, pct: number): number {
+  return Math.round(Math.max(0, ticketNetto) * (pct / 100) * 100) / 100;
+}
+
+/**
+ * La recensione: i due importi **non si sommano**.
+ *
+ * Scritta più video è un importo unico che sostituisce quello della scritta.
+ * Sommarli sarebbe il modo più naturale di sbagliare, ed è scritto nel
+ * contratto proprio perché è la lettura sbagliata che viene in mente.
+ */
+export function bonusRecensione(conVideo: boolean, t: Pick<Tariffe, "bonus_recensione" | "bonus_recensione_video">): number {
+  return conVideo ? t.bonus_recensione_video : t.bonus_recensione;
+}
+
+/** Il giorno in cui si liquida il maturato di un mese: il 5 del successivo. */
+export function liquidazione(mese: string): string {
+  const d = new Date(mese.length === 7 ? `${mese}-01T00:00:00Z` : mese);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 5)).toISOString().slice(0, 10);
 }

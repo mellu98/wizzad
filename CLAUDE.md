@@ -1437,6 +1437,10 @@ Il registro sta chiuso di default: aperto trasforma una pagina di procedure in u
 
 Un export di Notion è HTML e arriva intero. La sola domanda che l'import pone è «a che livello lo taglio», e si risponde **mostrando il conto** — dodici pagine lunghe o novanta corte, coi primi titoli di ognuna — invece di far indovinare e poi far cancellare novanta pagine a mano. Il file si carica, non si incolla: duecento kilobyte incollati a mano sono il passaggio in cui si perde metà documento.
 
+Il **taglio zero** («tutto in una pagina sola») apre l'elenco perché è la risposta giusta per una procedura e quella che nessuno pensa di cercare: le sezioni numerate di una SOP sono sezioni, non documenti, e spezzarle produce dodici pagine che nessuno consulta.
+
+All'import, **recap e prompt escono dal testo e diventano template** (`staccaTemplate`): si riconoscono dalla forma che hanno già nel documento — l'intestazione `📋 RECAP`, le schede `Pn.n · titolo` — e il loro contorno (quando, che modello, cosa allegare, output atteso) finisce nei campi suoi invece di restare nel testo da incollare. Restano anche nel corpo: lì sono contesto, come template sono uno strumento.
+
 Tabelle: `kb_spazi`, `kb_pagine`, `kb_accessi`, `kb_letture`, `kb_visite`, `kb_template`. Migrations 0128 e 0129.
 
 ## Delivery — il percorso, gli studenti, i coach
@@ -1454,7 +1458,21 @@ Stessa regola del P&L, per la stessa ragione: un avanzamento scritto è vero fin
 - il **contratto è versionato** come `cost_rules`: non si modifica, se ne apre uno nuovo e il precedente si chiude il giorno prima. Con un solo numero, rinegoziare cambierebbe anche quello che si doveva a marzo;
 - **senza contratto in vigore il dovuto non è zero: è ignoto**, e la tabella lo scrive. Zero significherebbe «non ti devo niente», che è un'altra risposta.
 
-Le voci restano separate — fisso, call, studenti, gate, completamenti — perché un totale solo non si contesta: si accetta o si litiga. Il **pagato** è un fatto e si scrive (`del_pagamenti`); la differenza è il solo numero che serve a fine mese.
+### Il compenso, come lo dice il contratto
+
+Il modello viene dal contratto di collaborazione, non da una supposizione. Cinque regole, e nessuna è di sfumatura:
+
+1. **due livelli.** Livello 1 a ora erogata in affiancamento, Livello 2 a ora più una **fee forfettaria per Pack**. Il passaggio non è una decisione: scatta a `soglia_call` call condotte **in autonomia** e valutate `≥ soglia_punteggio`/10 senza criticità, **dal primo giorno del mese successivo** e senza effetto retroattivo (`v_del_livello`);
+2. **la fee del Pack non è cumulabile con le ore** delle stesse sessioni. È la regola più facile da sbagliare, e sbagliarla significa pagare due volte lo stesso lavoro. Le ore dentro la fee restano contate a parte e dichiarate: sapere quante sono è come si scopre se una fee è tarata bene;
+3. **la fee matura in due tranche**: 50% all'assegnazione (`del_assegnazioni`), 50% alla chiusura — dove chiusura è l'ultima sessione **più** la final review. Le tranche stanno su una tabella di assegnazione e non su una colonna dello studente, perché un cliente può cambiare coach: la prima l'ha presa uno, la seconda la prende chi porta a casa il percorso;
+4. **percorso interrotto**: la tranche 1 resta acquisita, la tranche 2 è **proporzionale** alle sessioni erogate. Senza handover la tranche 2 non è dovuta — è la sola leva che rende ordinato un passaggio di consegne. Storno o rimborso: zero;
+5. **tutto si liquida il 5 del mese successivo**, in un bonifico solo. Non alla chiusura del singolo cliente.
+
+I bonus (`del_bonus`) maturano quando **entrano i soldi**, non quando si decidono: l'upsell al pagamento, il DFY all'incasso. Due letture sbagliate che vengono naturali e che le prove tengono ferme: l'upsell si calcola sul **prezzo pieno** del Pack nuovo (non sul differenziale) al netto delle commissioni, e recensione scritta e video **non si sommano** — il secondo importo sostituisce il primo.
+
+Il punteggio di una call è quello del contratto: atteggiamento 3, competenza 3, procedura e task 4. «Di livello alto» vuol dire due cose insieme — sopra soglia **e** senza criticità segnalate: un 9/10 con una criticità non conta, e separarle darebbe il livello a chi ha fatto arrabbiare un cliente.
+
+Le voci del maturato restano separate — ore, tranche 1, tranche 2, bonus — perché un totale solo non si contesta: si accetta o si litiga. Il **pagato** è un fatto e si scrive (`del_pagamenti`); la differenza è il solo numero che serve a fine mese.
 
 ### Chi va richiamato oggi
 
@@ -1487,7 +1505,7 @@ L'aggancio tappa → procedura si sceglie **a mano**: «(1) Ricerca prodotto» e
 
 Le undici procedure valgono per il DTC su prodotto fisico. L'artigiano o il consulente su misura è un **profilo diverso**, per cui la struttura regge solo in parte: va riconosciuto all'onboarding, non alla quarta call, e la scheda dello studente lo dichiara.
 
-Tabelle: `del_tappe`, `del_coach`, `del_contratti`, `del_studenti`, `del_call`, `del_pagamenti`, `del_trascrizioni`, `del_integrazioni`. View: `v_del_studente_stato`, `v_del_compenso_mese`, `v_del_copertura`, `v_kb_attivita`. Migrations 0130 e 0131.
+Tabelle: `del_tappe`, `del_coach`, `del_contratti`, `del_studenti`, `del_call`, `del_pagamenti`, `del_trascrizioni`, `del_integrazioni`, `del_assegnazioni`, `del_bonus`. View: `v_del_studente_stato`, `v_del_compenso_mese`, `v_del_livello`, `v_del_copertura`, `v_kb_attivita`. Migrations 0130, 0131, 0134 e 0135.
 
 ## Il posto di lavoro del coach
 

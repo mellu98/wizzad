@@ -7,7 +7,7 @@
  * per riga, a mano, dopo. Queste prove sono il motivo per cui non succede.
  */
 
-import { daHtml, sembraHtml, spezza, conta, tagliPossibili } from "../lib/kb-importa";
+import { daHtml, sembraHtml, spezza, conta, tagliPossibili, staccaTemplate } from "../lib/kb-importa";
 
 let ok = 0, ko = 0;
 const prova = (n: string, c: boolean) => { c ? (ok++, console.log(`  ✓ ${n}`)) : (ko++, console.log(`  ✗ ${n}`)); };
@@ -92,6 +92,64 @@ const salto = "## A\ntesto a\n#### B\ntesto b\n## C\ntesto c";
 const conSalto = spezza(salto, { taglio: 2, profondita: 3 });
 prova("un livello saltato non fa perdere la pagina",
   conSalto.map((p) => p.titolo).join(",") === "A,C" && conSalto[0].figli[0]?.titolo === "B");
+
+console.log("\nUNA PROCEDURA È UNA PAGINA SOLA");
+
+// Le sezioni numerate di una procedura sono sezioni, non documenti:
+// spezzarle produce dodici pagine che nessuno consulta.
+const intera = spezza(doc, { taglio: 0 });
+prova("il taglio zero non spezza niente", intera.length === 1);
+prova("e prende il titolo dal documento", intera[0].titolo === "Manuale del coach");
+prova("il corpo resta tutto, titoli compresi",
+  intera[0].corpo.includes("## Il mestiere") && intera[0].corpo.includes("### Chiusura"));
+prova("l'anteprima lo offre per primo, perché è quello che nessuno cerca",
+  tagliPossibili(doc)[0].taglio === 0 && tagliPossibili(doc)[0].pagine === 1);
+prova("un documento vuoto non produce una pagina vuota", spezza("", { taglio: 0 }).length === 0);
+
+console.log("\nI PEZZI CHE SI COPIANO");
+
+const proc = [
+  "# (1) Ricerca prodotto",
+  "## 5. Step operativi",
+  "STEP 1 — Apertura",
+  "",
+  "📋 RECAP — RICERCA PRODOTTO",
+  "[NOME CLIENTE] · [DATA]",
+  "Ciao [NOME], eccoti il recap.",
+  "",
+  "## 6. Troubleshooting",
+  "Problema: il cliente arriva a mani vuote",
+  "",
+  "## 8. Prompt da usare",
+  "P1.1 · Trenta sottonicchie",
+  "Quando: Task della settimana 1",
+  "Modello: Opus",
+  "Allega: Niente",
+  "Genera 30 sottonicchie emotive nel mercato [MERCATO].",
+  "Output atteso: 30 righe più 5 raccomandazioni.",
+  "",
+  "P1.2 · Brand DTC",
+  "Quando: Subito dopo P1.1",
+  "Modello: Opus con ricerca web",
+  "Trova i brand che presidiano la nicchia.",
+].join("\n");
+
+const tpl = staccaTemplate(proc);
+prova("il recap si stacca", tpl[0].tipo === "recap" && tpl[0].corpo.includes("[NOME CLIENTE]"));
+// Senza il confine si porterebbe dietro il troubleshooting.
+prova("e si ferma alla sezione successiva", !tpl[0].corpo.includes("Troubleshooting"));
+
+prova("i prompt si staccano uno per uno", tpl.filter((t) => t.tipo === "prompt").length === 2);
+prova("col loro contorno nei campi giusti",
+  tpl[1].quando === "Task della settimana 1" && tpl[1].modello === "Opus" && tpl[1].allega === "Niente");
+// Un «Modello: Opus» incollato dentro una chat è rumore.
+prova("e il contorno NON resta nel testo da incollare",
+  !tpl[1].corpo.includes("Modello:") && !tpl[1].corpo.includes("Output atteso"));
+prova("l'output atteso finisce nel campo suo", tpl[1].atteso?.startsWith("30 righe") === true);
+prova("un prompt senza contorno passa lo stesso", tpl[2].nome === "P1.2 · Brand DTC" && tpl[2].allega === null);
+
+prova("una procedura senza recap e senza prompt non produce template",
+  staccaTemplate("## 1. Obiettivo\nFare le cose per bene.").length === 0);
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);

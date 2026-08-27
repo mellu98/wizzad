@@ -5,7 +5,7 @@ import { registra, ipDi } from "@/lib/audit";
 import { apriSpazio, apriVisita, aggiornaVisita, chiGuarda, segnaLetta, slugLibero } from "@/lib/kb";
 import { slug } from "@/lib/kb-conti";
 import { creaIdentita } from "@/lib/identita";
-import { daHtml, sembraHtml, spezza, tagliPossibili, type PaginaImport } from "@/lib/kb-importa";
+import { daHtml, sembraHtml, spezza, staccaTemplate, tagliPossibili, type PaginaImport } from "@/lib/kb-importa";
 
 export const dynamic = "force-dynamic";
 
@@ -167,15 +167,17 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, html: sembraHtml(grezzo), tagli: tagliPossibili(testoDoc) });
       }
 
+      // `?? 2` e non `|| 2`: zero è un taglio valido — significa «una pagina
+      // sola» — e con l'or diventerebbe due, cioè l'opposto.
       const alberi = spezza(testoDoc, {
-        taglio: Number(body.taglio) || 2,
+        taglio: Number(body.taglio ?? 2),
         profondita: Number(body.profondita) || 2,
       });
       if (!alberi.length) return NextResponse.json({ ok: false, error: "Con questo taglio non esce nessuna pagina." }, { status: 400 });
 
       // Le pagine si creano una alla volta e non in blocco: lo slug dipende
       // da quelli già presi, e un batch non può saperlo di sé stesso.
-      let create = 0;
+      let create = 0, template = 0;
       const scrivi = async (p: PaginaImport, parent: number | null, ordine: number): Promise<void> => {
         const { data, error } = await supabase.from("kb_pagine").insert({
           brand: BRAND, spazio_id: aperto.spazio.id, parent_id: parent,
@@ -185,6 +187,25 @@ export async function POST(req: Request) {
         if (error) throw error;
         create += 1;
         const id = (data as { id: number }).id;
+
+        // Il recap e i prompt escono dal corpo e diventano template: sono le
+        // due cose della procedura che non si leggono, si copiano. Restano
+        // anche nel testo — lì sono contesto, qui sono uno strumento.
+        const pezzi = staccaTemplate(p.corpo);
+        if (pezzi.length) {
+          const { error: e2 } = await supabase.from("kb_template").insert(
+            pezzi.map((t, i) => ({
+              brand: BRAND, spazio_id: aperto.spazio.id, pagina_id: id,
+              nome: t.nome, tipo: t.tipo, corpo: t.corpo,
+              quando: t.quando, modello: t.modello, allega: t.allega, atteso: t.atteso,
+              ordine: i,
+            })),
+          );
+          // Un template non depositato non deve far fallire l'import della
+          // pagina: il testo è la cosa, i template sono una comodità.
+          if (!e2) template += pezzi.length;
+        }
+
         for (let i = 0; i < p.figli.length; i += 1) await scrivi(p.figli[i], id, i);
       };
       // La numerazione riparte da dove finisce quello che c'è già: importare
@@ -195,7 +216,7 @@ export async function POST(req: Request) {
       const da = (((ultime as { ordine: number }[]) ?? [])[0]?.ordine ?? -1) + 1;
       for (let i = 0; i < alberi.length; i += 1) await scrivi(alberi[i], null, da + i);
 
-      return NextResponse.json({ ok: true, pagine: create });
+      return NextResponse.json({ ok: true, pagine: create, template });
     }
 
     // ── I template ────────────────────────────────────────────────────────

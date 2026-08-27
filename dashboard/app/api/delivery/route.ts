@@ -162,13 +162,124 @@ export async function POST(req: Request) {
 
       const { error } = await supabase.from("del_contratti").insert({
         brand: BRAND, coach_id, valid_from,
-        fisso_mensile: num("fisso_mensile") ?? 0,
-        per_call: num("per_call") ?? 0,
-        per_studente_mese: num("per_studente_mese") ?? 0,
-        bonus_gate: num("bonus_gate") ?? 0,
-        bonus_completamento: num("bonus_completamento") ?? 0,
+        livello: num("livello") ?? 1,
+        tariffa_oraria: num("tariffa_oraria") ?? 20,
+        upsell_pct: num("upsell_pct") ?? 2.5,
+        dfy_pct: num("dfy_pct") ?? 10,
+        garanzia_pct: num("garanzia_pct") ?? 50,
+        bonus_recensione: num("bonus_recensione") ?? 25,
+        bonus_recensione_video: num("bonus_recensione_video") ?? 75,
+        soglia_call: num("soglia_call") ?? 10,
+        soglia_punteggio: num("soglia_punteggio") ?? 8,
         nota: testo("nota"),
       });
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── I bonus, il DFY, le correzioni ──────────────────────────────────
+    //
+    // Un bonus matura quando ENTRANO i soldi, non quando si decide: l'upsell
+    // al pagamento del Pack nuovo, il DFY all'incasso. Per questo la data si
+    // scrive a mano e non è «oggi» di default nel calcolo.
+    //
+    // Per upsell e DFY si scrive la BASE e la percentuale la mette il
+    // contratto in vigore: così il conto si rifà a distanza di mesi, e
+    // ritoccare una percentuale domani non riscrive quello che è già maturato.
+    if (azione === "bonus") {
+      const coach_id = num("coach_id");
+      const tipo = String(body.tipo ?? "");
+      const maturato_il = testo("maturato_il");
+      if (!coach_id || !maturato_il) {
+        return NextResponse.json({ ok: false, error: "Servono coach e data di maturazione" }, { status: 400 });
+      }
+      if (!["upsell", "dfy", "recensione", "recensione_video", "garanzia_estesa", "correzione"].includes(tipo)) {
+        return NextResponse.json({ ok: false, error: "Tipo di bonus non riconosciuto" }, { status: 400 });
+      }
+
+      const { data: ctr } = await supabase.from("del_contratti")
+        .select("upsell_pct, dfy_pct, bonus_recensione, bonus_recensione_video")
+        .eq("brand", BRAND).eq("coach_id", coach_id).lte("valid_from", maturato_il)
+        .order("valid_from", { ascending: false }).limit(1).maybeSingle();
+      const c = ctr as { upsell_pct: number; dfy_pct: number;
+                         bonus_recensione: number; bonus_recensione_video: number } | null;
+
+      const base = num("base");
+      const forzato = num("importo");
+      const importo = forzato ?? (
+        tipo === "upsell" ? Math.round((base ?? 0) * ((c?.upsell_pct ?? 2.5) / 100) * 100) / 100
+        : tipo === "dfy" ? Math.round((base ?? 0) * ((c?.dfy_pct ?? 10) / 100) * 100) / 100
+        // Scritta e video non si sommano: il secondo importo SOSTITUISCE il
+        // primo, ed è la lettura sbagliata che viene naturale.
+        : tipo === "recensione" ? (c?.bonus_recensione ?? 25)
+        : tipo === "recensione_video" ? (c?.bonus_recensione_video ?? 75)
+        : 0
+      );
+      if (!importo && tipo !== "correzione") {
+        return NextResponse.json({ ok: false, error: "L'importo esce zero: serve la base, o scrivilo a mano." }, { status: 400 });
+      }
+
+      const { error } = await supabase.from("del_bonus").insert({
+        brand: BRAND, coach_id, studente_id: num("studente_id"),
+        tipo, base, importo, maturato_il, nota: testo("nota"),
+      });
+      if (error) throw error;
+      return NextResponse.json({ ok: true, importo });
+    }
+
+    // ── L'assegnazione di un cliente a un coach ─────────────────────────
+    //
+    // È la riga che fa maturare la tranche 1. Non è una colonna su
+    // `del_studenti` perché un cliente può passare di mano: la tranche 1
+    // l'ha presa il primo coach, la 2 la prende chi porta a casa il percorso.
+    if (azione === "assegna") {
+      const studente_id = num("studente_id"), coach_id = num("coach_id");
+      const assegnato_il = testo("assegnato_il") ?? new Date().toISOString().slice(0, 10);
+      if (!studente_id || !coach_id) {
+        return NextResponse.json({ ok: false, error: "Servono studente e coach" }, { status: 400 });
+      }
+      const { error } = await supabase.from("del_assegnazioni").insert({
+        brand: BRAND, studente_id, coach_id, assegnato_il, nota: testo("nota"),
+      });
+      if (error) throw error;
+      // Lo studente segue l'assegnazione: sono due fatti dello stesso gesto.
+      await supabase.from("del_studenti").update({ coach_id })
+        .eq("brand", BRAND).eq("id", studente_id);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (azione === "assegnazione_salva") {
+      const id = num("id");
+      if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+      const patch: Record<string, unknown> = {};
+      for (const k of ["ultima_sessione_il", "final_review_il", "stato", "nota"]) if (k in body) patch[k] = testo(k);
+      if ("sessioni_erogate" in body) patch.sessioni_erogate = num("sessioni_erogate") ?? 0;
+      if ("handover_ok" in body) patch.handover_ok = body.handover_ok === true;
+      if ("garanzia_estesa" in body) patch.garanzia_estesa = body.garanzia_estesa === true;
+      const { error } = await supabase.from("del_assegnazioni").update(patch)
+        .eq("id", id).eq("brand", BRAND);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── La valutazione di una call ──────────────────────────────────────
+    //
+    // Tre criteri, dieci punti, ed è il conteggio che fa scattare il Livello
+    // 2. La valuta chi supervisiona, non chi ha condotto: per questo sta qui
+    // e non in `/api/coach`.
+    if (azione === "valuta") {
+      const id = num("id");
+      if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+      const dentro = (v: number | null, max: number) =>
+        v === null ? null : Math.max(0, Math.min(max, Math.round(v)));
+      const { error } = await supabase.from("del_call").update({
+        punti_atteggiamento: dentro(num("punti_atteggiamento"), 3),
+        punti_competenza: dentro(num("punti_competenza"), 3),
+        punti_procedura: dentro(num("punti_procedura"), 4),
+        criticita: body.criticita === true,
+        autonomia: body.autonomia === "affiancata" ? "affiancata" : "autonoma",
+        valutata_da: io.email, valutata_il: new Date().toISOString(),
+      }).eq("id", id).eq("brand", BRAND);
       if (error) throw error;
       return NextResponse.json({ ok: true });
     }

@@ -88,6 +88,19 @@ function titolo(riga: string): Riga | null {
  * spiega perché tutto il resto è scritto così.
  */
 export function spezza(testo: string, opts: { taglio?: number; profondita?: number } = {}): PaginaImport[] {
+  // Taglio 0 significa «non spezzare»: il documento resta UNA pagina. È il
+  // caso di una procedura — le sue sezioni numerate sono sezioni, non
+  // documenti, e spezzarle produce dodici pagine che nessuno consulta.
+  if ((opts.taglio ?? 2) === 0) {
+    const t = testo.trim();
+    if (!t) return [];
+    const primo = t.split("\n").map(titolo).find((x): x is Riga => !!x);
+    return [{
+      titolo: primo?.titolo ?? "Documento",
+      corpo: t,
+      figli: [],
+    }];
+  }
   const taglio = Math.min(6, Math.max(1, opts.taglio ?? 2));
   const profondita = Math.max(1, opts.profondita ?? 1);
   const righe = testo.replace(/\r\n/g, "\n").split("\n");
@@ -160,10 +173,83 @@ export function conta(pagine: PaginaImport[]): { pagine: number; caratteri: numb
  */
 export function tagliPossibili(testo: string): { taglio: number; pagine: number; titoli: string[] }[] {
   const out: { taglio: number; pagine: number; titoli: string[] }[] = [];
+  // Il taglio zero apre l'elenco perché è la risposta giusta per una
+  // procedura, ed è quella che nessuno pensa di cercare fra le opzioni.
+  const intera = spezza(testo, { taglio: 0 });
+  if (intera.length) out.push({ taglio: 0, pagine: 1, titoli: [intera[0].titolo] });
   for (let l = 1; l <= 4; l += 1) {
     const p = spezza(testo, { taglio: l, profondita: 1 });
     if (!p.length) continue;
     out.push({ taglio: l, pagine: conta(p).pagine, titoli: p.slice(0, 6).map((x) => x.titolo) });
   }
+  return out;
+}
+
+
+// ── I pezzi che si copiano ────────────────────────────────────────────────
+//
+// Dentro una procedura ci sono due cose che NON si leggono: il recap da
+// mandare nel gruppo e i prompt da far incollare al cliente. Lasciarli nel
+// corpo significa cercarli ogni volta scorrendo ventimila caratteri; staccarli
+// significa un bottone «copia» e un contatore che dice quali servono davvero.
+//
+// Si riconoscono dalla forma che hanno già nel documento: il recap si apre con
+// l'intestazione «📋 RECAP», i prompt con «Pn.n · titolo». Non si indovina
+// niente — quello che non ha quella forma resta nel corpo.
+
+export type TemplateStaccato = {
+  nome: string;
+  tipo: "recap" | "prompt";
+  corpo: string;
+  quando: string | null;
+  modello: string | null;
+  allega: string | null;
+  atteso: string | null;
+};
+
+export function staccaTemplate(corpo: string): TemplateStaccato[] {
+  const out: TemplateStaccato[] = [];
+
+  const da = corpo.search(/📋\s*RECAP/);
+  if (da >= 0) {
+    // Il recap finisce dove comincia la sezione dopo: senza questo confine si
+    // porterebbe dietro il troubleshooting.
+    const dopo = corpo.indexOf("\n## ", da);
+    const testo = corpo.slice(da, dopo > da ? dopo : undefined).trim();
+    if (testo) {
+      out.push({
+        nome: "Recap WhatsApp",
+        tipo: "recap",
+        corpo: testo,
+        quando: "Entro 30 minuti dalla fine della call, nel gruppo WhatsApp",
+        modello: null, allega: null,
+        atteso: "È la bussola dei sette giorni successivi: se il cliente non sa cosa fare, il recap non ha fatto il suo lavoro",
+      });
+    }
+  }
+
+  const testa = /^P(\d+\.\d+) · (.+)$/gm;
+  const trovati: { id: string; nome: string; da: number }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = testa.exec(corpo))) trovati.push({ id: m[1], nome: m[2].trim(), da: m.index });
+
+  trovati.forEach((p, i) => {
+    const pezzo = corpo.slice(p.da, i + 1 < trovati.length ? trovati[i + 1].da : corpo.length).trim();
+    // Il contorno di un prompt sta nei campi suoi, non nel testo da incollare:
+    // un «Modello: Opus» incollato dentro una chat è rumore.
+    const campo = (k: string) => new RegExp(`^${k}: (.+)$`, "m").exec(pezzo)?.[1]?.trim() ?? null;
+    const atteso = /Output atteso: ([\s\S]+?)(?:\n\n|$)/.exec(pezzo)?.[1]?.trim() ?? null;
+    let pulito = pezzo.replace(/^P\d+\.\d+ · .+$/m, "");
+    for (const k of ["Quando", "Modello", "Allega"]) pulito = pulito.replace(new RegExp(`^${k}: .+\n?`, "m"), "");
+    if (atteso) pulito = pulito.replace(/Output atteso: [\s\S]+$/, "");
+    if (!pulito.trim()) return;
+    out.push({
+      nome: `P${p.id} · ${p.nome}`,
+      tipo: "prompt",
+      corpo: pulito.trim(),
+      quando: campo("Quando"), modello: campo("Modello"), allega: campo("Allega"), atteso,
+    });
+  });
+
   return out;
 }

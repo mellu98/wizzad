@@ -25,7 +25,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const dati = await apriCoach(Number(id));
   if (!dati) notFound();
-  const { coach, contratti, studenti, compensi, residuo } = dati;
+  const { coach, contratti, studenti, compensi, residuo, livello } = dati;
 
   // Il contratto in vigore è quello aperto: gli altri sono storia, e la
   // storia serve — è quello che rende ricalcolabile un mese di sei mesi fa.
@@ -78,6 +78,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
           compensi={compensi}
           contratti={contratti}
           vigenteId={vigente?.id ?? null}
+          livello={livello}
         />
 
         <section className="del-blocco">
