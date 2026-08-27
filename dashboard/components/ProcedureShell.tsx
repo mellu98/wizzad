@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { utenteCorrente } from "@/lib/auth";
+import CoachBarra from "@/components/CoachBarra";
 
 // La cornice di chi è stato invitato.
 //
@@ -17,10 +18,16 @@ import { utenteCorrente } from "@/lib/auth";
 // a mano ogni volta.
 export default async function ProcedureShell({ children }: { children: React.ReactNode }) {
   const io = await utenteCorrente();
-  if (io && io.ruolo !== "ospite" && io.ruolo !== "superadmin") redirect("/panoramica");
+  // Il coach passa: il manuale è lo strumento con cui conduce, e senza
+  // sarebbe un rimbalzo fra due pagine — il middleware lo rimanderebbe a
+  // /coach e lui riproverebbe da qui.
+  const puo = ["ospite", "coach", "superadmin"];
+  if (io && !puo.includes(io.ruolo ?? "")) redirect("/panoramica");
 
   return (
-    <main className="main kb-solo">
+    <>
+      {io?.ruolo === "coach" && <CoachBarra nome={io.email} />}
+      <main className="main kb-solo">
       {io?.ruolo === "superadmin" && (
         <div className="kb-vista-ospite">
           Stai guardando la vista dell&apos;invitato.
@@ -28,6 +35,7 @@ export default async function ProcedureShell({ children }: { children: React.Rea
         </div>
       )}
       {children}
-    </main>
+      </main>
+    </>
   );
 }

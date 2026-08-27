@@ -12,6 +12,9 @@ import { allarmi, PERCORSO, type StatoStudente, type Allarme } from "./delivery-
 export type Coach = {
   id: number; nome: string; email: string; telefono: string | null;
   livello: string; stato: string; iniziato_il: string | null; note: string | null;
+  /** l'interruttore: acceso, entra in /coach e vede i suoi studenti */
+  accesso: boolean;
+  ultimo_accesso: string | null;
 };
 
 export type Contratto = {
@@ -32,6 +35,7 @@ export type CompensoMese = {
 
 export type Studente = StatoStudente & {
   email: string | null; whatsapp: string | null; pacchetto: string;
+  consulenze_acquistate: number | null; stadio: string | null;
   profilo: string; coach: string | null; coach_id: number | null;
   iniziato_il: string | null; scade_il: string | null;
   ultima_tappa_nome: string | null; prossima_tappa: string | null;

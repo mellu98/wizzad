@@ -1489,6 +1489,55 @@ Le undici procedure valgono per il DTC su prodotto fisico. L'artigiano o il cons
 
 Tabelle: `del_tappe`, `del_coach`, `del_contratti`, `del_studenti`, `del_call`, `del_pagamenti`, `del_trascrizioni`, `del_integrazioni`. View: `v_del_studente_stato`, `v_del_compenso_mese`, `v_del_copertura`, `v_kb_attivita`. Migrations 0130 e 0131.
 
+## Il posto di lavoro del coach
+
+Pagina `/coach`, codice `dashboard/lib/coach.ts`, `lib/delivery-verifica.ts`. Le decisioni stanno in `lib/delivery-conti.ts` (**puro**, prove in `scripts/prova-delivery.ts`).
+
+`/admin/delivery` è la plancia di chi **gestisce**; questo è l'altro lato: un coach entra, vede **solo i suoi studenti**, sa cosa fare alla prossima call e carica il link Fathom quando l'ha fatta. Niente altro del software.
+
+### L'accesso ha due chiavi, e servono entrambe
+
+Il ruolo `coach` in `account_members` è la **porta**, `del_coach.accesso` è l'**interruttore**. Tenerle separate serve a spegnere qualcuno con un clic senza cancellargli il posto — un coach in pausa non è un coach licenziato, e ricrearlo da zero perderebbe la storia delle sue call.
+
+Il middleware fa rispettare il confine davanti a tutto: un coach arriva a `/coach`, `/api/coach` e alle **procedure** (il manuale è lo strumento con cui conduce). Non al P&L, non allo Studio, non agli altri coach — e nemmeno ai **propri compensi**: quelli si guardano insieme a chi paga, non in autonomia.
+
+Spegnere l'accesso **toglie anche il posto**, se era solo da coach: lasciarlo significherebbe credenziali buone su una pagina che dice «accesso non attivo».
+
+### Cosa un coach non può fare
+
+Non cambia quante consulenze ha comprato una persona (è il **contratto**, lo mette chi vende), non si assegna studenti, non tocca i compensi. Se potesse, la verifica del suo lavoro sarebbe scritta da lui.
+
+Ogni scrittura verifica lo studente contro il proprio `coach_id`: un id arriva dal browser, e il browser lo scrive chi vuole.
+
+### Le consulenze: `null` non è zero
+
+`call_incluse` sul pacchetto e `consulenze_acquistate` sullo studente sono **`null` quando sono illimitate**. Zero vuol dire «finite», e sono due risposte diverse — `∞` non diventa mai un numero grande, perché un numero grande in interfaccia è una promessa che nessuno ha fatto.
+
+Quello che è stato **pagato** vince sull'etichetta del pacchetto: si compra un pacchetto, poi si aggiungono due call, e conta quello che è stato pagato.
+
+### Che call tocca adesso
+
+`prossimaTappa()` guarda **cosa è già stato fatto**, non quanto tempo è passato: uno studente fermo da tre settimane riprende da dove si era interrotto. I **loop** non si superano con un giro solo — la (2) esce dopo tre, la (10) non esce mai perché è il regime di crociera. Trattarli come le altre spingerebbe un cliente in review settimanale verso una tappa che non esiste.
+
+### La verifica di una call
+
+Si carica il link Fathom con la trascrizione, e la verifica parte **da sola**: caricare senza verificare lascia il controllo in un cassetto. `lib/delivery-verifica.ts` confronta la trascrizione con la procedura scritta della tappa e dice cosa è stato coperto (con la riga che lo prova), cosa manca, e cosa il coach ha fatto **in più** — che è il materiale da cui il manuale migliora.
+
+Due confini, e sono il motivo per cui lo strumento è utilizzabile:
+
+1. **non è una pagella e non dà voti.** Un punteggio trasformerebbe una verifica in una minaccia, e la prima cosa che si smette di fare con una minaccia è caricare le trascrizioni;
+2. **l'ordine del percorso lo decide il codice, non il modello.** È un confronto fra indici (`ordineCall()`, puro): una risposta che cambia a ogni chiamata su «hai saltato la (2)?» non serve a nessuno. Il modello legge il contenuto, la funzione pura legge la sequenza.
+
+Saltare una tappa **non si blocca**: a volte è la scelta giusta e il manuale la prevede. Ma si **dichiara**, perché il caso normale in cui succede è l'altro — si scopre alla gate call, cioè dopo che il cliente ha già ordinato i campioni.
+
+Un dato che non si deduce dalla trascrizione (la durata, il tempo di parola) torna `null`, non zero: in interfaccia zero diventerebbe «ha parlato per lo 0% del tempo».
+
+### Il materiale del cliente
+
+Sito, store, cartella, gruppo, Skool stanno sullo studente e li scrive **chi li incontra**: un coach nuovo che eredita quello studente deve trovarli, non chiederli.
+
+Tabelle: `del_pacchetti`, `del_stadi`, più colonne su `del_studenti`, `del_call` e `del_coach`. Migrations 0132 e 0133.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.

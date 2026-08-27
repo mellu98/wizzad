@@ -64,7 +64,8 @@ export default function DeliveryNuovo({ cosa, coach = [] }: { cosa: "semina" | "
         ? { azione: "coach_crea", nome: f.nome, email: f.email, telefono: f.telefono, livello: f.livello, iniziato_il: f.iniziato_il }
         : { azione: "studente_crea", nome: f.nome, email: f.email, whatsapp: f.whatsapp,
             pacchetto: f.pacchetto, profilo: f.profilo, coach_id: f.coach_id || null,
-            iniziato_il: f.iniziato_il, scade_il: f.scade_il },
+            iniziato_il: f.iniziato_il, scade_il: f.scade_il,
+            consulenze_acquistate: f.consulenze_acquistate || null },
     );
     if (j) setAperto(false);
   }
@@ -109,6 +110,12 @@ export default function DeliveryNuovo({ cosa, coach = [] }: { cosa: "semina" | "
             </select>
             <label className="del-data">inizia <input name="iniziato_il" type="date" /></label>
             <label className="del-data">scade <input name="scade_il" type="date" /></label>
+            {/* Quante ne ha comprate lo mette chi vende. Vuoto significa
+                «quelle del pacchetto», non zero. */}
+            <label className="del-data">
+              call comprate
+              <input name="consulenze_acquistate" type="number" min="0" placeholder="pacchetto" style={{ width: 90 }} />
+            </label>
           </div>
         </>
       )}

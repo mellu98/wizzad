@@ -49,11 +49,12 @@ export default async function RootLayout({
   // e' un superadmin che non puo' fare assistenza.
   let moduli: string[] = [...TUTTI_I_MODULI];
   const io = await utenteCorrente();
-  // L'ospite è invitato a delle procedure, non al software: la sua pagina non
-  // porta la barra dell'app, il dock di Hermes, il muro dell'abbonamento né
-  // la prima domanda dell'onboarding. Non è cosmetica — una barra piena di
-  // link che rimbalzano racconta un prodotto a cui non è stato invitato.
-  const ospite = io?.ruolo === "ospite";
+  // L'ospite e il coach non sono clienti: sono persone a cui è stata aperta
+  // UNA stanza. La loro pagina non porta la barra dell'app, il dock di
+  // Hermes, il muro dell'abbonamento né la prima domanda dell'onboarding.
+  // Non è cosmetica — una barra piena di link che rimbalzano racconta un
+  // prodotto a cui non sono entrati.
+  const ospite = io?.ruolo === "ospite" || io?.ruolo === "coach";
   if (io && !ospite) {
     try {
       const conto = await leggiConto(await brandAttivo());
@@ -85,7 +86,9 @@ export default async function RootLayout({
           <AvvisoAccesso aperto={accessoNonConfigurato()} />
           {ospite ? (
             <>
-              <BarraOspite email={io?.email ?? ""} />
+              {/* La barra la mette la pagina: quella del coach porta il link
+                  al manuale, quella dell'ospite no. */}
+              {io?.ruolo === "ospite" && <BarraOspite email={io.email} />}
               {children}
             </>
           ) : (

@@ -105,7 +105,7 @@ export default async function DeliveryPage() {
                     <thead>
                       <tr>
                         <th>nome</th><th>coach</th><th>dove sta</th>
-                        <th className="n">call</th><th className="n">ritardo</th>
+                        <th className="n">call</th><th className="n">rimaste</th><th className="n">ritardo</th>
                         <th>prossima</th><th>stato</th>
                       </tr>
                     </thead>
@@ -116,6 +116,16 @@ export default async function DeliveryPage() {
                           <td>{s.coach ?? <span className="tk-muted">senza coach</span>}</td>
                           <td>{s.ultima_tappa ? `${s.ultima_tappa} · ${s.ultima_tappa_nome}` : <span className="tk-muted">non partito</span>}</td>
                           <td className="n">{s.call_fatte}</td>
+                          <td className="n">
+                            {/* Illimitate resta «illimitate»: un numero
+                                grande al suo posto è una promessa che
+                                nessuno ha fatto. */}
+                            {s.consulenze_acquistate == null
+                              ? <span className="tk-muted">∞</span>
+                              : <b className={Math.max(0, s.consulenze_acquistate - s.call_fatte) === 0 ? "del-male" : ""}>
+                                  {Math.max(0, s.consulenze_acquistate - s.call_fatte)}
+                                </b>}
+                          </td>
                           <td className="n">
                             {/* Il ritardo è `null` quando non c'è una tappa da
                                 cui misurarlo: «zero» direbbe un'altra cosa. */}
@@ -149,6 +159,11 @@ export default async function DeliveryPage() {
                         <span className="kb-tag">{c.livello}</span>
                         <span className="tk-muted">
                           {suoi.length} {suoi.length === 1 ? "studente" : "studenti"}
+                        </span>
+                        {/* Se può entrare o no è la prima cosa da sapere su
+                            una persona che segue dei clienti. */}
+                        <span className={`co-spia ${c.accesso ? "on" : ""}`}>
+                          {c.accesso ? "entra" : "spento"}
                         </span>
                       </Link>
                     );

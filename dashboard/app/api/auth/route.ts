@@ -135,10 +135,12 @@ export async function POST(req: Request) {
   // Chi ha un posto su più account passa da `/scegli`, che serve esattamente a
   // questo: prima nessuno ci arrivava, e la scelta veniva fatta al posto suo
   // prendendo il primo account dell'elenco.
-  // L'ospite è stato invitato a delle procedure, non al software: la sua casa
-  // è quella, e mandarlo alla panoramica significherebbe rimbalzarlo subito.
+  // Ognuno a casa propria: l'ospite alle procedure a cui è stato invitato,
+  // il coach ai suoi studenti. Mandarli alla panoramica significherebbe
+  // rimbalzarli subito, e un rimbalzo all'accesso sembra un accesso rotto.
   const destinazione = ruolo === "superadmin" ? "/admin"
     : ruolo === "ospite" ? "/procedure"
+    : ruolo === "coach" ? "/coach"
     : brands.length > 1 ? "/scegli"
     : "/panoramica";
   const risposta = NextResponse.json({ ok: true, ruolo, brand: account?.brand ?? null, destinazione });

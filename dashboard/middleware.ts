@@ -42,6 +42,12 @@ const PAGINE_PUBBLICHE = ["/"];
 // sempre la pagina scritta dopo.
 const OSPITE_PUO = ["/procedure", "/api/kb"];
 
+// Il coach: i suoi studenti, e il manuale che gli serve per condurre. Il
+// manuale è dentro le procedure, quindi il suo elenco contiene quello
+// dell'ospite più il proprio — e non il contrario: un ospite invitato a una
+// cartella di documenti non deve vedere gli studenti di nessuno.
+const COACH_PUO = ["/coach", "/api/coach", ...OSPITE_PUO];
+
 /**
  * L'interruttore dell'accesso per utente.
  *
@@ -95,6 +101,16 @@ export async function middleware(req: NextRequest) {
         return NextResponse.json({ ok: false, error: "accesso limitato alle procedure" }, { status: 403 });
       }
       return NextResponse.redirect(new URL("/procedure", req.url));
+    }
+
+    // Il coach: gli studenti che segue e il manuale con cui li segue. Non il
+    // P&L, non lo Studio, non gli altri coach, non i compensi — nemmeno i
+    // propri: quelli si guardano insieme a chi paga, non in autonomia.
+    if (sessione.ruolo === "coach" && !COACH_PUO.some((p) => path === p || path.startsWith(p + "/"))) {
+      if (path.startsWith("/api/")) {
+        return NextResponse.json({ ok: false, error: "accesso limitato al delivery" }, { status: 403 });
+      }
+      return NextResponse.redirect(new URL("/coach", req.url));
     }
 
     // La plancia superadmin è solo del superadmin, anche indovinando l'URL.

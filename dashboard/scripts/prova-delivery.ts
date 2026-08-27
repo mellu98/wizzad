@@ -11,8 +11,9 @@
 
 import {
   PERCORSO, allarmi, daRegistrare, simulaContratto, segnaposti, compila,
-  GIORNI_FERMO, SOGLIA_LEZIONE,
-  type StatoStudente, type Argomento,
+  consulenze, prossimaTappa, ordineCall, giorniNelPercorso,
+  GIORNI_FERMO, SOGLIA_LEZIONE, SGOCCIOLI,
+  type StatoStudente, type Argomento, type CallFatta, type Pacchetto,
 } from "../lib/delivery-conti";
 
 let ok = 0, ko = 0;
@@ -138,6 +139,96 @@ prova("un valore di soli spazi non conta come compilato",
   compila("[X]", { X: "   " }) === "[X]");
 prova("lo stesso segnaposto si compila ovunque compaia",
   (fatto.match(/Lara/g) ?? []).length === 2);
+
+// ─────────────────────────────────────────────────────────────
+sezione("QUANTE CONSULENZE RESTANO");
+
+const start: Pacchetto = { codice: "start", nome: "Start", linea: "mentorship", call_incluse: 3, durata_giorni: null };
+const brandIta: Pacchetto = { codice: "brand_ita", nome: "Brand ITA", linea: "done4you", call_incluse: null, durata_giorni: null };
+
+prova("con un pacchetto a numero si contano", consulenze(1, null, start).rimaste === 2);
+prova("finite significa zero rimaste, non «non si contano»",
+  consulenze(3, null, start).finite && consulenze(3, null, start).rimaste === 0);
+prova("non si va sotto zero: quattro fatte su tre non fa «meno una»",
+  consulenze(4, null, start).rimaste === 0);
+
+// La distinzione che rende leggibile il foglio dei clienti.
+prova("illimitate resta null fino in fondo, non diventa un numero grande",
+  consulenze(12, null, brandIta).rimaste === null && !consulenze(12, null, brandIta).finite);
+
+prova("quello che è stato PAGATO vince sull'etichetta del pacchetto",
+  consulenze(1, 5, start).rimaste === 4);
+prova("due rimaste sono gli sgoccioli, tre no",
+  consulenze(1, 3, start).agliSgoccioli && !consulenze(1, 4, start).agliSgoccioli && SGOCCIOLI === 2);
+prova("finite non è «agli sgoccioli»: è un'altra conversazione",
+  consulenze(3, 3, start).finite && !consulenze(3, 3, start).agliSgoccioli);
+
+// ─────────────────────────────────────────────────────────────
+sezione("CHE CALL TOCCA ADESSO");
+
+const c = (tappa: string | null, i: number, stato = "fatta"): CallFatta =>
+  ({ id: i, tappa, quando: `2026-0${Math.min(9, i)}-01T10:00:00Z`, stato });
+
+prova("chi non è partito comincia dalla (0)",
+  prossimaTappa(PERCORSO, []).tappa?.codice === "0");
+prova("e lo dice invece di farlo indovinare",
+  prossimaTappa(PERCORSO, []).perche.includes("non è ancora partito"));
+
+prova("fatta la (0), tocca la (1)",
+  prossimaTappa(PERCORSO, [c("0", 1)]).tappa?.codice === "1");
+prova("le programmate non contano: contano le fatte",
+  prossimaTappa(PERCORSO, [c("0", 1, "programmata")]).tappa?.codice === "0");
+
+// Il caso che tiene onesto il calcolo: i loop non si superano con un giro.
+prova("la (2) è un loop: un giro non la supera",
+  prossimaTappa(PERCORSO, [c("0", 1), c("1", 2), c("2", 3)]).tappa?.codice === "2");
+prova("tre giri sì, e si esce comunque",
+  prossimaTappa(PERCORSO, [c("0", 1), c("1", 2), c("2", 3), c("2", 4), c("2", 5)]).tappa?.codice === "3");
+prova("e il perché dice a che giro siamo",
+  prossimaTappa(PERCORSO, [c("0", 1), c("1", 2), c("2", 3)]).perche.includes("su tre"));
+
+const finito = PERCORSO.filter((t) => t.codice !== "10")
+  .flatMap((t, i) => t.codice === "2" ? [c("2", i), c("2", i + 40), c("2", i + 80)] : [c(t.codice, i)]);
+prova("la (10) non si supera mai: è il regime di crociera",
+  prossimaTappa(PERCORSO, finito).tappa?.codice === "10");
+// Il perché cambia solo DOPO il primo giro: prima la (10) è una tappa come
+// le altre, e dire «non si esce» a chi non ci è ancora entrato è rumore.
+prova("dopo il primo giro dichiara che non si esce",
+  prossimaTappa(PERCORSO, [...finito, c("10", 99)]).perche.includes("non si esce"));
+
+prova("quante ne mancano si conta sul percorso, non sul contratto",
+  prossimaTappa(PERCORSO, [c("0", 1)]).mancanti === PERCORSO.length - 2);
+
+// ─────────────────────────────────────────────────────────────
+sezione("L'ORDINE È STATO RISPETTATO?");
+
+const fin1 = [c("0", 1)];
+prova("la tappa che toccava è in ordine",
+  ordineCall(PERCORSO, fin1, "1").esito === "in ordine");
+
+const salto = ordineCall(PERCORSO, fin1, "3");
+prova("saltare si vede", salto.esito === "saltata");
+prova("e si dice QUALI tappe sono state scavalcate",
+  salto.saltate.join(",") === "1,2");
+prova("il messaggio dice dove si scopre il danno, non solo che c'è",
+  salto.cosa.includes("gate"));
+
+prova("tornare indietro è un'altra cosa dal saltare",
+  ordineCall(PERCORSO, [c("0", 1), c("1", 2), c("2", 3), c("2", 4), c("2", 5)], "1").esito === "indietro");
+
+prova("una tappa che non sta nel percorso non produce un falso allarme",
+  ordineCall(PERCORSO, fin1, "inventata").esito === "in ordine");
+
+// ─────────────────────────────────────────────────────────────
+sezione("DA QUANTO È DENTRO");
+
+const oggi = new Date("2026-03-01T12:00:00Z");
+prova("i giorni si contano dalla data di inizio",
+  giorniNelPercorso("2026-02-01", oggi) === 28);
+prova("senza data non si inventa uno zero", giorniNelPercorso(null, oggi) === null);
+prova("una data illeggibile nemmeno", giorniNelPercorso("boh", oggi) === null);
+prova("una data futura non produce giorni negativi",
+  giorniNelPercorso("2026-06-01", oggi) === 0);
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);

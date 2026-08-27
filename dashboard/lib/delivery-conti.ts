@@ -272,3 +272,161 @@ export function compila(corpo: string, valori: Record<string, string>): string {
     return v && v.trim() ? v.trim() : tutto;
   });
 }
+
+// ── Il posto di lavoro del coach ──────────────────────────────────────────
+//
+// Tutto quello che segue risponde a domande che un coach si fa aprendo la
+// mattina: cosa devo fare con questo, quante gliene restano, è in ordine.
+// Sono decisioni, quindi stanno qui e non in una query.
+
+export type Pacchetto = {
+  codice: string;
+  nome: string;
+  linea: string;
+  /** `null` = illimitate. Zero vuol dire «finite»: sono due risposte diverse. */
+  call_incluse: number | null;
+  durata_giorni: number | null;
+};
+
+export type CallFatta = {
+  id: number;
+  tappa: string | null;
+  quando: string;
+  stato: string;
+};
+
+export type Consulenze = {
+  fatte: number;
+  /** `null` quando il pacchetto non le conta */
+  acquistate: number | null;
+  rimaste: number | null;
+  /** vero quando ne restano poche e va rinnovato, o detto */
+  agliSgoccioli: boolean;
+  finite: boolean;
+};
+
+/** Sotto quante call rimaste conviene parlarne prima che finiscano. */
+export const SGOCCIOLI = 2;
+
+/**
+ * Quante consulenze restano.
+ *
+ * `acquistate` sullo studente vince sul pacchetto: si compra un pacchetto,
+ * poi si aggiungono due call, e quello che conta è quello che è stato pagato
+ * — non l'etichetta.
+ *
+ * Illimitate resta `null` fino in fondo e non diventa mai un numero grande:
+ * un `Infinity` in interfaccia si stampa, e «∞ rimaste» detto male è «9999».
+ */
+export function consulenze(fatte: number, acquistate: number | null | undefined, p: Pacchetto | null): Consulenze {
+  const tetto = acquistate ?? p?.call_incluse ?? null;
+  if (tetto === null) {
+    return { fatte, acquistate: null, rimaste: null, agliSgoccioli: false, finite: false };
+  }
+  const rimaste = Math.max(0, tetto - fatte);
+  return {
+    fatte, acquistate: tetto, rimaste,
+    agliSgoccioli: rimaste > 0 && rimaste <= SGOCCIOLI,
+    finite: rimaste === 0,
+  };
+}
+
+export type Prossima = {
+  /** la tappa che tocca adesso */
+  tappa: Tappa | null;
+  /** perché tocca questa: si legge, non si indovina */
+  perche: string;
+  /** quante ne restano dopo questa, nel percorso (non nel contratto) */
+  mancanti: number;
+};
+
+/**
+ * Che call tocca adesso.
+ *
+ * Si guarda cosa è già stato fatto, non quanto tempo è passato: un percorso
+ * si misura in tappe superate, e uno studente fermo da tre settimane deve
+ * comunque riprendere da dove si era interrotto.
+ *
+ * I **loop** non si considerano superati da un solo giro: la (2) esce dopo
+ * tre, la (10) non esce mai — è il regime di crociera. Se si trattassero
+ * come le altre, un cliente in review settimanale verrebbe spinto avanti
+ * verso una tappa che non esiste.
+ */
+export function prossimaTappa(percorso: Tappa[], fatte: CallFatta[]): Prossima {
+  const buone = fatte.filter((c) => c.stato === "fatta" && c.tappa);
+  const conteggio = new Map<string, number>();
+  for (const c of buone) conteggio.set(c.tappa!, (conteggio.get(c.tappa!) ?? 0) + 1);
+
+  const superata = (t: Tappa): boolean => {
+    const n = conteggio.get(t.codice) ?? 0;
+    if (n === 0) return false;
+    if (t.tipo === "loop") return t.codice === "2" ? n >= 3 : false;
+    return true;
+  };
+
+  const i = percorso.findIndex((t) => !superata(t));
+  if (i < 0) {
+    return { tappa: null, perche: "il percorso è completo", mancanti: 0 };
+  }
+  const t = percorso[i];
+  const n = conteggio.get(t.codice) ?? 0;
+  const perche = n > 0 && t.tipo === "loop"
+    ? t.codice === "2"
+      ? `è un loop: ${n} ${n === 1 ? "giro fatto" : "giri fatti"} su tre, poi si esce comunque`
+      : "è il regime di crociera: si ripete e non si esce"
+    : buone.length === 0
+      ? "non è ancora partito: si comincia da qui"
+      : `l'ultima fatta è la (${buone[buone.length - 1].tappa})`;
+  return { tappa: t, perche, mancanti: percorso.length - i - 1 };
+}
+
+export type Ordine = {
+  /** in ordine, avanti (salto), o indietro (ripasso) */
+  esito: "in ordine" | "saltata" | "indietro";
+  /** cosa ci si aspettava */
+  attesa: string | null;
+  /** le tappe scavalcate, quando si è saltato */
+  saltate: string[];
+  cosa: string;
+};
+
+/**
+ * Se una call fatta rispetta l'ordine del percorso.
+ *
+ * Saltare non è un errore da bloccare — a volte è la scelta giusta, e il
+ * manuale la prevede: la (4) corre in parallelo all'attesa dei campioni.
+ * Ma va **detto**, perché il caso normale in cui succede è un altro: si è
+ * saltato un pezzo e ci si accorgerà alla gate call, cioè dopo che il
+ * cliente ha già ordinato i campioni.
+ */
+export function ordineCall(percorso: Tappa[], fatte: CallFatta[], tappaFatta: string): Ordine {
+  const attesa = prossimaTappa(percorso, fatte).tappa;
+  if (!attesa) return { esito: "in ordine", attesa: null, saltate: [], cosa: "il percorso era già completo" };
+  if (attesa.codice === tappaFatta) {
+    return { esito: "in ordine", attesa: attesa.codice, saltate: [], cosa: "è la tappa che toccava" };
+  }
+  const iAttesa = percorso.findIndex((t) => t.codice === attesa.codice);
+  const iFatta = percorso.findIndex((t) => t.codice === tappaFatta);
+  if (iFatta < 0) {
+    return { esito: "in ordine", attesa: attesa.codice, saltate: [], cosa: "questa tappa non è nel percorso" };
+  }
+  if (iFatta < iAttesa) {
+    return { esito: "indietro", attesa: attesa.codice, saltate: [],
+             cosa: `si è tornati sulla (${tappaFatta}), che era già stata superata` };
+  }
+  const saltate = percorso.slice(iAttesa, iFatta).map((t) => t.codice);
+  return {
+    esito: "saltata", attesa: attesa.codice, saltate,
+    cosa: saltate.length === 1
+      ? `saltata la (${saltate[0]}): se è voluto va scritto, se no si scopre alla gate`
+      : `saltate ${saltate.length} tappe (${saltate.join(", ")}): si scopre alla gate, cioè dopo i campioni`,
+  };
+}
+
+/** Da quanti giorni è dentro. `null` quando non si sa quando ha cominciato. */
+export function giorniNelPercorso(iniziato: string | null | undefined, oggi = new Date()): number | null {
+  if (!iniziato) return null;
+  const da = new Date(iniziato + (iniziato.length === 10 ? "T00:00:00Z" : ""));
+  if (Number.isNaN(da.getTime())) return null;
+  return Math.max(0, Math.floor((oggi.getTime() - da.getTime()) / 86_400_000));
+}

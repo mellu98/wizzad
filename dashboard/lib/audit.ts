@@ -44,7 +44,10 @@ export type Azione =
   // Le procedure del team: dare accesso a documenti aziendali apre una porta,
   // e le porte che si aprono restano scritte.
   | "kb_invito"
-  | "kb_revoca";
+  | "kb_revoca"
+  // L'accesso di un coach al delivery: apre una porta su clienti veri.
+  | "coach_acceso"
+  | "coach_spento";
 
 export type VoceAudit = {
   brand?: string | null;

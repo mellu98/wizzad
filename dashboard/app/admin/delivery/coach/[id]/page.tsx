@@ -4,6 +4,7 @@ import AdminNav from "@/components/AdminNav";
 import { utenteCorrente } from "@/lib/auth";
 import { apriCoach } from "@/lib/delivery";
 import CoachCompensi from "@/components/CoachCompensi";
+import CoachAccesso from "@/components/CoachAccesso";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,10 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
             </span>
           )}
         </div>
+
+        {/* L'interruttore sta in cima e non in fondo: «può entrare o no» è la
+            prima domanda su una persona, non l'ultima. */}
+        <CoachAccesso id={coach.id} acceso={coach.accesso} email={coach.email} />
 
         <CoachCompensi
           coachId={coach.id}

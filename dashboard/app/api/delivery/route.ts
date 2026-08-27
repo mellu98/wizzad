@@ -3,6 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
 import { seminaPercorso } from "@/lib/delivery";
+import { creaIdentita } from "@/lib/identita";
+import { registra, ipDi } from "@/lib/audit";
 import { leggiTrascrizione } from "@/lib/delivery-lettura";
 
 export const dynamic = "force-dynamic";
@@ -77,6 +79,70 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // ── L'accesso del coach ─────────────────────────────────────────────
+    //
+    // Due chiavi, e servono entrambe: il ruolo `coach` in `account_members`
+    // è la porta, `del_coach.accesso` è l'interruttore. Tenerle separate
+    // serve a spegnere qualcuno con un clic senza cancellargli il posto —
+    // un coach in pausa non è un coach licenziato, e ricrearlo da zero
+    // significherebbe perdere la storia delle sue call.
+    if (azione === "accesso") {
+      const id = num("id");
+      const acceso = body.acceso === true;
+      if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+
+      const { data: cRaw } = await supabase.from("del_coach")
+        .select("id, nome, email").eq("brand", BRAND).eq("id", id).maybeSingle();
+      const coach = cRaw as { id: number; nome: string; email: string } | null;
+      if (!coach) return NextResponse.json({ ok: false, error: "Coach inesistente" }, { status: 404 });
+
+      const { error } = await supabase.from("del_coach")
+        .update({ accesso: acceso }).eq("id", id).eq("brand", BRAND);
+      if (error) throw error;
+
+      const { data: acc } = await supabase.from("accounts").select("id").eq("brand", BRAND).maybeSingle();
+      const accountId = (acc as { id: string } | null)?.id;
+      let porta: { posto?: string; password?: string; nota?: string } = {};
+
+      if (acceso && accountId) {
+        const { data: gia } = await supabase.from("account_members")
+          .select("id, role").eq("account_id", accountId).ilike("email", coach.email).maybeSingle();
+        const membro = gia as { id: number; role: string } | null;
+        if (!membro) {
+          const idt = await creaIdentita(coach.email);
+          const { error: e2 } = await supabase.from("account_members")
+            .insert({ account_id: accountId, email: coach.email, role: "coach" });
+          if (e2) porta = { nota: `Accesso acceso, posto non creato: ${e2.message}` };
+          else porta = idt.password
+            ? { posto: "creato", password: idt.password }
+            : { posto: "creato", nota: "Aveva già una password: entra con quella." };
+        } else if (membro.role !== "coach" && membro.role !== "superadmin") {
+          // Chi ha già un posto più alto lo tiene: promuovere a coach un
+          // owner gli toglierebbe il suo account.
+          porta = { posto: "esisteva", nota: `Ha già un posto come ${membro.role}: quello vince.` };
+        } else {
+          porta = { posto: "esisteva" };
+        }
+      }
+
+      // Spegnere toglie anche il posto, se era solo da coach: lasciarlo
+      // significherebbe credenziali buone su una pagina che dice «accesso
+      // non attivo», cioè un accesso che sembra chiuso e non lo è del tutto.
+      if (!acceso && accountId) {
+        const { data: m } = await supabase.from("account_members")
+          .select("id, role").eq("account_id", accountId).ilike("email", coach.email).maybeSingle();
+        const membro = m as { id: number; role: string } | null;
+        if (membro?.role === "coach") await supabase.from("account_members").delete().eq("id", membro.id);
+      }
+
+      await registra({
+        brand: BRAND, attore: io.email, ruolo: io.ruolo,
+        azione: acceso ? "coach_acceso" : "coach_spento",
+        oggetto: `${coach.nome} · ${coach.email}`, ip: ipDi(req),
+      });
+      return NextResponse.json({ ok: true, email: coach.email, ...porta });
+    }
+
     // ── Il contratto ────────────────────────────────────────────────────
     //
     // Non si modifica: se ne apre uno nuovo e si chiude il precedente il
@@ -130,6 +196,9 @@ export async function POST(req: Request) {
         pacchetto: testo("pacchetto") ?? "6k_in_60",
         profilo: body.profilo === "servizio" ? "servizio" : "dtc",
         coach_id: num("coach_id"), iniziato_il: testo("iniziato_il"), scade_il: testo("scade_il"),
+        // Quante ne ha comprate lo sa chi vende, non il coach: è la riga che
+        // rende il conteggio delle rimanenti un fatto e non una stima.
+        consulenze_acquistate: num("consulenze_acquistate"),
       }).select("id").single();
       if (error) throw error;
       return NextResponse.json({ ok: true, id: (data as { id: number }).id });
@@ -139,10 +208,13 @@ export async function POST(req: Request) {
       const id = num("id");
       if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
       const patch: Record<string, unknown> = {};
-      for (const k of ["nome", "email", "whatsapp", "pacchetto", "profilo", "stato", "note", "iniziato_il", "scade_il"]) {
+      for (const k of ["nome", "email", "whatsapp", "pacchetto", "profilo", "stato", "note",
+                       "iniziato_il", "scade_il", "stadio",
+                       "sito_url", "store_url", "drive_url", "gruppo_url", "skool_url"]) {
         if (k in body) patch[k] = testo(k);
       }
       if ("coach_id" in body) patch.coach_id = num("coach_id");
+      if ("consulenze_acquistate" in body) patch.consulenze_acquistate = num("consulenze_acquistate");
       const { error } = await supabase.from("del_studenti").update(patch).eq("id", id).eq("brand", BRAND);
       if (error) throw error;
       return NextResponse.json({ ok: true });

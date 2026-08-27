@@ -1,0 +1,186 @@
+import "server-only";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
+import { utenteCorrente } from "@/lib/auth";
+import {
+  consulenze, prossimaTappa, giorniNelPercorso, allarmi,
+  type Pacchetto, type CallFatta, type Tappa, type StatoStudente,
+} from "./delivery-conti";
+import type { Verifica } from "./delivery-verifica";
+
+// Il posto di lavoro del coach.
+//
+// Un confine solo, e vale su OGNI lettura di questo file: **un coach vede i
+// suoi studenti**. Non è un filtro dell'interfaccia — è un `.eq("coach_id")`
+// che parte dal suo id risolto dalla sessione, e un id che non si risolve non
+// produce una lista vuota per sbaglio: produce `null`, e la pagina lo dice.
+//
+// L'accesso ha due chiavi e servono entrambe: il ruolo `coach` in
+// `account_members` è la porta, `del_coach.accesso` è l'interruttore. Così
+// spegnere qualcuno è un clic in plancia e non una riga da cancellare.
+
+export type Io = { coachId: number; nome: string; email: string; livello: string };
+
+/** Chi sta lavorando, se è un coach abilitato. `null` in tutti gli altri casi. */
+export async function coachCorrente(): Promise<Io | null> {
+  const s = await utenteCorrente();
+  if (!s?.email) return null;
+  const { data } = await getServerSupabase().from("del_coach")
+    .select("id, nome, email, livello, accesso, stato")
+    .eq("brand", await brandAttivo()).ilike("email", s.email).maybeSingle();
+  const c = data as { id: number; nome: string; email: string; livello: string; accesso: boolean; stato: string } | null;
+  if (!c || !c.accesso || c.stato !== "attivo") return null;
+  return { coachId: c.id, nome: c.nome, email: c.email, livello: c.livello };
+}
+
+export type StudenteCoach = {
+  id: number;
+  nome: string;
+  stato: string;
+  profilo: string;
+  pacchetto: string;
+  stadio: string | null;
+  iniziato_il: string | null;
+  scade_il: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  sito_url: string | null;
+  store_url: string | null;
+  drive_url: string | null;
+  gruppo_url: string | null;
+  skool_url: string | null;
+  note: string | null;
+  consulenze_acquistate: number | null;
+};
+
+export type SchedaStudente = StudenteCoach & {
+  conti: ReturnType<typeof consulenze>;
+  prossima: ReturnType<typeof prossimaTappa>;
+  giorni: number | null;
+  call: (CallFatta & { durata_min: number | null; fathom_url: string | null; verifica: Verifica | null; recap_inviato: boolean })[];
+  prossimaInCalendario: string | null;
+};
+
+type Riga = { id: number; codice: string; nome: string; fase: string; settimana_da: number | null;
+              settimana_a: number | null; tipo: string; maturita: string; durata_min: number | null;
+              criteri: string | null; pagina_id: number | null };
+
+/** La mappa del percorso di questo brand, nella forma che serve alle funzioni pure. */
+export async function mappa(): Promise<{ percorso: Tappa[]; perId: Map<number, string>; righe: Riga[] }> {
+  const { data } = await getServerSupabase().from("del_tappe")
+    .select("id, codice, nome, fase, settimana_da, settimana_a, tipo, maturita, durata_min, criteri, pagina_id")
+    .eq("brand", await brandAttivo()).order("ordine");
+  const righe = ((data as Riga[]) ?? []);
+  return {
+    righe,
+    percorso: righe.map((r) => ({
+      codice: r.codice, nome: r.nome, fase: r.fase as Tappa["fase"],
+      settimana_da: r.settimana_da, settimana_a: r.settimana_a,
+      tipo: r.tipo as Tappa["tipo"], maturita: r.maturita as Tappa["maturita"],
+      durata_min: r.durata_min, criteri: r.criteri ?? undefined,
+    })),
+    perId: new Map(righe.map((r) => [r.id, r.codice])),
+  };
+}
+
+async function pacchetti(): Promise<Map<string, Pacchetto>> {
+  const { data } = await getServerSupabase().from("del_pacchetti")
+    .select("codice, nome, linea, call_incluse, durata_giorni").eq("brand", await brandAttivo());
+  return new Map(((data as Pacchetto[]) ?? []).map((p) => [p.codice, p]));
+}
+
+/**
+ * I miei studenti, con tutto quello che serve per decidere cosa fare oggi.
+ *
+ * `null` quando chi guarda non è un coach abilitato: è diverso da «nessuno
+ * studente», e la pagina dice due cose diverse.
+ */
+export async function mieiStudenti(): Promise<
+  { io: Io; studenti: SchedaStudente[]; allarmi: ReturnType<typeof allarmi> } | null
+> {
+  const io = await coachCorrente();
+  if (!io) return null;
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const [st, ca, mp, pk] = await Promise.all([
+    supabase.from("del_studenti").select("*").eq("brand", brand).eq("coach_id", io.coachId).order("nome"),
+    supabase.from("del_call").select("id, studente_id, tappa_id, quando, stato, durata_min, fathom_url, verifica, recap_inviato")
+      .eq("brand", brand).eq("coach_id", io.coachId).order("quando"),
+    mappa(),
+    pacchetti(),
+  ]);
+
+  const studenti = ((st.data as StudenteCoach[]) ?? []);
+  const tutte = ((ca.data as { id: number; studente_id: number; tappa_id: number | null; quando: string;
+                              stato: string; durata_min: number | null; fathom_url: string | null;
+                              verifica: Verifica | null; recap_inviato: boolean }[]) ?? []);
+
+  const schede: SchedaStudente[] = studenti.map((s) => {
+    const sue = tutte.filter((c) => c.studente_id === s.id).map((c) => ({
+      id: c.id, tappa: c.tappa_id ? mp.perId.get(c.tappa_id) ?? null : null,
+      quando: c.quando, stato: c.stato, durata_min: c.durata_min,
+      fathom_url: c.fathom_url, verifica: c.verifica, recap_inviato: c.recap_inviato,
+    }));
+    const fatte = sue.filter((c) => c.stato === "fatta");
+    const futura = sue.find((c) => c.stato === "programmata" && new Date(c.quando) >= new Date());
+    return {
+      ...s,
+      conti: consulenze(fatte.length, s.consulenze_acquistate, pk.get(s.pacchetto) ?? null),
+      prossima: prossimaTappa(mp.percorso, sue),
+      giorni: giorniNelPercorso(s.iniziato_il),
+      call: sue.reverse(),
+      prossimaInCalendario: futura?.quando ?? null,
+    };
+  });
+
+  // Gli stessi allarmi della plancia, ristretti ai suoi: la regola su chi è
+  // fermo non cambia perché a guardarla è il coach invece del CEO.
+  const perAllarmi: StatoStudente[] = schede.map((s) => ({
+    studente_id: s.id, nome: s.nome, stato: s.stato,
+    ultima_tappa: s.call.find((c) => c.stato === "fatta")?.tappa ?? null,
+    ritardo_settimane: null,
+    giorni_da_ultima: (() => {
+      const u = s.call.find((c) => c.stato === "fatta");
+      return u ? Math.floor((Date.now() - new Date(u.quando).getTime()) / 86_400_000) : null;
+    })(),
+    prossima_call: s.prossimaInCalendario,
+    call_saltate: s.call.filter((c) => c.stato === "saltata").length,
+  }));
+
+  return { io, studenti: schede, allarmi: allarmi(perAllarmi) };
+}
+
+/** Uno studente, se è mio. `null` anche quando esiste ma è di un altro coach. */
+export async function mioStudente(id: number): Promise<
+  { io: Io; s: SchedaStudente; procedura: { titolo: string; corpo: string; spazio: string; slug: string } | null;
+    tappe: Riga[]; stadi: { codice: string; nome: string; genere: string }[] } | null
+> {
+  const tutto = await mieiStudenti();
+  if (!tutto) return null;
+  const s = tutto.studenti.find((x) => x.id === id);
+  if (!s) return null;
+
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+  const mp = await mappa();
+  const riga = s.prossima.tappa ? mp.righe.find((r) => r.codice === s.prossima.tappa!.codice) : null;
+
+  const [pag, std] = await Promise.all([
+    riga?.pagina_id
+      ? supabase.from("kb_pagine").select("titolo, corpo, slug, kb_spazi(slug)").eq("brand", brand).eq("id", riga.pagina_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase.from("del_stadi").select("codice, nome, genere").eq("brand", brand).order("ordine"),
+  ]);
+
+  const p = pag.data as { titolo: string; corpo: string; slug: string; kb_spazi: { slug: string } | { slug: string }[] | null } | null;
+  return {
+    io: tutto.io, s,
+    procedura: p ? {
+      titolo: p.titolo, corpo: p.corpo, slug: p.slug,
+      spazio: (Array.isArray(p.kb_spazi) ? p.kb_spazi[0]?.slug : p.kb_spazi?.slug) ?? "",
+    } : null,
+    tappe: mp.righe,
+    stadi: ((std.data as { codice: string; nome: string; genere: string }[]) ?? []),
+  };
+}

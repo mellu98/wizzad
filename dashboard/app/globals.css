@@ -15441,3 +15441,171 @@ body:has(.lp2) { background: #faf9f6; }
 }
 .kb-vista-ospite a { margin-left: auto; color: var(--accent); text-decoration: none; }
 .kb-vista-ospite a:hover { text-decoration: underline; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   COACH — il posto di lavoro di chi conduce le call
+
+   Densità bassa e testo grande: questa pagina si apre dieci minuti prima di
+   una call, spesso su un portatile con già altre due finestre aperte. Non è
+   un cruscotto da scorrere: è una scheda da leggere.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.co-solo { max-width: 900px; margin: 0 auto; padding: 30px 24px 64px; }
+
+.co-barra-link { font-size: 12.5px; color: var(--ink-secondary); text-decoration: none; }
+.co-barra-link:hover { color: var(--accent); }
+
+.co-chiuso { max-width: 460px; margin: 90px auto; text-align: center; }
+.co-chiuso h1 { font-size: 21px; margin: 0 0 10px; }
+.co-chiuso p { font-size: 14px; line-height: 1.65; color: var(--ink-secondary); margin: 0; }
+
+.co-giallo { color: var(--series-3); }
+
+/* ── L'elenco degli studenti ────────────────────────────────────────── */
+
+.co-studenti { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 13px; }
+.co-s {
+  display: grid; gap: 9px; align-content: start; padding: 17px 19px;
+  border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border);
+  text-decoration: none; color: var(--ink);
+  transition: border-color .18s ease, transform .18s ease;
+}
+.co-s:hover { border-color: var(--accent); transform: translateY(-2px); }
+.co-s.spento { opacity: .55; }
+.co-s-testa { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.co-s-testa b { flex: 1; font-size: 15.5px; letter-spacing: -.01em; }
+.co-s-tappa { font-size: 12.5px; color: var(--ink-secondary); }
+.co-s-tappa b { color: var(--ink); font-weight: 600; }
+
+.co-s-numeri { display: flex; gap: 20px; margin-top: 2px; }
+.co-s-numeri span { font-size: 10.5px; color: var(--ink-muted); letter-spacing: .03em; }
+.co-s-numeri b {
+  display: block; font-size: 19px; color: var(--ink); line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.co-s-quando { font-size: 12px; color: var(--ink-muted); }
+.co-s-stadio {
+  justify-self: start; font-size: 11px; padding: 2px 9px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-secondary);
+}
+
+/* ── La scheda ──────────────────────────────────────────────────────── */
+
+.co-testa { display: flex; align-items: flex-start; gap: 20px; flex-wrap: wrap; margin-bottom: 20px; }
+.co-testa > div:first-child { flex: 1 1 300px; }
+.co-testa .tc-title { font-size: 27px; margin-bottom: 5px; }
+.co-conti { display: flex; gap: 22px; }
+.co-conti span { font-size: 10.5px; color: var(--ink-muted); text-align: right; }
+.co-conti b { display: block; font-size: 26px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.co-avviso {
+  padding: 13px 16px; border-radius: 13px; margin-bottom: 18px; font-size: 13px; line-height: 1.6;
+  background: color-mix(in srgb, var(--series-3) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--series-3) 38%, transparent);
+  color: var(--ink);
+}
+.co-avviso.rosso {
+  background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 45%, transparent);
+}
+
+/* La prossima call: è la ragione per cui questa pagina viene aperta. */
+.co-prossima {
+  padding: 18px 20px; border-radius: var(--radius); margin-bottom: 14px;
+  background: var(--surface); border: 1px solid var(--border-strong);
+}
+.co-prossima-testa { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.co-prossima-testa b { font-size: 16px; }
+.co-proc-azioni { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
+.co-proc {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+  max-height: 520px; overflow-y: auto;
+}
+.co-fissa { margin-top: 14px; }
+
+/* ── Le call fatte ──────────────────────────────────────────────────── */
+
+.co-call { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.co-call li { border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+.co-call li.on { border-color: var(--border-strong); }
+.co-call-testa {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; width: 100%; cursor: pointer;
+  padding: 12px 15px; background: none; border: 0; color: var(--ink); text-align: left; font-size: 13px;
+}
+.co-call-q { color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.co-call-testa .kb-tpl-frec { margin-left: auto; }
+.co-tag-male {
+  color: var(--bad) !important;
+  border-color: color-mix(in srgb, var(--bad) 45%, transparent) !important;
+}
+.co-call-corpo {
+  padding: 0 15px 16px; display: grid; gap: 13px;
+  font-size: 13.5px; line-height: 1.65; color: var(--ink-secondary);
+}
+.co-call-corpo p { margin: 0; }
+
+.co-ordine, .co-saltati, .co-chiusura, .co-inpiu {
+  padding: 12px 15px; border-radius: 11px; background: var(--bg);
+}
+.co-ordine { border-left: 3px solid var(--series-3); }
+.co-saltati { border-left: 3px solid var(--bad); }
+.co-inpiu { border-left: 3px solid var(--good); }
+.co-ordine b, .co-saltati b, .co-chiusura b, .co-inpiu b {
+  display: block; margin-bottom: 7px; font-size: 12px; color: var(--ink);
+}
+.co-ordine span { font-size: 12.5px; }
+.co-saltati ul, .co-inpiu ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.co-saltati li { display: grid; gap: 2px; font-size: 12.5px; }
+.co-saltati li > span:first-child { color: var(--ink); font-weight: 600; }
+.co-saltati li.grave > span:first-child { color: var(--bad); }
+.co-inpiu li { font-size: 12.5px; }
+
+.co-chiusura ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.co-chiusura li { display: flex; gap: 9px; align-items: center; font-size: 12.5px; }
+.co-chiusura li.no { color: var(--ink-muted); }
+.co-chiusura li.si .kb-box { border-color: var(--good); }
+
+.co-coperti summary { cursor: pointer; font-size: 12.5px; color: var(--ink-muted); }
+.co-coperti ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.co-coperti li { display: grid; gap: 2px; font-size: 12.5px; }
+.co-coperti li b { color: var(--ink); }
+.co-coperti li span { color: var(--ink-muted); font-style: italic; }
+
+/* ── Il materiale del cliente ───────────────────────────────────────── */
+
+.co-materiali { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.co-mat {
+  padding: 7px 13px; border-radius: 10px; font-size: 12.5px; text-decoration: none;
+  background: var(--surface); border: 1px solid var(--border); color: var(--ink-secondary);
+}
+.co-mat:hover { border-color: var(--accent); color: var(--accent); }
+.co-mat.statico { cursor: default; }
+.co-mat.statico:hover { border-color: var(--border); color: var(--ink-secondary); }
+.co-note { flex: 1 1 100%; margin: 4px 0 0; font-size: 12.5px; color: var(--ink-secondary); }
+
+/* ── L'interruttore dell'accesso, in plancia ────────────────────────── */
+
+.co-acc { margin-bottom: 22px; }
+.co-acc-b {
+  display: inline-flex; align-items: center; gap: 9px; cursor: pointer;
+  padding: 9px 15px; border-radius: 999px; font-size: 13px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-muted);
+}
+.co-acc-b.on { border-color: var(--good); color: var(--good); }
+.co-acc-b:disabled { opacity: .6; cursor: default; }
+.co-acc-pallino {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--ink-muted);
+}
+.co-acc-b.on .co-acc-pallino { background: var(--good); box-shadow: 0 0 0 4px color-mix(in srgb, var(--good) 22%, transparent); }
+.co-acc .kb-cred { margin-top: 12px; }
+
+.co-spia {
+  font-size: 10px; letter-spacing: .08em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--border-strong); color: var(--ink-muted);
+}
+.co-spia.on { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, transparent); }
+
+@media (max-width: 640px) {
+  .co-testa { flex-direction: column; gap: 12px; }
+  .co-conti span { text-align: left; }
+}
