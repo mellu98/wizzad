@@ -11,19 +11,19 @@ export const maxDuration = 120;
 // Il delivery: scritture.
 //
 // Tutto quello che sta qui dentro riguarda persone che lavorano — coach,
-// studenti, compensi — quindi lo gestisce chi possiede l'account. Un ospite
-// invitato alle procedure non arriva nemmeno a questa rotta: lo ferma il
-// middleware, che sta davanti a tutto.
+// studenti, compensi — ed è la macchina di chi CONSEGNA il servizio, non una
+// funzione che un cliente compra. Resta al superadmin. Un ospite invitato
+// alle procedure non arriva nemmeno a questa rotta: lo ferma il middleware,
+// che sta davanti a tutto.
 
 async function guardia() {
   const io = await utenteCorrente();
-  if (io?.ruolo === "owner" || io?.ruolo === "superadmin") return io;
-  return null;
+  return io?.ruolo === "superadmin" ? io : null;
 }
 
 export async function POST(req: Request) {
   const io = await guardia();
-  if (!io) return NextResponse.json({ ok: false, error: "Serve il ruolo di chi possiede l'account." }, { status: 403 });
+  if (!io) return NextResponse.json({ ok: false, error: "Il delivery si gestisce dalla plancia." }, { status: 403 });
 
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();

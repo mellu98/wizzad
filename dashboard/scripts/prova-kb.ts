@@ -31,11 +31,20 @@ sezione("CHI VEDE COSA");
 
 prova("il superadmin vede tutto",
   permesso({ email: "io@x.it", ruolo: "superadmin", brand: "altro" }, ads, [], "onyx").puoLeggere);
-prova("l'owner vede gli spazi del suo brand senza farsi invitare",
-  permesso({ email: "o@x.it", ruolo: "owner", brand: "onyx" }, ads, [], "onyx").puoLeggere);
-prova("e può scrivere, il member no",
-  permesso({ email: "o@x.it", ruolo: "owner", brand: "onyx" }, ads, [], "onyx").puoScrivere &&
-  !permesso({ email: "m@x.it", ruolo: "member", brand: "onyx" }, ads, [], "onyx").puoScrivere);
+// Le procedure sono uno strumento INTERNO, non una funzione che il cliente
+// compra: l'owner del tenant non le vede a meno che non sia invitato. È il
+// punto che è cambiato quando sono passate dentro la plancia.
+prova("l'owner del tenant NON vede gli spazi senza invito",
+  !permesso({ email: "o@x.it", ruolo: "owner", brand: "onyx" }, ads, [], "onyx").puoLeggere);
+prova("nemmeno un member", 
+  !permesso({ email: "m@x.it", ruolo: "member", brand: "onyx" }, ads, [], "onyx").puoLeggere);
+prova("ma con un invito entra, col ruolo dell'invito e non col suo",
+  permesso({ email: "nuovo@team.it", ruolo: "owner", brand: "onyx" }, form, accessi, "onyx").puoLeggere &&
+  !permesso({ email: "nuovo@team.it", ruolo: "owner", brand: "onyx" }, form, accessi, "onyx").puoScrivere);
+prova("un redattore invitato scrive, un lettore no",
+  permesso({ email: "red@x.it", ruolo: "ospite", brand: "onyx" }, form,
+            [{ spazio_id: 2, email: "red@x.it", ruolo: "redattore" }], "onyx").puoScrivere &&
+  !permesso({ email: "nuovo@team.it", ruolo: "ospite", brand: "onyx" }, form, accessi, "onyx").puoScrivere);
 
 prova("l'ospite invitato legge SOLO lo spazio dell'invito",
   permesso({ email: "nuovo@team.it", ruolo: "ospite", brand: "onyx" }, form, accessi, "onyx").puoLeggere &&
@@ -51,8 +60,8 @@ prova("un ospite senza invito non entra: «nessun invito», non un forse",
 // brand sono clienti diversi.
 prova("un invito non fa entrare nel brand di un altro",
   !permesso({ email: "nuovo@team.it", ruolo: "ospite", brand: "altro-brand" }, form, accessi, "onyx").puoLeggere);
-prova("nemmeno un owner entra nel brand di un altro",
-  !permesso({ email: "o@x.it", ruolo: "owner", brand: "altro-brand" }, ads, [], "onyx").puoLeggere);
+prova("nemmeno un superadmin per sbaglio: lui passa perché è superadmin, non per il brand",
+  permesso({ email: "io@x.it", ruolo: "superadmin", brand: "altro-brand" }, ads, [], "onyx").puoLeggere);
 prova("senza sessione non si legge niente",
   !permesso({ email: null, ruolo: null, brand: null }, ads, [], "onyx").puoLeggere);
 

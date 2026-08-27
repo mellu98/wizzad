@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import Sidebar from "@/components/Sidebar";
+import AdminNav from "@/components/AdminNav";
 import { utenteCorrente } from "@/lib/auth";
 import { brandAttivo } from "@/lib/brand";
 import { getServerSupabase } from "@/lib/supabase";
@@ -23,7 +23,7 @@ export default async function TrascrizioniPage({ searchParams }: {
   searchParams: Promise<{ apri?: string }>;
 }) {
   const io = await utenteCorrente();
-  if (io && io.ruolo !== "owner" && io.ruolo !== "superadmin") redirect("/panoramica");
+  if (io && io.ruolo !== "superadmin") redirect("/panoramica");
 
   const { apri } = await searchParams;
   const brand = await brandAttivo();
@@ -41,10 +41,16 @@ export default async function TrascrizioniPage({ searchParams }: {
   ]);
 
   return (
-    <div className="shell">
-      <Sidebar active="Delivery" />
-      <main className="main">
-        <Link className="kb-back" href="/delivery">← delivery</Link>
+    <div className="adm">
+      <div className="topbar">
+        <div className="breadcrumb">
+          <span>⌂</span><Link href="/admin">Superadmin</Link>
+          <Link href="/admin/delivery">Delivery</Link><span className="cur">trascrizioni</span>
+        </div>
+      </div>
+      <AdminNav />
+      <div>
+        <Link className="kb-back" href="/admin/delivery">← delivery</Link>
 
         <div className="tc-head">
           <div className="tc-kicker">IL MANUALE CHE SI AGGIORNA</div>
@@ -64,7 +70,7 @@ export default async function TrascrizioniPage({ searchParams }: {
           studenti={(st.data as { id: number; nome: string }[]) ?? []}
           coach={(co.data as { id: number; nome: string }[]) ?? []}
         />
-      </main>
+      </div>
     </div>
   );
 }

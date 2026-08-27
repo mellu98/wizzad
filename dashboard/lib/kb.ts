@@ -170,13 +170,13 @@ export type Invito = {
 /**
  * Chi è stato invitato in questo spazio, e a che punto è.
  *
- * Solo per chi possiede l'account: l'elenco delle persone invitate è un dato
- * dell'azienda, non del documento — un redattore invitato può scrivere le
- * procedure senza per questo dover sapere chi altro le legge.
+ * Solo per chi gestisce: l'elenco delle persone invitate non è un dato del
+ * documento — un redattore invitato può scrivere le procedure senza per
+ * questo dover sapere chi altro le legge.
  */
 export async function elencoInviti(spazio_id: number): Promise<Invito[] | null> {
   const chi = await chiGuarda();
-  if (chi.ruolo !== "owner" && chi.ruolo !== "superadmin") return null;
+  if (chi.ruolo !== "superadmin") return null;
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
 
@@ -255,10 +255,10 @@ export type Visita = {
   azioni: string[]; pagina_id: number | null; titolo?: string | null;
 };
 
-/** Chi è entrato in questo spazio, ultimo per primo. Solo per chi possiede l'account. */
+/** Chi è entrato in questo spazio, ultimo per primo. Solo per chi gestisce. */
 export async function registroVisite(spazio_id: number, limite = 200): Promise<Visita[] | null> {
   const chi = await chiGuarda();
-  if (chi.ruolo !== "owner" && chi.ruolo !== "superadmin") return null;
+  if (chi.ruolo !== "superadmin") return null;
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
 

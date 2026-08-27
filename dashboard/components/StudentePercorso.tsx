@@ -212,7 +212,7 @@ export default function StudentePercorso({ studente, call, trascrizioni, tappe, 
           <ul className="kb-lista">
             {trascrizioni.map((t) => (
               <li key={t.id}>
-                <Link className="kb-lista-e day-link" href={`/delivery/trascrizioni?apri=${t.id}`}>
+                <Link className="kb-lista-e day-link" href={`/admin/delivery/trascrizioni?apri=${t.id}`}>
                   {t.titolo ?? `Trascrizione #${t.id}`}
                 </Link>
                 <span className="kb-lista-n">{t.quando ?? ""}</span>

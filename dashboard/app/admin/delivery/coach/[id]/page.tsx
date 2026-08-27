@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import Sidebar from "@/components/Sidebar";
+import AdminNav from "@/components/AdminNav";
 import { utenteCorrente } from "@/lib/auth";
 import { apriCoach } from "@/lib/delivery";
 import CoachCompensi from "@/components/CoachCompensi";
@@ -19,7 +19,7 @@ const giorno = (v: string | null) =>
 
 export default async function CoachPage({ params }: { params: Promise<{ id: string }> }) {
   const io = await utenteCorrente();
-  if (io && io.ruolo !== "owner" && io.ruolo !== "superadmin") redirect("/panoramica");
+  if (io && io.ruolo !== "superadmin") redirect("/panoramica");
 
   const { id } = await params;
   const dati = await apriCoach(Number(id));
@@ -31,10 +31,16 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
   const vigente = contratti.find((c) => !c.valid_to) ?? null;
 
   return (
-    <div className="shell">
-      <Sidebar active="Delivery" />
-      <main className="main">
-        <Link className="kb-back" href="/delivery">← delivery</Link>
+    <div className="adm">
+      <div className="topbar">
+        <div className="breadcrumb">
+          <span>⌂</span><Link href="/admin">Superadmin</Link>
+          <Link href="/admin/delivery">Delivery</Link><span className="cur">coach</span>
+        </div>
+      </div>
+      <AdminNav />
+      <div>
+        <Link className="kb-back" href="/admin/delivery">← delivery</Link>
 
         <div className="del-testa">
           <div>
@@ -82,7 +88,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
                 <tbody>
                   {studenti.map((s) => (
                     <tr key={s.studente_id}>
-                      <td><Link className="day-link" href={`/delivery/studente/${s.studente_id}`}>{s.nome}</Link></td>
+                      <td><Link className="day-link" href={`/admin/delivery/studente/${s.studente_id}`}>{s.nome}</Link></td>
                       <td>{s.ultima_tappa_nome ?? <span className="tk-muted">non partito</span>}</td>
                       <td className="n">{s.call_fatte}</td>
                       <td className="n">
@@ -98,7 +104,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
             </div>
           )}
         </section>
-      </main>
+      </div>
     </div>
   );
 }

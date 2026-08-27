@@ -13,7 +13,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function ProcedureNuovoSpazio() {
+export default function ProcedureNuovoSpazio({ base = "/procedure" }: { base?: string }) {
   const router = useRouter();
   const [aperto, setAperto] = useState(false);
   const [nome, setNome] = useState("");
@@ -38,7 +38,7 @@ export default function ProcedureNuovoSpazio() {
       const j = await r.json();
       if (!j.ok) { setErrore(j.error ?? "Non creato"); return; }
       setNome(""); setDescrizione(""); setIcona(""); setPercorso(false); setAperto(false);
-      router.push(`/procedure/${j.slug}`);
+      router.push(`${base}/${j.slug}`);
       router.refresh();
     } catch (err) { setErrore((err as Error).message); }
     finally { setBusy(false); }

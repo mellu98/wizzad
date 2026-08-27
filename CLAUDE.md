@@ -1386,19 +1386,24 @@ Tabelle: `listino_fornitori`, `riconciliazioni`, `riconciliazione_righe`. Codice
 
 ## Procedure del team — la knowledge base condivisibile
 
-Pagina `/procedure`, codice `dashboard/lib/kb-conti.ts` (**puro**, prove in `scripts/prova-kb.ts`), `lib/kb.ts`, `lib/kb-importa.ts` (**puro**, prove in `scripts/prova-kb-importa.ts`).
+Vive nella **plancia** (`/admin/procedure`), non nel prodotto: non è una funzione che un cliente compra, è la cassetta degli attrezzi di chi il prodotto lo consegna. Il codice `dashboard/lib/kb-conti.ts` (**puro**, prove in `scripts/prova-kb.ts`), `lib/kb.ts`, `lib/kb-importa.ts` (**puro**, prove in `scripts/prova-kb-importa.ts`).
 
 Non è documentazione del software: è il posto dove sta **come si lavora** — le procedure di un reparto, l'onboarding di chi entra, un percorso di formazione. Diviso in **spazi**, e dentro ogni spazio le pagine si annidano come in un indice.
 
 Il punto che lo rende diverso da una cartella di file è il confine: **un accesso si dà a uno SPAZIO, non alla piattaforma**.
 
+### Due superfici, un permesso solo
+
+- **`/admin/procedure`** — dove si gestisce: creare spazi, importare documenti, invitare, leggere il registro delle visite. Solo superadmin.
+- **`/procedure`** — dove si legge: è l'unico indirizzo che si manda a qualcuno di fuori. Ci arrivano gli **ospiti invitati** e il superadmin (che deve poter vedere quello che vede l'invitato).
+
+Le due superfici rendono gli **stessi componenti** (`components/kb/`): due copie divergerebbero, e la prima cosa che divergerebbe è il confine.
+
 ### Chi vede cosa
 
-Tre regole, in ordine di quanto costa sbagliarle:
+L'unica scorciatoia è il **superadmin**. Tutti gli altri — **owner del tenant compreso** — vedono soltanto ciò a cui sono stati invitati, col ruolo scritto sull'invito: `lettore` legge, `redattore` scrive dentro quello spazio.
 
-1. il **superadmin** vede tutto, ed è l'unica scorciatoia;
-2. chi ha un **posto nell'account** vede gli spazi del suo brand: un owner non deve farsi invitare alle procedure della propria azienda;
-3. **tutti gli altri vedono solo ciò a cui sono stati invitati**, col ruolo scritto sull'invito.
+Un owner vedeva gli spazi del suo brand senza invito, nella prima versione. Aveva senso finché le procedure erano una stanza del prodotto; non ne ha più da quando sono uno strumento interno.
 
 Il **brand si controlla prima dell'invito**: un invito è una riga, i brand sono aziende diverse. E chi non ha accesso riceve **404, non 403** — un 403 su uno slug è comunque la conferma che quello slug esiste.
 
@@ -1436,7 +1441,7 @@ Tabelle: `kb_spazi`, `kb_pagine`, `kb_accessi`, `kb_letture`, `kb_visite`, `kb_t
 
 ## Delivery — il percorso, gli studenti, i coach
 
-Pagina `/delivery`, codice `dashboard/lib/delivery-conti.ts` (**puro**, prove in `scripts/prova-delivery.ts`), `lib/delivery.ts`, `lib/delivery-lettura.ts`.
+Pagina `/admin/delivery`: è la macchina di chi **consegna** il servizio, non una funzione del prodotto, e resta al superadmin. Codice `dashboard/lib/delivery-conti.ts` (**puro**, prove in `scripts/prova-delivery.ts`), `lib/delivery.ts`, `lib/delivery-lettura.ts`.
 
 Il modello viene dal manuale del coach e non è stato inventato: **tre fasi, undici procedure, due gate call** con criteri numerici. Le procedure sono già pagine della knowledge base — qui si aggiunge quello che una pagina non è: dove sta ogni studente lungo quel percorso, chi lo segue, e cosa matura in compenso.
 

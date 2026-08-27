@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import Sidebar from "@/components/Sidebar";
+import AdminNav from "@/components/AdminNav";
 import { utenteCorrente } from "@/lib/auth";
 import { plancia } from "@/lib/delivery";
 import { daRegistrare } from "@/lib/delivery-conti";
@@ -24,8 +24,10 @@ const giorno = (v: string | null) =>
   v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "—";
 
 export default async function DeliveryPage() {
+  // Il delivery è la macchina di chi consegna il servizio, non una funzione
+  // del prodotto: sta nella plancia e non esce da lì.
   const io = await utenteCorrente();
-  if (io && io.ruolo !== "owner" && io.ruolo !== "superadmin") redirect("/panoramica");
+  if (io && io.ruolo !== "superadmin") redirect("/panoramica");
 
   const { studenti, allarmi: avvisi, coach, copertura, daLeggere, proposte } = await plancia();
   const lezioni = daRegistrare(await argomentiLetti());
@@ -48,9 +50,13 @@ export default async function DeliveryPage() {
   const senzaMappa = copertura.length === 0;
 
   return (
-    <div className="shell">
-      <Sidebar active="Delivery" />
-      <main className="main">
+    <div className="adm">
+      <div className="topbar">
+        <div className="breadcrumb"><span>⌂</span><Link href="/admin">Superadmin</Link><span className="cur">Delivery</span></div>
+      </div>
+      <AdminNav />
+
+      <div>
         <div className="tc-head">
           <div className="tc-kicker">DELIVERY</div>
           <h1 className="tc-title">Chi sta seguendo chi, e a che punto è.</h1>
@@ -79,7 +85,7 @@ export default async function DeliveryPage() {
                 <ul className="del-allarmi">
                   {avvisi.map((a, i) => (
                     <li key={i} className={`del-al ${a.gravita}`}>
-                      <Link href={`/delivery/studente/${a.studente_id}`} className="del-al-chi">{a.nome}</Link>
+                      <Link href={`/admin/delivery/studente/${a.studente_id}`} className="del-al-chi">{a.nome}</Link>
                       <span className="del-al-cosa">{a.cosa}</span>
                       <span className="del-al-fare">{a.fare}</span>
                     </li>
@@ -106,7 +112,7 @@ export default async function DeliveryPage() {
                     <tbody>
                       {studenti.map((s) => (
                         <tr key={s.studente_id}>
-                          <td><Link className="day-link" href={`/delivery/studente/${s.studente_id}`}>{s.nome}</Link></td>
+                          <td><Link className="day-link" href={`/admin/delivery/studente/${s.studente_id}`}>{s.nome}</Link></td>
                           <td>{s.coach ?? <span className="tk-muted">senza coach</span>}</td>
                           <td>{s.ultima_tappa ? `${s.ultima_tappa} · ${s.ultima_tappa_nome}` : <span className="tk-muted">non partito</span>}</td>
                           <td className="n">{s.call_fatte}</td>
@@ -138,7 +144,7 @@ export default async function DeliveryPage() {
                   {coach.map((c) => {
                     const suoi = studenti.filter((s) => s.coach_id === c.id && s.stato === "attivo");
                     return (
-                      <Link key={c.id} className="del-c" href={`/delivery/coach/${c.id}`}>
+                      <Link key={c.id} className="del-c" href={`/admin/delivery/coach/${c.id}`}>
                         <b>{c.nome}</b>
                         <span className="kb-tag">{c.livello}</span>
                         <span className="tk-muted">
@@ -161,7 +167,7 @@ export default async function DeliveryPage() {
                   {daLeggere > 0 && proposte > 0 && " · "}
                   {proposte > 0 && `${proposte} proposte in attesa`}
                 </span>
-                <Link className="tk-btn" href="/delivery/trascrizioni">
+                <Link className="tk-btn" href="/admin/delivery/trascrizioni">
                   {daLeggere + proposte > 0 ? "guarda →" : "carica una call →"}
                 </Link>
               </h2>
@@ -211,7 +217,7 @@ export default async function DeliveryPage() {
             </section>
           </>
         )}
-      </main>
+      </div>
     </div>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
-// La navigazione della plancia. Undici stanze, non una sola pagina lunga: i
-// tenant, cosa è rotto, cosa è successo, il mercato, le skill, la crescita,
-// i pagamenti, l'utilizzo, i costi, i creativi, i modelli.
+// La navigazione della plancia. Quattordici stanze, non una sola pagina
+// lunga: i tenant, cosa è rotto, cosa è successo, il mercato, le skill, la
+// crescita, i pagamenti, l'utilizzo, i costi, i creativi, i modelli, le
+// procedure del team e il delivery.
 //
 // La divisione dei soldi è in quattro e non è casuale: **Crescita** è quanto
 // entra (abbonamenti, affiliati, ruota), **Pagamenti** è come entra (Whop,
@@ -27,6 +28,11 @@ const VOCI = [
   { href: "/admin/costi", label: "Costi" },
   { href: "/admin/creativi", label: "Creativi" },
   { href: "/admin/modelli", label: "Modelli" },
+  // Le procedure e il delivery non sono stanze del prodotto: sono la cassetta
+  // degli attrezzi di chi il prodotto lo consegna. Un cliente non le compra e
+  // non le vede.
+  { href: "/admin/procedure", label: "Procedure" },
+  { href: "/admin/delivery", label: "Delivery" },
 ];
 
 export default function AdminNav({ problemi }: { problemi?: number }) {

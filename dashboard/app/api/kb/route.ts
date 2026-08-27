@@ -27,8 +27,10 @@ export async function POST(req: Request) {
   try {
     // ── Uno spazio nuovo: lo crea chi ha un posto nell'account ────────────
     if (azione === "spazio_crea") {
-      if (chi.ruolo !== "owner" && chi.ruolo !== "superadmin") {
-        return NextResponse.json({ ok: false, error: "Solo chi possiede l'account può creare uno spazio." }, { status: 403 });
+      // Le procedure sono uno strumento interno: gli spazi li crea chi
+      // gestisce la piattaforma, non un tenant.
+      if (chi.ruolo !== "superadmin") {
+        return NextResponse.json({ ok: false, error: "Gli spazi si creano dalla plancia." }, { status: 403 });
       }
       const nome = String(body.nome ?? "").trim();
       if (!nome) return NextResponse.json({ ok: false, error: "Serve il nome dello spazio" }, { status: 400 });
@@ -151,6 +153,10 @@ export async function POST(req: Request) {
     // pagine darebbe ogni taglio — è l'unica domanda che l'import pone
     // davvero — e solo dopo si scrive.
     if (azione === "importa_anteprima" || azione === "importa") {
+      // Importare scrive decine di pagine in un colpo: resta di chi gestisce.
+      if (chi.ruolo !== "superadmin") {
+        return NextResponse.json({ ok: false, error: "L'import si fa dalla plancia." }, { status: 403 });
+      }
       const grezzo = typeof body.testo === "string" ? body.testo : "";
       if (grezzo.trim().length < 40) {
         return NextResponse.json({ ok: false, error: "Non c'è abbastanza testo da importare." }, { status: 400 });
@@ -238,8 +244,11 @@ export async function POST(req: Request) {
     // Invitare è dare accesso a dei documenti aziendali: resta di chi possiede
     // l'account, non di un redattore invitato.
     if (azione === "invita" || azione === "revoca") {
-      if (chi.ruolo !== "owner" && chi.ruolo !== "superadmin") {
-        return NextResponse.json({ ok: false, error: "Gli inviti li gestisce chi possiede l'account." }, { status: 403 });
+      // Invitare qualcuno ai documenti interni è un atto di chi gestisce la
+      // piattaforma: un redattore invitato scrive le procedure, non decide
+      // chi altro le legge.
+      if (chi.ruolo !== "superadmin") {
+        return NextResponse.json({ ok: false, error: "Gli inviti si gestiscono dalla plancia." }, { status: 403 });
       }
       const email = String(body.email ?? "").trim().toLowerCase();
       if (!email.includes("@")) return NextResponse.json({ ok: false, error: "Email non valida" }, { status: 400 });

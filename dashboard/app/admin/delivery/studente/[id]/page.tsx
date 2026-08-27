@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import Sidebar from "@/components/Sidebar";
+import AdminNav from "@/components/AdminNav";
 import { utenteCorrente } from "@/lib/auth";
 import { apriStudente } from "@/lib/delivery";
 import { getServerSupabase } from "@/lib/supabase";
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function StudentePage({ params }: { params: Promise<{ id: string }> }) {
   const io = await utenteCorrente();
-  if (io && io.ruolo !== "owner" && io.ruolo !== "superadmin") redirect("/panoramica");
+  if (io && io.ruolo !== "superadmin") redirect("/panoramica");
 
   const { id } = await params;
   const dati = await apriStudente(Number(id));
@@ -32,10 +32,16 @@ export default async function StudentePage({ params }: { params: Promise<{ id: s
   ]);
 
   return (
-    <div className="shell">
-      <Sidebar active="Delivery" />
-      <main className="main">
-        <Link className="kb-back" href="/delivery">← delivery</Link>
+    <div className="adm">
+      <div className="topbar">
+        <div className="breadcrumb">
+          <span>⌂</span><Link href="/admin">Superadmin</Link>
+          <Link href="/admin/delivery">Delivery</Link><span className="cur">studente</span>
+        </div>
+      </div>
+      <AdminNav />
+      <div>
+        <Link className="kb-back" href="/admin/delivery">← delivery</Link>
 
         <StudentePercorso
           studente={dati.studente}
@@ -44,7 +50,7 @@ export default async function StudentePage({ params }: { params: Promise<{ id: s
           tappe={(tp.data as { id: number; codice: string; nome: string; tipo: string; settimana_da: number | null; settimana_a: number | null; criteri: string | null; pagina_id: number | null }[]) ?? []}
           coach={(co.data as { id: number; nome: string }[]) ?? []}
         />
-      </main>
+      </div>
     </div>
   );
 }

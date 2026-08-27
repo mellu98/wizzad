@@ -1,20 +1,33 @@
-import Sidebar from "@/components/Sidebar";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { utenteCorrente } from "@/lib/auth";
 
-// La cornice delle procedure, che cambia con chi guarda.
+// La cornice di chi è stato invitato.
 //
-// Per chi lavora qui sono una stanza in più della plancia, e portano la
-// navigazione come tutte le altre. Per un ospite invitato sono TUTTO il
-// software che vede: una sidebar piena di link che rimbalzano gli
-// racconterebbe un prodotto a cui non è entrato — e chiamerebbe `/api/brand`,
-// che al suo ruolo risponde 403.
+// Qui NON c'è la navigazione dell'app — la mette il layout, che per un ospite
+// disegna una barra con dentro due cose: chi sei e come si esce. Non è una
+// scelta estetica: chi entra da questo indirizzo è stato invitato a delle
+// procedure, non al software, e una sidebar piena di link che rimbalzano gli
+// racconterebbe un prodotto a cui non è entrato.
+//
+// Il superadmin passa perché deve poter aprire il link che ha mandato e
+// vedere quello che vede l'invitato. Gestisce da /admin/procedure, che è
+// un'altra stanza — e il link per tornarci sta qui, perché scoprire di essere
+// nella vista sbagliata e non avere una porta è il modo di riscrivere l'URL
+// a mano ogni volta.
 export default async function ProcedureShell({ children }: { children: React.ReactNode }) {
   const io = await utenteCorrente();
-  if (io?.ruolo === "ospite") return <main className="main kb-solo">{children}</main>;
+  if (io && io.ruolo !== "ospite" && io.ruolo !== "superadmin") redirect("/panoramica");
+
   return (
-    <div className="shell">
-      <Sidebar active="Procedure" />
-      <main className="main">{children}</main>
-    </div>
+    <main className="main kb-solo">
+      {io?.ruolo === "superadmin" && (
+        <div className="kb-vista-ospite">
+          Stai guardando la vista dell&apos;invitato.
+          <Link href="/admin/procedure">gestisci nella plancia →</Link>
+        </div>
+      )}
+      {children}
+    </main>
   );
 }

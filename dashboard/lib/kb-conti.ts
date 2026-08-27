@@ -56,15 +56,17 @@ const stessa = (a: string | null | undefined, b: string | null | undefined) =>
 /**
  * Cosa può fare questa persona su questo spazio.
  *
- * Tre regole, in ordine di quanto costa sbagliarle:
+ * Le procedure sono uno strumento **interno**: non sono una funzione che il
+ * cliente compra. Perciò l'unica scorciatoia è il superadmin, che le
+ * gestisce; **tutti gli altri — owner del tenant compreso — vedono soltanto
+ * ciò a cui sono stati invitati**, e con il ruolo scritto sull'invito.
  *
- * 1. **il superadmin vede tutto**, ed è l'unica scorciatoia: è la chiave di
- *    casa, e senza di lei non si potrebbe assistere nessuno;
- * 2. **chi ha un posto nell'account vede gli spazi del suo brand.** Un owner
- *    non deve farsi invitare alle procedure della propria azienda;
- * 3. **tutti gli altri vedono SOLO ciò a cui sono stati invitati**, e con il
- *    ruolo scritto sull'invito. Un accesso senza riga è un accesso che non
- *    esiste — non «probabilmente sì»: no.
+ * È il punto in cui questa versione cambia rispetto alla prima, e vale la
+ * pena scriverlo: prima un owner vedeva gli spazi del suo brand senza invito.
+ * Aveva senso finché le procedure erano una stanza del prodotto; non ne ha
+ * più da quando sono la cassetta degli attrezzi di chi il prodotto lo
+ * consegna. Un accesso senza riga è un accesso che non esiste — non
+ * «probabilmente sì»: no.
  *
  * L'ospite di un brand non entra nello spazio di un altro nemmeno con un
  * invito rimasto lì: il brand si controlla PRIMA dell'invito, perché un invito
@@ -80,9 +82,6 @@ export function permesso(chi: Chi, spazio: Spazio, accessi: Accesso[], brandSpaz
   // Il confine fra aziende viene prima di tutto il resto.
   if (!stessa(chi.brand, brandSpazio)) {
     return { puoLeggere: false, puoScrivere: false, motivo: "questo spazio è di un altro account" };
-  }
-  if (chi.ruolo === "owner" || chi.ruolo === "member") {
-    return { puoLeggere: true, puoScrivere: chi.ruolo === "owner", motivo: `posto nell'account (${chi.ruolo})` };
   }
   const inv = accessi.find((a) => a.spazio_id === spazio.id && stessa(a.email, chi.email));
   if (!inv) {
