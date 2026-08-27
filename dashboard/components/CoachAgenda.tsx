@@ -54,6 +54,8 @@ type Props = {
   inRitardo: Voce[];
   daCaricare: Voce[];
   senzaData: Voce[];
+  /** chiuse oggi: una spunta senza ritorno è una spunta che si teme */
+  fatteOggi: Voce[];
   /** il lunedì della settimana ancorata */
   da: string;
   mese: number;
@@ -267,7 +269,7 @@ function Nuova({ giorno, azioni, chiudi }: {
   );
 }
 
-export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, da, mese, anno, studenti }: Props) {
+export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, fatteOggi, da, mese, anno, studenti }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -543,6 +545,30 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
               ＋ una cosa da fare, senza data
             </button>
           )}
+        </div>
+      )}
+
+      {/* Quello che è stato chiuso oggi. Una spunta senza ritorno è una spunta
+          che si teme: se sbagliare costa aprire un ticket, si smette di
+          spuntare e la lista smette di dire la verità. */}
+      {fatteOggi.filter((v) => !ombre[v.id]?.chiusa).length > 0 && (
+        <div className="ag-fatte">
+          <h3>Fatte oggi <span>{fatteOggi.filter((v) => !ombre[v.id]?.chiusa).length}</span></h3>
+          <ul>
+            {fatteOggi.filter((v) => !ombre[v.id]?.chiusa).map((v) => (
+              <li key={`f${v.id}`}>
+                <span className="ag-ok">✓</span>
+                <span className="ag-fatte-t">{v.titolo}</span>
+                {v.studente && <span className="tk-muted">{v.studente}</span>}
+                <button className="kb-link" type="button" onClick={() => {
+                  // L'ombra qui vale al contrario: la riga sparisce da «fatte»
+                  // e torna in lista al giro dopo.
+                  chiudiTask(v.id);
+                  post({ azione: "task_riapri", task_id: v.id }, `t${v.id}`);
+                }}>riapri</button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

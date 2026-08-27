@@ -387,6 +387,8 @@ export type Agenda = {
   daCaricare: VoceAgenda[];
   /** le task senza data: esistono, e non devono sparire in fondo a un calendario */
   senzaData: VoceAgenda[];
+  /** quelle chiuse oggi: una spunta senza ritorno è una spunta che si teme */
+  fatteOggi: VoceAgenda[];
   /** il lunedì della settimana mostrata, per i tasti avanti/indietro */
   da: string;
   /** il giorno a cui è ancorata la vista: decide il mese e la settimana */
@@ -425,7 +427,9 @@ export async function agenda(daISO?: string): Promise<Agenda | null> {
   const indietro = new Date(); indietro.setUTCDate(indietro.getUTCDate() - 21);
   const adesso = new Date().toISOString();
 
-  const [tk, ca, ar, st] = await Promise.all([
+  const inizioOggi = `${oggi}T00:00:00.000Z`;
+
+  const [tk, ca, ar, st, fa] = await Promise.all([
     supabase.from("team_task")
       .select("id, titolo, dettaglio, fonte, scadenza, stato, studente_id")
       .eq("brand", brand).eq("coach_id", io.coachId).eq("stato", "aperta"),
@@ -440,6 +444,12 @@ export async function agenda(daISO?: string): Promise<Agenda | null> {
       .gte("quando", indietro.toISOString()).lt("quando", adesso)
       .order("quando", { ascending: false }),
     supabase.from("del_studenti").select("id, nome").eq("brand", brand),
+    // Quello che ha chiuso oggi: serve a poterlo riaprire, e a vedere che la
+    // giornata è servita a qualcosa. Solo oggi — ieri è storia.
+    supabase.from("team_task")
+      .select("id, titolo, dettaglio, fonte, scadenza, stato, studente_id, fatta_il")
+      .eq("brand", brand).eq("coach_id", io.coachId).eq("stato", "fatta")
+      .gte("fatta_il", inizioOggi).order("fatta_il", { ascending: false }),
   ]);
 
   const nomi = new Map(((st.data as { id: number; nome: string }[]) ?? []).map((x) => [x.id, x.nome]));
@@ -497,5 +507,6 @@ export async function agenda(daISO?: string): Promise<Agenda | null> {
       .sort((x, y) => (x.scadenza ?? "").localeCompare(y.scadenza ?? "")).map(daTask),
     daCaricare: ((ar.data as RigaCall[]) ?? []).map(daCall),
     senzaData: task.filter((t) => !t.scadenza).map(daTask),
+    fatteOggi: ((fa.data as typeof task) ?? []).map(daTask),
   };
 }

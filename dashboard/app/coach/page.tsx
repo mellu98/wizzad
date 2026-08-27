@@ -74,6 +74,7 @@ export default async function CoachPage({
           inRitardo={ag.inRitardo}
           daCaricare={ag.daCaricare}
           senzaData={ag.senzaData}
+          fatteOggi={ag.fatteOggi}
           da={ag.da}
           mese={ag.mese}
           anno={ag.anno}
