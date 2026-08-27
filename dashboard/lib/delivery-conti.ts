@@ -61,7 +61,93 @@ export type StatoStudente = {
   giorni_da_ultima: number | null;
   prossima_call: string | null;
   call_saltate: number;
+  /** le call FATTE in ordine di data: servono a trovare i buchi */
+  fatte?: { tappa: string | null; quando: string }[];
 };
+
+/** Un buco nel percorso di uno studente. */
+export type Buco =
+  | { tipo: "tappa"; saltate: string[]; fra: [string, string] }
+  | { tipo: "tempo"; giorni: number; fra: [string, string]; solito: number };
+
+/**
+ * I buchi fra una call e l'altra.
+ *
+ * Due specie diverse, e vanno tenute separate perché si correggono in modi
+ * opposti:
+ *
+ * - **buco di TAPPA**: fra la (1) e la (3) manca la (2). O è stata fatta e
+ *   non è stata registrata — e allora il conto delle consulenze e il
+ *   compenso sono sbagliati — oppure è stata saltata davvero, e succede: a
+ *   volte è la scelta giusta. Ma il caso normale in cui capita è l'altro, e
+ *   si scopre alla gate call, cioè dopo che il cliente ha già ordinato i
+ *   campioni;
+ * - **buco di TEMPO**: fra due call sono passati molti più giorni del solito
+ *   di QUEL cliente. Il ritmo non è uguale per tutti — chi fa una call ogni
+ *   due settimane non è fermo — quindi il metro è la sua mediana, non una
+ *   costante scritta qui dentro.
+ *
+ * Funzione pura, e non è una preferenza di stile: qui si dice a una persona
+ * che ha saltato qualcosa, e una risposta che cambia a ogni chiamata su
+ * «hai saltato la (2)?» non serve a nessuno.
+ */
+export function buchi(
+  percorso: Tappa[],
+  fatte: { tappa: string | null; quando: string }[],
+  opts: { fattoreTempo?: number; minimoGiorni?: number } = {},
+): Buco[] {
+  const fattore = opts.fattoreTempo ?? 2;
+  const minimo = opts.minimoGiorni ?? 14;
+  const out: Buco[] = [];
+
+  const ordinate = [...fatte].sort((a, b) => a.quando.localeCompare(b.quando));
+  const indice = new Map(percorso.map((t, i) => [t.codice, i]));
+
+  // ── I buchi di tappa ──────────────────────────────────────────────────
+  //
+  // Si guardano solo le call con una tappa riconosciuta: una call senza
+  // tappa non è un salto, è una call che nessuno ha classificato.
+  const conTappa = ordinate.filter((c) => c.tappa && indice.has(c.tappa));
+  for (let i = 1; i < conTappa.length; i += 1) {
+    const prima = indice.get(conTappa[i - 1].tappa!)!;
+    const dopo = indice.get(conTappa[i].tappa!)!;
+    // Un loop si ripete e va indietro di suo: non è un salto.
+    if (dopo <= prima + 1) continue;
+    // Anche un loop saltato è un salto: la (2) è una tappa vera, e chi passa
+    // dalla (1) alla (3) non l'ha fatta. Il caso «è dentro il loop» è già
+    // escluso sopra, perché lì le due tappe sono adiacenti.
+    const saltate = percorso.slice(prima + 1, dopo).map((t) => t.codice);
+    if (saltate.length) {
+      out.push({ tipo: "tappa", saltate, fra: [conTappa[i - 1].tappa!, conTappa[i].tappa!] });
+    }
+  }
+
+  // ── I buchi di tempo ──────────────────────────────────────────────────
+  //
+  // Serve un ritmo per sapere cosa è anomalo, e un ritmo si vede da almeno
+  // tre call: con due, l'unico intervallo che c'è È la mediana, e qualunque
+  // cosa succeda dopo sembrerebbe normale o mostruosa a caso.
+  if (ordinate.length >= 3) {
+    const giorni: number[] = [];
+    for (let i = 1; i < ordinate.length; i += 1) {
+      giorni.push(Math.round(
+        (new Date(ordinate[i].quando).getTime() - new Date(ordinate[i - 1].quando).getTime()) / 86_400_000,
+      ));
+    }
+    const ordinati = [...giorni].sort((a, b) => a - b);
+    const mediana = ordinati[Math.floor(ordinati.length / 2)];
+    giorni.forEach((g, i) => {
+      if (g >= minimo && g >= mediana * fattore) {
+        out.push({
+          tipo: "tempo", giorni: g, solito: mediana,
+          fra: [ordinate[i].quando.slice(0, 10), ordinate[i + 1].quando.slice(0, 10)],
+        });
+      }
+    });
+  }
+
+  return out;
+}
 
 /** Quanto pesa un allarme: decide l'ordine, e l'ordine è metà del valore. */
 export type Gravita = "rosso" | "giallo" | "verde";
@@ -95,7 +181,7 @@ export const RITARDO_GRAVE = 3;
  * Chi non è `attivo` non compare: uno studente finito non è un allarme, e
  * uno perso non si recupera con un promemoria.
  */
-export function allarmi(studenti: StatoStudente[], oggi = new Date()): Allarme[] {
+export function allarmi(studenti: StatoStudente[], oggi = new Date(), percorso: Tappa[] = PERCORSO): Allarme[] {
   void oggi; // le distanze arrivano già calcolate dalla vista
   const out: Allarme[] = [];
   for (const s of studenti) {
@@ -126,6 +212,28 @@ export function allarmi(studenti: StatoStudente[], oggi = new Date()): Allarme[]
           : "accorciare la prossima call e ridurre a un task solo",
       });
     }
+    // I buchi: fra una call e l'altra manca una tappa, o è passato molto più
+    // tempo del solito di questo cliente. Si dichiara, non si corregge da
+    // solo — a volte saltare è la scelta giusta, e a volte la call è stata
+    // fatta e non registrata: sono due rimedi opposti.
+    if (s.fatte && s.fatte.length) {
+      for (const b of buchi(percorso, s.fatte)) {
+        out.push(b.tipo === "tappa"
+          ? {
+              studente_id: s.studente_id, nome: s.nome, gravita: "giallo",
+              cosa: b.saltate.length === 1
+                ? `manca la (${b.saltate[0]}) fra la (${b.fra[0]}) e la (${b.fra[1]})`
+                : `mancano ${b.saltate.map((x) => `(${x})`).join(" ")} fra la (${b.fra[0]}) e la (${b.fra[1]})`,
+              fare: "o è stata fatta e non registrata — e allora il conto delle call è sbagliato — o è stata saltata: va deciso quale",
+            }
+          : {
+              studente_id: s.studente_id, nome: s.nome, gravita: "giallo",
+              cosa: `${b.giorni} giorni fra due call, di solito ${b.solito}`,
+              fare: "guardare cosa è successo in mezzo: un buco così di solito è un blocco che nessuno ha detto",
+            });
+      }
+    }
+
     if (s.call_saltate >= 2) {
       out.push({
         studente_id: s.studente_id, nome: s.nome, gravita: "rosso",

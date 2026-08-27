@@ -163,9 +163,13 @@ export async function mieiStudenti(): Promise<
     })(),
     prossima_call: s.prossimaInCalendario,
     call_saltate: s.call.filter((c) => c.stato === "saltata").length,
+    // Le call fatte: servono a trovare i buchi — una tappa mancante fra due
+    // call, o molto più tempo del solito di questo cliente.
+    fatte: s.call.filter((c) => c.stato === "fatta")
+      .map((c) => ({ tappa: c.tappa, quando: c.quando })),
   }));
 
-  return { io, studenti: schede, allarmi: allarmi(perAllarmi) };
+  return { io, studenti: schede, allarmi: allarmi(perAllarmi, new Date(), mp.percorso) };
 }
 
 /** Uno studente, se è mio. `null` anche quando esiste ma è di un altro coach. */

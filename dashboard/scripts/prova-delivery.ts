@@ -11,7 +11,7 @@
 
 import {
   PERCORSO, allarmi, daRegistrare, segnaposti, compila,
-  consulenze, prossimaTappa, ordineCall, giorniNelPercorso,
+  consulenze, prossimaTappa, ordineCall, giorniNelPercorso, buchi,
   punteggioCall, versoLivello2, tranche1, tranche2, ore,
   bonusUpsell, bonusDfy, bonusRecensione, liquidazione, TARIFFE_SDM,
   GIORNI_FERMO, SOGLIA_LEZIONE, SGOCCIOLI,
@@ -207,6 +207,38 @@ prova("nessuna tappa iniziale è il caso normale: si parte dalla prima",
 // non sono scritte. La risposta giusta è «niente», non la mappa di un altro.
 prova("un percorso vuoto non propone niente",
   prossimaTappa([], []).tappa === null);
+
+// ── I buchi fra una call e l'altra ────────────────────────────────────────
+//
+// Due specie che si correggono in modi opposti: una tappa mancante è o una
+// call non registrata o un salto voluto; un buco di tempo è quasi sempre un
+// blocco che nessuno ha detto.
+
+const c2 = (tappa: string | null, giorno: string) => ({ tappa, quando: `2026-0${giorno}` });
+
+prova("fra la (1) e la (3) manca la (2), e lo dice",
+  buchi(PERCORSO, [c2("1", "1-01"), c2("3", "1-08")]).some(
+    (b) => b.tipo === "tappa" && b.saltate.includes("2")));
+prova("due tappe consecutive non sono un buco",
+  buchi(PERCORSO, [c2("0", "1-01"), c2("1", "1-08")]).length === 0);
+prova("un loop ripetuto non è un salto",
+  buchi(PERCORSO, [c2("2", "1-01"), c2("2", "1-08"), c2("2", "1-15")]).length === 0);
+prova("una call senza tappa non è un salto: è una call non classificata",
+  buchi(PERCORSO, [c2("1", "1-01"), c2(null, "1-08"), c2("2", "1-15")]).length === 0);
+prova("il gate in mezzo viene contato fra le mancanti",
+  buchi(PERCORSO, [c2("3", "1-01"), c2("4", "1-08")]).some(
+    (b) => b.tipo === "tappa" && b.saltate.includes("gate_a")));
+
+// Il ritmo non è uguale per tutti: il metro è la mediana di QUESTO cliente.
+prova("un buco di tempo si misura sul ritmo suo, non su una costante",
+  buchi(PERCORSO, [c2("0", "1-01"), c2("1", "1-08"), c2("2", "1-15"), c2("3", "3-01")]).some(
+    (b) => b.tipo === "tempo" && b.giorni >= 40));
+prova("chi fa una call ogni due settimane non è fermo",
+  !buchi(PERCORSO, [c2("0", "1-01"), c2("1", "1-15"), c2("2", "1-29"), c2("3", "2-12")]).some(
+    (b) => b.tipo === "tempo"));
+prova("con due sole call non si inventa un ritmo",
+  !buchi(PERCORSO, [c2("0", "1-01"), c2("1", "3-01")]).some((b) => b.tipo === "tempo"));
+prova("nessuna call, nessun buco", buchi(PERCORSO, []).length === 0);
 
 // ─────────────────────────────────────────────────────────────
 sezione("L'ORDINE È STATO RISPETTATO?");

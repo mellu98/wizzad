@@ -197,7 +197,17 @@ export async function tabella(): Promise<{
     ultima_tappa: r.prossima_tappa, ritardo_settimane: null,
     giorni_da_ultima: r.giorni_da_ultima, prossima_call: r.prossima_call,
     call_saltate: 0,
+    // Le call fatte servono a trovare i buchi: una tappa mancante fra due
+    // call, o molto più tempo del solito di questo cliente.
+    fatte: call.filter((c) => c.studente_id === r.id && c.stato === "fatta")
+      .map((c) => ({ tappa: c.tappa_id ? perId.get(c.tappa_id) ?? null : null, quando: c.quando })),
   }));
+
+  // I buchi si leggono sul percorso di ogni studente, e i percorsi sono
+  // diversi: si passa quello del pacchetto più diffuso fra i suoi clienti —
+  // per gli altri il confronto per tappa semplicemente non produce nulla,
+  // che è meglio di un confronto contro la mappa sbagliata.
+  const percorsoComune = percorsoDi(pacchetti[0]?.linea ?? null);
 
   return {
     righe,
@@ -205,7 +215,7 @@ export async function tabella(): Promise<{
       coach: ((co.data as Opzioni["coach"]) ?? []), pacchetti, tappe,
       percorsi: ((pc.data as Opzioni["percorsi"]) ?? []),
     },
-    allarmi: allarmi(perAllarmi),
+    allarmi: allarmi(perAllarmi, new Date(), percorsoComune),
     daLeggere: tr.count ?? 0,
     proposte: integ.count ?? 0,
     senzaProcedura: tappe.filter((t) => !t.pagina_id).length,
