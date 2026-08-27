@@ -199,9 +199,17 @@ export async function POST(req: Request) {
         // Perciò: stesso titolo nello stesso spazio = stessa pagina. L'id
         // resta, e con lui restano il collegamento alla tappa, le letture e
         // i contatori dei template.
-        const { data: gia } = await supabase.from("kb_pagine")
+        // L'identità di una pagina è il titolo DENTRO IL SUO PADRE, non
+        // dentro lo spazio. Un manuale vero ha «Agenda» sotto cinque call
+        // diverse, e cercando per solo titolo la seconda sovrascriveva la
+        // prima: quattordici sottopagine collassate in una all'import del
+        // manuale del coach. Le procedure — che stanno alla radice e hanno
+        // nomi distinti — si comportano esattamente come prima.
+        const q = supabase.from("kb_pagine")
           .select("id, titolo, corpo").eq("brand", BRAND)
-          .eq("spazio_id", aperto.spazio.id).eq("titolo", p.titolo).limit(1);
+          .eq("spazio_id", aperto.spazio.id).eq("titolo", p.titolo);
+        const { data: gia } = await (parent == null ? q.is("parent_id", null) : q.eq("parent_id", parent))
+          .limit(1);
         const vecchia = ((gia as { id: number; titolo: string; corpo: string }[]) ?? [])[0] ?? null;
 
         let id: number;
