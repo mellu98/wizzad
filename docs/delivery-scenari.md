@@ -50,7 +50,7 @@ Un ⚠️ è più pericoloso di un ❌: la funzione sembra esserci.
 | A29 | Carico una trascrizione e la faccio confrontare con la procedura | `/admin/delivery/trascrizioni` | ✅ |
 | A30 | Le novità emerse restano proposte finché non le approvo | `del_integrazioni` | ✅ |
 | A31 | Cerco una parola in tutte le procedure | ricerca in `/admin/procedure` | ✅ |
-| A32 | So quali argomenti conviene registrare come lezione | `daRegistrare()` esiste, nessuna pagina | ⚠️ |
+| A32 | So quali argomenti conviene registrare come lezione | `/admin/delivery/lezioni` | ✅ |
 | A33 | Tengo i colloqui con le domande giuste e uno score | — | ❌ |
 | A34 | Traccio le call di formazione con i nuovi coach | il tipo `formazione` esiste, nessuna UI | ⚠️ |
 | A35 | Passo un cliente a un altro coach e il nuovo trova tutto | le call ci sono, manca il fascicolo unico | ⚠️ |
@@ -96,8 +96,8 @@ Un ⚠️ è più pericoloso di un ❌: la funzione sembra esserci.
 | B32 | Non posso cambiare quante consulenze ha comprato un cliente | è il contratto | ✅ |
 | B33 | Non posso valutare le mie call | scrive chi paga | ✅ |
 | B34 | Non entro nel P&L, nello Studio, nella plancia | middleware | ✅ |
-| B35 | Riapro una cosa che avevo chiuso per sbaglio | azione `task_riapri` senza bottone | ⚠️ |
-| B36 | Vedo cosa ho chiuso oggi | — | ❌ |
+| B35 | Riapro una cosa che avevo chiuso per sbaglio | «fatte oggi» → riapri | ✅ |
+| B36 | Vedo cosa ho chiuso oggi | «fatte oggi» in fondo all'agenda | ✅ |
 | B37 | Programmo una call su una tappa di un altro percorso | rifiutato | ✅ |
 | B38 | Vedo il percorso intero di un cliente, call per call | scheda | ✅ |
 
@@ -109,10 +109,36 @@ Un ⚠️ è più pericoloso di un ❌: la funzione sembra esserci.
    deve ricostruirsi la storia. È la cosa che rende un cambio coach caro.
 2. **I colloqui** (A33) e **le call di formazione** (A34) — stesso meccanismo
    delle call di delivery, altro contenuto.
-3. **I corsi da registrare** (A32) — la funzione che decide cosa merita una
-   lezione esiste e non ha una pagina: è un ⚠️, cioè sembra esserci.
-4. **Le cose chiuse** (B35, B36) — una spunta senza ritorno.
-5. **L'import dei clienti** (A37) — a mano si fa, in blocco no.
+3. **L'import dei clienti** (A37) — a mano si fa, in blocco no.
+
+## Cosa ha trovato il controllo, e cosa è stato corretto
+
+Dieci giri, in ordine:
+
+1. **colonne che non esistono** — zero sull'area delivery e procedure: nessuna
+   `.select()` che mente a runtime;
+2. **coerenza dei dati** — due cose fuori posto: quattro call su tappe di un
+   altro percorso, e un brand con tredici tappe e nessun percorso dichiarato.
+   Entrambe corrette, e la seconda non può più succedere perché `seminaPercorso`
+   dichiara il percorso insieme alle tappe;
+3. **il menu delle tappe** del coach mostrava tutte le tappe del brand, non
+   quelle del percorso di quel cliente;
+4. **`verificaCall`** calcolava l'ordine sulla somma di due percorsi diversi:
+   «hai saltato la (2)» era una frase detta a caso;
+5. **la lettura di una trascrizione** poteva agganciare la call alla procedura
+   di un altro percorso;
+6. **i confini di pagina** — un coach su `/admin/delivery`, `/studio`,
+   `/numeri` riceve 307; su `/coach` e `/procedure` 200;
+7. **i confini delle rotte** — `/api/delivery` risponde «accesso limitato al
+   delivery», `/api/kb` in scrittura «hai la sola lettura», senza sessione
+   «sessione assente»;
+8. **isolamento fra coach** — provato con un cliente vero di un altro coach:
+   403 in scrittura, 404 sulla pagina (un 403 direbbe che quel cliente esiste);
+9. **il guardiano del percorso** — provato in produzione: programmare una call
+   su una tappa di un altro percorso viene rifiutato con il motivo scritto,
+   una call senza tappa passa;
+10. **le prove e la costruzione** — 103 + 55 + 38 + 25 + 8 prove verdi,
+    `audit-tenant.py` a zero, build pulita.
 
 ## Come si rifà questo controllo
 
