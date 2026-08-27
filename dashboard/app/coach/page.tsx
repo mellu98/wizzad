@@ -75,6 +75,8 @@ export default async function CoachPage({
           daCaricare={ag.daCaricare}
           senzaData={ag.senzaData}
           da={ag.da}
+          mese={ag.mese}
+          anno={ag.anno}
           studenti={studenti.map((s) => ({ id: s.id, nome: s.nome }))}
         />
 

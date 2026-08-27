@@ -346,9 +346,29 @@ export function lunedi(d: Date): Date {
   return x;
 }
 
+/**
+ * La griglia di un mese, come la disegna un calendario: dal lunedì della
+ * settimana che contiene il primo, alla domenica della settimana che contiene
+ * l'ultimo.
+ *
+ * Il mese «vero» comincia di mercoledì e finisce di sabato, e una griglia che
+ * partisse dal primo lascerebbe due caselle vuote in testa e mezza settimana
+ * tagliata in coda: quelle caselle sono giorni in cui c'è del lavoro, e non
+ * vederli è esattamente il motivo per cui si guarda un calendario.
+ */
+export function grigliaMese(d: Date): { da: Date; a: Date; mese: number; anno: number } {
+  const anno = d.getUTCFullYear();
+  const mese = d.getUTCMonth();
+  const da = lunedi(new Date(Date.UTC(anno, mese, 1)));
+  const ultimo = new Date(Date.UTC(anno, mese + 1, 0));
+  const a = lunedi(ultimo);
+  a.setUTCDate(a.getUTCDate() + 6);
+  return { da, a, mese, anno };
+}
+
 export type Agenda = {
   io: Io;
-  /** i sette giorni, dal lunedì */
+  /** tutti i giorni della griglia del mese, dal lunedì prima del primo */
   giorni: { giorno: string; voci: VoceAgenda[] }[];
   /** tutto quello che è scaduto e non è stato chiuso: viene prima di tutto */
   inRitardo: VoceAgenda[];
@@ -358,6 +378,11 @@ export type Agenda = {
   senzaData: VoceAgenda[];
   /** il lunedì della settimana mostrata, per i tasti avanti/indietro */
   da: string;
+  /** il giorno a cui è ancorata la vista: decide il mese e la settimana */
+  ancora: string;
+  /** 0–11, il mese della griglia: i giorni fuori si disegnano spenti */
+  mese: number;
+  anno: number;
 };
 
 export async function agenda(daISO?: string): Promise<Agenda | null> {
@@ -366,9 +391,15 @@ export async function agenda(daISO?: string): Promise<Agenda | null> {
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
 
+  // Si carica sempre la griglia del MESE, anche quando si guarda la settimana:
+  // le due viste sono lo stesso dato disegnato in due modi, e cambiarle non
+  // deve costare un giro al server. La settimana mostrata è una fetta di
+  // questa griglia, sempre — la griglia comincia dal lunedì prima del primo
+  // e finisce con la domenica dopo l'ultimo.
   const inizio = daISO ? new Date(daISO + "T00:00:00Z") : new Date();
-  const da = lunedi(inizio);
-  const a = new Date(da); a.setUTCDate(a.getUTCDate() + 7);
+  const griglia = grigliaMese(inizio);
+  const da = griglia.da;
+  const a = new Date(griglia.a); a.setUTCDate(a.getUTCDate() + 1);
   const oggi = iso(new Date());
 
   // Le call in arretrato si cercano OLTRE la settimana mostrata: una call
@@ -432,7 +463,8 @@ export async function agenda(daISO?: string): Promise<Agenda | null> {
   };
   const call = ((ca.data as RigaCall[]) ?? []).map(daCall);
 
-  const giorni = Array.from({ length: 7 }, (_, i) => {
+  const quanti = Math.round((a.getTime() - da.getTime()) / 86_400_000);
+  const giorni = Array.from({ length: quanti }, (_, i) => {
     const d = new Date(da); d.setUTCDate(d.getUTCDate() + i);
     const g = iso(d);
     const voci = [
@@ -445,7 +477,8 @@ export async function agenda(daISO?: string): Promise<Agenda | null> {
   });
 
   return {
-    io, giorni, da: iso(da),
+    io, giorni, da: iso(lunedi(inizio)),
+    ancora: iso(inizio), mese: griglia.mese, anno: griglia.anno,
     // Lo scaduto sta fuori dalla settimana perché non appartiene a un giorno:
     // appartiene a adesso.
     inRitardo: task.filter((t) => t.scadenza && t.scadenza < oggi)

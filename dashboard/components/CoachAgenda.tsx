@@ -45,13 +45,21 @@ export type Voce = {
 type Studente = { id: number; nome: string };
 
 type Props = {
+  /** tutta la griglia del mese: la settimana è una sua fetta */
   giorni: { giorno: string; voci: Voce[] }[];
   inRitardo: Voce[];
   daCaricare: Voce[];
   senzaData: Voce[];
+  /** il lunedì della settimana ancorata */
   da: string;
+  mese: number;
+  anno: number;
   studenti: Studente[];
 };
+
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+              "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const GIORNI = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 
 const FONTE: Record<string, { segno: string; titolo: string }> = {
   promessa: { segno: "✋", titolo: "L'hai promessa tu in call" },
@@ -60,6 +68,12 @@ const FONTE: Record<string, { segno: string; titolo: string }> = {
 };
 
 const oggiISO = () => new Date().toISOString().slice(0, 10);
+/** Il giorno dopo la fine della settimana che comincia in `lun`. */
+const fine7 = (lun: string) => {
+  const d = new Date(lun + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + 7);
+  return d.toISOString().slice(0, 10);
+};
 const fra = (giorni: number) => {
   const d = new Date(); d.setDate(d.getDate() + giorni);
   return d.toISOString().slice(0, 10);
@@ -203,7 +217,7 @@ function Nuova({ giorno, azioni, chiudi }: {
   );
 }
 
-export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, da, studenti }: Props) {
+export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, da, mese, anno, studenti }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
@@ -213,17 +227,17 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
   const [ombre, setOmbre] = useState<Record<number, Ombra>>({});
   const [preso, setPreso] = useState<number | null>(null);
   const [sopra, setSopra] = useState<string | null>(null);
-  const [vista, setVista] = useState<"settimana" | "elenco">("settimana");
+  const [vista, setVista] = useState<"mese" | "settimana" | "elenco">("mese");
 
   // La vista scelta resta scelta: cambiarla a ogni caricamento è il modo di
   // farla cambiare a nessuno. Sta nel browser di chi guarda e basta.
   useEffect(() => {
     try {
       const v = window.localStorage.getItem("coach-vista");
-      if (v === "elenco" || v === "settimana") setVista(v);
+      if (v === "elenco" || v === "settimana" || v === "mese") setVista(v);
     } catch { /* private, storage spento: la vista resta quella di default */ }
   }, []);
-  const cambiaVista = (v: "settimana" | "elenco") => {
+  const cambiaVista = (v: "mese" | "settimana" | "elenco") => {
     setVista(v);
     try { window.localStorage.setItem("coach-vista", v); } catch { /* niente */ }
   };
@@ -286,18 +300,26 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
   const senza = task.filter((t) => !t.giorno);
   const adesso = [...inRitardoOra, ...arretrate];
 
-  const settimana = giorni.map((g) => ({
+  // Tutta la griglia del mese, ricostruita con le ombre sopra. La settimana
+  // è una fetta di questa: due viste sullo stesso dato, non due schermate.
+  const celle = giorni.map((g) => ({
     giorno: g.giorno,
     voci: [
       ...call.filter((c) => c.giorno === g.giorno),
       ...task.filter((t) => t.giorno === g.giorno && g.giorno >= oggi),
     ].sort((x, y) => (x.ora ?? "99").localeCompare(y.ora ?? "99")),
   }));
+  const settimana = celle.filter((g) => g.giorno >= da && g.giorno < fine7(da));
 
+  const vaA = (giorno: string) => router.push(`/coach?da=${giorno}`);
   const sposta = (settimane: number) => {
     const d = new Date(da + "T12:00:00Z");
     d.setUTCDate(d.getUTCDate() + settimane * 7);
-    router.push(`/coach?da=${d.toISOString().slice(0, 10)}`);
+    vaA(d.toISOString().slice(0, 10));
+  };
+  const spostaMese = (mesi: number) => {
+    const d = new Date(Date.UTC(anno, mese + mesi, 1));
+    vaA(d.toISOString().slice(0, 10));
   };
 
   /** Trascinare una task su un giorno: è la scadenza nuova. */
@@ -309,35 +331,45 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
     post({ azione: "task_salva", task_id: id, scadenza: giorno }, `t${id}`);
   };
 
-  const fine = giorni.length ? giorni[giorni.length - 1].giorno : da;
-  const questaSettimana = giorni.some((g) => g.giorno === oggi);
+  const fine = settimana.length ? settimana[settimana.length - 1].giorno : da;
+  const questoMese = new Date().getUTCMonth() === mese && new Date().getUTCFullYear() === anno;
+  const questaSettimana = settimana.some((g) => g.giorno === oggi);
+  const suOggi = vista === "mese" ? questoMese : questaSettimana;
 
   // Per la vista elenco: gli stessi dati, raccolti per quando servono.
   const gruppi: [string, Voce[]][] = [
-    ["Oggi", settimana.find((g) => g.giorno === oggi)?.voci ?? []],
-    ["Domani", settimana.find((g) => g.giorno === fra(1))?.voci ?? []],
-    ["Poi, questa settimana", settimana.filter((g) => g.giorno > fra(1)).flatMap((g) => g.voci)],
+    ["Oggi", celle.find((g) => g.giorno === oggi)?.voci ?? []],
+    ["Domani", celle.find((g) => g.giorno === fra(1))?.voci ?? []],
+    ["Poi", celle.filter((g) => g.giorno > fra(1)).flatMap((g) => g.voci)],
     ["Senza scadenza", senza],
   ];
 
   return (
     <section className="ag">
       <div className="ag-testa">
-        <h2>La settimana</h2>
+        <h2>{vista === "mese" ? `${MESI[mese]} ${anno}` : vista === "settimana" ? "La settimana" : "Da fare"}</h2>
         <div className="ag-viste">
+          <button type="button" className={vista === "mese" ? "on" : ""}
+                  onClick={() => cambiaVista("mese")}>mese</button>
           <button type="button" className={vista === "settimana" ? "on" : ""}
-                  onClick={() => cambiaVista("settimana")}>calendario</button>
+                  onClick={() => cambiaVista("settimana")}>settimana</button>
           <button type="button" className={vista === "elenco" ? "on" : ""}
                   onClick={() => cambiaVista("elenco")}>elenco</button>
         </div>
-        <div className="ag-nav">
-          <button type="button" onClick={() => sposta(-1)} title="Settimana prima">←</button>
-          <span>{breve(da)} – {breve(fine)}</span>
-          <button type="button" onClick={() => sposta(1)} title="Settimana dopo">→</button>
-          {!questaSettimana && (
-            <button type="button" className="ag-oggi" onClick={() => router.push("/coach")}>oggi</button>
-          )}
-        </div>
+        {vista !== "elenco" && (
+          <div className="ag-nav">
+            <button type="button"
+                    onClick={() => (vista === "mese" ? spostaMese(-1) : sposta(-1))}
+                    title={vista === "mese" ? "Mese prima" : "Settimana prima"}>←</button>
+            <span>{vista === "mese" ? `${MESI[mese]}` : `${breve(da)} – ${breve(fine)}`}</span>
+            <button type="button"
+                    onClick={() => (vista === "mese" ? spostaMese(1) : sposta(1))}
+                    title={vista === "mese" ? "Mese dopo" : "Settimana dopo"}>→</button>
+            {!suOggi && (
+              <button type="button" className="ag-oggi" onClick={() => router.push("/coach")}>oggi</button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Adesso: quello che è già scaduto. Sta fuori dai giorni perché non
@@ -349,7 +381,64 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
         </div>
       )}
 
-      {vista === "settimana" ? (
+      {vista === "mese" ? (
+        <div className="ag-mese">
+          <div className="ag-mese-testa">
+            {GIORNI.map((g) => <span key={g}>{g}</span>)}
+          </div>
+          <div className="ag-mese-griglia">
+            {celle.map((g) => {
+              const fuori = new Date(g.giorno + "T12:00:00Z").getUTCMonth() !== mese;
+              return (
+                <div
+                  key={g.giorno}
+                  className={`ag-cella ${g.giorno === oggi ? "oggi" : ""} ${fuori ? "fuori" : ""} ${sopra === g.giorno ? "sopra" : ""}`}
+                  onDragOver={(e) => { if (preso != null) { e.preventDefault(); setSopra(g.giorno); } }}
+                  onDragLeave={() => setSopra((x) => (x === g.giorno ? null : x))}
+                  onDrop={(e) => { e.preventDefault(); posa(g.giorno); }}
+                  onDoubleClick={() => setAggiungi(g.giorno)}
+                >
+                  <div className="ag-cella-testa">
+                    <i>{Number(g.giorno.slice(8, 10))}</i>
+                    <button type="button" className="ag-piu" title="Aggiungi una cosa da fare"
+                            onClick={() => setAggiungi(aggiungi === g.giorno ? null : g.giorno)}>＋</button>
+                  </div>
+                  <ul className="ag-chip">
+                    {g.voci.slice(0, aggiungi === g.giorno ? 2 : 4).map((v) => (
+                      <li key={`${v.tipo}${v.id}`}
+                          className={v.tipo === "call" ? "call" : `task ${v.fonte ?? "capo"}`}
+                          draggable={v.tipo === "task"}
+                          onDragStart={(e) => { if (v.tipo === "task") { setPreso(v.id); e.dataTransfer.effectAllowed = "move"; } }}
+                          onDragEnd={() => setPreso(null)}
+                          title={`${v.ora ? v.ora + " · " : ""}${v.titolo}${v.dettaglio ? " — " + v.dettaglio : ""}`}>
+                        {v.tipo === "call"
+                          ? <><b>{v.ora}</b> {v.titolo}</>
+                          : <>
+                              {/* La spunta sta anche qui: il gesto più
+                                  frequente non deve costare un cambio vista. */}
+                              <button className="ag-chip-ok" type="button" title="Segna fatta"
+                                      onClick={(e) => { e.stopPropagation(); chiudiTask(v.id); post({ azione: "task_chiudi", task_id: v.id }, `t${v.id}`); }} />
+                              {v.titolo}
+                            </>}
+                      </li>
+                    ))}
+                    {g.voci.length > (aggiungi === g.giorno ? 2 : 4) && (
+                      <li className="ag-altri">
+                        <button type="button" onClick={() => { cambiaVista("settimana"); vaA(g.giorno); }}>
+                          +{g.voci.length - (aggiungi === g.giorno ? 2 : 4)} altri
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                  {aggiungi === g.giorno && (
+                    <Nuova giorno={g.giorno} azioni={azioni} chiudi={() => setAggiungi(null)} />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : vista === "settimana" ? (
         <div className="ag-giorni">
           {settimana.map((g) => (
             <div
@@ -387,7 +476,7 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
 
       {/* Senza data: esistono, e in un calendario sparirebbero. È anche il
           posto dove si lascia cadere una task che non ha più un giorno. */}
-      {vista === "settimana" && (
+      {vista !== "elenco" && (
         <div
           className={`ag-senza ${sopra === "" ? "sopra" : ""}`}
           onDragOver={(e) => { if (preso != null) { e.preventDefault(); setSopra(""); } }}

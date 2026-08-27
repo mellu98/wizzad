@@ -129,6 +129,27 @@ prova("il recap si stacca anche quando è dentro un blocco di codice", !!rec);
 prova("il recap si ferma alla chiusura del blocco, non al titolo dopo",
   !!rec && !rec.corpo.includes("Troubleshooting") && !rec.corpo.includes("```"));
 
+console.log("\n— I toggle di Notion —");
+const tog = daMarkdown(`# T
+
+- COME APPROCCIARE IL PERCORSO
+    
+    Il percorso è ibrido.
+
+- UNA VOCE DI ELENCO IN MAIUSCOLO
+- UN'ALTRA VOCE
+
+Testo normale.
+`).corpo;
+prova("un toggle di primo livello in maiuscolo diventa una sezione",
+  tog.includes("## COME APPROCCIARE IL PERCORSO"));
+prova("una voce di elenco in maiuscolo SENZA contenuto rientrato resta una voce",
+  tog.includes("- UNA VOCE DI ELENCO IN MAIUSCOLO"));
+prova("un toggle rientrato non diventa una sezione",
+  !daMarkdown("# T\n\n- PADRE\n    - FIGLIO IN MAIUSCOLO\n        testo\n").corpo.includes("## FIGLIO"));
+prova("una frase normale non diventa mai una sezione",
+  !daMarkdown("# T\n\n- Una cosa da fare\n    dettaglio\n").corpo.includes("##"));
+
 console.log("\n— Il riconoscimento —");
 prova("un markdown con titoli si riconosce", sembraMarkdown("# Titolo\n\ntesto"));
 prova("un markdown con soli elenchi si riconosce", sembraMarkdown("- una cosa\n- un'altra"));

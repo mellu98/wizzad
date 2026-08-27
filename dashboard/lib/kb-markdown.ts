@@ -103,8 +103,42 @@ export function daMarkdown(md: string): Pulizia {
   }
 
   // Le righe vuote lasciate dai tag tolti diventano buchi: si stringono a due.
-  const corpo = out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const corpo = sezioni(out).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return { corpo, titolo, immagini, proprieta };
+}
+
+/**
+ * I toggle di primo livello scritti in maiuscolo sono SEZIONI, non voci di
+ * elenco.
+ *
+ * In un export di Notion un blocco richiudibile diventa `- TITOLO` con sotto
+ * il contenuto rientrato. Un documento che li usa al posto dei titoli — ed è
+ * il caso del manuale di delivery, che ne ha trentacinque — esce come una
+ * pagina sola da duecentomila caratteri: leggibile in teoria, inconsultabile
+ * in pratica, e impossibile da tagliare perché non c'è nessun titolo su cui
+ * tagliare.
+ *
+ * Le tre condizioni insieme, e servono tutte e tre:
+ *
+ * 1. la riga comincia a colonna zero — un `- ` rientrato è un elenco dentro
+ *    qualcos'altro;
+ * 2. il testo non ha nessuna minuscola — è il modo in cui questi documenti
+ *    scrivono i titoli, e una frase normale non lo è mai;
+ * 3. sotto c'è del contenuto RIENTRATO — è questo che distingue un toggle da
+ *    una voce di elenco tutta in maiuscolo, che resta una voce di elenco.
+ */
+function sezioni(righe: string[]): string[] {
+  const out = [...righe];
+  for (let i = 0; i < out.length; i += 1) {
+    const m = out[i].match(/^- ([A-ZÀ-Ú0-9][^a-zà-ú]{4,})$/);
+    if (!m) continue;
+    // La prima riga non vuota dopo: se non è rientrata, non è un toggle.
+    let j = i + 1;
+    while (j < out.length && !out[j].trim()) j += 1;
+    if (j >= out.length || !/^\s+\S/.test(out[j])) continue;
+    out[i] = `## ${m[1].trim()}`;
+  }
+  return out;
 }
 
 /** Vero quando il testo caricato è Markdown e non HTML. */
