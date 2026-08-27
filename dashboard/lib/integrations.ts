@@ -1,5 +1,6 @@
 import { getServerSupabase } from "./supabase";
 import { brandAttivo, BRAND_DEFAULT } from "@/lib/brand";
+import { modelloClaude } from "@/lib/claude-modelli";
 
 // Le credenziali dei connettori sono per-brand: ogni account inserisce le
 // proprie, e non vede nemmeno l'esistenza di quelle altrui. La chiave
@@ -247,7 +248,19 @@ export async function resolveCreds(connector: string): Promise<{
     const supabase = getServerSupabase();
     const { data } = await supabase.from("claude_keys").select("api_key, model, name").eq("brand", (await brandAttivo())).eq("is_active", true).maybeSingle();
     const k = data as { api_key: string; model: string; name: string } | null;
-    if (k?.api_key) { secrets.api_key = k.api_key; config.model = k.model || config.model || "claude-sonnet-5"; }
+    if (k?.api_key) { secrets.api_key = k.api_key; config.model = k.model || config.model || ""; }
+
+    // Il modello si normalizza QUI, una volta, perché di là ci sono una
+    // dozzina di `config.model || "claude-sonnet-5"` e basta che uno resti
+    // indietro. Il campo lo compila una persona in una casella di testo:
+    // «opus-5» era salvato davvero, e ogni chiamata di quel brand finiva in
+    // un rifiuto del provider — un errore che nessun typecheck vede, perché
+    // sta in tabella.
+    const scelto = modelloClaude(config.model);
+    if (scelto.come !== "esatto" && scelto.scritto) {
+      console.warn(`[claude] modello «${scelto.scritto}» non è un id valido: uso ${scelto.id}`);
+    }
+    config.model = scelto.id;
   }
 
   // Le variabili d'ambiente sono la riserva del brand di piattaforma, e solo
