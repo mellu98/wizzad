@@ -188,6 +188,18 @@ export async function POST(req: Request) {
       // Le pagine si creano una alla volta e non in blocco: lo slug dipende
       // da quelli già presi, e un batch non può saperlo di sé stesso.
       let create = 0, aggiornate = 0, template = 0;
+      // Le pagine già scritte in QUESTO import non si riusano.
+      //
+      // L'identità per titolo serve a reimportare senza duplicare, e vale fra
+      // un import e l'altro. Dentro un documento solo non vale: FINALE ha
+      // quattro sezioni intitolate «OUTCOME», e riusando la prima le altre
+      // tre finivano nello storico invece che in pagina — tre sezioni
+      // scomparse, senza un errore.
+      //
+      // Si prende la prima candidata NON ancora usata in questa passata: al
+      // primo giro le sorelle nascono, ai giri dopo si riagganciano nello
+      // stesso ordine.
+      const usati = new Set<number>();
       const scrivi = async (p: PaginaImport, parent: number | null, ordine: number): Promise<void> => {
         // Una procedura si REIMPORTA. Il ciclo di questo sistema è
         // «trascrizione della call → la procedura migliora», quindi lo stesso
@@ -209,8 +221,9 @@ export async function POST(req: Request) {
           .select("id, titolo, corpo").eq("brand", BRAND)
           .eq("spazio_id", aperto.spazio.id).eq("titolo", p.titolo);
         const { data: gia } = await (parent == null ? q.is("parent_id", null) : q.eq("parent_id", parent))
-          .limit(1);
-        const vecchia = ((gia as { id: number; titolo: string; corpo: string }[]) ?? [])[0] ?? null;
+          .order("ordine");
+        const vecchia = ((gia as { id: number; titolo: string; corpo: string }[]) ?? [])
+          .find((x) => !usati.has(x.id)) ?? null;
 
         let id: number;
         if (vecchia) {
@@ -230,6 +243,7 @@ export async function POST(req: Request) {
           }).eq("id", vecchia.id).eq("brand", BRAND);
           if (error) throw error;
           id = vecchia.id;
+          usati.add(id);
           aggiornate += 1;
         } else {
           const { data, error } = await supabase.from("kb_pagine").insert({
@@ -239,6 +253,7 @@ export async function POST(req: Request) {
           }).select("id").single();
           if (error) throw error;
           id = (data as { id: number }).id;
+          usati.add(id);
           create += 1;
         }
 
