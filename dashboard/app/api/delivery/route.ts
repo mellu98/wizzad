@@ -497,6 +497,11 @@ export async function POST(req: Request) {
     if (azione === "call_crea") {
       const studente_id = num("studente_id"), quando = testo("quando");
       if (!studente_id || !quando) return NextResponse.json({ ok: false, error: "Servono studente e data" }, { status: 400 });
+      // La tappa deve essere del percorso di questo cliente: una call di
+      // «(2) Revisione prodotti» su un Brand Ready manda fuori strada il
+      // conto delle call, la prossima tappa e la verifica.
+      const fuori = await tappaDelPercorso(studente_id, num("tappa_id"), BRAND);
+      if (fuori) return NextResponse.json({ ok: false, error: fuori }, { status: 400 });
       const { data, error } = await supabase.from("del_call").insert({
         brand: BRAND, studente_id, quando,
         coach_id: num("coach_id"), tappa_id: num("tappa_id"),
@@ -570,6 +575,34 @@ export async function POST(req: Request) {
  * si dimentica. Una per coppia: riassegnare allo stesso coach non produce
  * una seconda tranche.
  */
+/**
+ * La tappa appartiene al percorso di questo cliente?
+ *
+ * Restituisce il motivo del rifiuto, o `null` se va bene. Il menu mostra già
+ * solo le tappe giuste, ma un id arriva dal browser: senza il controllo si
+ * poteva registrare una call di «(2) Revisione prodotti» su un cliente Brand
+ * Ready, dove quella tappa non esiste — e da lì il conto delle call, la
+ * prossima tappa e la verifica guardavano tutti la mappa sbagliata.
+ */
+async function tappaDelPercorso(studente_id: number, tappa_id: number | null, brand: string): Promise<string | null> {
+  if (!tappa_id) return null;
+  const supabase = getServerSupabase();
+  const [{ data: st }, { data: tp }] = await Promise.all([
+    supabase.from("del_studenti").select("pacchetto").eq("brand", brand).eq("id", studente_id).maybeSingle(),
+    supabase.from("del_tappe").select("percorso, codice").eq("brand", brand).eq("id", tappa_id).maybeSingle(),
+  ]);
+  const t = tp as { percorso: string | null; codice: string } | null;
+  if (!t) return "Questa tappa non esiste.";
+  const { data: pk } = await supabase.from("del_pacchetti")
+    .select("linea").eq("brand", brand)
+    .eq("codice", (st as { pacchetto: string } | null)?.pacchetto ?? "").maybeSingle();
+  const linea = (pk as { linea: string | null } | null)?.linea ?? "mentorship";
+  if ((t.percorso ?? "mentorship") !== linea) {
+    return `La tappa (${t.codice}) è del percorso «${t.percorso ?? "mentorship"}», questo cliente sta su «${linea}».`;
+  }
+  return null;
+}
+
 async function apriAssegnazione(studente_id: number, coach_id: number, brand: string) {
   const supabase = getServerSupabase();
   const { data } = await supabase.from("del_assegnazioni")

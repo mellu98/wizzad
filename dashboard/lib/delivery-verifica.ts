@@ -181,9 +181,20 @@ export async function verificaCall(callId: number): Promise<
   const { data: altre } = await supabase.from("del_call")
     .select("id, quando, stato, tappa_id").eq("brand", BRAND).eq("studente_id", call.studente_id)
     .lt("quando", call.quando).order("quando");
+  // La mappa è quella del percorso di QUESTO cliente. Prendendole tutte, su
+  // un brand con più percorsi l'ordine sarebbe calcolato su una mappa
+  // inventata — la somma di due percorsi diversi — e «hai saltato la (2)»
+  // diventerebbe una frase detta a caso.
+  const { data: stu } = await supabase.from("del_studenti")
+    .select("pacchetto").eq("brand", BRAND).eq("id", call.studente_id).maybeSingle();
+  const { data: pkg } = await supabase.from("del_pacchetti")
+    .select("linea").eq("brand", BRAND)
+    .eq("codice", (stu as { pacchetto: string } | null)?.pacchetto ?? "").maybeSingle();
+  const linea = (pkg as { linea: string | null } | null)?.linea ?? "mentorship";
+
   const { data: mappa } = await supabase.from("del_tappe")
     .select("id, codice, nome, fase, settimana_da, settimana_a, tipo, maturita, durata_min, criteri")
-    .eq("brand", BRAND).order("ordine");
+    .eq("brand", BRAND).eq("percorso", linea).order("ordine");
   const percorso = ((mappa as Tappa[] & { id: number }[]) ?? []) as unknown as (Tappa & { id: number })[];
   const perId = new Map(percorso.map((t) => [t.id, t.codice]));
   const prima: CallFatta[] = ((altre as { id: number; quando: string; stato: string; tappa_id: number | null }[]) ?? [])

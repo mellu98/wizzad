@@ -310,7 +310,17 @@ export async function seminaPercorso(brand: string): Promise<number> {
     .select("id", { count: "exact", head: true }).eq("brand", brand);
   if ((count ?? 0) > 0) return 0;
 
-  const righe = PERCORSO.map((t, i) => ({ brand, ...t, ordine: i }));
+  // Le tappe nascono su un percorso, e quel percorso deve esistere fra quelli
+  // dichiarati: seminare le tappe senza dichiararlo lasciava un brand con
+  // tredici tappe orfane di un percorso che nessuno aveva mai creato — e la
+  // pagina dei percorsi mostrava una lista vuota su un brand pieno di tappe.
+  await supabase.from("del_percorsi").insert({
+    brand, codice: "mentorship", nome: "Mentorship · DTC prodotto fisico",
+    nota: "Le dodici call del percorso DTC: dalla ricerca prodotto al lancio.",
+    ordine: 0,
+  }).then(() => null, () => null);
+
+  const righe = PERCORSO.map((t, i) => ({ brand, ...t, percorso: "mentorship", ordine: i }));
   const { error } = await supabase.from("del_tappe").insert(righe);
   if (error) throw new Error(error.message);
   return righe.length;

@@ -102,7 +102,7 @@ export async function leggiTrascrizione(id: number): Promise<
 
   const { data: tRaw } = await supabase.from("del_trascrizioni")
     .select("id, titolo, quando, testo, call_id, studente_id").eq("brand", BRAND).eq("id", id).maybeSingle();
-  const t = tRaw as { id: number; titolo: string | null; quando: string | null; testo: string; call_id: number | null } | null;
+  const t = tRaw as { id: number; titolo: string | null; quando: string | null; testo: string; call_id: number | null; studente_id: number | null } | null;
   if (!t) return { ok: false, error: "Trascrizione inesistente" };
   if (!t.testo.trim()) return { ok: false, error: "La trascrizione è vuota" };
 
@@ -113,9 +113,20 @@ export async function leggiTrascrizione(id: number): Promise<
 
   // La mappa e le procedure scritte: senza, il modello riconosce la tappa a
   // occhio e propone cose che stanno già scritte due paragrafi sopra.
+  // La mappa è quella del percorso di questo studente. Prendendole tutte, su
+  // un brand con più percorsi il modello sceglierebbe la tappa fra due mappe
+  // diverse — e aggancerebbe la call alla procedura di un altro percorso.
+  const { data: stu } = t.studente_id
+    ? await supabase.from("del_studenti").select("pacchetto").eq("brand", BRAND).eq("id", t.studente_id).maybeSingle()
+    : { data: null };
+  const { data: pkg } = await supabase.from("del_pacchetti")
+    .select("linea").eq("brand", BRAND)
+    .eq("codice", (stu as { pacchetto: string } | null)?.pacchetto ?? "").maybeSingle();
+  const linea = (pkg as { linea: string | null } | null)?.linea ?? "mentorship";
+
   const { data: tappe } = await supabase.from("del_tappe")
     .select("codice, nome, fase, settimana_da, settimana_a, tipo, criteri, pagina_id")
-    .eq("brand", BRAND).order("ordine");
+    .eq("brand", BRAND).eq("percorso", linea).order("ordine");
   const mappa = ((tappe as { codice: string; nome: string; fase: string; settimana_da: number | null; settimana_a: number | null; tipo: string; criteri: string | null; pagina_id: number | null }[]) ?? []);
   if (!mappa.length) return { ok: false, error: "La mappa del percorso è vuota: semina le tappe prima di leggere una call." };
 
@@ -220,7 +231,7 @@ export async function leggiTrascrizione(id: number): Promise<
       .select("id, tappa_id").eq("brand", BRAND).eq("id", t.call_id).maybeSingle();
     if (t2 && c && !(c as { tappa_id: number | null }).tappa_id) {
       const { data: riga } = await supabase.from("del_tappe")
-        .select("id").eq("brand", BRAND).eq("codice", tappa).maybeSingle();
+        .select("id").eq("brand", BRAND).eq("percorso", linea).eq("codice", tappa).maybeSingle();
       const tappaId = (riga as { id: number } | null)?.id;
       if (tappaId) {
         await supabase.from("del_call").update({ tappa_id: tappaId }).eq("id", t.call_id).eq("brand", BRAND);

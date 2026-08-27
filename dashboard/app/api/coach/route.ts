@@ -103,12 +103,41 @@ export async function POST(req: Request) {
     }
 
     // ── Fisso la prossima ───────────────────────────────────────────────
+    /**
+     * La tappa deve essere del percorso di QUESTO studente.
+     *
+     * Il menu delle tappe mostra già solo le sue, ma un id arriva dal
+     * browser: senza questo controllo si poteva mettere una call di
+     * «(2) Revisione prodotti» su un cliente Brand Ready, dove quella tappa
+     * non esiste — e da lì in poi il conto delle call, la prossima tappa e
+     * la verifica della trascrizione guardavano tutti la mappa sbagliata.
+     */
+    const tappaSuaOppureNo = async (studente: number, tappaId: number | null): Promise<string | null> => {
+      if (!tappaId) return null;
+      const b = await brandAttivo();
+      const [{ data: st }, { data: tp }] = await Promise.all([
+        supabase.from("del_studenti").select("pacchetto").eq("brand", b).eq("id", studente).maybeSingle(),
+        supabase.from("del_tappe").select("percorso, codice, nome").eq("brand", b).eq("id", tappaId).maybeSingle(),
+      ]);
+      const t = tp as { percorso: string | null; codice: string; nome: string } | null;
+      if (!t) return "Questa tappa non esiste.";
+      const { data: pk } = await supabase.from("del_pacchetti")
+        .select("linea").eq("brand", b).eq("codice", (st as { pacchetto: string } | null)?.pacchetto ?? "").maybeSingle();
+      const linea = (pk as { linea: string | null } | null)?.linea ?? "mentorship";
+      if ((t.percorso ?? "mentorship") !== linea) {
+        return `La tappa (${t.codice}) è del percorso «${t.percorso ?? "mentorship"}», questo cliente sta su «${linea}».`;
+      }
+      return null;
+    };
+
     if (azione === "call_programma") {
       if (!studenteId || !(await mio(studenteId))) {
         return NextResponse.json({ ok: false, error: "Questo studente non è tuo." }, { status: 403 });
       }
       const quando = testo("quando");
       if (!quando) return NextResponse.json({ ok: false, error: "Serve la data" }, { status: 400 });
+      const fuori = await tappaSuaOppureNo(studenteId, num("tappa_id"));
+      if (fuori) return NextResponse.json({ ok: false, error: fuori }, { status: 400 });
       const { error } = await supabase.from("del_call").insert({
         brand: await brandAttivo(), studente_id: studenteId, coach_id: io.coachId,
         tappa_id: num("tappa_id"), quando, stato: "programmata", caricata_da: io.email,
@@ -141,7 +170,16 @@ export async function POST(req: Request) {
       if (!callId) return NextResponse.json({ ok: false, error: "call_id mancante" }, { status: 400 });
       const patch: Record<string, unknown> = {};
       for (const k of ["quando", "stato", "gate_esito", "fathom_url", "note"]) if (k in body) patch[k] = testo(k);
-      if ("tappa_id" in body) patch.tappa_id = num("tappa_id");
+      if ("tappa_id" in body) {
+        const { data: c } = await supabase.from("del_call")
+          .select("studente_id").eq("brand", await brandAttivo()).eq("id", callId).maybeSingle();
+        const sid = (c as { studente_id: number | null } | null)?.studente_id ?? null;
+        if (sid) {
+          const fuori = await tappaSuaOppureNo(sid, num("tappa_id"));
+          if (fuori) return NextResponse.json({ ok: false, error: fuori }, { status: 400 });
+        }
+        patch.tappa_id = num("tappa_id");
+      }
       if ("durata_min" in body) patch.durata_min = num("durata_min");
       if ("recap_inviato" in body) patch.recap_inviato = body.recap_inviato === true;
       if (patch.fathom_url) patch.registrazione = patch.fathom_url;

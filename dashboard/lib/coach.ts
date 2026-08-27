@@ -185,7 +185,12 @@ export async function mioStudente(id: number): Promise<
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
   const mp = await mappa();
-  const riga = s.prossima.tappa ? mp.righe.find((r) => r.codice === s.prossima.tappa!.codice) : null;
+  // Le tappe che il coach può scegliere per QUESTO cliente sono quelle del
+  // suo percorso, non tutte: offrire le altre significa lasciar registrare
+  // una call che quel cliente non deve fare.
+  const pk = await pacchetti();
+  const sue = mp.righeDi(pk.get(s.pacchetto)?.linea ?? null);
+  const riga = s.prossima.tappa ? sue.find((r) => r.codice === s.prossima.tappa!.codice) : null;
 
   const pag = riga?.pagina_id
     ? await supabase.from("kb_pagine").select("titolo, corpo, slug, kb_spazi(slug)")
@@ -199,7 +204,7 @@ export async function mioStudente(id: number): Promise<
       titolo: p.titolo, corpo: p.corpo, slug: p.slug,
       spazio: (Array.isArray(p.kb_spazi) ? p.kb_spazi[0]?.slug : p.kb_spazi?.slug) ?? "",
     } : null,
-    tappe: mp.righe,
+    tappe: sue,
   };
 }
 
