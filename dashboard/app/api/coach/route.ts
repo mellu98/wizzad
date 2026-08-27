@@ -151,6 +151,41 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // ── Le cose da fare ─────────────────────────────────────────────────
+    //
+    // Un coach chiude le proprie e ne apre di sue. Non tocca quelle di
+    // nessun altro: il filtro sul `coach_id` sta nella WHERE, non nella
+    // lettura — un id arriva dal browser.
+    if (azione === "task_chiudi" || azione === "task_riapri") {
+      const id = num("task_id");
+      if (!id) return NextResponse.json({ ok: false, error: "task_id mancante" }, { status: 400 });
+      const chiusa = azione === "task_chiudi";
+      const { error } = await supabase.from("team_task").update({
+        stato: chiusa ? "fatta" : "aperta",
+        fatta_il: chiusa ? new Date().toISOString() : null,
+        fatta_da: chiusa ? io.email : null,
+      }).eq("id", id).eq("brand", await brandAttivo()).eq("coach_id", io.coachId);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    if (azione === "task_crea") {
+      const titolo = testo("titolo");
+      if (!titolo) return NextResponse.json({ ok: false, error: "Serve il titolo" }, { status: 400 });
+      // Uno studente altrui non entra in una task propria.
+      if (studenteId && !(await mio(studenteId))) {
+        return NextResponse.json({ ok: false, error: "Questo studente non è tuo." }, { status: 403 });
+      }
+      const { error } = await supabase.from("team_task").insert({
+        brand: await brandAttivo(), coach_id: io.coachId, studente_id: studenteId,
+        titolo, dettaglio: testo("dettaglio"), scadenza: testo("scadenza"),
+        // Se la apre lui, è una promessa che si è dato da solo.
+        fonte: "promessa", creata_da: io.email,
+      });
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
     // La mappa, per riempire il menu delle tappe senza una seconda rotta.
     if (azione === "tappe") {
       const m = await mappa();

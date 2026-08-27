@@ -25,6 +25,12 @@ import { ordineCall, PERCORSO, type CallFatta, type Tappa } from "@/lib/delivery
 
 export type Verifica = {
   tappa: string | null;
+  /** il recap pronto da incollare nel gruppo, compilato con quello che è successo */
+  recap: string | null;
+  /** i task assegnati al CLIENTE: vanno nel recap, non nel calendario del coach */
+  task_cliente: { cosa: string; entro: string | null }[];
+  /** gli impegni presi dal COACH: diventano righe nel suo calendario */
+  impegni: { cosa: string; entro: string | null }[];
   /** gli step della procedura coperti, con una riga di prova dalla trascrizione */
   coperti: { step: string; prova: string }[];
   /** quelli che non si trovano nella trascrizione */
@@ -91,8 +97,36 @@ const TOOL = {
       durata_stimata_min: { type: "number", description: "Quanto è durata, se i tempi si deducono. Zero se non si può dire." },
       parlato_coach_pct: { type: "number", description: "Percentuale di parlato del coach sul totale. Zero se non si può dire." },
       nota: { type: "string", description: "Tre righe al massimo per chi legge di fretta: com'è andata." },
+      recap: {
+        type: "string",
+        description: "Il messaggio di recap da mandare al cliente nel gruppo, COMPILATO con quello che è successo davvero in questa call. Se la procedura contiene un modello di recap, si usa quella struttura riempiendo i buchi. Niente segnaposti lasciati vuoti: se un dato non c'è, si toglie la riga.",
+      },
+      task_cliente: {
+        type: "array",
+        description: "I task assegnati AL CLIENTE in questa call. Vuoto se non ne sono stati assegnati — ed è un problema, non una svista.",
+        items: {
+          type: "object",
+          properties: {
+            cosa: { type: "string", description: "Il task come è stato detto, in una riga." },
+            entro: { type: "string", description: "La scadenza se è stata detta (AAAA-MM-GG), altrimenti stringa vuota." },
+          },
+          required: ["cosa", "entro"],
+        },
+      },
+      impegni: {
+        type: "array",
+        description: "Quello che ha promesso IL COACH di fare dopo la call: mandare un contatto, guardare uno store, preparare un materiale. Solo impegni espliciti, non intenzioni generiche.",
+        items: {
+          type: "object",
+          properties: {
+            cosa: { type: "string" },
+            entro: { type: "string", description: "AAAA-MM-GG se detta, altrimenti stringa vuota." },
+          },
+          required: ["cosa", "entro"],
+        },
+      },
     },
-    required: ["coperti", "saltati", "chiusura", "inPiu", "nota"],
+    required: ["coperti", "saltati", "chiusura", "inPiu", "nota", "recap", "task_cliente", "impegni"],
   },
 };
 
@@ -191,6 +225,14 @@ export async function verificaCall(callId: number): Promise<
 
   const verifica: Verifica = {
     tappa: tappa.codice,
+    // Il recap è il gesto che chiude la call: la procedura dice di mandarlo
+    // entro trenta minuti, e scriverlo da zero è il motivo per cui a volte
+    // non parte. Qui esce già compilato con quello che è successo.
+    recap: String(g.recap ?? "").trim() || null,
+    task_cliente: (g.task_cliente ?? []).filter((t) => t?.cosa?.trim())
+      .map((t) => ({ cosa: String(t.cosa).trim(), entro: String(t.entro ?? "").trim() || null })),
+    impegni: (g.impegni ?? []).filter((t) => t?.cosa?.trim())
+      .map((t) => ({ cosa: String(t.cosa).trim(), entro: String(t.entro ?? "").trim() || null })),
     coperti: (g.coperti ?? []).filter((x) => x?.step?.trim()).map((x) => ({ step: String(x.step).trim(), prova: String(x.prova ?? "").trim() })),
     saltati: (g.saltati ?? []).filter((x) => x?.step?.trim()).map((x) => ({
       step: String(x.step).trim(),
@@ -212,5 +254,66 @@ export async function verificaCall(callId: number): Promise<
     .eq("id", callId).eq("brand", BRAND);
   if (error) return { ok: false, error: error.message };
 
+  await apriImpegni(callId, call.studente_id, BRAND, verifica);
   return { ok: true, verifica };
+}
+
+
+/**
+ * Gli impegni presi in call diventano righe nel calendario del coach.
+ *
+ * È la specie di cosa che si dimentica — e che il cliente ricorda. Nascono
+ * con `fonte = 'promessa'` per distinguerle da quelle che mette il capo: chi
+ * guarda il calendario deve sapere se una riga se l'è data da solo o gliel'ha
+ * data qualcuno.
+ *
+ * Riverificare la stessa call non le duplica: l'indice unico sulle promesse è
+ * su `(call_id, titolo)`, e la verifica si può rilanciare quante volte si
+ * vuole.
+ *
+ * La verifica apre anche le cose che MANCANO dalla chiusura — recap non
+ * mandato, prossima call non fissata — con `fonte = 'sistema'`: è il pezzo
+ * che trasforma un rilievo in una cosa da fare.
+ */
+async function apriImpegni(callId: number, studenteId: number | null, brand: string, v: Verifica) {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("del_call")
+    .select("coach_id, quando").eq("brand", brand).eq("id", callId).maybeSingle();
+  const c = data as { coach_id: number | null; quando: string } | null;
+  if (!c?.coach_id) return;
+
+  // Una scadenza non detta non si inventa: resta vuota, e chi guarda decide.
+  const righe = [
+    ...v.impegni.map((i) => ({
+      brand, coach_id: c.coach_id!, studente_id: studenteId, call_id: callId,
+      titolo: i.cosa, scadenza: i.entro, fonte: "promessa" as const, creata_da: "verifica",
+      dettaglio: null as string | null,
+    })),
+    // Quello che la chiusura dice mancante diventa una cosa da fare, non un
+    // rilievo da leggere: un rilievo si legge e si dimentica.
+    ...v.chiusura.filter((x) => !x.fatto).map((x) => ({
+      brand, coach_id: c.coach_id!, studente_id: studenteId, call_id: callId,
+      titolo: x.voce, scadenza: null, fonte: "promessa" as const, creata_da: "verifica",
+      dettaglio: "Manca dalla chiusura di questa call.",
+    })),
+  ];
+  if (!righe.length) return;
+
+  // Si leggono quelle che ci sono già e si inserisce solo il resto.
+  //
+  // NON con `upsert(onConflict)`: l'indice unico delle promesse è su
+  // `(call_id, lower(titolo))`, e `onConflict` non sa agganciare
+  // un'espressione — stessa trappola di `bibbia_sections`. Un upsert lì
+  // fallisce, e scritto in modo da non far rumore fallisce in silenzio.
+  const { data: gia } = await supabase.from("team_task")
+    .select("titolo").eq("brand", brand).eq("call_id", callId).eq("fonte", "promessa");
+  const prese = new Set(((gia as { titolo: string }[]) ?? []).map((x) => x.titolo.trim().toLowerCase()));
+
+  const nuove = righe.filter((r) => !prese.has(r.titolo.trim().toLowerCase()));
+  if (!nuove.length) return;
+
+  const { error } = await supabase.from("team_task").insert(nuove);
+  // Il calendario non deve far fallire la verifica: se non si scrive,
+  // l'errore va nei log e la lettura resta valida.
+  if (error) console.error("[verifica] impegni non aperti:", error.message);
 }

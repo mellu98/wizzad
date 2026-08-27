@@ -24,6 +24,9 @@ import { blocchi } from "@/lib/kb-conti";
 
 type Tappa = { id: number; codice: string; nome: string; tipo: string; criteri: string | null; durata_min: number | null; pagina_id: number | null };
 type Verifica = {
+  recap: string | null;
+  task_cliente: { cosa: string; entro: string | null }[];
+  impegni: { cosa: string; entro: string | null }[];
   coperti: { step: string; prova: string }[];
   saltati: { step: string; quanto: string; perche: string }[];
   chiusura: { voce: string; fatto: boolean }[];
@@ -54,6 +57,32 @@ const dataOra = (v: string) =>
   new Date(v).toLocaleString("it-IT", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const giorno = (v: string | null) =>
   v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) : "—";
+
+/** Il recap, con il bottone che serve: copiarlo. */
+function Recap({ testo }: { testo: string }) {
+  const [copiato, setCopiato] = useState(false);
+  return (
+    <div className="co-recap">
+      <div className="co-recap-testa">
+        <b>Recap da mandare nel gruppo</b>
+        <button className="tk-btn" type="button" onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(testo);
+            setCopiato(true);
+            setTimeout(() => setCopiato(false), 2200);
+          } catch { setCopiato(false); }
+        }}>
+          {copiato ? "✓ copiato" : "copia"}
+        </button>
+      </div>
+      <pre className="kb-tpl-testo">{testo}</pre>
+      <p className="tk-muted">
+        Rileggilo prima di mandarlo: è compilato con quello che si sente nella trascrizione, e
+        una cosa detta a metà lì dentro diventa un impegno.
+      </p>
+    </div>
+  );
+}
 
 const LINK: [keyof S, string][] = [
   ["sito_url", "sito"], ["store_url", "store"], ["drive_url", "cartella"],
@@ -297,6 +326,39 @@ export default function CoachStudente({ s, tappe, procedura, proceduraHref, spaz
                       {v ? (
                         <>
                           <p>{v.nota}</p>
+
+                          {/* Il recap è il gesto che chiude la call: la
+                              procedura dice entro trenta minuti, e scriverlo
+                              da zero è il motivo per cui a volte non parte.
+                              Qui esce già compilato con quello che è successo
+                              — si rilegge e si manda. */}
+                          {v.recap && <Recap testo={v.recap} />}
+
+                          {v.task_cliente.length > 0 && (
+                            <div className="co-task-cli">
+                              <b>Task assegnati al cliente</b>
+                              <ul>
+                                {v.task_cliente.map((t, i) => (
+                                  <li key={i}>{t.cosa}{t.entro && <span className="tk-muted"> · entro {t.entro}</span>}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          {v.impegni.length > 0 && (
+                            <div className="co-inpiu">
+                              <b>Quello che hai promesso tu</b>
+                              <ul>
+                                {v.impegni.map((t, i) => (
+                                  <li key={i}>{t.cosa}{t.entro && <span className="tk-muted"> · entro {t.entro}</span>}</li>
+                                ))}
+                              </ul>
+                              <p className="tk-muted">
+                                Sono già nelle tue cose da fare: è la specie che si dimentica, e che
+                                il cliente ricorda.
+                              </p>
+                            </div>
+                          )}
 
                           {/* L'ordine lo decide il codice, non il modello: è
                               un confronto fra indici. */}

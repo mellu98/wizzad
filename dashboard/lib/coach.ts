@@ -247,3 +247,46 @@ export async function mieiCompensi(): Promise<
     daIncassare: mesi.reduce((s, m) => s + Number(m.residuo ?? 0), 0),
   };
 }
+
+
+// ── Le cose da fare ───────────────────────────────────────────────────────
+//
+// Il calendario di chi lavora, e la forma è una lista per data e non una
+// griglia: un mese di caselle vuote non dice cosa fare oggi.
+//
+// `fonte` conta più della scadenza, ed è per quello che si vede: una cosa
+// che si è promesso da solo in call si tratta diversamente da una che gli ha
+// messo il capo, e la seconda non deve sembrare la prima.
+
+export type Task = {
+  id: number;
+  titolo: string;
+  dettaglio: string | null;
+  fonte: "promessa" | "capo" | "sistema";
+  scadenza: string | null;
+  stato: string;
+  studente_id: number | null;
+  studente: string | null;
+  call_id: number | null;
+};
+
+export async function mieTask(soloAperte = true): Promise<Task[]> {
+  const io = await coachCorrente();
+  if (!io) return [];
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  let q = supabase.from("team_task")
+    .select("id, titolo, dettaglio, fonte, scadenza, stato, studente_id, call_id")
+    .eq("brand", brand).eq("coach_id", io.coachId);
+  if (soloAperte) q = q.eq("stato", "aperta");
+  const { data } = await q.order("scadenza", { ascending: true, nullsFirst: false }).limit(200);
+  const task = ((data as Task[]) ?? []);
+
+  const ids = [...new Set(task.map((t) => t.studente_id).filter((x): x is number => !!x))];
+  const { data: st } = ids.length
+    ? await supabase.from("del_studenti").select("id, nome").eq("brand", brand).in("id", ids)
+    : { data: [] as { id: number; nome: string }[] };
+  const nomi = new Map(((st as { id: number; nome: string }[]) ?? []).map((x) => [x.id, x.nome]));
+  return task.map((t) => ({ ...t, studente: t.studente_id ? nomi.get(t.studente_id) ?? null : null }));
+}

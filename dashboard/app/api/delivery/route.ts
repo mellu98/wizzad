@@ -93,6 +93,8 @@ export async function POST(req: Request) {
       const { data, error } = await supabase.from("del_coach").insert({
         brand: BRAND, nome, email: email.toLowerCase(), telefono: testo("telefono"),
         livello: testo("livello") ?? "in formazione", iniziato_il: testo("iniziato_il"),
+        mansione: ["coach", "head_coach", "editor", "dfy", "ops"].includes(String(body.mansione))
+          ? String(body.mansione) : "coach",
       }).select("id").single();
       if (error) {
         if (error.code === "23505") return NextResponse.json({ ok: false, error: "Questo coach c'è già." }, { status: 409 });
@@ -105,10 +107,42 @@ export async function POST(req: Request) {
       const id = num("id");
       if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
       const patch: Record<string, unknown> = {};
-      for (const k of ["nome", "telefono", "livello", "stato", "note", "iniziato_il", "uscito_il"]) {
+      for (const k of ["nome", "telefono", "livello", "stato", "note", "iniziato_il", "uscito_il", "mansione"]) {
         if (k in body) patch[k] = testo(k);
       }
       const { error } = await supabase.from("del_coach").update(patch).eq("id", id).eq("brand", BRAND);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── Le cose da fare del team ────────────────────────────────────────
+    //
+    // Una task assegnata dal capo nasce con `fonte = 'capo'`: chi la vede nel
+    // proprio calendario deve sapere se se l'è data da solo o gliel'ha data
+    // qualcuno. Sono due cose diverse, e trattarle uguale è come si perde la
+    // differenza fra un impegno e un ordine.
+    if (azione === "task_assegna") {
+      const coach_id = num("coach_id");
+      const titolo = testo("titolo");
+      if (!coach_id || !titolo) {
+        return NextResponse.json({ ok: false, error: "Servono la persona e il titolo" }, { status: 400 });
+      }
+      const { error } = await supabase.from("team_task").insert({
+        brand: BRAND, coach_id, studente_id: num("studente_id"),
+        titolo, dettaglio: testo("dettaglio"), scadenza: testo("scadenza"),
+        fonte: "capo", creata_da: io.email,
+      });
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    if (azione === "task_chiudi") {
+      const id = num("id");
+      if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+      const { error } = await supabase.from("team_task").update({
+        stato: body.stato === "annullata" ? "annullata" : "fatta",
+        fatta_il: new Date().toISOString(), fatta_da: io.email,
+      }).eq("id", id).eq("brand", BRAND);
       if (error) throw error;
       return NextResponse.json({ ok: true });
     }

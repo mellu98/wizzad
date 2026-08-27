@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { mieiCompensi, mieiStudenti } from "@/lib/coach";
+import { mieTask, mieiCompensi, mieiStudenti } from "@/lib/coach";
+import CoachTask from "@/components/CoachTask";
 import CoachBarra from "@/components/CoachBarra";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ const giorno = (v: string | null) =>
   v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "—";
 
 export default async function CoachPage() {
-  const [dati, soldi] = await Promise.all([mieiStudenti(), mieiCompensi()]);
+  const [dati, soldi, task] = await Promise.all([mieiStudenti(), mieiCompensi(), mieTask()]);
 
   if (!dati) {
     return (
@@ -69,6 +70,16 @@ export default async function CoachPage() {
             )}
             <span className="co-soldi-vai">vedi →</span>
           </Link>
+        )}
+
+        {/* Le cose da fare vengono prima degli studenti: sono quelle con una
+            scadenza, e sono la specie che si dimentica. Gli studenti stanno
+            lì e non scappano. */}
+        {task.length > 0 && (
+          <section className="del-blocco">
+            <h2>Da fare <span className="tk-muted">{task.length}</span></h2>
+            <CoachTask task={task} compatto />
+          </section>
         )}
 
         {/* Chi va richiamato: la stessa regola della plancia, ristretta ai

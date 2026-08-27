@@ -1463,6 +1463,30 @@ C'erano tre modi di dirlo — la tappa del percorso, le sessioni del pacchetto, 
 
 Stessa cosa per «quante call restano»: `consulenze_acquistate` sullo studente è l'unica sorgente al momento della lettura; il pacchetto **pre-compila**, non decide.
 
+### Il team, non solo i coach
+
+`del_coach` è l'anagrafica di **chi fa girare il servizio**: coach, head coach, editor che montano le creative, chi esegue i DFY. La `mansione` è il mestiere, non il livello — quello è il contratto e riguarda i soldi.
+
+Non nasce un secondo sistema perché il meccanismo che serve a tutti è lo stesso: **una cosa da fare, la procedura che dice come farla, una prova che è stata fatta**. Per la stessa ragione una call di formazione col head coach è una `del_call` con `tipo = 'formazione'` e senza studente: stessa procedura, stessa trascrizione, stessa verifica, ma non matura ore.
+
+### Le cose da fare
+
+`team_task` è il calendario di chi lavora, ed è una lista per data — non una griglia: un mese di caselle vuote non dice cosa fare oggi.
+
+La **fonte** conta più della scadenza, e si vede in pagina:
+
+- `promessa` — l'ha detto lui in call. È la specie che si dimentica, ed è quella che il cliente ricorda;
+- `capo` — gliel'ha messa chi guida il team;
+- `sistema` — la verifica ha trovato un pezzo mancante nella chiusura e l'ha aperta da sola. È il passo che trasforma un rilievo in una cosa da fare: un rilievo si legge e si dimentica.
+
+Riverificare una call non duplica gli impegni: l'indice unico è su `(call_id, lower(titolo))` per le sole promesse — e si legge-e-inserisce invece di fare `upsert`, perché `onConflict` non sa agganciare un'espressione (stessa trappola di `bibbia_sections`).
+
+### Il recap esce già scritto
+
+La verifica non produce solo un giudizio: produce **il messaggio di recap compilato** con quello che è successo davvero, i **task assegnati al cliente** e gli **impegni presi dal coach**. La procedura dice di mandare il recap entro trenta minuti, e doverlo scrivere da zero è il motivo per cui a volte non parte.
+
+Due regole nel prompt, e nascono dallo stesso errore: **niente segnaposti lasciati vuoti** — se un'informazione non c'è nella trascrizione si toglie la riga, perché un `[NOME CLIENTE]` incollato in un gruppo di clienti non si ritira; e **impegni ≠ task del cliente** — «ti mando il contatto» è suo, «entro giovedì mi mandi le nicchie» è del cliente. Confonderli mette nel calendario del coach il lavoro di qualcun altro.
+
 ### I gesti che erano due e sono uno
 
 - **assegnare un coach a uno studente** crea l'assegnazione che fa maturare la tranche 1. Erano due gesti e il secondo si dimenticava;
@@ -1526,7 +1550,7 @@ L'aggancio tappa → procedura si sceglie **a mano**: «(1) Ricerca prodotto» e
 
 Le undici procedure valgono per il DTC su prodotto fisico. L'artigiano o il consulente su misura è un **profilo diverso**, per cui la struttura regge solo in parte: va riconosciuto all'onboarding, non alla quarta call, e la scheda dello studente lo dichiara.
 
-Tabelle: `del_tappe`, `del_coach`, `del_contratti`, `del_studenti`, `del_call`, `del_pagamenti`, `del_trascrizioni`, `del_integrazioni`, `del_assegnazioni`, `del_bonus`. View: `v_del_studente_stato`, `v_del_compenso_mese`, `v_del_livello`, `v_del_copertura`, `v_kb_attivita`. Migrations 0130, 0131, 0134 e 0135.
+Tabelle: `del_tappe`, `del_coach`, `del_contratti`, `del_studenti`, `del_call`, `del_pagamenti`, `del_trascrizioni`, `del_integrazioni`, `del_assegnazioni`, `del_bonus`, `team_task`. View: `v_del_studente_stato`, `v_del_compenso_mese`, `v_del_livello`, `v_del_copertura`, `v_kb_attivita`. Migrations 0130, 0131, 0134 e 0135.
 
 ## Il posto di lavoro del coach
 

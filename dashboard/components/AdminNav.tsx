@@ -33,6 +33,9 @@ const VOCI = [
   // non le vede.
   { href: "/admin/procedure", label: "Procedure" },
   { href: "/admin/delivery", label: "Delivery" },
+  // Le persone che fanno girare il servizio: coach, head coach, editor, DFY.
+  // Il meccanismo che serve loro è lo stesso, quindi stanno in una lista sola.
+  { href: "/admin/team", label: "Team" },
 ];
 
 export default function AdminNav({ problemi }: { problemi?: number }) {
