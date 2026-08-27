@@ -1517,13 +1517,15 @@ Pagina `/coach`, codice `dashboard/lib/coach.ts`, `lib/delivery-verifica.ts`. Le
 
 Il ruolo `coach` in `account_members` è la **porta**, `del_coach.accesso` è l'**interruttore**. Tenerle separate serve a spegnere qualcuno con un clic senza cancellargli il posto — un coach in pausa non è un coach licenziato, e ricrearlo da zero perderebbe la storia delle sue call.
 
-Il middleware fa rispettare il confine davanti a tutto: un coach arriva a `/coach`, `/api/coach` e alle **procedure** (il manuale è lo strumento con cui conduce). Non al P&L, non allo Studio, non agli altri coach — e nemmeno ai **propri compensi**: quelli si guardano insieme a chi paga, non in autonomia.
+Il middleware fa rispettare il confine davanti a tutto: un coach arriva a `/coach`, `/api/coach` e alle **procedure** (il manuale è lo strumento con cui conduce). Non al P&L, non allo Studio, non agli altri coach.
+
+**I propri compensi sì**, ed è il punto: `/coach/compensi` mostra il suo maturato mese per mese, le voci separate, quando arriva il bonifico e quante call gli mancano al Livello 2. Un compenso che si scopre a fine mese non guida nessuna decisione — sapere che ne mancano due, o che quelle ore stanno già dentro una fee, cambia cosa fa questa settimana. Vede il suo e basta: la query parte dal `coach_id` risolto dalla sessione, non da un id che arriva dal browser, e scrivere resta di chi paga.
 
 Spegnere l'accesso **toglie anche il posto**, se era solo da coach: lasciarlo significherebbe credenziali buone su una pagina che dice «accesso non attivo».
 
 ### Cosa un coach non può fare
 
-Non cambia quante consulenze ha comprato una persona (è il **contratto**, lo mette chi vende), non si assegna studenti, non tocca i compensi. Se potesse, la verifica del suo lavoro sarebbe scritta da lui.
+Non cambia quante consulenze ha comprato una persona (è il **contratto**, lo mette chi vende), non si assegna studenti, non valuta le proprie call e non registra bonus o pagamenti: li **legge**, non li scrive. Se potesse scriverli, la verifica del suo lavoro sarebbe firmata da lui.
 
 Ogni scrittura verifica lo studente contro il proprio `coach_id`: un id arriva dal browser, e il browser lo scrive chi vuole.
 

@@ -40,6 +40,16 @@ type Livello = {
 };
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+
+/** Da cosa viene il dovuto, in una riga: solo le voci che hanno un valore. */
+function voci(c: Compenso): string[] {
+  const v: string[] = [];
+  if (Number(c.ore_a_ora ?? 0) > 0) v.push(`${Number(c.ore_a_ora).toLocaleString("it-IT")} h · ${eur.format(Number(c.da_ore ?? 0))}`);
+  if (c.clienti_assegnati > 0) v.push(`${c.clienti_assegnati} assegnati · ${eur.format(Number(c.da_tranche1 ?? 0))}`);
+  if (c.percorsi_chiusi > 0) v.push(`${c.percorsi_chiusi} chiusi · ${eur.format(Number(c.da_tranche2 ?? 0))}`);
+  if (Number(c.da_bonus ?? 0) !== 0) v.push(`bonus ${eur.format(Number(c.da_bonus))}`);
+  return v;
+}
 const n2 = (v: unknown) => Number(v ?? 0);
 const mese = (v: string) => new Date(v).toLocaleDateString("it-IT", { month: "long", year: "numeric" });
 const giorno = (v: string | null) =>
@@ -126,8 +136,7 @@ export default function CoachCompensi({ coachId, compensi, contratti, vigenteId,
             <table>
               <thead>
                 <tr>
-                  <th>mese</th><th className="n">ore pagate</th><th className="n">dentro la fee</th>
-                  <th className="n">tranche 1</th><th className="n">tranche 2</th><th className="n">bonus</th>
+                  <th>mese</th><th>da cosa</th>
                   <th className="n">dovuto</th><th className="n">pagato</th><th className="n">residuo</th>
                   <th>bonifico</th><th />
                 </tr>
@@ -139,24 +148,18 @@ export default function CoachCompensi({ coachId, compensi, contratti, vigenteId,
                       {mese(c.mese)}
                       {c.livello && <span className="kb-tag"> L{c.livello}</span>}
                     </td>
-                    <td className="n">
-                      {n2(c.ore_a_ora).toLocaleString("it-IT")} h
-                      <span className="tk-muted"> · {eur.format(n2(c.da_ore))}</span>
+                    {/* Le voci su una riga sola invece che in cinque colonne:
+                        undici colonne sono un muro, e le tre che si guardano
+                        davvero sono dovuto, pagato, residuo. Il dettaglio
+                        resta leggibile, non sparisce. */}
+                    <td className="co-dacosa">
+                      {voci(c).join(" · ") || <span className="tk-muted">niente</span>}
+                      {n2(c.ore_dentro_fee) > 0 && (
+                        <span className="tk-muted" title="Ore su percorsi che hanno gia una fee: non si sommano alle ore">
+                          {" "}+ {n2(c.ore_dentro_fee).toLocaleString("it-IT")} h dentro la fee
+                        </span>
+                      )}
                     </td>
-                    {/* Non è spesa: è la parte già pagata dalla fee. Se cresce
-                        troppo, quella fee è tarata male. */}
-                    <td className="n">
-                      {n2(c.ore_dentro_fee) > 0
-                        ? <span className="tk-muted">{n2(c.ore_dentro_fee).toLocaleString("it-IT")} h</span>
-                        : "—"}
-                    </td>
-                    <td className="n">
-                      {c.clienti_assegnati > 0 ? <>{c.clienti_assegnati} · {eur.format(n2(c.da_tranche1))}</> : "—"}
-                    </td>
-                    <td className="n">
-                      {c.percorsi_chiusi > 0 ? <>{c.percorsi_chiusi} · {eur.format(n2(c.da_tranche2))}</> : "—"}
-                    </td>
-                    <td className="n">{n2(c.da_bonus) > 0 ? eur.format(n2(c.da_bonus)) : "—"}</td>
                     <td className="n">
                       {c.contratto_mancante
                         ? <span className="del-male" title="Nessun contratto copre questo mese">ignoto</span>

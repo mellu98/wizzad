@@ -19,6 +19,7 @@ export default function CoachBarra({ nome }: { nome?: string }) {
     <header className="kb-barra-ospite">
       <Link href="/coach" className="kb-barra-logo">Delivery</Link>
       <Link href="/procedure" className="co-barra-link">manuale e procedure</Link>
+      <Link href="/coach/compensi" className="co-barra-link">compensi</Link>
       {nome && <span className="kb-barra-mail">{nome}</span>}
       <button className="kb-link" type="button" onClick={esci}>esci</button>
     </header>

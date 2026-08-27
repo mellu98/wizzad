@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { mieiStudenti } from "@/lib/coach";
+import { mieiCompensi, mieiStudenti } from "@/lib/coach";
 import CoachBarra from "@/components/CoachBarra";
 
 export const dynamic = "force-dynamic";
@@ -14,11 +14,12 @@ export const metadata = { title: "I miei studenti" };
 // Niente altro: questa persona non ha accesso al resto del software, e una
 // pagina che accenna a stanze chiuse è una pagina che genera domande.
 
+const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 const giorno = (v: string | null) =>
   v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "—";
 
 export default async function CoachPage() {
-  const dati = await mieiStudenti();
+  const [dati, soldi] = await Promise.all([mieiStudenti(), mieiCompensi()]);
 
   if (!dati) {
     return (
@@ -53,6 +54,22 @@ export default async function CoachPage() {
               : `${attivi.length} ${attivi.length === 1 ? "percorso attivo" : "percorsi attivi"}. In cima c'è quello che va fatto oggi.`}
           </p>
         </div>
+
+        {/* Quanto deve ancora entrare: una riga, non una tabella. Il dettaglio
+            sta nella sua pagina — qui serve solo a non doverla aprire per
+            sapere se c'è qualcosa in sospeso. */}
+        {soldi && soldi.daIncassare > 0 && (
+          <Link className="co-soldi" href="/coach/compensi">
+            <b>{eur.format(soldi.daIncassare)}</b>
+            <span>da incassare</span>
+            {soldi.livello && soldi.livello.livello < 2 && soldi.livello.mancanti > 0 && (
+              <span className="tk-muted">
+                · {soldi.livello.mancanti === 1 ? "manca una call" : `mancano ${soldi.livello.mancanti} call`} al Livello 2
+              </span>
+            )}
+            <span className="co-soldi-vai">vedi →</span>
+          </Link>
+        )}
 
         {/* Chi va richiamato: la stessa regola della plancia, ristretta ai
             suoi. Una call non fissata è rosso, perché è così che i percorsi

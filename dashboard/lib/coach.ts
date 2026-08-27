@@ -184,3 +184,69 @@ export async function mioStudente(id: number): Promise<
     stadi: ((std.data as { codice: string; nome: string; genere: string }[]) ?? []),
   };
 }
+
+// ── Quanto sto guadagnando ────────────────────────────────────────────────
+//
+// Il coach vede il PROPRIO maturato, e non è una concessione: è la ragione
+// per cui il tracciamento serve a lui e non solo a chi paga. Un compenso che
+// si scopre a fine mese non guida nessuna decisione — sapere che mancano due
+// call di livello alto, o che quelle ore stanno dentro una fee, cambia
+// cosa fa questa settimana.
+//
+// Vede il suo e basta: la query parte dal suo `coach_id` risolto dalla
+// sessione, non da un id che arriva dal browser.
+
+export type MioMese = {
+  mese: string;
+  livello: number | null;
+  tariffa_oraria: number | null;
+  ore_a_ora: number;
+  ore_dentro_fee: number;
+  da_ore: number;
+  clienti_assegnati: number;
+  da_tranche1: number;
+  percorsi_chiusi: number;
+  da_tranche2: number;
+  da_bonus: number;
+  dovuto: number;
+  pagato: number;
+  residuo: number;
+  contratto_mancante: boolean;
+  liquidazione: string;
+  rendiconto_entro: string;
+};
+
+export type MioLivello = {
+  livello: number;
+  soglia_call: number;
+  soglia_punteggio: number;
+  call_valutate: number;
+  call_alte: number;
+  mancanti: number;
+  livello2_dal: string | null;
+};
+
+export async function mieiCompensi(): Promise<
+  { io: Io; mesi: MioMese[]; livello: MioLivello | null; daIncassare: number } | null
+> {
+  const io = await coachCorrente();
+  if (!io) return null;
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const [cm, lv] = await Promise.all([
+    supabase.from("v_del_compenso_mese").select("*")
+      .eq("brand", brand).eq("coach_id", io.coachId).order("mese", { ascending: false }),
+    supabase.from("v_del_livello").select("*")
+      .eq("brand", brand).eq("coach_id", io.coachId).maybeSingle(),
+  ]);
+
+  const mesi = ((cm.data as MioMese[]) ?? []);
+  return {
+    io, mesi,
+    livello: (lv.data as MioLivello | null) ?? null,
+    // Quello che deve ancora entrare, di tutti i mesi messi insieme: è il
+    // solo numero che si guarda per primo.
+    daIncassare: mesi.reduce((s, m) => s + Number(m.residuo ?? 0), 0),
+  };
+}
