@@ -169,6 +169,41 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    // Modificare una task: titolo, data, dettaglio. Sulla riga, senza aprire
+    // niente — spostare una scadenza è il gesto più frequente di tutti, e se
+    // costa una pagina non si fa e la data resta sbagliata.
+    if (azione === "task_salva") {
+      const id = num("task_id");
+      if (!id) return NextResponse.json({ ok: false, error: "task_id mancante" }, { status: 400 });
+      const patch: Record<string, unknown> = {};
+      for (const k of ["titolo", "dettaglio", "scadenza"]) if (k in body) patch[k] = testo(k);
+      if ("studente_id" in body) {
+        // Come alla creazione: uno studente altrui non entra in una task
+        // propria. Il controllo va rifatto qui, o si aggira modificando.
+        if (studenteId && !(await mio(studenteId))) {
+          return NextResponse.json({ ok: false, error: "Questo studente non è tuo." }, { status: 403 });
+        }
+        patch.studente_id = studenteId;
+      }
+      if (!Object.keys(patch).length) return NextResponse.json({ ok: true });
+      const { error } = await supabase.from("team_task").update(patch)
+        .eq("id", id).eq("brand", await brandAttivo()).eq("coach_id", io.coachId);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    // Si annulla, non si cancella: una task chiusa e una mai esistita non
+    // sono la stessa cosa, e quella del capo deve restare visibile.
+    if (azione === "task_annulla") {
+      const id = num("task_id");
+      if (!id) return NextResponse.json({ ok: false, error: "task_id mancante" }, { status: 400 });
+      const { error } = await supabase.from("team_task")
+        .update({ stato: "annullata", fatta_il: new Date().toISOString(), fatta_da: io.email })
+        .eq("id", id).eq("brand", await brandAttivo()).eq("coach_id", io.coachId);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
     if (azione === "task_crea") {
       const titolo = testo("titolo");
       if (!titolo) return NextResponse.json({ ok: false, error: "Serve il titolo" }, { status: 400 });

@@ -14,15 +14,19 @@ import ProcedureNuovoSpazio from "@/components/ProcedureNuovoSpazio";
 export default async function KbElenco({ base }: { base: string }) {
   const { chi, spazi } = await elencoSpazi();
   const gestisce = chi.ruolo === "superadmin";
+  // Un vuoto ha cause diverse a seconda di chi guarda, e dire la causa
+  // sbagliata manda a chiedere la cosa sbagliata: al coach «non sei stato
+  // invitato» fa chiedere un invito che non gli serve.
+  const vuoto = gestisce
+    ? "Nessuno spazio ancora. Il primo può essere «Onboarding»: cosa deve sapere chi entra il primo giorno."
+    : chi.ruolo === "coach"
+      ? "Il manuale non è ancora stato caricato. Lo carica il capo team dalla plancia."
+      : "Non sei stato invitato a nessuno spazio.";
 
   return (
     <>
       {spazi.length === 0 ? (
-        <p className="kb-vuoto">
-          {gestisce
-            ? "Nessuno spazio ancora. Il primo può essere «Onboarding»: cosa deve sapere chi entra il primo giorno."
-            : "Non sei stato invitato a nessuno spazio."}
-        </p>
+        <p className="kb-vuoto">{vuoto}</p>
       ) : (
         <div className="kb-spazi">
           {spazi.map((s) => (

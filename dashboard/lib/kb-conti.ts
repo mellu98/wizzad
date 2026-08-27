@@ -84,6 +84,21 @@ export function permesso(chi: Chi, spazio: Spazio, accessi: Accesso[], brandSpaz
     return { puoLeggere: false, puoScrivere: false, motivo: "questo spazio è di un altro account" };
   }
   const inv = accessi.find((a) => a.spazio_id === spazio.id && stessa(a.email, chi.email));
+  // Il coach legge il manuale del suo brand senza invito.
+  //
+  // Non è un'eccezione al confine: è la stessa regola letta bene. L'invito
+  // esiste per far entrare qualcuno DA FUORI in una stanza sola; un coach non
+  // è un ospite, è chi il prodotto lo consegna, e le procedure sono lo
+  // strumento con cui conduce la call. Chiedere un invito per spazio significa
+  // che il giorno in cui si crea uno spazio nuovo il coach non lo vede — e non
+  // lo scopre nessuno, perché da fuori sembra che il manuale non esista.
+  //
+  // Leggere sì, scrivere no: per scrivere serve comunque un invito da
+  // redattore. Un manuale che chi lo esegue può riscrivere non è più il
+  // manuale del capo team.
+  if (!inv && chi.ruolo === "coach") {
+    return { puoLeggere: true, puoScrivere: false, motivo: "coach del brand" };
+  }
   if (!inv) {
     return { puoLeggere: false, puoScrivere: false, motivo: "nessun invito per questo spazio" };
   }

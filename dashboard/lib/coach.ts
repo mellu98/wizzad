@@ -290,3 +290,150 @@ export async function mieTask(soloAperte = true): Promise<Task[]> {
   const nomi = new Map(((st as { id: number; nome: string }[]) ?? []).map((x) => [x.id, x.nome]));
   return task.map((t) => ({ ...t, studente: t.studente_id ? nomi.get(t.studente_id) ?? null : null }));
 }
+
+
+// ── L'agenda ──────────────────────────────────────────────────────────────
+//
+// Task e call sono la stessa cosa su una linea del tempo: roba con una data
+// che tocca a te. Tenerle in due elenchi separati costringe chi lavora a
+// fare l'unione a mente ogni mattina — ed è esattamente il lavoro che un
+// software dovrebbe togliere.
+//
+// La settimana è di sette giorni e non un mese: un mese di caselle vuote non
+// dice cosa fare oggi.
+
+export type VoceAgenda = {
+  tipo: "task" | "call";
+  id: number;
+  titolo: string;
+  /** AAAA-MM-GG */
+  giorno: string;
+  ora: string | null;
+  studente_id: number | null;
+  studente: string | null;
+  /** solo per le task */
+  fonte?: "promessa" | "capo" | "sistema";
+  dettaglio?: string | null;
+  /** solo per le call */
+  tappa?: string | null;
+  stato?: string;
+};
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Il lunedì della settimana che contiene `d`. */
+export function lunedi(d: Date): Date {
+  const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const g = (x.getUTCDay() + 6) % 7; // lunedì = 0
+  x.setUTCDate(x.getUTCDate() - g);
+  return x;
+}
+
+export type Agenda = {
+  io: Io;
+  /** i sette giorni, dal lunedì */
+  giorni: { giorno: string; voci: VoceAgenda[] }[];
+  /** tutto quello che è scaduto e non è stato chiuso: viene prima di tutto */
+  inRitardo: VoceAgenda[];
+  /** le call già fatte di cui manca la trascrizione: il lavoro non è finito finché non è caricata */
+  daCaricare: VoceAgenda[];
+  /** le task senza data: esistono, e non devono sparire in fondo a un calendario */
+  senzaData: VoceAgenda[];
+  /** il lunedì della settimana mostrata, per i tasti avanti/indietro */
+  da: string;
+};
+
+export async function agenda(daISO?: string): Promise<Agenda | null> {
+  const io = await coachCorrente();
+  if (!io) return null;
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const inizio = daISO ? new Date(daISO + "T00:00:00Z") : new Date();
+  const da = lunedi(inizio);
+  const a = new Date(da); a.setUTCDate(a.getUTCDate() + 7);
+  const oggi = iso(new Date());
+
+  // Le call in arretrato si cercano OLTRE la settimana mostrata: una call
+  // fatta dieci giorni fa e mai caricata resta lavoro aperto, e sparirebbe
+  // dietro il tasto «indietro» — cioè non la vedrebbe più nessuno.
+  //
+  // La finestra si ferma a tre settimane, e non è per fare prima: una
+  // trascrizione che non è stata caricata in tre settimane non arriverà, e
+  // tenerla rossa per sempre è il modo in cui un rosso smette di essere
+  // guardato. Quello che resta indietro si recupera dalla scheda dello
+  // studente, dove le call stanno tutte.
+  const indietro = new Date(); indietro.setUTCDate(indietro.getUTCDate() - 21);
+  const adesso = new Date().toISOString();
+
+  const [tk, ca, ar, st] = await Promise.all([
+    supabase.from("team_task")
+      .select("id, titolo, dettaglio, fonte, scadenza, stato, studente_id")
+      .eq("brand", brand).eq("coach_id", io.coachId).eq("stato", "aperta"),
+    supabase.from("del_call")
+      .select("id, studente_id, tappa_id, quando, stato, tipo, fathom_url")
+      .eq("brand", brand).eq("coach_id", io.coachId)
+      .gte("quando", da.toISOString()).lt("quando", a.toISOString()),
+    supabase.from("del_call")
+      .select("id, studente_id, tappa_id, quando, stato, tipo, fathom_url")
+      .eq("brand", brand).eq("coach_id", io.coachId)
+      .is("fathom_url", null).neq("stato", "annullata")
+      .gte("quando", indietro.toISOString()).lt("quando", adesso)
+      .order("quando", { ascending: false }),
+    supabase.from("del_studenti").select("id, nome").eq("brand", brand),
+  ]);
+
+  const nomi = new Map(((st.data as { id: number; nome: string }[]) ?? []).map((x) => [x.id, x.nome]));
+  const mp = await mappa();
+
+  const task = ((tk.data as { id: number; titolo: string; dettaglio: string | null;
+                              fonte: VoceAgenda["fonte"]; scadenza: string | null;
+                              studente_id: number | null }[]) ?? []);
+
+  const daTask = (t: (typeof task)[number]): VoceAgenda => ({
+    tipo: "task", id: t.id, titolo: t.titolo, giorno: t.scadenza ?? "",
+    ora: null, studente_id: t.studente_id,
+    studente: t.studente_id ? nomi.get(t.studente_id) ?? null : null,
+    fonte: t.fonte, dettaglio: t.dettaglio,
+  });
+
+  type RigaCall = { id: number; studente_id: number | null; tappa_id: number | null;
+                    quando: string; stato: string; tipo: string; fathom_url: string | null };
+  const daCall = (c: RigaCall): VoceAgenda => {
+    const d = new Date(c.quando);
+    const tappa = c.tappa_id ? mp.perId.get(c.tappa_id) ?? null : null;
+    const nome = c.studente_id ? nomi.get(c.studente_id) ?? null : null;
+    return {
+      tipo: "call", id: c.id,
+      titolo: c.tipo === "consulenza"
+        ? `${nome ?? "Call"}${tappa ? ` · (${tappa})` : ""}`
+        : c.tipo === "formazione" ? "Formazione" : "Riunione",
+      giorno: iso(d),
+      ora: d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }),
+      studente_id: c.studente_id, studente: nome, tappa, stato: c.stato,
+    };
+  };
+  const call = ((ca.data as RigaCall[]) ?? []).map(daCall);
+
+  const giorni = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(da); d.setUTCDate(d.getUTCDate() + i);
+    const g = iso(d);
+    const voci = [
+      ...call.filter((c) => c.giorno === g),
+      // Una task scaduta sta in cima, non nel suo giorno: metterla in
+      // entrambi i posti la fa contare due volte e chiudere una sola.
+      ...task.filter((t) => t.scadenza === g && g >= oggi).map(daTask),
+    ].sort((x, y) => (x.ora ?? "99").localeCompare(y.ora ?? "99"));
+    return { giorno: g, voci };
+  });
+
+  return {
+    io, giorni, da: iso(da),
+    // Lo scaduto sta fuori dalla settimana perché non appartiene a un giorno:
+    // appartiene a adesso.
+    inRitardo: task.filter((t) => t.scadenza && t.scadenza < oggi)
+      .sort((x, y) => (x.scadenza ?? "").localeCompare(y.scadenza ?? "")).map(daTask),
+    daCaricare: ((ar.data as RigaCall[]) ?? []).map(daCall),
+    senzaData: task.filter((t) => !t.scadenza).map(daTask),
+  };
+}

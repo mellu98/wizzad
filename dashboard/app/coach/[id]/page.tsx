@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
-import { mioStudente } from "@/lib/coach";
+import { mieTask, mioStudente } from "@/lib/coach";
 import { templateDi } from "@/lib/kb";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import CoachBarra from "@/components/CoachBarra";
 import CoachStudente from "@/components/CoachStudente";
+import CoachTask from "@/components/CoachTask";
 
 export const dynamic = "force-dynamic";
 
@@ -38,10 +39,22 @@ export default async function CoachStudentePage({ params }: { params: Promise<{ 
     }
   }
 
+  // Quello che devi a QUESTO studente, sulla sua pagina. Sta in agenda per
+  // data; qui sta per persona — ed è la domanda che ci si fa aprendo la sua
+  // scheda dieci minuti prima della call.
+  const task = (await mieTask()).filter((t) => t.studente_id === d.s.id);
+
   return (
     <>
       <CoachBarra nome={d.io.nome} />
       <main className="main co-solo">
+        {task.length > 0 && (
+          <section className="del-blocco">
+            <h2>Gli devi <span className="tk-muted">{task.length}</span></h2>
+            <CoachTask task={task} compatto />
+          </section>
+        )}
+
         <CoachStudente
           s={d.s}
           tappe={d.tappe}

@@ -65,6 +65,21 @@ prova("nemmeno un superadmin per sbaglio: lui passa perché è superadmin, non p
 prova("senza sessione non si legge niente",
   !permesso({ email: null, ruolo: null, brand: null }, ads, [], "onyx").puoLeggere);
 
+// Il coach: il manuale è lo strumento con cui conduce, non una stanza in cui
+// va invitato. Ma leggere non è scrivere.
+prova("il coach legge gli spazi del suo brand senza invito",
+  permesso({ email: "c@x.it", ruolo: "coach", brand: "onyx" }, ads, [], "onyx").puoLeggere &&
+  permesso({ email: "c@x.it", ruolo: "coach", brand: "onyx" }, form, [], "onyx").puoLeggere);
+prova("il coach NON scrive nel manuale senza un invito da redattore",
+  !permesso({ email: "c@x.it", ruolo: "coach", brand: "onyx" }, ads, [], "onyx").puoScrivere);
+prova("un invito da redattore vale anche per il coach",
+  permesso({ email: "c@x.it", ruolo: "coach", brand: "onyx" }, form,
+            [{ spazio_id: 2, email: "c@x.it", ruolo: "redattore" }], "onyx").puoScrivere);
+prova("il coach di un brand non legge il manuale di un altro",
+  !permesso({ email: "c@x.it", ruolo: "coach", brand: "altro-brand" }, ads, [], "onyx").puoLeggere);
+prova("un coach vede tutti gli spazi del suo brand, non uno",
+  spaziVisibili({ email: "c@x.it", ruolo: "coach", brand: "onyx" }, spazi, accessi, "onyx").length === spazi.length);
+
 prova("l'elenco degli spazi è già filtrato per chi guarda",
   spaziVisibili({ email: "nuovo@team.it", ruolo: "ospite", brand: "onyx" }, spazi, accessi, "onyx")
     .map((s) => s.id).join(",") === "2");

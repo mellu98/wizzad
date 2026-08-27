@@ -15859,3 +15859,185 @@ select.dt-in { cursor: pointer; }
 .te-task { margin-top: 11px; }
 .te-task input, .te-task select { font-size: 12px; padding: 6px 9px; }
 .te-task input[name="titolo"] { flex: 1 1 100%; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   L'AGENDA DEL COACH — la settimana in cima a tutto
+   ═══════════════════════════════════════════════════════════════════════
+
+   Sette colonne e non un mese: un mese di caselle vuote non dice cosa fare
+   oggi. Il giorno corrente è l'unico acceso — se lo fossero tutti, nessuno
+   lo sarebbe. */
+
+.ag { margin-bottom: 30px; }
+
+.ag-testa {
+  display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+  margin-bottom: 13px;
+}
+.ag-testa h2 { margin: 0; font-size: 16px; font-weight: 620; color: var(--ink); }
+.ag-nav {
+  margin-left: auto; display: flex; align-items: center; gap: 7px;
+  font-size: 12.5px; color: var(--ink-secondary); font-variant-numeric: tabular-nums;
+}
+.ag-nav button {
+  background: none; border: 1px solid var(--border); border-radius: 9px;
+  color: var(--ink-secondary); cursor: pointer; padding: 3px 9px; font-size: 12.5px;
+  transition: border-color .15s ease, color .15s ease;
+}
+.ag-nav button:hover { border-color: var(--accent); color: var(--ink); }
+.ag-nav .ag-oggi { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+
+/* Adesso: quello che è scaduto. Non appartiene a un giorno, quindi non sta
+   in un giorno — e ci sta una volta sola. */
+.ag-adesso {
+  padding: 14px 17px; border-radius: var(--radius); margin-bottom: 13px;
+  background: var(--bad-soft); border: 1px solid color-mix(in srgb, var(--bad) 32%, transparent);
+}
+.ag-adesso h3 {
+  margin: 0 0 9px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--bad); font-weight: 650;
+}
+.ag-adesso h3 span { color: var(--ink-muted); margin-left: 5px; }
+.ag-adesso ul, .ag-senza ul, .ag-g ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+
+.ag-giorni {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px;
+}
+.ag-g {
+  min-height: 118px; padding: 9px 10px 11px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.ag-g.passato { opacity: .55; }
+.ag-g.oggi {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
+  opacity: 1;
+}
+.ag-g-testa { display: flex; align-items: baseline; gap: 6px; }
+.ag-g-testa b {
+  font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-muted); font-weight: 600;
+}
+.ag-g-testa i {
+  font-style: normal; font-size: 14px; font-weight: 650; color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ag-g.oggi .ag-g-testa b, .ag-g.oggi .ag-g-testa i { color: var(--accent); }
+.ag-piu {
+  margin-left: auto; background: none; border: none; cursor: pointer;
+  color: var(--ink-muted); font-size: 13px; line-height: 1; padding: 2px;
+  opacity: 0; transition: opacity .15s ease, color .15s ease;
+}
+.ag-g:hover .ag-piu, .ag-g.oggi .ag-piu { opacity: 1; }
+.ag-piu:hover { color: var(--accent); }
+.ag-niente { margin: auto 0 0; color: var(--ink-muted); font-size: 12px; }
+
+/* Una voce: spunta, testo, sotto-riga. La spunta è a sinistra perché è il
+   gesto che si fa più spesso e non deve essere cercato. */
+.ag-v {
+  display: flex; gap: 8px; align-items: flex-start;
+  font-size: 12.5px; line-height: 1.4;
+}
+.ag-v.call .ag-ora {
+  font-variant-numeric: tabular-nums; color: var(--accent);
+  font-size: 11.5px; font-weight: 600; padding-top: 1px; white-space: nowrap;
+}
+.ag-v.male .ag-ora { color: var(--bad); }
+.ag-testo { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.ag-titolo {
+  color: var(--ink); text-decoration: none; text-align: left;
+  overflow-wrap: anywhere;
+}
+a.ag-titolo:hover { color: var(--accent); }
+.ag-titolo.tasto {
+  background: none; border: none; padding: 0; cursor: text;
+  font: inherit; color: var(--ink);
+}
+.ag-titolo.tasto:hover { color: var(--accent); }
+.ag-sotto {
+  display: flex; gap: 7px; flex-wrap: wrap; align-items: baseline;
+  font-size: 11.5px; color: var(--ink-muted);
+}
+.ag-sotto a { color: var(--ink-secondary); text-decoration: none; }
+.ag-sotto a:hover { color: var(--accent); }
+
+/* Si modifica dove si legge: il modulo prende il posto della riga, non
+   apre una pagina. Spostare una scadenza deve costare un clic. */
+.ag-v.mod { display: block; }
+.ag-v.mod form { display: grid; gap: 6px; }
+.ag-v.mod input, .ag-v.mod select {
+  width: 100%; padding: 6px 9px; border-radius: 9px; font-size: 12.5px;
+  background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink);
+}
+.ag-mod-riga { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.ag-mod-riga input { flex: 1 1 130px; }
+.ag-chip {
+  background: none; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--ink-secondary); font-size: 11px; padding: 3px 9px; cursor: pointer;
+}
+.ag-chip:hover { border-color: var(--accent); color: var(--ink); }
+.ag-mod-azioni { display: flex; gap: 10px; align-items: center; }
+.ag-butta { margin-left: auto; color: var(--bad); }
+
+.ag-nuova { display: flex; gap: 5px; align-items: center; }
+.ag-nuova input {
+  flex: 1; min-width: 0; padding: 5px 8px; border-radius: 9px; font-size: 12px;
+  background: var(--bg); border: 1px solid var(--accent); color: var(--ink);
+}
+.ag-nuova button { background: none; border: none; color: var(--ink-muted); cursor: pointer; }
+
+.ag-senza { margin-top: 13px; }
+.ag-senza h3 {
+  margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink-muted); font-weight: 650;
+}
+.ag-senza h3 span { margin-left: 5px; }
+.ag-senza { padding: 13px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.ag-senza .kb-link { margin-top: 8px; display: inline-block; font-size: 12px; }
+
+/* Sotto i 900px sette colonne diventano sette strisce illeggibili: la
+   settimana si legge in verticale, e i giorni vuoti spariscono. */
+@media (max-width: 900px) {
+  .ag-giorni { grid-template-columns: 1fr; gap: 5px; }
+  .ag-g { min-height: 0; flex-direction: row; align-items: flex-start; gap: 12px; }
+  .ag-g-testa { flex-direction: column; align-items: flex-start; gap: 1px; min-width: 44px; }
+  .ag-g ul { flex: 1; }
+  .ag-g .ag-piu { margin-left: 0; opacity: 1; }
+  .ag-niente { margin: 0; }
+}
+
+/* Le due viste: calendario ed elenco. Non sono due schermate — sono lo
+   stesso dato guardato in due modi, e la scelta resta nel browser di chi
+   guarda: cambiarla a ogni caricamento è il modo di farla cambiare a
+   nessuno. */
+.ag-viste { display: flex; gap: 2px; padding: 2px; border-radius: 999px; background: var(--surface-2); }
+.ag-viste button {
+  background: none; border: none; cursor: pointer; border-radius: 999px;
+  padding: 4px 12px; font-size: 12px; color: var(--ink-muted);
+  transition: background .15s ease, color .15s ease;
+}
+.ag-viste button:hover { color: var(--ink-secondary); }
+.ag-viste button.on { background: var(--surface-hover); color: var(--ink); }
+
+/* Si trascina per spostare: il giorno sotto il puntatore si accende, o non
+   si sa dove si sta lasciando cadere. */
+.ag-v.task { cursor: grab; }
+.ag-v.task:active { cursor: grabbing; }
+.ag-g.sopra, .ag-senza.sopra {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  opacity: 1;
+}
+
+.ag-elenco { display: grid; gap: 11px; }
+.ag-gr {
+  padding: 13px 16px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.ag-gr h3 {
+  margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink-muted); font-weight: 650;
+}
+.ag-gr h3 span { margin-left: 5px; color: var(--ink-secondary); }
+.ag-gr ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
