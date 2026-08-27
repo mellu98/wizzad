@@ -1445,7 +1445,28 @@ Tabelle: `kb_spazi`, `kb_pagine`, `kb_accessi`, `kb_letture`, `kb_visite`, `kb_t
 
 ## Delivery — il percorso, gli studenti, i coach
 
-Pagina `/admin/delivery`: è la macchina di chi **consegna** il servizio, non una funzione del prodotto, e resta al superadmin. Codice `dashboard/lib/delivery-conti.ts` (**puro**, prove in `scripts/prova-delivery.ts`), `lib/delivery.ts`, `lib/delivery-lettura.ts`.
+Pagina `/admin/delivery`: è la macchina di chi **consegna** il servizio, non una funzione del prodotto, e resta al superadmin.
+
+### Una tabella sola
+
+La schermata è **una riga per cliente, tutto modificabile sulla riga** — la forma che il team usava già in Notion. Non è una scelta estetica: è il posto dove si guarda «chi va richiamato oggi» dieci volte al giorno, e ogni pagina da aprire per cambiare una data è una cosa che non si fa.
+
+Tre regole della tabella:
+
+- **niente pulsante «salva»**: una tabella che si salva è un modulo travestito. Si scrive in una cella, si esce, è scritto — e se la scrittura fallisce la cella torna com'era e lo dice;
+- **quello che è calcolato non si modifica**: call fatte, rimaste, giorni dentro, a che punto è. Sono le colonne che dicono la verità anche quando nessuno ha aggiornato niente, ed è il motivo per cui esiste un software invece di un foglio;
+- **sopra la tabella sta solo ciò che richiede una decisione oggi**: chi è fermo, e cosa manca perché il sistema funzioni. Coach, compensi, procedure e trascrizioni stanno dietro un link — si toccano una volta al mese.
+
+### Un vocabolario solo per «dove sta un cliente»
+
+C'erano tre modi di dirlo — la tappa del percorso, le sessioni del pacchetto, lo stadio del brand — e tre vocabolari che si contraddicono sono peggio di uno impreciso. Ne resta uno: **la tappa**, calcolata dalle call fatte. La colonna `stadio` resta in tabella perché viene dal foglio del cliente, ma sparisce dall'interfaccia.
+
+Stessa cosa per «quante call restano»: `consulenze_acquistate` sullo studente è l'unica sorgente al momento della lettura; il pacchetto **pre-compila**, non decide.
+
+### I gesti che erano due e sono uno
+
+- **assegnare un coach a uno studente** crea l'assegnazione che fa maturare la tranche 1. Erano due gesti e il secondo si dimenticava;
+- **collegare le tappe alle procedure** si fa in blocco leggendo il codice dal titolo: «(0) Onboarding call» è la tappa 0 — è un confronto deterministico, non un'inferenza. Quello che non comincia con «(numero)» resta da collegare a mano, e la risposta dice quante ne ha agganciate invece di far credere di aver finito. Codice `dashboard/lib/delivery-conti.ts` (**puro**, prove in `scripts/prova-delivery.ts`), `lib/delivery.ts`, `lib/delivery-lettura.ts`.
 
 Il modello viene dal manuale del coach e non è stato inventato: **tre fasi, undici procedure, due gate call** con criteri numerici. Le procedure sono già pagine della knowledge base — qui si aggiunge quello che una pagina non è: dove sta ogni studente lungo quel percorso, chi lo segue, e cosa matura in compenso.
 

@@ -154,7 +154,7 @@ export async function mieiStudenti(): Promise<
 /** Uno studente, se è mio. `null` anche quando esiste ma è di un altro coach. */
 export async function mioStudente(id: number): Promise<
   { io: Io; s: SchedaStudente; procedura: { titolo: string; corpo: string; spazio: string; slug: string } | null;
-    tappe: Riga[]; stadi: { codice: string; nome: string; genere: string }[] } | null
+    tappe: Riga[] } | null
 > {
   const tutto = await mieiStudenti();
   if (!tutto) return null;
@@ -166,12 +166,10 @@ export async function mioStudente(id: number): Promise<
   const mp = await mappa();
   const riga = s.prossima.tappa ? mp.righe.find((r) => r.codice === s.prossima.tappa!.codice) : null;
 
-  const [pag, std] = await Promise.all([
-    riga?.pagina_id
-      ? supabase.from("kb_pagine").select("titolo, corpo, slug, kb_spazi(slug)").eq("brand", brand).eq("id", riga.pagina_id).maybeSingle()
-      : Promise.resolve({ data: null }),
-    supabase.from("del_stadi").select("codice, nome, genere").eq("brand", brand).order("ordine"),
-  ]);
+  const pag = riga?.pagina_id
+    ? await supabase.from("kb_pagine").select("titolo, corpo, slug, kb_spazi(slug)")
+        .eq("brand", brand).eq("id", riga.pagina_id).maybeSingle()
+    : { data: null };
 
   const p = pag.data as { titolo: string; corpo: string; slug: string; kb_spazi: { slug: string } | { slug: string }[] | null } | null;
   return {
@@ -181,7 +179,6 @@ export async function mioStudente(id: number): Promise<
       spazio: (Array.isArray(p.kb_spazi) ? p.kb_spazi[0]?.slug : p.kb_spazi?.slug) ?? "",
     } : null,
     tappe: mp.righe,
-    stadi: ((std.data as { codice: string; nome: string; genere: string }[]) ?? []),
   };
 }
 

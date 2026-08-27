@@ -41,6 +41,40 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, tappe: n, nota: n === 0 ? "La mappa c'era già: non è stata toccata." : null });
     }
 
+    // Collegare le tappe alle procedure leggendo il codice dal titolo.
+    //
+    // «(0) Onboarding call» è la tappa 0: è un confronto deterministico, non
+    // un'inferenza, e per quello si può fare in blocco. Quello che NON
+    // comincia con «(numero)» resta da collegare a mano, e la risposta dice
+    // quante ne ha agganciate invece di far credere di aver finito.
+    if (azione === "collega_procedure") {
+      const [tp, pg] = await Promise.all([
+        supabase.from("del_tappe").select("id, codice, pagina_id").eq("brand", BRAND),
+        supabase.from("kb_pagine").select("id, titolo").eq("brand", BRAND).eq("pubblicata", true),
+      ]);
+      const tappe = ((tp.data as { id: number; codice: string; pagina_id: number | null }[]) ?? []);
+      const pagine = ((pg.data as { id: number; titolo: string }[]) ?? []);
+
+      const perCodice = new Map<string, number>();
+      for (const p of pagine) {
+        const m = /^\s*\((\d+)\)/.exec(p.titolo);
+        // Il primo che vince: due pagine per la stessa tappa sono un caso da
+        // guardare a mano, non da risolvere a caso.
+        if (m && !perCodice.has(m[1])) perCodice.set(m[1], p.id);
+      }
+
+      let collegate = 0;
+      for (const t of tappe) {
+        if (t.pagina_id) continue;
+        const pagina = perCodice.get(t.codice);
+        if (!pagina) continue;
+        const { error } = await supabase.from("del_tappe")
+          .update({ pagina_id: pagina }).eq("id", t.id).eq("brand", BRAND);
+        if (!error) collegate += 1;
+      }
+      return NextResponse.json({ ok: true, collegate });
+    }
+
     if (azione === "tappa_salva") {
       const id = num("id");
       if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
@@ -312,7 +346,10 @@ export async function POST(req: Request) {
         consulenze_acquistate: num("consulenze_acquistate"),
       }).select("id").single();
       if (error) throw error;
-      return NextResponse.json({ ok: true, id: (data as { id: number }).id });
+      const nuovoId = (data as { id: number }).id;
+      const coach = num("coach_id");
+      if (coach) await apriAssegnazione(nuovoId, coach, BRAND);
+      return NextResponse.json({ ok: true, id: nuovoId });
     }
 
     if (azione === "studente_salva") {
@@ -328,6 +365,11 @@ export async function POST(req: Request) {
       if ("consulenze_acquistate" in body) patch.consulenze_acquistate = num("consulenze_acquistate");
       const { error } = await supabase.from("del_studenti").update(patch).eq("id", id).eq("brand", BRAND);
       if (error) throw error;
+
+      // Assegnare un coach e far maturare la tranche 1 sono lo STESSO fatto:
+      // erano due gesti, e il secondo si dimenticava. La riga nasce qui, una
+      // volta per coppia — riassegnare allo stesso non ne crea una seconda.
+      if ("coach_id" in body && patch.coach_id) await apriAssegnazione(id, Number(patch.coach_id), BRAND);
       return NextResponse.json({ ok: true });
     }
 
@@ -397,4 +439,25 @@ export async function POST(req: Request) {
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
+}
+
+
+/**
+ * L'assegnazione di un cliente a un coach.
+ *
+ * È la riga che fa maturare la tranche 1, e nasce dal gesto che la causa —
+ * mettere un coach su uno studente — invece di essere un secondo gesto che
+ * si dimentica. Una per coppia: riassegnare allo stesso coach non produce
+ * una seconda tranche.
+ */
+async function apriAssegnazione(studente_id: number, coach_id: number, brand: string) {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("del_assegnazioni")
+    .select("id").eq("brand", brand).eq("studente_id", studente_id).eq("coach_id", coach_id)
+    .maybeSingle();
+  if (data) return;
+  await supabase.from("del_assegnazioni").insert({
+    brand, studente_id, coach_id,
+    assegnato_il: new Date().toISOString().slice(0, 10),
+  });
 }

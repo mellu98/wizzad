@@ -60,9 +60,8 @@ const LINK: [keyof S, string][] = [
   ["gruppo_url", "gruppo WhatsApp"], ["skool_url", "Skool"],
 ];
 
-export default function CoachStudente({ s, tappe, stadi, procedura, proceduraHref, spazio, template }: {
+export default function CoachStudente({ s, tappe, procedura, proceduraHref, spazio, template }: {
   s: S; tappe: Tappa[];
-  stadi: { codice: string; nome: string; genere: string }[];
   procedura: { titolo: string; corpo: string } | null;
   proceduraHref: string | null;
   spazio: string;
@@ -404,13 +403,6 @@ export default function CoachStudente({ s, tappe, stadi, procedura, proceduraHre
               {LINK.map(([k, l]) => (
                 <label key={k}><span>{l}</span><input name={k} defaultValue={(s[k] as string) ?? ""} /></label>
               ))}
-              <label>
-                <span>stadio</span>
-                <select name="stadio" defaultValue={s.stadio ?? ""}>
-                  <option value="">—</option>
-                  {stadi.map((x) => <option key={x.codice} value={x.codice}>{x.nome}</option>)}
-                </select>
-              </label>
             </div>
             <input name="note" defaultValue={s.note ?? ""} placeholder="Note su questo studente" />
             <div className="kb-nuovo-azioni">

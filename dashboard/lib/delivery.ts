@@ -1,7 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
-import { allarmi, PERCORSO, type StatoStudente, type Allarme } from "./delivery-conti";
+import { allarmi, giorniNelPercorso, prossimaTappa, PERCORSO, type StatoStudente, type Allarme } from "./delivery-conti";
 
 // Il delivery, lato server.
 //
@@ -63,49 +63,143 @@ export type Copertura = {
   pagina_id: number | null;
 };
 
-const eu = (v: unknown) => Number(v ?? 0);
+// ── La tabella ────────────────────────────────────────────────────────────
+//
+// È la schermata del delivery, e la forma non è una preferenza: è quella che
+// usate già in Notion. Una riga per cliente, tutto modificabile sulla riga,
+// niente pagine da aprire per cambiare una data.
+//
+// Le colonne calcolate — quante call ha fatto, quante ne restano, a che punto
+// è, da quanti giorni — restano calcolate. Le altre si scrivono qui.
 
-/** La plancia del delivery: chi va richiamato, chi c'è, com'è coperto il manuale. */
-export async function plancia(): Promise<{
-  brand: string;
-  studenti: Studente[];
-  allarmi: Allarme[];
-  coach: Coach[];
-  copertura: Copertura[];
-  daLeggere: number;
-  proposte: number;
+export type Riga = {
+  id: number;
+  nome: string;
+  stato: string;
+  pacchetto: string;
+  coach_id: number | null;
+  coach: string | null;
+  iniziato_il: string | null;
+  consulenze_acquistate: number | null;
+  /** il codice della tappa a cui è arrivato: lo aggiorna una call, o lo scrivi tu */
+  stadio: string | null;
+  email: string | null;
+  whatsapp: string | null;
+  sito_url: string | null;
+  store_url: string | null;
+  drive_url: string | null;
+  gruppo_url: string | null;
+  skool_url: string | null;
+  note: string | null;
+
+  // calcolate, non scritte
+  call_fatte: number;
+  rimaste: number | null;
+  giorni: number | null;
+  ultima_call: string | null;
+  prossima_call: string | null;
+  /** la tappa che tocca adesso, dalle call fatte */
+  prossima_tappa: string | null;
+  prossima_nome: string | null;
+  giorni_da_ultima: number | null;
+};
+
+export type Opzioni = {
+  coach: { id: number; nome: string; accesso: boolean }[];
+  pacchetti: { codice: string; nome: string; call_incluse: number | null; fee_coach: number | null }[];
+  tappe: { id: number; codice: string; nome: string; tipo: string; pagina_id: number | null }[];
+};
+
+/** Tutto quello che serve alla tabella, in un giro solo. */
+export async function tabella(): Promise<{
+  righe: Riga[]; opzioni: Opzioni; allarmi: Allarme[];
+  daLeggere: number; proposte: number; senzaProcedura: number;
 }> {
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
 
-  const [st, co, cop, tappe, tr, integ] = await Promise.all([
-    supabase.from("v_del_studente_stato").select("*").eq("brand", brand),
-    supabase.from("del_coach").select("*").eq("brand", brand).order("nome"),
-    supabase.from("v_del_copertura").select("*").eq("brand", brand),
-    supabase.from("del_tappe").select("id, pagina_id").eq("brand", brand),
+  const [st, ca, co, pk, tp, tr, integ] = await Promise.all([
+    supabase.from("del_studenti").select("*").eq("brand", brand).order("nome"),
+    supabase.from("del_call").select("id, studente_id, tappa_id, quando, stato")
+      .eq("brand", brand).order("quando"),
+    supabase.from("del_coach").select("id, nome, accesso").eq("brand", brand)
+      .eq("stato", "attivo").order("nome"),
+    supabase.from("del_pacchetti").select("codice, nome, call_incluse, fee_coach")
+      .eq("brand", brand).eq("attivo", true).order("ordine"),
+    supabase.from("del_tappe").select("id, codice, nome, tipo, pagina_id")
+      .eq("brand", brand).order("ordine"),
     supabase.from("del_trascrizioni").select("id", { count: "exact", head: true })
       .eq("brand", brand).eq("stato", "da_leggere"),
     supabase.from("del_integrazioni").select("id", { count: "exact", head: true })
       .eq("brand", brand).eq("stato", "proposta"),
   ]);
 
-  const studenti = ((st.data as Studente[]) ?? []);
+  type S = Riga & { consulenze_acquistate: number | null };
+  const studenti = ((st.data as S[]) ?? []);
+  const call = ((ca.data as { id: number; studente_id: number; tappa_id: number | null; quando: string; stato: string }[]) ?? []);
+  const tappe = ((tp.data as Opzioni["tappe"]) ?? []);
+  const pacchetti = ((pk.data as Opzioni["pacchetti"]) ?? []);
+  const perId = new Map(tappe.map((t) => [t.id, t.codice]));
+  const percorso = tappe.map((t) => ({
+    codice: t.codice, nome: t.nome, fase: "A" as const,
+    settimana_da: null, settimana_a: null,
+    tipo: t.tipo as "call" | "loop" | "gate" | "asincrona",
+    maturita: "consolidata" as const, durata_min: null,
+  }));
+
+  const oggi = Date.now();
+  const righe: Riga[] = studenti.map((s) => {
+    const sue = call.filter((c) => c.studente_id === s.id)
+      .map((c) => ({ id: c.id, tappa: c.tappa_id ? perId.get(c.tappa_id) ?? null : null, quando: c.quando, stato: c.stato }));
+    const fatte = sue.filter((c) => c.stato === "fatta");
+    const ultima = fatte[fatte.length - 1] ?? null;
+    const futura = sue.find((c) => c.stato === "programmata" && new Date(c.quando).getTime() >= oggi);
+
+    // Quante ne restano: `consulenze_acquistate` se c'è, altrimenti quelle
+    // del pacchetto. Una sorgente sola al momento della lettura — il
+    // pacchetto pre-compila, non decide.
+    const tetto = s.consulenze_acquistate
+      ?? pacchetti.find((p) => p.codice === s.pacchetto)?.call_incluse
+      ?? null;
+    const p = prossimaTappa(percorso, sue);
+
+    return {
+      ...s,
+      coach: null, // riempito sotto
+      call_fatte: fatte.length,
+      rimaste: tetto === null ? null : Math.max(0, tetto - fatte.length),
+      giorni: giorniNelPercorso(s.iniziato_il),
+      ultima_call: ultima?.quando ?? null,
+      prossima_call: futura?.quando ?? null,
+      // Lo «step attuale» è la tappa che tocca: una sola parola per dire dove
+      // sta un cliente, invece di tre che si contraddicono.
+      prossima_tappa: p.tappa?.codice ?? null,
+      prossima_nome: p.tappa?.nome ?? null,
+      giorni_da_ultima: ultima ? Math.floor((oggi - new Date(ultima.quando).getTime()) / 86_400_000) : null,
+    };
+  });
+
+  const nomiCoach = new Map(((co.data as Opzioni["coach"]) ?? []).map((c) => [c.id, c.nome]));
+  for (const r of righe) r.coach = r.coach_id ? nomiCoach.get(r.coach_id) ?? null : null;
+
+  const perAllarmi: StatoStudente[] = righe.map((r) => ({
+    studente_id: r.id, nome: r.nome, stato: r.stato,
+    ultima_tappa: r.prossima_tappa, ritardo_settimane: null,
+    giorni_da_ultima: r.giorni_da_ultima, prossima_call: r.prossima_call,
+    call_saltate: 0,
+  }));
+
   return {
-    brand,
-    studenti,
-    allarmi: allarmi(studenti),
-    coach: ((co.data as Coach[]) ?? []),
-    copertura: (() => {
-      const agganci = new Map(((tappe.data as { id: number; pagina_id: number | null }[]) ?? [])
-        .map((t) => [t.id, t.pagina_id]));
-      return ((cop.data as Copertura[]) ?? [])
-        .map((c) => ({ ...c, pagina_id: agganci.get(c.tappa_id) ?? null }))
-        .sort((a, b) => ordineTappa(a.codice) - ordineTappa(b.codice));
-    })(),
+    righe,
+    opzioni: { coach: ((co.data as Opzioni["coach"]) ?? []), pacchetti, tappe },
+    allarmi: allarmi(perAllarmi),
     daLeggere: tr.count ?? 0,
     proposte: integ.count ?? 0,
+    senzaProcedura: tappe.filter((t) => !t.pagina_id).length,
   };
 }
+
+const eu = (v: unknown) => Number(v ?? 0);
 
 /** L'ordine del percorso, non quello alfabetico: «10» viene dopo «9». */
 function ordineTappa(codice: string): number {

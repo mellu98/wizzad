@@ -45,7 +45,6 @@ export default async function CoachStudentePage({ params }: { params: Promise<{ 
         <CoachStudente
           s={d.s}
           tappe={d.tappe}
-          stadi={d.stadi}
           procedura={d.procedura}
           proceduraHref={d.procedura && spazioSlug ? `/procedure/${spazioSlug}/${d.procedura.slug}` : null}
           spazio={spazioSlug}

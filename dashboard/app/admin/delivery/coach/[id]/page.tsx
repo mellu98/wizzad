@@ -41,7 +41,7 @@ export default async function CoachPage({ params }: { params: Promise<{ id: stri
       </div>
       <AdminNav />
       <div>
-        <Link className="kb-back" href="/admin/delivery">← delivery</Link>
+        <Link className="kb-back" href="/admin/delivery/coach">← coach</Link>
 
         <div className="del-testa">
           <div>
