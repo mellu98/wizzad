@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apriPagina, apriSpazio, templateDi } from "@/lib/kb";
+import { apriPagina, apriSpazio, templateDi, versioniDi } from "@/lib/kb";
 import { inOrdine } from "@/lib/kb-conti";
 import ProcedurePagina from "@/components/ProcedurePagina";
 import ProcedureTemplate from "@/components/ProcedureTemplate";
 import ProcedureVisita from "@/components/ProcedureVisita";
+import ProcedureVersioni from "@/components/ProcedureVersioni";
 
 export default async function KbPagina({ slugSpazio, slugPagina, base }: {
   slugSpazio: string; slugPagina: string; base: string;
@@ -21,6 +22,7 @@ export default async function KbPagina({ slugSpazio, slugPagina, base }: {
   const dopo = i >= 0 && i < ordine.length - 1 ? ordine[i + 1] : null;
   const dentro = `${base}/${aperta.spazio.slug}`;
   const template = await templateDi(aperta.spazio.id, aperta.pagina.id);
+  const versioni = await versioniDi(slugSpazio, aperta.pagina.id);
 
   return (
     <>
@@ -40,6 +42,10 @@ export default async function KbPagina({ slugSpazio, slugPagina, base }: {
         iniziali={template}
         puoScrivere={aperta.puoScrivere}
       />
+
+      {versioni && versioni.length > 0 && (
+        <ProcedureVersioni spazio={aperta.spazio.slug} paginaId={aperta.pagina.id} versioni={versioni} />
+      )}
 
       <nav className="kb-passi">
         {prima ? <Link className="kb-passo" href={`${dentro}/${prima.slug}`}>← {prima.titolo}</Link> : <span />}

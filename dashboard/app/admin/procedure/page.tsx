@@ -10,7 +10,8 @@ export const metadata = { title: "Procedure — Superadmin" };
 // Non sono una stanza del prodotto: sono la cassetta degli attrezzi di chi il
 // prodotto lo consegna. Un cliente non le compra e non le vede — le vede chi
 // lavora qui, e chi viene invitato a un singolo spazio.
-export default function AdminProcedurePage() {
+export default async function AdminProcedurePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams;
   return (
     <div className="adm">
       <div className="topbar">
@@ -28,7 +29,7 @@ export default function AdminProcedurePage() {
         </p>
       </div>
 
-      <KbElenco base="/admin/procedure" />
+      <KbElenco base="/admin/procedure" q={q ?? ""} />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { utenteCorrente } from "@/lib/auth";
 import {
-  permesso, spaziVisibili, albero, avanzamento, slug,
+  permesso, spaziVisibili, albero, avanzamento, slug, estratto,
   type Accesso, type Chi, type Pagina, type Spazio,
 } from "./kb-conti";
 
@@ -295,4 +295,121 @@ export async function templateDi(spazio_id: number, pagina_id: number | null): P
   q = pagina_id ? q.or(`pagina_id.eq.${pagina_id},pagina_id.is.null`) : q.is("pagina_id", null);
   const { data } = await q.order("ordine");
   return ((data as Template[]) ?? []);
+}
+
+
+// ── Lo storico di una pagina ──────────────────────────────────────────────
+//
+// Una procedura si corregge leggendo le trascrizioni delle call vere, quindi
+// cambia spesso. Salvare la versione di prima e non farla vedere a nessuno è
+// mezzo lavoro: la domanda che serve è «cosa diceva la procedura il giorno in
+// cui quel coach l'ha eseguita?».
+
+export type Versione = {
+  id: number; titolo: string; corpo: string;
+  motivo: string | null; scritta_da: string | null; creato_il: string;
+};
+
+/** Le versioni precedenti di una pagina. Solo per chi può scriverla. */
+export async function versioniDi(spazioSlug: string, paginaId: number): Promise<Versione[] | null> {
+  const aperto = await apriSpazio(spazioSlug);
+  if (!aperto?.puoScrivere) return null;
+  const { data } = await getServerSupabase().from("kb_pagine_versioni")
+    .select("id, titolo, corpo, motivo, scritta_da, creato_il")
+    .eq("brand", await brandAttivo()).eq("pagina_id", paginaId)
+    .order("creato_il", { ascending: false }).limit(20);
+  return ((data as Versione[]) ?? []);
+}
+
+/**
+ * Riporta una pagina a una versione precedente.
+ *
+ * Il ripristino è a sua volta una scrittura: prima di rimettere il vecchio si
+ * salva l'attuale. Senza, tornare indietro sarebbe l'unica operazione che
+ * cancella qualcosa in un sistema costruito per non cancellare niente.
+ */
+export async function ripristina(spazioSlug: string, paginaId: number, versioneId: number): Promise<string | null> {
+  const aperto = await apriSpazio(spazioSlug);
+  if (!aperto?.puoScrivere) return "Su questo spazio hai la sola lettura.";
+  const brand = await brandAttivo();
+  const chi = await chiGuarda();
+  const supabase = getServerSupabase();
+
+  const [{ data: v }, { data: p }] = await Promise.all([
+    supabase.from("kb_pagine_versioni").select("titolo, corpo").eq("brand", brand).eq("id", versioneId).maybeSingle(),
+    supabase.from("kb_pagine").select("titolo, corpo").eq("brand", brand).eq("id", paginaId).maybeSingle(),
+  ]);
+  const vecchia = v as { titolo: string; corpo: string } | null;
+  const attuale = p as { titolo: string; corpo: string } | null;
+  if (!vecchia || !attuale) return "Versione o pagina inesistente.";
+
+  await supabase.from("kb_pagine_versioni").insert({
+    brand, pagina_id: paginaId, titolo: attuale.titolo, corpo: attuale.corpo,
+    motivo: "sostituita da un ripristino", scritta_da: chi.email,
+  });
+  const { error } = await supabase.from("kb_pagine")
+    .update({ corpo: vecchia.corpo, aggiornato_da: chi.email, aggiornato_il: new Date().toISOString() })
+    .eq("brand", brand).eq("id", paginaId);
+  return error ? error.message : null;
+}
+
+
+// ── La ricerca ────────────────────────────────────────────────────────────
+//
+// Con quasi trecento pagine, scorrere l'indice non è più navigare: è cercare
+// a occhio. E chi apre il manuale dieci minuti prima di una call cerca una
+// parola — «landed cost», «MOQ», «greenscreen» — non un capitolo.
+//
+// Cerca solo negli spazi che questa persona può già aprire: la ricerca non è
+// una porta di servizio.
+
+export type Risultato = {
+  pagina_id: number; titolo: string; slug: string;
+  spazio: string; spazio_slug: string;
+  /** dove cade la parola, con il testo attorno */
+  estratto: string;
+  /** vero quando la parola sta nel titolo: quelli vengono prima */
+  nelTitolo: boolean;
+};
+
+export async function cerca(q: string, limite = 40): Promise<{ chi: Chi; risultati: Risultato[] }> {
+  const chi = await chiGuarda();
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+  const testo = q.trim();
+  if (testo.length < 2) return { chi, risultati: [] };
+
+  const [sp, ac] = await Promise.all([
+    supabase.from("kb_spazi").select("*").eq("brand", brand).order("ordine"),
+    supabase.from("kb_accessi").select("spazio_id, email, ruolo").eq("brand", brand),
+  ]);
+  const visibili = spaziVisibili(chi, ((sp.data as Spazio[]) ?? []), ((ac.data as Accesso[]) ?? []), brand);
+  if (!visibili.length) return { chi, risultati: [] };
+
+  const perId = new Map(visibili.map((s) => [s.id, s]));
+  // Il `%` va scortato: in `ilike` è un jolly, e una ricerca di «100%» senza
+  // scorta diventa una ricerca di «100» seguito da qualunque cosa.
+  const sicuro = testo.replace(/[%_\\]/g, (c) => "\\" + c);
+  const { data } = await supabase.from("kb_pagine")
+    .select("id, titolo, slug, spazio_id, corpo, ordine")
+    .eq("brand", brand).eq("pubblicata", true)
+    .in("spazio_id", visibili.map((s) => s.id))
+    .or(`titolo.ilike.%${sicuro}%,corpo.ilike.%${sicuro}%`)
+    .limit(limite * 2);
+
+  const righe = ((data as { id: number; titolo: string; slug: string; spazio_id: number; corpo: string; ordine: number }[]) ?? []);
+  const risultati = righe.map((r) => {
+    const s = perId.get(r.spazio_id)!;
+    return {
+      pagina_id: r.id, titolo: r.titolo, slug: r.slug,
+      spazio: s.nome, spazio_slug: s.slug,
+      estratto: estratto(r.corpo ?? "", testo),
+      nelTitolo: r.titolo.toLowerCase().includes(testo.toLowerCase()),
+    };
+  });
+
+  // Nel titolo prima: chi cerca «landed cost» e ha una pagina che si chiama
+  // così non vuole prima le nove che la citano.
+  risultati.sort((a, b) => Number(b.nelTitolo) - Number(a.nelTitolo) || a.titolo.localeCompare(b.titolo));
+  return { chi, risultati: risultati.slice(0, limite) };
 }

@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { elencoSpazi } from "@/lib/kb";
+import { cerca, elencoSpazi } from "@/lib/kb";
+import { pezziEvidenziati } from "@/lib/kb-conti";
 import ProcedureNuovoSpazio from "@/components/ProcedureNuovoSpazio";
+import ProcedureCerca from "@/components/ProcedureCerca";
 
 // L'elenco degli spazi.
 //
@@ -11,7 +13,7 @@ import ProcedureNuovoSpazio from "@/components/ProcedureNuovoSpazio";
 //
 // `base` è la radice dei link, non una preferenza di stile: sotto /admin la
 // pagina di uno spazio è un'altra rotta.
-export default async function KbElenco({ base }: { base: string }) {
+export default async function KbElenco({ base, q = "" }: { base: string; q?: string }) {
   const { chi, spazi } = await elencoSpazi();
   const gestisce = chi.ruolo === "superadmin";
   // Un vuoto ha cause diverse a seconda di chi guarda, e dire la causa
@@ -23,8 +25,40 @@ export default async function KbElenco({ base }: { base: string }) {
       ? "Il manuale non è ancora stato caricato. Lo carica il capo team dalla plancia."
       : "Non sei stato invitato a nessuno spazio.";
 
+  // La ricerca prende il posto dell'elenco: chi ha scritto una domanda vuole
+  // la risposta, non gli spazi.
+  if (q.trim().length >= 2) {
+    const { risultati } = await cerca(q);
+    return (
+      <>
+        <ProcedureCerca base={base} valore={q} />
+        <p className="kb-cerca-n">
+          {risultati.length === 0
+            ? `Nessuna pagina contiene «${q}».`
+            : `${risultati.length} ${risultati.length === 1 ? "pagina contiene" : "pagine contengono"} «${q}».`}
+        </p>
+        <ul className="kb-ris">
+          {risultati.map((r) => (
+            <li key={r.pagina_id}>
+              <Link href={`${base}/${r.spazio_slug}/${r.slug}`}>
+                <b>{r.titolo}</b>
+                <span className="kb-ris-sp">{r.spazio}</span>
+                <span className="kb-ris-e">
+                  {pezziEvidenziati(r.estratto, q).map((p, i) =>
+                    p.on ? <mark key={i}>{p.t}</mark> : <span key={i}>{p.t}</span>)}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+
   return (
     <>
+      <ProcedureCerca base={base} valore={q} />
+
       {spazi.length === 0 ? (
         <p className="kb-vuoto">{vuoto}</p>
       ) : (

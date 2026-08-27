@@ -403,3 +403,45 @@ export function minutiDiLettura(corpo: string): number {
   const parole = corpo.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(parole / 200));
 }
+
+
+/**
+ * Il pezzo di testo attorno a una parola cercata.
+ *
+ * Un risultato senza contesto è un titolo: dice dove, non se è quello giusto.
+ * Il taglio si ferma al confine di una parola — spezzarla a metà fa sembrare
+ * il risultato un errore.
+ */
+export function estratto(corpo: string, cerca: string, intorno = 90): string {
+  const testo = corpo.replace(/\s+/g, " ").trim();
+  const q = cerca.trim().toLowerCase();
+  if (!q) return testo.slice(0, intorno * 2);
+  const i = testo.toLowerCase().indexOf(q);
+  if (i < 0) return testo.slice(0, intorno * 2);
+
+  let da = Math.max(0, i - intorno);
+  let a = Math.min(testo.length, i + q.length + intorno);
+  if (da > 0) { const sp = testo.indexOf(" ", da); if (sp > 0 && sp < i) da = sp + 1; }
+  if (a < testo.length) { const sp = testo.lastIndexOf(" ", a); if (sp > i + q.length) a = sp; }
+
+  return (da > 0 ? "…" : "") + testo.slice(da, a) + (a < testo.length ? "…" : "");
+}
+
+/** Dove cade la parola cercata dentro l'estratto: per accenderla, non per tagliarla. */
+export function pezziEvidenziati(testo: string, cerca: string): { t: string; on: boolean }[] {
+  const q = cerca.trim();
+  if (!q) return [{ t: testo, on: false }];
+  const out: { t: string; on: boolean }[] = [];
+  const basso = testo.toLowerCase();
+  const qb = q.toLowerCase();
+  let da = 0;
+  for (;;) {
+    const i = basso.indexOf(qb, da);
+    if (i < 0) break;
+    if (i > da) out.push({ t: testo.slice(da, i), on: false });
+    out.push({ t: testo.slice(i, i + q.length), on: true });
+    da = i + q.length;
+  }
+  if (da < testo.length) out.push({ t: testo.slice(da), on: false });
+  return out.length ? out : [{ t: testo, on: false }];
+}

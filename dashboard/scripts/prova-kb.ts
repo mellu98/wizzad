@@ -10,7 +10,7 @@
 
 import {
   permesso, spaziVisibili, albero, inOrdine, avanzamento, slug,
-  indiceInterno, ancore, senzaTitoloDoppio,
+  indiceInterno, ancore, senzaTitoloDoppio, estratto, pezziEvidenziati,
   blocchi, inline, minutiDiLettura,
   type Spazio, type Pagina, type Accesso,
 } from "../lib/kb-conti";
@@ -227,6 +227,25 @@ prova("un titolo diverso resta dov'è",
   senzaTitoloDoppio(bl, "Un'altra pagina").length === bl.length);
 prova("una pagina che comincia con del testo non perde niente",
   senzaTitoloDoppio(blocchi("solo testo\n\n## Titolo"), "solo testo").length === 2);
+
+
+console.log("\n— La ricerca —");
+const lungo = "Il prezzo unitario non è il costo. Il costo è il landed cost, cioè quanto ti costa davvero un pezzo una volta arrivato in magazzino, spedizione compresa.";
+prova("l'estratto contiene la parola cercata",
+  estratto(lungo, "landed cost").includes("landed cost"));
+prova("l'estratto dichiara che è tagliato",
+  estratto(lungo, "magazzino").startsWith("…"));
+prova("una parola che non c'è restituisce l'inizio, non il vuoto",
+  estratto(lungo, "zzz").length > 0);
+prova("senza domanda l'estratto è l'inizio del testo",
+  estratto(lungo, "").startsWith("Il prezzo"));
+
+prova("l'evidenziazione trova tutte le occorrenze",
+  pezziEvidenziati("costo, costo e ancora costo", "costo").filter((p) => p.on).length === 3);
+prova("l'evidenziazione non bada alle maiuscole",
+  pezziEvidenziati("Landed Cost", "landed").some((p) => p.on && p.t === "Landed"));
+prova("senza domanda niente è evidenziato",
+  pezziEvidenziati("testo", "").every((p) => !p.on));
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);

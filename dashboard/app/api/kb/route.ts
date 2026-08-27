@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { registra, ipDi } from "@/lib/audit";
-import { apriSpazio, apriVisita, aggiornaVisita, chiGuarda, segnaLetta, slugLibero } from "@/lib/kb";
+import { apriSpazio, apriVisita, aggiornaVisita, chiGuarda, segnaLetta, slugLibero, ripristina } from "@/lib/kb";
 import { slug } from "@/lib/kb-conti";
 import { creaIdentita } from "@/lib/identita";
 import { daHtml, sembraHtml, spezza, staccaTemplate, tagliPossibili, type PaginaImport } from "@/lib/kb-importa";
@@ -102,6 +102,14 @@ export async function POST(req: Request) {
 
     if (!aperto?.puoScrivere) {
       return NextResponse.json({ ok: false, error: "Su questo spazio hai la sola lettura." }, { status: 403 });
+    }
+
+    if (azione === "ripristina") {
+      const pid = Number(body.pagina_id), vid = Number(body.versione_id);
+      if (!pid || !vid) return NextResponse.json({ ok: false, error: "servono pagina e versione" }, { status: 400 });
+      const err = await ripristina(slugSpazio, pid, vid);
+      if (err) return NextResponse.json({ ok: false, error: err }, { status: 400 });
+      return NextResponse.json({ ok: true });
     }
 
     // ── Le pagine ─────────────────────────────────────────────────────────
