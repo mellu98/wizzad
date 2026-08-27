@@ -35,6 +35,12 @@ export function daHtml(html: string): string {
   // Script e stile portano dentro parole che non sono testo: via per primi,
   // o i loro contenuti finiscono in mezzo alle procedure.
   s = s.replace(/<(script|style|head|nav|noscript)[^>]*>[\s\S]*?<\/\1>/gi, " ");
+  // Le etichette di stato — «consolidata», «in evoluzione» — sono pastiglie
+  // dentro il titolo, non parte del titolo. Lasciate lì, la pagina si chiama
+  // «Onboarding + ricerca prodotto AI consolidata», e quel nome poi non
+  // combacia più con niente: né con la tappa, né con quello che il coach
+  // cerca. Sono decorazione dell'export e si tolgono.
+  s = s.replace(/<span[^>]*class="[^"]*\b(pill|badge|chip|tag)\b[^"]*"[^>]*>[\s\S]*?<\/span>/gi, " ");
   s = s.replace(/<br\s*\/?>/gi, "\n");
   s = s.replace(/<hr\s*\/?>/gi, "\n---\n");
   s = s.replace(/<h([1-6])[^>]*>/gi, (_, n: string) => `\n\n${"#".repeat(Number(n))} `);
@@ -213,8 +219,13 @@ export function staccaTemplate(corpo: string): TemplateStaccato[] {
   const da = corpo.search(/📋\s*RECAP/);
   if (da >= 0) {
     // Il recap finisce dove comincia la sezione dopo: senza questo confine si
-    // porterebbe dietro il troubleshooting.
-    const dopo = corpo.indexOf("\n## ", da);
+    // porterebbe dietro il troubleshooting. E finisce anche alla chiusura del
+    // blocco di codice che lo contiene, quando è scritto dentro uno: senza,
+    // il template si porterebbe dietro i tre apici e tutto il resto della
+    // procedura fino al titolo successivo.
+    const confini = [corpo.indexOf("\n## ", da), corpo.indexOf("\n```", da)]
+      .filter((x) => x > da);
+    const dopo = confini.length ? Math.min(...confini) : -1;
     const testo = corpo.slice(da, dopo > da ? dopo : undefined).trim();
     if (testo) {
       out.push({

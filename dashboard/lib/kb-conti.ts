@@ -213,6 +213,7 @@ export type Blocco =
   | { b: "spunta"; voci: { fatta: boolean; testo: Inline[] }[] }
   | { b: "citazione"; testo: Inline[] }
   | { b: "codice"; lingua: string | null; testo: string }
+  | { b: "tabella"; intestazioni: Inline[][]; righe: Inline[][][] }
   | { b: "riga" };
 
 /**
@@ -294,6 +295,26 @@ export function blocchi(corpo: string): Blocco[] {
       const ult = out[out.length - 1];
       if (ult?.b === "spunta") ult.voci.push(voce);
       else out.push({ b: "spunta", voci: [voce] });
+      continue;
+    }
+
+    // Una tabella si riconosce solo con la riga dopo: `| a | b |` da solo è
+    // testo, e diventa tabella soltanto se sotto c'è la riga di separazione.
+    // Senza questo controllo qualunque frase con delle barre verticali
+    // diventerebbe una griglia di una colonna.
+    if (r.trim().startsWith("|") && /^\s*\|[\s:|-]*-[\s:|-]*\|\s*$/.test(righe[i + 1] ?? "")) {
+      chiudiPara();
+      const celle = (riga: string) =>
+        riga.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => inline(c.trim()));
+      const intestazioni = celle(r);
+      const corpoRighe: Inline[][][] = [];
+      i += 2;
+      while (i < righe.length && righe[i].trim().startsWith("|")) {
+        corpoRighe.push(celle(righe[i]));
+        i += 1;
+      }
+      i -= 1;
+      out.push({ b: "tabella", intestazioni, righe: corpoRighe });
       continue;
     }
 

@@ -24,6 +24,15 @@ const html = `<!doctype html><html><head><style>.x{color:red}</style>
 <p>Con &amp; e &laquo;virgolette&raquo; e un&rsquo;apostrofo.</p></body></html>`;
 
 const t = daHtml(html);
+// Le etichette di stato sono pastiglie dentro il titolo, non parte del
+// titolo: lasciate lì, la pagina si chiama «Onboarding consolidata» e quel
+// nome non combacia più con la tappa che dovrebbe agganciare.
+prova("una pastiglia di stato non entra nel titolo",
+  daHtml('<h2>Onboarding + ricerca prodotto <span class="pill p-ok">consolidata</span></h2>').trim()
+    === "## Onboarding + ricerca prodotto");
+prova("uno span normale dentro un titolo resta",
+  daHtml("<h2>Titolo con <span>una parola</span> dentro</h2>").includes("una parola"));
+
 prova("i titoli diventano cancelletti col loro livello",
   t.includes("# Manuale") && t.includes("## Il mestiere"));
 prova("le voci di elenco diventano trattini", t.includes("- Giudizio") && t.includes("- Sblocco"));

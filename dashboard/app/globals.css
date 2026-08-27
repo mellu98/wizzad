@@ -15724,8 +15724,26 @@ body:has(.lp2) { background: #faf9f6; }
 .dt-avvisi a:hover { color: var(--accent); }
 
 .dt-barra { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-.dt-cerca { flex: 0 1 260px; }
 .dt-barra .tk-btn { margin-left: auto; }
+
+/* La ricerca era un campo senza stile, cioè il riquadro bianco del browser
+   in mezzo a una pagina scura. Un campo non dichiarato non è neutro: prende
+   l'aspetto di un altro sistema. */
+.dt-cerca {
+  flex: 0 1 260px; padding: 7px 12px; font-size: 13px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--ink);
+  transition: border-color .15s ease, background .15s ease;
+}
+.dt-cerca::placeholder { color: var(--ink-muted); }
+.dt-cerca:hover { border-color: var(--border-strong); }
+.dt-cerca:focus { outline: none; border-color: var(--accent); background: var(--bg); }
+
+.dt-solo {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12.5px; color: var(--ink-secondary); cursor: pointer; user-select: none;
+}
+.dt-conta { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
 .dt-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .dt { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -15783,7 +15801,14 @@ select.dt-in { cursor: pointer; }
 
 .dt-nuova > td { background: var(--surface-2); padding: 12px 14px; }
 .dt-nuova-form { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
-.dt-nuova-form input, .dt-nuova-form select { font-size: 12.5px; padding: 7px 9px; }
+/* Stesso motivo della ricerca: un campo senza sfondo dichiarato prende il
+   bianco del browser, cioè l'aspetto di un altro sistema dentro il nostro. */
+.dt-nuova-form input, .dt-nuova-form select {
+  font-size: 12.5px; padding: 7px 9px; border-radius: 9px;
+  background: var(--bg); border: 1px solid var(--border-strong); color: var(--ink);
+}
+.dt-nuova-form input::placeholder { color: var(--ink-muted); }
+.dt-nuova-form input:focus, .dt-nuova-form select:focus { outline: none; border-color: var(--accent); }
 .dt-nuova-form input[name="nome"] { flex: 1 1 200px; }
 
 /* L'elenco dei coach */
@@ -16041,3 +16066,103 @@ a.ag-titolo:hover { color: var(--accent); }
 }
 .ag-gr h3 span { margin-left: 5px; color: var(--ink-secondary); }
 .ag-gr ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+
+/* Le tabelle di una procedura: il tabellone dei giri, i criteri di una gate.
+   Scorrono dentro il loro contenitore — una procedura con sei colonne non
+   deve far scorrere la pagina di lato. */
+.kb-tab { overflow-x: auto; margin: 16px 0; }
+.kb-tab table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.kb-tab th, .kb-tab td {
+  border: 1px solid var(--border); padding: 9px 12px;
+  text-align: left; vertical-align: top; line-height: 1.5;
+}
+.kb-tab th {
+  background: var(--surface-2); color: var(--ink);
+  font-weight: 620; font-size: 12px; letter-spacing: .03em;
+}
+.kb-tab td { color: var(--ink-secondary); }
+
+/* Quello che l'import toglie si dichiara prima di importare. */
+.kb-nota {
+  margin: 12px 0 0; padding: 10px 13px; border-radius: 11px;
+  background: color-mix(in srgb, var(--series-3) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--series-3) 28%, transparent);
+  font-size: 12.5px; line-height: 1.55; color: var(--ink-secondary);
+}
+
+/* Le spunte prendono l'accento del prodotto: la casella blu del sistema è
+   l'unico pezzo di un'altra interfaccia rimasto in pagina. */
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+
+/* ── Il fondo dei campi ────────────────────────────────────────────────────
+   Un campo senza sfondo dichiarato non è neutro: prende il bianco del
+   browser, cioè l'aspetto di un altro sistema dentro il nostro. È il modo in
+   cui un riquadro bianco compare in una pagina scura senza che nessuno
+   l'abbia scritto — è successo alla ricerca del delivery.
+
+   Sta come selettore di ELEMENTO di proposito: qualunque classe di
+   componente lo batte per specificità, quindi questo vale solo dove non è
+   stato deciso niente. Non è uno stile, è una rete. */
+input[type="text"], input[type="search"], input[type="email"], input[type="url"],
+input[type="tel"], input[type="number"], input[type="password"], input[type="date"],
+input[type="time"], input[type="datetime-local"], input:not([type]),
+select, textarea {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--ink);
+  padding: 7px 11px;
+  font: inherit;
+  font-size: 13px;
+}
+input::placeholder, textarea::placeholder { color: var(--ink-muted); }
+select { cursor: pointer; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+/* Un valore che si legge e non si scrive: il percorso lo dice il pacchetto,
+   e un campo modificabile sarebbe una seconda verità sullo stesso fatto. */
+.dt-fisso { font-size: 12.5px; color: var(--ink-secondary); padding: 5px 0; }
+
+/* ── I percorsi e le loro tappe ─────────────────────────────────────────── */
+
+.pt { display: grid; gap: 22px; }
+.pt-p {
+  padding: 18px 20px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border);
+}
+.pt-p-testa { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.pt-p-testa > div { display: flex; align-items: baseline; gap: 9px; flex: 1 1 300px; }
+.pt-nome { font-size: 16px; font-weight: 620; color: var(--ink); max-width: 340px; }
+.pt-cod {
+  font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--ink-muted); border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px;
+}
+.pt-conta { font-size: 12px; color: var(--ink-muted); }
+.pt-nota { width: 100%; font-size: 12.5px; margin: 6px 0 12px; color: var(--ink-secondary); }
+
+.pt-vuoto {
+  margin: 10px 0; padding: 12px 15px; border-radius: 12px;
+  background: var(--bg); border: 1px dashed var(--border-strong);
+  font-size: 12.5px; line-height: 1.6; color: var(--ink-secondary);
+}
+
+.pt-tab { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 10px; }
+.pt-tab th {
+  text-align: left; padding: 7px 8px; font-size: 10px; letter-spacing: .09em;
+  text-transform: uppercase; color: var(--ink-muted); font-weight: 500;
+  border-bottom: 1px solid var(--border);
+}
+.pt-tab td { padding: 3px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.pt-tab tr:last-child td { border-bottom: 0; }
+/* Una tappa senza procedura è un buco, e si vede senza doverlo cercare. */
+.pt-tab tr.senza td:first-child { box-shadow: inset 2px 0 0 var(--series-3); }
+.pt-c { font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.pt-butta { color: var(--bad); font-size: 12px; }
+.pt-nuova { margin-top: 10px; }
+.pt-orfane { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; }
+
+.del-collega {
+  font-size: 12px; padding: 5px 8px; border-radius: 8px; max-width: 240px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--ink-secondary);
+}
+.del-collega:focus { outline: none; border-color: var(--accent); }

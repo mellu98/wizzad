@@ -83,6 +83,8 @@ export type Riga = {
   consulenze_acquistate: number | null;
   /** il codice della tappa a cui è arrivato: lo aggiorna una call, o lo scrivi tu */
   stadio: string | null;
+  /** da dove COMINCIA il suo percorso: vuoto = dall'inizio */
+  tappa_iniziale: string | null;
   email: string | null;
   whatsapp: string | null;
   sito_url: string | null;
@@ -106,8 +108,9 @@ export type Riga = {
 
 export type Opzioni = {
   coach: { id: number; nome: string; accesso: boolean }[];
-  pacchetti: { codice: string; nome: string; call_incluse: number | null; fee_coach: number | null }[];
-  tappe: { id: number; codice: string; nome: string; tipo: string; pagina_id: number | null }[];
+  pacchetti: { codice: string; nome: string; call_incluse: number | null; fee_coach: number | null; linea: string | null }[];
+  tappe: { id: number; codice: string; nome: string; tipo: string; pagina_id: number | null; percorso: string | null }[];
+  percorsi: { codice: string; nome: string; nota: string | null }[];
 };
 
 /** Tutto quello che serve alla tabella, in un giro solo. */
@@ -118,16 +121,17 @@ export async function tabella(): Promise<{
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
 
-  const [st, ca, co, pk, tp, tr, integ] = await Promise.all([
+  const [st, ca, co, pk, tp, pc, tr, integ] = await Promise.all([
     supabase.from("del_studenti").select("*").eq("brand", brand).order("nome"),
     supabase.from("del_call").select("id, studente_id, tappa_id, quando, stato")
       .eq("brand", brand).order("quando"),
     supabase.from("del_coach").select("id, nome, accesso").eq("brand", brand)
       .eq("stato", "attivo").order("nome"),
-    supabase.from("del_pacchetti").select("codice, nome, call_incluse, fee_coach")
+    supabase.from("del_pacchetti").select("codice, nome, call_incluse, fee_coach, linea")
       .eq("brand", brand).eq("attivo", true).order("ordine"),
-    supabase.from("del_tappe").select("id, codice, nome, tipo, pagina_id")
+    supabase.from("del_tappe").select("id, codice, nome, tipo, pagina_id, percorso")
       .eq("brand", brand).order("ordine"),
+    supabase.from("del_percorsi").select("codice, nome, nota").eq("brand", brand).order("ordine"),
     supabase.from("del_trascrizioni").select("id", { count: "exact", head: true })
       .eq("brand", brand).eq("stato", "da_leggere"),
     supabase.from("del_integrazioni").select("id", { count: "exact", head: true })
@@ -140,12 +144,19 @@ export async function tabella(): Promise<{
   const tappe = ((tp.data as Opzioni["tappe"]) ?? []);
   const pacchetti = ((pk.data as Opzioni["pacchetti"]) ?? []);
   const perId = new Map(tappe.map((t) => [t.id, t.codice]));
-  const percorso = tappe.map((t) => ({
-    codice: t.codice, nome: t.nome, fase: "A" as const,
-    settimana_da: null, settimana_a: null,
-    tipo: t.tipo as "call" | "loop" | "gate" | "asincrona",
-    maturita: "consolidata" as const, durata_min: null,
-  }));
+  // La mappa non è una sola: un cliente mentorship e un Brand Ready non fanno
+  // le stesse call. Il percorso di uno studente è quello della LINEA del suo
+  // pacchetto — se quella linea non ha ancora tappe, la sua mappa è vuota, e
+  // vuota è la risposta giusta: mostrargli il percorso di un altro sarebbe
+  // dirgli di fare una call che non deve fare.
+  const percorsoDi = (linea: string | null) => tappe
+    .filter((t) => (t.percorso ?? "mentorship") === (linea ?? "mentorship"))
+    .map((t) => ({
+      codice: t.codice, nome: t.nome, fase: "A" as const,
+      settimana_da: null, settimana_a: null,
+      tipo: t.tipo as "call" | "loop" | "gate" | "asincrona",
+      maturita: "consolidata" as const, durata_min: null,
+    }));
 
   const oggi = Date.now();
   const righe: Riga[] = studenti.map((s) => {
@@ -158,10 +169,9 @@ export async function tabella(): Promise<{
     // Quante ne restano: `consulenze_acquistate` se c'è, altrimenti quelle
     // del pacchetto. Una sorgente sola al momento della lettura — il
     // pacchetto pre-compila, non decide.
-    const tetto = s.consulenze_acquistate
-      ?? pacchetti.find((p) => p.codice === s.pacchetto)?.call_incluse
-      ?? null;
-    const p = prossimaTappa(percorso, sue);
+    const pk2 = pacchetti.find((p) => p.codice === s.pacchetto) ?? null;
+    const tetto = s.consulenze_acquistate ?? pk2?.call_incluse ?? null;
+    const p = prossimaTappa(percorsoDi(pk2?.linea ?? null), sue, s.tappa_iniziale);
 
     return {
       ...s,
@@ -191,7 +201,10 @@ export async function tabella(): Promise<{
 
   return {
     righe,
-    opzioni: { coach: ((co.data as Opzioni["coach"]) ?? []), pacchetti, tappe },
+    opzioni: {
+      coach: ((co.data as Opzioni["coach"]) ?? []), pacchetti, tappe,
+      percorsi: ((pc.data as Opzioni["percorsi"]) ?? []),
+    },
     allarmi: allarmi(perAllarmi),
     daLeggere: tr.count ?? 0,
     proposte: integ.count ?? 0,

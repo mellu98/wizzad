@@ -52,6 +52,23 @@ export default function ProcedureTesto({ blocchi: bl }: { blocchi: Blocco[] }) {
             return <blockquote key={i}><Pezzi p={b.testo} /></blockquote>;
           case "codice":
             return <pre key={i}><code>{b.testo}</code></pre>;
+          case "tabella":
+            // La tabella scorre dentro il suo contenitore: una procedura con
+            // sei colonne non deve far scorrere la pagina di lato.
+            return (
+              <div className="kb-tab" key={i}>
+                <table>
+                  <thead>
+                    <tr>{b.intestazioni.map((c, j) => <th key={j}><Pezzi p={c} /></th>)}</tr>
+                  </thead>
+                  <tbody>
+                    {b.righe.map((r, j) => (
+                      <tr key={j}>{r.map((c, k) => <td key={k}><Pezzi p={c} /></td>)}</tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            );
           case "riga":
             return <hr key={i} />;
         }

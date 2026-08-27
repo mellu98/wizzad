@@ -51,6 +51,8 @@ export type StudenteCoach = {
   skool_url: string | null;
   note: string | null;
   consulenze_acquistate: number | null;
+  /** da dove comincia il suo percorso: vuoto = dall'inizio */
+  tappa_iniziale: string | null;
 };
 
 export type SchedaStudente = StudenteCoach & {
@@ -63,22 +65,35 @@ export type SchedaStudente = StudenteCoach & {
 
 type Riga = { id: number; codice: string; nome: string; fase: string; settimana_da: number | null;
               settimana_a: number | null; tipo: string; maturita: string; durata_min: number | null;
-              criteri: string | null; pagina_id: number | null };
+              criteri: string | null; pagina_id: number | null; percorso: string | null };
 
 /** La mappa del percorso di questo brand, nella forma che serve alle funzioni pure. */
-export async function mappa(): Promise<{ percorso: Tappa[]; perId: Map<number, string>; righe: Riga[] }> {
+export async function mappa(): Promise<{
+  percorso: Tappa[]; perId: Map<number, string>; righe: Riga[];
+  /** la mappa di UN percorso: mentorship, done4you, agency */
+  di: (codice: string | null) => Tappa[];
+  righeDi: (codice: string | null) => Riga[];
+}> {
   const { data } = await getServerSupabase().from("del_tappe")
-    .select("id, codice, nome, fase, settimana_da, settimana_a, tipo, maturita, durata_min, criteri, pagina_id")
+    .select("id, codice, nome, fase, settimana_da, settimana_a, tipo, maturita, durata_min, criteri, pagina_id, percorso")
     .eq("brand", await brandAttivo()).order("ordine");
   const righe = ((data as Riga[]) ?? []);
+  const tappa = (r: Riga): Tappa => ({
+    codice: r.codice, nome: r.nome, fase: r.fase as Tappa["fase"],
+    settimana_da: r.settimana_da, settimana_a: r.settimana_a,
+    tipo: r.tipo as Tappa["tipo"], maturita: r.maturita as Tappa["maturita"],
+    durata_min: r.durata_min, criteri: r.criteri ?? undefined,
+  });
+  // Un percorso vuoto è una risposta, non un errore: significa che quella
+  // linea non ha ancora una mappa. Ripiegare su quella del mentorship
+  // direbbe a un cliente done-for-you di fare una ricerca prodotto.
+  const righeDi = (codice: string | null) =>
+    righe.filter((r) => (r.percorso ?? "mentorship") === (codice ?? "mentorship"));
   return {
     righe,
-    percorso: righe.map((r) => ({
-      codice: r.codice, nome: r.nome, fase: r.fase as Tappa["fase"],
-      settimana_da: r.settimana_da, settimana_a: r.settimana_a,
-      tipo: r.tipo as Tappa["tipo"], maturita: r.maturita as Tappa["maturita"],
-      durata_min: r.durata_min, criteri: r.criteri ?? undefined,
-    })),
+    percorso: righe.map(tappa),
+    di: (codice) => righeDi(codice).map(tappa),
+    righeDi,
     perId: new Map(righe.map((r) => [r.id, r.codice])),
   };
 }
@@ -127,7 +142,9 @@ export async function mieiStudenti(): Promise<
     return {
       ...s,
       conti: consulenze(fatte.length, s.consulenze_acquistate, pk.get(s.pacchetto) ?? null),
-      prossima: prossimaTappa(mp.percorso, sue),
+      // Il percorso è quello della linea del suo pacchetto, e comincia dalla
+      // sua tappa iniziale: chi entra a metà non deve rifare l'onboarding.
+      prossima: prossimaTappa(mp.di(pk.get(s.pacchetto)?.linea ?? null), sue, s.tappa_iniziale ?? null),
       giorni: giorniNelPercorso(s.iniziato_il),
       call: sue.reverse(),
       prossimaInCalendario: futura?.quando ?? null,

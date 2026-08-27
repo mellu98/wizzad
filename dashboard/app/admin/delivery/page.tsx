@@ -45,6 +45,7 @@ export default async function DeliveryPage() {
           <Link href="/admin/delivery/trascrizioni">
             trascrizioni{daLeggere + proposte > 0 && <b> {daLeggere + proposte}</b>}
           </Link>
+          <Link href="/admin/delivery/percorsi">percorsi e tappe</Link>
           <Link href="/admin/procedure">procedure</Link>
         </nav>
       </div>

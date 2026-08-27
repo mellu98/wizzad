@@ -23,6 +23,8 @@ export default function ProcedureImporta({ spazio }: { spazio: string }) {
   const [errore, setErrore] = useState<string | null>(null);
   const [fatto, setFatto] = useState<string | null>(null);
   const [nomeFile, setNomeFile] = useState<string | null>(null);
+  /** cosa l'import ha tolto dal documento: si dichiara prima, non dopo */
+  const [tolto, setTolto] = useState<{ immagini: number; proprieta: number } | null>(null);
 
   async function post(payload: Record<string, unknown>) {
     setBusy(true); setErrore(null);
@@ -82,6 +84,18 @@ export default function ProcedureImporta({ spazio }: { spazio: string }) {
         placeholder="…oppure incolla qui il documento."
       />
 
+      {/* Quello che l'import toglie si dichiara PRIMA di importare: uno
+          screenshot che manca in una procedura è un pezzo di istruzione che
+          manca, e va saputo adesso — non scoprendolo in call. */}
+      {tolto && tolto.immagini > 0 && (
+        <p className="kb-nota">
+          {tolto.immagini === 1
+            ? "Un'immagine non entra: i file di Notion puntano a una cartella che non abbiamo."
+            : `${tolto.immagini} immagini non entrano: i file di Notion puntano a una cartella che non abbiamo.`}
+          {" "}Il testo resta tutto. Le schermate si ricaricano a mano dove servono.
+        </p>
+      )}
+
       {tagli && (
         <div className="kb-tagli">
           {tagli.map((t) => (
@@ -116,7 +130,10 @@ export default function ProcedureImporta({ spazio }: { spazio: string }) {
           <button className="tk-btn" type="button" disabled={busy || testo.trim().length < 40}
                   onClick={async () => {
                     const j = await post({ azione: "importa_anteprima", testo });
-                    if (j) setTagli(j.tagli as Taglio[]);
+                    if (j) {
+                      setTagli(j.tagli as Taglio[]);
+                      setTolto({ immagini: Number(j.immagini) || 0, proprieta: Number(j.proprieta) || 0 });
+                    }
                   }}>
             {busy ? "guardo…" : "guarda cosa esce"}
           </button>
@@ -125,8 +142,17 @@ export default function ProcedureImporta({ spazio }: { spazio: string }) {
                   onClick={async () => {
                     const j = await post({ azione: "importa", testo, taglio: scelto, profondita: annida ? 3 : 1 });
                     if (!j) return;
+                    // Aggiornate e nuove si dicono separate: reimportare una
+                    // procedura corretta è la cosa normale qui, e «3 pagine
+                    // importate» su un aggiornamento farebbe temere tre copie.
+                    const nuove = Number(j.pagine) || 0;
+                    const agg = Number(j.aggiornate) || 0;
+                    const pezzi = [
+                      nuove > 0 && `${nuove} ${nuove === 1 ? "pagina nuova" : "pagine nuove"}`,
+                      agg > 0 && `${agg} ${agg === 1 ? "aggiornata" : "aggiornate"} (la versione di prima è nello storico)`,
+                    ].filter(Boolean);
                     setFatto(
-                      `${j.pagine} ${j.pagine === 1 ? "pagina importata" : "pagine importate"}`
+                      (pezzi.length ? pezzi.join(", ") : "niente da importare")
                       + (Number(j.template) > 0 ? `, ${j.template} template staccati (recap e prompt).` : "."),
                     );
                     setTesto(""); setTagli(null); setNomeFile(null);

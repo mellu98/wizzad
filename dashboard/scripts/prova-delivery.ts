@@ -189,6 +189,25 @@ prova("dopo il primo giro dichiara che non si esce",
 prova("quante ne mancano si conta sul percorso, non sul contratto",
   prossimaTappa(PERCORSO, [c("0", 1)]).mancanti === PERCORSO.length - 2);
 
+// Chi entra a percorso iniziato — l'onboarding l'ha già fatto altrove, o
+// arriva da un pacchetto precedente — non ha call registrate. Senza la
+// tappa iniziale il sistema gli propone la (0), e il coach la rifà.
+prova("chi comincia dalla (3) non si sente proporre la (0)",
+  prossimaTappa(PERCORSO, [], "3").tappa?.codice === "3");
+prova("la tappa iniziale non finge che le call prima siano state fatte",
+  prossimaTappa(PERCORSO, [], "3").perche.includes("non è ancora partito"));
+prova("con la tappa iniziale il percorso avanza normalmente da lì",
+  prossimaTappa(PERCORSO, [c("3", 1)], "3").tappa?.codice === "gate_a");
+prova("una tappa iniziale che non esiste nel percorso non taglia niente",
+  prossimaTappa(PERCORSO, [], "non-esiste").tappa?.codice === "0");
+prova("nessuna tappa iniziale è il caso normale: si parte dalla prima",
+  prossimaTappa(PERCORSO, [], null).tappa?.codice === "0");
+
+// Un percorso senza mappa: è il caso di done4you e agency finché le tappe
+// non sono scritte. La risposta giusta è «niente», non la mappa di un altro.
+prova("un percorso vuoto non propone niente",
+  prossimaTappa([], []).tappa === null);
+
 // ─────────────────────────────────────────────────────────────
 sezione("L'ORDINE È STATO RISPETTATO?");
 

@@ -312,7 +312,19 @@ export type Prossima = {
  * come le altre, un cliente in review settimanale verrebbe spinto avanti
  * verso una tappa che non esiste.
  */
-export function prossimaTappa(percorso: Tappa[], fatte: CallFatta[]): Prossima {
+export function prossimaTappa(percorso: Tappa[], fatte: CallFatta[], da?: string | null): Prossima {
+  // `da` è la tappa da cui questo studente COMINCIA, e non è un dettaglio
+  // anagrafico: chi entra a percorso iniziato — perché l'onboarding l'ha già
+  // fatto, o perché arriva da un pacchetto precedente — non ha call
+  // registrate, e senza questo taglio il sistema gli propone la (0). Il
+  // coach la rifarebbe, e se ne accorgerebbero tutti e due in call.
+  //
+  // Si taglia il percorso, non si finge che le tappe prima siano state
+  // fatte: quelle call non esistono, e inventarle sporcherebbe il conto
+  // delle consulenze e il compenso.
+  const inizio = da ? percorso.findIndex((t) => t.codice === da) : 0;
+  if (inizio > 0) percorso = percorso.slice(inizio);
+
   const buone = fatte.filter((c) => c.stato === "fatta" && c.tappa);
   const conteggio = new Map<string, number>();
   for (const c of buone) conteggio.set(c.tappa!, (conteggio.get(c.tappa!) ?? 0) + 1);

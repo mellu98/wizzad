@@ -6,6 +6,7 @@ import { apriSpazio, apriVisita, aggiornaVisita, chiGuarda, segnaLetta, slugLibe
 import { slug } from "@/lib/kb-conti";
 import { creaIdentita } from "@/lib/identita";
 import { daHtml, sembraHtml, spezza, staccaTemplate, tagliPossibili, type PaginaImport } from "@/lib/kb-importa";
+import { daMarkdown, sembraMarkdown } from "@/lib/kb-markdown";
 
 export const dynamic = "force-dynamic";
 
@@ -161,10 +162,19 @@ export async function POST(req: Request) {
       if (grezzo.trim().length < 40) {
         return NextResponse.json({ ok: false, error: "Non c'è abbastanza testo da importare." }, { status: 400 });
       }
-      const testoDoc = sembraHtml(grezzo) ? daHtml(grezzo) : grezzo;
+      // Notion esporta in due formati e li trattiamo come tali: dall'HTML si
+      // ricava il markdown, dal markdown si toglie l'involucro (proprietà del
+      // database, tag <aside>, immagini che puntano a una cartella che non
+      // abbiamo). Quello che sparisce si conta e si dichiara in anteprima.
+      const html = sembraHtml(grezzo);
+      const pulito = !html && sembraMarkdown(grezzo) ? daMarkdown(grezzo) : null;
+      const testoDoc = html ? daHtml(grezzo) : pulito ? pulito.corpo : grezzo;
 
       if (azione === "importa_anteprima") {
-        return NextResponse.json({ ok: true, html: sembraHtml(grezzo), tagli: tagliPossibili(testoDoc) });
+        return NextResponse.json({
+          ok: true, html, tagli: tagliPossibili(testoDoc),
+          immagini: pulito?.immagini ?? 0, proprieta: pulito?.proprieta ?? 0,
+        });
       }
 
       // `?? 2` e non `|| 2`: zero è un taglio valido — significa «una pagina
@@ -177,28 +187,74 @@ export async function POST(req: Request) {
 
       // Le pagine si creano una alla volta e non in blocco: lo slug dipende
       // da quelli già presi, e un batch non può saperlo di sé stesso.
-      let create = 0, template = 0;
+      let create = 0, aggiornate = 0, template = 0;
       const scrivi = async (p: PaginaImport, parent: number | null, ordine: number): Promise<void> => {
-        const { data, error } = await supabase.from("kb_pagine").insert({
-          brand: BRAND, spazio_id: aperto.spazio.id, parent_id: parent,
-          titolo: p.titolo, slug: await slugLibero(aperto.spazio.id, p.titolo, BRAND),
-          corpo: p.corpo, ordine, pubblicata: true, aggiornato_da: chi.email,
-        }).select("id").single();
-        if (error) throw error;
-        create += 1;
-        const id = (data as { id: number }).id;
+        // Una procedura si REIMPORTA. Il ciclo di questo sistema è
+        // «trascrizione della call → la procedura migliora», quindi lo stesso
+        // documento torna qui molte volte. Se ogni giro creasse una pagina
+        // nuova, dopo un mese ci sarebbero cinque «(1) RICERCA PRODOTTO» e
+        // nessuno saprebbe quale segue il coach — e la tappa resterebbe
+        // agganciata alla prima, cioè alla più vecchia.
+        //
+        // Perciò: stesso titolo nello stesso spazio = stessa pagina. L'id
+        // resta, e con lui restano il collegamento alla tappa, le letture e
+        // i contatori dei template.
+        const { data: gia } = await supabase.from("kb_pagine")
+          .select("id, titolo, corpo").eq("brand", BRAND)
+          .eq("spazio_id", aperto.spazio.id).eq("titolo", p.titolo).limit(1);
+        const vecchia = ((gia as { id: number; titolo: string; corpo: string }[]) ?? [])[0] ?? null;
+
+        let id: number;
+        if (vecchia) {
+          // Prima di sostituire si registra un backup: è la regola già scritta
+          // per la Bibbia, qui vale per la stessa ragione — «cosa diceva la
+          // procedura il giorno in cui quel coach l'ha eseguita?» è la domanda
+          // a cui serve saper rispondere.
+          if (vecchia.corpo !== p.corpo) {
+            await supabase.from("kb_pagine_versioni").insert({
+              brand: BRAND, pagina_id: vecchia.id, titolo: vecchia.titolo,
+              corpo: vecchia.corpo, motivo: "reimport", scritta_da: chi.email,
+            });
+          }
+          const { error } = await supabase.from("kb_pagine").update({
+            corpo: p.corpo, parent_id: parent, pubblicata: true,
+            aggiornato_da: chi.email, aggiornato_il: new Date().toISOString(),
+          }).eq("id", vecchia.id).eq("brand", BRAND);
+          if (error) throw error;
+          id = vecchia.id;
+          aggiornate += 1;
+        } else {
+          const { data, error } = await supabase.from("kb_pagine").insert({
+            brand: BRAND, spazio_id: aperto.spazio.id, parent_id: parent,
+            titolo: p.titolo, slug: await slugLibero(aperto.spazio.id, p.titolo, BRAND),
+            corpo: p.corpo, ordine, pubblicata: true, aggiornato_da: chi.email,
+          }).select("id").single();
+          if (error) throw error;
+          id = (data as { id: number }).id;
+          create += 1;
+        }
 
         // Il recap e i prompt escono dal corpo e diventano template: sono le
         // due cose della procedura che non si leggono, si copiano. Restano
         // anche nel testo — lì sono contesto, qui sono uno strumento.
         const pezzi = staccaTemplate(p.corpo);
         if (pezzi.length) {
+          // I template appartengono al testo: se il testo cambia, si rifanno.
+          // Ma il contatore degli usi no — è il solo modo di sapere quali
+          // servono davvero, e ricominciare da zero a ogni reimport lo
+          // cancellerebbe proprio sui template più usati.
+          const { data: prima } = await supabase.from("kb_template")
+            .select("nome, usato").eq("brand", BRAND).eq("pagina_id", id);
+          const usi = new Map(((prima as { nome: string; usato: number }[]) ?? [])
+            .map((t) => [t.nome, t.usato ?? 0]));
+          await supabase.from("kb_template").delete().eq("brand", BRAND).eq("pagina_id", id);
+
           const { error: e2 } = await supabase.from("kb_template").insert(
             pezzi.map((t, i) => ({
               brand: BRAND, spazio_id: aperto.spazio.id, pagina_id: id,
               nome: t.nome, tipo: t.tipo, corpo: t.corpo,
               quando: t.quando, modello: t.modello, allega: t.allega, atteso: t.atteso,
-              ordine: i,
+              ordine: i, usato: usi.get(t.nome) ?? 0,
             })),
           );
           // Un template non depositato non deve far fallire l'import della
@@ -216,7 +272,7 @@ export async function POST(req: Request) {
       const da = (((ultime as { ordine: number }[]) ?? [])[0]?.ordine ?? -1) + 1;
       for (let i = 0; i < alberi.length; i += 1) await scrivi(alberi[i], null, da + i);
 
-      return NextResponse.json({ ok: true, pagine: create, template });
+      return NextResponse.json({ ok: true, pagine: create, aggiornate, template });
     }
 
     // ── I template ────────────────────────────────────────────────────────

@@ -75,11 +75,77 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, collegate });
     }
 
+    // ── I percorsi ──────────────────────────────────────────────────────
+    //
+    // Un percorso è una mappa di call. Ne esiste uno per linea di prodotto,
+    // e le tappe si scrivono a mano: nessuno può indovinare come si consegna
+    // un Brand Ready leggendo il percorso del mentorship.
+    if (azione === "percorso_crea") {
+      const codice = (testo("codice") ?? "").toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
+      const nome = testo("nome");
+      if (!codice || !nome) return NextResponse.json({ ok: false, error: "Servono codice e nome" }, { status: 400 });
+      const { error } = await supabase.from("del_percorsi")
+        .insert({ brand: BRAND, codice, nome, nota: testo("nota"), ordine: num("ordine") ?? 0 });
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    if (azione === "percorso_salva") {
+      const id = num("id");
+      if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+      const patch: Record<string, unknown> = {};
+      for (const k of ["nome", "nota"]) if (k in body) patch[k] = testo(k);
+      const { error } = await supabase.from("del_percorsi").update(patch).eq("id", id).eq("brand", BRAND);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    if (azione === "tappa_crea") {
+      const codice = testo("codice");
+      const nome = testo("nome");
+      if (!codice || !nome) return NextResponse.json({ ok: false, error: "Servono codice e nome" }, { status: 400 });
+      const percorso = testo("percorso") ?? "mentorship";
+      // L'ordine non lo scrive nessuno a mano: è dove finisce quello che c'è.
+      const { data: ultime } = await supabase.from("del_tappe")
+        .select("ordine").eq("brand", BRAND).eq("percorso", percorso)
+        .order("ordine", { ascending: false }).limit(1);
+      const ordine = (((ultime as { ordine: number }[]) ?? [])[0]?.ordine ?? -1) + 1;
+      const { error } = await supabase.from("del_tappe").insert({
+        brand: BRAND, percorso, codice, nome,
+        fase: testo("fase") ?? "A",
+        tipo: testo("tipo") ?? "call",
+        maturita: "in evoluzione",
+        durata_min: num("durata_min") ?? 60,
+        ordine,
+      });
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
+    // Una tappa si elimina solo se nessuna call ci si appoggia: cancellarla
+    // sotto una call fatta renderebbe quella call senza tappa, cioè una call
+    // che non si sa più a cosa serviva.
+    if (azione === "tappa_elimina") {
+      const id = num("id");
+      if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+      const { count } = await supabase.from("del_call")
+        .select("id", { count: "exact", head: true }).eq("brand", BRAND).eq("tappa_id", id);
+      if ((count ?? 0) > 0) {
+        return NextResponse.json({
+          ok: false,
+          error: `Non si elimina: ${count} ${count === 1 ? "call è" : "call sono"} già registrate su questa tappa.`,
+        }, { status: 409 });
+      }
+      const { error } = await supabase.from("del_tappe").delete().eq("id", id).eq("brand", BRAND);
+      if (error) throw error;
+      return NextResponse.json({ ok: true });
+    }
+
     if (azione === "tappa_salva") {
       const id = num("id");
       if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
       const patch: Record<string, unknown> = {};
-      for (const k of ["nome", "criteri", "maturita"]) if (k in body) patch[k] = testo(k);
+      for (const k of ["nome", "criteri", "maturita", "percorso"]) if (k in body) patch[k] = testo(k);
       for (const k of ["settimana_da", "settimana_a", "durata_min", "pagina_id"]) if (k in body) patch[k] = num(k);
       const { error } = await supabase.from("del_tappe").update(patch).eq("id", id).eq("brand", BRAND);
       if (error) throw error;
@@ -370,11 +436,31 @@ export async function POST(req: Request) {
     if (azione === "studente_crea") {
       const nome = testo("nome");
       if (!nome) return NextResponse.json({ ok: false, error: "Serve il nome" }, { status: 400 });
+      // Il pacchetto DEVE esistere in tabella. Il default scritto nel codice
+      // era `6k_in_60`, un codice che in `del_pacchetti` non c'è più — e un
+      // pacchetto che non esiste non fallisce: fa sparire le call incluse,
+      // la fee del coach e la linea, cioè il percorso. Se non arriva niente
+      // si prende il primo attivo, e se non ce n'è nessuno lo si dice.
+      const { data: pks } = await supabase.from("del_pacchetti")
+        .select("codice, linea").eq("brand", BRAND).eq("attivo", true).order("ordine");
+      const disponibili = ((pks as { codice: string; linea: string | null }[]) ?? []);
+      const chiesto = testo("pacchetto");
+      const pacchetto = disponibili.find((p) => p.codice === chiesto)?.codice
+        ?? disponibili[0]?.codice ?? null;
+      if (!pacchetto) {
+        return NextResponse.json(
+          { ok: false, error: "Non c'è nessun pacchetto attivo: prima si aggiunge un pacchetto." },
+          { status: 400 },
+        );
+      }
+
       const { data, error } = await supabase.from("del_studenti").insert({
         brand: BRAND, nome, email: testo("email"), whatsapp: testo("whatsapp"),
-        pacchetto: testo("pacchetto") ?? "6k_in_60",
+        pacchetto,
         profilo: body.profilo === "servizio" ? "servizio" : "dtc",
         coach_id: num("coach_id"), iniziato_il: testo("iniziato_il"), scade_il: testo("scade_il"),
+        // Da dove comincia: vuoto è il caso normale, «dall'inizio».
+        tappa_iniziale: testo("tappa_iniziale"),
         // Quante ne ha comprate lo sa chi vende, non il coach: è la riga che
         // rende il conteggio delle rimanenti un fatto e non una stima.
         consulenze_acquistate: num("consulenze_acquistate"),
@@ -391,7 +477,7 @@ export async function POST(req: Request) {
       if (!id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
       const patch: Record<string, unknown> = {};
       for (const k of ["nome", "email", "whatsapp", "pacchetto", "profilo", "stato", "note",
-                       "iniziato_il", "scade_il", "stadio",
+                       "iniziato_il", "scade_il", "stadio", "tappa_iniziale",
                        "sito_url", "store_url", "drive_url", "gruppo_url", "skool_url"]) {
         if (k in body) patch[k] = testo(k);
       }

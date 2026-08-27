@@ -23,15 +23,27 @@ type Riga = {
   email: string | null; whatsapp: string | null;
   sito_url: string | null; store_url: string | null; drive_url: string | null;
   gruppo_url: string | null; skool_url: string | null; note: string | null;
+  tappa_iniziale: string | null;
   call_fatte: number; rimaste: number | null; giorni: number | null;
   ultima_call: string | null; prossima_call: string | null;
   prossima_tappa: string | null; prossima_nome: string | null; giorni_da_ultima: number | null;
 };
 type Opzioni = {
   coach: { id: number; nome: string; accesso: boolean }[];
-  pacchetti: { codice: string; nome: string; call_incluse: number | null; fee_coach: number | null }[];
-  tappe: { id: number; codice: string; nome: string; tipo: string; pagina_id: number | null }[];
+  pacchetti: { codice: string; nome: string; call_incluse: number | null; fee_coach: number | null; linea: string | null }[];
+  tappe: { id: number; codice: string; nome: string; tipo: string; pagina_id: number | null; percorso: string | null }[];
+  percorsi: { codice: string; nome: string; nota: string | null }[];
 };
+
+/** Il percorso di un pacchetto, e le tappe che lo compongono. */
+function mappaDi(opzioni: Opzioni, pacchetto: string) {
+  const linea = opzioni.pacchetti.find((p) => p.codice === pacchetto)?.linea ?? "mentorship";
+  return {
+    linea,
+    percorso: opzioni.percorsi.find((p) => p.codice === linea) ?? null,
+    tappe: opzioni.tappe.filter((t) => (t.percorso ?? "mentorship") === linea),
+  };
+}
 
 const STATI = ["attivo", "in pausa", "finito", "perso"];
 const giorno = (v: string | null) =>
@@ -45,6 +57,9 @@ export default function DeliveryTabella({ righe, opzioni }: { righe: Riga[]; opz
   const [nuova, setNuova] = useState(false);
   const [filtro, setFiltro] = useState("");
   const [soloAttivi, setSoloAttivi] = useState(true);
+  // Il pacchetto della riga nuova è di stato perché decide quali tappe si
+  // possono scegliere come punto di partenza.
+  const [pacchettoNuovo, setPacchettoNuovo] = useState(opzioni.pacchetti[0]?.codice ?? "");
 
   async function salva(id: number, campo: string, valore: unknown) {
     setErrore(null);
@@ -68,11 +83,11 @@ export default function DeliveryTabella({ righe, opzioni }: { righe: Riga[]; opz
       <div className="dt-barra">
         <input className="dt-cerca" value={filtro} placeholder="cerca un cliente"
                onChange={(e) => setFiltro(e.target.value)} />
-        <label className="kb-pub">
+        <label className="dt-solo">
           <input type="checkbox" checked={soloAttivi} onChange={(e) => setSoloAttivi(e.target.checked)} />
           solo attivi
         </label>
-        <span className="tk-muted">{viste.length} su {righe.length}</span>
+        <span className="dt-conta">{viste.length} su {righe.length}</span>
         <button className="tk-btn" type="button" onClick={() => setNuova(true)}>＋ cliente</button>
       </div>
 
@@ -111,6 +126,7 @@ export default function DeliveryTabella({ righe, opzioni }: { righe: Riga[]; opz
                       method: "POST", headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
                         azione: "studente_crea", nome: f.nome, pacchetto: f.pacchetto,
+                        tappa_iniziale: f.tappa_iniziale || null,
                         coach_id: f.coach_id || null, iniziato_il: f.iniziato_il || null,
                         consulenze_acquistate: f.consulenze_acquistate || null,
                       }),
@@ -120,8 +136,17 @@ export default function DeliveryTabella({ righe, opzioni }: { righe: Riga[]; opz
                     setNuova(false); avvia(() => router.refresh());
                   }}>
                     <input name="nome" placeholder="Nome e cognome" required autoFocus />
-                    <select name="pacchetto" defaultValue={opzioni.pacchetti[0]?.codice ?? ""}>
+                    <select name="pacchetto" value={pacchettoNuovo}
+                            onChange={(e) => setPacchettoNuovo(e.target.value)}>
                       {opzioni.pacchetti.map((p) => <option key={p.codice} value={p.codice}>{p.nome}</option>)}
+                    </select>
+                    {/* Le tappe cambiano col pacchetto: un cliente done-for-you
+                        non parte dalla ricerca prodotto. */}
+                    <select name="tappa_iniziale" defaultValue="">
+                      <option value="">parte dall&apos;inizio</option>
+                      {mappaDi(opzioni, pacchettoNuovo).tappe.map((t) => (
+                        <option key={t.id} value={t.codice}>parte dalla ({t.codice}) {t.nome}</option>
+                      ))}
                     </select>
                     <select name="coach_id" defaultValue="">
                       <option value="">— coach —</option>
@@ -166,8 +191,9 @@ function Fila({ r, opzioni, salva, aperta, apri }: {
     void salva(r.id, campo, v || null);
   };
 
+  const mia = mappaDi(opzioni, r.pacchetto);
   const tappa = r.prossima_tappa
-    ? opzioni.tappe.find((t) => t.codice === r.prossima_tappa)
+    ? mia.tappe.find((t) => t.codice === r.prossima_tappa)
     : null;
   const fermo = r.stato === "attivo" && !r.prossima_call;
 
@@ -201,9 +227,16 @@ function Fila({ r, opzioni, salva, aperta, apri }: {
         <td className="dt-punto">
           {tappa
             ? <span title={`Tocca la (${tappa.codice})`}>({tappa.codice}) {tappa.nome}</span>
-            : r.call_fatte > 0
-              ? <span className="del-bene">percorso completo</span>
-              : <span className="tk-muted">non partito</span>}
+            : mia.tappe.length === 0
+              // Un percorso senza mappa non è «non partito»: è una mappa che
+              // non abbiamo ancora scritto, e va detto — altrimenti sembra un
+              // cliente fermo e si va a cercare la colpa dalla parte sbagliata.
+              ? <span className="del-male" title={`Il percorso «${mia.percorso?.nome ?? mia.linea}» non ha tappe`}>
+                  percorso senza mappa
+                </span>
+              : r.call_fatte > 0
+                ? <span className="del-bene">percorso completo</span>
+                : <span className="tk-muted">non partito</span>}
         </td>
 
         <td className="n">{r.call_fatte}</td>
@@ -264,6 +297,29 @@ function Fila({ r, opzioni, salva, aperta, apri }: {
                 <input className="dt-in" type="number" min="0" placeholder="quelle del pacchetto"
                        defaultValue={r.consulenze_acquistate ?? ""}
                        onBlur={esce("consulenze_acquistate", r.consulenze_acquistate)} />
+              </label>
+
+              {/* Il percorso non si sceglie: lo dice il pacchetto. Mostrarlo
+                  come campo modificabile sarebbe una seconda verità sullo
+                  stesso fatto. */}
+              <label>
+                <span>percorso</span>
+                <span className="dt-fisso">
+                  {mia.percorso?.nome ?? mia.linea}
+                  {mia.tappe.length === 0 && <b className="del-male"> · nessuna mappa</b>}
+                </span>
+              </label>
+
+              {/* Da dove comincia: chi ha già fatto l'onboarding altrove non
+                  deve sentirselo riproporre. */}
+              <label>
+                <span>parte dalla tappa</span>
+                <select className="dt-in" value={r.tappa_iniziale ?? ""} onChange={cambia("tappa_iniziale")}>
+                  <option value="">dall&apos;inizio</option>
+                  {mia.tappe.map((t) => (
+                    <option key={t.id} value={t.codice}>({t.codice}) {t.nome}</option>
+                  ))}
+                </select>
               </label>
               <label className="dt-note">
                 <span>note</span>
