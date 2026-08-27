@@ -338,6 +338,8 @@ export type VoceAgenda = {
   /** solo per le call */
   tappa?: string | null;
   stato?: string;
+  /** la trascrizione c'è o no: è quello che decide se la call è chiusa */
+  fathom?: string | null;
 };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -463,6 +465,7 @@ export async function agenda(daISO?: string): Promise<Agenda | null> {
       giorno: iso(d),
       ora: d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" }),
       studente_id: c.studente_id, studente: nome, tappa, stato: c.stato,
+      fathom: c.fathom_url,
     };
   };
   const call = ((ca.data as RigaCall[]) ?? []).map(daCall);

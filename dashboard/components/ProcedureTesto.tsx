@@ -5,7 +5,7 @@
 // quello che il parser non prevede non arriva in pagina invece di arrivarci
 // come HTML di qualcun altro.
 
-import type { Blocco, Inline } from "@/lib/kb-conti";
+import { ancore, type Blocco, type Inline } from "@/lib/kb-conti";
 
 function Pezzi({ p }: { p: Inline[] }) {
   return (
@@ -23,13 +23,17 @@ function Pezzi({ p }: { p: Inline[] }) {
 }
 
 export default function ProcedureTesto({ blocchi: bl }: { blocchi: Blocco[] }) {
+  // Le ancore si calcolano con la stessa regola dell'indice: due render
+  // devono produrre gli stessi link, o un indirizzo copiato non porta più
+  // da nessuna parte.
+  const anc = ancore(bl);
   return (
     <div className="kb-testo">
       {bl.map((b, i) => {
         switch (b.b) {
           case "titolo": {
             const H = (["h2", "h3", "h4"] as const)[b.livello - 1];
-            return <H key={i}><Pezzi p={b.testo} /></H>;
+            return <H key={i} id={anc[i] || undefined}><Pezzi p={b.testo} /></H>;
           }
           case "para":
             return <p key={i}><Pezzi p={b.testo} /></p>;

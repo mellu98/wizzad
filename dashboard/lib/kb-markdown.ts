@@ -103,8 +103,44 @@ export function daMarkdown(md: string): Pulizia {
   }
 
   // Le righe vuote lasciate dai tag tolti diventano buchi: si stringono a due.
-  const corpo = sezioni(out).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  const corpo = sezioni(scheda(out)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
   return { corpo, titolo, immagini, proprieta };
+}
+
+/**
+ * La scheda del database di Notion, quando è una TABELLA.
+ *
+ * Le stesse proprietà — Area, Owner, Priorità, Tool utilizzati — l'export le
+ * scrive in due modi: righe `Chiave: valore` in testa (già tolte sopra) e una
+ * tabella a due colonne. La tabella passava, e la procedura si apriva con un
+ * muro di undici righe di metadati prima di arrivare all'obiettivo: la prima
+ * cosa che si legge di un documento operativo diventava chi è l'owner.
+ *
+ * Si toglie solo se è davvero quella: due colonne, prima del primo `##`, e la
+ * maggioranza delle chiavi riconosciute. Una tabella di contenuto con due
+ * colonne — e ce ne sono, il tabellone dei giri ne ha tre — non la tocca.
+ */
+function scheda(righe: string[]): string[] {
+  const fine = righe.findIndex((r) => /^##\s/.test(r));
+  const limite = fine < 0 ? righe.length : fine;
+
+  for (let i = 0; i < limite; i += 1) {
+    if (!righe[i].trim().startsWith("|")) continue;
+    let j = i;
+    while (j < righe.length && righe[j].trim().startsWith("|")) j += 1;
+    const blocco = righe.slice(i, j);
+    if (blocco.length < 4) { i = j; continue; }
+
+    const chiavi = blocco
+      .map((r) => r.trim().replace(/^\|/, "").split("|")[0].trim())
+      .filter((c) => c && !/^-+$/.test(c));
+    const riconosciute = chiavi.filter((c) => PROPRIETA.includes(c)).length;
+    if (riconosciute >= 3 && riconosciute >= chiavi.length / 2) {
+      return [...righe.slice(0, i), ...righe.slice(j)];
+    }
+    i = j;
+  }
+  return righe;
 }
 
 /**

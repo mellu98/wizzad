@@ -343,6 +343,61 @@ export function blocchi(corpo: string): Blocco[] {
   return out;
 }
 
+/**
+ * L'indice di una pagina: i suoi titoli, per saltarci sopra.
+ *
+ * Una procedura è lunga diciassette minuti di lettura, e chi la apre dieci
+ * minuti prima di una call non la legge: cerca la sezione che gli serve. Un
+ * documento senza indice si scorre col rotellino, che è il motivo per cui
+ * poi si smette di aprirlo.
+ *
+ * L'ancora è lo slug del testo, e si ripete uguale a ogni render: due render
+ * dello stesso documento devono produrre gli stessi link, o un indirizzo
+ * copiato non porta più da nessuna parte.
+ */
+export type VoceIndice = { livello: 1 | 2 | 3; testo: string; ancora: string };
+
+export function indiceInterno(bl: Blocco[]): VoceIndice[] {
+  const visti = new Map<string, number>();
+  const out: VoceIndice[] = [];
+  for (const b of bl) {
+    if (b.b !== "titolo") continue;
+    const testo = b.testo.map((x) => x.v).join("").trim();
+    if (!testo) continue;
+    const base = slug(testo) || "sezione";
+    // Due sezioni con lo stesso titolo esistono davvero — «OUTCOME» quattro
+    // volte — e due ancore uguali portano sempre alla prima.
+    const n = (visti.get(base) ?? 0) + 1;
+    visti.set(base, n);
+    out.push({ livello: b.livello, testo, ancora: n === 1 ? base : `${base}-${n}` });
+  }
+  return out;
+}
+
+/** L'ancora di un titolo: la stessa regola di `indiceInterno`, per il render. */
+export function ancore(bl: Blocco[]): string[] {
+  const v = indiceInterno(bl);
+  let i = 0;
+  return bl.map((b) => (b.b === "titolo" && b.testo.map((x) => x.v).join("").trim() ? v[i++].ancora : ""));
+}
+
+/**
+ * Il titolo dentro il corpo che ripete quello della pagina se ne va.
+ *
+ * L'export di Notion mette il titolo del documento come primo H1, e la
+ * pagina lo mostra già in cima: leggerlo due volte di fila fa sembrare rotta
+ * una pagina che non lo è.
+ */
+export function senzaTitoloDoppio(bl: Blocco[], titolo: string): Blocco[] {
+  const primo = bl.findIndex((b) => b.b !== "riga");
+  if (primo < 0) return bl;
+  const b = bl[primo];
+  if (b.b !== "titolo") return bl;
+  const testo = b.testo.map((x) => x.v).join("").trim();
+  if (slug(testo) !== slug(titolo)) return bl;
+  return bl.filter((_, i) => i !== primo);
+}
+
 /** Quanto ci si mette a leggerla: 200 parole al minuto, dichiarate. */
 export function minutiDiLettura(corpo: string): number {
   const parole = corpo.trim().split(/\s+/).filter(Boolean).length;

@@ -129,6 +129,42 @@ prova("il recap si stacca anche quando è dentro un blocco di codice", !!rec);
 prova("il recap si ferma alla chiusura del blocco, non al titolo dopo",
   !!rec && !rec.corpo.includes("Troubleshooting") && !rec.corpo.includes("```"));
 
+console.log("\n— La scheda del database —");
+const conScheda = daMarkdown(`# (8) CREATORS
+
+| Area | Delivery Servizio Affiancamento |
+| --- | --- |
+| Criticità | Qualità dei contenuti |
+| Owner | Lorenzo |
+| Priorità | Media |
+| Stato | Attiva |
+
+## 1. Obiettivo
+
+Il testo vero.
+`).corpo;
+prova("la tabella delle proprietà non entra in pagina",
+  !conScheda.includes("Delivery Servizio Affiancamento") && conScheda.includes("Il testo vero"));
+
+// Una tabella di CONTENUTO a due colonne resta: è la differenza fra togliere
+// l'involucro e mangiarsi il documento.
+const conTabella = daMarkdown(`# T
+
+| Situazione | Quanti campioni |
+| --- | --- |
+| Non sicuri | 3–4 pezzi |
+| Deciso | 20–30 pezzi |
+| Molto deciso | 50 pezzi |
+
+## 1. Obiettivo
+
+testo
+`).corpo;
+prova("una tabella di contenuto a due colonne resta dov'è",
+  conTabella.includes("Quanti campioni") && conTabella.includes("20–30 pezzi"));
+prova("una tabella DOPO la prima sezione non viene mai toccata",
+  daMarkdown("# T\n\n## 1. Obiettivo\n\n| Area | x |\n| --- | --- |\n| Owner | y |\n| Stato | z |\n| Priorità | w |\n").corpo.includes("Owner"));
+
 console.log("\n— I toggle di Notion —");
 const tog = daMarkdown(`# T
 

@@ -10,6 +10,7 @@
 
 import {
   permesso, spaziVisibili, albero, inOrdine, avanzamento, slug,
+  indiceInterno, ancore, senzaTitoloDoppio,
   blocchi, inline, minutiDiLettura,
   type Spazio, type Pagina, type Accesso,
 } from "../lib/kb-conti";
@@ -184,6 +185,48 @@ prova("un link relativo passa", inline("[qui](/procedure)").some((x) => x.t === 
 
 prova("una procedura vuota non ha blocchi", blocchi("").length === 0);
 prova("i minuti di lettura non sono mai zero", minutiDiLettura("due parole") === 1);
+
+// ─────────────────────────────────────────────────────────────
+// L'indice di una pagina, e il titolo doppio
+//
+// Una procedura è diciassette minuti di lettura, e chi la apre dieci minuti
+// prima di una call cerca una sezione, non legge tutto.
+
+console.log("\n— L'indice interno —");
+const bl = blocchi(`# (0) ONBOARDING
+
+## 1. Obiettivo
+
+testo
+
+## 2. Quando si attiva
+
+testo
+
+## OUTCOME
+
+testo
+
+## OUTCOME
+
+altro testo
+`);
+
+const idx = indiceInterno(bl);
+prova("l'indice prende tutti i titoli", idx.length === 5);
+prova("l'ancora è lo slug del testo", idx[1].ancora === "1-obiettivo");
+prova("due sezioni con lo stesso titolo hanno ancore diverse",
+  idx[3].ancora === "outcome" && idx[4].ancora === "outcome-2");
+prova("le ancore del render sono le stesse dell'indice",
+  ancore(bl).filter(Boolean).join(",") === idx.map((v) => v.ancora).join(","));
+
+console.log("\n— Il titolo doppio —");
+prova("il primo titolo che ripete il nome della pagina se ne va",
+  senzaTitoloDoppio(bl, "(0) ONBOARDING").length === bl.length - 1);
+prova("un titolo diverso resta dov'è",
+  senzaTitoloDoppio(bl, "Un'altra pagina").length === bl.length);
+prova("una pagina che comincia con del testo non perde niente",
+  senzaTitoloDoppio(blocchi("solo testo\n\n## Titolo"), "solo testo").length === 2);
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);

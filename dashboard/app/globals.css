@@ -16244,3 +16244,87 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .ag-cella:empty, .ag-cella.fuori { display: none; }
   .ag-cella .ag-chip { flex: 1; }
 }
+
+/* ── Leggere una procedura ─────────────────────────────────────────────────
+   Quindici minuti di lettura non si leggono: si cerca la sezione che serve.
+   L'indice sta in cima, i titoli hanno un'ancora, e il testo ha una misura
+   che si legge — settanta caratteri, non tutta la larghezza dello schermo. */
+
+.kb-testo { max-width: 74ch; }
+.kb-testo h2, .kb-testo h3, .kb-testo h4 { scroll-margin-top: 90px; }
+.kb-testo > .kb-tab, .kb-testo > pre { max-width: 100%; }
+
+.kb-toc {
+  margin: 0 0 26px; padding: 14px 18px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border);
+  max-width: 74ch;
+}
+.kb-toc-t {
+  display: block; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink-muted); font-weight: 650; margin-bottom: 9px;
+}
+.kb-toc ol {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 3px 18px;
+  counter-reset: toc;
+}
+.kb-toc li { counter-increment: toc; }
+.kb-toc a {
+  display: flex; gap: 8px; align-items: baseline;
+  padding: 4px 0; font-size: 13px; color: var(--ink-secondary); text-decoration: none;
+}
+.kb-toc a::before {
+  content: counter(toc); font-size: 10.5px; color: var(--ink-muted);
+  font-variant-numeric: tabular-nums; min-width: 14px;
+}
+.kb-toc a:hover { color: var(--accent); }
+
+/* ── Il pannello di una voce ───────────────────────────────────────────────
+   Era un modulo dentro la casella del giorno, e una casella di calendario è
+   larga centoventi pixel: il campo della data usciva dal bordo. Al centro
+   ci sta anche quello che prima non ci stava. */
+
+.ag-modale {
+  position: fixed; inset: 0; z-index: 60; display: flex;
+  align-items: center; justify-content: center; padding: 20px;
+  background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px);
+}
+.ag-scheda {
+  width: min(520px, 100%); max-height: 88vh; overflow-y: auto;
+  padding: 20px 22px 18px; border-radius: var(--radius-lg);
+  background: var(--surface); border: 1px solid var(--border-strong);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .5);
+}
+.ag-scheda-testa { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ag-scheda h3 { margin: 0 0 14px; font-size: 17px; color: var(--ink); line-height: 1.35; }
+.ag-tipo {
+  font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; font-weight: 650;
+  padding: 3px 10px; border-radius: 999px; color: var(--ink-secondary);
+  border: 1px solid var(--border-strong);
+}
+.ag-tipo.call { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.ag-scheda-testa .kb-link { margin-left: auto; }
+
+.ag-dati { margin: 0 0 16px; display: grid; gap: 8px; }
+.ag-dati > div { display: flex; gap: 12px; align-items: baseline; }
+.ag-dati dt {
+  min-width: 96px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.ag-dati dd { margin: 0; font-size: 13.5px; color: var(--ink); }
+
+.ag-campo { display: grid; gap: 5px; margin-bottom: 12px; }
+.ag-campo > span {
+  font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted);
+}
+.ag-campo input, .ag-campo select { width: 100%; }
+.ag-chip-t {
+  background: none; border: 1px solid var(--border); border-radius: 999px;
+  color: var(--ink-secondary); font-size: 11.5px; padding: 4px 11px; cursor: pointer;
+}
+.ag-chip-t:hover { border-color: var(--accent); color: var(--ink); }
+.ag-scheda-azioni {
+  display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+  margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+}
+.ag-scheda-azioni .ag-butta { margin-left: auto; color: var(--bad); }

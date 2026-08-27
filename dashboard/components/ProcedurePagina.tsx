@@ -13,7 +13,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { blocchi, minutiDiLettura } from "@/lib/kb-conti";
+import { blocchi, indiceInterno, minutiDiLettura, senzaTitoloDoppio } from "@/lib/kb-conti";
 import ProcedureTesto from "@/components/ProcedureTesto";
 
 type P = {
@@ -34,7 +34,14 @@ export default function ProcedurePagina({ spazio, pagina, puoScrivere, giaLetta 
   const [anteprima, setAnteprima] = useState(false);
 
   const sporco = titolo !== pagina.titolo || corpo !== pagina.corpo || pubblicata !== pagina.pubblicata;
-  const bl = useMemo(() => blocchi(modifica && anteprima ? corpo : pagina.corpo), [modifica, anteprima, corpo, pagina.corpo]);
+  const bl = useMemo(
+    // Il titolo del documento è già in cima alla pagina: l'export di Notion
+    // lo ripete come primo H1, e leggerlo due volte fa sembrare rotta una
+    // pagina che non lo è.
+    () => senzaTitoloDoppio(blocchi(modifica && anteprima ? corpo : pagina.corpo), pagina.titolo),
+    [modifica, anteprima, corpo, pagina.corpo, pagina.titolo],
+  );
+  const indice = useMemo(() => indiceInterno(bl), [bl]);
 
   async function post(payload: Record<string, unknown>) {
     setBusy(true); setErrore(null);
@@ -117,6 +124,21 @@ export default function ProcedurePagina({ spazio, pagina, puoScrivere, giaLetta 
           <button className="kb-link" type="button" onClick={() => setModifica(true)}>modifica</button>
         )}
       </div>
+
+      {/* L'indice della pagina. Una procedura è quindici minuti di lettura, e
+          chi la apre dieci minuti prima di una call non la legge: cerca la
+          sezione che gli serve. Sotto le quattro sezioni non serve — è più
+          lungo l'indice del documento. */}
+      {indice.length >= 4 && (
+        <nav className="kb-toc">
+          <span className="kb-toc-t">in questa pagina</span>
+          <ol>
+            {indice.filter((v) => v.livello <= 2).map((v) => (
+              <li key={v.ancora}><a href={`#${v.ancora}`}>{v.testo}</a></li>
+            ))}
+          </ol>
+        </nav>
+      )}
 
       {pagina.corpo.trim()
         ? <ProcedureTesto blocchi={bl} />

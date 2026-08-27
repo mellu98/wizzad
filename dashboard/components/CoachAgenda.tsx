@@ -11,9 +11,12 @@
 // 1. quello che è **in ritardo** sta fuori dai giorni, in cima: non appartiene
 //    a un giorno, appartiene a adesso. E ci sta una volta sola — comparire sia
 //    lunedì sia in cima significa contarlo due volte e chiuderlo una;
-// 2. si **modifica dove si legge**, e si sposta **trascinando**. Cambiare una
-//    scadenza è il gesto più frequente di tutti: se costa una pagina non si
-//    fa, e la data resta sbagliata — cioè l'agenda comincia a mentire;
+// 2. **un clic apre tutto quello che serve** e si sposta **trascinando**.
+//    Cambiare una scadenza è il gesto più frequente di tutti: se costa una
+//    pagina non si fa, e la data resta sbagliata — cioè l'agenda comincia a
+//    mentire. Il pannello sta al centro e non dentro la casella del giorno:
+//    una casella di calendario è larga centoventi pixel, e un modulo lì
+//    dentro esce dal bordo;
 // 3. il gesto si vede **subito**. Una spunta che aspetta il server sembra non
 //    aver funzionato, e la si preme due volte. Lo stato locale anticipa la
 //    risposta; il server resta l'unica verità e la riscrive al giro dopo;
@@ -40,6 +43,7 @@ export type Voce = {
   dettaglio?: string | null;
   tappa?: string | null;
   stato?: string;
+  fathom?: string | null;
 };
 
 type Studente = { id: number; nome: string };
@@ -91,23 +95,21 @@ type Azioni = {
   post: (payload: Record<string, unknown>, chiave: string) => Promise<boolean>;
   chiudiTask: (id: number) => void;
   spostaTask: (id: number, giorno: string | null) => void;
-  modifica: number | null;
-  setModifica: (v: number | null) => void;
+  /** apre il pannello di una voce: è dove sta tutto quello che serve */
+  apri: (v: Voce) => void;
   trascina: (id: number | null) => void;
   studenti: Studente[];
 };
 
 function Riga({ v, azioni, inRitardo }: { v: Voce; azioni: Azioni; inRitardo?: boolean }) {
-  const { busy, post, modifica, setModifica, studenti, chiudiTask, trascina } = azioni;
+  const { busy, post, chiudiTask, apri, trascina } = azioni;
 
   if (v.tipo === "call") {
     return (
       <li className={`ag-v call ${inRitardo ? "male" : ""}`}>
         <span className="ag-ora">{v.ora ?? "—"}</span>
         <div className="ag-testo">
-          {v.studente_id
-            ? <Link href={`/coach/${v.studente_id}`} className="ag-titolo">{v.titolo}</Link>
-            : <span className="ag-titolo">{v.titolo}</span>}
+          <button className="ag-titolo tasto" type="button" onClick={() => apri(v)}>{v.titolo}</button>
           {inRitardo
             ? <span className="ag-sotto">{breve(v.giorno)} · manca la trascrizione</span>
             : v.tappa && <span className="ag-sotto">{v.tappa}</span>}
@@ -117,84 +119,132 @@ function Riga({ v, azioni, inRitardo }: { v: Voce; azioni: Azioni; inRitardo?: b
   }
 
   const chiave = `t${v.id}`;
+  return (
+    <li className={`ag-v task ${inRitardo ? "male" : ""}`}
+        draggable
+        onDragStart={(e) => { trascina(v.id); e.dataTransfer.effectAllowed = "move"; }}
+        onDragEnd={() => trascina(null)}>
+      <button className="ct-spunta" type="button" disabled={busy === chiave} title="Segna fatta"
+              onClick={() => { chiudiTask(v.id); post({ azione: "task_chiudi", task_id: v.id }, chiave); }} />
+      <div className="ag-testo">
+        <button className="ag-titolo tasto" type="button" title="Apri" onClick={() => apri(v)}>
+          <span className="ct-fonte" title={FONTE[v.fonte ?? "capo"]?.titolo}>{FONTE[v.fonte ?? "capo"]?.segno}</span>
+          {v.titolo}
+        </button>
+        <span className="ag-sotto">
+          {inRitardo && v.giorno && <b className="del-male">{breve(v.giorno)}</b>}
+          {v.studente && v.studente_id && <span>{v.studente}</span>}
+          {v.dettaglio && <span className="tk-muted">{v.dettaglio}</span>}
+        </span>
+      </div>
+    </li>
+  );
+}
 
-  if (modifica === v.id) {
-    return (
-      <li className="ag-v mod">
-        <form
-          // Esc chiude senza salvare: in un campo aperto per sbaglio è
-          // l'unica uscita che non chiede di pensare.
-          onKeyDown={(e) => { if (e.key === "Escape") setModifica(null); }}
-          onSubmit={async (e) => {
+/**
+ * Il pannello di una voce: tutto quello che serve per decidere, in un posto.
+ *
+ * Era un modulo dentro la casella del giorno, e una casella di calendario è
+ * larga centoventi pixel: il campo della data usciva dal bordo e i tasti
+ * finivano sotto la colonna dopo. Un pannello al centro non ha quel problema
+ * e ci sta anche quello che prima non ci stava — di una call: chi è, che
+ * tappa, se la trascrizione c'è, e da dove si apre la sua scheda.
+ */
+function Dettaglio({ v, azioni, chiudi }: { v: Voce; azioni: Azioni; chiudi: () => void }) {
+  const { busy, post, chiudiTask, studenti } = azioni;
+  const chiave = v.tipo === "task" ? `t${v.id}` : `c${v.id}`;
+
+  return (
+    <div className="ag-modale" role="dialog" aria-modal="true"
+         onClick={(e) => { if (e.target === e.currentTarget) chiudi(); }}>
+      <div className="ag-scheda" onKeyDown={(e) => { if (e.key === "Escape") chiudi(); }}>
+        <div className="ag-scheda-testa">
+          <span className={`ag-tipo ${v.tipo}`}>
+            {v.tipo === "call" ? "call" : FONTE[v.fonte ?? "capo"]?.titolo ?? "cosa da fare"}
+          </span>
+          <button className="kb-link" type="button" onClick={chiudi}>chiudi ✕</button>
+        </div>
+
+        {v.tipo === "call" ? (
+          <>
+            <h3>{v.titolo}</h3>
+            <dl className="ag-dati">
+              <div><dt>quando</dt><dd>{breve(v.giorno)}{v.ora ? ` · ${v.ora}` : ""}</dd></div>
+              {v.tappa && <div><dt>tappa</dt><dd>{v.tappa}</dd></div>}
+              {v.studente && <div><dt>cliente</dt><dd>{v.studente}</dd></div>}
+              <div><dt>stato</dt><dd>{v.stato ?? "—"}</dd></div>
+              <div>
+                <dt>trascrizione</dt>
+                <dd className={v.fathom ? "" : "del-male"}>
+                  {v.fathom ? "caricata" : "manca — la verifica non parte senza"}
+                </dd>
+              </div>
+            </dl>
+            {/* Da qui si arriva dove si lavora: la scheda del cliente ha la
+                procedura della tappa, i materiali e il caricamento Fathom. */}
+            {v.studente_id && (
+              <div className="ag-scheda-azioni">
+                <Link className="tk-btn" href={`/coach/${v.studente_id}`}>apri la scheda del cliente →</Link>
+              </div>
+            )}
+          </>
+        ) : (
+          <form onSubmit={async (e) => {
             e.preventDefault();
             const f = Object.fromEntries(new FormData(e.currentTarget).entries()) as Record<string, string>;
-            setModifica(null);
+            chiudi();
             await post({
               azione: "task_salva", task_id: v.id,
               titolo: f.titolo, dettaglio: f.dettaglio || null,
               scadenza: f.scadenza || null,
               studente_id: f.studente_id ? Number(f.studente_id) : null,
             }, chiave);
-          }}
-        >
-          <input name="titolo" defaultValue={v.titolo} required autoFocus />
-          <input name="dettaglio" defaultValue={v.dettaglio ?? ""} placeholder="dettaglio (facoltativo)" />
-          <div className="ag-mod-riga">
-            <input name="scadenza" type="date" defaultValue={v.giorno || ""} id={`sc${v.id}`} />
-            {/* Spostare a domani è il gesto più frequente: se costa una
-                scelta nel calendario, si smette di farlo. */}
-            {([["oggi", 0], ["domani", 1], ["+7", 7]] as [string, number][]).map(([et, n]) => (
-              <button key={et} type="button" className="ag-chip" onClick={() => {
-                const el = document.getElementById(`sc${v.id}`) as HTMLInputElement | null;
-                if (el) el.value = fra(n);
-              }}>{et}</button>
-            ))}
-            <button type="button" className="ag-chip" onClick={() => {
-              const el = document.getElementById(`sc${v.id}`) as HTMLInputElement | null;
-              if (el) el.value = "";
-            }}>senza data</button>
-          </div>
-          <select name="studente_id" defaultValue={v.studente_id ?? ""}>
-            <option value="">nessuno studente</option>
-            {studenti.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
-          </select>
-          <div className="ag-mod-azioni">
-            <button className="tk-btn" type="submit" disabled={busy === chiave}>salva</button>
-            <button className="kb-link" type="button" onClick={() => setModifica(null)}>annulla</button>
-            <button className="kb-link ag-butta" type="button"
-                    onClick={async () => {
-                      setModifica(null); chiudiTask(v.id);
-                      await post({ azione: "task_annulla", task_id: v.id }, chiave);
-                    }}>
-              elimina
-            </button>
-          </div>
-        </form>
-      </li>
-    );
-  }
+          }}>
+            <label className="ag-campo">
+              <span>cosa</span>
+              <input name="titolo" defaultValue={v.titolo} required autoFocus />
+            </label>
+            <label className="ag-campo">
+              <span>dettaglio</span>
+              <input name="dettaglio" defaultValue={v.dettaglio ?? ""} placeholder="facoltativo" />
+            </label>
+            <label className="ag-campo">
+              <span>entro</span>
+              <div className="ag-mod-riga">
+                <input name="scadenza" type="date" defaultValue={v.giorno || ""} id={`sc${v.id}`} />
+                {([["oggi", 0], ["domani", 1], ["+7", 7]] as [string, number][]).map(([et, n]) => (
+                  <button key={et} type="button" className="ag-chip-t" onClick={() => {
+                    const el = document.getElementById(`sc${v.id}`) as HTMLInputElement | null;
+                    if (el) el.value = fra(n);
+                  }}>{et}</button>
+                ))}
+                <button type="button" className="ag-chip-t" onClick={() => {
+                  const el = document.getElementById(`sc${v.id}`) as HTMLInputElement | null;
+                  if (el) el.value = "";
+                }}>senza data</button>
+              </div>
+            </label>
+            <label className="ag-campo">
+              <span>cliente</span>
+              <select name="studente_id" defaultValue={v.studente_id ?? ""}>
+                <option value="">nessuno</option>
+                {studenti.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              </select>
+            </label>
 
-  return (
-    <li
-      className={`ag-v task ${inRitardo ? "male" : ""}`}
-      draggable
-      onDragStart={(e) => { trascina(v.id); e.dataTransfer.effectAllowed = "move"; }}
-      onDragEnd={() => trascina(null)}
-    >
-      <button className="ct-spunta" type="button" title="Segna fatta"
-              onClick={() => { chiudiTask(v.id); post({ azione: "task_chiudi", task_id: v.id }, chiave); }} />
-      <div className="ag-testo">
-        <button className="ag-titolo tasto" type="button" title="Modifica" onClick={() => setModifica(v.id)}>
-          <span className="ct-fonte" title={FONTE[v.fonte ?? "capo"]?.titolo}>{FONTE[v.fonte ?? "capo"]?.segno}</span>
-          {v.titolo}
-        </button>
-        <span className="ag-sotto">
-          {inRitardo && v.giorno && <b className="del-male">{breve(v.giorno)}</b>}
-          {v.studente && v.studente_id && <Link href={`/coach/${v.studente_id}`}>{v.studente}</Link>}
-          {v.dettaglio && <span className="tk-muted">{v.dettaglio}</span>}
-        </span>
+            <div className="ag-scheda-azioni">
+              <button className="tk-btn" type="submit" disabled={busy === chiave}>salva</button>
+              <button className="kb-link" type="button" onClick={() => {
+                chiudi(); chiudiTask(v.id); post({ azione: "task_chiudi", task_id: v.id }, chiave);
+              }}>segna fatta</button>
+              <button className="kb-link ag-butta" type="button" onClick={() => {
+                chiudi(); chiudiTask(v.id); post({ azione: "task_annulla", task_id: v.id }, chiave);
+              }}>elimina</button>
+            </div>
+          </form>
+        )}
       </div>
-    </li>
+    </div>
   );
 }
 
@@ -221,7 +271,7 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  const [modifica, setModifica] = useState<number | null>(null);
+  const [aperta, setAperta] = useState<Voce | null>(null);
   /** il giorno su cui si sta aggiungendo; "" è la lista senza data */
   const [aggiungi, setAggiungi] = useState<string | null>(null);
   const [ombre, setOmbre] = useState<Record<number, Ombra>>({});
@@ -273,7 +323,7 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
     setOmbre((o) => ({ ...o, [id]: { ...o[id], scadenza: giorno } }));
 
   const azioni: Azioni = {
-    busy, post, chiudiTask, spostaTask, modifica, setModifica,
+    busy, post, chiudiTask, spostaTask, apri: setAperta,
     trascina: setPreso, studenti,
   };
 
@@ -410,6 +460,7 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
                           draggable={v.tipo === "task"}
                           onDragStart={(e) => { if (v.tipo === "task") { setPreso(v.id); e.dataTransfer.effectAllowed = "move"; } }}
                           onDragEnd={() => setPreso(null)}
+                          onClick={() => setAperta(v)}
                           title={`${v.ora ? v.ora + " · " : ""}${v.titolo}${v.dettaglio ? " — " + v.dettaglio : ""}`}>
                         {v.tipo === "call"
                           ? <><b>{v.ora}</b> {v.titolo}</>
@@ -496,6 +547,8 @@ export default function CoachAgenda({ giorni, inRitardo, daCaricare, senzaData, 
       )}
 
       {errore && <div className="mk-errore">{errore}</div>}
+
+      {aperta && <Dettaglio v={aperta} azioni={azioni} chiudi={() => setAperta(null)} />}
     </section>
   );
 }

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { apriSpazio, elencoInviti, registroVisite, templateDi } from "@/lib/kb";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 import type { Nodo } from "@/lib/kb-conti";
 import ProcedureNuovaPagina from "@/components/ProcedureNuovaPagina";
 import ProcedureInviti from "@/components/ProcedureInviti";
@@ -9,22 +11,36 @@ import ProcedureRegistro from "@/components/ProcedureRegistro";
 import ProcedureTemplate from "@/components/ProcedureTemplate";
 import ProcedureVisita from "@/components/ProcedureVisita";
 
-/** L'indice, annidato come si legge. Le lette portano il segno. */
-function Indice({ nodi, base, lette, livello = 0 }: {
-  nodi: Nodo[]; base: string; lette: Set<number>; livello?: number;
+type Extra = { template: Map<number, number>; tappa: Map<number, string> };
+
+/**
+ * L'indice, annidato come si legge.
+ *
+ * Ogni voce dice tre cose che si vogliono sapere PRIMA di aprirla: a quale
+ * tappa del percorso serve, quanti template ha da copiare, e se è già stata
+ * letta. Un elenco di titoli soli costringe ad aprirle una per una.
+ */
+function Indice({ nodi, base, lette, extra, livello = 0 }: {
+  nodi: Nodo[]; base: string; lette: Set<number>; extra: Extra; livello?: number;
 }) {
   return (
     <ul className="kb-indice" style={{ "--liv": livello } as React.CSSProperties}>
-      {nodi.map((n) => (
-        <li key={n.id}>
-          <Link className={`kb-voce ${lette.has(n.id) ? "letta" : ""}`} href={`${base}/${n.slug}`}>
-            <span className="kb-voce-seg">{lette.has(n.id) ? "✓" : ""}</span>
-            <span className="kb-voce-t">{n.titolo}</span>
-            {!n.pubblicata && <span className="kb-bozza">bozza</span>}
-          </Link>
-          {n.figli.length > 0 && <Indice nodi={n.figli} base={base} lette={lette} livello={livello + 1} />}
-        </li>
-      ))}
+      {nodi.map((n) => {
+        const t = extra.template.get(n.id) ?? 0;
+        const tappa = extra.tappa.get(n.id);
+        return (
+          <li key={n.id}>
+            <Link className={`kb-voce ${lette.has(n.id) ? "letta" : ""}`} href={`${base}/${n.slug}`}>
+              <span className="kb-voce-seg">{lette.has(n.id) ? "✓" : ""}</span>
+              <span className="kb-voce-t">{n.titolo}</span>
+              {tappa && <span className="kb-voce-tappa" title="La tappa del percorso che segue questa procedura">tappa {tappa}</span>}
+              {t > 0 && <span className="kb-voce-tpl" title="Recap e prompt pronti da copiare">📋 {t}</span>}
+              {!n.pubblicata && <span className="kb-bozza">bozza</span>}
+            </Link>
+            {n.figli.length > 0 && <Indice nodi={n.figli} base={base} lette={lette} extra={extra} livello={livello + 1} />}
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -38,11 +54,27 @@ export default async function KbSpazio({ slugSpazio, base }: { slugSpazio: strin
 
   const { spazio, indice, avanzamento: av, puoScrivere, lette } = aperto;
   const dentro = `${base}/${spazio.slug}`;
-  const [inviti, visite, template] = await Promise.all([
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+  const [inviti, visite, template, tpl, tap] = await Promise.all([
     elencoInviti(spazio.id),
     registroVisite(spazio.id),
     templateDi(spazio.id, null),
+    // Due letture leggere che riempiono l'indice: quanti template ha ogni
+    // pagina, e a quale tappa del percorso è agganciata.
+    supabase.from("kb_template").select("pagina_id").eq("brand", brand).eq("spazio_id", spazio.id),
+    supabase.from("del_tappe").select("codice, pagina_id").eq("brand", brand).not("pagina_id", "is", null),
   ]);
+
+  const conta = new Map<number, number>();
+  for (const r of ((tpl.data as { pagina_id: number | null }[]) ?? [])) {
+    if (r.pagina_id) conta.set(r.pagina_id, (conta.get(r.pagina_id) ?? 0) + 1);
+  }
+  const extra: Extra = {
+    template: conta,
+    tappa: new Map(((tap.data as { codice: string; pagina_id: number }[]) ?? [])
+      .map((r) => [r.pagina_id, r.codice])),
+  };
 
   return (
     <>
@@ -79,7 +111,7 @@ export default async function KbSpazio({ slugSpazio, base }: { slugSpazio: strin
             : "Questo spazio è ancora vuoto."}
         </p>
       ) : (
-        <Indice nodi={indice} base={dentro} lette={lette} />
+        <Indice nodi={indice} base={dentro} lette={lette} extra={extra} />
       )}
 
       {puoScrivere && (
