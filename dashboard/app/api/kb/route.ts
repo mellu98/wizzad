@@ -5,6 +5,7 @@ import { registra, ipDi } from "@/lib/audit";
 import { apriSpazio, apriVisita, aggiornaVisita, chiGuarda, segnaLetta, slugLibero } from "@/lib/kb";
 import { slug } from "@/lib/kb-conti";
 import { creaIdentita } from "@/lib/identita";
+import { daHtml, sembraHtml, spezza, tagliPossibili, type PaginaImport } from "@/lib/kb-importa";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +143,53 @@ export async function POST(req: Request) {
         .delete().eq("id", id).eq("brand", BRAND).eq("spazio_id", aperto.spazio.id);
       if (error) throw error;
       return NextResponse.json({ ok: true });
+    }
+
+    // ── L'import ──────────────────────────────────────────────────────────
+    //
+    // Un export di Notion è HTML e arriva intero. Si guarda PRIMA quante
+    // pagine darebbe ogni taglio — è l'unica domanda che l'import pone
+    // davvero — e solo dopo si scrive.
+    if (azione === "importa_anteprima" || azione === "importa") {
+      const grezzo = typeof body.testo === "string" ? body.testo : "";
+      if (grezzo.trim().length < 40) {
+        return NextResponse.json({ ok: false, error: "Non c'è abbastanza testo da importare." }, { status: 400 });
+      }
+      const testoDoc = sembraHtml(grezzo) ? daHtml(grezzo) : grezzo;
+
+      if (azione === "importa_anteprima") {
+        return NextResponse.json({ ok: true, html: sembraHtml(grezzo), tagli: tagliPossibili(testoDoc) });
+      }
+
+      const alberi = spezza(testoDoc, {
+        taglio: Number(body.taglio) || 2,
+        profondita: Number(body.profondita) || 2,
+      });
+      if (!alberi.length) return NextResponse.json({ ok: false, error: "Con questo taglio non esce nessuna pagina." }, { status: 400 });
+
+      // Le pagine si creano una alla volta e non in blocco: lo slug dipende
+      // da quelli già presi, e un batch non può saperlo di sé stesso.
+      let create = 0;
+      const scrivi = async (p: PaginaImport, parent: number | null, ordine: number): Promise<void> => {
+        const { data, error } = await supabase.from("kb_pagine").insert({
+          brand: BRAND, spazio_id: aperto.spazio.id, parent_id: parent,
+          titolo: p.titolo, slug: await slugLibero(aperto.spazio.id, p.titolo, BRAND),
+          corpo: p.corpo, ordine, pubblicata: true, aggiornato_da: chi.email,
+        }).select("id").single();
+        if (error) throw error;
+        create += 1;
+        const id = (data as { id: number }).id;
+        for (let i = 0; i < p.figli.length; i += 1) await scrivi(p.figli[i], id, i);
+      };
+      // La numerazione riparte da dove finisce quello che c'è già: importare
+      // un secondo documento non deve rimescolare l'indice del primo.
+      const { data: ultime } = await supabase.from("kb_pagine")
+        .select("ordine").eq("brand", BRAND).eq("spazio_id", aperto.spazio.id)
+        .is("parent_id", null).order("ordine", { ascending: false }).limit(1);
+      const da = (((ultime as { ordine: number }[]) ?? [])[0]?.ordine ?? -1) + 1;
+      for (let i = 0; i < alberi.length; i += 1) await scrivi(alberi[i], null, da + i);
+
+      return NextResponse.json({ ok: true, pagine: create });
     }
 
     // ── I template ────────────────────────────────────────────────────────

@@ -1384,6 +1384,106 @@ Si aggancia **riga per riga** sull'id del task, non sul totale: due errori di se
 
 Tabelle: `listino_fornitori`, `riconciliazioni`, `riconciliazione_righe`. Codice: `lib/costi-conti.ts` (**puro**, con le prove in `scripts/prova-costi.ts`), `lib/costi-listino.ts`, `lib/costi.ts` (letture cross-tenant, dichiarato fra le esenzioni di `audit-tenant.py`).
 
+## Procedure del team — la knowledge base condivisibile
+
+Pagina `/procedure`, codice `dashboard/lib/kb-conti.ts` (**puro**, prove in `scripts/prova-kb.ts`), `lib/kb.ts`, `lib/kb-importa.ts` (**puro**, prove in `scripts/prova-kb-importa.ts`).
+
+Non è documentazione del software: è il posto dove sta **come si lavora** — le procedure di un reparto, l'onboarding di chi entra, un percorso di formazione. Diviso in **spazi**, e dentro ogni spazio le pagine si annidano come in un indice.
+
+Il punto che lo rende diverso da una cartella di file è il confine: **un accesso si dà a uno SPAZIO, non alla piattaforma**.
+
+### Chi vede cosa
+
+Tre regole, in ordine di quanto costa sbagliarle:
+
+1. il **superadmin** vede tutto, ed è l'unica scorciatoia;
+2. chi ha un **posto nell'account** vede gli spazi del suo brand: un owner non deve farsi invitare alle procedure della propria azienda;
+3. **tutti gli altri vedono solo ciò a cui sono stati invitati**, col ruolo scritto sull'invito.
+
+Il **brand si controlla prima dell'invito**: un invito è una riga, i brand sono aziende diverse. E chi non ha accesso riceve **404, non 403** — un 403 su uno slug è comunque la conferma che quello slug esiste.
+
+Sulla RLS: qui vale la regola già scritta per tutto il progetto — il confine lo fa l'**applicazione**, perché ogni lettura passa dal server con la chiave di servizio e `anon`/`authenticated` non hanno permessi su niente. La RLS resta accesa come seconda rete, non come primo muro.
+
+### L'ospite entra dalla stessa porta
+
+Chi viene invitato riceve un'identità su Supabase Auth e un posto in `account_members` con ruolo **`ospite`**. Non nasce un secondo sistema di accesso, perché un confine che si fa rispettare in due posti prima o poi si fa rispettare in uno solo.
+
+Quello che cambia è dove può arrivare: il **middleware** lo tiene dentro `/procedure` e `/api/kb` — elenco chiuso, non elenco di divieti, perché i divieti dimenticano sempre la pagina scritta dopo. La sua pagina non porta la barra dell'app, il dock, il muro dell'abbonamento né l'onboarding: una barra piena di link che rimbalzano racconta un prodotto a cui non è stato invitato.
+
+**Revocare chiude la porta**: tolto l'ultimo spazio, il posto da ospite viene rimosso. Un ospite senza spazi resterebbe con le credenziali buone e una pagina vuota, cioè un accesso attivo che sembra revocato.
+
+### Il testo non diventa mai HTML
+
+Le procedure le scrivono altre persone. Il markdown viene tradotto in **blocchi tipizzati** che React disegna come elementi: nessun `dangerouslySetInnerHTML`, quindi nessuna superficie da bonificare. Un link `javascript:` diventa **testo**, non un link rotto.
+
+### I template: la parte che non si legge, si copia
+
+Un recap WhatsApp, un messaggio per il gruppo, un prompt da far incollare al cliente. Stanno in `kb_template` e non nel corpo della pagina perché si copiano con un bottone, si aggiornano senza riscrivere la procedura, e il contatore degli usi è il solo modo di sapere quali servono davvero.
+
+L'interfaccia dichiara **quanti buchi restano prima di copiare**: un `[NOME CLIENTE]` incollato in un gruppo di clienti si vede, e non si ritira.
+
+### Il registro delle visite
+
+`kb_letture` è una dichiarazione della persona («l'ho letta»); `kb_visite` è cosa è successo: chi è entrato, in che pagina, e **quanti secondi con la scheda visibile**. Una scheda aperta in secondo piano per tre ore non è tre ore di lettura, e un numero gonfiato è peggio di nessun numero — perché ci si decide sopra.
+
+Il registro sta chiuso di default: aperto trasforma una pagina di procedure in un pannello di sorveglianza.
+
+### L'import
+
+Un export di Notion è HTML e arriva intero. La sola domanda che l'import pone è «a che livello lo taglio», e si risponde **mostrando il conto** — dodici pagine lunghe o novanta corte, coi primi titoli di ognuna — invece di far indovinare e poi far cancellare novanta pagine a mano. Il file si carica, non si incolla: duecento kilobyte incollati a mano sono il passaggio in cui si perde metà documento.
+
+Tabelle: `kb_spazi`, `kb_pagine`, `kb_accessi`, `kb_letture`, `kb_visite`, `kb_template`. Migrations 0128 e 0129.
+
+## Delivery — il percorso, gli studenti, i coach
+
+Pagina `/delivery`, codice `dashboard/lib/delivery-conti.ts` (**puro**, prove in `scripts/prova-delivery.ts`), `lib/delivery.ts`, `lib/delivery-lettura.ts`.
+
+Il modello viene dal manuale del coach e non è stato inventato: **tre fasi, undici procedure, due gate call** con criteri numerici. Le procedure sono già pagine della knowledge base — qui si aggiunge quello che una pagina non è: dove sta ogni studente lungo quel percorso, chi lo segue, e cosa matura in compenso.
+
+### Niente di calcolato finisce in tabella
+
+Stessa regola del P&L, per la stessa ragione: un avanzamento scritto è vero finché nessuno sposta una call, un compenso scritto è vero finché nessuno rinegozia un contratto.
+
+- «a che punto è» è **l'ultima call fatta** (`v_del_studente_stato`), e il ritardo si misura sulle settimane previste dalla tappa contro quelle passate davvero;
+- il compenso si calcola dalle azioni registrate e dal **contratto in vigore quel mese** (`v_del_compenso_mese`);
+- il **contratto è versionato** come `cost_rules`: non si modifica, se ne apre uno nuovo e il precedente si chiude il giorno prima. Con un solo numero, rinegoziare cambierebbe anche quello che si doveva a marzo;
+- **senza contratto in vigore il dovuto non è zero: è ignoto**, e la tabella lo scrive. Zero significherebbe «non ti devo niente», che è un'altra risposta.
+
+Le voci restano separate — fisso, call, studenti, gate, completamenti — perché un totale solo non si contesta: si accetta o si litiga. Il **pagato** è un fatto e si scrive (`del_pagamenti`); la differenza è il solo numero che serve a fine mese.
+
+### Chi va richiamato oggi
+
+`allarmi()` è puro, e nessuno dei tre segnali è «sta andando piano»:
+
+1. **nessuna call futura in calendario** su uno studente attivo — è rosso. È il modo in cui i percorsi si perdono: non con un abbandono, con una call non fissata;
+2. **silenzio** oltre due settimane dall'ultima call;
+3. **ritardo accumulato** sulle settimane previste.
+
+Chi non è attivo non compare: uno studente finito non è un allarme, e uno perso non si recupera con un promemoria.
+
+### Corso o call: cosa va registrato come lezione
+
+Il test del manuale, preso alla lettera: «se lo registro una volta, funziona uguale per 100 clienti?». Un argomento diventa una lezione da registrare solo se **non è su misura** — se per dirlo bisogna guardare il materiale di quel cliente, è esattamente il lavoro della call.
+
+La soglia è su **trascrizioni distinte**, non su occorrenze: ripetersi tre volte nella stessa call è una call disordinata, non un buco nel corso. E **una sola lettura «su misura» toglie l'argomento dal corso**: nel dubbio si tiene in call, perché una lezione sbagliata la guardano cento persone e nessuna può correggerla.
+
+### Le trascrizioni: la lettura propone, non applica
+
+Si incolla la trascrizione, la lettura riconosce la tappa e confronta quello che è stato detto con la procedura scritta. Due confini che non si spostano:
+
+- ogni novità diventa una riga in `del_integrazioni` con stato **`proposta`**. Un manuale che si riscrive da solo è un manuale di cui nessuno risponde, e queste procedure le seguono dei coach su clienti che pagano;
+- quello che **contraddice** il manuale è un **CONFLITTO**, non una correzione: le trascrizioni dicono cosa è stato fatto, non cosa è giusto.
+
+Un codice tappa inventato dal modello viene **scartato**, non agganciato: un aggancio sbagliato non fallisce, fa confrontare una call con la procedura di un'altra tappa — ed è peggio, perché sembra funzionare.
+
+L'aggancio tappa → procedura si sceglie **a mano**: «(1) Ricerca prodotto» e «Ricerca prodotto + concetto DTC» sono la stessa cosa per una persona e due cose diverse per un confronto di stringhe.
+
+### Il profilo servizio
+
+Le undici procedure valgono per il DTC su prodotto fisico. L'artigiano o il consulente su misura è un **profilo diverso**, per cui la struttura regge solo in parte: va riconosciuto all'onboarding, non alla quarta call, e la scheda dello studente lo dichiara.
+
+Tabelle: `del_tappe`, `del_coach`, `del_contratti`, `del_studenti`, `del_call`, `del_pagamenti`, `del_trascrizioni`, `del_integrazioni`. View: `v_del_studente_stato`, `v_del_compenso_mese`, `v_del_copertura`, `v_kb_attivita`. Migrations 0130 e 0131.
+
 ## Regole P&L
 
 - Mai hardcodare un costo.

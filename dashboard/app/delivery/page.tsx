@@ -6,6 +6,9 @@ import { plancia } from "@/lib/delivery";
 import { daRegistrare } from "@/lib/delivery-conti";
 import { argomentiLetti } from "@/lib/delivery-lettura";
 import DeliveryNuovo from "@/components/DeliveryNuovo";
+import TappaProcedura from "@/components/TappaProcedura";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Delivery — Jarvis" };
@@ -26,6 +29,20 @@ export default async function DeliveryPage() {
 
   const { studenti, allarmi: avvisi, coach, copertura, daLeggere, proposte } = await plancia();
   const lezioni = daRegistrare(await argomentiLetti());
+
+  // Le pagine a cui una tappa si può agganciare: sono le procedure scritte,
+  // e l'aggancio si sceglie a mano perché un titolo simile non è lo stesso
+  // titolo — e una tappa agganciata alla procedura sbagliata fa leggere una
+  // call contro il testo di un'altra call.
+  const brand = await brandAttivo();
+  const { data: pg } = await getServerSupabase()
+    .from("kb_pagine").select("id, titolo, kb_spazi(nome)")
+    .eq("brand", brand).eq("pubblicata", true).order("ordine").limit(300);
+  const pagine = ((pg as { id: number; titolo: string; kb_spazi: { nome: string } | { nome: string }[] | null }[]) ?? [])
+    .map((x) => ({
+      id: x.id, titolo: x.titolo,
+      spazio: (Array.isArray(x.kb_spazi) ? x.kb_spazi[0]?.nome : x.kb_spazi?.nome) ?? "",
+    }));
 
   const attivi = studenti.filter((s) => s.stato === "attivo");
   const senzaMappa = copertura.length === 0;
@@ -180,7 +197,9 @@ export default async function DeliveryPage() {
                         <td><b>{t.codice}</b> {t.nome}</td>
                         <td>{t.fase}</td>
                         <td>{t.tipo}{t.maturita !== "consolidata" && <> · <i>{t.maturita}</i></>}</td>
-                        <td>{t.ha_procedura ? "scritta" : <span className="del-male">da scrivere</span>}</td>
+                        <td>
+                          <TappaProcedura tappaId={t.tappa_id} paginaId={t.pagina_id} pagine={pagine} />
+                        </td>
                         <td className="n">{t.call_registrate}</td>
                         <td className="n">{t.trascrizioni}</td>
                         <td className="n">{t.template}</td>

@@ -42,6 +42,8 @@ export type Copertura = {
   tappa_id: number; codice: string; nome: string; fase: string; tipo: string;
   maturita: string; ha_procedura: boolean; call_registrate: number;
   trascrizioni: number; template: number;
+  /** l'aggancio alla procedura scritta: arriva da `del_tappe`, non dalla vista */
+  pagina_id: number | null;
 };
 
 const eu = (v: unknown) => Number(v ?? 0);
@@ -59,10 +61,11 @@ export async function plancia(): Promise<{
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
 
-  const [st, co, cop, tr, integ] = await Promise.all([
+  const [st, co, cop, tappe, tr, integ] = await Promise.all([
     supabase.from("v_del_studente_stato").select("*").eq("brand", brand),
     supabase.from("del_coach").select("*").eq("brand", brand).order("nome"),
     supabase.from("v_del_copertura").select("*").eq("brand", brand),
+    supabase.from("del_tappe").select("id, pagina_id").eq("brand", brand),
     supabase.from("del_trascrizioni").select("id", { count: "exact", head: true })
       .eq("brand", brand).eq("stato", "da_leggere"),
     supabase.from("del_integrazioni").select("id", { count: "exact", head: true })
@@ -75,8 +78,13 @@ export async function plancia(): Promise<{
     studenti,
     allarmi: allarmi(studenti),
     coach: ((co.data as Coach[]) ?? []),
-    copertura: ((cop.data as Copertura[]) ?? [])
-      .sort((a, b) => ordineTappa(a.codice) - ordineTappa(b.codice)),
+    copertura: (() => {
+      const agganci = new Map(((tappe.data as { id: number; pagina_id: number | null }[]) ?? [])
+        .map((t) => [t.id, t.pagina_id]));
+      return ((cop.data as Copertura[]) ?? [])
+        .map((c) => ({ ...c, pagina_id: agganci.get(c.tappa_id) ?? null }))
+        .sort((a, b) => ordineTappa(a.codice) - ordineTappa(b.codice));
+    })(),
     daLeggere: tr.count ?? 0,
     proposte: integ.count ?? 0,
   };

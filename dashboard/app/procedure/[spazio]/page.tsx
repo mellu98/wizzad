@@ -5,6 +5,7 @@ import type { Nodo } from "@/lib/kb-conti";
 import ProcedureNuovaPagina from "@/components/ProcedureNuovaPagina";
 import ProcedureInviti from "@/components/ProcedureInviti";
 import ProcedureShell from "@/components/ProcedureShell";
+import ProcedureImporta from "@/components/ProcedureImporta";
 import ProcedureRegistro from "@/components/ProcedureRegistro";
 import ProcedureTemplate from "@/components/ProcedureTemplate";
 import ProcedureVisita from "@/components/ProcedureVisita";
@@ -96,7 +97,12 @@ export default async function SpazioPage({ params }: { params: Promise<{ spazio:
         <Indice nodi={indice} base={base} lette={lette} />
       )}
 
-      {puoScrivere && <ProcedureNuovaPagina spazio={spazio.slug} />}
+      {puoScrivere && (
+        <div className="kb-crea">
+          <ProcedureNuovaPagina spazio={spazio.slug} />
+          <ProcedureImporta spazio={spazio.slug} />
+        </div>
+      )}
 
       {/* I template dello spazio: quelli che valgono ovunque, non quelli di
           una procedura sola. */}
