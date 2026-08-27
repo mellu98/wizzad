@@ -318,6 +318,19 @@ prova("le tariffe del contratto sono 20 e 30",
   TARIFFE_SDM[1].tariffa_oraria === 20 && TARIFFE_SDM[2].tariffa_oraria === 30);
 prova("nessuna ora non produce un importo negativo", ore([], 30).importo === 0);
 
+// Il bug trovato seminando dati veri: al Livello 1 la fee per Pack NON
+// esiste — il contratto la prevede solo dal Livello 2 — quindi non c'è
+// niente con cui non cumulare, e TUTTE le ore si pagano a ora. Prima un
+// coach in affiancamento risultava pagato zero.
+const l1 = ore([
+  { minuti: 60, clienteConFee: true },
+  { minuti: 60, clienteConFee: true },
+], 20, 1);
+prova("al Livello 1 tutte le ore si pagano a ora: la fee non esiste ancora",
+  l1.ore_a_ora === 2 && l1.ore_dentro_fee === 0 && l1.importo === 40);
+prova("al Livello 2 le stesse ore stanno dentro la fee",
+  ore([{ minuti: 60, clienteConFee: true }], 30, 2).importo === 0);
+
 // ─────────────────────────────────────────────────────────────
 sezione("I BONUS");
 

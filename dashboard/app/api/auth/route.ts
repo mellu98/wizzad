@@ -4,6 +4,7 @@ import { COOKIE_SESSIONE, DURATA_GIORNI, firma, segretoSessione } from "@/lib/se
 import { moduliEffettivi } from "@/lib/moduli";
 import { utenteCorrente } from "@/lib/auth";
 import { registra, ipDi } from "@/lib/audit";
+import { ruoloPiuAlto } from "@/lib/ruoli";
 
 export const dynamic = "force-dynamic";
 
@@ -89,8 +90,13 @@ export async function POST(req: Request) {
   };
 
   // Il ruolo più alto vince: se sei superadmin da qualche parte, lo sei.
-  const superadmin = membri.some((m) => m.role === "superadmin");
-  const ruolo = superadmin ? "superadmin" : membri[0].role;
+  //
+  // `membri[0].role` era un bug silenzioso: la query non ha un `order by`,
+  // quindi con due posti — owner su un brand, coach su un altro — il ruolo
+  // che arrivava era quello che il database restituiva per primo. Un confine
+  // che dipende dall'ordine di una query non è un confine.
+  const ruolo = ruoloPiuAlto(membri.map((m) => m.role)) ?? "member";
+  const superadmin = ruolo === "superadmin";
 
   const attivi = membri
     .map((m) => ({ ruolo: m.role, acc: accountDi(m) }))

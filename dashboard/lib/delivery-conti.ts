@@ -567,8 +567,13 @@ export type OraSuCliente = { minuti: number; clienteConFee: boolean };
  * è l'unico modo di scoprire se una fee è tarata bene o se un Pack sta
  * costando più di quello che rende.
  */
-export function ore(righe: OraSuCliente[], tariffaOraria: number) {
-  const min = (f: boolean) => righe.filter((r) => r.clienteConFee === f).reduce((s, r) => s + Math.max(0, r.minuti), 0);
+export function ore(righe: OraSuCliente[], tariffaOraria: number, livello: Livello = 2) {
+  // Al Livello 1 la fee per Pack NON ESISTE: il contratto la prevede solo
+  // dal Livello 2. Quindi non c'è niente con cui non cumulare, e tutte le
+  // ore si pagano a ora. Senza questa riga un coach in affiancamento
+  // risultava pagato zero — trovato seminando dati veri, non ragionando.
+  const dentro = (r: OraSuCliente) => livello >= 2 && r.clienteConFee;
+  const min = (f: boolean) => righe.filter((r) => dentro(r) === f).reduce((s, r) => s + Math.max(0, r.minuti), 0);
   const aOra = min(false) / 60;
   const dentroFee = min(true) / 60;
   return {
