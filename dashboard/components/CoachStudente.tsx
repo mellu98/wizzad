@@ -128,7 +128,12 @@ export default function CoachStudente({ s, tappe, procedura, proceduraHref, spaz
 
   return (
     <>
-      <Link className="kb-back" href="/coach">← i miei studenti</Link>
+      <div className="co-back">
+        <Link className="kb-back" href="/coach">← i miei studenti</Link>
+        {/* Il fascicolo è una lettura diversa: questa pagina serve a FARE la
+            call, quella a capire un cliente che non si conosce. */}
+        <Link className="kb-link" href={`/coach/${s.id}/fascicolo`}>fascicolo completo →</Link>
+      </div>
 
       <div className="co-testa">
         <div>

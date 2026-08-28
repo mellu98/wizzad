@@ -737,3 +737,109 @@ export function liquidazione(mese: string): string {
   const d = new Date(mese.length === 7 ? `${mese}-01T00:00:00Z` : mese);
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 5)).toISOString().slice(0, 10);
 }
+
+// ── Il passaggio di consegne ──────────────────────────────────────────────
+//
+// La domanda a cui questo risponde è una sola, e non è «come sta andando»:
+// è «domani questo cliente lo segue un altro coach — cosa deve sapere per
+// non ricominciare da capo?».
+//
+// Perciò non è un riassunto di quello che è successo: è l'elenco di quello
+// che un estraneo non può ricostruire da solo. Le call si leggono dalla
+// lista; il debito aperto, la call mai fissata e la trascrizione mancante no.
+//
+// Funzione **pura**: si può provare, e soprattutto produce lo stesso testo
+// due volte di fila. Un passaggio di consegne che cambia a ogni apertura è
+// un passaggio di consegne di cui non ci si fida.
+
+export type DatiFascicolo = {
+  nome: string;
+  stato: string;
+  pacchetto: string;
+  percorso: string | null;
+  coach: string | null;
+  iniziato_il: string | null;
+  giorni: number | null;
+  call_fatte: number;
+  call_rimaste: number | null;
+  prossima: { codice: string; nome: string } | null;
+  prossima_call: string | null;
+  ultima_call: string | null;
+  /** le call fatte, dalla più vecchia */
+  call: { quando: string; tappa: string | null; nome: string | null; trascrizione: boolean }[];
+  /** le cose da fare ancora aperte su questo cliente */
+  aperte: { titolo: string; scadenza: string | null; fonte: string }[];
+  materiali: { cosa: string; url: string }[];
+  note: string | null;
+  buchi: Buco[];
+};
+
+const giornoIt = (v: string | null) =>
+  v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "—";
+
+/**
+ * Il testo da incollare a chi prende in mano questo cliente.
+ *
+ * Ogni riga che manca si DICHIARA invece di sparire: «nessuna call fissata»
+ * è l'informazione più importante del documento, e un elenco che salta le
+ * righe vuote la nasconde proprio quando serve.
+ */
+export function riassunto(d: DatiFascicolo): string {
+  const r: string[] = [];
+  r.push(`PASSAGGIO DI CONSEGNE — ${d.nome}`);
+  r.push("");
+  r.push(`Pacchetto: ${d.pacchetto}${d.percorso ? ` · percorso ${d.percorso}` : ""}`);
+  r.push(`Segue: ${d.coach ?? "nessun coach assegnato"}`);
+  r.push(`Nel percorso da: ${giornoIt(d.iniziato_il)}${d.giorni != null ? ` (${d.giorni} giorni)` : ""}`);
+  r.push(`Stato: ${d.stato}`);
+  r.push("");
+
+  r.push("DOVE STA");
+  r.push(d.prossima
+    ? `Tocca la (${d.prossima.codice}) ${d.prossima.nome}.`
+    : d.call_fatte > 0 ? "Percorso completo." : "Non è ancora partito.");
+  r.push(`Call fatte: ${d.call_fatte}. Rimaste: ${d.call_rimaste === null ? "illimitate" : d.call_rimaste}.`);
+  r.push(d.prossima_call
+    ? `Prossima call in calendario: ${giornoIt(d.prossima_call)}.`
+    : "NESSUNA CALL IN CALENDARIO — è la prima cosa da fare.");
+  r.push("");
+
+  if (d.call.length) {
+    r.push("LE CALL FATTE");
+    for (const c of d.call) {
+      const tappa = c.tappa ? `(${c.tappa})${c.nome ? ` ${c.nome}` : ""}` : "senza tappa";
+      r.push(`· ${giornoIt(c.quando)} — ${tappa}${c.trascrizione ? "" : " — trascrizione mancante"}`);
+    }
+    r.push("");
+  }
+
+  if (d.buchi.length) {
+    r.push("COSA NON TORNA");
+    for (const b of d.buchi) {
+      r.push(b.tipo === "tappa"
+        ? `· fra la (${b.fra[0]}) e la (${b.fra[1]}) mancano ${b.saltate.map((x) => `(${x})`).join(" ")}`
+        : `· ${b.giorni} giorni fra due call, di solito ${b.solito}`);
+    }
+    r.push("");
+  }
+
+  if (d.aperte.length) {
+    r.push("COSA GLI È STATO PROMESSO E NON È ANCORA ARRIVATO");
+    for (const a of d.aperte) {
+      r.push(`· ${a.titolo}${a.scadenza ? ` — entro ${giornoIt(a.scadenza)}` : ""}${a.fonte === "promessa" ? " (detto in call)" : ""}`);
+    }
+    r.push("");
+  }
+
+  r.push("MATERIALI");
+  if (d.materiali.length) for (const m of d.materiali) r.push(`· ${m.cosa}: ${m.url}`);
+  else r.push("· nessun link salvato — vanno chiesti a lui");
+  r.push("");
+
+  if (d.note?.trim()) {
+    r.push("NOTE");
+    r.push(d.note.trim());
+  }
+
+  return r.join("\n").trim();
+}

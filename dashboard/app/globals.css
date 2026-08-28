@@ -16404,3 +16404,90 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ag-fatte li .kb-link { margin-left: auto; font-size: 11.5px; }
 .ag-ok { color: var(--good); }
 .ag-fatte-t { text-decoration: line-through; }
+
+/* ── Il fascicolo di un cliente ────────────────────────────────────────────
+   Risponde a una domanda sola: domani questo cliente lo segue un altro coach,
+   cosa deve sapere? L'ordine della pagina è quello. */
+
+.fa { display: grid; gap: 22px; }
+.fa-testa { display: flex; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
+.fa-testa > div:first-child { flex: 1 1 320px; }
+.fa-numeri { display: flex; gap: 22px; }
+.fa-numeri span { display: grid; gap: 2px; font-size: 11.5px; color: var(--ink-muted); text-align: right; }
+.fa-numeri b { font-size: 24px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.fa-dove {
+  display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap;
+  padding: 13px 18px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border); font-size: 13px;
+}
+.fa-dove-t { color: var(--ink-secondary); }
+.fa-dove-t b { color: var(--ink); }
+.fa-dove > span:last-child { margin-left: auto; }
+
+/* Il passaggio di consegne si COPIA: un fascicolo che si può solo guardare
+   non serve a passare un cliente a un altro. */
+.fa-cons { padding: 18px 20px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.fa-cons-testa { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+.fa-cons-testa h2 { margin: 0; font-size: 15px; font-weight: 620; color: var(--ink); }
+.fa-cons-testa .tk-btn { margin-left: auto; }
+.fa-cons pre {
+  margin: 0; max-height: 340px; overflow: auto; white-space: pre-wrap;
+  padding: 14px 16px; border-radius: 12px; background: var(--bg);
+  font-size: 12.5px; line-height: 1.65; color: var(--ink-secondary);
+}
+
+.fa-male {
+  padding: 15px 18px; border-radius: var(--radius);
+  background: var(--bad-soft); border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
+}
+.fa-male h2 {
+  margin: 0 0 9px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--bad); font-weight: 650;
+}
+.fa-male ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.fa-male li { font-size: 13px; line-height: 1.6; color: var(--ink-secondary); }
+.fa-male b { color: var(--ink); }
+
+.fa-imp { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.fa-imp li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.fa-imp b { color: var(--ink); font-weight: 500; }
+.fa-quando { margin-left: auto; font-size: 12px; color: var(--ink-muted); white-space: nowrap; }
+
+.fa-call { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.fa-call-r {
+  width: 100%; display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: var(--surface); border: 1px solid var(--border); font-size: 12.5px; color: var(--ink-secondary);
+}
+.fa-call-r:hover { border-color: var(--accent); }
+.fa-call li.saltata .fa-call-r, .fa-call li.annullata .fa-call-r { opacity: .5; }
+.fa-call-q { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 130px; }
+.fa-call-t { flex: 1 1 200px; color: var(--ink); }
+.fa-call-s {
+  font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase;
+  padding: 2px 9px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--ink-muted);
+}
+.fa-call-s.fatta { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
+.fa-call-s.programmata { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.fa-ok { font-size: 11.5px; color: var(--good); }
+.fa-ko { font-size: 11.5px; color: var(--bad); }
+.fa-call-d { padding: 10px 16px 14px; font-size: 12.5px; line-height: 1.6; color: var(--ink-secondary); }
+.fa-call-d p { margin: 0 0 6px; }
+.fa-note { white-space: pre-wrap; }
+
+.fa-piede { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 22px; }
+.fa-piede h3 {
+  margin: 0 0 8px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--ink-muted); font-weight: 650;
+}
+.fa-link { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 5px; font-size: 12.5px; }
+.fa-link li { display: flex; gap: 12px; align-items: baseline; }
+.fa-link li > span:first-child { min-width: 74px; color: var(--ink-muted); }
+.fa-link a { color: var(--ink-secondary); text-decoration: none; overflow-wrap: anywhere; }
+.fa-link a:hover { color: var(--accent); }
+.fa-vai { margin: 0; }
+
+.co-back { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
+.co-back .kb-back { margin: 0; }
+.co-back .kb-link { margin-left: auto; }

@@ -53,7 +53,7 @@ Un ⚠️ è più pericoloso di un ❌: la funzione sembra esserci.
 | A32 | So quali argomenti conviene registrare come lezione | `/admin/delivery/lezioni` | ✅ |
 | A33 | Tengo i colloqui con le domande giuste e uno score | — | ❌ |
 | A34 | Traccio le call di formazione con i nuovi coach | il tipo `formazione` esiste, nessuna UI | ⚠️ |
-| A35 | Passo un cliente a un altro coach e il nuovo trova tutto | le call ci sono, manca il fascicolo unico | ⚠️ |
+| A35 | Passo un cliente a un altro coach e il nuovo trova tutto | fascicolo · passaggio di consegne da copiare | ✅ |
 | A36 | Assegno una cosa da fare a un coach | `task_assegna` | ✅ |
 | A37 | Carico i clienti in blocco da un export | — | ❌ |
 | A38 | Do a un cliente un percorso senza mappa e me ne accorgo | «percorso senza mappa» in tabella | ✅ |
@@ -100,16 +100,15 @@ Un ⚠️ è più pericoloso di un ❌: la funzione sembra esserci.
 | B36 | Vedo cosa ho chiuso oggi | «fatte oggi» in fondo all'agenda | ✅ |
 | B37 | Programmo una call su una tappa di un altro percorso | rifiutato | ✅ |
 | B38 | Vedo il percorso intero di un cliente, call per call | scheda | ✅ |
+| B39 | Prendo in mano un cliente che non conosco | `/coach/<id>/fascicolo` | ✅ |
 
 ---
 
 ## Cosa manca, in ordine di quanto costa non averlo
 
-1. **Il fascicolo del cliente** (A35) — oggi un coach nuovo trova le call ma
-   deve ricostruirsi la storia. È la cosa che rende un cambio coach caro.
-2. **I colloqui** (A33) e **le call di formazione** (A34) — stesso meccanismo
+1. **I colloqui** (A33) e **le call di formazione** (A34) — stesso meccanismo
    delle call di delivery, altro contenuto.
-3. **L'import dei clienti** (A37) — a mano si fa, in blocco no.
+2. **L'import dei clienti** (A37) — a mano si fa, in blocco no.
 
 ## Cosa ha trovato il controllo, e cosa è stato corretto
 

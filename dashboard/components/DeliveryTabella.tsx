@@ -328,7 +328,7 @@ function Fila({ r, opzioni, salva, aperta, apri }: {
             </div>
             <div className="dt-dett-piede">
               {r.ultima_call && <span>ultima call {giorno(r.ultima_call)}{r.giorni_da_ultima != null && ` · ${r.giorni_da_ultima} giorni fa`}</span>}
-              <Link className="kb-link" href={`/admin/delivery/studente/${r.id}`}>percorso e call →</Link>
+              <Link className="kb-link" href={`/admin/delivery/studente/${r.id}`}>fascicolo completo →</Link>
             </div>
           </td>
         </tr>

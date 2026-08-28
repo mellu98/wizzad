@@ -11,7 +11,7 @@
 
 import {
   PERCORSO, allarmi, daRegistrare, segnaposti, compila,
-  consulenze, prossimaTappa, ordineCall, giorniNelPercorso, buchi,
+  consulenze, prossimaTappa, ordineCall, giorniNelPercorso, buchi, riassunto,
   punteggioCall, versoLivello2, tranche1, tranche2, ore,
   bonusUpsell, bonusDfy, bonusRecensione, liquidazione, TARIFFE_SDM,
   GIORNI_FERMO, SOGLIA_LEZIONE, SGOCCIOLI,
@@ -398,6 +398,56 @@ prova("scritta più video è settantacinque, non cento", bonusRecensione(true, t
 
 prova("il maturato di un mese si liquida il 5 del successivo",
   liquidazione("2026-08") === "2026-09-05" && liquidazione("2026-12-01") === "2027-01-05");
+
+
+// ── Il passaggio di consegne ──────────────────────────────────────────────
+//
+// La domanda non è «come sta andando»: è «domani questo cliente lo segue un
+// altro coach». Ogni riga che manca si dichiara invece di sparire.
+
+console.log("\nIL PASSAGGIO DI CONSEGNE");
+
+const base = {
+  nome: "Marta Bianchi", stato: "attivo", pacchetto: "6K in 60",
+  percorso: "mentorship", coach: "Lorenzo",
+  iniziato_il: "2026-07-23", giorni: 35,
+  call_fatte: 5, call_rimaste: 7,
+  prossima: { codice: "3", nome: "Fornitori e campioni" },
+  prossima_call: "2026-08-30", ultima_call: "2026-08-21",
+  call: [{ quando: "2026-08-21", tappa: "2", nome: "Revisione prodotti", trascrizione: false }],
+  aperte: [{ titolo: "Mandare le 3 referenze di sito", scadenza: "2026-08-25", fonte: "promessa" }],
+  materiali: [{ cosa: "store", url: "https://esempio.it" }],
+  note: null as string | null,
+  buchi: [] as ReturnType<typeof buchi>,
+};
+
+prova("il passaggio di consegne dice dove sta",
+  riassunto(base).includes("Tocca la (3) Fornitori e campioni"));
+prova("dice cosa gli è stato promesso e non è arrivato",
+  riassunto(base).includes("Mandare le 3 referenze di sito") &&
+  riassunto(base).includes("(detto in call)"));
+prova("una call senza trascrizione è dichiarata",
+  riassunto(base).includes("trascrizione mancante"));
+
+// È l'informazione più importante del documento, e un elenco che salta le
+// righe vuote la nasconde proprio quando serve.
+prova("«nessuna call in calendario» viene detto, non omesso",
+  riassunto({ ...base, prossima_call: null }).includes("NESSUNA CALL IN CALENDARIO"));
+prova("i materiali mancanti si dichiarano",
+  riassunto({ ...base, materiali: [] }).includes("nessun link salvato"));
+prova("le call illimitate restano illimitate",
+  riassunto({ ...base, call_rimaste: null }).includes("Rimaste: illimitate"));
+prova("chi non è partito lo dice",
+  riassunto({ ...base, call_fatte: 0, prossima: null, call: [] }).includes("Non è ancora partito"));
+
+// Un passaggio di consegne che cambia a ogni apertura è un passaggio di
+// consegne di cui non ci si fida.
+prova("lo stesso cliente produce lo stesso testo due volte",
+  riassunto(base) === riassunto(base));
+
+prova("i buchi finiscono nel documento",
+  riassunto({ ...base, buchi: [{ tipo: "tappa", saltate: ["2"], fra: ["1", "3"] }] })
+    .includes("mancano (2)"));
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);

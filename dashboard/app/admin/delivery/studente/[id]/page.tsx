@@ -3,9 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import AdminNav from "@/components/AdminNav";
 import { utenteCorrente } from "@/lib/auth";
 import { apriStudente } from "@/lib/delivery";
+import { fascicolo } from "@/lib/delivery-fascicolo";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import StudentePercorso from "@/components/StudentePercorso";
+import Fascicolo from "@/components/Fascicolo";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,7 @@ export default async function StudentePage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   const dati = await apriStudente(Number(id));
   if (!dati) notFound();
+  const fasc = await fascicolo(Number(id));
 
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
@@ -42,6 +45,8 @@ export default async function StudentePage({ params }: { params: Promise<{ id: s
       <AdminNav />
       <div>
         <Link className="kb-back" href="/admin/delivery">← delivery</Link>
+
+        {fasc && <Fascicolo d={fasc} base="/admin/delivery" />}
 
         <StudentePercorso
           studente={dati.studente}
