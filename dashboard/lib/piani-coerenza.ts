@@ -87,6 +87,25 @@ export function rilieviListino(
         rimedio: "Svuota crediti_settimane, oppure togli «gratuito»." });
     }
 
+    // Il rubinetto spento su un piano che si paga — ma solo se accanto c'è
+    // un piano che invece eroga.
+    //
+    // Un listino tutto senza rubinetto è legittimo: il cliente porta la
+    // propria chiave e paga solo il software. Segnalarlo produrrebbe un
+    // rilievo su ogni riga, ed è il falso positivo sistematico che fa
+    // smettere di guardare un controllo — la stessa trappola già evitata
+    // sulla prova gratuita.
+    //
+    // Quello che invece va guardato è il piano **dispari**: in un listino
+    // dove gli altri erogano, uno che costa e non eroga è quasi sempre un
+    // residuo rimasto in vetrina, e chi lo compra paga e non genera niente.
+    if (vendibile(p) && !p.gratuito && p.prezzo_mese > 0 && p.crediti_settimane.length === 0
+        && piani.some((q) => q.slug !== p.slug && vendibile(q) && q.crediti_settimane.length > 0)) {
+      out.push({ slug: p.slug, gravita: "verifica",
+        cosa: `Costa ${p.prezzo_mese} € e non eroga nessun credito, mentre altri piani in vendita erogano: chi lo compra paga e non genera niente.`,
+        rimedio: "Dai al piano delle quote settimanali, toglilo dal pubblico, o dichiara che è un listino con chiave propria del cliente." });
+    }
+
     // Le etichette che non accendono niente.
     for (const f of p.funzioni) {
       if (conGate[f] || umane.has(f)) continue;
@@ -119,6 +138,26 @@ export function rilieviListino(
       out.push({ slug: caro.slug, gravita: "verifica",
         cosa: `Costa più di «${meno.slug}» e non ha ${persi.join(", ")}: chi sale di piano perde una stanza.`,
         rimedio: `Aggiungi ${persi.join(", ")} a «${caro.slug}», o dichiara che sono due listini paralleli.` });
+    }
+  }
+
+  // La stessa scala, letta sul rubinetto invece che sulle stanze.
+  //
+  // Un piano più caro che eroga MENO generazione di uno più economico è la
+  // scala rotta nel punto che il cliente guarda per primo: compra il piano
+  // sopra per generare di più, e genera di meno. È il caso di Ads AI (97 €,
+  // zero crediti) contro il Piano A (79,90 €, 30 €), e il controllo taceva
+  // perché guardava solo i moduli — che infatti sono gli stessi.
+  const tap = (x: Piano) => x.crediti_settimane.reduce((a, b) => a + b, 0);
+  for (let i = 1; i < scala.length; i += 1) {
+    const caro = scala[i];
+    for (let j = 0; j < i; j += 1) {
+      const meno = scala[j];
+      if (meno.prezzo_mese >= caro.prezzo_mese) continue;
+      if (tap(caro) >= tap(meno)) continue;
+      out.push({ slug: caro.slug, gravita: "verifica",
+        cosa: `Costa più di «${meno.slug}» ed eroga ${tap(caro)} € contro ${tap(meno)} €: chi sale di piano genera di meno.`,
+        rimedio: `Alza il rubinetto di «${caro.slug}» sopra quello di «${meno.slug}», o togli uno dei due dal pubblico.` });
     }
   }
 

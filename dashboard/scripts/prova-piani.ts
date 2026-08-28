@@ -78,6 +78,45 @@ prova("gratuito col rubinetto acceso: da verificare",
   rilieviListino([...sano, p({ slug: "regalo", gratuito: true, crediti_settimane: [10] })], GATE, UMANE)
     .some((r) => r.slug === "regalo" && /regala/.test(r.cosa)));
 
+
+// ─────────────────────────────────────────────────────────────
+sezione("IL PIANO CHE COSTA E NON EROGA");
+
+// Un listino tutto senza rubinetto e' legittimo (chiave propria del cliente):
+// segnalarlo produrrebbe un rilievo su ogni riga.
+prova("un listino tutto senza rubinetto non produce rumore",
+  rilieviListino(sano, GATE, UMANE).length === 0);
+
+// Ma se accanto c'e' chi eroga, quello che non eroga e' il dispari.
+const conRubinetto = [...sano, p({ slug: "eroga", prezzo_mese: 79.9, crediti_settimane: [15, 5, 5, 5] })];
+prova("in un listino dove altri erogano, il piano a secco viene segnalato",
+  rilieviListino(conRubinetto, GATE, UMANE).some((r) => r.cosa.includes("non eroga nessun credito")));
+
+prova("un piano interno a secco non viene segnalato",
+  !rilieviListino([...conRubinetto, p({ slug: "interno2", prezzo_mese: 300, pubblico: false })], GATE, UMANE)
+    .some((r) => r.slug === "interno2"));
+
+sezione("LA SCALA LETTA SUL RUBINETTO");
+
+// Il caso vero: Ads AI a 97 EUR con zero crediti sopra il Piano A a 79,90
+// con 30 EUR. Stessi moduli, quindi la regola sulle stanze taceva.
+const scalaRotta = rilieviListino([
+  p({ slug: "a", prezzo_mese: 79.9, crediti_settimane: [15, 5, 5, 5] }),
+  p({ slug: "ads_ai", prezzo_mese: 97 }),
+], GATE, UMANE);
+prova("piu' caro e con meno rubinetto: segnalato",
+  scalaRotta.some((r) => r.slug === "ads_ai" && r.cosa.includes("genera di meno")));
+
+prova("il rilievo dice i due numeri",
+  scalaRotta.some((r) => r.cosa.includes("0 \u20ac contro 30 \u20ac")));
+
+prova("una scala che sale non produce rilievi sul rubinetto",
+  !rilieviListino([
+    p({ slug: "a", prezzo_mese: 79.9, crediti_settimane: [15, 5, 5, 5] }),
+    p({ slug: "b", prezzo_mese: 119.9, crediti_settimane: [30, 10, 10, 10] }),
+    p({ slug: "c", prezzo_mese: 379.9, crediti_settimane: [100, 33, 33, 33] }),
+  ], GATE, UMANE).some((r) => r.cosa.includes("genera di meno")));
+
 // ─────────────────────────────────────────────────────────────
 sezione("LA SCALA DEI PIANI");
 
