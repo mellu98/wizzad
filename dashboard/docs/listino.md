@@ -271,17 +271,72 @@ quota settimanale non vende niente, vende un'attesa.*
 
 ---
 
-## 9. Le decisioni, e cosa cambia ciascuna
+## 9. Le decisioni prese
 
-| Decisione | Se è A | Se è B |
+| Domanda | Decisione |
+|---|---|
+| Lo sconto di upgrade è ricorrente o di un ciclo? | **Dura N cicli e poi finisce.** L'offerta stessa è a tempo: scaduta, non torna |
+| Il trial dura un ciclo o resta in listino? | **Sei cicli a 49,90 €**, poi Piano A a prezzo pieno |
+| La finestra dello sconto è 7 o 15 giorni? | **7 giorni**, coerente col rubinetto settimanale. Il flusso email si accorcia |
+| *(nuovo)* L'annuale pagato in una volta | **Sì, con uno sconto contenuto** |
+
+### Lo sconto d'ingresso è un costo di acquisizione
+
+Non è un ricavo perso: è quello che si paga per comprare un cliente, versato
+in ricavo invece che in pubblicità. Va confrontato con il CAC, non col listino.
+
+| Sconto | Cicli | Costo per cliente |
 |---|---|---|
-| **Lo sconto di upgrade è ricorrente o di un ciclo?** | ricorrente: margine di regime al 28,9% su C, e serve un prezzo che vive sull'account | un ciclo: serve un coupon a scadenza, e il +36% al secondo rinnovo va gestito |
-| **Il trial dura un ciclo o resta in vendita?** | un ciclo: A sopravvive | resta: A va tolto, o il trial va ridotto |
-| **La finestra dello sconto è 7 o 15 giorni?** | 7: coerente col rubinetto, il flusso email si accorcia | 15: lo sconto costa di più, il flusso resta |
+| Trial → A (−30 €) | 6 | **180 €** |
+| Upgrade → B (−20 €) | 3 | **60 €** |
+| Upgrade → C (−100 €) | 3 | **300 €** |
+| Upgrade → C (−100 €) | 6 | 600 € — troppo, per un solo gradino |
 
-Le prime due cambiano lo **schema**: uno sconto ricorrente è un prezzo che vive
-sull'account, uno di un ciclo è un coupon con una scadenza. Sono due tabelle
-diverse, e sceglierne una dopo aver scritto l'altra costa una migration.
+**Tre cicli sugli upgrade e sei sul trial**, ed è asimmetrico di proposito:
+lo sconto su C vale cinque volte quello sul trial in valore assoluto, quindi
+deve durare meno. Sei cicli su C costerebbero 600 € a cliente, più di quanto
+molte campagne paghino un lead.
+
+### Il costo vero pesa meno di quello nominale, ma più di quanto sembri
+
+Chi abbandona durante i cicli scontati non arriva mai al prezzo pieno, quindi
+il conto non è una semplice sottrazione. Con un abbandono del 6% per ciclo:
+
+| | Valore di un cliente |
+|---|---|
+| Entrato a prezzo pieno su A | **831,67 €** |
+| Entrato dal trial (6 cicli a 49,90 €) | **676,60 €** |
+| Differenza | **155,07 €** — meno dei 180 € nominali |
+
+Ma la lettura in percentuale ribalta il segno: al 6% di abbandono il trial
+costa il **18,6%** del valore di un cliente; al 15% ne costa il **37,4%**.
+**Lo sconto d'ingresso è la leva che peggiora più in fretta se la gente se ne
+va presto** — è un investimento sulla permanenza, non sull'acquisizione.
+
+### L'annuale: si sconta la cassa, non il ricavo
+
+Il ciclo dura 28 giorni, quindi **un anno sono 13,04 cicli e non 12**.
+Vendere «dodici mensilità» regala di fatto il tredicesimo ciclo: è uno sconto
+del **7,7%** che nessuno ha deciso, sopra a quello dichiarato. L'annuale si
+vende come **13 cicli**, e lo sconto si scrive.
+
+Con il **10%** — abbastanza per farlo scegliere, non tanto da svuotare il
+margine:
+
+| Piano | 13 cicli a listino | Annuale −10% | Rubinetto erogato | Margine | vs mensile |
+|---|---|---|---|---|---|
+| A | 1.038,70 € | **934,83 €** | 390 € | 544,83 € · 58,3% | 62,5% |
+| B | 1.558,70 € | **1.402,83 €** | 780 € | 622,83 € · 44,4% | 50,0% |
+| C | 4.938,70 € | **4.444,83 €** | 2.587 € | 1.857,83 € · 41,8% | 47,6% |
+
+Lo sconto costa 4 punti di margine e in cambio porta **tredici cicli di cassa
+il primo giorno**, mentre il rubinetto continua a costare una settimana per
+volta. È l'unica riga del listino che finanzia il resto — e su un business
+senza capitale è la differenza fra crescere e aspettare.
+
+Due regole: **l'annuale non si somma allo sconto d'ingresso** (sarebbero due
+sconti sullo stesso cliente), e **non si rimborsa pro-rata** — o si rimborsa
+al netto del rubinetto già erogato, che è generazione già pagata al fornitore.
 
 ---
 
@@ -296,9 +351,9 @@ il saldo invece di scriverlo; il webhook Whop firmato e deduplicato.
 **Manca:**
 
 1. **il piano trial** a 49,90 € — una riga in `billing_plans`;
-2. **il meccanismo dello sconto**, che dipende dalla decisione del §9;
-3. **la finestra della prima settimana** — si legge da `ciclo_iniziato_il`, che
-   esiste già;
+2. **lo sconto a termine**: un prezzo con una scadenza in cicli sull'account,
+   più la finestra di 7 giorni per rivendicarlo;
+3. **i tre piani annuali** — tre righe, prezzo per 13 cicli;
 4. **la mappa `whop_prodotti`**, vuota: oggi un pagamento non attiva niente;
 5. **il ricalibro dei due pack** in perdita;
 6. **la regola mancante** nel controllo di coerenza (§8).

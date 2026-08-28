@@ -228,3 +228,128 @@ export function cannibalizza(ingresso: Piano, sopra: Piano, stesseFunzioni: bool
     && ingresso.prezzo < sopra.prezzo
     && rubinetto(ingresso) >= rubinetto(sopra);
 }
+
+// ─────────────────────────────────────────────────────────────
+// Uno sconto che dura N cicli, e poi finisce
+// ─────────────────────────────────────────────────────────────
+
+export type ScontoATermine = {
+  /** il prezzo che il cliente paga finché lo sconto dura */
+  prezzo: number;
+  /** quanto ricavo si rinuncia in tutto: è un costo di acquisizione,
+   *  pagato in ricavo invece che in pubblicità */
+  costo: number;
+  /** il margine al pavimento nei cicli scontati */
+  durante: Margine;
+  /** il margine al pavimento dopo */
+  dopo: Margine;
+};
+
+/**
+ * Uno sconto d'ingresso a termine: N cicli a prezzo ridotto, poi il listino.
+ *
+ * Il numero che conta non è la percentuale: è il **costo totale**, perché uno
+ * sconto d'ingresso è un costo di acquisizione a tutti gli effetti — si paga
+ * in ricavo invece che in pubblicità, e va confrontato con quello che
+ * costerebbe comprare lo stesso cliente con le ads.
+ *
+ * Un cliente entrato con lo sconto non «recupera» mai: dal ciclo N in poi
+ * paga come tutti, quindi resta indietro di `costo` per sempre. Chiamarlo
+ * investimento è corretto; chiamarlo recuperabile no.
+ */
+export function scontoATermine(p: Piano, sconto: number, cicli: number, c: Costo = SENZA_SCONTO): ScontoATermine {
+  const n = Math.max(0, Math.round(cicli));
+  const ridotto: Piano = { ...p, prezzo: p.prezzo - sconto };
+  return {
+    prezzo: ridotto.prezzo,
+    costo: sconto * n,
+    durante: pavimento(ridotto, c),
+    dopo: pavimento(p, c),
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// L'annuale pagato in una volta
+// ─────────────────────────────────────────────────────────────
+
+export type Annuale = {
+  /** il prezzo dell'anno, già scontato */
+  prezzo: number;
+  /** quanto si sarebbe incassato ciclo per ciclo */
+  senzaSconto: number;
+  /** quanto costa lo sconto, una volta */
+  costo: number;
+  /** il rubinetto erogato in un anno */
+  rubinettoAnno: number;
+  /** il margine al pavimento sull'anno */
+  margine: Margine;
+};
+
+/**
+ * Il prezzo annuale, pagato in una volta sola.
+ *
+ * Il ciclo dura 28 giorni, quindi **un anno sono 13,04 cicli e non 12**.
+ * Vendere «dodici mensilità» regala di fatto un tredicesimo ciclo: è uno
+ * sconto del 7,7% che nessuno ha deciso, sopra a quello dichiarato. Qui i
+ * cicli si passano espliciti perché quel regalo non si faccia per sbaglio.
+ *
+ * Lo sconto si giustifica con la cassa, non col ricavo: l'anno si incassa il
+ * primo giorno mentre il rubinetto continua a costare una settimana per
+ * volta. È l'unica riga del listino che finanzia il resto.
+ */
+export function annuale(p: Piano, cicliAnno: number, scontoQuota: number, c: Costo = SENZA_SCONTO): Annuale {
+  const pieno = p.prezzo * cicliAnno;
+  const prezzo = pieno * (1 - scontoQuota);
+  const rubinettoAnno = rubinetto(p) * cicliAnno * (1 - c.sconto);
+  const netto = prezzo - rubinettoAnno;
+  return {
+    prezzo,
+    senzaSconto: pieno,
+    costo: pieno - prezzo,
+    rubinettoAnno,
+    margine: { netto, quota: prezzo > 0 ? netto / prezzo : 0, costo: rubinettoAnno },
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Quanto vale un cliente
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Il margine che un cliente lascia in tutta la sua vita, al pavimento.
+ *
+ * `abbandono` è la quota che se ne va ogni ciclo. Con un abbandono a zero il
+ * valore è infinito, che non è un numero utilizzabile: torna `null`, perché
+ * «per sempre» non è una previsione ed è la cifra su cui poi si decide
+ * quanto spendere per comprare un cliente.
+ */
+export function valoreCliente(p: Piano, abbandono: number, c: Costo = SENZA_SCONTO): number | null {
+  if (!(abbandono > 0)) return null;
+  return pavimento(p, c).netto / abbandono;
+}
+
+/**
+ * Il valore di un cliente che entra con uno sconto d'ingresso a termine.
+ *
+ * Non basta sottrarre il costo dello sconto: chi abbandona durante i cicli
+ * scontati non arriva mai a pagare il prezzo pieno, quindi lo sconto pesa di
+ * più di quanto sembri — e pesa tanto più quanto più alto è l'abbandono.
+ *
+ * La somma è geometrica: `m₁·(1−(1−a)ᴺ)/a + m₂·(1−a)ᴺ/a`, cioè i cicli
+ * scontati pesati dalla sopravvivenza più tutti quelli dopo.
+ */
+export function valoreClienteConIntro(
+  p: Piano, sconto: number, cicli: number, abbandono: number, c: Costo = SENZA_SCONTO,
+): number | null {
+  if (!(abbandono > 0)) return null;
+  const n = Math.max(0, Math.round(cicli));
+  const durante = pavimento({ ...p, prezzo: p.prezzo - sconto }, c).netto;
+  const dopo = pavimento(p, c).netto;
+  const sopravvive = (1 - abbandono) ** n;
+  return durante * (1 - sopravvive) / abbandono + dopo * sopravvive / abbandono;
+}
+
+/** I cicli che un cliente resta in media, dato l'abbandono per ciclo. */
+export function vitaMedia(abbandono: number): number | null {
+  return abbandono > 0 ? 1 / abbandono : null;
+}

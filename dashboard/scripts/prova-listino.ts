@@ -8,6 +8,7 @@
 import {
   rubinetto, tapDiscorde, margine, pavimento, prezzoMinimo, scontoMassimo,
   adAlMese, salto, convieneSalire, scontoCheParaggia, recupero, cannibalizza,
+  scontoATermine, annuale, valoreCliente, valoreClienteConIntro, vitaMedia,
   type Piano,
 } from "../lib/listino-conti";
 
@@ -100,6 +101,61 @@ titolo("il trial cannibalizza il piano A");
 eq("stesso rubinetto e stesse funzioni a meno soldi", cannibalizza(TRIAL, A, true), true);
 eq("con funzioni diverse non è più aritmetica",       cannibalizza(TRIAL, A, false), false);
 eq("B non cannibalizza C",                            cannibalizza(B, C, true), false);
+
+titolo("lo sconto d'ingresso a termine");
+// Il trial: 49,90 per 6 cicli, poi il Piano A a 79,90.
+const tr = scontoATermine(A, 30, 6);
+eq("il trial costa 49,90",                 tr.prezzo, 49.90);
+eq("sei cicli di sconto costano 180 €",    tr.costo, 180);
+eq("durante, il margine è il 39,9%",       tr.durante.quota, 0.3988);
+eq("dopo, torna il 62,5%",                 tr.dopo.quota, 0.625);
+// Gli upgrade, con la finestra a 7 giorni e lo sconto a 3 cicli.
+eq("3 cicli di sconto su B costano 60 €",  scontoATermine(B, 20, 3).costo, 60);
+eq("3 cicli di sconto su C costano 300 €", scontoATermine(C, 100, 3).costo, 300);
+eq("6 cicli su C ne costerebbero 600",     scontoATermine(C, 100, 6).costo, 600);
+eq("zero cicli non costano niente",        scontoATermine(C, 100, 0).costo, 0);
+
+titolo("l'annuale pagato in una volta");
+// Un anno sono 13,04 cicli da 28 giorni, non 12: venderne dodici regala il
+// tredicesimo, ed è uno sconto che nessuno ha deciso.
+const annoA = annuale(A, 13, 0.10);
+eq("A: tredici cicli fanno 1.038,70 €",    annoA.senzaSconto, 1038.70);
+eq("A: col 10% si paga 934,83 €",          annoA.prezzo, 934.83);
+eq("A: lo sconto costa 103,87 €",          annoA.costo, 103.87);
+eq("A: il rubinetto di un anno è 390 €",   annoA.rubinettoAnno, 390);
+eq("A: resta 544,83 €",                    annoA.margine.netto, 544.83);
+eq("A: il margine scende dal 62,5 al 58,3%", annoA.margine.quota, 0.5828);
+eq("B: col 10% si paga 1.402,83 €",        annuale(B, 13, 0.10).prezzo, 1402.83);
+eq("C: col 10% si paga 4.444,83 €",        annuale(C, 13, 0.10).prezzo, 4444.83);
+eq("vendere 12 cicli invece di 13 è già uno sconto del 7,7%",
+   1 - annuale(A, 12, 0).prezzo / annuale(A, 13, 0).prezzo, 0.0769);
+eq("senza sconto il margine annuale è quello mensile",
+   annuale(B, 13, 0).margine.quota, pavimento(B).quota);
+
+titolo("quanto vale un cliente");
+eq("con un abbandono del 6% si resta 16,7 cicli", vitaMedia(0.06), 16.6667);
+eq("A vale 831,67 €",   valoreCliente(A, 0.06),  831.6667);
+eq("B vale 998,33 €",   valoreCliente(B, 0.06),  998.3333);
+eq("C vale 3.015 €",    valoreCliente(C, 0.06), 3015.0000);
+eq("senza abbandono il valore non è un numero", valoreCliente(A, 0), null);
+
+titolo("il trial pesa più del suo costo nominale");
+// Chi abbandona durante i sei cicli scontati non arriva mai al prezzo pieno.
+const conTrial = valoreClienteConIntro(A, 30, 6, 0.06)!;
+eq("un cliente entrato dal trial vale 676,60 €", conTrial, 676.6016);
+eq("sono 155,07 € meno di uno a prezzo pieno",   valoreCliente(A, 0.06)! - conTrial, 155.0651);
+eq("meno dei 180 € nominali, perché chi se ne va prima non li usa tutti",
+   valoreCliente(A, 0.06)! - conTrial < 180, true);
+// In euro lo sconto costa meno quando la gente se ne va prima — ma sul
+// valore del cliente pesa il doppio, ed è quello il numero che conta.
+eq("col 15% di abbandono costa 124,57 € in euro",
+   valoreCliente(A, 0.15)! - valoreClienteConIntro(A, 30, 6, 0.15)!, 124.5701);
+eq("ma passa dal 18,6% al 37,4% del valore del cliente",
+   (valoreCliente(A, 0.15)! - valoreClienteConIntro(A, 30, 6, 0.15)!) / valoreCliente(A, 0.15)!, 0.3745);
+eq("al 6% di abbandono era il 18,6%",
+   155.0651 / valoreCliente(A, 0.06)!, 0.1865);
+eq("zero cicli di intro valgono come nessuno sconto",
+   valoreClienteConIntro(A, 30, 0, 0.06), valoreCliente(A, 0.06));
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);
 if (ko > 0) process.exit(1);
