@@ -434,7 +434,16 @@ const Scritte: React.FC<{ righe: Scritta[] }> = ({ righe }) => (
         return (
           <Sequence key={i} from={o.da} durationInFrames={o.durata}>
             <AbsoluteFill>
-              <div style={{ position: "absolute", left: \`\${o.x}%\`, top: \`\${o.y}%\`, transform: "translate(-50%, -50%)", ...testoStile, width: "max-content" }}>
+              <div style={{
+                position: "absolute", left: o.sfondo?.banda ? 0 : \`\${o.x}%\`, top: \`\${o.y}%\`,
+                // La banda e' larga quanto il fotogramma: centrarla anche in
+                // orizzontale la spingerebbe fuori schermo per meta' della sua
+                // larghezza. E la larghezza va DOPO lo stile, o «max-content»
+                // vince sul 100% della banda.
+                transform: o.sfondo?.banda ? "translateY(-50%)" : "translate(-50%, -50%)",
+                ...testoStile,
+                width: o.sfondo?.banda ? "100%" : "max-content",
+              }}>
                 {o.testo}
               </div>
             </AbsoluteFill>

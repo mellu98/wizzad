@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
 import { chiamaClaude } from "@/lib/claude";
-import { normalizzaMontaggio, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
+import { normalizzaMontaggio, riportaSfondi, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montatore AI: propone, non applica.
 //
@@ -127,7 +127,11 @@ export async function montaggioAI(opts: {
   // La proposta si NORMALIZZA con le stesse regole del salvataggio: id
   // inesistenti scartati, tagli riportati dentro la clip. Il modello non ha
   // più autorità del browser.
-  const { montaggio, scartati } = normalizzaMontaggio(blocco.input, scene);
+  const { montaggio: grezzo, scartati } = normalizzaMontaggio(blocco.input, scene);
+  // Gli sfondi impostati a mano tornano sulla proposta: il modello non sa che
+  // esistono, e senza questo passaggio un montaggio chiesto all'AI cancellava
+  // ogni copertura — riscoperta poi guardando il render.
+  const montaggio = { ...grezzo, overlay: riportaSfondi(grezzo.overlay, opts.corrente.overlay ?? []) };
 
   const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
 

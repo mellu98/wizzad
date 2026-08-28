@@ -1,7 +1,7 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
 import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
-  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay} from "../lib/studio/montaggio";
+  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay, riportaSfondi} from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -289,6 +289,44 @@ ok(normalizzaMontaggio({ segmenti: [{ tipo: "testo", testo: "x", durata: 2 }],
 ok(coloreValido("#1a2b3c"),      "un colore vero è riconosciuto");
 ok(!coloreValido("rgba(0,0,0,1)"), "una stringa qualunque no");
 ok(!coloreValido(255),           "e nemmeno un numero");
+
+// ── Gli sfondi sopravvivono al montatore AI ──────────────────────────────
+//
+// Il modello non sa che gli sfondi esistono, e non deve: uno sfondo copre un
+// testo inciso nel video, e quel video il modello non lo vede. Senza questo
+// passaggio, chiedere un montaggio all'AI cancellava ogni copertura — e la si
+// riscopriva guardando il render, col testo di sotto tornato fuori.
+
+const conSfondo: Overlay = { testo: "Ciao", da: 0, a: 2, pos: "basso",
+  sfondo: "banda", sfondoColore: "#112233", sfondoOpacita: 0.8, padY: 7, colore: "#eeeeee" };
+const nudo: Overlay = { testo: "Ciao", da: 1, a: 4, pos: "alto" };
+
+const tornato = riportaSfondi([nudo], [conSfondo])[0];
+ok(tornato.sfondo === "banda", "lo sfondo torna sulla proposta");
+ok(tornato.sfondoColore === "#112233" && tornato.padY === 7 && tornato.colore === "#eeeeee",
+   "tornano anche colore, margine e colore del testo");
+ok(tornato.da === 1 && tornato.pos === "alto",
+   "ma i tempi e la posizione restano quelli della proposta: e' il montatore che decide");
+
+ok(riportaSfondi([{ ...nudo, testo: "  CIAO  " }], [conSfondo])[0].sfondo === "banda",
+   "l'aggancio ignora maiuscole e spazi");
+ok(riportaSfondi([{ ...nudo, testo: "Altro" }], [conSfondo])[0].sfondo === undefined,
+   "una scritta diversa non eredita niente");
+ok(riportaSfondi([{ ...nudo, sfondo: "riquadro" }], [conSfondo])[0].sfondo === "riquadro",
+   "quello che la proposta dichiara vince");
+ok(riportaSfondi([nudo], [])[0].sfondo === undefined,
+   "senza sfondi di prima non cambia niente");
+ok(riportaSfondi([nudo], [{ ...conSfondo, sfondo: "nessuno" }])[0].sfondo === undefined,
+   "«nessuno» non e' uno sfondo da riportare");
+
+// L'aggancio e' sul TESTO e non sull'indice: il montatore riordina, e un
+// indice riporterebbe lo sfondo sulla scritta sbagliata.
+const riordinato = riportaSfondi(
+  [{ testo: "Due", da: 0, a: 2, pos: "basso" }, { testo: "Uno", da: 2, a: 4, pos: "basso" }],
+  [{ testo: "Uno", da: 0, a: 2, pos: "basso", sfondo: "banda" }],
+);
+ok(riordinato[0].sfondo === undefined && riordinato[1].sfondo === "banda",
+   "riordinando, lo sfondo segue la scritta e non la posizione");
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

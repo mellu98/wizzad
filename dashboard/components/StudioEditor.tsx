@@ -853,10 +853,22 @@ export default function StudioEditor({
                 stilePos.padding = `${sf.padY} ${sf.padX}`;
                 stilePos.borderRadius = `${sf.raggio}px`;
                 stilePos.color = sf.colore;
+                // Su fondo pieno l'ombra del testo è sporcizia: la tolgo qui
+                // perché il CSS della classe ne mette una a tutte le scritte.
+                stilePos.textShadow = "none";
                 // La banda va a tutta larghezza: è la forma che copre davvero
                 // un testo inciso, perché non dipende da quanto è lungo il
                 // testo nuovo.
-                if (sf.banda) { stilePos.left = "0"; stilePos.right = "0"; stilePos.width = "100%"; }
+                //
+                // E proprio perché è larga quanto il fotogramma NON va
+                // centrata sull'asse orizzontale: il `translate(-50%)` della
+                // posizione libera la spingerebbe fuori schermo per metà
+                // della sua larghezza. Resta solo la centratura verticale.
+                if (sf.banda) {
+                  stilePos.left = "0"; stilePos.right = "0"; stilePos.width = "100%";
+                  stilePos.maxWidth = "100%";
+                  if (libera) stilePos.transform = `translateY(-50%) scale(${oSize})`;
+                }
               }
               return (
                 <div key={io} className={`ve-scritta ${libera ? "libera" : o.pos}`} style={stilePos}

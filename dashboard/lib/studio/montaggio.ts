@@ -125,6 +125,43 @@ export function stileSfondo(o: Overlay): {
   };
 }
 
+/**
+ * Riporta sulla proposta del montatore AI gli sfondi che c'erano prima.
+ *
+ * Il modello non sa che gli sfondi esistono — e non deve saperlo: uno sfondo
+ * serve a coprire un testo inciso nel video, e il modello quel video non lo
+ * vede. Ma senza questo passaggio **chiedere un montaggio all'AI cancellava
+ * ogni copertura impostata a mano**, e la si riscopriva guardando il render:
+ * il testo inglese sotto, tornato fuori.
+ *
+ * L'aggancio è sul testo della scritta, normalizzato. Non sull'indice: il
+ * montatore riordina, e un indice riporterebbe lo sfondo sulla scritta
+ * sbagliata — che è peggio di perderlo, perché non si vede finché non si
+ * guarda proprio quel fotogramma.
+ */
+export function riportaSfondi(proposta: Overlay[], prima: Overlay[]): Overlay[] {
+  const chiave = (t: string) => t.trim().toLowerCase().replace(/\s+/g, " ");
+  const vecchi = new Map<string, Overlay>();
+  for (const o of prima) if (o.sfondo && o.sfondo !== "nessuno") vecchi.set(chiave(o.testo), o);
+  if (vecchi.size === 0) return proposta;
+  return proposta.map((o) => {
+    // Quello che la proposta dichiara vince: se un giorno il modello
+    // imparasse a metterli, non glieli si sovrascrive.
+    if (o.sfondo && o.sfondo !== "nessuno") return o;
+    const v = vecchi.get(chiave(o.testo));
+    if (!v) return o;
+    return {
+      ...o, sfondo: v.sfondo,
+      ...(v.sfondoColore != null ? { sfondoColore: v.sfondoColore } : {}),
+      ...(v.sfondoOpacita != null ? { sfondoOpacita: v.sfondoOpacita } : {}),
+      ...(v.padX != null ? { padX: v.padX } : {}),
+      ...(v.padY != null ? { padY: v.padY } : {}),
+      ...(v.raggio != null ? { raggio: v.raggio } : {}),
+      ...(v.colore != null ? { colore: v.colore } : {}),
+    };
+  });
+}
+
 export function fontStack(font: string): string {
   return `${font}, Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif`;
 }
