@@ -168,7 +168,7 @@ function Onda({ url, da, durata, larghezza, muta }: {
 }
 
 export default function StudioEditor({
-  progettoId, nome, formato, scene, montaggioIniziale, voceUnica,
+  progettoId, nome, formato, scene, montaggioIniziale, voceUnica, senzaClip = false,
 }: {
   progettoId: number;
   nome: string;
@@ -176,6 +176,8 @@ export default function StudioEditor({
   scene: ScenaPerMontaggio[];
   montaggioIniziale: Montaggio | null;
   voceUnica: boolean;
+  /** nessuna scena ha una clip: si monta lo stesso, ma va detto adesso */
+  senzaClip?: boolean;
 }) {
   const t = useT();
   const perId = useMemo(() => new Map(scene.map((s) => [s.id, s])), [scene]);
@@ -187,6 +189,9 @@ export default function StudioEditor({
   const [sporco, setSporco] = useState(false);
   /** Il pannello dei rilievi: chiuso finché non lo apri, aperto finché serve. */
   const [apriDiagnosi, setApriDiagnosi] = useState(false);
+  /** Se l'ho già aperto da solo una volta, non lo riapro: l'utente l'ha
+   *  chiuso, e riaprirlo sarebbe insistere invece che avvisare. */
+  const avvisato = useRef(false);
   /** Le versioni messe da parte: si caricano quando apri il pannello, non
    *  prima — sono una scelta rara, e caricarle sempre è una query per niente. */
   type Versione = { id: number; nome: string; segmenti: number; durata_s: number | null; creato_il: string };
@@ -226,6 +231,18 @@ export default function StudioEditor({
    */
   const diagnosi = useMemo(() => diagnosiMontaggio(mont, scene), [mont, scene]);
 
+  // Un rilievo che BLOCCA — il montaggio vuoto, una scritta che comincia dopo
+  // la fine del video — apre il pannello da solo, la prima volta. Un badge con
+  // un numero si impara a non guardare; questo è il caso in cui l'ad esce
+  // sbagliata, e scoprirlo dall'MP4 costa il render e le clip.
+  useEffect(() => {
+    if (avvisato.current) return;
+    if (diagnosi.rilievi.some((r) => r.gravita === "blocca")) {
+      avvisato.current = true;
+      setApriDiagnosi(true);
+    }
+  }, [diagnosi]);
+
   /** In quale segmento cade un istante del montaggio, e a che punto dentro. */
   const dove = useCallback((tempo: number) => {
     for (let i = 0; i < scaletta.length; i++) {
@@ -237,21 +254,105 @@ export default function StudioEditor({
   const corrente = dove(playhead);
   const attivo = scaletta[corrente.i] ?? null;
 
-  const cambia = useCallback((f: (m: Montaggio) => Montaggio) => {
-    setMont((m) => f(m)); setSporco(true); setMsg(null);
+  // ── La cronologia ─────────────────────────────────────────────────────
+  //
+  // Un editor di montaggio senza «annulla» è un editor in cui ogni
+  // trascinamento sbagliato è definitivo: l'unico modo di tornare indietro
+  // era ricaricare la pagina, cioè buttare anche tutto il resto. Da lì in
+  // poi si smette di provare, e un montaggio che non si prova è il primo
+  // che viene in mente.
+  //
+  // Un gesto = un passo. Trascinare una maniglia chiama `cambia` a ogni
+  // pixel: senza raggruppare, un solo taglio riempirebbe la cronologia di
+  // duecento passi e «annulla» tornerebbe indietro di un pixel per volta.
+  // Si raggruppa per ETICHETTA e per tempo — mezzo secondo di pausa chiude
+  // il gesto, che è il momento in cui una persona stacca il dito.
+  const montRef = useRef<Montaggio>(mont);
+  const storia = useRef<{ passato: Montaggio[]; futuro: Montaggio[]; quando: number; cosa: string }>(
+    { passato: [], futuro: [], quando: 0, cosa: "" },
+  );
+  const [profondita, setProfondita] = useState({ indietro: 0, avanti: 0 });
+  const cambia = useCallback((f: (m: Montaggio) => Montaggio, cosa = "") => {
+    const prima = montRef.current;
+    const st = storia.current;
+    const ora = Date.now();
+    const stessoGesto = cosa !== "" && cosa === st.cosa && ora - st.quando < 500;
+    if (!stessoGesto) {
+      st.passato.push(prima);
+      // Sessanta passi indietro sono più di quanti se ne ricordino: oltre,
+      // è memoria tenuta per niente.
+      if (st.passato.length > 60) st.passato.shift();
+      st.futuro = [];
+    }
+    st.quando = ora; st.cosa = cosa;
+    const dopo = f(prima);
+    montRef.current = dopo;
+    setMont(dopo); setSporco(true); setMsg(null);
+    setProfondita({ indietro: st.passato.length, avanti: st.futuro.length });
+  }, []);
+
+  /** Torna al passo prima. Il presente finisce nel futuro: rifare è tornare. */
+  const annulla = useCallback(() => {
+    const st = storia.current;
+    const prima = st.passato.pop();
+    if (!prima) return;
+    st.futuro.push(montRef.current);
+    st.cosa = ""; // il gesto è chiuso: il prossimo cambio è un passo nuovo
+    montRef.current = prima;
+    setMont(prima); setSporco(true); setMsg(null);
+    setProfondita({ indietro: st.passato.length, avanti: st.futuro.length });
+  }, []);
+
+  const rifai = useCallback(() => {
+    const st = storia.current;
+    const dopo = st.futuro.pop();
+    if (!dopo) return;
+    st.passato.push(montRef.current);
+    st.cosa = "";
+    montRef.current = dopo;
+    setMont(dopo); setSporco(true); setMsg(null);
+    setProfondita({ indietro: st.passato.length, avanti: st.futuro.length });
+  }, []);
+
+  /** Quando il montaggio arriva da fuori — salvataggio, AI, versione — la
+   *  cronologia non si azzera: annullare deve poter riportare a prima anche
+   *  di quello. Si allinea solo lo specchio. */
+  const metti = useCallback((m: Montaggio, ricomincia = false) => {
+    const st = storia.current;
+    if (!ricomincia) { st.passato.push(montRef.current); st.futuro = []; st.cosa = ""; }
+    else { st.passato = []; st.futuro = []; st.cosa = ""; }
+    montRef.current = m;
+    setMont(m);
+    setProfondita({ indietro: st.passato.length, avanti: st.futuro.length });
   }, []);
 
   // ── Il clock ──────────────────────────────────────────────────────────────
+  //
+  // Il tempo passa quanto è passato davvero: `requestAnimationFrame` con la
+  // differenza vera fra due fotogrammi.
+  //
+  // Prima era un `setInterval` da 100 ms che aggiungeva 0,1 s a ogni giro, e
+  // sono due cose diverse: un intervallo in un browser occupato arriva in
+  // ritardo, il playhead avanzava lo stesso di un decimo, e l'anteprima
+  // andava PIÙ LENTA del video. Il video veniva risincronizzato di continuo —
+  // ed è quello che si vedeva come scatto. Un'anteprima che scorre a un
+  // tempo suo mente proprio sulla cosa che deve dire: quanto dura.
   useEffect(() => {
-    if (!playing) { if (tickRef.current) clearInterval(tickRef.current); tickRef.current = null; return; }
-    tickRef.current = setInterval(() => {
+    if (!playing) return;
+    let raf = 0;
+    let ultimo = performance.now();
+    const passo = (ora: number) => {
+      const dt = Math.min(0.25, (ora - ultimo) / 1000); // una scheda tornata in primo piano non salta mezzo minuto
+      ultimo = ora;
       setPlayhead((p) => {
-        const n = p + 0.1;
-        if (n >= durataTot) { setPlaying(false); return 0; }
+        const n = p + dt;
+        if (n >= durataTot) { setPlaying(false); return durataTot; }
         return n;
       });
-    }, 100);
-    return () => { if (tickRef.current) clearInterval(tickRef.current); tickRef.current = null; };
+      raf = requestAnimationFrame(passo);
+    };
+    raf = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(raf);
   }, [playing, durataTot]);
 
   /** Le clip distinte della scaletta: precaricate tutte, una volta. */
@@ -304,19 +405,78 @@ export default function StudioEditor({
     if (!playing && !a.paused) a.pause();
   }, [playing, playhead, mont.musica, parlato]);
 
-  // I tasti di un editor vero: SPAZIO parte e ferma, B divide al playhead —
-  // le stesse dita di CapCut. Mai dentro un campo di testo: lì lo spazio è
-  // uno spazio.
+  // I tasti di un editor vero: le stesse dita di CapCut e di Premiere, così
+  // chi ne ha usato uno non deve impararne un altro.
+  //
+  //   spazio      parte e ferma        ← →        avanti e indietro di 0,1 s
+  //   B           taglia al cursore    ⇧← ⇧→      di un secondo
+  //   ↑ ↓         segmento prima/dopo  ⌫          butta il segmento scelto
+  //   ⌘Z ⇧⌘Z      annulla e rifai      ⌘S         salva
+  //   inizio/fine capo e coda
+  //
+  // Mai dentro un campo di testo: lì lo spazio è uno spazio e ⌫ cancella una
+  // lettera.
   useEffect(() => {
     const giu = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
-      if (e.code === "Space") { e.preventDefault(); setPlaying((p) => !p); }
-      if (e.key === "b" || e.key === "B") { e.preventDefault(); tagliaQui(); }
+      const cmd = e.metaKey || e.ctrlKey;
+
+      if (cmd && (e.key === "z" || e.key === "Z")) {
+        e.preventDefault();
+        if (e.shiftKey) rifai(); else annulla();
+        return;
+      }
+      if (cmd && (e.key === "s" || e.key === "S")) { e.preventDefault(); void salva(); return; }
+      if (cmd) return; // le altre scorciatoie del browser restano sue
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        // Premere play in coda riparte da capo: fermarsi alla fine e non
+        // ripartire più è il modo in cui un'anteprima sembra rotta.
+        setPlayhead((p) => (p >= durataTot - 0.05 ? 0 : p));
+        setPlaying((p) => !p);
+        return;
+      }
+      if (e.key === "b" || e.key === "B") { e.preventDefault(); tagliaQui(); return; }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const passo = e.shiftKey ? 1 : 0.1;
+        const verso = e.key === "ArrowLeft" ? -1 : 1;
+        setPlayhead((p) => Math.max(0, Math.min(durataTot, p + passo * verso)));
+        return;
+      }
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const j = corrente.i + (e.key === "ArrowUp" ? -1 : 1);
+        const s2 = scaletta[j];
+        if (s2) { setSel(j); setPlayhead(s2.inizio + 0.01); }
+        return;
+      }
+      if (e.key === "Home") { e.preventDefault(); setPlayhead(0); return; }
+      if (e.key === "End") { e.preventDefault(); setPlayhead(Math.max(0, durataTot - 0.05)); return; }
+      if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        if (mont.segmenti.length > 1) rimuovi(sel);
+        else setMsg(t("È l'ultimo segmento: un montaggio vuoto non si può renderizzare."));
+      }
     };
     window.addEventListener("keydown", giu);
     return () => window.removeEventListener("keydown", giu);
   });
+
+  // ── Non si esce da qui perdendo il lavoro ────────────────────────────────
+  //
+  // Il montaggio vive nel browser finché non si salva. Chiudere la scheda con
+  // modifiche aperte buttava mezz'ora di lavoro senza una domanda — e il
+  // gesto che lo fa (⌘W, una scheda chiusa per sbaglio) è proprio quello che
+  // si fa senza pensarci.
+  useEffect(() => {
+    if (!sporco) return;
+    const chiedi = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", chiedi);
+    return () => window.removeEventListener("beforeunload", chiedi);
+  }, [sporco]);
 
   /** Il seek col trascinamento: preme, trascina, il playhead segue il dito. */
   function trascinaSeek(e: React.PointerEvent<HTMLElement>, riferimento?: HTMLElement | null) {
@@ -330,8 +490,8 @@ export default function StudioEditor({
   }
 
   // ── Le modifiche ──────────────────────────────────────────────────────────
-  const aggiornaSeg = (i: number, patch: Partial<Segmento>) =>
-    cambia((m) => ({ ...m, segmenti: m.segmenti.map((s, j) => j === i ? ({ ...s, ...patch } as Segmento) : s) }));
+  const aggiornaSeg = (i: number, patch: Partial<Segmento>, gesto = "") =>
+    cambia((m) => ({ ...m, segmenti: m.segmenti.map((s, j) => j === i ? ({ ...s, ...patch } as Segmento) : s) }), gesto);
 
   const sposta = (i: number, dir: -1 | 1) => cambia((m) => {
     const s = [...m.segmenti];
@@ -384,8 +544,8 @@ export default function StudioEditor({
     overlay: [...m.overlay, { testo: t("La scritta"), da: Math.round(playhead * 10) / 10, a: Math.round((playhead + 3) * 10) / 10, pos: "basso" as const }],
   }));
 
-  const aggiornaOverlay = (i: number, patch: Partial<Overlay>) =>
-    cambia((m) => ({ ...m, overlay: m.overlay.map((o, j) => j === i ? { ...o, ...patch } : o) }));
+  const aggiornaOverlay = (i: number, patch: Partial<Overlay>, gesto = "") =>
+    cambia((m) => ({ ...m, overlay: m.overlay.map((o, j) => j === i ? { ...o, ...patch } : o) }), gesto);
 
   // ── Server ────────────────────────────────────────────────────────────────
   /**
@@ -397,17 +557,16 @@ export default function StudioEditor({
   async function caricaMusica(file: File) {
     setBusy("musica"); setMsg(null);
     try {
-      const firma = await fetch("/api/studio/upload", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "firma", nome: file.name, content_type: file.type }),
-      }).then((r) => r.json());
+      const firma = await post("/api/studio/upload", { azione: "firma", nome: file.name, content_type: file.type });
       if (!firma.ok) { setMsg(firma.error ?? t("upload non firmato")); return; }
-      const put = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": file.type || "audio/mpeg", "x-upsert": "true" }, body: file });
+      let put: Response;
+      try {
+        put = await fetch(String(firma.url), { method: "PUT", headers: { "Content-Type": file.type || "audio/mpeg", "x-upsert": "true" }, body: file });
+      } catch (e) {
+        setMsg(`${t("caricamento fallito")}: ${e instanceof Error ? e.message : String(e)}`); return;
+      }
       if (!put.ok) { setMsg(`${t("caricamento fallito")} (HTTP ${put.status})`); return; }
-      const pub = await fetch("/api/studio/upload", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      }).then((r) => r.json());
+      const pub = await post("/api/studio/upload", { azione: "url_pubblico", path: firma.path });
       if (!pub.ok) { setMsg(pub.error ?? t("URL non risolto")); return; }
       cambia((m) => ({ ...m, musica: { url: String(pub.url), volume: 0.18, sotto_parlato: 0.07 } }));
     } finally { setBusy(null); }
@@ -422,33 +581,45 @@ export default function StudioEditor({
   async function montaDaSolo() {
     setBusy("solo"); setMsg(null);
     try {
-      const ai = await fetch("/api/studio/montaggio", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: mont }),
-      }).then((r) => r.json());
+      const ai = await post("/api/studio/montaggio", { azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: mont });
       if (!ai.ok) { setMsg(ai.error ?? t("il montatore non ha proposto")); return; }
-      setPrimaAI(mont); setNotaAI(ai.nota || null);
-      const sv = await fetch("/api/studio/montaggio", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "salva", progetto_id: progettoId, montaggio: ai.montaggio }),
-      }).then((r) => r.json());
+      setPrimaAI(mont); setNotaAI((ai.nota as string) || null);
+      const sv = await post("/api/studio/montaggio", { azione: "salva", progetto_id: progettoId, montaggio: ai.montaggio });
       if (!sv.ok) { setMsg(sv.error ?? t("proposta non salvata")); return; }
-      setMont(sv.montaggio); setSporco(false); setPlayhead(0); setSel(0);
-      const rd = await fetch("/api/studio/render", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "crea", progetto_id: progettoId }),
-      }).then((r) => r.json());
+      metti(sv.montaggio as Montaggio); setSporco(false); setPlayhead(0); setSel(0);
+      const rd = await post("/api/studio/render", { azione: "crea", progetto_id: progettoId });
       setMsg(rd.ok
         ? t("Montato, salvato e in coda di render: l'MP4 arriva nella tab Finale. La bozza resta qui — «Torna a com'era» annulla.")
         : `${t("Montato e salvato.")} ${rd.error ?? ""}`);
     } finally { setBusy(null); }
   }
 
-  /** Una POST alla rotta del montaggio: la stessa porta per tutte le azioni. */
+  /**
+   * Una POST alla rotta: la stessa porta per tutte le azioni, e l'unica.
+   *
+   * Ogni chiamata qui dentro passava da un `fetch().then(r => r.json())` nudo.
+   * Con la linea che cade, o con un 500 che risponde una pagina HTML invece
+   * di JSON, quella catena RIGETTA: il `finally` spegne il bottone e non
+   * compare nessun messaggio. Da fuori il gesto sembra non essere mai
+   * partito — che è il modo peggiore di fallire, perché si riprova identico.
+   * Qui un errore torna sempre come `{ ok: false, error }` leggibile.
+   */
   async function post(url: string, corpo: Record<string, unknown>) {
-    return fetch(url, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
-    }).then((r) => r.json()).catch((e) => ({ ok: false, error: String(e) }));
+    try {
+      const r = await fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo),
+      });
+      const testo = await r.text();
+      try {
+        return JSON.parse(testo) as { ok?: boolean; error?: string; [k: string]: unknown };
+      } catch {
+        // Non è JSON: quasi sempre la pagina di errore del server. Lo stato
+        // dice più della prima riga di HTML.
+        return { ok: false, error: `${t("il server ha risposto")} HTTP ${r.status}` };
+      }
+    } catch (e) {
+      return { ok: false, error: `${t("connessione caduta")}: ${e instanceof Error ? e.message : String(e)}` };
+    }
   }
 
   /** Apre o chiude l'elenco. La lista si legge adesso: è sempre corta. */
@@ -478,7 +649,7 @@ export default function StudioEditor({
     if (sporco && !window.confirm(t(`Il montaggio di adesso ha modifiche non salvate: caricando «${nomeVers}» si perdono. Procedo?`))) return;
     const j = await post("/api/studio/montaggio", { azione: "usa", progetto_id: progettoId, versione_id: id });
     if (!j.ok) { setMsg(String(j.error ?? "")); return; }
-    setMont(j.montaggio as Montaggio); setSporco(false); setSel(0); setPlayhead(0);
+    metti(j.montaggio as Montaggio, true); setSporco(false); setSel(0); setPlayhead(0);
     setMsg((j.scartati as string[])?.length
       ? `${t("Caricata.")} ${t("Scartato:")} ${(j.scartati as string[]).join("; ")}`
       : t("Caricata: adesso è questa l'ad che verrà renderizzata."));
@@ -487,13 +658,15 @@ export default function StudioEditor({
   async function salva() {
     setBusy("salva"); setMsg(null);
     try {
-      const j = await fetch("/api/studio/montaggio", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "salva", progetto_id: progettoId, montaggio: mont }),
-      }).then((r) => r.json());
-      if (!j.ok) { setMsg(j.error ?? "Non salvato"); return; }
-      setMont(j.montaggio); setSporco(false);
-      setMsg(j.scartati?.length ? `${t("Salvato.")} ${t("Scartato:")} ${j.scartati.join("; ")}` : t("Salvato: il pacchetto di montaggio ora lo incorpora."));
+      const j = await post("/api/studio/montaggio", { azione: "salva", progetto_id: progettoId, montaggio: mont });
+      // Il montaggio resta «sporco»: il lavoro è ancora nel browser, e
+      // dirglielo è ciò che gli fa premere di nuovo invece di chiudere.
+      if (!j.ok) { setMsg(`${t("Non salvato")} — ${j.error ?? ""}. ${t("Le modifiche sono ancora qui: riprova.")}`); return; }
+      const salvato = j.montaggio as Montaggio;
+      const scartati = (j.scartati as string[] | undefined) ?? [];
+      montRef.current = salvato;
+      setMont(salvato); setSporco(false);
+      setMsg(scartati.length ? `${t("Salvato.")} ${t("Scartato:")} ${scartati.join("; ")}` : t("Salvato: il pacchetto di montaggio ora lo incorpora."));
     } finally { setBusy(null); }
   }
 
@@ -511,13 +684,10 @@ export default function StudioEditor({
   async function montaAI() {
     setBusy("ai"); setMsg(null);
     try {
-      const j = await fetch("/api/studio/montaggio", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: mont }),
-      }).then((r) => r.json());
-      if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
+      const j = await post("/api/studio/montaggio", { azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: mont });
+      if (!j.ok) { setMsg(j.error ?? t("Il montatore non ha risposto: il montaggio è rimasto quello di prima.")); return; }
       setPrimaAI(mont);
-      setMont(j.montaggio); setSporco(true); setNotaAI(j.nota || null);
+      metti(j.montaggio as Montaggio); setSporco(true); setNotaAI((j.nota as string) || null);
       setPlayhead(0); setSel(0);
     } finally { setBusy(null); }
   }
@@ -538,8 +708,22 @@ export default function StudioEditor({
           </p>
         </div>
         <div className="ve-testa-azioni">
-          <button className="skl-ghost" type="button" disabled={busy !== null || !sporco} onClick={() => void salva()}>
-            {busy === "salva" ? t("Salvo…") : sporco ? `💾 ${t("Salva il montaggio")}` : t("Salvato")}
+          {/* Annulla e rifai stanno in barra, non solo sotto ⌘Z: chi non
+              conosce la scorciatoia è esattamente chi ha più bisogno di
+              tornare indietro. Il numero dice quanti passi ci sono: un
+              bottone spento che non spiega perché è un bottone rotto. */}
+          <div className="ve-storia">
+            <button className="skl-ghost" type="button" disabled={profondita.indietro === 0}
+              title={profondita.indietro ? `${t("Annulla")} (⌘Z) · ${profondita.indietro} ${profondita.indietro === 1 ? t("passo") : t("passi")}` : t("Niente da annullare")}
+              onClick={annulla}>↩</button>
+            <button className="skl-ghost" type="button" disabled={profondita.avanti === 0}
+              title={profondita.avanti ? `${t("Rifai")} (⇧⌘Z)` : t("Niente da rifare")}
+              onClick={rifai}>↪</button>
+          </div>
+          <button className={`skl-ghost ${sporco ? "ve-salva-su" : ""}`} type="button"
+            disabled={busy !== null || !sporco} onClick={() => void salva()}
+            title={sporco ? "⌘S" : t("Non c'è niente di nuovo da salvare")}>
+            {busy === "salva" ? t("Salvo…") : sporco ? `💾 ${t("Salva il montaggio")}` : `✓ ${t("Salvato")}`}
           </button>
           {/* Le versioni: un'ad si testa cambiando il montaggio, e il materiale
               è già pagato. Finché il montaggio era uno solo, provare la seconda
@@ -548,16 +732,40 @@ export default function StudioEditor({
             onClick={() => void versioniApri()}>
             🗂 {versioni ? t("Chiudi le versioni") : t("Versioni")}
           </button>
-          <Link className="sb-all" href={`/studio/${progettoId}`}>{t("Vai alla consegna")} →</Link>
+          {/* Il ritorno: un editor da cui si esce solo in avanti è un vicolo.
+              E il salvataggio si chiede QUI, perché `beforeunload` non scatta
+              su una navigazione interna di Next — si cambia pagina e il
+              montaggio modificato resta nel browser, mentre il render legge
+              l'ultimo salvato. */}
+          <Link className="skl-ghost" href={`/studio/${progettoId}`}
+            onClick={(e) => {
+              if (!sporco) return;
+              if (!window.confirm(t("Il montaggio ha modifiche non salvate: uscendo il render leggerebbe la versione di prima. Esco lo stesso?"))) {
+                e.preventDefault();
+              }
+            }}>← {t("Storyboard")}</Link>
+          <Link className="sb-all" href={`/studio/${progettoId}?tab=finale`}
+            onClick={(e) => {
+              if (!sporco) return;
+              if (!window.confirm(t("Il montaggio ha modifiche non salvate: la consegna userebbe la versione di prima. Vado lo stesso?"))) {
+                e.preventDefault();
+              }
+            }}>{t("Vai alla consegna")} →</Link>
         </div>
       </div>
+
+      {senzaClip && (
+        <p className="ve-avviso">
+          {t("Nessuna scena ha ancora una clip: nel video diventeranno card di testo. Si monta lo stesso — l'ordine e i tempi si decidono comunque — ma le clip vanno generate prima di renderizzare.")}
+        </p>
+      )}
 
       {msg && <p className="fg-msg">{msg}</p>}
       {notaAI && (
         <div className="ve-ai-nota">
           <b>{t("Il montatore AI propone:")}</b> {notaAI}
           {primaAI && (
-            <button type="button" className="skl-ghost" onClick={() => { setMont(primaAI); setPrimaAI(null); setNotaAI(null); setSporco(true); }}>
+            <button type="button" className="skl-ghost" onClick={() => { metti(primaAI); setPrimaAI(null); setNotaAI(null); setSporco(true); }}>
               ↩ {t("Torna a com'era")}
             </button>
           )}
@@ -655,7 +863,7 @@ export default function StudioEditor({
                       setGuide({ v: vicinoV, h: vicinoH });
                       const px = Math.min(98, Math.max(2, Math.round(nx * 10) / 10));
                       const py = Math.min(98, Math.max(2, Math.round(ny * 10) / 10));
-                      aggiornaOverlay(io, { x: px, y: py });
+                      aggiornaOverlay(io, { x: px, y: py }, `scritta-${io}`);
                     };
                     const su = () => { setGuide(null); window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
                     window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
@@ -667,7 +875,7 @@ export default function StudioEditor({
                       const x0 = e.clientX; const s0 = oSize;
                       const muovi = (ev: PointerEvent) => {
                         const ns = Math.min(2.5, Math.max(0.5, s0 + (ev.clientX - x0) / 160));
-                        aggiornaOverlay(io, { size: Math.round(ns * 100) / 100 });
+                        aggiornaOverlay(io, { size: Math.round(ns * 100) / 100 }, `scritta-size-${io}`);
                       };
                       const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
                       window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
@@ -768,7 +976,10 @@ export default function StudioEditor({
           )}
 
           <div className="ve-trasporto">
-            <button className="ve-play" type="button" onClick={() => setPlaying((p) => !p)}>
+            {/* Alla fine il play RIPARTE, come fa lo spazio: un ▶ che non
+                fa niente perché il cursore è in coda sembra un player rotto. */}
+            <button className="ve-play" type="button" title={t("Play e pausa (spazio)")}
+              onClick={() => { setPlayhead((p) => (p >= durataTot - 0.05 ? 0 : p)); setPlaying((p) => !p); }}>
               {playing ? "⏸" : "▶"}
             </button>
             <input type="range" min={0} max={Math.max(0.1, durataTot)} step={0.05} value={Math.min(playhead, durataTot)}
@@ -786,6 +997,23 @@ export default function StudioEditor({
           <p className="ve-nota-audio tk-muted">
             {t("L'anteprima suona l'audio nativo delle clip. Voce unica e tracce separate si sentono nel render.")}
           </p>
+          {/* Le scorciatoie erano scritte solo nel commento del sorgente: cioè
+              esistevano per chi il codice lo scrive, non per chi monta. Un
+              tasto che nessuno sa che c'è è un tasto che non c'è. */}
+          <details className="ve-tasti">
+            <summary>⌨ {t("I tasti")}</summary>
+            <ul>
+              <li><kbd>spazio</kbd> {t("play e pausa")}</li>
+              <li><kbd>B</kbd> {t("taglia il segmento al cursore")}</li>
+              <li><kbd>←</kbd> <kbd>→</kbd> {t("un decimo di secondo")} · <kbd>⇧</kbd> {t("un secondo")}</li>
+              <li><kbd>↑</kbd> <kbd>↓</kbd> {t("segmento prima e dopo")}</li>
+              <li><kbd>inizio</kbd> <kbd>fine</kbd> {t("capo e coda")}</li>
+              <li><kbd>⌫</kbd> {t("butta il segmento scelto")}</li>
+              <li><kbd>⌘Z</kbd> <kbd>⇧⌘Z</kbd> {t("annulla e rifai")}</li>
+              <li><kbd>⌘S</kbd> {t("salva")}</li>
+            </ul>
+            <p className="tk-muted">{t("Non valgono mentre scrivi in un campo: lì lo spazio è uno spazio.")}</p>
+          </details>
         </div>
 
         {/* ── Gli strumenti ─────────────────────────────────────────────── */}
@@ -832,11 +1060,11 @@ export default function StudioEditor({
               {attivo.seg.tipo === "testo" ? (
                 <>
                   <textarea rows={2} value={attivo.seg.testo}
-                    onChange={(e) => aggiornaSeg(corrente.i, { testo: e.target.value } as Partial<Segmento>)} />
+                    onChange={(e) => aggiornaSeg(corrente.i, { testo: e.target.value } as Partial<Segmento>, `card-${corrente.i}`)} />
                   <label className="ve-riga">
                     <span>{t("Secondi a schermo")}</span>
                     <input type="number" min={1} max={30} step={0.5} value={attivo.seg.durata}
-                      onChange={(e) => aggiornaSeg(corrente.i, { durata: Number(e.target.value) } as Partial<Segmento>)} />
+                      onChange={(e) => aggiornaSeg(corrente.i, { durata: Number(e.target.value) } as Partial<Segmento>, `durata-${corrente.i}`)} />
                   </label>
                 </>
               ) : (
@@ -851,12 +1079,12 @@ export default function StudioEditor({
                         <label className="ve-riga">
                           <span>{t("Taglia: parte da")} {da.toFixed(1)}s</span>
                           <input type="range" min={0} max={base - 0.3} step={0.1} value={da}
-                            onChange={(e) => aggiornaSeg(corrente.i, { da: Number(e.target.value) } as Partial<Segmento>)} />
+                            onChange={(e) => aggiornaSeg(corrente.i, { da: Number(e.target.value) } as Partial<Segmento>, `da-${corrente.i}`)} />
                         </label>
                         <label className="ve-riga">
                           <span>{t("finisce a")} {a.toFixed(1)}s {a >= base ? `(${t("fine clip")})` : ""}</span>
                           <input type="range" min={0.3} max={base} step={0.1} value={a}
-                            onChange={(e) => aggiornaSeg(corrente.i, { a: Number(e.target.value) >= base ? null : Number(e.target.value) } as Partial<Segmento>)} />
+                            onChange={(e) => aggiornaSeg(corrente.i, { a: Number(e.target.value) >= base ? null : Number(e.target.value) } as Partial<Segmento>, `a-${corrente.i}`)} />
                         </label>
                         <label className="ve-check">
                           <input type="checkbox" checked={seg.muta === true}
@@ -897,7 +1125,7 @@ export default function StudioEditor({
             {mont.overlay.length === 0 && <p className="tk-muted" style={{ fontSize: 12 }}>{t("Nessuna. Brevi, mai due insieme: sono il livello che in CapCut faresti a mano.")}</p>}
             {mont.overlay.map((o, i) => (
               <div className="ve-ov" key={i}>
-                <input value={o.testo} onChange={(e) => aggiornaOverlay(i, { testo: e.target.value })} />
+                <input value={o.testo} onChange={(e) => aggiornaOverlay(i, { testo: e.target.value }, `testo-scritta-${i}`)} />
                 <input type="number" min={0} step={0.1} value={o.da} title={t("da (s)")}
                   onChange={(e) => aggiornaOverlay(i, { da: Number(e.target.value) })} />
                 <input type="number" min={0} step={0.1} value={o.a} title={t("a (s)")}
@@ -1030,7 +1258,7 @@ export default function StudioEditor({
                         const seg = segScena; const x0 = e.clientX; const da0 = seg.da ?? 0;
                         const muovi = (ev: PointerEvent) => {
                           const da = Math.min(Math.max(0, da0 + (ev.clientX - x0) / PX_SEC), (seg.a ?? base) - 0.3);
-                          aggiornaSeg(i, { da: Math.round(da * 10) / 10 } as Partial<Segmento>);
+                          aggiornaSeg(i, { da: Math.round(da * 10) / 10 } as Partial<Segmento>, `mano-sx-${i}`);
                         };
                         const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
                         window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);
@@ -1040,7 +1268,7 @@ export default function StudioEditor({
                         const seg = segScena; const x0 = e.clientX; const a0 = seg.a ?? base;
                         const muovi = (ev: PointerEvent) => {
                           const a = Math.max((seg.da ?? 0) + 0.3, Math.min(base, a0 + (ev.clientX - x0) / PX_SEC));
-                          aggiornaSeg(i, { a: a >= base ? null : Math.round(a * 10) / 10 } as Partial<Segmento>);
+                          aggiornaSeg(i, { a: a >= base ? null : Math.round(a * 10) / 10 } as Partial<Segmento>, `mano-dx-${i}`);
                         };
                         const su = () => { window.removeEventListener("pointermove", muovi); window.removeEventListener("pointerup", su); };
                         window.addEventListener("pointermove", muovi); window.addEventListener("pointerup", su);

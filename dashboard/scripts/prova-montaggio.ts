@@ -215,5 +215,28 @@ ok(o2.x === undefined && o2.size === undefined, "una scritta classica resta clas
   ok(stretta.da >= 0 && stretta.a <= 6, `si accorcia invece di sforare: ${stretta.da}–${stretta.a}`);
 }
 
+// ── Le clip pagate e lasciate fuori ───────────────────────────────────────
+//
+// Sono soldi già spesi che non finiscono nell'ad. A volte è una scelta; quasi
+// sempre è una scena tolta per provare e mai rimessa, e si scopre guardando
+// l'MP4 e chiedendosi dove sia finita.
+{
+  const scene3 = [
+    { id: 1, idx: 1, beat: null, speech: "uno", duration_s: 4, video_url: "a.mp4", start_image_url: null, audio_url: null },
+    { id: 2, idx: 2, beat: null, speech: "due", duration_s: 4, video_url: "b.mp4", start_image_url: null, audio_url: null },
+    { id: 3, idx: 3, beat: null, speech: "tre", duration_s: 4, video_url: null, start_image_url: "c.jpg", audio_url: null },
+  ] as ScenaPerMontaggio[];
+  const solo1: Montaggio = { versione: 1, segmenti: [{ tipo: "scena", scena_id: 1 }], overlay: [], sottotitoli: true, musica: null };
+  const d = diagnosiMontaggio(solo1, scene3);
+  ok(d.rilievi.some((r) => r.cosa.includes("già pagata") || r.cosa.includes("già pagate")),
+    "una clip generata e lasciata fuori viene dichiarata");
+  ok(!d.rilievi.some((r) => r.cosa.includes("La scena 3 ha la clip")),
+    "una scena SENZA clip fuori scaletta non è un rilievo: non è stata pagata");
+
+  const tutte: Montaggio = { ...solo1, segmenti: scene3.map((s) => ({ tipo: "scena" as const, scena_id: s.id })) };
+  ok(!diagnosiMontaggio(tutte, scene3).rilievi.some((r) => r.cosa.includes("già pagat")),
+    "con tutte in scaletta non si dice niente");
+}
+
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

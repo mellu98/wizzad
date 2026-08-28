@@ -16491,3 +16491,57 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .co-back { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; margin-bottom: 8px; }
 .co-back .kb-back { margin: 0; }
 .co-back .kb-link { margin-left: auto; }
+
+/* Annulla e rifai: in barra, non solo sotto ⌘Z. Chi non conosce la
+   scorciatoia è esattamente chi ha più bisogno di tornare indietro. */
+.ve-storia { display: inline-flex; gap: 2px; }
+.ve-storia button { min-width: 34px; padding: 6px 8px; font-size: 14px; line-height: 1; }
+.ve-storia button:disabled { opacity: .35; cursor: not-allowed; }
+/* Il salvataggio in sospeso si vede: un puntino che chiede attenzione senza
+   gridare, come in ogni editor che non perde il lavoro della gente. */
+.ve-salva-su { border-color: color-mix(in srgb, var(--accent) 55%, transparent) !important; color: var(--ink) !important; }
+
+/* Un editor che si apre su niente sembra rotto: chi lo apre pensa di aver
+   sbagliato pagina invece di aver saltato un passo. */
+.ve-vuoto {
+  max-width: 560px; margin: 60px auto; padding: 28px 30px; text-align: center;
+  border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border);
+}
+.ve-vuoto p { margin: 10px 0; font-size: 14px; line-height: 1.65; color: var(--ink-secondary); }
+.ve-vuoto .tk-btn { margin-top: 14px; display: inline-block; }
+.ve-avviso {
+  margin: 0 0 14px; padding: 11px 15px; border-radius: 12px;
+  background: color-mix(in srgb, var(--series-3) 12%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--series-3) 30%, transparent);
+  font-size: 13px; line-height: 1.6; color: var(--ink-secondary);
+}
+
+/* Le scorciatoie, dichiarate dove si monta. Chiuse di default: chi le sa non
+   deve vedersele addosso, chi non le sa le trova al primo sguardo. */
+.ve-tasti { margin: 2px 0 0; }
+.ve-tasti summary {
+  cursor: pointer; font-size: 11.5px; color: var(--ink-muted);
+  list-style: none; display: inline-block; padding: 3px 0;
+}
+.ve-tasti summary::-webkit-details-marker { display: none; }
+.ve-tasti summary:hover { color: var(--ink-secondary); }
+.ve-tasti ul {
+  list-style: none; margin: 6px 0 0; padding: 10px 12px; display: grid; gap: 5px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  font-size: 11.5px; color: var(--ink-secondary);
+}
+.ve-tasti p { margin: 6px 0 0; font-size: 11px; }
+.ve-tasti kbd {
+  display: inline-block; min-width: 18px; text-align: center;
+  padding: 1px 5px; margin-right: 2px; border-radius: 5px;
+  background: var(--bg); border: 1px solid var(--border-strong);
+  font-family: inherit; font-size: 10.5px; font-weight: 700; color: var(--ink);
+}
+
+/* Sotto i 420px la riga di un'overlay (testo + tre numeri + cestino) sfonda
+   la colonna: il testo va a capo suo e i controlli restano in fila. */
+@media (max-width: 420px) {
+  .ve-ov { grid-template-columns: 1fr 1fr 1fr 30px; }
+  .ve-ov > :first-child { grid-column: 1 / -1; }
+}

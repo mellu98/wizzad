@@ -1,3 +1,4 @@
+import Link from "next/link";
 import StudioEditor from "@/components/StudioEditor";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
@@ -20,8 +21,44 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
       .eq("project_id", pid).eq("brand", BRAND).order("idx"),
   ]);
   const prog = pRes.data as { id: number; name: string; aspect_ratio: string | null; montaggio: unknown; vo_url: string | null } | null;
-  if (!prog) return <div className="error-box" style={{ margin: 24 }}>Progetto inesistente.</div>;
+  if (!prog) {
+    // Anche il vicolo cieco ha un'uscita: un box d'errore senza un link
+    // lascia il tasto «indietro» del browser come unica strada.
+    return (
+      <main className="main">
+        <div className="ve-vuoto">
+          <p>Questa ad non esiste, o non è di questo brand.</p>
+          <Link className="tk-btn" href="/studio">Torna allo Studio →</Link>
+        </div>
+      </main>
+    );
+  }
   const scene = ((sRes.data as ScenaPerMontaggio[]) ?? []);
+
+  // Un'ad senza scene non si monta: e la risposta giusta non è un editor
+  // vuoto con una timeline di zero secondi — è dire dove si va a farle. Un
+  // editor che si apre su niente sembra rotto, e chi lo apre pensa di aver
+  // sbagliato pagina invece di aver saltato un passo.
+  if (scene.length === 0) {
+    return (
+      <main className="main">
+        <div className="ve-vuoto">
+          <h1 className="tc-title">{prog.name}</h1>
+          <p>Questa ad non ha ancora nessuna scena: non c&apos;è niente da montare.</p>
+          <p className="tk-muted">
+            Le scene nascono dal copione, e il montaggio è l&apos;ultimo passo — dopo che le
+            clip esistono. Il montaggio si apre quando c&apos;è del materiale da mettere in fila.
+          </p>
+          <Link className="tk-btn" href={`/studio/${pid}`}>Vai allo storyboard →</Link>
+        </div>
+      </main>
+    );
+  }
+
+  // Le scene ci sono ma nessuna ha una clip: si può montare lo stesso — nel
+  // render diventano card di testo — ma va detto adesso, non scoperto
+  // guardando l'MP4.
+  const senzaClip = scene.every((s) => !s.video_url);
 
   // Il montaggio salvato si normalizza QUI, contro le scene di adesso: un
   // segmento su una scena eliminata non deve arrivare al browser.
@@ -37,6 +74,7 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
       scene={scene}
       montaggioIniziale={montaggio}
       voceUnica={!!prog.vo_url}
+      senzaClip={senzaClip}
     />
   );
 }

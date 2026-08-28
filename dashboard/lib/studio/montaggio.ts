@@ -427,6 +427,21 @@ export function diagnosiMontaggio(
     }
   });
 
+  // Le clip già generate e lasciate fuori dalla scaletta. Sono soldi già
+  // spesi che non finiscono nell'ad: a volte è una scelta — una scena
+  // scartata resta scartata — ma quasi sempre è una scena tolta per provare
+  // e mai rimessa, e si scopre guardando l'MP4 e chiedendosi dove sia finita.
+  const dentro = new Set(mont.segmenti.filter((x) => x.tipo === "scena").map((x) => (x as { scena_id: number }).scena_id));
+  const fuoriConClip = scene.filter((s) => !dentro.has(s.id) && !!s.video_url);
+  if (fuoriConClip.length > 0) {
+    out.push({
+      gravita: "verifica",
+      cosa: fuoriConClip.length === 1
+        ? `La scena ${fuoriConClip[0].idx} ha la clip generata e non è in scaletta: è già pagata e non entra nell'ad.`
+        : `${fuoriConClip.length} scene hanno la clip generata e non sono in scaletta (${fuoriConClip.map((s) => s.idx).join(", ")}): sono già pagate e non entrano nell'ad.`,
+    });
+  }
+
   // L'apertura muta. I primi due secondi decidono se qualcuno resta, e
   // aprire su una clip senza parlato li spende senza dire niente.
   const primo = mont.segmenti[0];
