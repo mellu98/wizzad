@@ -1,7 +1,7 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
 import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
-  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio } from "../lib/studio/montaggio";
+  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay} from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -237,6 +237,58 @@ ok(o2.x === undefined && o2.size === undefined, "una scritta classica resta clas
   ok(!diagnosiMontaggio(tutte, scene3).rilievi.some((r) => r.cosa.includes("già pagat")),
     "con tutte in scaletta non si dice niente");
 }
+
+
+// ── Lo sfondo di una scritta ──────────────────────────────────────────────
+//
+// Non è una decorazione: serve a COPRIRE un testo già inciso nel video.
+// Da qui le due regole che le prove tengono ferme — la misura non dipende
+// dal testo nuovo, e sotto l'opacità piena non copre.
+
+const scritta = (x: Partial<Overlay>): Overlay =>
+  ({ testo: "ciao", da: 0, a: 3, pos: "basso", ...x });
+
+ok(stileSfondo(scritta({})) === null, "senza sfondo non c'è niente da disegnare");
+ok(stileSfondo(scritta({ sfondo: "nessuno" })) === null, "«nessuno» vale come assente");
+
+const riq = stileSfondo(scritta({ sfondo: "riquadro" }))!;
+ok(riq.sfondo === "rgba(0, 0, 0, 1)" && riq.raggio === SFONDO_DEFAULT.raggio,
+   "il riquadro prende i default del catalogo");
+ok(riq.padX === `${SFONDO_DEFAULT.padX}em`,
+   "il margine orizzontale è una manopola, non la larghezza del testo");
+
+const bandaSf = stileSfondo(scritta({ sfondo: "banda" }))!;
+ok(bandaSf.banda === true && bandaSf.padX === "0" && bandaSf.raggio === 0,
+   "la banda va a tutta larghezza e non ha angoli");
+
+ok(stileSfondo(scritta({ sfondo: "riquadro", sfondoOpacita: 0.5 }))!.sfondo === "rgba(0, 0, 0, 0.5)",
+   "l'opacità finisce nel colore composito");
+const rosso = stileSfondo(scritta({ sfondo: "banda", sfondoColore: "#ff0000", colore: "#000000" }))!;
+ok(rosso.sfondo === "rgba(255, 0, 0, 1)" && rosso.colore === "#000000",
+   "colore dello sfondo e colore del testo sono due cose diverse");
+ok(stileSfondo(scritta({ sfondo: "riquadro", sfondoColore: "#f00" }))!.sfondo === "rgba(255, 0, 0, 1)",
+   "un esadecimale corto si legge lo stesso");
+
+// Quello che arriva dal browser si serra: un'opacità a 3 o un margine a 900
+// non devono raggiungere il render.
+const sporco = normalizzaMontaggio({
+  segmenti: [{ tipo: "testo", testo: "x", durata: 2 }],
+  overlay: [{ testo: "t", da: 0, a: 2, pos: "basso",
+    sfondo: "banda", sfondoOpacita: 3, padX: 900, padY: -4, raggio: 999,
+    sfondoColore: "url(http://cattivo)", colore: "#fff" }],
+}, []).montaggio.overlay[0];
+ok(sporco.sfondoOpacita === 1, "un'opacità fuori scala si serra a 1");
+ok(sporco.padX === 50,         "un margine di 900 si serra a 50");
+ok(sporco.padY === 0,          "un margine negativo si serra a 0");
+ok(sporco.raggio === 60,       "un raggio di 999 si serra a 60");
+ok(sporco.sfondoColore === undefined, "un colore che non è un colore viene scartato");
+ok(sporco.colore === "#fff",   "un colore vero passa");
+ok(normalizzaMontaggio({ segmenti: [{ tipo: "testo", testo: "x", durata: 2 }],
+     overlay: [{ testo: "t", da: 0, a: 2, pos: "basso", sfondo: "arcobaleno" }] }, [])
+     .montaggio.overlay[0].sfondo === undefined, "un tipo di sfondo inventato viene scartato");
+ok(coloreValido("#1a2b3c"),      "un colore vero è riconosciuto");
+ok(!coloreValido("rgba(0,0,0,1)"), "una stringa qualunque no");
+ok(!coloreValido(255),           "e nemmeno un numero");
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

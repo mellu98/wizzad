@@ -21,7 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio, riportaDentro,
-  FONT_SOTTOTITOLI, fontStack,
+  FONT_SOTTOTITOLI, fontStack, stileSfondo, SFONDO_DEFAULT,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
 import { useT } from "@/components/LinguaProvider";
@@ -844,9 +844,20 @@ export default function StudioEditor({
               if (!(playhead >= o.da && playhead < o.a)) return null;
               const libera = o.x != null && o.y != null;
               const oSize = o.size ?? 1;
-              const stilePos = libera
+              const sf = stileSfondo(o);
+              const stilePos: React.CSSProperties = libera
                 ? { left: `${o.x}%`, top: `${o.y}%`, transform: `translate(-50%,-50%) scale(${oSize})` }
                 : { transform: `scale(${oSize})` };
+              if (sf) {
+                stilePos.background = sf.sfondo;
+                stilePos.padding = `${sf.padY} ${sf.padX}`;
+                stilePos.borderRadius = `${sf.raggio}px`;
+                stilePos.color = sf.colore;
+                // La banda va a tutta larghezza: è la forma che copre davvero
+                // un testo inciso, perché non dipende da quanto è lungo il
+                // testo nuovo.
+                if (sf.banda) { stilePos.left = "0"; stilePos.right = "0"; stilePos.width = "100%"; }
+              }
               return (
                 <div key={io} className={`ve-scritta ${libera ? "libera" : o.pos}`} style={stilePos}
                   title={t("Trascina per spostare la scritta; la maniglia ridimensiona")}
@@ -1136,6 +1147,51 @@ export default function StudioEditor({
                   <option value="basso">{t("basso")}</option>
                 </select>
                 <button type="button" className="fg-del skl-ghost" onClick={() => cambia((m) => ({ ...m, overlay: m.overlay.filter((_, j) => j !== i) }))}>✕</button>
+
+                {/* Lo sfondo: serve a leggersi su un girato chiaro, e a
+                    COPRIRE un testo già inciso nel video. Per il secondo uso
+                    la misura non dipende dal testo nuovo — dipende da quello
+                    vecchio, che è più largo. Per questo il margine è una
+                    manopola e non un valore cucito addosso al testo. */}
+                <div className="ve-ov-sfondo">
+                  <select value={o.sfondo ?? "nessuno"}
+                    onChange={(e) => aggiornaOverlay(i, { sfondo: e.target.value as Overlay["sfondo"] })}>
+                    <option value="nessuno">{t("senza sfondo")}</option>
+                    <option value="riquadro">{t("riquadro")}</option>
+                    <option value="banda">{t("banda piena")}</option>
+                  </select>
+                  {o.sfondo && o.sfondo !== "nessuno" && (
+                    <>
+                      <label title={t("colore dello sfondo")}>
+                        <input type="color" value={o.sfondoColore ?? SFONDO_DEFAULT.colore}
+                          onChange={(e) => aggiornaOverlay(i, { sfondoColore: e.target.value }, `sf-col-${i}`)} />
+                      </label>
+                      <label title={t("colore del testo")}>
+                        <input type="color" value={o.colore ?? SFONDO_DEFAULT.testo}
+                          onChange={(e) => aggiornaOverlay(i, { colore: e.target.value }, `tx-col-${i}`)} />
+                      </label>
+                      <span>{t("largo")}
+                        <input type="range" min={0} max={30} step={0.5}
+                          value={o.padX ?? SFONDO_DEFAULT.padX} disabled={o.sfondo === "banda"}
+                          onChange={(e) => aggiornaOverlay(i, { padX: Number(e.target.value) }, `padx-${i}`)} />
+                      </span>
+                      <span>{t("alto")}
+                        <input type="range" min={0} max={24} step={0.5} value={o.padY ?? SFONDO_DEFAULT.padY}
+                          onChange={(e) => aggiornaOverlay(i, { padY: Number(e.target.value) }, `pady-${i}`)} />
+                      </span>
+                      <span>{t("opacità")}
+                        <input type="range" min={0.2} max={1} step={0.05}
+                          value={o.sfondoOpacita ?? SFONDO_DEFAULT.opacita}
+                          onChange={(e) => aggiornaOverlay(i, { sfondoOpacita: Number(e.target.value) }, `op-${i}`)} />
+                      </span>
+                      {(o.sfondoOpacita ?? 1) < 1 && (
+                        <em className="ve-ov-nota">
+                          {t("sotto l’opacità piena non copre: attenua, e il testo sotto si legge ancora")}
+                        </em>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
             ))}
             <label className="ve-check" style={{ marginTop: 6 }}>

@@ -1,5 +1,5 @@
 import "server-only";
-import { durataSegmento, intervalliParlato, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
+import { durataSegmento, intervalliParlato, stileSfondo, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montaggio, che finora finiva a mano in CapCut.
 //
@@ -171,6 +171,10 @@ export function costruisciPacchetto(opts: {
       durata: Math.max(6, Math.round((o.a - o.da) * FPS)), pos: o.pos,
       ...(o.x != null && o.y != null ? { x: o.x, y: o.y } : {}),
       ...(o.size != null ? { size: o.size } : {}),
+      ...(() => {
+        const sf = stileSfondo(o);
+        return sf ? { sfondo: { colore: sf.sfondo, padX: sf.padX, padY: sf.padY, raggio: sf.raggio, testo: sf.colore, banda: sf.banda } } : {};
+      })(),
     })),
     scene: sceneMontate ?? scene.map((s) => {
       const durataFrame = Math.max(FPS, Math.round((s.duration_s || 8) * FPS));
@@ -310,7 +314,16 @@ export type Scena = {
   fade?: boolean;
 };
 export type Voce = { src: string; durata: number } | null;
-export type Scritta = { testo: string; da: number; durata: number; pos: "alto" | "centro" | "basso"; x?: number; y?: number; size?: number };
+export type Scritta = {
+  testo: string; da: number; durata: number; pos: "alto" | "centro" | "basso";
+  x?: number; y?: number; size?: number;
+  /** lo sfondo dietro la scritta, gia' risolto in CSS dall'editor: colore
+   *  composito, margini e raggio. Arriva calcolato e non ricalcolato qui,
+   *  perche' due implementazioni dello stesso riquadro divergono — e la
+   *  prima cosa che diverge e' il margine, cioe' l'unica ragione per cui
+   *  questo sfondo esiste (coprire un testo inciso nel video). */
+  sfondo?: { colore: string; padX: string; padY: string; raggio: number; testo: string; banda: boolean };
+};
 export type SottStile = { x: number; y: number; size: number; font: string } | null;
 /** la musica di sottofondo: si abbassa da sola negli intervalli di parlato */
 export type Musica = { src: string; volume: number; sottoParlato: number; parlato: { da: number; a: number }[] } | null;
@@ -405,6 +418,16 @@ const Scritte: React.FC<{ righe: Scritta[] }> = ({ righe }) => (
         fontWeight: 800, fontSize: Math.round(64 * (o.size ?? 1)), lineHeight: 1.15, color: "#fff",
         textShadow: "0 4px 18px rgba(0,0,0,0.85), 0 0 3px rgba(0,0,0,0.9)",
       };
+      // Lo sfondo arriva gia' risolto dall'editor. Con uno sfondo pieno
+      // l'ombra del testo non serve piu': su un fondo opaco e' sporcizia.
+      if (o.sfondo) {
+        testoStile.background = o.sfondo.colore;
+        testoStile.padding = \`\${o.sfondo.padY} \${o.sfondo.padX}\`;
+        testoStile.borderRadius = o.sfondo.raggio;
+        testoStile.color = o.sfondo.testo;
+        testoStile.textShadow = "none";
+        if (o.sfondo.banda) { testoStile.maxWidth = "100%"; testoStile.width = "100%"; }
+      }
       // Posizione libera dell'editor (x, y in %): stessa geometria
       // dell'anteprima. Senza, restano le tre fasce di sempre.
       if (o.x != null && o.y != null) {

@@ -53,13 +53,78 @@ export type Overlay = {
   y?: number;
   /** moltiplicatore della dimensione, 0.5–2.5 */
   size?: number;
+
+  // ── Lo sfondo dietro la scritta ────────────────────────────────────────
+  //
+  // Serve a due cose diverse, e la seconda è quella che l'ha fatto nascere:
+  // dare leggibilità su un girato chiaro, e **coprire un testo già inciso
+  // nel video** — sottotitoli o grafiche di un'ad da localizzare.
+  //
+  // Per il secondo uso la dimensione dello sfondo NON dipende dal testo
+  // nuovo: dipende da quello vecchio, che è più largo. Per questo il
+  // margine è una manopola e non un valore cucito sul testo — è l'unico
+  // modo di coprire qualcosa che non si è scritto.
+  /** `nessuno` (default), `riquadro` cucito sul testo, `banda` a tutta larghezza */
+  sfondo?: "nessuno" | "riquadro" | "banda";
+  /** colore dello sfondo, esadecimale */
+  sfondoColore?: string;
+  /** opacità dello sfondo, 0–1. Sotto 1 non copre: attenua */
+  sfondoOpacita?: number;
+  /** quanto lo sfondo deborda oltre il testo, in % della larghezza / altezza */
+  padX?: number;
+  padY?: number;
+  /** raggio degli angoli, in px */
+  raggio?: number;
+  /** colore del testo, esadecimale */
+  colore?: string;
 };
+
+/** I valori di default dello sfondo, in un posto solo: l'anteprima e il
+ *  pacchetto di render devono leggerli dalla stessa riga o divergono. */
+export const SFONDO_DEFAULT = {
+  colore: "#000000", opacita: 1, padX: 3, padY: 2, raggio: 10, testo: "#ffffff",
+} as const;
 
 /**
  * Lo stack di fallback di un font: la stessa catena in anteprima e in render.
  * «Inter» da solo non esiste sulla macchina di quasi nessuno — il browser
  * ripiegava sul serif di default e l'anteprima mentiva sul font.
  */
+/** Un colore esadecimale vero: quello che arriva dal browser è una stringa
+ *  qualunque, e `background: "url(...)"` in un render non è un colore. */
+export function coloreValido(x: unknown): boolean {
+  return typeof x === "string" && /^#[0-9a-fA-F]{3,8}$/.test(x.trim());
+}
+
+/**
+ * Lo stile dello sfondo di una scritta, calcolato una volta sola.
+ *
+ * Vive qui e non nel componente perché **l'anteprima e il pacchetto Remotion
+ * devono disegnare la stessa cosa**: due implementazioni dello stesso
+ * riquadro divergono, e la prima cosa che diverge è proprio il margine —
+ * cioè l'unica ragione per cui questo sfondo esiste.
+ */
+export function stileSfondo(o: Overlay): {
+  sfondo: string; padX: string; padY: string; raggio: number; colore: string; banda: boolean;
+} | null {
+  if (!o.sfondo || o.sfondo === "nessuno") return null;
+  const d = SFONDO_DEFAULT;
+  const c = o.sfondoColore ?? d.colore;
+  const op = o.sfondoOpacita ?? d.opacita;
+  const hex = c.replace("#", "");
+  const n = hex.length >= 6
+    ? [parseInt(hex.slice(0,2),16), parseInt(hex.slice(2,4),16), parseInt(hex.slice(4,6),16)]
+    : [parseInt(hex[0]+hex[0],16), parseInt(hex[1]+hex[1],16), parseInt(hex[2]+hex[2],16)];
+  return {
+    sfondo: `rgba(${n[0]}, ${n[1]}, ${n[2]}, ${op})`,
+    padX: o.sfondo === "banda" ? "0" : `${o.padX ?? d.padX}em`,
+    padY: `${(o.padY ?? d.padY) * 0.25}em`,
+    raggio: o.sfondo === "banda" ? 0 : (o.raggio ?? d.raggio),
+    colore: o.colore ?? d.testo,
+    banda: o.sfondo === "banda",
+  };
+}
+
 export function fontStack(font: string): string {
   return `${font}, Inter, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif`;
 }
@@ -273,6 +338,17 @@ export function normalizzaMontaggio(
         y: Math.min(98, Math.max(2, Number(o.y))),
       } : {}),
       ...(Number.isFinite(Number(o?.size)) ? { size: Math.min(2.5, Math.max(0.5, Number(o.size))) } : {}),
+      // Lo sfondo: ogni manopola è serrata nel suo intervallo. Un'opacità a
+      // 1.4 o un margine a 200 arrivano dal browser come qualunque altra
+      // cosa, e il render non deve fidarsi.
+      ...(o?.sfondo === "riquadro" || o?.sfondo === "banda" ? { sfondo: o.sfondo } : {}),
+      ...(coloreValido(o?.sfondoColore) ? { sfondoColore: String(o.sfondoColore) } : {}),
+      ...(Number.isFinite(Number(o?.sfondoOpacita))
+        ? { sfondoOpacita: Math.min(1, Math.max(0, Number(o.sfondoOpacita))) } : {}),
+      ...(Number.isFinite(Number(o?.padX)) ? { padX: Math.min(50, Math.max(0, Number(o.padX))) } : {}),
+      ...(Number.isFinite(Number(o?.padY)) ? { padY: Math.min(40, Math.max(0, Number(o.padY))) } : {}),
+      ...(Number.isFinite(Number(o?.raggio)) ? { raggio: Math.min(60, Math.max(0, Number(o.raggio))) } : {}),
+      ...(coloreValido(o?.colore) ? { colore: String(o.colore) } : {}),
     });
   }
 
