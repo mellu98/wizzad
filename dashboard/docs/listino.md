@@ -179,38 +179,65 @@ non fa.
 
 ---
 
-## 5. I pack extra
+## 5. I pack extra, col markup decrescente
 
 Il pack serve a chi **finisce il rubinetto**. Non è un secondo listino: è la
 valvola dello stesso.
 
-| Pack | Prezzo oggi | Valore | Ricarico | **Ad** | Prezzo corretto |
-|---|---|---|---|---|---|
-| Ricarica 25 | 29 € | 25 € | **+16,0%** | 4,4 | — va bene |
-| Ricarica 50 | 59 € | 50 € | **+18,0%** | 8,9 | — va bene |
-| Ricarica 100 | 109 € | 110 € | **−0,9%** | 19,5 | **129 €** |
-| Ricarica 250 | 259 € | 290 € | **−10,7%** | 51,4 | **339 €** |
+Il markup parte dal **30%** sulla taglia più piccola e **scende al salire**.
 
-**I due pack grandi vendono sotto costo**: «Ricarica 100» perde 1 € a vendita,
-«Ricarica 250» ne perde 31. Reggerebbe solo con uno sconto d'acquisto ≥ 11% sul
-pool, e il listino del fornitore dice che non c'è.
+| Pack | Valore | Markup | **Prezzo** | Costo per € di generazione | Ad | Resta a noi |
+|---|---|---|---|---|---|---|
+| Ricarica 25 | 25 € | **30%** | **32,50 €** | 1,30 € | 4,4 | +7,50 € |
+| Ricarica 50 | 50 € | **26%** | **63,00 €** | 1,26 € | 8,9 | +13,00 € |
+| Ricarica 100 | 110 € | **22%** | **134,20 €** | 1,22 € | 19,5 | +24,20 € |
+| Ricarica 250 | 290 € | **18%** | **342,20 €** | 1,18 € | 51,4 | +52,20 € |
 
-E sono i due che compra chi consuma davvero: un cliente che ricarica 250 € otto
-volte in un anno costa **248 € di margine perso**, ed è il cliente migliore.
+Contro il listino di oggi, i quattro pack passano da **−19 €** a **+96,90 €**
+di margine complessivo: due dei quattro oggi vendono sotto costo — «Ricarica
+100» perde 1 € a vendita, «Ricarica 250» ne perde 31.
 
-Due regole per il listino dei pack, e la seconda è quella oggi violata:
+### Il markup decrescente è una scelta commerciale, non un riflesso del costo
 
-1. **Il ricarico sale con la taglia, non scende.** Chi compra grosso è chi
-   consuma, e il rischio di scoperto sul pool cresce con lui. Il regalo si fa
-   sul rubinetto, dove c'è un tetto — non sui pack, dove non c'è.
-2. **Un pack non deve costare meno del rubinetto che sostituisce.** Se
+Sul pool del fornitore **non esiste sconto di volume**: il listino in tabella
+dichiara lo stesso prezzo unitario su 1.000 e su 10.000 crediti. Quindi ogni
+punto di markup lasciato sul pack grande è margine ceduto per una convenzione
+di mercato — legittima, e da sapere.
+
+Ha però un effetto secondario che si vede solo mettendolo accanto alla scala
+dei piani, e va in due direzioni opposte:
+
+**Sul piano piccolo il markup alto lavora a favore.** Con il pack da 25 € a
+1,30 €/€, salire da A a B costa 1,33 €/€: praticamente lo stesso. Lo sconto
+che serve per rendere l'upgrade preferibile **crolla da 4,60 € a 1,00 €** —
+cioè i 20 € della lavagna diventano largamente sovrabbondanti, e l'upgrade
+A → B si vende quasi da solo.
+
+**Sul piano grande lavora contro.** Il pack da 290 € a 1,18 €/€ è esattamente
+ciò che permette a un cliente di **non salire mai a C**: chi consuma tanto
+trova più conveniente ricaricare. Lo sconto necessario su B → C resta di
+**95,98 €** — praticamente identico a prima.
+
+| Se il markup del pack grande fosse | Lo sconto necessario su B → C |
+|---|---|
+| 18% *(decrescente)* | **95,98 €** |
+| 30% *(fermo alla base)* | **79,30 €** |
+| 52% *(irrealistico)* | 48,23 € — la soglia sostenibile |
+
+Nemmeno un markup del 30% su tutta la scala basta a portare l'upgrade B → C
+dentro i 48,23 € che il margine regge. **Il problema di C non si risolve dai
+pack**, e questo lo dimostra: C si vende sulle funzioni.
+
+### Due regole ferme
+
+1. **Un pack non deve costare meno del rubinetto che sostituisce.** Se
    ricaricare è più economico che salire di piano, la scala smette di essere
    una scala: il cliente si ferma sul piano piccolo e ricarica — che è la
    configurazione con il churn più alto, perché non ha niente da perdere
    disdicendo.
-
-Si correggono con due righe di tabella e nessun deploy: è esattamente il caso
-per cui i prezzi stanno in `credit_packs`.
+2. **Il markup si dichiara per taglia, in tabella.** Una percentuale sola per
+   tutto il listino nasconde su quale taglia si sta perdendo, ed è come sono
+   nati i due pack in perdita di oggi.
 
 ---
 

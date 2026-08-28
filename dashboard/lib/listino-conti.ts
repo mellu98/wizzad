@@ -353,3 +353,121 @@ export function valoreClienteConIntro(
 export function vitaMedia(abbandono: number): number | null {
   return abbandono > 0 ? 1 / abbandono : null;
 }
+
+// ─────────────────────────────────────────────────────────────
+// La commissione all'affiliato
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Una commissione ricorrente **non è un costo di acquisizione**: è una fetta
+ * di margine che si cede per sempre, ogni ciclo, finché il cliente resta.
+ *
+ * La differenza non è terminologica. Un costo di acquisizione si paga una
+ * volta e poi il cliente è tuo; una commissione ricorrente su un cliente che
+ * resta tre anni costa tre anni. Metterla nella riga sbagliata di un conto
+ * economico fa sembrare sostenibile un listino che non lo è.
+ */
+export type Commissione =
+  | { su: "prezzo"; quota: number }
+  | { su: "margine"; quota: number };
+
+/** Quanto si paga all'affiliato, per ciclo. */
+export function commissione(p: Piano, c: Commissione, k: Costo = SENZA_SCONTO): number {
+  return c.su === "prezzo" ? p.prezzo * c.quota : pavimento(p, k).netto * c.quota;
+}
+
+/** Il margine che resta dopo aver pagato l'affiliato, al pavimento. */
+export function margineDopoCommissione(p: Piano, c: Commissione, k: Costo = SENZA_SCONTO): Margine {
+  const netto = pavimento(p, k).netto - commissione(p, c, k);
+  return { netto, quota: p.prezzo > 0 ? netto / p.prezzo : 0, costo: pavimento(p, k).costo };
+}
+
+/**
+ * La commissione massima sul PREZZO che un piano regge restando sopra una
+ * soglia di margine.
+ *
+ * Il risultato è controintuitivo e vale la pena averlo scritto: la quota che
+ * un piano regge **scende** al crescere del piano, perché il rubinetto pesa
+ * di più. Il piano che un affiliato preferisce vendere è quello su cui gli si
+ * può pagare di meno, in percentuale — e se non lo si sa, si promette una
+ * percentuale sola per tutto il listino e si scopre dopo su quale piano si
+ * sta perdendo.
+ */
+export function commissioneMassima(p: Piano, soglia: number, k: Costo = SENZA_SCONTO): number {
+  return Math.max(0, pavimento(p, k).quota - soglia);
+}
+
+/**
+ * Il margine di tutto il parco clienti, con una parte portata dagli affiliati.
+ *
+ * `quotaAffiliati` è la frazione di clienti che arriva dal canale affiliate.
+ * Non tutti i clienti costano una commissione: quelli che arrivano
+ * dall'organico no, e mediarli insieme è l'unico modo di avere un numero che
+ * corrisponde al bonifico di fine mese.
+ */
+export function margineMisto(
+  p: Piano, c: Commissione, quotaAffiliati: number, k: Costo = SENZA_SCONTO,
+): Margine {
+  const q = Math.max(0, Math.min(1, quotaAffiliati));
+  const pieno = pavimento(p, k).netto;
+  const netto = pieno - commissione(p, c, k) * q;
+  return { netto, quota: p.prezzo > 0 ? netto / p.prezzo : 0, costo: pavimento(p, k).costo };
+}
+
+// ─────────────────────────────────────────────────────────────
+// I pack extra, con markup decrescente
+// ─────────────────────────────────────────────────────────────
+
+export type Pack = {
+  nome: string;
+  /** euro di generazione che il cliente riceve */
+  valore: number;
+  /** quanto è caricato sopra il valore: 0,30 = +30% */
+  markup: number;
+};
+
+/** Il prezzo di vendita di un pack, dal valore e dal markup. */
+export function prezzoPack(x: Pack): number {
+  return x.valore * (1 + x.markup);
+}
+
+/** Quanto costa al cliente un euro di generazione comprato a pacchetto. */
+export function perEuroPack(x: Pack): number {
+  return x.valore > 0 ? prezzoPack(x) / x.valore : Infinity;
+}
+
+/** Quanto ci resta su una vendita. Con markup zero è zero: un pack che non
+ *  carica niente non è un'offerta, è un trasferimento. */
+export function marginePack(x: Pack): number {
+  return prezzoPack(x) - x.valore;
+}
+
+/**
+ * Il markup decrescente è una scelta commerciale, non un riflesso del costo.
+ *
+ * Sul pool del fornitore non esiste sconto di volume (verificato: stesso
+ * prezzo unitario su 1.000 e su 10.000 crediti), quindi ogni punto di markup
+ * lasciato sul pack grande è margine ceduto per una convenzione di mercato —
+ * legittima, ma da sapere.
+ *
+ * E ha un effetto secondario che si vede solo mettendola accanto alla scala:
+ * il pack grande a buon mercato è **esattamente ciò che permette a un cliente
+ * di non salire mai di piano**. Chi consuma tanto trova più conveniente
+ * ricaricare, e il piano sopra non si vende.
+ */
+export function markupDecrescente(packs: Pack[]): boolean {
+  const ord = [...packs].sort((a, b) => a.valore - b.valore);
+  return ord.every((x, i) => i === 0 || x.markup <= ord[i - 1].markup + 1e-9);
+}
+
+/**
+ * Un pack minaccia un salto di piano quando comprarlo costa meno, per euro di
+ * generazione, che salire.
+ *
+ * Restituisce lo sconto che servirebbe sul piano di sopra per pareggiare —
+ * zero quando il salto già conviene da solo, `null` quando il piano sopra non
+ * aggiunge rubinetto e quindi il confronto non è la domanda giusta.
+ */
+export function scontoPerBattereIlPack(da: Piano, a: Piano, x: Pack): number | null {
+  return scontoCheParaggia(da, a, perEuroPack(x));
+}

@@ -9,7 +9,9 @@ import {
   rubinetto, tapDiscorde, margine, pavimento, prezzoMinimo, scontoMassimo,
   adAlMese, salto, convieneSalire, scontoCheParaggia, recupero, cannibalizza,
   scontoATermine, annuale, valoreCliente, valoreClienteConIntro, vitaMedia,
-  type Piano,
+  commissione, margineDopoCommissione, commissioneMassima, margineMisto,
+  prezzoPack, perEuroPack, marginePack, markupDecrescente, scontoPerBattereIlPack,
+  type Piano, type Pack,
 } from "../lib/listino-conti";
 
 let ok = 0, ko = 0;
@@ -156,6 +158,88 @@ eq("al 6% di abbandono era il 18,6%",
    155.0651 / valoreCliente(A, 0.06)!, 0.1865);
 eq("zero cicli di intro valgono come nessuno sconto",
    valoreClienteConIntro(A, 30, 0, 0.06), valoreCliente(A, 0.06));
+
+titolo("la commissione all'affiliato");
+// Il 30% sul prezzo, la percentuale che gli affiliati SaaS si aspettano.
+const trenta = { su: "prezzo", quota: 0.30 } as const;
+eq("su A si pagano 23,97 €",  commissione(A, trenta), 23.97);
+eq("su C si pagano 113,97 €", commissione(C, trenta), 113.97);
+eq("ad A resta 25,93 € — il 32,5%", margineDopoCommissione(A, trenta).netto, 25.93);
+eq("a B resta 23,93 € — il 20,0%",  margineDopoCommissione(B, trenta).quota, 0.1996);
+eq("a C resta 66,93 € — il 17,6%",  margineDopoCommissione(C, trenta).quota, 0.1762);
+
+titolo("la commissione che un piano regge SCENDE al crescere del piano");
+// È il risultato controintuitivo: il rubinetto pesa di più sui piani grossi,
+// quindi resta meno spazio per la commissione. Con una percentuale sola per
+// tutto il listino si perde sul piano più caro senza accorgersene.
+eq("A regge il 32,5% restando sopra il 30%", commissioneMassima(A, 0.30), 0.3250);
+eq("B ne regge il 20,0%",                    commissioneMassima(B, 0.30), 0.1996);
+eq("C ne regge solo il 17,6%",               commissioneMassima(C, 0.30), 0.1762);
+eq("e il trial, appena il 9,9%",             commissioneMassima(TRIAL, 0.30), 0.0988);
+eq("sopra il 40% C ne regge il 7,6%",        commissioneMassima(C, 0.40), 0.0762);
+eq("una soglia sopra il pavimento non lascia niente", commissioneMassima(C, 0.60), 0);
+
+titolo("la commissione sul margine non si inverte");
+// Il 30% del margine: l'affiliato prende di più in euro sui piani grossi, e
+// noi teniamo sempre il 70% del pavimento, su ogni riga del listino.
+const sulMargine = { su: "margine", quota: 0.30 } as const;
+eq("su A l'affiliato prende 14,97 €",  commissione(A, sulMargine), 14.97);
+eq("su C ne prende 54,27 €",           commissione(C, sulMargine), 54.27);
+eq("più che sul piano piccolo",        commissione(C, sulMargine) > commissione(A, sulMargine), true);
+eq("ad A resta il 70% del pavimento",  margineDopoCommissione(A, sulMargine).netto, 34.93);
+eq("a C resta il 70% del pavimento",   margineDopoCommissione(C, sulMargine).netto, 126.63);
+eq("la quota tenuta è la stessa su A e su C",
+   margineDopoCommissione(A, sulMargine).netto / pavimento(A).netto,
+   margineDopoCommissione(C, sulMargine).netto / pavimento(C).netto);
+
+titolo("il parco misto: 70% affiliati, 30% organico");
+eq("su B il margine medio scende a 47,32 €", margineMisto(B, sulMargine, 0.70).netto, 47.321);
+eq("cioè il 79% del pavimento",              margineMisto(B, sulMargine, 0.70).netto / pavimento(B).netto, 0.79);
+eq("senza affiliati resta il pavimento",     margineMisto(B, sulMargine, 0).netto, pavimento(B).netto);
+eq("con tutti affiliati è il margine scontato",
+   margineMisto(B, sulMargine, 1).netto, margineDopoCommissione(B, sulMargine).netto);
+
+titolo("i pack col markup decrescente: 30% alla base, meno al salire");
+const PACKS: Pack[] = [
+  { nome: "Ricarica 25",  valore:  25, markup: 0.30 },
+  { nome: "Ricarica 50",  valore:  50, markup: 0.26 },
+  { nome: "Ricarica 100", valore: 110, markup: 0.22 },
+  { nome: "Ricarica 250", valore: 290, markup: 0.18 },
+];
+eq("il 25 si vende a 32,50 €",   prezzoPack(PACKS[0]), 32.50);
+eq("il 50 a 63,00 €",            prezzoPack(PACKS[1]), 63.00);
+eq("il 100 a 134,20 €",          prezzoPack(PACKS[2]), 134.20);
+eq("il 250 a 342,20 €",          prezzoPack(PACKS[3]), 342.20);
+eq("la scala è davvero decrescente", markupDecrescente(PACKS), true);
+eq("un markup che risale viene visto",
+   markupDecrescente([...PACKS, { nome: "x", valore: 400, markup: 0.25 }]), false);
+
+titolo("quanto si guadagna, contro il listino di oggi");
+eq("il 25 rende 7,50 €",    marginePack(PACKS[0]),  7.50);
+eq("il 250 rende 52,20 €",  marginePack(PACKS[3]), 52.20);
+eq("i quattro insieme rendono 96,90 €",
+   PACKS.reduce((t, x) => t + marginePack(x), 0), 96.90);
+// Oggi gli stessi quattro rendono 4 + 9 − 1 − 31 = −19 €.
+eq("oggi ne renderebbero −19", 4 + 9 - 1 - 31, -19);
+eq("il markup nullo non è un'offerta", marginePack({ nome: "z", valore: 100, markup: 0 }), 0);
+
+titolo("il pack grande è ciò che tiene un cliente fermo sul suo piano");
+eq("il 25 costa 1,30 € per euro di generazione", perEuroPack(PACKS[0]), 1.30);
+eq("il 250 ne costa 1,18",                       perEuroPack(PACKS[3]), 1.18);
+// Sul piano piccolo il markup alto fa il suo lavoro: salire costa quasi
+// come ricaricare, e lo sconto che serve diventa quasi nulla.
+eq("A → B: bastano 1,00 € di sconto per battere il pack piccolo",
+   scontoPerBattereIlPack(A, B, PACKS[0]), 1.00);
+eq("contro i 4,60 € che servirebbero col pack al 18%",
+   scontoCheParaggia(A, B, 1.18), 4.60);
+// Sul piano grande il markup basso lavora contro la scala: il conto non
+// cambia, e i 100 € di sconto restano necessari.
+eq("B → C: servono ancora 95,98 € di sconto",
+   scontoPerBattereIlPack(B, C, PACKS[3]), 95.98);
+eq("col markup fermo al 30% ne servirebbero 79,30",
+   scontoCheParaggia(B, C, 1.30), 79.30);
+eq("ma per stare sopra il 40% il massimo resta 48,23",
+   scontoMassimo(C, 0.40), 48.2333);
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);
 if (ko > 0) process.exit(1);
