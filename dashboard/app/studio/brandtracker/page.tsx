@@ -1,4 +1,5 @@
 import Brandtracker from "@/components/Brandtracker";
+import AdLibraryPannello from "@/components/AdLibraryPannello";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { haFunzione } from "@/lib/funzioni";
@@ -52,13 +53,18 @@ export default async function BrandtrackerPage() {
   }
 
   return (
-    <Brandtracker
+    <>
+      {/* L'archivio ufficiale, sopra il tracker: e' la fonte che rende la
+          durata un fatto invece di un'inferenza sugli avvistamenti. */}
+      {abilitato && <AdLibraryPannello />}
+      <Brandtracker
       brands={((brandsRes.data as BrandStato[]) ?? [])}
       ads={((adsRes.data as AdRiga[]) ?? [])}
       angoli={((angoliRes.data as AngoloRiga[]) ?? [])}
       letture={Object.fromEntries(letture)}
       oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })}
       abilitato={abilitato}
-    />
+      />
+    </>
   );
 }

@@ -1,0 +1,212 @@
+import "server-only";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
+import { resolveCreds } from "@/lib/integrations";
+import {
+  costruisciQuery, mappaAd, statoTetto, traduciErrore, CHIAMATE_ORA,
+  type Richiesta, type RigaApi, type AdMappata,
+} from "./conti";
+
+// La chiamata vera all'Ad Library API, e la sua ingestione.
+//
+// Tutto quello che si può decidere senza rete sta in `conti.ts` ed è provato.
+// Qui c'è solo ciò che la rete impone: il token, il tetto orario condiviso,
+// l'upsert idempotente.
+//
+// ── Il token è di piattaforma, e non è una scorciatoia ────────────────────
+//
+// `resolveCreds` presta le credenziali di piattaforma solo ai due motori
+// generativi, e la regola accanto dice «Shopify, Meta e WiDrop restano fuori
+// per sempre: quelli sono i dati di un'azienda». Questa è una terza categoria
+// e va tenuta distinta, non infilata in quella lista:
+//
+//   il connettore `meta` tiene il token dell'account pubblicitario DEL CLIENTE
+//   — dati privati di un'azienda, mai condivisibili;
+//
+//   il connettore `adlibrary` tiene il token della NOSTRA app verso un
+//   archivio che il DSA obbliga Meta a pubblicare. Non contiene dati privati
+//   di nessuno, e la verifica d'identità che serve per averlo è sulla nostra
+//   società, non sul tenant.
+//
+// Per questo il token dell'Ad Library si presta a tutti senza condizioni,
+// mentre quello di `meta` non si presta mai.
+
+const BASE = "https://graph.facebook.com/v21.0/ads_archive";
+
+/** Il brand che tiene le credenziali di piattaforma. */
+const PIATTAFORMA = process.env.BRAND_DEFAULT || "onyx";
+
+export type Credenziali = { token: string; tetto: number };
+
+/**
+ * Il token dell'Ad Library: quello del brand, se ce l'ha, altrimenti quello di
+ * piattaforma — che è il caso normale, perché l'accesso lo ottiene la società
+ * che gestisce l'app, non ogni cliente.
+ */
+export async function credenziali(): Promise<Credenziali | null> {
+  const { secrets, config } = await resolveCreds("adlibrary");
+  let token = (secrets.access_token ?? "").trim();
+  let tetto = Number(config.chiamate_ora ?? 0) || CHIAMATE_ORA;
+
+  if (!token) {
+    const { data } = await getServerSupabase().from("integration_settings")
+      .select("secrets, config").eq("brand", PIATTAFORMA).eq("connector", "adlibrary").maybeSingle();
+    const r = data as { secrets: Record<string, string>; config: Record<string, string> } | null;
+    token = (r?.secrets?.access_token ?? "").trim();
+    tetto = Number(r?.config?.chiamate_ora ?? 0) || CHIAMATE_ORA;
+  }
+  return token ? { token, tetto } : null;
+}
+
+/** Quante chiamate sono state fatte nell'ora in corso, da chiunque. */
+export async function chiamateFatte(): Promise<number> {
+  const { data } = await getServerSupabase()
+    .from("v_adlibrary_tetto").select("fatte_ultima_ora").maybeSingle();
+  return Number((data as { fatte_ultima_ora: number } | null)?.fatte_ultima_ora ?? 0);
+}
+
+export type EsitoSync =
+  | { ok: true; trovate: number; nuove: number; aggiornate: number; chiamate: number; avvisi: string[] }
+  | { ok: false; error: string; leva: string; chiamate: number };
+
+type Risposta = {
+  data?: RigaApi[];
+  paging?: { next?: string };
+  error?: { message?: string; code?: number };
+};
+
+/**
+ * Scarica le ads di una o più pagine Meta e le scrive.
+ *
+ * Idempotente sulla chiave naturale `(brand, ad_archive_id)`, come ogni
+ * ingestione del progetto: rieseguire non duplica, aggiorna. Ed è importante
+ * che aggiorni davvero — la data di FINE arriva solo quando l'ad si spegne, e
+ * senza una risincronizzazione un'ad spenta resterebbe «in aria» per sempre.
+ */
+export async function sincronizza(r: Richiesta, opts: { pagineMax?: number } = {}): Promise<EsitoSync> {
+  const brand = await brandAttivo();
+  const supabase = getServerSupabase();
+
+  const q = costruisciQuery(r);
+  if (!q.ok) return { ok: false, error: q.error, leva: "Correggi la richiesta.", chiamate: 0 };
+
+  const cred = await credenziali();
+  if (!cred) {
+    return {
+      ok: false,
+      error: "L'Ad Library non è collegata.",
+      leva: "Serve un'app Meta con l'accesso all'archivio: Integrazioni → Ad Library.",
+      chiamate: 0,
+    };
+  }
+
+  const tetto = statoTetto(await chiamateFatte(), cred.tetto);
+  if (tetto.esaurito) {
+    return {
+      ok: false,
+      error: `Tetto orario esaurito: ${tetto.fatte} chiamate nell'ultima ora.`,
+      leva: "Riparte da solo quando l'ora scala. Il tetto è dell'app, quindi è condiviso fra tutti i brand.",
+      chiamate: 0,
+    };
+  }
+
+  const pagineMax = Math.max(1, Math.min(opts.pagineMax ?? 4, tetto.paginePossibili));
+  const righe: AdMappata[] = [];
+  let chiamate = 0;
+  let url = `${BASE}?${new URLSearchParams({ ...q.params, access_token: cred.token }).toString()}`;
+
+  for (let i = 0; i < pagineMax; i++) {
+    let j: Risposta;
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      j = (await res.json()) as Risposta;
+    } catch (e) {
+      const t = traduciErrore(null, e instanceof Error ? e.message : String(e));
+      await registra(brand, r, chiamate, 0, 0, 0, "errore", t.testo);
+      return { ok: false, error: t.testo, leva: t.leva, chiamate };
+    }
+    chiamate++;
+
+    if (j.error) {
+      const t = traduciErrore(j.error.code ?? null, j.error.message ?? "");
+      await registra(brand, r, chiamate, 0, 0, 0, "errore", t.testo);
+      return { ok: false, error: t.testo, leva: t.leva, chiamate };
+    }
+
+    for (const riga of j.data ?? []) {
+      const m = mappaAd(riga);
+      if (m) righe.push(m);
+    }
+    if (!j.paging?.next) break;
+    url = `${j.paging.next}`;
+  }
+
+  // ── La scrittura, riga per riga sulla chiave naturale ──────────────────
+  const oggi = new Date().toISOString().slice(0, 10);
+  let nuove = 0, aggiornate = 0;
+
+  for (const m of righe) {
+    const { data: gia } = await supabase.from("ref_ads")
+      .select("id, prima_vista").eq("brand", brand).eq("ad_archive_id", m.ad_archive_id).maybeSingle();
+    const esistente = gia as { id: number; prima_vista: string | null } | null;
+
+    const patch = {
+      brand,
+      ad_archive_id: m.ad_archive_id,
+      page_id: m.page_id,
+      page_name: m.page_name,
+      snapshot_url: m.snapshot_url,
+      corpo: m.corpo,
+      titoli: m.titoli,
+      descrizioni: m.descrizioni,
+      piattaforme: m.piattaforme,
+      lingue: m.lingue,
+      reach_eu: m.reach_eu,
+      inizio_reale: m.inizio_reale,
+      fine_reale: m.fine_reale,
+      attiva: m.attiva,
+      target: m.target,
+      pagante: m.pagante,
+      // `titolo` e' il campo che l'interfaccia mostra: senza un nome scritto a
+      // mano, la prima riga del corpo e' la cosa piu' utile da leggere.
+      titolo: (m.corpo ?? "").split("\n")[0].slice(0, 140) || m.page_name,
+      fonte: "api",
+      // `prima_vista` resta quella vera: se l'ad c'era gia' non si sovrascrive,
+      // altrimenti e' oggi. NON si copia `inizio_reale` qui — sono due fatti
+      // diversi, e sovrapporli cancellerebbe la differenza fra «quando e'
+      // partita» e «da quando la seguiamo».
+      prima_vista: esistente?.prima_vista ?? oggi,
+      ultima_vista: oggi,
+      sync_il: new Date().toISOString(),
+    };
+
+    if (esistente) {
+      await supabase.from("ref_ads").update(patch).eq("id", esistente.id).eq("brand", brand);
+      aggiornate++;
+    } else {
+      await supabase.from("ref_ads").insert(patch);
+      nuove++;
+    }
+  }
+
+  await registra(brand, r, chiamate, righe.length, nuove, aggiornate, "ok", null);
+  return { ok: true, trovate: righe.length, nuove, aggiornate, chiamate, avvisi: q.avvisi };
+}
+
+async function registra(
+  brand: string, r: Richiesta, chiamate: number,
+  trovate: number, nuove: number, aggiornate: number,
+  esito: string, errore: string | null,
+): Promise<void> {
+  // Il registro non deve poter far fallire la sincronizzazione: senza, un
+  // errore di scrittura del log butterebbe via ads gia' scaricate e pagate in
+  // chiamate contro il tetto.
+  try {
+    await getServerSupabase().from("ref_sync").insert({
+      brand, page_id: (r.pagine ?? [])[0] ?? null,
+      chiamate, trovate, nuove, aggiornate, esito, errore,
+    });
+  } catch (e) {
+    console.error("[adlibrary] registro fallito:", e instanceof Error ? e.message : e);
+  }
+}

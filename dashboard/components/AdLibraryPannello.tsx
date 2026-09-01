@@ -1,0 +1,150 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+// L'Ad Library dentro il Brandtracker.
+//
+// Serve a una cosa sola, e vale la pena dirla per intero: **la durata smette
+// di essere un'inferenza**. Oggi il tracker misura da quanto gira un'ad
+// guardandola più volte, e dichiara il proprio limite — «una fotografia sola
+// non è una durata», «quello che non guardi smette di crescere». Con l'API la
+// data di partenza la dà Meta, esatta, dal primo giorno.
+//
+// Quello che l'API NON dà è l'immagine: torna una pagina da aprire, non il
+// file. Quindi la lettura visiva resta sulla schermata che si incolla. Le due
+// fonti si completano, e ogni riga dichiara da quale delle due viene.
+
+type Pagina = {
+  id: number; page_id: string; nome: string | null; paesi: string[];
+  attiva: boolean; ultimo_sync: string | null; ultimo_esito: string | null;
+};
+type Tetto = { fatte: number; restano: number; esaurito: boolean };
+
+export default function AdLibraryPannello() {
+  const [collegata, setCollegata] = useState<boolean | null>(null);
+  const [tetto, setTetto] = useState<Tetto | null>(null);
+  const [pagine, setPagine] = useState<Pagina[]>([]);
+  const [pid, setPid] = useState("");
+  const [nome, setNome] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [avvisi, setAvvisi] = useState<string[]>([]);
+
+  const chiama = useCallback(async (corpo: Record<string, unknown>) => {
+    const r = await fetch("/api/studio/adlibrary", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(corpo),
+    });
+    return r.json();
+  }, []);
+
+  const carica = useCallback(async () => {
+    const j = await chiama({ azione: "stato" }).catch(() => null);
+    if (!j?.ok) return;
+    setCollegata(Boolean(j.collegata));
+    setTetto(j.tetto as Tetto);
+    setPagine((j.pagine as Pagina[]) ?? []);
+  }, [chiama]);
+
+  useEffect(() => { void carica(); }, [carica]);
+
+  async function aggiungi() {
+    if (busy || !pid.trim()) return;
+    setBusy(true); setMsg(null);
+    const j = await chiama({ azione: "pagina_aggiungi", page_id: pid.trim(), nome: nome.trim() });
+    setBusy(false);
+    if (!j.ok) { setMsg(j.error); return; }
+    setPid(""); setNome("");
+    if (j.muti?.length) setMsg(`Aggiunta. ${j.muti.join(", ")}: fuori dall'UE l'archivio non espone le ads commerciali, quindi non sono stati inclusi.`);
+    void carica();
+  }
+
+  async function togli(id: number) {
+    setBusy(true);
+    await chiama({ azione: "pagina_togli", id });
+    setBusy(false);
+    void carica();
+  }
+
+  async function sincronizza() {
+    if (busy) return;
+    setBusy(true); setMsg(null); setAvvisi([]);
+    const j = await chiama({ azione: "sincronizza" });
+    setBusy(false);
+    if (!j.ok) { setMsg(`${j.error}${j.leva ? ` — ${j.leva}` : ""}`); return; }
+    setMsg(`${j.trovate} ads: ${j.nuove} nuove, ${j.aggiornate} aggiornate. ${j.chiamate} chiamate usate.`);
+    setAvvisi((j.avvisi as string[]) ?? []);
+    void carica();
+  }
+
+  if (collegata === null) return null;
+
+  return (
+    <div className="adl">
+      <div className="adl-testa">
+        <b>🔎 Ad Library di Meta</b>
+        {collegata
+          ? tetto && (
+            <span className={tetto.esaurito ? "tk-bad" : "tk-muted"}>
+              {tetto.restano} chiamate disponibili quest&apos;ora
+            </span>
+          )
+          : <span className="tk-bad">non collegata</span>}
+      </div>
+
+      {!collegata ? (
+        <p className="adl-nota">
+          È l&apos;archivio pubblico che il DSA obbliga Meta a pubblicare, e da qui arriva la cosa che
+          questo tracker misura: <b>da quanto tempo un&apos;ad sta girando</b>, dichiarato da Meta invece
+          che dedotto guardandola più volte. Serve un&apos;app Meta con l&apos;accesso all&apos;archivio —
+          conferma d&apos;identità con documento e verifica del luogo, giorni non minuti — e il token
+          va in <a href="/integrazioni">Integrazioni → Meta Ad Library</a>. Il token è uno per tutta
+          la piattaforma: l&apos;archivio è pubblico, non sono dati di nessun cliente.
+        </p>
+      ) : (
+        <>
+          <p className="adl-nota">
+            Le ads <b>commerciali</b> l&apos;archivio le espone solo per <b>UE e Regno Unito</b>: per un
+            brand italiano funziona, per uno che vende negli Stati Uniti la stessa richiesta torna
+            vuota — e vuota non vuol dire che non facciano pubblicità. Non arrivano né la spesa né le
+            impression (sono campi delle ads politiche) e <b>non arriva l&apos;immagine</b>: quella resta
+            la schermata che incolli.
+          </p>
+
+          <div className="adl-form">
+            <input className="tk-input" value={pid} onChange={(e) => setPid(e.target.value)}
+              placeholder="Page id della pagina Meta (solo numeri)" inputMode="numeric" />
+            <input className="tk-input" value={nome} onChange={(e) => setNome(e.target.value)}
+              placeholder="Nome, per riconoscerla" />
+            <button className="tk-btn" type="button" onClick={() => void aggiungi()} disabled={busy || !pid.trim()}>
+              + Segui
+            </button>
+            <button className="sb-all" type="button" onClick={() => void sincronizza()}
+              disabled={busy || pagine.length === 0}>
+              {busy ? "…" : "↻ Sincronizza"}
+            </button>
+          </div>
+
+          {pagine.length > 0 && (
+            <ul className="adl-pagine">
+              {pagine.map((p) => (
+                <li key={p.id}>
+                  <b>{p.nome || p.page_id}</b>
+                  <code>{p.page_id}</code>
+                  <span className="tk-muted">{(p.paesi ?? []).join(", ")}</span>
+                  <span className="tk-muted">
+                    {p.ultimo_sync ? `${p.ultimo_esito ?? ""} · ${new Date(p.ultimo_sync).toLocaleDateString("it-IT")}` : "mai sincronizzata"}
+                  </span>
+                  <button type="button" onClick={() => void togli(p.id)} aria-label="Smetti di seguirla">✕</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {msg && <p className="adl-msg">{msg}</p>}
+      {avvisi.map((a, i) => <p className="adl-nota" key={i}>⚠ {a}</p>)}
+    </div>
+  );
+}

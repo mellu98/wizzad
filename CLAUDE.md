@@ -1234,7 +1234,19 @@ La lettura costa due chiamate con prezzi diversi: la prima **guarda l'immagine**
 
 Le ads si **incollano** — Ctrl+V con uno screenshot negli appunti carica il file e riempie il campo — o si caricano da disco. Di un'ad altrui non si ha un URL: si ha una schermata, e chiedere un link era chiedere l'unica cosa che chi guarda una libreria ads non ha in mano.
 
-**Nessuno scraping, e non è una mancanza temporanea**: le librerie ads non hanno un accesso pubblico lecito per le inserzioni commerciali, e i servizi che le prendono lo fanno violando i termini. Le ads si incollano o si caricano, e ogni riga dichiara la sua `fonte` — stessa posizione già presa per gli account seguiti nel Clipping.
+**Nessuno scraping, e non è una mancanza temporanea**: i servizi che raschiano le librerie ads lo fanno violando i termini. Quello resta rifiutato.
+
+**Ma un accesso lecito esiste, ed è integrato**: l'**Ad Library API** di Meta, che il DSA obbliga a pubblicare. Spec: `docs/adlibrary-api.md`, codice in `lib/adlibrary/`.
+
+- le ads **commerciali** l'archivio le espone **solo per UE e Regno Unito**: per un DTC italiano funziona, per uno che vende negli USA la stessa richiesta torna vuota — e `costruisciQuery()` si rifiuta di partire invece di restituire zero risultati, perché una lista vuota si legge come «non fanno pubblicità»;
+- **la durata diventa un fatto**: `ad_delivery_start_time` è la data di Meta, esatta dal primo giorno, e toglie al tracker il suo difetto dichiarato. `durata()` porta sempre la `fonte` — `api` è una prova, `avvistamenti` è quello che abbiamo visto;
+- `inizio_reale` **non** sovrascrive `prima_vista`: sono due fatti diversi, e sovrapporli cancella la differenza fra «quando è partita» e «da quando la seguiamo»;
+- **l'API non dà l'immagine**, solo una pagina da aprire: la lettura visiva resta sulla schermata incollata, e le due fonti si completano;
+- niente spesa e niente impression sulle commerciali: c'è `eu_total_reach`, un totale senza andamento;
+- il **token è di piattaforma e si presta a tutti** — è la terza categoria di credenziale, distinta da `meta` (dati privati di un'azienda, mai condivisi) e dai motori a pool: l'archivio è pubblico e la verifica d'identità è sulla nostra società;
+- il **tetto di ~200 chiamate all'ora è dell'app**, quindi condiviso: si registra in `ref_sync`, si legge da `v_adlibrary_tetto`, e il turno fra i brand è a rotazione come nella coda delle generazioni.
+
+Le ads si incollano o si caricano **anche** quando l'API c'è, e ogni riga dichiara la sua `fonte` — stessa posizione già presa per gli account seguiti nel Clipping.
 
 Tabelle: `ref_brands`, `ref_ads`, `ref_avvistamenti`, `ref_letture`. View: `v_ref_ad_longevita`, `v_ref_brand_stato`, `v_ref_angoli`.
 

@@ -21,7 +21,7 @@ export type FieldDef = {
 };
 
 export type ConnectorDef = {
-  id: "shopify" | "meta" | "widrop" | "supabase" | "claude" | "kie" | "higgsfield" | "elevenlabs";
+  id: "shopify" | "meta" | "widrop" | "supabase" | "claude" | "kie" | "higgsfield" | "elevenlabs" | "adlibrary";
   name: string;
   icon: string;
   accent: string;
@@ -135,6 +135,22 @@ export const CONNECTORS: ConnectorDef[] = [
       { name: "base_url", label: "Base URL API", secret: false, where: "config", placeholder: "https://platform.higgsfield.ai" },
       { name: "model_video", label: "Modello video", secret: false, where: "config", placeholder: "lascia vuoto per il default" },
       { name: "stima_video", label: "Stima costo per video (€)", secret: false, where: "config", placeholder: "0.50" },
+    ],
+  },
+  {
+    id: "adlibrary",
+    name: "Meta Ad Library",
+    icon: "🔎",
+    accent: "#0866ff",
+    blurb:
+      "L'archivio pubblico delle inserzioni, quello che il DSA obbliga Meta a pubblicare. "
+      + "Da qui arriva la cosa che il Brandtracker misura: da quanto tempo un'ad sta girando, "
+      + "dichiarato da Meta invece che dedotto guardandola più volte. "
+      + "Attenzione: le ads COMMERCIALI l'archivio le espone solo per UE e Regno Unito.",
+    managed: true,
+    fields: [
+      { name: "access_token", label: "Access token dell'app Meta", secret: true, where: "secrets", placeholder: "EAAG…" },
+      { name: "chiamate_ora", label: "Chiamate all'ora concesse all'app", secret: false, where: "config", placeholder: "200" },
     ],
   },
 
@@ -288,6 +304,23 @@ export async function resolveCreds(connector: string): Promise<{
   // Shopify, Meta e WiDrop restano fuori per sempre: quelli sono i dati di
   // un'azienda, non un servizio che si compra. Prestarli sarebbe la stessa
   // falla di prima con una scusa nuova.
+  // L'Ad Library e' la terza categoria, e non va confusa con nessuna delle due
+  // sopra. Il connettore `meta` tiene il token dell'account pubblicitario DEL
+  // CLIENTE — dati privati di un'azienda, mai condivisibili. Questo tiene il
+  // token della NOSTRA app verso un archivio che il DSA obbliga Meta a
+  // pubblicare: non contiene dati privati di nessuno, e la verifica
+  // d'identita' che serve per ottenerlo e' sulla nostra societa', non sul
+  // tenant. Per questo si presta a tutti, senza la condizione dei crediti.
+  if (connector === "adlibrary" && !secrets.access_token) {
+    const { data: pub } = await getServerSupabase().from("integration_settings")
+      .select("secrets, config").eq("brand", BRAND_DEFAULT).eq("connector", "adlibrary").maybeSingle();
+    const p = pub as { secrets: Record<string, string>; config: Record<string, string> } | null;
+    if (p?.secrets?.access_token) {
+      secrets.access_token = p.secrets.access_token;
+      config.chiamate_ora ||= p.config?.chiamate_ora ?? "";
+    }
+  }
+
   const MOTORI_A_POOL = ["kie", "higgsfield"];
   if (MOTORI_A_POOL.includes(connector) && !secrets.api_key) {
     const brand = await brandAttivo();
