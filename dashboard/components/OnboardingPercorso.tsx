@@ -45,10 +45,24 @@ export default function OnboardingPercorso({ percorso }: { percorso: Percorso })
       <ol className="onb-strada">
         {tappe.map((t, i) => {
           const stato = t.fatto ? "fatta" : t.id === corrente?.id ? "corrente" : "futura";
+          // Il filo di una tappa copre la sua cella intera, quindi il tratto
+          // FRA due nodi e' fatto di due meta': la destra della tappa prima e
+          // la sinistra di questa. Senza questa classe il verde si fermava a
+          // meta' strada, e sembrava che la strada percorsa non arrivasse al
+          // punto in cui sei.
+          const dopoFatta = i > 0 && tappe[i - 1].fatto;
           return (
-            <li key={t.id} className={`onb-passo ${stato}`}>
-              <span className={`onb-filo ${i === 0 ? "primo" : ""} ${i === tappe.length - 1 ? "ultimo" : ""}`} aria-hidden />
-              <span className="onb-nodo" aria-hidden>{t.fatto ? "✓" : t.emoji}</span>
+            <li key={t.id} className={`onb-passo ${stato}${dopoFatta ? " dopo-fatta" : ""}`}>
+              {/* Lo slot ha un'altezza FISSA e il nodo sta centrato dentro.
+                  È quello che tiene allineati il filo e le etichette anche se
+                  il nodo corrente è più grande degli altri: senza, il filo si
+                  aggancia al bordo del nodo — e con due misure diverse arriva
+                  a due altezze diverse — e le etichette scendono di dieci
+                  pixel sotto la tappa in corso. */}
+              <span className="onb-slot">
+                <span className={`onb-filo ${i === 0 ? "primo" : ""} ${i === tappe.length - 1 ? "ultimo" : ""}`} aria-hidden />
+                <span className="onb-nodo" aria-hidden>{t.fatto ? "✓" : t.emoji}</span>
+              </span>
               <span className="onb-etichetta">{t.titolo}</span>
               {stato === "corrente" && <span className="onb-qui">sei qui</span>}
             </li>

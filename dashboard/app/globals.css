@@ -7328,22 +7328,38 @@ a.tk-btn { text-decoration: none; display: inline-block; }
    Scorre in orizzontale sotto i 760px invece di stringere i nodi: un pallino
    da 26px con l'etichetta a capo due volte non e' una tappa, e' un ostacolo. */
 .onb-strada {
-  list-style: none; margin: 0 0 16px; padding: 0 0 4px;
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr);
-  overflow-x: auto; scrollbar-width: thin;
+  list-style: none; margin: 0 0 16px;
+  /* Il padding verticale serve: `overflow-x: auto` rende `auto` anche l'asse
+     verticale, e senza spazio l'anello del nodo corrente verrebbe tagliato. */
+  padding: 8px 0 6px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(104px, 1fr);
+  overflow-x: auto; scrollbar-width: thin; align-items: start;
 }
 .onb-passo {
-  position: relative; display: flex; flex-direction: column; align-items: center;
+  display: flex; flex-direction: column; align-items: center;
   gap: 8px; padding: 0 4px; text-align: center; min-width: 0;
+}
+/* Lo slot ad altezza fissa: il nodo sta centrato dentro, quindi il filo cade
+   sempre a meta' della stessa riga e tutte le etichette partono dalla stessa
+   quota. E' l'unica cosa che tiene allineata una fila in cui un nodo e' piu'
+   grande degli altri. */
+.onb-slot {
+  position: relative; width: 100%; height: 72px;
+  display: flex; align-items: center; justify-content: center;
 }
 /* Il filo passa DIETRO i nodi e si ferma dove sei arrivato. */
 .onb-filo {
-  position: absolute; top: 25px; left: 0; right: 0; height: 2px;
+  position: absolute; top: 50%; margin-top: -1px; left: 0; right: 0; height: 2px;
   background: var(--border); z-index: 0;
 }
 .onb-filo.primo { left: 50%; }
 .onb-filo.ultimo { right: 50%; }
 .onb-passo.fatta .onb-filo { background: var(--good); }
+/* La meta' SINISTRA della cella che segue una tappa fatta: e' il pezzo di
+   strada che arriva al nodo dove sei. */
+.onb-passo.dopo-fatta .onb-filo {
+  background: linear-gradient(90deg, var(--good) 0 50%, var(--border) 50% 100%);
+}
 .onb-nodo {
   position: relative; z-index: 1;
   width: 52px; height: 52px; border-radius: 50%; flex: none;
@@ -7357,13 +7373,12 @@ a.tk-btn { text-decoration: none; display: inline-block; }
   font-size: 24px; font-weight: 700;
 }
 .onb-passo.corrente .onb-nodo {
-  width: 62px; height: 62px; font-size: 27px;
+  width: 58px; height: 58px; font-size: 26px;
   border-color: var(--accent); background: var(--surface); color: var(--ink);
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 20%, transparent),
               0 8px 26px color-mix(in srgb, var(--accent) 30%, transparent);
   animation: onb-battito 2.6s ease-in-out infinite;
 }
-.onb-passo.corrente .onb-filo { top: 30px; }
 @keyframes onb-battito {
   0%, 100% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 20%, transparent),
                          0 8px 26px color-mix(in srgb, var(--accent) 26%, transparent); }
