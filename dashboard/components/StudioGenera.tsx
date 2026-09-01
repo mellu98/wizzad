@@ -13,6 +13,7 @@
 // un playground.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { scintilla, puntoCaldo, puoRiaccendere } from "@/lib/studio/scintilla";
 import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 import { useT } from "@/components/LinguaProvider";
 import { VideoShade, ImgShade } from "@/components/Shade";
@@ -26,6 +27,13 @@ type Stile = { id: string; nome: string; icon: string; skill: boolean };
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" }).format(v);
 const FORMATI = ["9:16", "1:1", "16:9", "3:4", "4:3"];
 
+// La card che genera: il bagliore sta SOTTO tutta la card, non intorno al
+// campo di testo. È il motore che si accende, e il motore non è il textarea —
+// il modello, il formato, lo stile e il numero di copie stanno tutti lì dentro.
+//
+// A ogni interazione la luce dà uno strappo breve e irregolare: la regola su
+// cosa conta come interazione (e perché uno spazio non conta) sta in
+// `lib/studio/scintilla.ts`, che è pura e provata.
 export default function StudioGenera({
   modelli, avatarRefs, prodottoRefs, feedIniziale, residuo, lingua, stili,
 }: {
@@ -44,6 +52,29 @@ export default function StudioGenera({
   const [jobs, setJobs] = useState<Job[]>([]);
   const [resto, setResto] = useState(residuo);
   const [prompt, setPrompt] = useState("");
+
+  // Il bagliore della card. Non è uno stato React: è una manipolazione diretta
+  // del nodo, perché deve poter RIPARTIRE a metà — e un'animazione CSS
+  // riparte solo togliendo e rimettendo la regola, cosa che un re-render non
+  // fa. Un `key` che cambia a ogni tasto avrebbe rimontato la card intera.
+  const aloneRef = useRef<HTMLDivElement | null>(null);
+  const ultimoBagliore = useRef(0);
+  const accendi = useCallback(() => {
+    const el = aloneRef.current;
+    if (!el) return;
+    const ora = Date.now();
+    // Senza pausa, a velocità di battitura il flash non finisce mai e la card
+    // resta accesa fissa: il contrario di «reagisce a quello che scrivi».
+    if (!puoRiaccendere(ultimoBagliore.current, ora)) return;
+    ultimoBagliore.current = ora;
+    const p = puntoCaldo(Math.random());
+    el.style.setProperty("--sx", `${p.x}%`);
+    el.style.setProperty("--sy", `${p.y}%`);
+    el.classList.remove("scintilla");
+    // Il reflow è quello che fa ripartire l'animazione da capo.
+    void el.offsetWidth;
+    el.classList.add("scintilla");
+  }, []);
   const [modello, setModello] = useState<string>(() => String(modelli.find((m) => m.is_default)?.id ?? modelli[0]?.id ?? ""));
   const [formato, setFormato] = useState("1:1");
   const [stile, setStile] = useState("");
@@ -214,6 +245,14 @@ export default function StudioGenera({
       )}
 
       {/* ── La barra: sempre lì, come sul playground di un provider ─────── */}
+      {/* Il guscio esiste per una ragione tecnica: `.fg-barra` ha uno sfondo
+          e un contesto di impilamento suo (position fixed + z-index), quindi
+          un pseudo-elemento a z-index negativo ci finirebbe SOPRA e tingerebbe
+          la card invece di illuminarla da sotto. L'alone e' un fratello che
+          sta dietro. */}
+      <div className="fg-guscio">
+        <div ref={aloneRef} className={`fg-alone ${busy ? "in-corsa" : ""}`} aria-hidden
+          style={{ "--respiro": busy ? `${Math.max(0.7, 2.4 - quante * 0.35)}s` : "7s" } as React.CSSProperties} />
       <div className="fg-barra">
         {pannelloRef && (
           <div className="fg-refs-pannello">
@@ -280,19 +319,22 @@ export default function StudioGenera({
         <div className="fg-riga1">
           <button className={`fg-piu ${refs.length ? "on" : ""}`} type="button"
             title={t("Riferimenti: avatar, prodotto, immagini tue")}
-            onClick={() => setPannelloRef((v) => !v)}>+</button>
-          {/* Le due luci intorno al campo: lente e sottili mentre aspetta —
-              dicono che la macchina è accesa senza chiedere attenzione — e
-              veloci mentre genera, con la velocità che sale con le copie
-              chieste: quattro immagini si VEDONO che sono quattro, senza
-              leggere un contatore. Il bordo è la misura giusta per questo
-              effetto; su un blocco grande diventa geometria che vola. */}
-          <div className={`fg-campo luci ${busy ? "in-corsa" : ""}`}
-            style={{ "--respiro": busy ? `${Math.max(0.7, 2.4 - quante * 0.35)}s` : "6s" } as React.CSSProperties}>
+            onClick={() => { accendi(); setPannelloRef((v) => !v); }}>+</button>
+          {/* Il campo non porta più le luci: le porta la card. Un alone
+              intorno al solo textarea diceva «stai scrivendo»; quello che
+              serve dire è «stai parlando col motore», e il motore comprende
+              anche il modello, il formato, lo stile e quante copie. */}
+          <div className="fg-campo">
             <textarea
               value={prompt} rows={1}
               placeholder={t("Descrivi la scena che immagini — il prompt è tuo parola per parola")}
-              onChange={(e) => setPrompt(e.target.value)}
+              onChange={(e) => {
+                // Una lettera accende, uno spazio no: la pausa fra due parole
+                // non è un pensiero nuovo, e far lampeggiare a metà di ogni
+                // frase trasforma il segnale in rumore.
+                if (scintilla(prompt, e.target.value)) accendi();
+                setPrompt(e.target.value);
+              }}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void genera(); } }}
             />
           </div>
@@ -302,20 +344,20 @@ export default function StudioGenera({
         </div>
 
         <div className="fg-riga2">
-          <select value={modello} onChange={(e) => setModello(e.target.value)} aria-label={t("Motore")}>
+          <select value={modello} onChange={(e) => { accendi(); setModello(e.target.value); }} aria-label={t("Motore")}>
             {modelli.map((m) => (
               <option key={m.id} value={String(m.id)}>
                 {m.label} · {eur(m.stima)}{m.ref_max === 0 ? ` — ${t("senza riferimenti")}` : ""}
               </option>
             ))}
           </select>
-          <select value={formato} onChange={(e) => setFormato(e.target.value)} aria-label={t("Formato")}>
+          <select value={formato} onChange={(e) => { accendi(); setFormato(e.target.value); }} aria-label={t("Formato")}>
             {FORMATI.map((f) => <option key={f} value={f}>{f}</option>)}
           </select>
           {/* La skill di stile: opt-in. Vuoto = prompt puro, che resta la
               promessa della pagina; scelto, il suo blocco APRE il prompt e la
               generazione vive nel mondo visivo di quello stile. */}
-          <select value={stile} onChange={(e) => setStile(e.target.value)} aria-label={t("Stile")}
+          <select value={stile} onChange={(e) => { accendi(); setStile(e.target.value); }} aria-label={t("Stile")}
             title={t("Vuoto: il prompt parte nudo, parola per parola. Con uno stile, il suo blocco apre il prompt — le skill del brand vincono sul catalogo.")}>
             <option value="">✎ {t("senza stile · prompt puro")}</option>
             {stili.map((s) => (
@@ -323,14 +365,15 @@ export default function StudioGenera({
             ))}
           </select>
           <span className="fg-quante">
-            <button type="button" onClick={() => setQuante((q) => Math.max(1, q - 1))} aria-label={t("una in meno")}>−</button>
+            <button type="button" onClick={() => { accendi(); setQuante((q) => Math.max(1, q - 1)); }} aria-label={t("una in meno")}>−</button>
             <b>{quante}</b>
-            <button type="button" onClick={() => setQuante((q) => Math.min(4, q + 1))} aria-label={t("una in più")}>＋</button>
+            <button type="button" onClick={() => { accendi(); setQuante((q) => Math.min(4, q + 1)); }} aria-label={t("una in più")}>＋</button>
           </span>
           <span className="fg-conto" title={t("Stima del lotto · residuo del tetto di oggi")}>
             {eur(stimaLotto)} · {t("residuo")} {eur(resto)}
           </span>
         </div>
+      </div>
       </div>
 
       {/* La lightbox: l'immagine intera col suo prompt — che è il pezzo che

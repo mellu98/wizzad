@@ -7309,44 +7309,101 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .sb-all:disabled { opacity: 0.6; cursor: default; }
 /* ── Il sentiero di onboarding ─────────────────────────────────────────── */
 .onb {
-  border: 1px solid var(--border-strong); border-radius: 14px;
-  background: var(--surface); padding: 16px 18px; margin-bottom: 16px;
+  margin-bottom: 18px; padding: 16px 18px 18px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
 }
-.onb-testa { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.onb-testa { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
 .onb-testa b { font-size: 14px; color: var(--ink); }
 .onb-conto { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .onb-barra {
-  flex: 1; height: 8px; border-radius: 999px; background: var(--surface-2);
-  overflow: hidden; border: 1px solid var(--border);
+  flex: 1; height: 5px; border-radius: 3px; background: var(--surface-hover); overflow: hidden;
 }
 .onb-barra i {
-  display: block; height: 100%; border-radius: 999px;
-  background: linear-gradient(90deg, var(--accent), var(--accent-2));
-  transition: width 400ms ease;
+  display: block; height: 100%; border-radius: 3px;
+  background: linear-gradient(90deg, #6d5ae6, #5b8cff);
+  transition: width .5s ease;
 }
-.onb-sentiero { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.onb-tappa { display: flex; gap: 12px; position: relative; padding-bottom: 10px; }
-/* il filo che lega i nodi: è un sentiero, non una lista */
-.onb-tappa:not(:last-child)::before {
-  content: ""; position: absolute; left: 15px; top: 32px; bottom: -2px;
-  width: 2px; background: var(--border);
+
+/* ── La strada: sette tappe in fila ───────────────────────────────────────
+   Scorre in orizzontale sotto i 760px invece di stringere i nodi: un pallino
+   da 26px con l'etichetta a capo due volte non e' una tappa, e' un ostacolo. */
+.onb-strada {
+  list-style: none; margin: 0 0 16px; padding: 0 0 4px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr);
+  overflow-x: auto; scrollbar-width: thin;
 }
-.onb-tappa.fatta:not(:last-child)::before { background: var(--good); }
+.onb-passo {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  gap: 8px; padding: 0 4px; text-align: center; min-width: 0;
+}
+/* Il filo passa DIETRO i nodi e si ferma dove sei arrivato. */
+.onb-filo {
+  position: absolute; top: 25px; left: 0; right: 0; height: 2px;
+  background: var(--border); z-index: 0;
+}
+.onb-filo.primo { left: 50%; }
+.onb-filo.ultimo { right: 50%; }
+.onb-passo.fatta .onb-filo { background: var(--good); }
 .onb-nodo {
-  width: 32px; height: 32px; flex: none; border-radius: 50%;
+  position: relative; z-index: 1;
+  width: 52px; height: 52px; border-radius: 50%; flex: none;
   display: inline-flex; align-items: center; justify-content: center;
-  font-size: 15px; border: 2px solid var(--border-strong);
-  background: var(--surface-2); z-index: 1;
+  font-size: 22px; line-height: 1;
+  background: var(--bg); border: 2px solid var(--border); color: var(--ink-muted);
+  transition: transform .25s ease, box-shadow .25s ease;
 }
-.onb-tappa.fatta .onb-nodo { background: var(--good); border-color: var(--good); color: #fff; font-weight: 700; }
-.onb-tappa.corrente .onb-nodo { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
-.onb-tappa.futura { opacity: 0.55; }
-.onb-corpo { min-width: 0; padding-top: 5px; }
-.onb-titolo { font-size: 13px; font-weight: 600; color: var(--ink); }
-.onb-tappa.fatta .onb-titolo { color: var(--ink-muted); text-decoration: line-through; text-decoration-thickness: 1px; }
-.onb-premio { margin: 4px 0 0; font-size: 13px; color: var(--ink-secondary); max-width: 62ch; }
-.onb-come { margin: 2px 0 8px; font-size: 12px; color: var(--ink-muted); max-width: 62ch; }
-.onb-cta { display: inline-block; text-decoration: none; }
+.onb-passo.fatta .onb-nodo {
+  background: var(--good); border-color: var(--good); color: #fff;
+  font-size: 24px; font-weight: 700;
+}
+.onb-passo.corrente .onb-nodo {
+  width: 62px; height: 62px; font-size: 27px;
+  border-color: var(--accent); background: var(--surface); color: var(--ink);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 20%, transparent),
+              0 8px 26px color-mix(in srgb, var(--accent) 30%, transparent);
+  animation: onb-battito 2.6s ease-in-out infinite;
+}
+.onb-passo.corrente .onb-filo { top: 30px; }
+@keyframes onb-battito {
+  0%, 100% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 20%, transparent),
+                         0 8px 26px color-mix(in srgb, var(--accent) 26%, transparent); }
+  50%      { box-shadow: 0 0 0 9px color-mix(in srgb, var(--accent) 12%, transparent),
+                         0 8px 30px color-mix(in srgb, var(--accent) 42%, transparent); }
+}
+.onb-etichetta {
+  font-size: 11.5px; line-height: 1.35; color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+.onb-passo.fatta .onb-etichetta {
+  color: var(--ink-muted); text-decoration: line-through; text-decoration-thickness: 1px;
+}
+.onb-passo.corrente .onb-etichetta { color: var(--ink); font-weight: 700; }
+.onb-passo.futura { opacity: .5; }
+.onb-qui {
+  font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--accent); font-weight: 700;
+}
+
+/* ── La scheda: una sola, quella corrente ─────────────────────────────── */
+.onb-scheda {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 16px 18px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--accent) 9%, var(--bg)) 0%,
+    var(--bg) 55%);
+}
+.onb-scheda-ic {
+  font-size: 34px; line-height: 1; flex: none;
+}
+.onb-scheda-corpo { flex: 1 1 260px; min-width: 0; }
+.onb-scheda-titolo { display: block; font-size: 17px; color: var(--ink); }
+.onb-premio { margin: 5px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-secondary); max-width: 62ch; }
+.onb-come { margin: 3px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-muted); max-width: 62ch; }
+.onb-cta { flex: none; text-decoration: none; padding: 11px 22px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .onb-passo.corrente .onb-nodo { animation: none; }
+}
 
 .sb-ghost {
   padding: 8px 14px; border-radius: 999px; cursor: pointer; font-size: 12.5px;
@@ -12235,18 +12292,70 @@ a.clh-av:hover { border-color: var(--accent); }
 .fg-azioni button:hover { border-color: var(--accent); }
 .fg-azioni .fg-del:hover { border-color: var(--bad); color: var(--bad); }
 
-/* La barra, fissa in basso ma dentro il contenuto (non copre la sidebar). */
-.fg-barra {
+/* La barra, fissa in basso ma dentro il contenuto (non copre la sidebar).
+   Il posizionamento sta sul GUSCIO, non sulla barra: l'alone deve poter stare
+   dietro allo sfondo della card, e un pseudo-elemento dentro una card che ha
+   gia' un contesto di impilamento ci finirebbe sopra — tingendola invece di
+   illuminarla. */
+.fg-guscio {
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
   width: min(860px, calc(100vw - 48px)); z-index: 40;
+}
+.shell .fg-guscio { left: calc(50% + 120px); }
+@media (max-width: 900px) { .shell .fg-guscio { left: 50%; } }
+.fg-barra {
+  position: relative; z-index: 1;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border-strong); border-radius: 18px;
   padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
   box-shadow: 0 18px 50px rgba(0,0,0,.45);
 }
-.shell .fg-barra { left: calc(50% + 120px); }
-@media (max-width: 900px) { .shell .fg-barra { left: 50%; } }
+
+/* L'alone: sotto tutta la card, non intorno al campo di testo.
+   Due fari fermi ai lati che respirano piano — dicono che il motore e' acceso
+   senza chiedere attenzione — piu' un terzo punto caldo che si sposta a ogni
+   interazione. E' quel terzo che rende «irregolare» una parola vera invece
+   del nome di una classe: un'animazione identica ripetuta a ogni tasto si
+   legge come un ciclo, e dopo tre lettere l'occhio la prevede. */
+.fg-alone {
+  position: absolute; inset: -16px; z-index: 0; pointer-events: none;
+  border-radius: 30px;
+  --luce: .42;
+  --respiro: 7s;
+  background:
+    radial-gradient(58% 150% at 3% 50%, #6d5ae6 0%, transparent 68%),
+    radial-gradient(58% 150% at 97% 50%, #d84fa4 0%, transparent 68%),
+    radial-gradient(26% 130% at var(--sx, 50%) var(--sy, 50%), #8f7bff 0%, transparent 74%);
+  filter: blur(26px);
+  opacity: var(--luce);
+  animation: fg-respira var(--respiro) ease-in-out infinite;
+  transition: opacity .35s ease, filter .35s ease;
+}
+@keyframes fg-respira {
+  0%, 100% { opacity: var(--luce); }
+  50%      { opacity: calc(var(--luce) * 1.5); }
+}
+/* Lo strappo: due picchi di altezza diversa invece di una dissolvenza
+   simmetrica. Una salita e una discesa uguali sembrano un respiro; due picchi
+   sfalsati sembrano una reazione. */
+.fg-alone.scintilla { animation: fg-scintilla .46s cubic-bezier(.22,.9,.3,1) 1, fg-respira var(--respiro) ease-in-out infinite; }
+@keyframes fg-scintilla {
+  0%   { opacity: var(--luce);                filter: blur(26px); }
+  14%  { opacity: calc(var(--luce) * 2.35);   filter: blur(20px); }
+  31%  { opacity: calc(var(--luce) * 1.30);   filter: blur(25px); }
+  48%  { opacity: calc(var(--luce) * 1.95);   filter: blur(22px); }
+  70%  { opacity: calc(var(--luce) * 1.18);   filter: blur(26px); }
+  100% { opacity: var(--luce);                filter: blur(26px); }
+}
+/* In corsa: la luce sale e respira piu' in fretta, con la velocita' figlia
+   del numero di copie chieste — quattro immagini si vedono che sono quattro
+   senza leggere un contatore. */
+.fg-alone.in-corsa { --luce: .9; filter: blur(32px); inset: -22px; }
+@media (prefers-reduced-motion: reduce) {
+  .fg-alone { animation: none; }
+  .fg-alone.scintilla { animation: none; opacity: calc(var(--luce) * 1.6); }
+}
 .fg-riga1 { display: flex; gap: 9px; align-items: flex-end; }
 .fg-piu {
   width: 38px; height: 38px; border-radius: 12px; flex: none; cursor: pointer;
