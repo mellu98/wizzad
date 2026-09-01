@@ -728,6 +728,95 @@ export const SEZIONI: Sezione[] = [
     concetto: "Se il prodotto parla come gli altri diventa un personaggio fra tanti. Se li contiene, diventa l'unico modo di averli tutti.",
     clip: "Il prodotto entra in scena e gli ingredienti-personaggi vengono risucchiati o salgono dentro; l'etichetta resta nitida e leggibile. Foto del prodotto allegata.",
   },
+
+  // ── I battiti degli archi della Ad Angles Series ─────────────────────────
+  // Dodici sezioni che nel catalogo non c'erano, e nessuna e' un sinonimo di
+  // una gia' presente: sono i battiti su cui i quattro archi si reggono, cioe'
+  // esattamente i punti in cui quegli archi si rompono.
+  {
+    id: "non_e_colpa_tua", label: "Non e' colpa tua", durata: 8,
+    obiettivo: "Togliere la colpa di dosso a chi guarda, e spostarla sulla causa vera.",
+    regola: "Una riga sola, detta piano: non ha fallito lei, sono falliti i rimedi. Mai una scusa, mai consolazione: una spiegazione. Va prima della meta' dell'ad.",
+    concetto: "Il trasferimento di colpa: e' il battito che trasforma un'ad d'ansia in un'ad che vende.",
+    clip: "Primo piano fermo, nessun movimento di camera: qui la frase deve pesare piu' dell'immagine.",
+  },
+  {
+    id: "specchio", label: "Lo specchio", durata: 6,
+    obiettivo: "Far sentire riconosciuto chi guarda, prima di vendere qualunque cosa.",
+    regola: "Si nomina il TRATTO, mai la condizione. Niente prodotto, niente beneficio, niente marca. Una descrizione cosi' precisa che chi guarda si ferma perche' e' sua.",
+    concetto: "Nessuno scorre oltre una descrizione accurata di se' stesso.",
+    clip: "Volto in camera, luce morbida, niente prodotto in campo.",
+  },
+  {
+    id: "rituale", label: "Il rituale", durata: 6,
+    obiettivo: "Attaccare al prodotto un gesto piccolo e ripetibile.",
+    regola: "Dieci secondi, dentro un'abitudine che c'e' gia'. Non una pratica nuova da imparare: una da agganciare. Senza rituale non c'e' storia di ritenzione, e senza ritenzione non c'e' secondo acquisto.",
+    concetto: "Un gesto ripetuto diventa un'identita': il prodotto e' la scheda elettorale.",
+    clip: "Le mani che fanno il gesto, in tempo reale, senza tagli.",
+  },
+  {
+    id: "appartenenza", label: "L'invito", durata: 6,
+    obiettivo: "Chiudere con un invito, non con un comando.",
+    regola: "«Spero che ti unisca a noi», mai «compra ora». Il «tu» diventa «noi». Un imperativo qui spezza in un secondo il minuto passato a far sentire visto qualcuno.",
+    concetto: "L'arco dell'identita' si chiude sull'appartenenza: si entra, non si acquista.",
+    clip: "Piu' persone, o la comunita' mostrata: l'unico punto dell'arco in cui il singolo esce dal campo.",
+  },
+  {
+    id: "drop_in", label: "Drop-in (a meta' frase)", durata: 6,
+    obiettivo: "Entrare nella conversazione sulla frase piu' interessante, senza contesto.",
+    regola: "La prima frase deve funzionare con zero contesto: e' tutto il provino. Si comincia a meta' discorso, come se il taglio fosse di un montatore. Niente presentazioni, niente saluti, niente «oggi parliamo di».",
+    concetto: "Chi guarda non e' il destinatario: sta origliando, e per questo si sporge.",
+    clip: "Due microfoni, campo largo sul tavolo, la conversazione gia' cominciata.",
+  },
+  {
+    id: "fatto_che_autorizza", label: "Il fatto che autorizza", durata: 6,
+    obiettivo: "Rendere credibile l'affermazione con un numero o una credenziale, subito.",
+    regola: "Uno solo per ad, e presto. Senza, il ribaltamento e' un'opinione contraria; con, e' un fatto. Deve essere verificabile: un numero inventato qui non fallisce, convince.",
+    concetto: "Un numero regge tutto il meccanismo. E' la licenza per dire il resto.",
+    clip: "L'ospite che lo dice, con il numero anche in sovrimpressione.",
+  },
+  {
+    id: "reazione", label: "La reazione del conduttore", durata: 5,
+    obiettivo: "Incidere la prova sociale dentro la clip.",
+    regola: "La pausa, poi «aspetta, ripeti quel numero». Il conduttore chiede quello che sta pensando chi guarda. Non aggiunge informazione: aggiunge il permesso di stupirsi.",
+    concetto: "Uno strato, non un battito autonomo: senza un meccanismo sotto e' una faccia stupita davanti al nulla.",
+    clip: "Stacco sul conduttore, reazione vera, nessuna battuta scritta a effetto.",
+  },
+  {
+    id: "atterraggio_morbido", label: "Atterraggio morbido", durata: 6,
+    obiettivo: "Chiudere senza che la conversazione diventi una promozione.",
+    regola: "La chiusura e' una scelta, non un comando. Il prodotto entra nella SOVRIMPRESSIONE e nella didascalia, mai nel parlato: ogni battuta che vende uccide l'illusione di origliare.",
+    concetto: "La conversazione vende il meccanismo, la grafica vende il prodotto.",
+    clip: "I due che chiudono il discorso; il logo e il bottone solo in sovrimpressione.",
+  },
+  {
+    id: "il_conteggio", label: "Il conteggio", durata: 5,
+    obiettivo: "Promettere una lista numerata, e impegnarsi sul numero.",
+    regola: "Il numero si dichiara nella prima riga: 5, 7 o 10. Un «i migliori» senza numero non apre nessuna lacuna.",
+    concetto: "Un numero dichiarato e un ordine nascosto chiedono di essere completati.",
+    clip: "Testo grande sul numero, prodotto appena accennato.",
+  },
+  {
+    id: "la_lacuna", label: "La lacuna", durata: 6,
+    obiettivo: "Aprire un buco che chi guarda non puo' chiudere da solo.",
+    regola: "La scelta sbagliata, l'ingresso a sorpresa, il criterio che manca. Si lascia aperto APPOSTA: l'ad non risponde, la pagina risponde.",
+    concetto: "Non «dovrei comprarlo», ma «quale prendo». La domanda cambia, e con lei il tipo di clic.",
+    clip: "Il confronto mostrato, senza vincitore in campo.",
+  },
+  {
+    id: "assaggio", label: "L'assaggio", durata: 5,
+    obiettivo: "Far vedere una voce della lista, per provare che la lista esiste.",
+    regola: "Una sola posizione, e deve sorprendere davvero. Una rivelazione prevedibile insegna a saltare la lista successiva.",
+    concetto: "Una lista promessa e mai assaggiata e' una promessa; una assaggiata e' una prova.",
+    clip: "Un solo elemento in primo piano, gli altri sfocati o coperti.",
+  },
+  {
+    id: "vendi_il_clic", label: "Vendi il clic, non il prodotto", durata: 5,
+    obiettivo: "Portare sulla pagina, senza chiudere la vendita nell'ad.",
+    regola: "Nessun prezzo, nessuna offerta, nessuna classifica: quello e' il lavoro della pagina. Un'ad che comincia a classificare fa il lavoro della pagina in un decimo dello spazio.",
+    concetto: "Un lavoro per strato: l'ad vende il clic, la lista chiude.",
+    clip: "Il gesto verso il link, o solo la sovrimpressione con il richiamo alla lista.",
+  },
 ];
 
 export const sezioneById = (id: string | null | undefined): Sezione | null =>
@@ -973,6 +1062,30 @@ export const FLOWS: Flow[] = [
     fonte: "Mullein («ho messo sotto processo ogni prodotto: ecco cosa hanno confessato») — 107 giorni in aria",
     quando: "Mercato affollato in cui chi guarda ha già comprato due o tre alternative e nessuna ha funzionato. È la sezione «soluzioni fallite» portata a fare da spina dorsale di tutta l'ad, recitata come un'aula di tribunale. Più corto del monologo e più facile da girare: le voci si somigliano, quindi le clip si riusano.",
     sezioni: ["hook_vs_competizione", "confessione", "confessione", "meccanismo_unico", "contenitore", "prova_sociale", "cta_urgenza"],
+  },
+  {
+    id: "paura_agency", nome: "Paura -> non e' colpa tua -> meccanismo -> controllo",
+    fonte: "The Xstance (solette) - 429 giorni; MLab Flexi-Knee - 1.000 giorni; Red Rock - 1.985 giorni",
+    quando: "Traffico freddo con un problema urgente e nominabile. Si distingue da «causa nascosta + storia dell'esperto» su due punti che sono tutta la differenza fra un'ad d'ansia e un'ad che vende: c'e' il trasferimento di colpa (prima della meta'), e si chiude sul controllo invece che sullo sconto - niente urgenza, niente catastrofe. Piano della piramide: corpo o sicurezza, quindi prova pesante e regole sanitarie al massimo.",
+    sezioni: ["hook_smetti", "conseguenze", "meccanismo_problema", "non_e_colpa_tua", "perche_altri_falliscono", "prodotto", "meccanismo_unico", "garanzia", "testimonianze"],
+  },
+  {
+    id: "identita_rituale", nome: "Visto -> distanza -> rituale -> appartenenza",
+    fonte: "ZOX (bracciali) - 407 giorni, punteggio 91; Inner Mileage - 921 giorni; Veinci - 650 giorni",
+    quando: "Mercati dove ogni affermazione e' gia' stata fatta due volte: non si vende cosa fa il prodotto, si vende chi e' chi lo usa. Nessuna affermazione sanitaria, quindi niente da farsi segnalare. Chiude con un INVITO: un imperativo qui spezza l'arco proprio sul CTA.",
+    sezioni: ["specchio", "problema", "un_caso", "prodotto", "rituale", "appartenenza"],
+  },
+  {
+    id: "podcast_origliato", nome: "Podcast: drop-in -> tensione -> meccanismo -> atterraggio",
+    fonte: "Naked Harvest - 45 giorni, punteggio 91; Zapply - 46 giorni contro i 9 e 10 delle due sorelle uscite lo stesso mese",
+    quando: "Traffico freddo che salta tutto cio' che sembra un'ad. Il set non e' il vantaggio: tre ad dello stesso brand con lo stesso studio e la stessa offerta hanno fatto 46, 10 e 9 giorni - e' cambiato solo il MOTIVO per cui quella conversazione esisteva. Il prodotto non entra mai nel parlato.",
+    sezioni: ["drop_in", "fatto_che_autorizza", "reazione", "meccanismo_problema", "meccanismo_unico", "rituale", "atterraggio_morbido"],
+  },
+  {
+    id: "listicle_feeder", nome: "Il feeder della lista: conteggio -> lacuna -> assaggio -> clic",
+    fonte: "Prime Men's Health (ERODUS) - cinque varianti insieme, tutte a punteggio 100; Women's Wellness - 135 giorni",
+    quando: "Chi sta gia' confrontando le opzioni. L'ad e' corta e usa e getta, la pagina numerata e' l'asset che dura mesi: si ruotano pacchi di creativita' contro una pagina ferma. Ed e' l'unico flow del catalogo in cui l'ad NON deve chiudere la vendita.",
+    sezioni: ["il_conteggio", "la_lacuna", "assaggio", "vendi_il_clic"],
   },
 ];
 

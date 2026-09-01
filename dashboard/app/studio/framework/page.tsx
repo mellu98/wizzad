@@ -1,4 +1,5 @@
 import { FLOWS, sezioniDelFlow, durataFlow } from "@/lib/studio/flows";
+import { PIANI, ARCHI, angoliDelPiano, strati } from "@/lib/studio/angoli";
 import FrameworkGallery from "@/components/FrameworkGallery";
 import Link from "next/link";
 import ModelliGallery from "@/components/ModelliGallery";
@@ -128,6 +129,47 @@ export default async function FrameworkPage() {
           <span className="fw-pod-cta">{t("Parti guidato")} →</span>
         </Link>
       </div>
+
+      {/* La piramide: l'asse che manca a un catalogo di strutture.
+          Un flow dice in che ORDINE arrivano le informazioni; il piano dice a
+          quale BISOGNO l'ad sta parlando — e sono i piani a spiegare perche'
+          due ads con la stessa struttura vivono tre settimane e tre anni.
+          Misurato su ads reali col loro tempo in aria. */}
+      <div className="mdl-sep">
+        <h2>{t("A quale bisogno stai parlando")}</h2>
+        <p>{t("Più il piano è basso, più il clic è veloce e più storia devi pagare. Più è alto, più il clic è lento e meno devi dimostrare. Non è una scala di qualità: è il prezzo diverso che due piani chiedono per la stessa longevità.")}</p>
+      </div>
+      <div className="fw-piani">
+        {PIANI.map((p) => (
+          <div className="fw-piano" key={p.id}>
+            <div className="fw-piano-h">
+              <span className="fw-piano-n">{p.livello}</span>
+              <b>{t(p.nome)}</b>
+              <span className="fw-piano-tag">{t(p.clic)}</span>
+            </div>
+            <p className="fw-piano-vende">{t(p.vende)}</p>
+            <p className="fw-piano-dati">
+              {t("si logora in")} <b>{t(p.logoramento)}</b> · {t("prova")} <b>{t(p.prova)}</b>
+            </p>
+            <p className="fw-piano-corsa">{p.corsa}</p>
+            <ul className="fw-piano-angoli">
+              {angoliDelPiano(p.id).map((a) => (
+                <li key={a.id}>
+                  <b>{t(a.nome)}</b>
+                  <span>{a.modello}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="fw-piano-att">{t(p.attenzione)}</p>
+          </div>
+        ))}
+      </div>
+      <p className="fw-piani-nota">
+        {t("Due angoli non stanno su nessun piano: sono strati, si appoggiano a un altro angolo invece di reggersi da soli")}
+        {" — "}
+        {strati().map((a) => a.nome).join(", ")}.{" "}
+        {t("E ogni arco esiste per proteggere una regola")}: {ARCHI.map((a) => a.nome).join(" · ")}.
+      </p>
 
       {/* Le strutture nude, sotto: chi sa gia' che sequenza vuole non ha
           bisogno di guardare un video per sceglierla. */}

@@ -16568,3 +16568,80 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   flex-basis: 100%; font-style: normal; font-size: 10.5px; line-height: 1.45;
   color: var(--bad);
 }
+
+/* Finale: il copy di pubblicazione — testo, titolo, descrizione in due varianti */
+.fin-pub {
+  margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: var(--surface);
+}
+.fin-pub h4 {
+  margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink);
+}
+.fin-pub > .tk-muted { margin: 0 0 10px; font-size: 11.5px; line-height: 1.55; }
+.fin-pub-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.fin-pub-bar .tk-input { flex: 1 1 280px; min-width: 0; }
+.fin-pub-ril { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.fin-pub-ril li {
+  font-size: 11.5px; line-height: 1.5; padding: 5px 9px; border-radius: 8px;
+  background: var(--bg); border: 1px solid var(--border); color: var(--ink-secondary);
+}
+.fin-pub-ril li.ferma { border-color: var(--bad); color: var(--ink); }
+.fin-pub-ril li b { margin-right: 5px; }
+.fin-pub-griglia { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.fin-pub-card {
+  padding: 11px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.fin-pub-testa { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+.fin-pub-testa b { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.fin-pub-porta {
+  padding: 1px 7px; border-radius: 6px; background: var(--surface-hover); color: var(--accent);
+  font-size: 10px; letter-spacing: .04em;
+}
+.fin-pub-card label {
+  font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted);
+  margin-top: 4px;
+}
+.fin-pub-card label span { text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.fin-pub-fuori { color: var(--bad); font-weight: 600; }
+.fin-pub-testo {
+  margin: 0; padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  font: inherit; font-size: 12.5px; line-height: 1.6; color: var(--ink); white-space: pre-wrap;
+  overflow-wrap: anywhere; user-select: text; max-height: 320px; overflow-y: auto;
+}
+.fin-pub-campo {
+  margin: 0; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  font-size: 12.5px; color: var(--ink); user-select: text; overflow-wrap: anywhere;
+}
+.fin-pub-card .tk-btn { align-self: flex-start; }
+
+/* Framework: la piramide dei bisogni e i suoi angoli */
+.fw-piani {
+  display: grid; gap: 12px; margin-bottom: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+.fw-piano {
+  padding: 12px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.fw-piano-h { display: flex; align-items: baseline; gap: 7px; }
+.fw-piano-h b { font-size: 13px; }
+.fw-piano-n {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 6px; background: var(--surface-hover);
+  color: var(--accent); font-size: 10px; font-weight: 700;
+}
+.fw-piano-tag { margin-left: auto; font-size: 10px; color: var(--ink-muted); letter-spacing: .04em; }
+.fw-piano-vende { margin: 0; font-size: 12px; line-height: 1.5; color: var(--ink-secondary); }
+.fw-piano-dati { margin: 0; font-size: 11px; color: var(--ink-muted); }
+.fw-piano-corsa { margin: 0; font-size: 10.5px; color: var(--accent); line-height: 1.45; }
+.fw-piano-angoli { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; }
+.fw-piano-angoli li {
+  padding: 6px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border);
+}
+.fw-piano-angoli li b { display: block; font-size: 11.5px; color: var(--ink); }
+.fw-piano-angoli li span {
+  display: block; margin-top: 2px; font-size: 10.5px; line-height: 1.45; color: var(--ink-muted);
+}
+.fw-piano-att { margin: 4px 0 0; font-size: 10.5px; line-height: 1.45; color: var(--ink-muted); font-style: italic; }
+.fw-piani-nota { margin: 0 0 26px; font-size: 11.5px; line-height: 1.55; color: var(--ink-muted); }

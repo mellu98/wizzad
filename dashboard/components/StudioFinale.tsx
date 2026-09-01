@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import PubblicazioneCopy from "@/components/PubblicazioneCopy";
 
 // Il tavolo di consegna. Quando le clip sono pronte il lavoro non finisce
 // dentro Jarvis: finisce in CapCut. Qui il materiale sta in ordine di
@@ -293,6 +294,11 @@ export default function StudioFinale({
           {renderJob.stato === "errore" && `Render fallito: ${renderJob.errore ?? "?"} — sistemata la causa, ripremi il bottone.`}
         </p>
       )}
+
+      {/* L'ultimo gesto prima di caricare: testo principale, titolo e
+          descrizione, in due varianti. Compare solo a lavoro finito, e quando
+          non e' finito dice perche' invece di mostrare un bottone spento. */}
+      {progettoId && <PubblicazioneCopy progettoId={progettoId} />}
 
       {/* Il copione completo, visibile: tutto il copy dell'ad nell'ordine di
           montaggio. Il bottone lo copiava soltanto — un copione si legge. */}
