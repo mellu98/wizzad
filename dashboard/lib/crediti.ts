@@ -279,3 +279,51 @@ export async function consumoRecente(brand: string, giorni = 14): Promise<number
   return ((data as { importo_eur: number }[]) ?? [])
     .reduce((s, r) => s + Math.abs(Number(r.importo_eur ?? 0)), 0);
 }
+
+// ─────────────────────────────────────────────────────────────
+// Chi ha speso, dentro l'account
+// ─────────────────────────────────────────────────────────────
+
+export type SpesaPersona = {
+  attore: string;
+  generazioni: number;
+  claude: number;
+  totale: number;
+  operazioni: number;
+  ultimo: string | null;
+};
+
+/**
+ * La spesa per persona, negli ultimi `giorni`.
+ *
+ * Un account con tre persone dentro vedeva un totale e nessun nome: «chi ha
+ * bruciato il pool giovedì» non era una domanda con una risposta. Le spese di
+ * sistema — cron, coda, callback del fornitore — non hanno una sessione e
+ * restano «(non tracciato)»: attribuirle a qualcuno sarebbe peggio che
+ * lasciarle senza nome.
+ *
+ * Due voci separate perché sono due soldi diversi: le generazioni sono euro di
+ * valore generativo, le chiamate a Claude sono token a listino. Sommarle in
+ * una colonna sola nasconderebbe quale delle due sta crescendo.
+ */
+export async function spesaPerPersona(brand: string, giorni = 30): Promise<SpesaPersona[]> {
+  const da = new Date(Date.now() - giorni * 86400_000).toISOString().slice(0, 10);
+  const { data } = await getServerSupabase()
+    .from("v_spesa_persona")
+    .select("attore, voce, euro, operazioni, giorno")
+    .eq("brand", brand).gte("giorno", da);
+
+  const righe = (data as { attore: string; voce: string; euro: number; operazioni: number; giorno: string }[] | null) ?? [];
+  const per = new Map<string, SpesaPersona>();
+  for (const r of righe) {
+    const k = r.attore;
+    const x = per.get(k) ?? { attore: k, generazioni: 0, claude: 0, totale: 0, operazioni: 0, ultimo: null };
+    const e = Number(r.euro) || 0;
+    if (r.voce === "claude") x.claude += e; else x.generazioni += e;
+    x.totale += e;
+    x.operazioni += Number(r.operazioni) || 0;
+    if (x.ultimo == null || r.giorno > x.ultimo) x.ultimo = r.giorno;
+    per.set(k, x);
+  }
+  return [...per.values()].sort((a, b) => b.totale - a.totale);
+}

@@ -187,7 +187,7 @@ export async function POST(req: Request) {
         const tetto = (pn as { tetto_ai: number | null } | null)?.tetto_ai;
         if (tetto != null) {
           await supabase.from("ai_budget").upsert(
-            { brand, daily_cap: tetto, origine: "piano", updated_at: new Date().toISOString() },
+            { brand, weekly_cap: tetto, origine: "piano", updated_at: new Date().toISOString() },
             { onConflict: "brand" },
           );
         }

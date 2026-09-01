@@ -16715,3 +16715,41 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ctl-come-persona { color: var(--bad); }
 .ctl-bibbia > p:last-child { margin: 10px 0 0; }
 .ctl-bibbia a { color: var(--accent); }
+.bg-morde {
+  margin: 8px 0 0; padding: 7px 10px; border-radius: 8px;
+  border: 1px solid var(--bad); background: var(--surface);
+  font-size: 11.5px; line-height: 1.5; color: var(--ink);
+}
+
+/* Crediti: lo sconto del piano e il confronto coi piani superiori */
+.crd-sconto-testa {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 9px;
+  border: 1px solid var(--border); background: var(--surface-hover);
+  font-size: 12px; line-height: 1.5; color: var(--ink);
+}
+.crd-pieno { margin-left: 7px; font-size: 13px; font-weight: 400; color: var(--ink-muted); }
+.crd-sconto-riga { font-size: 11px; color: var(--good, var(--accent)); font-weight: 600; }
+.crd-upsell {
+  margin: 12px 0 0; padding: 10px 13px; border-radius: 10px;
+  border: 1px solid var(--accent); background: var(--surface);
+  font-size: 12.5px; line-height: 1.6; color: var(--ink);
+}
+.crd-upsell a { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.crd-persone { display: grid; gap: 6px; }
+.crd-persona {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg);
+}
+.crd-persona-chi { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; }
+.crd-persona-chi b { font-size: 12.5px; overflow-wrap: anywhere; }
+.crd-persona-chi em { font-size: 10.5px; font-style: normal; }
+.crd-persona-voci { display: flex; gap: 12px; font-size: 11px; color: var(--ink-muted); }
+.crd-persona-voci b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.crd-persona-tot { font-size: 14px; font-variant-numeric: tabular-nums; margin-left: auto; }
+.pag-rilievi {
+  margin: 0 0 12px; padding: 10px 13px; border-radius: 10px;
+  border: 1px solid var(--bad); background: var(--surface);
+}
+.pag-rilievi > b { display: block; margin-bottom: 5px; font-size: 12px; }
+.pag-rilievi ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pag-rilievi li { font-size: 11.5px; line-height: 1.5; color: var(--ink-secondary); }

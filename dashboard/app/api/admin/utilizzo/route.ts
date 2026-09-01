@@ -42,16 +42,16 @@ export async function POST(req: Request) {
       // Origine 'manuale': è una scelta del superadmin, e la spia
       // «tetto fuori piano» deve tacere su una divergenza voluta.
       const { error } = await supabase.from("ai_budget")
-        .upsert({ brand, daily_cap: tetto, origine: "manuale" }, { onConflict: "brand" });
+        .upsert({ brand, weekly_cap: tetto, origine: "manuale" }, { onConflict: "brand" });
       if (error) throw error;
       // Rilettura: una scrittura non verificata è una speranza.
-      const { data } = await supabase.from("ai_budget").select("daily_cap").eq("brand", brand).maybeSingle();
+      const { data } = await supabase.from("ai_budget").select("weekly_cap").eq("brand", brand).maybeSingle();
       await registra({
         brand, attore, ruolo: io?.ruolo ?? "superadmin", azione: "limite_cambiato",
         oggetto: `tetto_ai:${brand}`, dettaglio: { tetto }, ip: ipDi(req),
       });
       return NextResponse.json({
-        ok: true, verified: Number((data as { daily_cap: number } | null)?.daily_cap ?? -1) === tetto,
+        ok: true, verified: Number((data as { weekly_cap: number } | null)?.weekly_cap ?? -1) === tetto,
       });
     }
 

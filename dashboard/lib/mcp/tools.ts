@@ -245,7 +245,7 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
         ``,
         `STUDIO`,
         `Provider: ${prov.dettaglio}`,
-        `Budget AI oggi: tetto ${eur(bud.daily_cap)} · speso ${eur(bud.speso)} · residuo ${eur(bud.residuo)}`,
+        `Budget AI della settimana: tetto ${eur(bud.weekly_cap)} · speso ${eur(bud.speso)} · residuo ${eur(bud.residuo)}`,
         `Affidabilità dati: ${s?.confidence ?? "n/d"}%`,
       ].filter(Boolean).join("\n");
     }
@@ -445,15 +445,15 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
     case "budget_ai": {
       const b = await leggiBudget();
       const prov = await statoProvider();
-      if (b.daily_cap <= 0) {
-        return `Budget AI non impostato: il tetto giornaliero è a zero, quindi nessuna generazione può partire. Impostalo in Jarvis → Studio.\n\nProvider: ${prov.dettaglio}`;
+      if (b.weekly_cap <= 0) {
+        return `Budget AI non impostato: il tetto settimanale è a zero, quindi nessuna generazione può partire. Impostalo in Jarvis → Studio.\n\nProvider: ${prov.dettaglio}`;
       }
       return [
-        `BUDGET AI DI OGGI`,
-        `Tetto: ${eur(b.daily_cap)}`,
+        `BUDGET AI DELLA SETTIMANA` + (b.inizio ? ` (dal ${b.inizio}${b.ancorata ? ", ciclo del brand" : ", ultimi 7 giorni"})` : ""),
+        `Tetto: ${eur(b.weekly_cap)}`,
         `Prenotato (job in corso): ${eur(b.prenotato)}`,
-        `Speso: ${eur(b.speso)} su ${b.operazioni_oggi} operazioni`,
-        `Residuo: ${eur(b.residuo)}`,
+        `Speso: ${eur(b.speso)} su ${b.operazioni} operazioni`,
+        `Residuo: ${eur(b.residuo)} — sta mordendo ${b.morde === "saldo" ? "il saldo crediti" : "il tetto"}`,
         `Modalità autonoma: ${b.autonomous ? "attiva" : "spenta"}`,
         ``,
         `Provider: ${prov.dettaglio}`,

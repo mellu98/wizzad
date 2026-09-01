@@ -47,10 +47,10 @@ export async function datiPanoramicaStudio(BRAND: string) {
   // Le urgenze: solo ciò che BLOCCA una generazione o ne ha già bruciata una.
   // L'ordine è il costo: prima ciò che impedisce di lavorare adesso.
   const urgenti: Urgenza[] = [];
-  if (budget.daily_cap <= 0) {
+  if (budget.weekly_cap <= 0) {
     urgenti.push({
       stato: "male", domanda: "Posso generare adesso?",
-      risposta: "No: il budget AI giornaliero è a zero.",
+      risposta: "No: il tetto AI settimanale è a zero.",
       azione: "Imposta il tetto e le generazioni partono.",
       href: "/studio/motori", dove: "Motori e budget",
     });
@@ -175,8 +175,8 @@ export async function PanoramicaStudio({
   return (
     <>
       <Testata titolo={t("Cosa produciamo?")} aiuto={<><b>{t(saluto)}, {nome}</b>{" — "}Questa home risponde a tre cose: <b>posso generare adesso</b>, cosa me lo impedisce,
-          e cosa ho prodotto. {d.budget.daily_cap > 0 && (
-            <>Oggi restano <b>{eur.format(d.budget.residuo)}</b> di budget generativo.</>
+          e cosa ho prodotto. {d.budget.weekly_cap > 0 && (
+            <>Questa settimana restano <b>{eur.format(d.budget.residuo)}</b> di budget generativo.</>
           )}</>} />
 
       {d.urgenti.length > 0 ? (

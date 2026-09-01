@@ -7,13 +7,14 @@ import Rubinetto from "@/components/Rubinetto";
 import { brandAttivo } from "@/lib/brand";
 import {
   modoCrediti, saldoCrediti, movimenti, listinoPacchetti,
-  costiMisurati, consumoRecente, richiesteAperte,
+  costiMisurati, consumoRecente, richiesteAperte, spesaPerPersona,
 } from "@/lib/crediti";
 import { leggiConto } from "@/lib/account";
 import { leggiBudget } from "@/lib/studio/budget";
 import { autonomia } from "@/lib/crediti-conti";
 import { statoRubinetto, oggiRoma } from "@/lib/erogazione";
 import { prezzoIn } from "@/lib/valute";
+import { listinoPerPiano } from "@/lib/crediti-piano";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Crediti — Jarvis" };
@@ -58,6 +59,15 @@ export default async function CreditiPage() {
     modoCrediti(BRAND), saldoCrediti(BRAND), movimenti(BRAND), listinoPacchetti(),
     leggiBudget(), leggiConto(BRAND), costiMisurati(), consumoRecente(BRAND, FINESTRA),
     richiesteAperte(BRAND), statoRubinetto(BRAND, oggi),
+  ]);
+
+  // Il listino visto dal piano di chi guarda: prezzo scontato, e il confronto
+  // con i piani superiori sul ritmo VERO. Senza ritmo il confronto non esiste
+  // — «non lo so» e «non conviene» non sono la stessa risposta.
+  const ritmoMensile = consumato > 0 ? (consumato / FINESTRA) * 30 : null;
+  const [perPiano, persone] = await Promise.all([
+    listinoPerPiano(BRAND, ritmoMensile),
+    spesaPerPersona(BRAND, 30),
   ]);
 
   const jarvis = modo === "jarvis";
@@ -117,7 +127,7 @@ export default async function CreditiPage() {
             </div>
             <div>
               <span>Tetto AI del piano</span>
-              <b>{eur.format(budget.daily_cap)}/giorno</b>
+              <b>{eur.format(budget.weekly_cap)}/settimana</b>
               <em>limita la velocità, non il totale</em>
             </div>
           </div>
@@ -206,12 +216,58 @@ export default async function CreditiPage() {
             <span className="tk-muted">il pagamento passa da Whop</span>
           </div>
           <CreditiPacchetti
-            packs={listino.map((p) => ({ slug: p.slug, nome: p.nome, prezzo: p.prezzo, valore: p.valore, whop: p.whop }))}
+            packs={listino.map((p) => {
+              const pr = perPiano.prezzi.find((x) => x.pack.slug === p.slug);
+              return {
+                slug: p.slug, nome: p.nome, prezzo: pr?.finale ?? p.prezzo, valore: p.valore, whop: p.whop,
+                pieno: pr && pr.risparmio > 0 ? pr.pieno : null,
+                risparmio: pr?.risparmio ?? 0,
+              };
+            })}
             costi={costi}
             ritmo={consumato / FINESTRA}
             acquistabile={jarvis}
+            sconto={perPiano.piano?.sconto_crediti ?? 0}
+            nomePiano={perPiano.piano?.nome ?? null}
+            riga={perPiano.riga}
           />
         </div>
+
+        {/* ── Chi ha speso ────────────────────────────────────────────
+            Un account con piu' persone dentro vedeva un totale e nessun nome.
+            Le spese di sistema restano «(non tracciato)»: attribuirle a
+            qualcuno sarebbe peggio che lasciarle senza nome. */}
+        {persone.length > 0 && (
+          <div className="panel crd-panel">
+            <div className="panel-head">
+              <h3>Chi ha speso</h3>
+              <span className="tk-muted">ultimi 30 giorni</span>
+            </div>
+            <div className="crd-persone">
+              {persone.map((x) => (
+                <div className="crd-persona" key={x.attore}>
+                  <div className="crd-persona-chi">
+                    <b>{x.attore}</b>
+                    <em className="tk-muted">
+                      {x.operazioni} operazion{x.operazioni === 1 ? "e" : "i"}
+                      {x.ultimo ? ` · ultima il ${giorno(x.ultimo)}` : ""}
+                    </em>
+                  </div>
+                  <div className="crd-persona-voci">
+                    <span>generazioni <b>{eur.format(x.generazioni)}</b></span>
+                    <span>Claude <b>{eur.format(x.claude)}</b></span>
+                  </div>
+                  <b className="crd-persona-tot">{eur.format(x.totale)}</b>
+                </div>
+              ))}
+            </div>
+            <p className="crd-nota">
+              Due voci separate perché sono due soldi diversi: le generazioni sono euro di valore
+              generativo, le chiamate a Claude sono token a listino. Un totale solo nasconderebbe
+              quale delle due sta crescendo.
+            </p>
+          </div>
+        )}
 
         {/* ── I movimenti ─────────────────────────────────────────────── */}
         {jarvis && (

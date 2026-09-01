@@ -99,7 +99,7 @@ export default async function AccountPage({ params }: { params: Promise<{ brand:
           <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-3)" }}>
             <div className="head"><span className="label">Speso in AI · sempre</span></div>
             <div className="value">{eur.format(Number(account.ai_totale ?? 0))}</div>
-            <div className="detail">tetto {account.tetto_ai === null ? "non impostato" : `${account.tetto_ai} €/giorno`}</div>
+            <div className="detail">tetto {account.tetto_ai === null ? "non impostato" : `${account.tetto_ai} €/settimana`}</div>
           </div>
           <div className="kpi" style={{ ["--kpi-accent" as string]: "var(--series-2)" }}>
             <div className="head"><span className="label">Cosa ha fatto</span></div>

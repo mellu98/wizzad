@@ -9,6 +9,7 @@
 // ricevuta, e diventerebbe falso al primo sconto diverso.
 
 import { useState } from "react";
+import { ricarico, volumeCoerente } from "@/lib/crediti-prezzo";
 import { useRouter } from "next/navigation";
 
 type Pool = { fornitore: string; pagato: number; comprato: number; costoUnitario: number | null; erogato: number; residuo: number; costoErogato: number };
@@ -125,11 +126,31 @@ export default function PagamentiConsole({
           <h3>Pacchetti crediti</h3>
           <span className="tk-muted">quanto paga il cliente, quanto valore riceve</span>
         </div>
+        {/* Lo sconto a volume deve SCENDERE al crescere del pacchetto, o il
+            listino insegna a comprare piccolo — e nessuno lo scopre, perche'
+            e' un conto che nessun cliente fa. */}
+        {(() => {
+          const v = volumeCoerente(pacchetti.map((x) => ({
+            slug: x.slug, nome: x.nome, prezzo_eur: Number(x.prezzo_eur), valore_eur: Number(x.valore_eur),
+          })));
+          return v.rilievi.length === 0 ? null : (
+            <div className="pag-rilievi">
+              <b>Lo sconto a volume non regge</b>
+              <ul>{v.rilievi.map((r, i) => <li key={i}>{r}</li>)}</ul>
+            </div>
+          );
+        })()}
         <div className="cre-piani">
           {pacchetti.map((p) => {
             const margine = pool?.costoUnitario != null
               ? Number(p.prezzo_eur) - pool.costoUnitario * Number(p.valore_eur)
               : null;
+            // Il ricarico di listino: quanto ci guadagniamo sopra prima ancora
+            // di guardare quanto ci e' costato il pool. Negativo significa che
+            // stiamo regalando generazione a chi compra grosso.
+            const ric = ricarico({
+              slug: p.slug, nome: p.nome, prezzo_eur: Number(p.prezzo_eur), valore_eur: Number(p.valore_eur),
+            });
             return (
               <form className="cre-piano" key={p.slug} onSubmit={(e) => {
                 e.preventDefault();
@@ -140,6 +161,11 @@ export default function PagamentiConsole({
                   {margine !== null && (
                     <span className={margine >= 0 ? "adm-pill good" : "adm-pill bad"}>
                       margine {eur(margine)}
+                    </span>
+                  )}
+                  {ric !== null && (
+                    <span className={ric >= 0 ? "adm-pill good" : "adm-pill bad"}>
+                      ricarico {(ric * 100).toFixed(1).replace(".", ",")}%
                     </span>
                   )}
                 </div>

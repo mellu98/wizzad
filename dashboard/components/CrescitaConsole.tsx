@@ -143,7 +143,14 @@ export default function CrescitaConsole({
                 <label><span>€ / periodo</span><input name="prezzo_mese" type="number" step="0.01" defaultValue={p.prezzo_mese} /></label>
                 <label><span>Ciclo (giorni)</span><input name="ciclo_giorni" type="number" defaultValue={p.ciclo_giorni} /></label>
                 <label><span>Prova (giorni)</span><input name="prova_giorni" type="number" defaultValue={p.prova_giorni} /></label>
-                <label><span>Tetto AI € / g</span><input name="tetto_ai" type="number" step="1" defaultValue={p.tetto_ai ?? ""} /></label>
+                <label><span>Tetto AI € / sett.</span><input name="tetto_ai" type="number" step="5" defaultValue={p.tetto_ai ?? ""} /></label>
+                {/* Il secondo sconto: quello del pacchetto sta nel rapporto
+                    prezzo/valore, questo viaggia col piano. Separati perche'
+                    fusi in un numero solo non si vedrebbe piu' quale meta' del
+                    prezzo cambia salendo di piano. */}
+                <label><span>Sconto crediti %</span>
+                  <input name="sconto_crediti_pct" type="number" step="1" min={0} max={90}
+                    defaultValue={Math.round(Number(p.sconto_crediti ?? 0) * 100)} /></label>
                 <label><span>Brand inclusi</span><input name="max_brand" type="number" defaultValue={p.max_brand} /></label>
                 <label><span>€ per brand extra</span><input name="prezzo_brand_extra" type="number" step="0.10" defaultValue={p.prezzo_brand_extra} /></label>
                 <label><span>Max utenti</span><input name="max_utenti" type="number" defaultValue={p.max_utenti} /></label>

@@ -3,12 +3,18 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-// Il tetto giornaliero del lavoro AI. Zero significa fermo, ed è il default:
+// Il tetto SETTIMANALE del lavoro AI. Zero significa fermo, ed è il default:
 // un sistema che può spendere da solo non deve poterlo fare per distrazione.
+//
+// La settimana e non il giorno perché un'ad si genera in un pomeriggio: un
+// tetto giornaliero ferma a metà lavoro chi monta venti clip in un giorno, e
+// butta via 28 tetti su 30 a chi lavora due giorni al mese.
 export default function BudgetAI({
   cap, autonomous, prenotato, speso, residuo, operazioni,
+  inizio = null, ancorata = false, morde = "tetto", saldo = null,
 }: {
   cap: number; autonomous: boolean; prenotato: number; speso: number; residuo: number; operazioni: number;
+  inizio?: string | null; ancorata?: boolean; morde?: "tetto" | "saldo"; saldo?: number | null;
 }) {
   const router = useRouter();
   const [valore, setValore] = useState(cap);
@@ -26,11 +32,11 @@ export default function BudgetAI({
     try {
       const r = await fetch("/api/studio/budget", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ daily_cap: valore, autonomous: auto }),
+        body: JSON.stringify({ weekly_cap: valore, autonomous: auto }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "errore");
-      setMsg(`Salvato: tetto ${eur(valore)}/giorno`);
+      setMsg(`Salvato: tetto ${eur(valore)}/settimana`);
       router.refresh();
     } catch (e) {
       setMsg("Fallito: " + (e instanceof Error ? e.message : String(e)));
@@ -44,14 +50,27 @@ export default function BudgetAI({
         <span>Speso {eur(speso)}</span>
         <span>Prenotato {eur(prenotato)}</span>
         <span>Residuo <b>{eur(residuo)}</b></span>
+        {inizio && (
+          <span className="tk-muted">
+            settimana dal {inizio} {ancorata ? "(ciclo del tuo abbonamento)" : "(ultimi 7 giorni)"}
+          </span>
+        )}
       </div>
+      {/* Quale dei due vincoli sta mordendo. Senza, «non puoi generare» manda
+          ad alzare il tetto chi doveva ricaricare. */}
+      {morde === "saldo" && saldo != null && (
+        <p className="bg-morde">
+          Il limite adesso non è il tetto: sono i <b>crediti</b>, ne restano {eur(Math.max(saldo, 0))}.
+          Alzare questo numero non cambia niente.
+        </p>
+      )}
 
       <label className="bg-field">
-        Tetto giornaliero
+        Tetto settimanale
         <div className="bg-input">
-          <input type="number" min={0} max={10000} step={1} value={valore}
+          <input type="number" min={0} max={70000} step={5} value={valore}
             onChange={(e) => setValore(Number(e.target.value))} />
-          <span>€ / giorno</span>
+          <span>€ / settimana</span>
         </div>
       </label>
 

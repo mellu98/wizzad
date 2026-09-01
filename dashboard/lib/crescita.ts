@@ -29,7 +29,7 @@ export async function applicaTettoDelPiano(brand: string, planSlug: string): Pro
   const tetto = (data as { tetto_ai: number | null } | null)?.tetto_ai;
   if (tetto == null) return null;
   const { error } = await supabase.from("ai_budget")
-    .upsert({ brand, daily_cap: tetto, origine: "piano", updated_at: new Date().toISOString() }, { onConflict: "brand" });
+    .upsert({ brand, weekly_cap: tetto, origine: "piano", updated_at: new Date().toISOString() }, { onConflict: "brand" });
   if (error) throw error;
   return Number(tetto);
 }
@@ -37,8 +37,11 @@ export async function applicaTettoDelPiano(brand: string, planSlug: string): Pro
 export type Piano = {
   slug: string; nome: string; descrizione: string | null;
   prezzo_mese: number; prezzo_anno: number | null; prova_giorni: number;
+  /** il tetto di spesa AI SETTIMANALE del piano (dalla 0143: prima era giornaliero) */
   tetto_ai: number | null; max_brand: number; max_utenti: number;
   prezzo_brand_extra: number;
+  /** lo sconto aggiuntivo sui pacchetti crediti che porta questo piano (0.10 = 10%) */
+  sconto_crediti: number;
   pubblico: boolean; attivo: boolean; sort: number;
   /** ogni quanti giorni riparte il ciclo del rubinetto */
   ciclo_giorni: number;
@@ -151,6 +154,7 @@ export async function leggiCrescita(): Promise<Crescita> {
       prova_giorni: Number(p.prova_giorni), tetto_ai: p.tetto_ai === null ? null : Number(p.tetto_ai),
       max_brand: Number(p.max_brand), max_utenti: Number(p.max_utenti),
       prezzo_brand_extra: Number(p.prezzo_brand_extra ?? 5.9),
+      sconto_crediti: Number(p.sconto_crediti ?? 0),
       pubblico: !!p.pubblico, attivo: !!p.attivo, sort: Number(p.sort),
       ciclo_giorni: Number(p.ciclo_giorni ?? 28),
       crediti_settimane: ((p.crediti_settimane as unknown[]) ?? []).map(Number),

@@ -21,15 +21,31 @@ const eur = (v: number, d = 0) =>
   new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR", minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 
 type Props = {
-  packs: (Pacchetto & { whop: string | null })[];
+  packs: (Pacchetto & {
+    whop: string | null;
+    /** il prezzo di listino, quando il piano applica uno sconto */
+    pieno?: number | null;
+    risparmio?: number;
+  })[];
   costi: CostoTipo[];
   /** media giornaliera di consumo: serve a consigliare la taglia giusta */
   ritmo: number;
   /** false quando l'account paga il fornitore con la sua chiave */
   acquistabile: boolean;
+  /** lo sconto che il piano porta sui pacchetti, da 0 a 1 */
+  sconto?: number;
+  nomePiano?: string | null;
+  /**
+   * La riga sul piano superiore. Arriva gia' decisa dal server: conviene, non
+   * conviene, o da quanto converrebbe. Se e' null non c'e' niente di onesto da
+   * dire, e non si scrive niente — non si riempie con uno slogan.
+   */
+  riga?: string | null;
 };
 
-export default function CreditiPacchetti({ packs, costi, ritmo, acquistabile }: Props) {
+export default function CreditiPacchetti({
+  packs, costi, ritmo, acquistabile, sconto = 0, nomePiano = null, riga = null,
+}: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
 
@@ -63,6 +79,14 @@ export default function CreditiPacchetti({ packs, costi, ritmo, acquistabile }: 
   return (
     <>
       {errore && <div className="crd-err">{errore}</div>}
+      {/* Lo sconto del piano, dichiarato una volta sopra le card invece che
+          ripetuto su ognuna. */}
+      {sconto > 0 && (
+        <p className="crd-sconto-testa">
+          Il tuo piano{nomePiano ? ` ${nomePiano}` : ""} sconta <b>{Math.round(sconto * 100)}%</b> su
+          ogni pacchetto: i prezzi qui sotto sono già quelli che paghi.
+        </p>
+      )}
       <div className="crd-packs">
         {packs.map((p) => {
           const r = resa(p);
@@ -78,8 +102,18 @@ export default function CreditiPacchetti({ packs, costi, ritmo, acquistabile }: 
               {conveniente === p.slug && consigliato !== p.slug && <span className="crd-tag">rende di più</span>}
 
               <span className="crd-nome">{p.nome}</span>
-              <b className="crd-prezzo">{eur(p.prezzo)}</b>
+              <b className="crd-prezzo">
+                {eur(p.prezzo, p.pieno ? 2 : 0)}
+                {/* Il listino barrato accanto: uno sconto che non fa vedere da
+                    cosa sconta e' un prezzo, non uno sconto. */}
+                {p.pieno != null && <s className="crd-pieno">{eur(p.pieno)}</s>}
+              </b>
               <span className="crd-valore">{eur(p.valore)} di generazione</span>
+              {p.pieno != null && (p.risparmio ?? 0) > 0 && (
+                <span className="crd-sconto-riga">
+                  −{eur(p.risparmio ?? 0, 2)} col piano{nomePiano ? ` ${nomePiano}` : ""}
+                </span>
+              )}
 
               {fa.length > 0 ? (
                 <ul className="crd-fa">
@@ -111,6 +145,16 @@ export default function CreditiPacchetti({ packs, costi, ritmo, acquistabile }: 
           );
         })}
       </div>
+      {/* Il confronto col piano superiore. Non e' uno slogan: e' il canone in
+          piu' contro il risparmio sui crediti, al ritmo VERO di questo
+          account. Se il ritmo non si conosce, questa riga non esiste. */}
+      {riga && (
+        <p className="crd-upsell">
+          {riga.split("**").map((pezzo, i) => (i % 2 ? <b key={i}>{pezzo}</b> : <span key={i}>{pezzo}</span>))}
+          {" "}
+          <a href="/impostazioni">Vedi i piani →</a>
+        </p>
+      )}
       <p className="crd-nota">
         Le clip e le immagini indicate vengono dal <b>costo mediano misurato</b> sulle generazioni
         vere, non da un listino scritto a mano: se il fornitore alza i prezzi quel numero scende da

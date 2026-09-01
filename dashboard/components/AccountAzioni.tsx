@@ -200,24 +200,26 @@ export default function AccountAzioni({ account, membri, moduliPiano, tettoPiano
       {/* ── Il tetto di spesa: la leva più delicata ── */}
       <div className="adm-blocco">
         <div className="adm-blocco-h"><b>Tetto di spesa AI</b>
-          <span className="tk-muted">oggi {account.tetto_ai === null ? "non impostato" : `${account.tetto_ai} €/giorno`}</span>
+          <span className="tk-muted">oggi {account.tetto_ai === null ? "non impostato" : `${account.tetto_ai} €/settimana`}</span>
         </div>
         <form onSubmit={async (e) => {
           e.preventDefault();
           await invia({ azione: "tetto", ...campi(e.currentTarget) }, "tetto", "Tetto aggiornato");
         }}>
-          <label><span>Euro al giorno</span>
-            <input name="daily_cap" type="number" step="1" min={0} defaultValue={account.tetto_ai ?? 0} /></label>
+          <label><span>Euro alla settimana</span>
+            <input name="weekly_cap" type="number" step="5" min={0} defaultValue={account.tetto_ai ?? 0} /></label>
           <button className="lp2-cta" disabled={busy === "tetto"}>{busy === "tetto" ? "…" : "Imposta"}</button>
           <p className="tk-muted">
             È il freno vero: la spesa viene prenotata prima di partire, quindi un tetto basso
             ferma il lavoro invece di generare una sorpresa a fine mese. Zero significa fermo.
+            La finestra è la settimana del ciclo del cliente, non il lunedì del calendario: i cicli
+            partono quando ci si abbona.
             Impostarlo qui è un override dichiarato: la spia «tetto fuori piano» tace.
           </p>
         </form>
         {tettoPiano != null && Number(account.tetto_ai ?? 0) !== Number(tettoPiano) && (
           <p className="tk-muted" style={{ marginTop: 8 }}>
-            Il piano «{account.plan}» prevede <b>{tettoPiano} €/giorno</b>.{" "}
+            Il piano «{account.plan}» prevede <b>{tettoPiano} €/settimana</b>.{" "}
             <button className="skl-ghost" type="button" disabled={busy === "riallinea"}
               onClick={async () => {
                 setBusy("riallinea"); setErrore(null); setOk(null);

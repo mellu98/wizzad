@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
-type Budget = { daily_cap: number; autonomous: boolean; prenotato: number; speso: number; residuo: number; operazioni_oggi: number };
+type Budget = { weekly_cap: number; autonomous: boolean; prenotato: number; speso: number; residuo: number; operazioni: number; inizio: string | null; ancorata: boolean; morde: "tetto" | "saldo"; saldo: number | null };
 
 // I due rubinetti dello Studio nello stesso posto: quanto può spendere oggi e
 // con quale motore genera. Erano in due rami diversi del menu, e la domanda
@@ -47,7 +47,7 @@ export default async function StudioMotoriPage() {
   const BRAND = await brandAttivo();
   const da30 = new Date(Date.now() - 30 * 864e5).toISOString();
   const [budRes, modelli, prov, diag, resa, genRes, usoRes] = await Promise.all([
-    supabase.from("v_ai_budget_today").select("*").eq("brand", BRAND).maybeSingle(),
+    supabase.from("v_pool_settimana").select("*").eq("brand", BRAND).maybeSingle(),
     listaModelli(),
     statoProvider(),
     diagnosiStudio(),
@@ -91,7 +91,7 @@ export default async function StudioMotoriPage() {
     (a, [, u]) => ({ chiamate: a.chiamate + u.chiamate, tokens: a.tokens + u.tokens, costo: a.costo + u.costo, senzaPrezzo: a.senzaPrezzo + u.senzaPrezzo }),
     { chiamate: 0, tokens: 0, costo: 0, senzaPrezzo: 0 });
 
-  const b = (budRes.data as Budget | null) ?? { daily_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni_oggi: 0 };
+  const b = (budRes.data as Budget | null) ?? { weekly_cap: 0, autonomous: false, prenotato: 0, speso: 0, residuo: 0, operazioni: 0, inizio: null, ancorata: false, morde: "tetto" as const, saldo: null };
   const senzaRif = modelli.filter((m) => m.kind === "image" && m.is_default && !m.ref_field);
   const t = await tradutt();
   const io = await utenteCorrente();
@@ -121,24 +121,25 @@ export default async function StudioMotoriPage() {
       )}
 
       <section>
-        <div className={`panel ${b.daily_cap > 0 ? "" : "panel-allarme"}`}>
+        <div className={`panel ${b.weekly_cap > 0 ? "" : "panel-allarme"}`}>
           <div className="panel-head">
             <h3>Budget AI</h3>
-            <span className={b.daily_cap > 0 ? "tk-good" : "tk-bad"}>
-              {b.daily_cap > 0 ? `${eur.format(b.residuo)} disponibili oggi` : "fermo"}
+            <span className={b.weekly_cap > 0 ? "tk-good" : "tk-bad"}>
+              {b.weekly_cap > 0 ? `${eur.format(b.residuo)} disponibili questa settimana` : "fermo"}
             </span>
           </div>
           <p className="sim-note">
             Il sistema <b>prenota prima di spendere</b>: senza capienza il job non parte, e un
             fallimento rilascia la prenotazione — un errore non consuma tetto.
-            {b.daily_cap === 0 && (
+            {b.weekly_cap === 0 && (
               <b> Adesso è a zero: nessuna generazione può partire finché non alzi questo numero.</b>
             )}
           </p>
           <BudgetAI
-            cap={b.daily_cap} autonomous={b.autonomous}
+            cap={b.weekly_cap} autonomous={b.autonomous}
             prenotato={b.prenotato} speso={b.speso} residuo={b.residuo}
-            operazioni={b.operazioni_oggi}
+            operazioni={b.operazioni}
+            inizio={b.inizio} ancorata={b.ancorata} morde={b.morde} saldo={b.saldo}
           />
         </div>
       </section>

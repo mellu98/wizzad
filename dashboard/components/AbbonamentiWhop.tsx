@@ -39,7 +39,7 @@ export default function AbbonamentiWhop({ piani }: { piani: PianoWhop[] }) {
               <b>{p.nome}</b>
               <span className="tk-muted">
                 {p.gratuito ? "gratuito" : `${eur(p.prezzo_mese)}/mese`}
-                {p.tetto_ai != null && ` · tetto AI ${eur(p.tetto_ai)}/g`}
+                {p.tetto_ai != null && ` · tetto AI ${eur(p.tetto_ai)}/sett`}
               </span>
             </div>
             <div className="abw-riga">

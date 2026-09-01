@@ -106,5 +106,20 @@ async function registra(
     output_tokens: outTok,
     cost_eur: await costoClaude(model, uso),
     ref: opts.ref != null ? String(opts.ref) : null,
+    // Chi ha fatto partire questa chiamata. Le spese di sistema (cron, coda,
+    // callback del fornitore) non hanno una sessione e restano senza nome: la
+    // view le dichiara «(non tracciato)» invece di attribuirle a qualcuno.
+    attore: await attore(),
   });
+}
+
+/** L'email di chi sta usando il sistema adesso, quando c'e' una sessione. */
+async function attore(): Promise<string | null> {
+  try {
+    const { utenteCorrente } = await import("@/lib/auth");
+    const u = await utenteCorrente();
+    return (u?.email ?? "").trim() || null;
+  } catch {
+    return null;
+  }
 }

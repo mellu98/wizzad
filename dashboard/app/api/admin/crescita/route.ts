@@ -17,6 +17,20 @@ const CAMPI_PIANO = ["nome", "descrizione", "prezzo_mese", "prezzo_anno", "prova
   "ciclo_giorni", "max_modelli_organici", "max_modelli_ads"] as const;
 
 /**
+ * Lo sconto crediti si scrive in percentuale e si conserva in quota.
+ *
+ * Il form chiede «10» perche' e' come si pensa uno sconto; la colonna tiene
+ * 0.10 perche' e' come si moltiplica. Fare la conversione in pagina avrebbe
+ * significato farla in ogni pagina che tocca quel campo, e sbagliarla in una.
+ */
+function scontoDaPercentuale(v: unknown): number | null {
+  if (v === undefined || v === null || v === "") return null;
+  const n = Number(String(v).replace(",", "."));
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.min(0.9, n / 100));
+}
+
+/**
  * La tabella di marcia settimanale, da «15,5,5,5» a [15,5,5,5].
  *
  * Si accetta il testo perche' e' come si scrive: quattro numeri separati da
@@ -69,6 +83,8 @@ export async function POST(req: Request) {
       // dedicato, non dalla lista dei campi semplici.
       const m = marcia(body.crediti_settimane);
       if (m) patch.crediti_settimane = m;
+      const sc = scontoDaPercentuale(body.sconto_crediti_pct);
+      if (sc !== null) patch.sconto_crediti = sc;
       if (body.funzioni !== undefined) {
         patch.funzioni = String(body.funzioni ?? "").split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
       }

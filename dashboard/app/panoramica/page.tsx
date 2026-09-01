@@ -121,13 +121,13 @@ export default async function Home() {
 
   const [dom, budRes, progRes] = await Promise.all([
     rispondi(),
-    supabase.from("v_ai_budget_today").select("daily_cap, residuo").eq("brand", BRAND).maybeSingle(),
+    supabase.from("v_pool_settimana").select("weekly_cap, residuo").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id", { count: "exact", head: true }).eq("brand", BRAND),
   ]);
 
   const risposte = dom.risposte;
   const trova = (id: string) => risposte.find((r) => r.id === id);
-  const budget = budRes.data as { daily_cap: number; residuo: number } | null;
+  const budget = budRes.data as { weekly_cap: number; residuo: number } | null;
   const progetti = progRes.count ?? 0;
 
   // In cima ciò che sta costando adesso: le domande che rispondono «male»,
@@ -153,7 +153,7 @@ export default async function Home() {
       href: "/studio", icon: "▶", kicker: "FABBRICA CREATIVA", badge: "TOOL A PARTE",
       titolo: "Studio",
       sub: "Dall'angolo alla clip montata: flow di vendita, avatar coerente, voce unica, pacchetto di montaggio.",
-      stato: budget && Number(budget.daily_cap) > 0
+      stato: budget && Number(budget.weekly_cap) > 0
         ? `${progetti} ad in lavorazione · ${eur.format(Number(budget.residuo))} di budget oggi`
         : `${progetti} ad in lavorazione · budget AI a zero: le generazioni non partono`,
     },

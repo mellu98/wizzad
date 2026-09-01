@@ -2,6 +2,8 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { modoCrediti, saldoCrediti, consumaCrediti } from "@/lib/crediti";
+import { utenteCorrente } from "@/lib/auth";
+import { perche as perchePool, type Morde } from "@/lib/crediti-prezzo";
 
 // Il contatore del budget AI. Non conta quello che è stato speso: PRENOTA
 // prima di spendere.
@@ -12,38 +14,67 @@ import { modoCrediti, saldoCrediti, consumaCrediti } from "@/lib/crediti";
 
 
 export type Budget = {
-  daily_cap: number;
+  /** il tetto sulla settimana del ciclo del brand */
+  weekly_cap: number;
   autonomous: boolean;
   prenotato: number;
   speso: number;
   residuo: number;
-  operazioni_oggi: number;
+  operazioni: number;
   /** in modo «jarvis»: il saldo comprato da noi. null se paga il fornitore direttamente */
   saldo: number | null;
+  /** quale dei due vincoli sta mordendo: il tetto o i crediti */
+  morde: Morde;
+  /** il primo giorno della settimana in corso */
+  inizio: string | null;
+  /** la finestra e' ancorata al ciclo del cliente, o scorre sugli ultimi 7 giorni? */
+  ancorata: boolean;
+  /** quanto della quota erogata dal rubinetto e' ancora nel pool */
+  poolErogato: number;
 };
 
 export async function leggiBudget(): Promise<Budget> {
   const supabase = getServerSupabase();
   const brand = await brandAttivo();
-  const { data } = await supabase.from("v_ai_budget_today").select("*").eq("brand", brand).maybeSingle();
+
+  // Una view sola, e non e' un dettaglio: il tetto della settimana e il pool
+  // erogato dal rubinetto sono la stessa cosa vista da due lati, e tenerli in
+  // due letture diverse produceva il caso in cui il tetto dice si' e il saldo
+  // dice no, con due messaggi che si contraddicono.
+  const { data } = await supabase.from("v_pool_settimana").select("*").eq("brand", brand).maybeSingle();
   const b = data as Record<string, unknown> | null;
 
-  // Due vincoli, non uno. Il tetto giornaliero limita la velocità di spesa; il
-  // saldo comprato limita il totale. Il residuo vero è il più stretto dei due:
-  // un tetto da 25 €/giorno con 3 € di saldo residuo deve fermarsi a 3 €.
   const modo = await modoCrediti(brand);
-  const saldo = modo === "jarvis" ? (await saldoCrediti(brand)).saldo : null;
-  const residuoGiorno = Number(b?.residuo ?? 0);
-
   return {
-    daily_cap: Number(b?.daily_cap ?? 0),
+    weekly_cap: Number(b?.weekly_cap ?? 0),
     autonomous: Boolean(b?.autonomous ?? false),
     prenotato: Number(b?.prenotato ?? 0),
     speso: Number(b?.speso ?? 0),
-    residuo: saldo === null ? residuoGiorno : Math.min(residuoGiorno, Math.max(saldo, 0)),
-    operazioni_oggi: Number(b?.operazioni_oggi ?? 0),
-    saldo,
+    residuo: Number(b?.residuo ?? 0),
+    operazioni: Number(b?.operazioni ?? 0),
+    saldo: modo === "jarvis" ? Number(b?.saldo ?? 0) : null,
+    morde: (b?.morde === "saldo" ? "saldo" : "tetto") as Morde,
+    inizio: (b?.inizio as string | null) ?? null,
+    ancorata: Boolean(b?.ancorata ?? false),
+    poolErogato: Number(b?.pool_erogato ?? 0),
   };
+}
+
+/**
+ * Chi sta generando.
+ *
+ * Un account con tre persone dentro vedeva un totale e nessun nome: «chi ha
+ * bruciato il pool gioved&igrave;» non era una domanda con una risposta. Le spese di
+ * sistema (cron, coda) restano senza attore, e la view le dichiara come tali
+ * invece di attribuirle a qualcuno.
+ */
+async function attoreCorrente(): Promise<string | null> {
+  try {
+    const u = await utenteCorrente();
+    return (u?.email ?? "").trim() || null;
+  } catch {
+    return null;
+  }
 }
 
 export type Prenotazione =
@@ -64,25 +95,19 @@ export async function prenota(
 
   // Gli errori del budget dicono anche DOVE si sistema: un messaggio che
   // blocca senza indicare la leva è un vicolo cieco.
-  if (b.daily_cap <= 0) {
+  if (b.weekly_cap <= 0) {
     return {
       ok: false,
-      error: "Budget AI giornaliero a zero: nessuna generazione può partire. Impostalo in Studio → Motori e budget (/studio/motori).",
+      error: "Tetto AI settimanale a zero: nessuna generazione può partire. Impostalo in Studio → Motori e budget (/studio/motori).",
       residuo: 0, richiesto: stima,
     };
   }
   if (stima > b.residuo) {
-    // Dire QUALE dei due vincoli ha morso: «alza il tetto» a chi ha finito i
-    // crediti e' un consiglio che non funziona, e lo scopre riprovando.
-    const finitiICrediti = b.saldo !== null && b.saldo < stima;
-    return {
-      ok: false,
-      error: finitiICrediti
-        ? `Crediti esauriti: servono ${stima.toFixed(2)} € e ne restano ${Math.max(b.saldo!, 0).toFixed(2)} €. Ricarica da /crediti.`
-        : `Budget insufficiente: servono ${stima.toFixed(2)} € e ne restano ${b.residuo.toFixed(2)} € (tetto ${b.daily_cap.toFixed(2)} €/giorno). Alza il tetto in Studio → Motori e budget, o riprova domani.`,
-      residuo: b.residuo,
-      richiesto: stima,
-    };
+    // Quale dei due vincoli ha morso, e dove si sistema: «alza il tetto» a chi
+    // ha finito i crediti è un consiglio che non funziona, e lo scopre
+    // riprovando. Il messaggio lo compone `crediti-prezzo.ts`, che è puro.
+    const m = perchePool(b.morde, b.residuo, stima);
+    return { ok: false, error: `${m.testo} (${m.dove})`, residuo: b.residuo, richiesto: stima };
   }
 
   // Il tetto del singolo motore, se dichiarato nel catalogo: un modello caro
@@ -115,6 +140,7 @@ export async function prenota(
     reserved: stima,
     status: "reserved",
     note: meta.note ?? null,
+    attore: await attoreCorrente(),
   }).select("id").single();
   if (error) return { ok: false, error: error.message, residuo: b.residuo, richiesto: stima };
 

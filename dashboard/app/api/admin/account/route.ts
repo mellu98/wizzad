@@ -76,7 +76,7 @@ export async function POST(req: Request) {
       // Il tetto si dichiara alla nascita: zero è una scelta visibile
       // («questo tenant è fermo»), non un buco di configurazione.
       const bud = await supabase.from("ai_budget")
-        .upsert({ brand: slug, daily_cap: tetto, updated_at: new Date().toISOString() }, { onConflict: "brand" });
+        .upsert({ brand: slug, weekly_cap: tetto, updated_at: new Date().toISOString() }, { onConflict: "brand" });
       if (bud.error) throw bud.error;
 
       // Il catalogo modelli del brand: la lezione di «nessun modello
@@ -170,16 +170,16 @@ export async function POST(req: Request) {
 
     // ── Il tetto di spesa AI ───────────────────────────────────────────
     if (azione === "tetto") {
-      const cap = Number(body.daily_cap);
+      const cap = Number(body.weekly_cap ?? body.daily_cap);
       if (!Number.isFinite(cap) || cap < 0) {
         return NextResponse.json({ ok: false, error: "tetto non valido" }, { status: 400 });
       }
       // Origine 'manuale': è una scelta del superadmin, e la spia
       // «tetto fuori piano» deve tacere su una divergenza voluta.
       const { error } = await supabase.from("ai_budget")
-        .upsert({ brand, daily_cap: cap, origine: "manuale", updated_at: new Date().toISOString() }, { onConflict: "brand" });
+        .upsert({ brand, weekly_cap: cap, origine: "manuale", updated_at: new Date().toISOString() }, { onConflict: "brand" });
       if (error) throw error;
-      const { data: riletto } = await supabase.from("ai_budget").select("brand, daily_cap").eq("brand", brand).maybeSingle();
+      const { data: riletto } = await supabase.from("ai_budget").select("brand, weekly_cap").eq("brand", brand).maybeSingle();
       await traccia("limite_cambiato", brand, { tetto_ai: cap });
       return NextResponse.json({ ok: true, verified: !!riletto, budget: riletto });
     }
