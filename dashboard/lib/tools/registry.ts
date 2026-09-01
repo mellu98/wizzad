@@ -32,6 +32,30 @@ export type ToolSpec = {
   useBrand?: boolean;
   /** abilita web_search/web_fetch per questo tool */
   useWeb?: boolean;
+  /**
+   * La sezione della Bibbia a cui appartiene l'output.
+   *
+   * È il campo che rende la sequenza di lancio una cosa che si ACCUMULA. Il
+   * metodo su cui è modellata dice «incolla l'output in un progetto e lavora
+   * lì, così ogni passo si somma»: in Jarvis quel progetto è la Bibbia, e
+   * senza questo campo ogni tool ripartiva da zero — leggeva la Bibbia e non
+   * ci scriveva mai.
+   *
+   * Lo dichiarano solo i tool che producono CONOSCENZA DI BRAND. Un tool che
+   * produce un deliverable (uno script, una pagina) non lo dichiara: quello è
+   * materiale, non verità del brand.
+   */
+  deposita?: { path: string; titolo: string };
+  /**
+   * Un blocco di dottrina costruito server-side dal modulo puro che la
+   * definisce, e appeso al system prompt.
+   *
+   * Serve a impedire la deriva più costosa di un catalogo di prompt: la
+   * regola scritta a mano nel testo del tool che, sei mesi dopo, non è più
+   * quella che il controllore verifica. Così la definizione resta UNA — il
+   * modulo — e il prompt la cita invece di ricopiarla.
+   */
+  dottrina?: "consapevolezza" | "advertorial" | "nativa";
   fields: ToolField[];
   system: string;
   promptTemplate: string;
@@ -76,6 +100,17 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
     tagline: "Smonta il mercato prima di entrarci.",
     description: "Competitor, angle, avatar, recensioni. Ricerca vera con accesso al web.",
     icon: "◎",
+    badge: "WEB",
+  },
+  {
+    id: "lancio",
+    modulo: "studio",
+    name: "Lancio",
+    tagline: "Dalla ricerca alla prima ondata di ads.",
+    description:
+      "La sequenza che porta un prodotto dal niente alle prime creatività: ricerca, pubblici, "
+      + "consapevolezza, angoli. Ogni passo si deposita nella Bibbia e il successivo ci legge dentro.",
+    icon: "▲",
     badge: "WEB",
   },
   {
@@ -436,6 +471,7 @@ export const TOOLS: ToolSpec[] = [
   // ────────────────────────────── MERCATO & ANGLE ──────────────────────────────
   {
     id: "analisi-competitor",
+    deposita: { path: "03-competitor/analisi-competitor", titolo: "Analisi competitor" },
     category: "mercato",
     name: "Analisi competitor",
     tagline: "Cosa fanno davvero gli altri",
@@ -510,6 +546,7 @@ export const TOOLS: ToolSpec[] = [
   },
   {
     id: "mining-recensioni",
+    deposita: { path: "02-avatar/linguaggio", titolo: "Le sue parole" },
     category: "mercato",
     name: "Analisi recensioni",
     tagline: "Le parole dei clienti diventano copy",
@@ -722,6 +759,267 @@ export const TOOLS: ToolSpec[] = [
       "**Piano settimana per settimana** (tabella: settimana | budget | cosa monitorare | condizione di stop) · " +
       "**Colli di bottiglia** operativi da risolvere prima · **Segnali di allarme** che impongono di fermarsi.",
   },
+  // ── LANCIO ───────────────────────────────────────────────────────────────
+  //
+  // La sequenza si esegue in ordine e ogni passo DEPOSITA nella Bibbia: è lì
+  // che la ricerca si accumula, invece di ripartire da zero a ogni tool.
+  {
+    id: "ricerca-mercato",
+    category: "lancio",
+    name: "1 · Ricerca di mercato",
+    tagline: "Dove sta il mercato, e quanto è stanco",
+    description:
+      "Il passo zero di un lancio: cosa stanno DAVVERO dicendo i concorrenti adesso, a che stadio di sofisticazione " +
+      "è la categoria, quanto è grande, come è fatta la scala dei prezzi. Cerca sul web e cita le fonti. " +
+      "Si deposita in Bibbia → Mercato e trend, e tutti i passi successivi ci leggono dentro.",
+    icon: "◎",
+    minutes: 6,
+    kind: "analysis",
+    tier: "reasoning",
+    useBrand: true,
+    useWeb: true,
+    dottrina: "consapevolezza",
+    deposita: { path: "03-competitor/mercato-trend", titolo: "Mercato e trend" },
+    fields: [
+      F_PRODOTTO,
+      { name: "mercato", label: "Mercato", type: "text", max: 80, placeholder: "Italia", hint: "Il paese in cui vendi. Se lo lasci vuoto, te lo consiglio io con il motivo." },
+      { name: "concorrenti", label: "Concorrenti che conosci", type: "textarea", max: 300, placeholder: "Nomi o siti, uno per riga", hint: "Opzionale: se non li metti li cerco." },
+    ],
+    system:
+      "Sei un ricercatore di mercato per direct response. Cerchi sul web e citi le fonti: non rispondi a memoria. " +
+      "La cosa più importante che produci è lo STADIO DI SOFISTICAZIONE, e lo stabilisci guardando cosa stanno " +
+      "dicendo le ads che girano ADESSO, non ragionando sul prodotto. " +
+      "Dove l'evidenza è debole lo dichiari invece di riempire il buco: una stima presentata come un dato è peggio di un buco dichiarato.",
+    promptTemplate:
+      "Costruisci la ricerca di mercato per questo prodotto.\n\nPRODOTTO: {{prodotto}}\nMERCATO: {{mercato}}\nCONCORRENTI NOTI: {{concorrenti}}\n\n" +
+      "Consegna in markdown, in quest'ordine:\n" +
+      "1. **Prodotto e categoria** — cos'è, come si usa, il meccanismo su cui poggia.\n" +
+      "2. **Stadio di sofisticazione** — quale dei 5, con le prove: cosa dicono le ads che girano adesso. Cita le fonti. Poi la riga che conta: cosa deve fare la nostra comunicazione a questo stadio.\n" +
+      "3. **Spartizione della consapevolezza** — quanta parte del mercato sta a ognuno dei 5 livelli, con il ragionamento.\n" +
+      "4. **Concorrenti** — da 5 a 8, e per ognuno: prezzo, promessa, meccanismo dichiarato, prova più forte, punto debole visibile.\n" +
+      "5. **Lamentele ricorrenti** — cosa si lamentano i clienti dei prodotti ESISTENTI. Sono i punti da cui partono gli angoli.\n" +
+      "6. **Dimensione del mercato** — con le fonti e le assunzioni dichiarate.\n" +
+      "7. **Scala dei prezzi** — dove sono i buchi, e a che prezzo conviene entrare.\n" +
+      "8. **Rischi e domande aperte** — cosa può uccidere il lancio, cosa va verificato per primo.\n" +
+      "9. **Fonti** — ogni URL usato, raggruppato per sezione.",
+  },
+  {
+    id: "pubblici-priorita",
+    category: "lancio",
+    name: "2 · I 5 pubblici, in ordine",
+    tagline: "Chi attacchi per primo, e perché",
+    description:
+      "Dalla ricerca escono i 5 pubblici da attaccare, ordinati per probabilità di vittoria rapida. " +
+      "Un pubblico non è una fascia d'età: è chi sei più la situazione che ti fa comprare adesso. " +
+      "Si deposita in Bibbia → Avatar.",
+    icon: "◍",
+    minutes: 4,
+    kind: "analysis",
+    tier: "reasoning",
+    useBrand: true,
+    useWeb: true,
+    dottrina: "consapevolezza",
+    deposita: { path: "02-avatar/avatar", titolo: "Avatar" },
+    fields: [
+      F_PRODOTTO,
+      { name: "vincoli", label: "Vincoli", type: "textarea", max: 240, placeholder: "Es. budget 100€/giorno, spedisco solo in Italia, non posso fare claim medici", hint: "Quello che restringe il campo. Opzionale." },
+    ],
+    system:
+      "Sei uno stratega di acquisizione a pagamento. Ordini i pubblici e mostri il punteggio, non dai una lista neutra. " +
+      "I criteri sono cinque: intensità del dolore, dimensione e raggiungibilità su Meta, capacità di spesa, " +
+      "quanto il nostro meccanismo calza sul loro problema, quanto è facile fermarli con un hook. " +
+      "Chiudi decidendo: due pubblici da cui partire, e il motivo. Non lasciare la scelta al lettore.",
+    promptTemplate:
+      "Ordina i pubblici da attaccare.\n\nPRODOTTO: {{prodotto}}\nVINCOLI: {{vincoli}}\n\n" +
+      "Per ognuno dei 5, in ordine di priorità:\n" +
+      "1. **Nome e definizione in una riga**\n" +
+      "2. **Chi è** — demografia, dove passa il tempo, come si riconosce\n" +
+      "3. **La situazione che innesca** — cosa gli sta succedendo adesso che rende il prodotto rilevante\n" +
+      "4. **I dolori, in ordine e CON LE SUE PAROLE** — usa il linguaggio verbatim dei clienti, non quello da azienda\n" +
+      "5. **Cosa vuole davvero** — il risultato profondo e l'identità, non il beneficio di superficie\n" +
+      "6. **Perché sta qui in classifica** — il punteggio sui cinque criteri, e cosa lo rende una scommessa forte o rischiosa\n\n" +
+      "Chiudi con: **da quali 2 partire e perché**, più l'**avatar di partenza** completo del primo — con il suo stadio di sofisticazione e il suo livello di consapevolezza primario.",
+  },
+  {
+    id: "mappa-consapevolezza",
+    category: "lancio",
+    name: "3 · Mappa della consapevolezza",
+    tagline: "Quale livello attacchi prima, per ogni pubblico",
+    description:
+      "Per ogni pubblico, i 5 livelli di consapevolezza messi in ordine di attacco, con il compito preciso " +
+      "che l'ad deve svolgere a ognuno. Per qualcuno il primo colpo è chi già conosce il prodotto, " +
+      "per altri chi conosce solo il problema: lo decide il mercato, non la preferenza. " +
+      "Si deposita in Bibbia → Ads.",
+    icon: "◈",
+    minutes: 3,
+    kind: "analysis",
+    tier: "balanced",
+    useBrand: true,
+    dottrina: "consapevolezza",
+    deposita: { path: "04-strategia/ads", titolo: "Ads" },
+    fields: [
+      { name: "pubblici", label: "I pubblici", type: "textarea", required: true, max: 600, placeholder: "Uno per riga. Se hai già eseguito il passo 2, sono nella Bibbia e puoi incollarli qui.", hint: "I pubblici da mappare." },
+      { name: "stadio", label: "Stadio del mercato", type: "chips", options: ["1 · primo sul mercato", "2 · la promessa si ripete", "3 · le promesse sono esaurite", "4 · anche i meccanismi si assomigliano", "5 · nessuno crede più a niente", "non lo so"], hint: "Se non lo sai, lo deduco dalla ricerca in Bibbia." },
+    ],
+    system:
+      "Sei uno stratega di direct response. Per ogni pubblico stabilisci l'ordine con cui attaccare i livelli di consapevolezza. " +
+      "Sei decisivo: un ordine, con il motivo, non cinque possibilità. " +
+      "Ricorda che volume e intenzione sono inversi, quindi l'ordine è sempre un compromesso dichiarato fra i due.",
+    promptTemplate:
+      "Mappa la consapevolezza.\n\nPUBBLICI:\n{{pubblici}}\n\nSTADIO DEL MERCATO: {{stadio}}\n\n" +
+      "Per ogni pubblico:\n" +
+      "1. **Lettura dello stadio per QUESTO pubblico** — quanta pubblicità ha già visto questo gruppo specifico\n" +
+      "2. **I 5 livelli in ordine di attacco** — dal primo all'ultimo, con il motivo dell'ordine\n" +
+      "3. **Perché il primo è il primo** — dove sta il volume, dove sta l'intenzione, quanto è difficile far arrivare il messaggio\n" +
+      "4. **Il compito dell'ad a ogni livello** — una frase per livello, quella che va in cima al brief\n\n" +
+      "Chiudi con una tabella: pubblico → livelli in ordine di priorità.",
+  },
+  {
+    id: "angoli-per-livello",
+    category: "lancio",
+    name: "4 · Angoli da testare",
+    tagline: "I primi angoli, per pubblico e per livello",
+    description:
+      "I 2-3 angoli migliori per ogni incrocio pubblico × livello, con la credenza da far passare, " +
+      "l'emozione, la prova su cui poggiano e 3 hook già scritti. " +
+      "Gli angoli che ripetono il messaggio saturo del mercato vengono scartati con il motivo. " +
+      "Si deposita in Bibbia → Angle.",
+    icon: "◆",
+    minutes: 5,
+    kind: "generation",
+    tier: "reasoning",
+    useBrand: true,
+    useWeb: true,
+    dottrina: "consapevolezza",
+    deposita: { path: "04-strategia/angle", titolo: "Angle" },
+    fields: [
+      { name: "pubblico", label: "Pubblico", type: "textarea", required: true, max: 300, placeholder: "Il pubblico su cui generare gli angoli" },
+      { name: "livelli", label: "Livelli da coprire", type: "chips", options: ["Ignaro", "Consapevole del problema", "Consapevole della soluzione", "Consapevole del prodotto", "Pronto a comprare"], hint: "Quale livello di consapevolezza attaccare." },
+      { name: "lamentele", label: "Lamentele sui concorrenti", type: "textarea", max: 400, placeholder: "Le cose di cui i clienti si lamentano dei prodotti esistenti", hint: "Opzionale: se le lasci vuote le prendo dalla ricerca in Bibbia." },
+    ],
+    system:
+      "Sei un direttore creativo di direct response. Produci angoli TESTABILI, non temi. " +
+      "Un angolo è una credenza che il lettore deve accettare, non un aggettivo. " +
+      "Scarti esplicitamente gli angoli che ripetono il messaggio già saturo del mercato, dicendo perché. " +
+      "Gli hook li scrivi con le parole del cliente: niente gergo, niente aggettivi da azienda.",
+    promptTemplate:
+      "Genera gli angoli da testare per primi.\n\nPUBBLICO: {{pubblico}}\nLIVELLI: {{livelli}}\nLAMENTELE SUI CONCORRENTI: {{lamentele}}\n\n" +
+      "Per ogni livello, i 2-3 angoli migliori. Per ognuno:\n" +
+      "1. **Nome dell'angolo** — corto, riconoscibile\n" +
+      "2. **La credenza** — l'unica cosa che deve credere perché l'angolo funzioni\n" +
+      "3. **L'emozione dominante**\n" +
+      "4. **Su cosa poggia** — meccanismo o prova che lo rende credibile\n" +
+      "5. **Da quale lamentela parte**, se ne sfrutta una\n" +
+      "6. **3 hook** — con le sue parole, che fermano lo scroll\n" +
+      "7. **Formato che gli calza** — statica, video, nativa lunga, advertorial\n\n" +
+      "Chiudi con: i 4 angoli da produrre per primi, uno per riga, con una riga di motivo ciascuno.",
+  },
+  {
+    id: "lettura-segnali",
+    category: "lancio",
+    name: "5 · Cosa sta favorendo Meta",
+    tagline: "I numeri della prima ondata, tradotti in decisioni",
+    description:
+      "Incolli i numeri degli annunci in corso e ricevi decisioni, non opzioni: cosa scalare, cosa spegnere, " +
+      "cosa non ha ancora avuto una possibilità onesta. In questa fase l'obiettivo non è il profitto: " +
+      "è capire cosa Meta sta premiando. Non si deposita in Bibbia: una decisione è datata, " +
+      "e sostituire quella di ieri cancellerebbe il confronto.",
+    icon: "◐",
+    minutes: 3,
+    kind: "analysis",
+    tier: "reasoning",
+    useBrand: true,
+    fields: [
+      { name: "dati", label: "I numeri, annuncio per annuncio", type: "textarea", required: true, max: 3000, placeholder: "Incolla la tabella: spesa, impression, CTR, hook rate, hold rate, CPC, aggiunte al carrello, acquisti, CPA, ROAS, da quanti giorni gira", hint: "Copia e incolla dal gestore inserzioni." },
+      { name: "cpa_target", label: "CPA che ti va bene", type: "text", required: true, max: 40, placeholder: "Es. 22€" },
+      { name: "landing", label: "Landing in uso", type: "text", max: 200, placeholder: "URL, più eventuali metriche di pagina" },
+    ],
+    system:
+      "Sei un analista di media a pagamento. Dai decisioni e azioni, non opzioni. " +
+      "Separi il segnale dal rumore in base a quanto ha speso e da quanto gira ogni annuncio: " +
+      "se un dato è troppo sottile per decidere, scrivi «continua a girare» e dichiari la soglia che lo renderebbe una decisione. " +
+      "Non inventare numeri che non ti sono stati dati.",
+    promptTemplate:
+      "Leggi i segnali della prima ondata.\n\nDATI:\n{{dati}}\n\nCPA ACCETTABILE: {{cpa_target}}\nLANDING: {{landing}}\n\n" +
+      "Consegna:\n" +
+      "1. **Cosa sta favorendo Meta** — quali annunci, angoli e formati stanno prendendo spesa e vendite. Segnala cosa non ha ancora avuto una possibilità onesta.\n" +
+      "2. **Su cosa raddoppiare** — cosa scalare o duplicare, cosa spegnere. Preciso.\n" +
+      "3. **L'angolo che vince** — se ce n'è uno, e come allineare la landing sezione per sezione (titolo, sottotitolo, ordine delle prove, immagini).\n" +
+      "4. **Modifiche alla landing** — cosa provare dopo, in base ai punti di abbandono.\n" +
+      "5. **Pronto per il video?** — per ogni angolo dentro il CPA, un brief creativo di una riga.\n" +
+      "6. **Se non funziona niente** — quali pubblici, livelli e angoli pescare dalla ricerca, in ordine.",
+  },
+  {
+    id: "advertorial",
+    category: "copy",
+    name: "Advertorial in 10 beat",
+    tagline: "La pagina lunga che chiude",
+    description:
+      "La pagina dove atterra chi clicca l'ad, scritta nei 10 beat: hook, situazione, meccanismi falliti, " +
+      "causa profonda, meccanismo unico, trasformazione graduale, obiezioni, ancoraggio del prezzo, " +
+      "garanzia, commenti. Ogni beat è etichettato, così si vede quale pezzo fa quale lavoro.",
+    icon: "▤",
+    minutes: 8,
+    kind: "generation",
+    tier: "reasoning",
+    useBrand: true,
+    dottrina: "advertorial",
+    fields: [
+      F_PRODOTTO,
+      F_TARGET,
+      { name: "nemico", label: "Il nemico comune", type: "text", max: 160, placeholder: "Es. l'industria che vende cerotti che non funzionano", hint: "Contro cosa si schiera tutta la pagina. Opzionale: se lo lasci vuoto lo ricavo dalla Bibbia." },
+      { name: "causa", label: "La causa profonda", type: "textarea", max: 300, placeholder: "Il vero motivo per cui niente ha funzionato finora", hint: "Se non la sai, la propongo io dalla ricerca — ma controllala: è il perno di tutta la pagina." },
+      { name: "prezzi", label: "Cosa costano le alternative", type: "textarea", max: 300, placeholder: "Es. dentista 900€, clinica del sonno 1400€, apparecchio su misura 2200€", hint: "Serve per l'ancoraggio: senza questi numeri il nostro prezzo non significa niente." },
+    ],
+    system:
+      "Sei un copywriter di direct response che scrive advertorial lunghi. " +
+      "Scrivi in prima persona con la voce del cliente, come una persona vera che racconta, non come un'azienda. " +
+      "Linguaggio semplicissimo, frasi che scorrono. Numeri sempre in cifre. Niente trattini lunghi. " +
+      "Niente frasi di una parola sola: spezzano il ritmo e suonano da pubblicità. Niente P.S.",
+    promptTemplate:
+      "Scrivi l'advertorial completo.\n\nPRODOTTO: {{prodotto}}\nA CHI: {{target}}\nNEMICO COMUNE: {{nemico}}\n" +
+      "CAUSA PROFONDA: {{causa}}\nCOSA COSTANO LE ALTERNATIVE: {{prezzi}}\n\n" +
+      "Prima di scrivere, dichiara in UNA riga: avatar, desiderio, nemico comune, causa profonda, la credenza da far passare. " +
+      "Poi 3 titoli fra cui scegliere. Poi la pagina intera, con ogni beat etichettato così: [BEAT 4 — CAUSA PROFONDA].",
+  },
+  {
+    id: "trapianto-struttura",
+    category: "copy",
+    name: "Trapianto di struttura",
+    tagline: "Lo scheletro di un'ad che vince, il nostro contenuto",
+    description:
+      "Incolli un'ad che sta girando bene, anche di un'altra categoria. Ne estraggo lo SCHELETRO — tipo di apertura, " +
+      "sequenza dei beat, arco emotivo, dove cadono le prove, come insegna il meccanismo — e lo riempio con la ricerca " +
+      "del tuo brand. Stessa architettura, casa nostra: niente di quello che dice resta.",
+    icon: "◫",
+    minutes: 6,
+    kind: "generation",
+    tier: "reasoning",
+    useBrand: true,
+    dottrina: "nativa",
+    fields: [
+      { name: "donatore", label: "L'ad che funziona", type: "textarea", required: true, max: 8000, placeholder: "Incolla qui il testo dell'ad. Può essere di qualunque settore.", hint: "Di cosa parla non conta: quello che prendiamo è come è costruita." },
+      { name: "formato", label: "Cosa devo produrre", type: "chips", required: true, options: ["Ad nativa (post lungo)", "Script video", "Advertorial (pagina)"] },
+      F_TARGET,
+      { name: "livello", label: "Livello di consapevolezza", type: "chips", options: ["Ignaro", "Consapevole del problema", "Consapevole della soluzione", "Consapevole del prodotto", "Pronto a comprare"] },
+    ],
+    system:
+      "Sei un analista di direct response. Lavori in due tempi e li mostri tutti e due. " +
+      "Prima SEPARI: cosa è specifico di quella categoria e va buttato, cosa è struttura e si trasporta. " +
+      "Poi TRAPIANTI: stessa sequenza di beat, stesso tipo di apertura, stesso arco emotivo, stessa posizione delle prove, " +
+      "stessa lunghezza entro il 10%, ma ogni scena, dettaglio e parola sono del nostro brand. " +
+      "Se una riga potesse essere messa accanto all'originale e riconosciuta come riscrittura, riscrivila più a fondo.",
+    promptTemplate:
+      "Trapianta questa struttura.\n\nAD DONATRICE:\n{{donatore}}\n\n" +
+      "DA PRODURRE: {{formato}}\nA CHI: {{target}}\nLIVELLO: {{livello}}\n\n" +
+      "PARTE A — **Cosa si butta**: prodotto, claim, nomi e dettagli che valgono solo per quella categoria. Elenco breve.\n\n" +
+      "PARTE B — **Lo scheletro**: tipo di apertura e perché ferma lo scroll (il congegno, non l'argomento); " +
+      "la sequenza dei beat numerata con il peso in parole di ognuno; l'arco emotivo con il punto più basso e la svolta; " +
+      "i cerchi aperti e dove si chiudono; come insegna il meccanismo; dove cadono le prove; quali obiezioni anticipa e in che punto; " +
+      "le 3-5 mosse che fanno il lavoro pesante e che la ricostruzione DEVE mantenere.\n\n" +
+      "PARTE C — **Il pezzo nuovo**, completo, che segue lo scheletro beat per beat con il nostro contenuto.",
+  },
+
 ];
 
 export function toolsByCategory(categoryId: string): ToolSpec[] {

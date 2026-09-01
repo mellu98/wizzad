@@ -304,6 +304,41 @@ Le esecuzioni sono salvate in `tool_runs` con brief, output, modello e costo.
 
 Il registry sta in `dashboard/lib/tools/registry.ts` ed è solo dati: il prompt si costruisce server-side.
 
+## Il lancio — la ricerca che si accumula nella Bibbia
+
+Categoria `/tools/lancio`, cinque passi in ordine: ricerca di mercato → i 5 pubblici → mappa della consapevolezza → angoli da testare → lettura dei segnali. È la sequenza di lancio di un prodotto, modellata su un metodo che dice «esegui il passo 1 in una chat, incolla l'output in un progetto, esegui gli altri lì dentro così ogni passo si somma».
+
+**In Jarvis quel progetto è la Bibbia.** Un tool che dichiara `deposita` porta il suo output in una sezione precisa (`/api/tools/deposita`, codice `lib/tools/deposita.ts`), e il passo successivo ci legge dentro tramite il contesto brand. Senza questo campo ogni tool leggeva la Bibbia e non ci scriveva mai: la ricerca non si accumulava, si rifaceva.
+
+Tre regole del deposito, nessuna di comodo: **prima di sostituire si fa il backup** in `bibbia_versions` (e se il backup fallisce non si scrive); **le sezioni bloccate diventano proposte**, come per qualunque agente — un tool non ha più autorità di Hermes; **update-o-insert, mai upsert**, per l'indice a espressione già documentato. Lo dichiarano solo i tool che producono *conoscenza di brand*: uno script è materiale, non verità, e metterlo in Bibbia sporcherebbe la fonte da cui leggono tutti gli altri.
+
+La lettura dei segnali (passo 5) **non** deposita: una decisione è datata, e sostituire quella di ieri cancellerebbe il confronto.
+
+### Le due coordinate di Schwartz
+
+`lib/studio/consapevolezza.ts` (**puro**, prove in `scripts/prova-consapevolezza.ts`). La piramide (`angoli.ts`) dice *cosa* promettere; mancavano le altre due:
+
+- la **consapevolezza** è del lettore e decide il **lavoro** dell'ad — cinque livelli, ognuno con un lavoro solo, come apre, che prova regge e cosa si rompe se lo sbagli. Volume e intenzione sono inversi: l'ignaro è tanti con poca intenzione, il pronto è pochi con tanta;
+- la **sofisticazione** è del **mercato** e decide *quanto* differenziarsi. Non si sceglie: si legge da cosa dicono le ads che girano adesso — `stadioDaMercato()` la ricava dalle letture del Brandtracker (quante nominano un meccanismo, quanti angoli distinti) e sotto `ADS_PER_LEGGERE` dichiara di non saperlo.
+
+Le due si sommano: `briefing(livello, stadio)` restituisce compito, cosa evitare e difficoltà — ignaro × stadio 5 è la casella più cara e manda al formato lungo, non a una statica. `ordineLivelli(stadio)` decide da quale livello partire: in un mercato giovane dal problema, in uno maturo dalla soluzione. **Un'ad scritta al livello sbagliato non fallisce con un errore: gira, spende e non converte**, e il rapporto dice «creatività debole».
+
+I tool che ne hanno bisogno dichiarano `dottrina: "consapevolezza"`: il blocco entra nel system prompt **costruito dal modulo** (`lib/tools/dottrina.ts`), non ricopiato a mano — così una soglia che cambia cambia anche nel prompt, e il tool non resta a chiedere una cosa diversa da quella che il controllore verifica.
+
+### L'advertorial in 10 beat
+
+`lib/studio/advertorial.ts` (**puro**, prove in `scripts/prova-advertorial.ts`), tool `copy/advertorial`. È **separato da `nativa.ts` di proposito**: l'ad nativa vive nel feed e *vieta* prezzo, garanzia, urgenza e CTA dura; l'advertorial è la pagina dove si atterra e le *esige*. Regole opposte, stessa voce — condividono solo `voce()`.
+
+Dieci beat con obiettivo, regola, errore tipico e peso; `controlla()` ferma su tre cose che si vedono solo a pagina finita: **la colpa addosso al lettore** nel beat della causa, **la guarigione dal primo giorno** nella trasformazione, **il prezzo scritto prima dell'ancoraggio** — un prezzo senza metro accanto non significa niente, e una volta letto non si ancora più. Avvisa su: nessuna scena nel beat 2 (un'ora, un giorno, un luogo), meccanismo senza numeri, meno di cinque testimoni distinti, commenti tutti entusiasti.
+
+Le due leve psicologiche del metodo — il *divario* fra punto A e punto B, la *soglia del dolore* — vivono nelle regole dei beat 2 e 3, non in una funzione: una `calcolaDivario()` restituirebbe un numero inventato.
+
+Nota tecnica emersa dalle prove: una sonda su uno stem troncato («impegnat») **non chiude con `\b`** — dopo lo stem c'è una lettera, quindi lì il confine di parola non esiste e la sonda non matcherebbe mai. Un controllo che tace sembra un controllo che passa.
+
+### Il trapianto di struttura
+
+Tool `copy/trapianto-struttura`: si incolla un'ad che funziona, anche di un'altra categoria; il tool separa cosa è specifico di quel settore (si butta) da cosa è struttura (si trasporta — apertura, sequenza dei beat, arco emotivo, posizione delle prove, come insegna il meccanismo) e ricostruisce con il contenuto della nostra Bibbia. Stessa architettura, casa nostra.
+
 ## Proof of execution
 
 Ogni risultato deve distinguere chiaramente:

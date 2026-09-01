@@ -18,8 +18,35 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
   const [filling, setFilling] = useState(false);
   const [fillNote, setFillNote] = useState<string | null>(null);
   const [recovering, setRecovering] = useState(false);
+  // Il deposito in Bibbia: e' il passo che rende la sequenza di lancio una
+  // cosa che si ACCUMULA. Senza, ogni tool leggeva la Bibbia e non ci
+  // scriveva mai — quindi la ricerca non si sommava, si rifaceva.
+  const [dep, setDep] = useState<"no" | "vai" | "fatto" | "proposta">("no");
+  const [depNota, setDepNota] = useState<string | null>(null);
 
   const set = (name: string, v: string) => setValues((s) => ({ ...s, [name]: v }));
+
+  async function deposita() {
+    if (!result?.runId || dep === "vai") return;
+    setDep("vai"); setDepNota(null);
+    try {
+      const r = await fetch("/api/tools/deposita", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ runId: result.runId }),
+      });
+      const j = await r.json();
+      if (!j.ok) { setDep("no"); setDepNota(j.error); return; }
+      setDep(j.modo === "proposta" ? "proposta" : "fatto");
+      setDepNota(j.modo === "proposta"
+        ? "La sezione è bloccata, quindi è diventata una proposta: la approvi dal Centro Approvazioni."
+        : j.backup
+          ? "Scritta. Il contenuto che c'era prima è nello storico della sezione: si torna indietro quando serve."
+          : "Scritta. La sezione era vuota.");
+    } catch (e) {
+      setDep("no");
+      setDepNota(e instanceof Error ? e.message : String(e));
+    }
+  }
   const missing = spec.fields.filter((f) => f.required && !(values[f.name] ?? "").trim());
   const canRun = missing.length === 0 && !busy;
 
@@ -199,6 +226,25 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
             </span>
             <button className="tr-copy" onClick={copy}>{copied ? "copiato ✓" : "copia"}</button>
           </div>
+
+          {/* Il deposito lo offrono solo i tool che producono CONOSCENZA di
+              brand. Uno script o una pagina sono materiale, non verità del
+              brand: metterli in Bibbia sporcherebbe la fonte da cui leggono
+              tutti gli altri. */}
+          {spec.deposita && result.runId && (
+            <div className="tr-dep">
+              <span>
+                Questo risultato appartiene alla Bibbia → <b>{spec.deposita.titolo}</b>.
+                Depositarlo è ciò che fa leggere i tool successivi dentro questa ricerca invece di rifarla.
+              </span>
+              <button className="tr-dep-b" onClick={() => void deposita()}
+                disabled={dep === "vai" || dep === "fatto" || dep === "proposta"}>
+                {dep === "vai" ? "…" : dep === "fatto" ? "in Bibbia ✓" : dep === "proposta" ? "proposta depositata ✓" : "Salva nella Bibbia"}
+              </button>
+            </div>
+          )}
+          {depNota && <p className="tr-dep-n">{depNota}</p>}
+
           <Markdown className="tr-md">{result.output}</Markdown>
         </section>
       )}

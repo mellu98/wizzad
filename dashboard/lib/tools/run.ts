@@ -8,6 +8,7 @@ import { modelForTier } from "@/lib/agents";
 import type { ToolSpec } from "@/lib/tools/registry";
 import { brandAttivo } from "@/lib/brand";
 import { istruzioneLingua } from "@/lib/lingue";
+import { dottrinaPer } from "@/lib/tools/dottrina";
 import { linguaBrand } from "@/lib/lingua-attiva";
 
 
@@ -102,7 +103,11 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
   }
   if (wantsMetrics) tools.push(METRICHE_TOOL);
 
-  const system = spec.system + (spec.useBrand ? await brandContext(sb, BRAND) : "") +
+  // La dottrina si COSTRUISCE dal modulo puro che la definisce, invece di
+  // stare ricopiata nel testo del tool: se domani cambia una soglia, il prompt
+  // che la chiede cambia con lei e non resta a chiedere una cosa diversa da
+  // quella che il controllore verifica.
+  const system = spec.system + dottrinaPer(spec.dottrina) + (spec.useBrand ? await brandContext(sb, BRAND) : "") +
     "\n\n" + istruzioneLingua(await linguaBrand(BRAND)) +
     "\n\nConsegna SOLO il materiale richiesto in markdown pulito, pronto da usare: " +
     "niente preamboli tipo 'ecco il tuo script', niente meta-commenti sul lavoro svolto.";
