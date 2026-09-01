@@ -16645,3 +16645,73 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 }
 .fw-piano-att { margin: 4px 0 0; font-size: 10.5px; line-height: 1.45; color: var(--ink-muted); font-style: italic; }
 .fw-piani-nota { margin: 0 0 26px; font-size: 11.5px; line-height: 1.55; color: var(--ink-muted); }
+
+/* Studio → Controllo: il setup guidato del contesto */
+.ctl-testa {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 14px 16px; margin-bottom: 16px; border-radius: 14px;
+  border: 1px solid var(--border); background: var(--surface);
+}
+.ctl-testa.ctl-al-buio { border-color: var(--bad); }
+.ctl-quota { display: flex; flex-direction: column; line-height: 1.1; }
+.ctl-quota b { font-size: 26px; font-variant-numeric: tabular-nums; }
+.ctl-quota span { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted); }
+.ctl-riassunto { flex: 1 1 320px; margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink); }
+
+.ctl-passi { list-style: none; margin: 0 0 26px; padding: 0; display: grid; gap: 8px; }
+.ctl-passo {
+  display: flex; align-items: flex-start; gap: 11px;
+  padding: 11px 13px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+}
+.ctl-passo.fatto { opacity: .55; }
+.ctl-passo.ctl-ferma:not(.fatto) { border-color: var(--bad); }
+.ctl-nodo {
+  flex: 0 0 auto; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-hover); color: var(--accent); font-size: 11px;
+}
+.ctl-passo.fatto .ctl-nodo { color: var(--good, var(--accent)); }
+.ctl-corpo { flex: 1 1 auto; min-width: 0; }
+.ctl-riga { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ctl-riga b { font-size: 13px; }
+.ctl-tag {
+  padding: 1px 6px; border-radius: 5px; background: var(--surface-hover);
+  font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-muted);
+}
+.ctl-passo.ctl-ferma:not(.fatto) .ctl-tag { background: var(--bad); color: #fff; }
+.ctl-quanto { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ctl-cosa { margin: 3px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-secondary); }
+.ctl-senza { margin: 5px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--ink-muted); font-style: italic; }
+.ctl-cta { flex: 0 0 auto; align-self: center; white-space: nowrap; }
+
+.ctl-bibbia, .ctl-cosa-legge {
+  padding: 13px 15px; margin-bottom: 18px; border: 1px solid var(--border);
+  border-radius: 14px; background: var(--surface);
+}
+.ctl-bibbia h3, .ctl-cosa-legge h3 {
+  margin: 0 0 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase;
+}
+.ctl-bibbia p, .ctl-cosa-legge p { margin: 0 0 10px; font-size: 11.5px; line-height: 1.55; }
+.ctl-bibbia ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ctl-bibbia li { display: flex; gap: 9px; align-items: baseline; flex-wrap: wrap; font-size: 12px; }
+.ctl-bibbia li span { color: var(--ink-muted); font-size: 11.5px; }
+.ctl-griglia { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.ctl-peso { padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.ctl-peso > b { display: block; margin-bottom: 6px; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.ctl-peso ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.ctl-peso li { font-size: 11px; line-height: 1.45; }
+.ctl-peso li code { display: block; font-size: 10.5px; color: var(--ink); }
+.ctl-peso li span { color: var(--ink-muted); }
+.fw-controllo {
+  margin: 0 0 20px; padding: 10px 13px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); font-size: 11.5px; line-height: 1.55; color: var(--ink-muted);
+}
+.fw-controllo a { color: var(--accent); font-weight: 600; }
+.ctl-come {
+  padding: 1px 6px; border-radius: 5px; background: var(--surface-hover);
+  font-size: 10px; font-style: normal; letter-spacing: .04em; color: var(--ink-muted);
+}
+.ctl-come-fonti { color: var(--accent); }
+.ctl-come-persona { color: var(--bad); }
+.ctl-bibbia > p:last-child { margin: 10px 0 0; }
+.ctl-bibbia a { color: var(--accent); }

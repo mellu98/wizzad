@@ -8,6 +8,7 @@ import { descriviPersonaggio, etichettaRiferimenti } from "./formati";
 import { fotoProdotto } from "./prodotto-refs";
 import { avviaImmagine } from "./jobs";
 import { lingua, istruzioneLingua } from "@/lib/lingue";
+import { montaContesto, dichiaraBuchi, PERCORSI as PERCORSI_BIBBIA } from "./contesto-bibbia";
 
 // Le ad statiche in blocco, partendo da ad che già funzionano.
 //
@@ -205,15 +206,20 @@ export async function chiaveClaude(): Promise<{ ok: true; apiKey: string; model:
   return { ok: true, apiKey: secrets.api_key, model: config.model || "claude-sonnet-5" };
 }
 
-/** Il contesto di marca dalla Bibbia: prodotto, pubblico, prove reali. */
+/**
+ * Il contesto di marca dalla Bibbia: prodotto, pubblico, prove reali.
+ *
+ * La definizione di «contesto di marca» e' una sola e sta in
+ * `contesto-bibbia.ts`. Qui c'era un filtro per prefisso che tagliava fuori i
+ * dati canonici, ed e' il motivo per cui una statica non citava mai un numero.
+ */
 export async function contestoMarca(brand: string): Promise<string> {
   try {
     const { data } = await getServerSupabase()
-      .from("bibbia_sections").select("path, content").eq("brand", brand);
-    return ((data as { path: string; content: string | null }[] ?? [])
-      .filter((s) => /^0[0125]-/.test(s.path) && (s.content ?? "").trim())
-      .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 700)}`)
-      .join("\n\n")).slice(0, 6000);
+      .from("bibbia_sections").select("path, content").eq("brand", brand).in("path", PERCORSI_BIBBIA);
+    const c = montaContesto((data as { path: string; content: string | null }[]) ?? [],
+      { budget: 6000, perSezione: 700 });
+    return [c.testo, dichiaraBuchi(c)].filter(Boolean).join("\n\n");
   } catch {
     return "";
   }

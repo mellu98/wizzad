@@ -135,6 +135,15 @@ export default async function FrameworkPage() {
           quale BISOGNO l'ad sta parlando — e sono i piani a spiegare perche'
           due ads con la stessa struttura vivono tre settimane e tre anni.
           Misurato su ads reali col loro tempo in aria. */}
+      {/* Una struttura non basta: il risultato lo decide il contesto che il
+          brand ha dato. Il rimando sta qui perche' e' il momento in cui si
+          sceglie da cosa partire. */}
+      <p className="fw-controllo">
+        <Link href="/studio/controllo">◎ {t("Quanto e' controllato il tuo risultato")}</Link>
+        {" — "}
+        {t("una struttura decide l'ordine delle informazioni, non il loro contenuto: quello arriva dalla Bibbia e dal preset. Qui c'e' cosa manca.")}
+      </p>
+
       <div className="mdl-sep">
         <h2>{t("A quale bisogno stai parlando")}</h2>
         <p>{t("Più il piano è basso, più il clic è veloce e più storia devi pagare. Più è alto, più il clic è lento e meno devi dimostrare. Non è una scala di qualità: è il prezzo diverso che due piani chiedono per la stessa longevità.")}</p>

@@ -1,4 +1,5 @@
 import "server-only";
+import { montaContesto, dichiaraBuchi, PERCORSI as PERCORSI_BIBBIA } from "@/lib/studio/contesto-bibbia";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { costEur } from "@/lib/hermes-run";
@@ -46,21 +47,21 @@ function buildPrompt(spec: ToolSpec, values: Record<string, string>): string {
 // Contesto brand dalla Bibbia: dà al tool il tono, il prodotto e l'avatar reali
 // invece di farglieli inventare.
 async function brandContext(sb: ReturnType<typeof getServerSupabase>, BRAND: string): Promise<string> {
-  // I path sono annidati (es. "01-product/benefici"): prendo tutte le sezioni
-  // dei gruppi rilevanti e tengo solo quelle davvero compilate.
-  const GROUPS = ["00-brand-core", "01-product", "02-avatar", "05-art-direction"];
+  // La definizione di «contesto brand» e' UNA, in `contesto-bibbia.ts`.
+  // L'elenco di gruppi che stava qui escludeva i dati canonici (gruppo 06) e
+  // la strategia (04): un tool che scrive copy non vedeva ne' i numeri veri
+  // ne' l'angolo del brand.
   const { data } = await sb
     .from("bibbia_sections")
-    .select("path, title, content")
+    .select("path, content")
     .eq("brand", BRAND)
-    .order("path");
-  const rows = (data as { path: string; title: string; content: string | null }[] | null) ?? [];
-  const filled = rows.filter(
-    (r) => GROUPS.some((g) => r.path.startsWith(g)) && (r.content ?? "").trim().length > 0
-  );
-  if (filled.length === 0) return "";
-  const body = filled.map((r) => `### ${r.title} (${r.path})\n${(r.content ?? "").slice(0, 2500)}`).join("\n\n");
-  return `\n\n## CONTESTO BRAND (dalla Bibbia — usalo come verità, non inventare dati diversi)\n${body}`;
+    .in("path", PERCORSI_BIBBIA);
+  const c = montaContesto((data as { path: string; content: string | null }[] | null) ?? [],
+    { budget: 9000, perSezione: 2500 });
+  if (c.usate.length === 0) return "";
+  const buchi = dichiaraBuchi(c);
+  return `\n\n## CONTESTO BRAND (dalla Bibbia — usalo come verità, non inventare dati diversi)\n${c.testo}`
+    + (buchi ? `\n\n${buchi}` : "");
 }
 
 export type ToolRunResult = {

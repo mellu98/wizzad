@@ -8,6 +8,7 @@ import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 import { sezioneById } from "@/lib/studio/flows";
 import { ANGOLI, ARCHI, PIANI } from "@/lib/studio/angoli";
+import { montaContesto, dichiaraBuchi, PERCORSI as PERCORSI_BIBBIA } from "@/lib/studio/contesto-bibbia";
 import {
   prontezzaDaScene, briefDaAd, controllaVarianti, VARIANTI,
   TITOLO_META_MAX, DESCRIZIONE_MAX,
@@ -121,19 +122,17 @@ export async function POST(req: Request) {
   // stesso — con le proprie parole al posto di quelle del cliente, che è
   // esattamente il difetto che questo blocco esiste per evitare.
   let voceCliente = "";
+  let buchiBibbia = "";
   {
-    let q = supabase.from("bibbia_sections").select("path, content").eq("brand", BRAND)
-      .in("path", [
-        "02-avatar/linguaggio", "02-avatar/pain-points", "02-avatar/gap-emotivo",
-        "02-avatar/avatar", "04-strategia/angle",
-        "05-art-direction/cosa-non-fare", "05-art-direction/compliance",
-      ]);
+    let q = supabase.from("bibbia_sections").select("path, content")
+      .eq("brand", BRAND).in("path", PERCORSI_BIBBIA);
     q = fid ? q.eq("folder_id", fid) : q.is("folder_id", null);
     const { data } = await q;
-    voceCliente = ((data as { path: string; content: string | null }[] | null) ?? [])
-      .map((r) => `${r.path}:\n${(r.content ?? "").trim().slice(0, 900)}`)
-      .filter((x) => x.split("\n")[1])
-      .join("\n\n");
+    // Un testo principale non ha bisogno del contorno: pesi 1 e 2.
+    const c = montaContesto((data as { path: string; content: string | null }[] | null) ?? [],
+      { budget: 4000, perSezione: 700, finoA: 2 });
+    voceCliente = c.testo;
+    buchiBibbia = dichiaraBuchi(c);
   }
 
   const { data: acc } = await supabase.from("accounts").select("name").eq("brand", BRAND).maybeSingle();
@@ -163,6 +162,7 @@ export async function POST(req: Request) {
     "Niente CTA nelle prime tre righe: quello spazio serve a far continuare, non a far comprare.",
     "Non promettere risultati e non nominare condizioni mediche: si descrive il problema, non si promette l'esito.",
     "Non inventare numeri, studi, premi o testimonianze: se non stanno nel contesto, non esistono.",
+    buchiBibbia,
     `Il titolo sta sotto i ${TITOLO_META_MAX} caratteri e la descrizione sotto i ${DESCRIZIONE_MAX}: oltre, sul feed mobile non si vedono.`,
     "Il titolo chiama il PROBLEMA che chi guarda ha già, non il beneficio del prodotto.",
     `Servono ${VARIANTI} varianti che entrano da porte DIVERSE. Due varianti che dicono la stessa cosa con parole girate sono uno slot sprecato: se ti accorgi che si somigliano, riscrivine una.`,

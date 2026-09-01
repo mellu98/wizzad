@@ -88,6 +88,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
         children: [
           { label: "Avatar", href: "/studio/avatar" },
           { label: "La tua voce", href: "/studio/voce" },
+          { label: "Controllo", href: "/studio/controllo" },
           { label: "Motori e budget", href: "/studio/motori" },
           { label: "Claude via MCP", href: "/studio/collegamenti" },
         ],
@@ -192,6 +193,7 @@ function navPerPiano(piano: string): typeof NAV {
         // dice cosa arriva e cosa si può già fare oggi con Framework e Genera.
         { label: "Brandtracker", ic: "◉", href: "/studio/brandtracker" },
         { label: "Discovery", ic: "☄", href: "/studio/discovery", badge: "A BREVE" },
+        { label: "Controllo", ic: "◎", href: "/studio/controllo" },
         { label: "Motori e budget", ic: "◫", href: "/studio/motori" },
         { label: "Claude via MCP", ic: "✳", href: "/studio/collegamenti" },
       ],

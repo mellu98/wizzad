@@ -31,6 +31,15 @@ export type SezioneBibbia = {
   tipi?: string[];
   /** true se fa parte della ricerca profonda sull'avatar */
   deep?: boolean;
+  /**
+   * true se questa sezione la scrive SOLO una persona.
+   *
+   * Non e' prudenza generica: vale per i dati canonici, che sono numeri
+   * verificabili. Farli scrivere a un modello leggendo una landing produce
+   * numeri plausibili — ed e' esattamente il caso peggiore, perche' poi ogni
+   * ad li cita come se fossero veri.
+   */
+  soloUmano?: boolean;
 };
 
 export const gruppoDi = (path: string) => path.split("/")[0];
@@ -184,6 +193,26 @@ const RAMI: SezioneBibbia[] = [
     hint: "Cosa si compra davvero: uso, aggiornamenti, supporto.",
     descrizione: "Cosa comprende l'acquisto di un prodotto digitale: tipo di licenza o abbonamento, su quanti dispositivi o progetti, aggiornamenti inclusi, supporto, politica di rimborso.",
   },
+  // ── Le tre che il catalogo non nominava ─────────────────────────────────
+  // Esistevano come righe nel database e si compilavano da `/bibbia`, ma senza
+  // hint, senza posto nell'ordine e fuori da ogni percorso guidato. Sono anche
+  // tre delle otto sezioni senza cui il copy si scrive al buio.
+  {
+    path: "06-base-dati/dati-canonici", titolo: "I numeri veri", chiave: "daticanonici",
+    soloUmano: true,
+    hint: "I numeri che puoi dimostrare: durata della prova, quantita' nella confezione, prezzo, tempi di consegna, percentuali con la fonte accanto. Uno per riga. Se un numero non lo puoi provare, non scriverlo qui.",
+    descrizione: "NON compilare questa sezione automaticamente: contiene i numeri che ogni ad citera' come veri, e vanno verificati da una persona.",
+  },
+  {
+    path: "05-art-direction/cosa-non-fare", titolo: "Cosa non fare", chiave: "cosanonfare",
+    hint: "I divieti del brand: parole che non usate mai, promesse che non fate, toni che non vi appartengono, confronti che non volete. Uno per riga.",
+    descrizione: "Ricava dai materiali del brand cosa NON viene mai detto o mostrato: registri assenti, promesse che il brand evita, confronti che non fa. Non inventare divieti: scrivi solo quelli deducibili dalle fonti.",
+  },
+  {
+    path: "05-art-direction/compliance", titolo: "Compliance", chiave: "compliance",
+    hint: "Cosa non si puo' affermare nella tua categoria senza farsi bloccare o denunciare: claim sanitari, promesse di guadagno, prima/dopo, garanzie di risultato.",
+    descrizione: "Elenca i limiti pubblicitari della categoria di questo brand: quali affermazioni sono vietate o rischiose sulle piattaforme, e con quale formulazione si dicono le stesse cose in modo ammesso.",
+  },
 ];
 
 /** Tutte le sezioni previste per un tipo di attività. */
@@ -197,13 +226,30 @@ export function sezioniPerTipo(tipo: string | null | undefined): SezioneBibbia[]
   return [...TRONCO, ...AVATAR_DEEP, ...RAMI].filter(filtro);
 }
 
-/** Le sezioni che si compilano dalle fonti (tutte tranne la ricerca profonda). */
+/**
+ * Le sezioni che si compilano dalle fonti: tutte tranne la ricerca profonda e
+ * quelle che deve scrivere una persona.
+ */
 export const sezioniDaFonti = (tipo: string | null | undefined) =>
-  sezioniPerTipo(tipo).filter((s) => !s.deep);
+  sezioniPerTipo(tipo).filter((s) => !s.deep && !s.soloUmano);
 
 /** Le sezioni della ricerca profonda sull'avatar. */
 export const sezioniDeep = (tipo: string | null | undefined) =>
-  sezioniPerTipo(tipo).filter((s) => s.deep);
+  sezioniPerTipo(tipo).filter((s) => s.deep && !s.soloUmano);
+
+/**
+ * Come si compila una sezione: dalle fonti, con la ricerca profonda, o solo a
+ * mano.
+ *
+ * Serve al setup guidato: dire «ti mancano otto sezioni» senza dire quali si
+ * riempiono da sole e' il modo di farne compilare zero.
+ */
+export function comeSiCompila(path: string): "fonti" | "profonda" | "persona" | null {
+  const s = [...TRONCO, ...AVATAR_DEEP, ...RAMI].find((x) => x.path === path);
+  if (!s) return null;
+  if (s.soloUmano) return "persona";
+  return s.deep ? "profonda" : "fonti";
+}
 
 /**
  * Una sezione NON è del tipo scelto?

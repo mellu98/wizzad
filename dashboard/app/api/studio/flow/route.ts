@@ -7,6 +7,7 @@ import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import { flowById, sezioneById, sezioneDiScena, sezioniDelFlow } from "@/lib/studio/flows";
+import { montaContesto, dichiaraBuchi, PERCORSI as PERCORSI_BIBBIA } from "@/lib/studio/contesto-bibbia";
 import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/prompting";
 import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
@@ -77,11 +78,10 @@ export async function POST(req: Request) {
     }
     const { FLOWS } = await import("@/lib/studio/flows");
     const bib = await supabase.from("bibbia_sections").select("path, content")
-      .eq("brand", BRAND).is("folder_id", null);
-    const contestoB = (((bib.data as { path: string; content: string | null }[]) ?? [])
-      .filter((s) => /^(00-brand-core|01-product|02-avatar|04-strategia)/.test(s.path) && (s.content ?? "").trim())
-      .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 600)}`)
-      .join("\n\n")).slice(0, 5000);
+      .eq("brand", BRAND).is("folder_id", null).in("path", PERCORSI_BIBBIA);
+    // Scegliere un flow non richiede il contorno: bastano i pesi 1 e 2.
+    const contestoB = montaContesto((bib.data as { path: string; content: string | null }[]) ?? [],
+      { budget: 5000, perSezione: 600, finoA: 2 }).testo;
     const catalogo = FLOWS.map((f) => `- ${f.id}: ${f.nome}. Quando: ${f.quando}`).join("\n");
     const brief = String(body.angolo ?? "").trim();
     type RispostaAI = { content?: { type: string; text?: string }[]; usage?: { input_tokens: number; output_tokens: number }; error?: { message?: string } };
@@ -284,13 +284,20 @@ export async function POST(req: Request) {
     // cambia il copy alla radice — un corso non ha unboxing.
     const rigaTipo = istruzioneTipo((acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita);
 
-    let bibQ = supabase.from("bibbia_sections").select("path, content").eq("brand", (await brandAttivo()));
+    // Il contesto di marca ha UNA definizione, in `contesto-bibbia.ts`. Il
+    // filtro per prefisso che stava qui escludeva `06-base-dati/dati-canonici`
+    // — cioe' i numeri veri del brand — mentre il prompt qui sotto dice «non
+    // inventare numeri». Le due cose insieme facevano un'ad senza numeri.
+    let bibQ = supabase.from("bibbia_sections").select("path, content")
+      .eq("brand", (await brandAttivo())).in("path", PERCORSI_BIBBIA);
     bibQ = fidBibbia ? bibQ.eq("folder_id", fidBibbia) : bibQ.is("folder_id", null);
     const bib = await bibQ;
-    const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
-      .filter((s) => /^0[0125]-/.test(s.path) && (s.content ?? "").trim())
-      .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 800)}`)
-      .join("\n\n")).slice(0, 7000);
+    const ctxB = montaContesto((bib.data as { path: string; content: string | null }[]) ?? [],
+      { budget: 7000, perSezione: 800 });
+    const contesto = ctxB.testo;
+    // Cosa il modello NON sa, detto in chiaro: una sezione vuota, in silenzio,
+    // il modello non la distingue da una sezione che non esiste, e la inventa.
+    const buchiBibbia = dichiaraBuchi(ctxB);
 
     // Le battute di una stessa sezione: scene consecutive con lo stesso
     // `section` sono UNA sezione spezzata in parti, e ogni parte ha il suo
@@ -408,6 +415,7 @@ export async function POST(req: Request) {
         ? `FORMATO A DUE VOCI (${due.conduce}${nomeHost ? ` = ${nomeHost}` : ""} e ${due.risponde}${nomeOspite ? ` = ${nomeOspite}` : ""}): scrivi un'INTERVISTA vera, non un monologo spezzato a metà. Chi conduce fa domande corte e specifiche, incalza («e questo cosa cambia?»), riassume per il pubblico — e non vende MAI: se lodasse il prodotto smetterebbe di essere credibile, e con lui tutta l'ad. Chi risponde porta il contenuto, il meccanismo e l'offerta. Ogni domanda deve APRIRE la risposta che viene dopo: una domanda che non serve a niente si sente subito. Alterna, ma non a turni fissi — le risposte importanti possono durare più battute.`
         : "",
       "Non inventare MAI numeri, studi, testimonianze o premi: se una sezione li richiede e non li trovi nel contesto, scrivi il copy in modo che funzioni senza dati inventati.",
+      buchiBibbia,
       `Formato dell'ad: ${stile.nome} — ${stile.quando}`,
       flow ? `Flow di vendita: ${flow.nome} (${flow.fonte}).` : "",
       angolo ? `ANGOLO da tenere in tutte le sezioni: ${angolo}` : "",
