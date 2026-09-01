@@ -15,9 +15,10 @@ import { useCallback, useEffect, useState } from "react";
 // fonti si completano, e ogni riga dichiara da quale delle due viene.
 
 type Pagina = {
-  id: number; page_id: string; nome: string | null; paesi: string[];
+  id: number; page_id: string; nome: string | null; paesi: string[]; ref_brand_id: number;
   attiva: boolean; ultimo_sync: string | null; ultimo_esito: string | null;
 };
+type Seguito = { id: number; nome: string; relazione: string };
 type Tetto = { fatte: number; restano: number; esaurito: boolean };
 type Token = { valido: boolean; giorni: number | null; urgente: boolean; testo: string };
 
@@ -26,6 +27,8 @@ export default function AdLibraryPannello() {
   const [tetto, setTetto] = useState<Tetto | null>(null);
   const [token, setToken] = useState<Token | null>(null);
   const [pagine, setPagine] = useState<Pagina[]>([]);
+  const [seguiti, setSeguiti] = useState<Seguito[]>([]);
+  const [refBrand, setRefBrand] = useState("");
   const [pid, setPid] = useState("");
   const [nome, setNome] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,14 +50,18 @@ export default function AdLibraryPannello() {
     setTetto(j.tetto as Tetto);
     setToken((j.token as Token) ?? null);
     setPagine((j.pagine as Pagina[]) ?? []);
+    setSeguiti((j.seguiti as Seguito[]) ?? []);
   }, [chiama]);
 
   useEffect(() => { void carica(); }, [carica]);
 
   async function aggiungi() {
-    if (busy || !pid.trim()) return;
+    if (busy || !pid.trim() || !refBrand) return;
     setBusy(true); setMsg(null);
-    const j = await chiama({ azione: "pagina_aggiungi", page_id: pid.trim(), nome: nome.trim() });
+    const j = await chiama({
+      azione: "pagina_aggiungi", page_id: pid.trim(), nome: nome.trim(),
+      ref_brand_id: Number(refBrand),
+    });
     setBusy(false);
     if (!j.ok) { setMsg(j.error); return; }
     setPid(""); setNome("");
@@ -126,11 +133,22 @@ export default function AdLibraryPannello() {
           </p>
 
           <div className="adl-form">
+            {/* Di CHI e' questa pagina non e' un dettaglio anagrafico: e' il
+                brand seguito a dire se e' un concorrente diretto, indiretto o
+                un riferimento, e da quello dipende come verranno letti tutti i
+                suoi angoli. Senza, le sue ads finirebbero fuori dall'arena. */}
+            <select className="tk-input" value={refBrand} onChange={(e) => setRefBrand(e.target.value)}>
+              <option value="">Di quale brand seguito?</option>
+              {seguiti.map((b) => (
+                <option key={b.id} value={b.id}>{b.nome} — {b.relazione}</option>
+              ))}
+            </select>
             <input className="tk-input" value={pid} onChange={(e) => setPid(e.target.value)}
               placeholder="Page id della pagina Meta (solo numeri)" inputMode="numeric" />
             <input className="tk-input" value={nome} onChange={(e) => setNome(e.target.value)}
               placeholder="Nome, per riconoscerla" />
-            <button className="tk-btn" type="button" onClick={() => void aggiungi()} disabled={busy || !pid.trim()}>
+            <button className="tk-btn" type="button" onClick={() => void aggiungi()}
+              disabled={busy || !pid.trim() || !refBrand}>
               + Segui
             </button>
             <button className="sb-all" type="button" onClick={() => void sincronizza()}
@@ -138,6 +156,14 @@ export default function AdLibraryPannello() {
               {busy ? "…" : "↻ Sincronizza"}
             </button>
           </div>
+
+          {seguiti.length === 0 && (
+            <p className="adl-nota">
+              Prima aggiungi almeno un <b>brand seguito</b> qui sotto, dichiarando se è un concorrente
+              diretto, indiretto o un riferimento: è quella scelta a decidere come verranno letti i suoi
+              angoli, e una pagina Meta va sempre agganciata a uno di loro.
+            </p>
+          )}
 
           {pagine.length > 0 && (
             <ul className="adl-pagine">

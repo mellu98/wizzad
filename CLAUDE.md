@@ -1248,7 +1248,30 @@ Le ads si **incollano** — Ctrl+V con uno screenshot negli appunti carica il fi
 
 Le ads si incollano o si caricano **anche** quando l'API c'è, e ogni riga dichiara la sua `fonte` — stessa posizione già presa per gli account seguiti nel Clipping.
 
-Tabelle: `ref_brands`, `ref_ads`, `ref_avvistamenti`, `ref_letture`. View: `v_ref_ad_longevita`, `v_ref_brand_stato`, `v_ref_angoli`.
+### Diretti, indiretti, riferimenti — e l'arena
+
+Un brand seguito dichiara **come** compete, e non è tassonomia: il tracker aggrega gli angoli, e un angolo che regge a lungo si legge come «provato». Ma provato **dove** cambia il consiglio.
+
+- **diretto** — vende la stessa cosa allo stesso cliente;
+- **indiretto** — risolve lo stesso problema in un altro modo, o si prende gli stessi soldi (per un bite anti-russamento: spray, cerotti, cuscini, app, CPAP);
+- **riferimento** — non compete: lo segui per come fa le ads.
+
+`arena()` (puro, in `reftracker-conti.ts`) legge dove vive ogni angolo, e una sola delle quattro risposte è una scoperta:
+
+- **verità di categoria** (diretti *e* indiretti) — parla del problema, non del prodotto: funziona e **non ti distingue**;
+- **scontro frontale** (solo diretti) — lo vince chi ha l'offerta migliore, non l'ad migliore;
+- **varco** (solo indiretti) — il cliente lo ha già in testa e nella tua categoria non lo dice nessuno. È il primo da testare;
+- **fuori categoria** (solo riferimenti) — si ruba il mestiere, non l'argomento: non è una prova.
+
+Due regole ferme: un varco su **una sola ad appena vista non è un varco** — resta `da confermare` finché non ci sono due ads o una che regge `GIORNI_REGGE` giorni, la stessa soglia di `segnale()`; e nell'ordinamento **«forse» non batte «misurato»**, quindi un varco fragile scende di un gradino intero e non scavalca uno scontro frontale provato.
+
+Una **pagina Meta seguita appartiene sempre a un brand tracciato**: è il brand a portare la relazione, e un'ad senza relazione non entra in nessuna delle tre popolazioni — sparirebbe dall'unica lettura per cui esiste.
+
+Un'ad che arriva dall'archivio **non ha immagine** (l'API dà una pagina, non il file): `ref_ads.url` è nullable, con un vincolo che esige almeno `url` o `ad_archive_id`. La card mostra il copy e dichiara cosa manca; la lettura cara — quella che *guarda* — si rifiuta e dice di incollare la schermata.
+
+Gli angoli si aggregano sull'**ultima lettura per ad** (`v_ref_angolo_corrente`): le vecchie restano per il confronto, ma un'ad ha un angolo corrente, non tre. Prima `v_ref_angoli` sommava i giorni su ogni rilettura, e la longevità di un angolo risultava moltiplicata.
+
+Tabelle: `ref_brands` (con `relazione` e `categoria`), `ref_ads`, `ref_avvistamenti`, `ref_letture`. View: `v_ref_ad_longevita`, `v_ref_brand_stato`, `v_ref_angolo_corrente`, `v_ref_angoli`, `v_ref_arena`.
 
 ## Clipping — da lungo a verticale
 

@@ -34,9 +34,13 @@ export async function POST(req: Request) {
   if (body.azione === "stato") {
     const cred = await credenziali();
     const tetto = statoTetto(await chiamateFatte(), cred?.tetto);
-    const { data: pagine } = await supabase.from("ref_pagine")
-      .select("id, page_id, nome, paesi, attiva, ultimo_sync, ultimo_esito, ads_viste")
-      .eq("brand", BRAND).order("id");
+    const [{ data: pagine }, { data: seguiti }] = await Promise.all([
+      supabase.from("ref_pagine")
+        .select("id, page_id, nome, paesi, attiva, ultimo_sync, ultimo_esito, ads_viste, ref_brand_id")
+        .eq("brand", BRAND).order("id"),
+      supabase.from("ref_brands")
+        .select("id, nome, relazione").eq("brand", BRAND).eq("attivo", true).order("nome"),
+    ]);
     // La scadenza del token si legge qui senza chiamare nessuno: e' stata
     // scritta all'ultima verifica. Dirla e' il punto — un token che muore in
     // silenzio si scopre dalla sincronizzazione che smette di funzionare, e
@@ -44,7 +48,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true, collegata: cred != null, tetto,
       token: cred ? statoToken(cred.scadeIl, new Date().toISOString()) : null,
-      pagine: pagine ?? [], paesiValidi: PAESI_COMMERCIALI,
+      pagine: pagine ?? [], seguiti: seguiti ?? [], paesiValidi: PAESI_COMMERCIALI,
     });
   }
 
@@ -56,6 +60,20 @@ export async function POST(req: Request) {
         error: "Il page id è il numero della pagina Meta, non il suo nome: si legge nell'URL dell'Ad Library o in «Informazioni sulla pagina».",
       }, { status: 400 });
     }
+    // Una pagina appartiene a un brand seguito: e' il brand a dire se e' un
+    // concorrente diretto, indiretto o un riferimento, e da li' dipende come
+    // verranno letti i suoi angoli. Senza, l'ad finirebbe fuori dall'arena.
+    const refBrandId = Number(body.ref_brand_id);
+    if (!Number.isFinite(refBrandId)) {
+      return NextResponse.json({
+        ok: false,
+        error: "Scegli a quale brand seguito appartiene questa pagina: è il brand a dire se è un concorrente diretto, indiretto o un riferimento.",
+      }, { status: 400 });
+    }
+    const { data: suo } = await supabase.from("ref_brands")
+      .select("id").eq("brand", BRAND).eq("id", refBrandId).maybeSingle();
+    if (!suo) return NextResponse.json({ ok: false, error: "Brand seguito non trovato." }, { status: 404 });
+
     const p = paesiUtili(body.paesi?.length ? body.paesi : ["IT"]);
     if (!p.vale) {
       return NextResponse.json({
@@ -65,7 +83,7 @@ export async function POST(req: Request) {
     }
     const { error } = await supabase.from("ref_pagine").upsert({
       brand: BRAND, page_id: pid, nome: (body.nome ?? "").trim() || null,
-      paesi: p.utili, ref_brand_id: body.ref_brand_id ?? null, attiva: true,
+      paesi: p.utili, ref_brand_id: refBrandId, attiva: true,
     }, { onConflict: "brand,page_id" });
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     // Rilettura: la scrittura si verifica, non si dà per fatta.
@@ -86,8 +104,8 @@ export async function POST(req: Request) {
 
   if (body.azione === "sincronizza") {
     const { data: pagine } = await supabase.from("ref_pagine")
-      .select("page_id, paesi").eq("brand", BRAND).eq("attiva", true).limit(10);
-    const righe = (pagine as { page_id: string; paesi: string[] }[] | null) ?? [];
+      .select("page_id, paesi, ref_brand_id").eq("brand", BRAND).eq("attiva", true).limit(10);
+    const righe = (pagine as { page_id: string; paesi: string[]; ref_brand_id: number }[] | null) ?? [];
     if (righe.length === 0) {
       return NextResponse.json({
         ok: false,
@@ -97,7 +115,11 @@ export async function POST(req: Request) {
     // I paesi si uniscono: l'API li accetta insieme, e una chiamata sola per
     // dieci pagine costa un decimo del tetto rispetto a dieci chiamate.
     const paesi = [...new Set(righe.flatMap((r) => r.paesi ?? ["IT"]))];
-    const esito = await sincronizza({ pagine: righe.map((r) => r.page_id), paesi });
+    // Ogni ad scaricata deve sapere di CHI e', perche' e' il brand seguito a
+    // portare la relazione (diretto, indiretto, riferimento) — e senza quella
+    // l'ad non entra in nessuna delle tre popolazioni dell'arena.
+    const brandPerPagina = Object.fromEntries(righe.map((r) => [r.page_id, r.ref_brand_id]));
+    const esito = await sincronizza({ pagine: righe.map((r) => r.page_id), paesi }, { brandPerPagina });
 
     if (esito.ok) {
       await supabase.from("ref_pagine")

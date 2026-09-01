@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { studiaAd, fotografa } from "@/lib/studio/brandtracker";
 import { haFunzione } from "@/lib/funzioni";
+import { RELAZIONI } from "@/lib/studio/reftracker-conti";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -36,9 +37,15 @@ export async function POST(req: Request) {
     if (azione === "brand_crea") {
       const nome = String(body.nome ?? "").trim();
       if (!nome) return NextResponse.json({ ok: false, error: "Serve il nome del brand" }, { status: 400 });
+      // La relazione arriva dal browser, quindi si valida contro il catalogo:
+      // un valore inventato non fallirebbe — finirebbe nel conto sbagliato, e
+      // un angolo di un indiretto letto come diretto e' esattamente
+      // l'informazione che questa colonna esiste per non perdere.
+      const rel = RELAZIONI.some((r) => r.id === body.relazione) ? String(body.relazione) : "diretto";
       const { data, error } = await supabase.from("ref_brands").insert({
         brand: BRAND, nome, sito: testo("sito"), mercato: testo("mercato"),
         library_url: testo("library_url"), perche: testo("perche"),
+        relazione: rel, categoria: testo("categoria"),
       }).select("id").single();
       if (error) {
         // 23505 = lo stesso brand è già seguito. Dirlo è più utile di
@@ -52,8 +59,11 @@ export async function POST(req: Request) {
     if (azione === "brand_aggiorna") {
       const id = Number(body.id);
       const patch: Record<string, unknown> = {};
-      for (const c of ["nome", "sito", "mercato", "library_url", "perche"]) {
+      for (const c of ["nome", "sito", "mercato", "library_url", "perche", "categoria"]) {
         if (c in body) patch[c] = testo(c);
+      }
+      if ("relazione" in body && RELAZIONI.some((r) => r.id === body.relazione)) {
+        patch.relazione = String(body.relazione);
       }
       if ("attivo" in body) patch.attivo = body.attivo !== false;
       const { error } = await supabase.from("ref_brands").update(patch).eq("id", id).eq("brand", BRAND);
@@ -123,8 +133,18 @@ export async function POST(req: Request) {
       const id = Number(body.id);
       const { data } = await supabase.from("ref_ads")
         .select("id, url, ref_brands!inner(nome)").eq("id", id).eq("brand", BRAND).maybeSingle();
-      const ad = data as { id: number; url: string; ref_brands: { nome: string } | { nome: string }[] } | null;
+      const ad = data as { id: number; url: string | null; ref_brands: { nome: string } | { nome: string }[] } | null;
       if (!ad) return NextResponse.json({ ok: false, error: "Ad inesistente" }, { status: 404 });
+      // La lettura cara GUARDA l'immagine. Un'ad arrivata dall'archivio non ce
+      // l'ha — l'API restituisce una pagina, non il file — e lanciare la
+      // lettura su un url vuoto produrrebbe un errore del fornitore invece del
+      // motivo vero, che e' governabile in dieci secondi.
+      if (!ad.url) {
+        return NextResponse.json({
+          ok: false,
+          error: "Questa ad viene dall'archivio e non ha un'immagine: aprila su Meta, fai una schermata e incollala qui. Il copy c'è già, ma la lettura guarda il creativo.",
+        }, { status: 400 });
+      }
       const marca = Array.isArray(ad.ref_brands) ? ad.ref_brands[0]?.nome : ad.ref_brands?.nome;
       const r = await studiaAd({ brand: BRAND, adId: ad.id, url: ad.url, marca: marca ?? "" });
       if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });

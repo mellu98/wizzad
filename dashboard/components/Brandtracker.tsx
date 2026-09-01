@@ -14,36 +14,46 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { segnale, daFotografare, angoliOrdinati, GIORNI_STANTIO } from "@/lib/studio/reftracker-conti";
+import {
+  segnale, daFotografare, angoliOrdinati, arenaOrdinata, RELAZIONI, nomeRelazione,
+  GIORNI_STANTIO, type Relazione,
+} from "@/lib/studio/reftracker-conti";
 
 type BrandStato = {
   id: number; nome: string; sito: string | null; mercato: string | null;
   library_url: string | null; perche: string | null; attivo: boolean;
+  relazione: string; categoria: string | null;
   ads: number; ads_attive: number; giorni_max: number;
   ultima_fotografia: string | null; ads_lette: number; mai_fotografata: boolean;
 };
 type AdRiga = {
-  id: number; ref_brand_id: number; url: string; tipo: string; titolo: string | null;
+  id: number; ref_brand_id: number; url: string | null; tipo: string; titolo: string | null;
+  snapshot_url: string | null; corpo: string | null; inizio_reale: string | null; fonte: string;
   attiva: boolean; prima_vista: string; ultima_vista: string;
   giorni: number; avvistamenti: number; letture: number; angolo: string | null;
 };
 type Lettura = { angolo: string | null; leva: string | null; promessa: string | null; pubblico: string | null; meccanismo: string | null; errore: string | null };
 type AngoloRiga = { ref_brand_id: number; angolo: string; ads: number; giorni_totali: number; giorni_max: number };
+type ArenaRiga = {
+  angolo: string; ads_dirette: number; ads_indirette: number; ads_riferimento: number;
+  brand_diretti: number; brand_indiretti: number;
+  giorni_max_diretti: number; giorni_max_indiretti: number; giorni_max: number;
+};
 
 const ETICHETTA: Record<string, string> = {
   nuova: "da confermare", indizio: "indizio", regge: "regge", pilastro: "pilastro", spenta: "spenta",
 };
 
 export default function Brandtracker({
-  brands, ads, angoli, letture, oggi, abilitato,
+  brands, ads, angoli, arena, letture, oggi, abilitato,
 }: {
-  brands: BrandStato[]; ads: AdRiga[]; angoli: AngoloRiga[];
+  brands: BrandStato[]; ads: AdRiga[]; angoli: AngoloRiga[]; arena: ArenaRiga[];
   letture: Record<number, Lettura>; oggi: string; abilitato: boolean;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(brands[0]?.id ?? null);
   const [nuovo, setNuovo] = useState(false);
-  const [form, setForm] = useState({ nome: "", sito: "", mercato: "", library_url: "", perche: "" });
+  const [form, setForm] = useState({ nome: "", sito: "", mercato: "", library_url: "", perche: "", relazione: "diretto" as Relazione, categoria: "" });
   const [adForm, setAdForm] = useState({ url: "", titolo: "", prima_vista: "", note: "" });
   const [busy, setBusy] = useState(false);
   const [carico, setCarico] = useState(false);
@@ -136,10 +146,10 @@ export default function Brandtracker({
 
       {/* Quello che il tracker non fa, detto prima che qualcuno lo aspetti. */}
       <div className="bt-onesta">
-        <b>Le ads si aggiungono a mano.</b> Non c&apos;è raccolta automatica dalle librerie ads:
-        per le inserzioni commerciali non esiste un accesso pubblico lecito, e i servizi che le
-        prendono lo fanno violando i termini. Incolli il link dell&apos;immagine — o la carichi
-        nella libreria e la agganci — e ogni riga dichiara da dove viene.
+        <b>Niente scraping.</b> I servizi che raschiano le librerie ads lo fanno violando i
+        termini, e questo resta rifiutato. L&apos;accesso lecito è l&apos;Ad Library API qui sopra:
+        dà la data di partenza e il copy, <b>non l&apos;immagine</b>. Quindi la schermata si
+        incolla comunque — e ogni riga dichiara da dove viene.
       </div>
 
       {stantie.length > 0 && (
@@ -159,14 +169,64 @@ export default function Brandtracker({
         </div>
       )}
 
+      {/* ── L'arena: dove vive ogni angolo ──────────────────────────────────
+          È la sola ragione per cui diretti e indiretti si tengono separati.
+          Nello stesso conto, un angolo di un indiretto si legge come «provato
+          nella tua categoria». Separati, la stessa riga dice quattro cose
+          diverse — e una sola delle quattro è una scoperta. */}
+      {arena.length > 0 && (
+        <div className="bt-arena">
+          <div className="bt-arena-h">
+            <b>Dove vive ogni angolo</b>
+            <span className="tk-muted">
+              Un argomento che usano sia i diretti sia gli indiretti parla del problema, non del
+              prodotto: funziona e non ti distingue. Uno che vive solo fra gli indiretti è un
+              varco — il cliente ce l&apos;ha già in testa e nella tua categoria non lo dice nessuno.
+            </span>
+          </div>
+          <ul className="bt-arena-l">
+            {arenaOrdinata(arena).slice(0, 12).map((r) => (
+              <li key={r.angolo} className={`a-${r.arena.tipo}${r.arena.solido ? "" : " fragile"}`}>
+                <div className="bt-arena-t">
+                  <b>{r.angolo}</b>
+                  <span className="bt-arena-tag">{r.arena.titolo}</span>
+                  {!r.arena.solido && r.arena.tipo !== "fuori" && <span className="bt-arena-forse">da confermare</span>}
+                </div>
+                <p className="bt-arena-c">{r.arena.cosa}</p>
+                {r.arena.mossa && <p className="bt-arena-m">→ {r.arena.mossa}</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* ── Aggiungere un brand ── */}
       <div className="bt-nuovo">
         {!nuovo ? (
           <button className="lp2-cta" onClick={() => setNuovo(true)}>Segui un brand</button>
         ) : (
           <div className="bt-form">
+            {/* La relazione e' il PRIMO campo, non un dettaglio in coda: e' cio'
+                che decide come verra' letto tutto quello che si impara da
+                questo brand. Un angolo di un indiretto messo nel conto dei
+                diretti si legge come «provato nella tua categoria», e non lo
+                e'. */}
+            <div className="bt-largo bt-rel">
+              {RELAZIONI.map((r) => (
+                <button key={r.id} type="button"
+                  className={`bt-rel-b ${form.relazione === r.id ? "on" : ""}`}
+                  onClick={() => setForm({ ...form, relazione: r.id })}>
+                  <b>{r.nome}</b>
+                  <span>{r.cosa}</span>
+                  <em>{r.serve}</em>
+                </button>
+              ))}
+            </div>
             <label><span>Nome</span>
               <input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Il brand da studiare" /></label>
+            <label><span>Cosa vende</span>
+              <input value={form.categoria} onChange={(e) => setForm({ ...form, categoria: e.target.value })}
+                placeholder={form.relazione === "indiretto" ? "spray nasali, cerotti, app…" : "la sua categoria"} /></label>
             <label><span>Sito</span>
               <input value={form.sito} onChange={(e) => setForm({ ...form, sito: e.target.value })} placeholder="https://" /></label>
             <label><span>Mercato</span>
@@ -179,7 +239,7 @@ export default function Brandtracker({
               <button className="lp2-cta" disabled={busy || !form.nome.trim()}
                 onClick={async () => {
                   const r = await chiama({ azione: "brand_crea", ...form });
-                  if (r) { setNuovo(false); setForm({ nome: "", sito: "", mercato: "", library_url: "", perche: "" }); setAperto(Number(r.id)); }
+                  if (r) { setNuovo(false); setForm({ nome: "", sito: "", mercato: "", library_url: "", perche: "", relazione: "diretto", categoria: "" }); setAperto(Number(r.id)); }
                 }}>Segui</button>
               <button className="skl-ghost" onClick={() => setNuovo(false)}>Annulla</button>
             </div>
@@ -200,6 +260,8 @@ export default function Brandtracker({
           <section className="bt-brand" key={b.id}>
             <button className="bt-brand-h" onClick={() => setAperto(su ? null : b.id)}>
               <b>{b.nome}</b>
+              <span className={`bt-rel-tag r-${b.relazione}`}>{nomeRelazione(b.relazione)}</span>
+              {b.categoria && <span className="bt-tag">{b.categoria}</span>}
               {b.mercato && <span className="bt-tag">{b.mercato}</span>}
               <span className="tk-muted">
                 {b.ads} {b.ads === 1 ? "ad" : "ads"} · {b.ads_attive} in aria
@@ -272,10 +334,26 @@ export default function Brandtracker({
                     const l = letture[a.id];
                     return (
                       <div className={`bt-ad ${s.livello}`} key={a.id}>
-                        <a href={a.url} target="_blank" rel="noreferrer" className="bt-ad-img">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={a.url} alt={a.titolo ?? ""} loading="lazy" />
-                        </a>
+                        {/* Un'ad arrivata dall'archivio NON ha un'immagine:
+                            l'API restituisce una pagina, non il file. Il copy
+                            pero' c'e' tutto, e su un'ad nativa lunga il copy
+                            E' l'ad. Meglio mostrarlo che mostrare un riquadro
+                            rotto — e dire cosa manca, con il gesto per
+                            colmarlo. */}
+                        {a.url ? (
+                          <a href={a.url} target="_blank" rel="noreferrer" className="bt-ad-img">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={a.url} alt={a.titolo ?? ""} loading="lazy" />
+                          </a>
+                        ) : (
+                          <div className="bt-ad-img bt-ad-testo">
+                            <p>{(a.corpo ?? "").slice(0, 420) || "Nessun testo nell'archivio."}</p>
+                            <span className="bt-ad-manca">
+                              L&apos;archivio non da&apos; l&apos;immagine.
+                              {a.snapshot_url && <> <a href={a.snapshot_url} target="_blank" rel="noreferrer">Aprila su Meta</a>, incolla la schermata qui sopra per poterla studiare.</>}
+                            </span>
+                          </div>
+                        )}
                         <div className="bt-ad-c">
                           <div className="bt-ad-t">
                             <b>{a.titolo || "senza nome"}</b>

@@ -89,7 +89,10 @@ type Risposta = {
  * che aggiorni davvero — la data di FINE arriva solo quando l'ad si spegne, e
  * senza una risincronizzazione un'ad spenta resterebbe «in aria» per sempre.
  */
-export async function sincronizza(r: Richiesta, opts: { pagineMax?: number } = {}): Promise<EsitoSync> {
+export async function sincronizza(
+  r: Richiesta,
+  opts: { pagineMax?: number; brandPerPagina?: Record<string, number> } = {},
+): Promise<EsitoSync> {
   const brand = await brandAttivo();
   const supabase = getServerSupabase();
 
@@ -150,14 +153,23 @@ export async function sincronizza(r: Richiesta, opts: { pagineMax?: number } = {
   // ── La scrittura, riga per riga sulla chiave naturale ──────────────────
   const oggi = new Date().toISOString().slice(0, 10);
   let nuove = 0, aggiornate = 0;
+  const scartate: string[] = [];
 
   for (const m of righe) {
+    // Ogni ad appartiene a un brand seguito, ed e' il brand a portare la
+    // RELAZIONE (diretto, indiretto, riferimento). Un'ad senza brand non
+    // finirebbe in nessuna delle tre popolazioni dell'arena: sparirebbe
+    // dall'unica lettura per cui esiste.
+    const refBrandId = opts.brandPerPagina?.[m.page_id ?? ""] ?? null;
+    if (!refBrandId) { scartate.push(m.page_id ?? "?"); continue; }
+
     const { data: gia } = await supabase.from("ref_ads")
       .select("id, prima_vista").eq("brand", brand).eq("ad_archive_id", m.ad_archive_id).maybeSingle();
     const esistente = gia as { id: number; prima_vista: string | null } | null;
 
     const patch = {
       brand,
+      ref_brand_id: refBrandId,
       ad_archive_id: m.ad_archive_id,
       page_id: m.page_id,
       page_name: m.page_name,
@@ -176,6 +188,9 @@ export async function sincronizza(r: Richiesta, opts: { pagineMax?: number } = {
       // `titolo` e' il campo che l'interfaccia mostra: senza un nome scritto a
       // mano, la prima riga del corpo e' la cosa piu' utile da leggere.
       titolo: (m.corpo ?? "").split("\n")[0].slice(0, 140) || m.page_name,
+      // Nessun `url`: l'API non da' l'immagine, solo una pagina da aprire.
+      // L'ad esiste lo stesso — copy, data di partenza, pubblico — e per
+      // studiarla visivamente si incolla la schermata.
       fonte: "api",
       // `prima_vista` resta quella vera: se l'ad c'era gia' non si sovrascrive,
       // altrimenti e' oggi. NON si copia `inizio_reale` qui — sono due fatti
@@ -186,17 +201,27 @@ export async function sincronizza(r: Richiesta, opts: { pagineMax?: number } = {
       sync_il: new Date().toISOString(),
     };
 
+    // L'esito della scrittura si CONTROLLA. Contare senza guardare produceva
+    // «12 nuove» su dodici insert falliti — e un rapporto che mente e' peggio
+    // di un errore, perche' nessuno va a cercare il problema.
     if (esistente) {
-      await supabase.from("ref_ads").update(patch).eq("id", esistente.id).eq("brand", brand);
-      aggiornate++;
+      const { error } = await supabase.from("ref_ads").update(patch).eq("id", esistente.id).eq("brand", brand);
+      if (error) scartate.push(`${m.ad_archive_id}: ${error.message}`);
+      else aggiornate++;
     } else {
-      await supabase.from("ref_ads").insert(patch);
-      nuove++;
+      const { error } = await supabase.from("ref_ads").insert(patch);
+      if (error) scartate.push(`${m.ad_archive_id}: ${error.message}`);
+      else nuove++;
     }
   }
 
-  await registra(brand, r, chiamate, righe.length, nuove, aggiornate, "ok", null);
-  return { ok: true, trovate: righe.length, nuove, aggiornate, chiamate, avvisi: q.avvisi };
+  const avvisi = [...q.avvisi];
+  if (scartate.length) {
+    avvisi.push(`${scartate.length} ads non scritte: ${scartate.slice(0, 3).join(" · ")}${scartate.length > 3 ? " …" : ""}`);
+  }
+  await registra(brand, r, chiamate, righe.length, nuove, aggiornate, scartate.length ? "parziale" : "ok",
+                 scartate.length ? scartate.slice(0, 5).join(" | ").slice(0, 500) : null);
+  return { ok: true, trovate: righe.length, nuove, aggiornate, chiamate, avvisi };
 }
 
 async function registra(

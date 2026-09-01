@@ -9,8 +9,8 @@
  */
 
 import {
-  segnale, daFotografare, angoliOrdinati,
-  GIORNI_PILASTRO, GIORNI_REGGE, GIORNI_STANTIO,
+  segnale, daFotografare, angoliOrdinati, arena, arenaOrdinata,
+  GIORNI_PILASTRO, GIORNI_REGGE, GIORNI_STANTIO, ADS_PER_VARCO,
 } from "../lib/studio/reftracker-conti";
 
 let ok = 0, ko = 0;
@@ -76,6 +76,70 @@ const ord = angoliOrdinati([
 ]).map((r) => r.angolo);
 prova("due ads da due mesi battono sei ads da due giorni", ord[0] === "dolore");
 prova("a parità, l'ordine è stabile e dichiarato (alfabetico)", ord[1] === "novità");
+
+sezione("DOVE VIVE UN ANGOLO — la ragione per cui diretti e indiretti si separano");
+
+// Il caso che rende utile la distinzione: lo stesso angolo, letto in tre
+// popolazioni diverse, e' tre consigli diversi.
+{
+  const a = arena({ ads_dirette: 3, ads_indirette: 2, ads_riferimento: 0, giorni_max_diretti: 40, giorni_max_indiretti: 30 });
+  prova("diretti + indiretti = verita' di categoria", a.tipo === "categoria");
+  prova("e dice che non distingue nessuno", a.mossa.includes("non ti distingue"));
+}
+{
+  const a = arena({ ads_dirette: 4, ads_indirette: 0, ads_riferimento: 0, giorni_max_diretti: 50 });
+  prova("solo diretti = scontro frontale", a.tipo === "posizionamento");
+  prova("e nomina l'offerta, non l'ad", a.mossa.includes("offerta migliore"));
+}
+{
+  const a = arena({ ads_dirette: 0, ads_indirette: 3, ads_riferimento: 0, giorni_max_indiretti: 45 });
+  prova("solo indiretti = varco", a.tipo === "varco");
+  prova("con tre ads e' solido", a.solido === true);
+  prova("ed e' il primo da testare", a.mossa.includes("per primo"));
+}
+{
+  // Un varco costruito su una sola ad vista una volta NON e' una scoperta.
+  const a = arena({ ads_dirette: 0, ads_indirette: 1, ads_riferimento: 0, giorni_max_indiretti: 2 });
+  prova("un'ad sola non fa un varco", a.solido === false);
+  prova("e lo dichiara invece di promuoversi", a.mossa.includes("indizio"));
+  // Ma una sola ad che regge da due settimane si', ed e' la stessa soglia
+  // che decide `segnale()`: una prova non cambia definizione a seconda di
+  // chi la guarda.
+  const b = arena({ ads_dirette: 0, ads_indirette: 1, ads_riferimento: 0, giorni_max_indiretti: GIORNI_REGGE });
+  prova("ma una che regge due settimane si'", b.solido === true);
+  prova("e la soglia e' quella di sempre", ADS_PER_VARCO === 2);
+}
+{
+  const a = arena({ ads_dirette: 0, ads_indirette: 0, ads_riferimento: 5, giorni_max_diretti: 0 });
+  prova("solo riferimenti = fuori categoria", a.tipo === "fuori");
+  prova("mai solido: non e' una prova", a.solido === false);
+  prova("e distingue mestiere da argomento", a.mossa.includes("mestiere"));
+}
+prova("nessuna ad non inventa una lettura",
+  arena({ ads_dirette: 0, ads_indirette: 0, ads_riferimento: 0 }).tipo === "vuoto");
+
+sezione("L'ordine: prima quello che non sapevi");
+{
+  const ord = arenaOrdinata([
+    { angolo: "prezzo",   ads_dirette: 5, ads_indirette: 3, ads_riferimento: 0, giorni_max: 60 },
+    { angolo: "vergogna", ads_dirette: 0, ads_indirette: 3, ads_riferimento: 0, giorni_max_indiretti: 40, giorni_max: 40 },
+    { angolo: "garanzia", ads_dirette: 4, ads_indirette: 0, ads_riferimento: 0, giorni_max_diretti: 50, giorni_max: 50 },
+    { angolo: "montaggio", ads_dirette: 0, ads_indirette: 0, ads_riferimento: 9, giorni_max: 90 },
+  ]).map((r) => r.angolo);
+  prova("il varco solido viene per primo", ord[0] === "vergogna");
+  prova("poi lo scontro frontale", ord[1] === "garanzia");
+  prova("poi la verita' di categoria", ord[2] === "prezzo");
+  prova("il fuori categoria chiude, anche con 90 giorni", ord[3] === "montaggio");
+}
+{
+  // «Forse» non batte «misurato»: un varco fragile scende sotto uno scontro
+  // frontale provato.
+  const ord = arenaOrdinata([
+    { angolo: "fragile", ads_dirette: 0, ads_indirette: 1, ads_riferimento: 0, giorni_max_indiretti: 1, giorni_max: 1 },
+    { angolo: "provato", ads_dirette: 6, ads_indirette: 0, ads_riferimento: 0, giorni_max_diretti: 70, giorni_max: 70 },
+  ]).map((r) => r.angolo);
+  prova("un varco fragile non scavalca una prova", ord[0] === "provato");
+}
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);
