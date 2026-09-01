@@ -13,6 +13,7 @@ import {
   PAESI_COMMERCIALI, paeseCommerciale, paesiUtili, costruisciQuery,
   statoTetto, turno, mappaAd, durata, traduciErrore,
   CAMPI, PER_PAGINA, PAGINE_PER_CHIAMATA, CHIAMATE_ORA, QUOTA_USABILE,
+  statoToken,
   type RigaApi,
 } from "../lib/adlibrary/conti";
 
@@ -145,6 +146,39 @@ eq("una richiesta invalida nomina il caso vero",
    traduciErrore(100, "Unsupported get request").leva.includes("fuori dall'UE"), true);
 eq("un errore ignoto non inventa una leva",
    traduciErrore(null, "boh").testo, "boh");
+
+titolo("il token: quanto vive, e quando dirlo");
+{
+  const ora = "2026-09-01T12:00:00.000Z";
+  // Un token da system user non scade: e' una risposta, non un buco.
+  eq("senza scadenza e' valido",       statoToken(null, ora).valido, true);
+  eq("e non allarma nessuno",          statoToken(null, ora).urgente, false);
+
+  // Il caso che rompe l'integrazione: il token dell'Explorer.
+  const breve = statoToken("2026-09-01T13:30:00.000Z", ora);
+  eq("un token di un'ora e mezza e' urgente", breve.urgente, true);
+  eq("e dice che e' dell'Explorer",    breve.testo.includes("Explorer"), true);
+  eq("ma e' ancora valido adesso",     breve.valido, true);
+
+  // Sessanta giorni: il token allungato, il caso normale.
+  const lungo = statoToken("2026-10-31T12:00:00.000Z", ora);
+  eq("sessanta giorni non allarmano",  lungo.urgente, false);
+  eq("e si contano in giorni",         lungo.giorni, 60);
+
+  // La settimana prima: si rifa' adesso, non quando smette.
+  const vicino = statoToken("2026-09-06T12:00:00.000Z", ora);
+  eq("cinque giorni avvisano",         vicino.urgente, true);
+  eq("e non parlano di Explorer",      vicino.testo.includes("Explorer"), false);
+
+  // Scaduto: non e' «zero giorni», e' «non funziona piu'».
+  const morto = statoToken("2026-08-31T12:00:00.000Z", ora);
+  eq("un token scaduto non e' valido", morto.valido, false);
+  eq("e lo dice",                      morto.testo.includes("scaduto"), true);
+
+  // Una data illeggibile non diventa una scadenza inventata.
+  eq("una data rotta non inventa",     statoToken("boh", ora).giorni, null);
+  eq("e non dichiara il token morto",  statoToken("boh", ora).valido, true);
+}
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);
 if (ko > 0) process.exit(1);

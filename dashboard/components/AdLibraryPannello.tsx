@@ -19,10 +19,12 @@ type Pagina = {
   attiva: boolean; ultimo_sync: string | null; ultimo_esito: string | null;
 };
 type Tetto = { fatte: number; restano: number; esaurito: boolean };
+type Token = { valido: boolean; giorni: number | null; urgente: boolean; testo: string };
 
 export default function AdLibraryPannello() {
   const [collegata, setCollegata] = useState<boolean | null>(null);
   const [tetto, setTetto] = useState<Tetto | null>(null);
+  const [token, setToken] = useState<Token | null>(null);
   const [pagine, setPagine] = useState<Pagina[]>([]);
   const [pid, setPid] = useState("");
   const [nome, setNome] = useState("");
@@ -43,6 +45,7 @@ export default function AdLibraryPannello() {
     if (!j?.ok) return;
     setCollegata(Boolean(j.collegata));
     setTetto(j.tetto as Tetto);
+    setToken((j.token as Token) ?? null);
     setPagine((j.pagine as Pagina[]) ?? []);
   }, [chiama]);
 
@@ -84,10 +87,21 @@ export default function AdLibraryPannello() {
       <div className="adl-testa">
         <b>🔎 Ad Library di Meta</b>
         {collegata
-          ? tetto && (
-            <span className={tetto.esaurito ? "tk-bad" : "tk-muted"}>
-              {tetto.restano} chiamate disponibili quest&apos;ora
-            </span>
+          ? (
+            <>
+              {tetto && (
+                <span className={tetto.esaurito ? "tk-bad" : "tk-muted"}>
+                  {tetto.restano} chiamate disponibili quest&apos;ora
+                </span>
+              )}
+              {/* La scadenza del token si dice PRIMA che scada. Un token che
+                  muore in silenzio si scopre dalla sincronizzazione che
+                  smette di funzionare — e quel messaggio manda a cercare
+                  nel posto sbagliato. */}
+              {token && (token.urgente || !token.valido) && (
+                <span className="tk-bad">🔑 {token.testo}</span>
+              )}
+            </>
           )
           : <span className="tk-bad">non collegata</span>}
       </div>

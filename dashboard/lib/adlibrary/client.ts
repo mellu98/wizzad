@@ -36,7 +36,7 @@ const BASE = "https://graph.facebook.com/v21.0/ads_archive";
 /** Il brand che tiene le credenziali di piattaforma. */
 const PIATTAFORMA = process.env.BRAND_DEFAULT || "onyx";
 
-export type Credenziali = { token: string; tetto: number };
+export type Credenziali = { token: string; tetto: number; scadeIl: string | null };
 
 /**
  * Il token dell'Ad Library: quello del brand, se ce l'ha, altrimenti quello di
@@ -47,6 +47,11 @@ export async function credenziali(): Promise<Credenziali | null> {
   const { secrets, config } = await resolveCreds("adlibrary");
   let token = (secrets.access_token ?? "").trim();
   let tetto = Number(config.chiamate_ora ?? 0) || CHIAMATE_ORA;
+  // La scadenza non si chiede a Meta a ogni lettura: e' stata scritta
+  // all'ultima verifica. Serve a dirla in pagina PRIMA che il token muoia —
+  // un token scaduto in silenzio si scopre dalla sincronizzazione che smette
+  // di funzionare, e quel messaggio manda a cercare nel posto sbagliato.
+  let scadeIl = (config.scade_il ?? "").trim() || null;
 
   if (!token) {
     const { data } = await getServerSupabase().from("integration_settings")
@@ -54,8 +59,9 @@ export async function credenziali(): Promise<Credenziali | null> {
     const r = data as { secrets: Record<string, string>; config: Record<string, string> } | null;
     token = (r?.secrets?.access_token ?? "").trim();
     tetto = Number(r?.config?.chiamate_ora ?? 0) || CHIAMATE_ORA;
+    scadeIl = (r?.config?.scade_il ?? "").trim() || null;
   }
-  return token ? { token, tetto } : null;
+  return token ? { token, tetto, scadeIl } : null;
 }
 
 /** Quante chiamate sono state fatte nell'ora in corso, da chiunque. */

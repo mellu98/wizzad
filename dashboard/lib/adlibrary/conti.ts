@@ -445,3 +445,62 @@ export function traduciErrore(codice: number | null, messaggio: string): { testo
   }
   return { testo: messaggio || "L'API non ha risposto.", leva: "Riprova; se insiste, guarda il registro delle sincronizzazioni." };
 }
+
+// ─────────────────────────────────────────────────────────────
+// Il token: quanto vive, e quando dirlo
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Il token che esce dal Graph API Explorer vive **una o due ore**. È la cosa
+ * che rende un'integrazione così «rotta il giorno dopo»: oggi sincronizza,
+ * domani no, e il messaggio che arriva è «token non valido» — che sembra un
+ * errore di configurazione e invece è la scadenza normale.
+ *
+ * Quindi il token si scambia con uno **a lunga durata** (60 giorni) e la
+ * scadenza si **dichiara**, sempre. Vale la stessa regola di `costi_fissi
+ * _mancanti` e di `matched_by`: un limite scritto è governabile, un limite
+ * taciuto diventa un guasto.
+ */
+export type StatoToken = {
+  valido: boolean;
+  /** Giorni che restano. `null` quando il token non dichiara scadenza. */
+  giorni: number | null;
+  /** Un token che scade entro una settimana va rifatto adesso, non «poi». */
+  urgente: boolean;
+  testo: string;
+};
+
+/** Sotto questa soglia si avvisa: rifarlo dopo è rifarlo in emergenza. */
+export const GIORNI_AVVISO = 7;
+
+/** Un token più corto di così non è un token: è la sessione dell'Explorer. */
+export const ORE_BREVE = 6;
+
+export function statoToken(scadeIl: string | null, adesso: string): StatoToken {
+  if (!scadeIl) {
+    // Meta restituisce `expires_at: 0` per i token che non scadono (system
+    // user). Non è un buco: è la risposta migliore possibile.
+    return { valido: true, giorni: null, urgente: false, testo: "Non scade." };
+  }
+  const ms = Date.parse(scadeIl) - Date.parse(adesso);
+  if (Number.isNaN(ms)) {
+    return { valido: true, giorni: null, urgente: false, testo: "Scadenza non leggibile." };
+  }
+  if (ms <= 0) {
+    return { valido: false, giorni: 0, urgente: true, testo: "Il token è scaduto: va rigenerato." };
+  }
+  const ore = ms / 3_600_000;
+  const giorni = Math.floor(ore / 24);
+  if (ore < ORE_BREVE) {
+    return {
+      valido: true, giorni: 0, urgente: true,
+      testo: `Scade fra meno di ${Math.max(1, Math.round(ore))} ore: è un token breve dell'Explorer, non uno a lunga durata.`,
+    };
+  }
+  return {
+    valido: true, giorni, urgente: giorni <= GIORNI_AVVISO,
+    testo: giorni <= GIORNI_AVVISO
+      ? `Scade fra ${giorni} giorni: rigeneralo adesso, non quando smette.`
+      : `Valido ancora ${giorni} giorni.`,
+  };
+}

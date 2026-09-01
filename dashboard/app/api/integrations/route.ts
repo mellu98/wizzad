@@ -3,6 +3,8 @@ import { chiamaClaude } from "@/lib/claude";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds, CONNECTORS, SHOPIFY_SCOPES } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
+import { ispeziona, allunga } from "@/lib/adlibrary/token";
+import { costruisciQuery, traduciErrore as traduciErroreAdLibrary } from "@/lib/adlibrary/conti";
 
 
 export const dynamic = "force-dynamic";
@@ -158,10 +160,87 @@ async function verify(connector: string): Promise<VerifyResult> {
     if (connector === "kie") return await verifyKie();
     if (connector === "elevenlabs") return await verifyElevenLabs();
     if (connector === "higgsfield") return await verifyHiggsfield();
+    if (connector === "adlibrary") return await verifyAdLibrary();
   } catch (e) {
     return { ok: false, detail: e instanceof Error ? e.message : String(e) };
   }
   return { ok: false, detail: "Connettore non supportato" };
+}
+
+/**
+ * L'Ad Library: la verifica chiama davvero l'archivio.
+ *
+ * Un token salvato non e' un token che funziona, e qui i modi di fallire sono
+ * tre e chiedono tre gesti diversi: il token e' scaduto (si rigenera in dieci
+ * secondi), l'app non ha l'accesso all'archivio (documento d'identita', giorni)
+ * oppure la query e' sbagliata. Dire «non collegata» a tutti e tre manda a
+ * cercare nel posto sbagliato.
+ *
+ * E prima di provare, il token si **allunga**: quello dell'Explorer dura un
+ * paio d'ore, e senza lo scambio l'integrazione muore il giorno dopo essere
+ * stata collegata — con un messaggio che sembra un errore di configurazione.
+ */
+async function verifyAdLibrary(): Promise<VerifyResult> {
+  const { secrets, config } = await resolveCreds("adlibrary");
+  let token = String(secrets.access_token ?? "").trim();
+  const appId = String(config.app_id ?? "").trim();
+  const appSecret = String(secrets.app_secret ?? "").trim();
+  if (!token) return { ok: false, detail: "Access token mancante." };
+
+  const note: string[] = [];
+
+  // 1. Da token breve a token da 60 giorni, se abbiamo l'app.
+  let scadeIl: string | null = null;
+  if (appId && appSecret) {
+    const lungo = await allunga(token, appId, appSecret);
+    if (lungo.ok) {
+      if (lungo.cambiato) {
+        token = lungo.token;
+        note.push("Token allungato a lunga durata.");
+        await getServerSupabase().from("integration_settings")
+          .update({ secrets: { ...secrets, access_token: token, app_secret: appSecret } })
+          .eq("brand", await brandAttivo()).eq("connector", "adlibrary");
+      }
+      scadeIl = lungo.scade_il;
+    } else {
+      note.push(`Scambio non riuscito: ${lungo.errore}`);
+    }
+  } else {
+    note.push("Senza App ID e App Secret non si puo' sapere quanto dura il token ne' allungarlo: quello dell'Explorer scade in poche ore.");
+  }
+
+  // 2. Cosa dice Meta di questo token.
+  const isp = await ispeziona(token, appId, appSecret);
+  if (isp.errore && !isp.ok) return { ok: false, detail: `Token rifiutato da Meta: ${isp.errore}` };
+  if (isp.scade_il) scadeIl = isp.scade_il;
+  if (isp.stato.testo) note.push(isp.stato.testo);
+
+  // 3. La prova vera: una chiamata all'archivio. Una sola ad, un solo paese.
+  const q = costruisciQuery({ termini: "sonno", paesi: ["IT"], limite: 1 });
+  if (!q.ok) return { ok: false, detail: q.error };
+  const url = `https://graph.facebook.com/v21.0/ads_archive?${new URLSearchParams({ ...q.params, access_token: token }).toString()}`;
+  try {
+    const j = (await (await fetch(url, { cache: "no-store" })).json()) as {
+      data?: unknown[]; error?: { message?: string; code?: number };
+    };
+    if (j.error) {
+      const t = traduciErroreAdLibrary(j.error.code ?? null, j.error.message ?? "");
+      return { ok: false, detail: `${t.testo} ${t.leva}` };
+    }
+    // Salviamo la scadenza dove l'interfaccia sa leggerla.
+    if (scadeIl) {
+      await getServerSupabase().from("integration_settings")
+        .update({ config: { ...config, scade_il: scadeIl } })
+        .eq("brand", await brandAttivo()).eq("connector", "adlibrary");
+    }
+    const quante = (j.data ?? []).length;
+    return {
+      ok: true,
+      detail: `Archivio raggiunto (${quante} risultato di prova). ${note.join(" ")}`.trim(),
+    };
+  } catch (e) {
+    return { ok: false, detail: `Archivio non raggiungibile: ${e instanceof Error ? e.message : String(e)}` };
+  }
 }
 
 async function verifyHiggsfield(): Promise<VerifyResult> {

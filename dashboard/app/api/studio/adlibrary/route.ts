@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { sincronizza, credenziali, chiamateFatte } from "@/lib/adlibrary/client";
-import { statoTetto, paesiUtili, PAESI_COMMERCIALI } from "@/lib/adlibrary/conti";
+import { statoTetto, paesiUtili, statoToken, PAESI_COMMERCIALI } from "@/lib/adlibrary/conti";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -37,8 +37,13 @@ export async function POST(req: Request) {
     const { data: pagine } = await supabase.from("ref_pagine")
       .select("id, page_id, nome, paesi, attiva, ultimo_sync, ultimo_esito, ads_viste")
       .eq("brand", BRAND).order("id");
+    // La scadenza del token si legge qui senza chiamare nessuno: e' stata
+    // scritta all'ultima verifica. Dirla e' il punto — un token che muore in
+    // silenzio si scopre dalla sincronizzazione che smette di funzionare, e
+    // quel messaggio manda a cercare nel posto sbagliato.
     return NextResponse.json({
       ok: true, collegata: cred != null, tetto,
+      token: cred ? statoToken(cred.scadeIl, new Date().toISOString()) : null,
       pagine: pagine ?? [], paesiValidi: PAESI_COMMERCIALI,
     });
   }

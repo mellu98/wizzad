@@ -149,7 +149,13 @@ export const CONNECTORS: ConnectorDef[] = [
       + "Attenzione: le ads COMMERCIALI l'archivio le espone solo per UE e Regno Unito.",
     managed: true,
     fields: [
-      { name: "access_token", label: "Access token dell'app Meta", secret: true, where: "secrets", placeholder: "EAAG…" },
+      { name: "access_token", label: "Access token utente (dal Graph API Explorer)", secret: true, where: "secrets", placeholder: "EAAG…" },
+      // App id e secret non servono a chiamare l'archivio: servono a sapere
+      // QUANTO dura il token e ad allungarlo a 60 giorni. Senza, il token
+      // dell'Explorer scade in un paio d'ore e l'integrazione sembra rotta il
+      // giorno dopo averla collegata.
+      { name: "app_id", label: "App ID (per allungare il token a 60 giorni)", secret: false, where: "config", placeholder: "1234567890" },
+      { name: "app_secret", label: "App Secret", secret: true, where: "secrets", placeholder: "…" },
       { name: "chiamate_ora", label: "Chiamate all'ora concesse all'app", secret: false, where: "config", placeholder: "200" },
     ],
   },
@@ -317,6 +323,12 @@ export async function resolveCreds(connector: string): Promise<{
     const p = pub as { secrets: Record<string, string>; config: Record<string, string> } | null;
     if (p?.secrets?.access_token) {
       secrets.access_token = p.secrets.access_token;
+      // Anche l'app: senza app id e secret non si puo' chiedere a Meta quanto
+      // dura il token prestato, e la scadenza tornerebbe «sconosciuta» a tutti
+      // i brand tranne quello di piattaforma.
+      secrets.app_secret ||= p.secrets?.app_secret ?? "";
+      config.app_id ||= p.config?.app_id ?? "";
+      config.scade_il ||= p.config?.scade_il ?? "";
       config.chiamate_ora ||= p.config?.chiamate_ora ?? "";
     }
   }
