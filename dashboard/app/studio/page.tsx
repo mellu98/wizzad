@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 type Budget = { daily_cap: number; residuo: number; speso: number };
-type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null; aspect_ratio: string | null };
+type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null; aspect_ratio: string | null; bozza_percorso: string | null; bozza: { passo?: number } | null };
 type Cartella = { id: number; name: string; bibbia_mode: string };
 type Avatar = { id: number; name: string };
 type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
@@ -52,7 +52,7 @@ export default async function StudioPage() {
 
   const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, statoRes, assetRes, settRes] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
+    supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio, bozza_percorso, bozza").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
     supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
@@ -258,7 +258,12 @@ export default async function StudioPage() {
                         const st = stileById(p.style);
                         return (
                           <div key={p.id} className="st-card-wrap">
-                            <Link className="st-card" href={`/studio/${p.id}`}>
+                            {/* Una bozza di percorso riporta AL PASSO lasciato,
+                                non allo Storyboard vuoto: aprirla li' farebbe
+                                credere che il percorso non abbia fatto niente,
+                                mentre set e inquadrature sono gia' pagati. */}
+                            <Link className={`st-card ${p.bozza_percorso ? "st-bozza" : ""}`}
+                              href={p.bozza_percorso ? `/studio/nuovo/${p.bozza_percorso}?bozza=${p.id}` : `/studio/${p.id}`}>
                               {/* La copertina: il primo frame dell'ad. Senza,
                                   resta il segno dello stile — mai un'immagine
                                   finta al posto di una che non c'è.
@@ -274,7 +279,12 @@ export default async function StudioPage() {
                                   // eslint-disable-next-line @next/next/no-img-element
                                   ? <img src={copertine.get(p.id)} alt="" loading="lazy" />
                                   : <span className="st-card-vuoto">{st.icon}</span>}
-                                {(() => {
+                                {p.bozza_percorso && (
+                                  <span className="st-card-status st-bozza-tag">
+                                    Bozza · passo {p.bozza?.passo ?? 1} · riprendi
+                                  </span>
+                                )}
+                                {!p.bozza_percorso && (() => {
                                   const sa = statoDi(p.id);
                                   return (
                                     <span className={`st-card-status st-${sa.peso}`}

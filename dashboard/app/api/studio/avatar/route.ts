@@ -96,10 +96,13 @@ export async function POST(req: Request) {
     // così ogni foto aggiunta è la STESSA persona in un'altra situazione.
     const prompt = (body.prompt?.trim()) ||
       `Photorealistic half-body portrait of: ${a.description}. Looking at the camera, natural expression, soft window light, blurred Italian home interior behind. Authentic real-person look, not a model. No text anywhere.`;
+    // `op` dichiarato: e' il prefisso con cui chi aspetta ritrova il job — e
+    // soprattutto il suo ERRORE. Senza, un ritratto fallito non compariva da
+    // nessuna parte e il percorso guidato restava a «genero…» per sempre.
     const r = await avviaImmagine({
       prompt, aspectRatio: "9:16",
       riferimenti: a.reference_urls ?? [],
-      avatarId: a.id, ancora: true,
+      avatarId: a.id, ancora: true, op: `ritratto-${a.id}`,
     });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
     return NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo });

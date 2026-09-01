@@ -15,6 +15,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import ProveGenerate from "@/components/ProveGenerate";
 import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
@@ -44,6 +45,15 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
 }) {
   const router = useRouter();
   const query = useSearchParams();
+  // La bozza: l'id del progetto in draft che tiene lo stato del percorso.
+  // Arriva da «Le tue ads» (?bozza=) o nasce al primo «Salva bozza».
+  const [bozzaId, setBozzaId] = useState<number | null>(Number(query.get("bozza")) || null);
+  const [bozzaNota, setBozzaNota] = useState<string | null>(null);
+  // Da dove arriva il copione: il tuo, uno raw con la regia dentro, o un'ad
+  // di riferimento da trascrivere e ristrutturare per il brand.
+  const [fonte, setFonte] = useState<"tuo" | "raw" | "riferimento">("tuo");
+  const [rifUrl, setRifUrl] = useState<string | null>(null);
+  const [struttura, setStruttura] = useState<{ parte: string; cosa_fa: string; come?: string; peso?: string }[]>([]);
   const [passo, setPasso] = useState<1 | 2 | 3 | 4 | 5>(1);
   // I tre modi: cambia cosa si VEDE mentre si sente una battuta, quindi
   // cambia quante camere servono e quante clip si pagano.
@@ -183,6 +193,112 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
 
   async function segnaFeed() { daId.current = await ultimoIdFeed(); }
 
+  /** Lo stato del percorso, serializzabile: e' cio' che la bozza conserva. */
+  const statoBozza = () => ({
+    modo, formato, idConduce, idOspite, aspettoConduce, aspettoOspite, lookConduce, lookOspite, foto,
+    luogoDesc, luogoUrl, luogoId, frameConduce, frameOspite, prove, testo, battute, avvisi, via,
+    linguaAd, mercato, nome, fonte, rifUrl, struttura,
+  });
+
+  // Salva a mano, mai da solo: una bozza che si scrive a ogni tasto e' una
+  // bozza che non si sa quando e' stata lasciata. Il set e le inquadrature
+  // sono gia' pagati: e' questo che si sta mettendo al sicuro.
+  async function salvaBozza(finalizza = false): Promise<number | null> {
+    setBozzaNota(null);
+    const r = await fetch("/api/studio/podcast", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        azione: "bozza_salva", progetto_id: bozzaId ?? undefined, passo, finalizza,
+        nome: nome.trim() || `Podcast — ${nomeDi(idOspite) || "intervista"}`, stato: statoBozza(),
+        ...(linguaAd ? { lingua: linguaAd } : {}), ...(mercato ? { mercato } : {}),
+      }),
+    }).then((x) => x.json()).catch(() => ({ ok: false, error: "rete" }));
+    if (!r.ok) { setBozzaNota(`Non salvata: ${r.error}`); return null; }
+    setBozzaId(Number(r.id));
+    if (!finalizza) setBozzaNota("Bozza salvata: la ritrovi sotto «Le tue ads», e riparte da questo passo.");
+    return Number(r.id);
+  }
+
+  // Riprendere: lo stato torna com'era, compreso il passo.
+  useEffect(() => {
+    const id = Number(query.get("bozza"));
+    if (!id) return;
+    (async () => {
+      const r = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "bozza_leggi", progetto_id: id }),
+      }).then((x) => x.json()).catch(() => null);
+      if (!r?.ok) { setErr(r?.error ?? "Bozza non trovata."); return; }
+      const st = r.stato as ReturnType<typeof statoBozza> & { passo?: number };
+      if (st.modo) setModo(st.modo); if (st.formato) setFormato(st.formato);
+      setIdConduce(st.idConduce ?? ""); setIdOspite(st.idOspite ?? "");
+      setAspettoConduce(st.aspettoConduce ?? ""); setAspettoOspite(st.aspettoOspite ?? "");
+      setLookConduce(st.lookConduce ?? null); setLookOspite(st.lookOspite ?? null); setFoto(st.foto ?? {});
+      setLuogoDesc(st.luogoDesc ?? ""); setLuogoUrl(st.luogoUrl ?? null); setLuogoId(st.luogoId ?? null);
+      setFrameConduce(st.frameConduce ?? null); setFrameOspite(st.frameOspite ?? null); setProve(st.prove ?? {});
+      setTesto(st.testo ?? ""); setBattute(st.battute ?? []); setAvvisi(st.avvisi ?? []); setVia(st.via ?? null);
+      setLinguaAd(st.linguaAd ?? ""); setMercato(st.mercato ?? ""); setNome(st.nome ?? r.nome ?? "");
+      setFonte(st.fonte ?? "tuo"); setRifUrl(st.rifUrl ?? null); setStruttura(st.struttura ?? []);
+      setPasso((Math.min(5, Math.max(1, Number(st.passo) || 1))) as 1 | 2 | 3 | 4 | 5);
+      setBozzaNota("Bozza ripresa da dove l'avevi lasciata.");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // L'ad di riferimento: si carica il video, si trascrive, e la struttura
+  // torna riproposta per il brand come dialogo. Il costo vero e' la
+  // trascrizione, quindi il bottone lo dice.
+  async function caricaRiferimento(file: File) {
+    setBusy(true); setErr(null);
+    try {
+      const firma = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "firma", nome: file.name }),
+      })).json();
+      if (!firma.ok) throw new Error(firma.error);
+      const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "video/mp4" } });
+      if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
+      const pub = await (await fetch("/api/studio/upload", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
+      })).json();
+      if (!pub.ok) throw new Error(pub.error);
+      setRifUrl(pub.url);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); }
+  }
+
+  async function daRiferimento() {
+    if (!rifUrl) return;
+    setBusy(true); setErr(null); setFase("Trascrivo l'ad e ne leggo la struttura… (un minuto)");
+    try {
+      const r = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "riferimento", url: rifUrl, conduce: nomeDi(idConduce), ospite: nomeDi(idOspite) }),
+      }).then((x) => x.json());
+      if (!r.ok) throw new Error(r.error ?? "non riproposta");
+      setTesto(r.dialogo); setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
+      setStruttura(r.struttura ?? []);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); setFase(null); }
+  }
+
+  async function daRaw() {
+    setBusy(true); setErr(null); setFase("Separo il parlato dalla regia…");
+    try {
+      const r = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "interpreta_raw", testo, conduce: nomeDi(idConduce), ospite: nomeDi(idOspite) }),
+      }).then((x) => x.json());
+      if (!r.ok) throw new Error(r.error ?? "non letto");
+      setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally { setBusy(false); setFase(null); }
+  }
+
   // La voce si assegna all'AVATAR, non al progetto: così vale anche per la
   // prossima ad, e il cast resta quello ovunque.
   async function assegnaVoce(avatarId: number, voiceId: string) {
@@ -302,7 +418,16 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
     setBusy(true); setErr(null);
     try {
       setFase("Creo l'ad…");
-      const p = await fetch("/api/studio/progetto", {
+      // Se il percorso era una bozza, l'ad E' quel progetto: si finalizza
+      // invece di crearne un secondo — altrimenti sotto «Le tue ads» restano
+      // una bozza orfana e un'ad, con lo stesso set pagato una volta sola.
+      const p = bozzaId
+        ? await (async () => {
+          const id = await salvaBozza(true);
+          if (!id) throw new Error("bozza non finalizzata");
+          return { ok: true, id };
+        })()
+        : await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nome: nome.trim() || `Podcast — ${nomeDi(idOspite) || "intervista"}`,
@@ -431,7 +556,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
               const setId = ruolo === "conduce" ? setIdConduce : setIdOspite;
               const asp = ruolo === "conduce" ? aspettoConduce : aspettoOspite;
               const setAsp = ruolo === "conduce" ? setAspettoConduce : setAspettoOspite;
-              const av = avatars.find((a) => String(a.id) === id);
+              const av = lista.find((a) => String(a.id) === id);
               return (
                 <div className={`pgd-card ${soloVoce(ruolo) ? "solo-voce" : ""}`} key={ruolo}>
                   <b>{ruolo === "conduce" ? "🎤 Chi conduce" : "💬 Chi risponde"}</b>
@@ -586,20 +711,31 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) caricaLook(ruolo, f); e.target.value = ""; }} />
                     </label>
                   </div>
-                  {(prove[`look-${ruolo}`] ?? []).length > 0 && (
-                    <div className="pgd-prove">
-                      {(prove[`look-${ruolo}`] ?? []).map((u) => {
-                        const scelto = (ruolo === "conduce" ? lookConduce : lookOspite) === u;
-                        return (
-                          <button key={u} type="button" className={`pgd-prova ${scelto ? "on" : ""}`}
-                            onClick={() => (ruolo === "conduce" ? setLookConduce(u) : setLookOspite(u))}
-                            title={scelto ? "È il look scelto" : "Scegli questo look"}>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={u} alt="" />
-                          </button>
-                        );
-                      })}
-                    </div>
+                  {/* Le prove del look: il riquadro che pulsa mentre arriva,
+                      e da ogni prova finita le quattro cose che si fanno
+                      davvero — usala, correggila, un'altra copia, toglila. */}
+                  {!soloVoce(ruolo) && (
+                    <ProveGenerate
+                      etichetta="look"
+                      prove={prove[`look-${ruolo}`] ?? []}
+                      scelta={ruolo === "conduce" ? lookConduce : lookOspite}
+                      generando={attesa === `look-${ruolo}`}
+                      costo={costoImg > 0 ? eur(costoImg) : undefined}
+                      onScegli={(u) => (ruolo === "conduce" ? setLookConduce(u) : setLookOspite(u))}
+                      onModifica={(_u, corr) => {
+                        // La correzione entra nell'aspetto: e' la stessa
+                        // strada del look, con una riga in piu'.
+                        setAsp(`${asp.trim() ? asp.trim() + ". " : ""}${corr}`);
+                        void genera(`look-${ruolo}` as Cosa);
+                      }}
+                      onAncora={() => void genera(`look-${ruolo}` as Cosa)}
+                      onTogli={(u) => {
+                        setProve((pv) => ({ ...pv, [`look-${ruolo}`]: (pv[`look-${ruolo}`] ?? []).filter((x) => x !== u) }));
+                        if ((ruolo === "conduce" ? lookConduce : lookOspite) === u) {
+                          if (ruolo === "conduce") setLookConduce(null); else setLookOspite(null);
+                        }
+                      }}
+                    />
                   )}
                 </div>
               );
@@ -672,17 +808,17 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
               /* eslint-disable-next-line @next/next/no-img-element */
               <img className="pgd-anteprima" src={luogoUrl} alt="Il set" />
             )}
-            {(prove.luogo ?? []).length > 1 && (
-              <div className="pgd-prove">
-                {(prove.luogo ?? []).map((u) => (
-                  <button key={u} type="button" className={`pgd-prova ${luogoUrl === u ? "on" : ""}`}
-                    onClick={() => { setLuogoUrl(u); setLuogoId(null); }} title="Scegli questo set">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={u} alt="" />
-                  </button>
-                ))}
-              </div>
-            )}
+            <ProveGenerate
+              etichetta="set"
+              prove={prove.luogo ?? []}
+              scelta={luogoUrl}
+              generando={attesa === "luogo"}
+              costo={costoImg > 0 ? eur(costoImg) : undefined}
+              onScegli={(u) => { setLuogoUrl(u); setLuogoId(null); }}
+              onModifica={(_u, corr) => { setLuogoDesc((d) => `${d.trim() ? d.trim() + ". " : ""}${corr}`); setLuogoId(null); void genera("luogo"); }}
+              onAncora={() => void genera("luogo")}
+              onTogli={(u) => { setProve((pv) => ({ ...pv, luogo: (pv.luogo ?? []).filter((x) => x !== u) })); if (luogoUrl === u) setLuogoUrl(null); }}
+            />
             <p className="pgd-nota">Il set si genera <b>vuoto</b>, senza persone: una foto con qualcuno dentro diventa un riferimento ambiguo e il modello copia anche lui — le due inquadrature nascerebbero con la stessa faccia in due punti diversi.</p>
           </div>
         )}
@@ -695,7 +831,12 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
               return (
                 <div className="pgd-card" key={ruolo}>
                   <b>{ruolo === "conduce" ? "Camera 2 — chi conduce" : "Camera 1 — chi risponde"}</b>
-                  <em>{chi?.name ?? "—"}: seduto in quel set, mezzo busto, microfono in basso.</em>
+                  <em>
+                    {chi?.name ?? "—"}: seduto in quel set, mezzo busto, microfono in basso.
+                    {ruolo === "conduce"
+                      ? " Guarda a DESTRA, sta a sinistra: il set e' visto dall'altro lato, specchiato."
+                      : " Guarda a SINISTRA, sta a destra: il set com'e'."}
+                  </em>
                   {url
                     /* eslint-disable-next-line @next/next/no-img-element */
                     ? <img className="pgd-anteprima" src={url} alt="" />
@@ -705,18 +846,28 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                     {attesa === ruolo ? "Genero…" : url ? "↻ Un'altra prova" : "✦ Genera l'inquadratura"}
                     {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
                   </button>
-                  {(prove[ruolo] ?? []).length > 1 && (
-                    <div className="pgd-prove">
-                      {(prove[ruolo] ?? []).map((u) => (
-                        <button key={u} type="button" className={`pgd-prova ${url === u ? "on" : ""}`}
-                          onClick={() => (ruolo === "conduce" ? setFrameConduce(u) : setFrameOspite(u))}
-                          title="Scegli questa inquadratura">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={u} alt="" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  {/* Lo stesso prompt si puo' rigenerare quante volte serve
+                      («un'altra copia»): e' deterministico per ruolo, quindi
+                      ogni copia cambia solo cio' che il modello interpreta,
+                      non la direzione dello sguardo ne' il lato del set. */}
+                  <ProveGenerate
+                    etichetta="inquadratura"
+                    prove={prove[ruolo] ?? []}
+                    scelta={url}
+                    generando={attesa === ruolo}
+                    costo={costoImg > 0 ? eur(costoImg) : undefined}
+                    onScegli={(u) => (ruolo === "conduce" ? setFrameConduce(u) : setFrameOspite(u))}
+                    onModifica={(_u, corr) => {
+                      const setAsp = ruolo === "conduce" ? setAspettoConduce : setAspettoOspite;
+                      setAsp((a) => `${a.trim() ? a.trim() + ". " : ""}${corr}`);
+                      void genera(ruolo);
+                    }}
+                    onAncora={() => void genera(ruolo)}
+                    onTogli={(u) => {
+                      setProve((pv) => ({ ...pv, [ruolo]: (pv[ruolo] ?? []).filter((x) => x !== u) }));
+                      if (url === u) { if (ruolo === "conduce") setFrameConduce(null); else setFrameOspite(null); }
+                    }}
+                  />
                 </div>
               );
             })}
@@ -726,6 +877,46 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
 
         {passo === 4 && (
           <div className="pgd-gen">
+            {/* Tre ingressi, e la differenza e' cosa deve fare il sistema:
+                col TUO copione legge solo chi parla; con uno RAW separa il
+                parlato dalla regia («(mostra il bite)», «B-ROLL: …») e la
+                tiene come indicazione; con un RIFERIMENTO trascrive l'ad,
+                ne legge la struttura e la ripropone per il brand — stessa
+                architettura, casa nostra. */}
+            <div className="pgd-fonte">
+              {([
+                ["tuo", "Il tuo copione", "Gia' scritto, una battuta per riga. Si legge chi parla."],
+                ["raw", "Copione raw con indicazioni", "Con dentro regia, scene, b-roll. Il parlato resta verbatim, la regia diventa indicazione."],
+                ["riferimento", "Un'ad di riferimento", "Carichi il video: si trascrive, si legge come e' costruita, e si ripropone per il tuo brand parte per parte."],
+              ] as const).map(([id, t, d]) => (
+                <button key={id} type="button" className={`pgd-fonte-b ${fonte === id ? "on" : ""}`} onClick={() => setFonte(id)}>
+                  <b>{t}</b><em>{d}</em>
+                </button>
+              ))}
+            </div>
+
+            {fonte === "riferimento" && (
+              <div className="pgd-azioni">
+                <label className="pgd-carica">
+                  {rifUrl ? "↻ Un altro video" : "Carica il video dell'ad"}
+                  <input type="file" accept="video/*" hidden disabled={busy}
+                    onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaRiferimento(f); e.target.value = ""; }} />
+                </label>
+                <button className="sb-all" type="button" disabled={busy || !rifUrl} onClick={daRiferimento}>
+                  {busy ? (fase ?? "…") : "✦ Trascrivi e riproponi per il brand"}
+                </button>
+                {rifUrl && !busy && <span className="pgd-ok">Video caricato.</span>}
+              </div>
+            )}
+            {fonte === "riferimento" && struttura.length > 0 && (
+              <div className="pgd-struttura">
+                <b>Come e' costruita l'ad di riferimento — e cosa e' diventata qui</b>
+                {struttura.map((x, i) => (
+                  <li key={i}><b>{x.parte}</b> · {x.cosa_fa}{x.come ? ` · ${x.come}` : ""}{x.peso ? ` · ${x.peso}` : ""}</li>
+                ))}
+              </div>
+            )}
+
             {/* Riscrivere il copione butta la lettura: creare l'ad con le
                 battute di un testo che non esiste più è il modo di ritrovarsi
                 un'intervista che nessuno ha scritto. */}
@@ -733,8 +924,9 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
               onChange={(e) => { setTesto(e.target.value); if (battute.length) { setBattute([]); setVia(null); setAvvisi([]); } }}
               placeholder={`Incolla il copione. Se dice chi parla è meglio:\n\n${nomeDi(idConduce) || "Giulia"}: Partiamo dall'inizio — perché succede?\n${nomeDi(idOspite) || "Marco"}: Perché la mandibola scivola indietro…`} />
             <div className="pgd-azioni">
-              <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={interpreta}>
-                {busy ? (fase ?? "Leggo…") : "✦ Leggi chi parla"}
+              <button className="sb-all" type="button" disabled={busy || !testo.trim()}
+                onClick={fonte === "raw" ? daRaw : interpreta}>
+                {busy ? (fase ?? "Leggo…") : fonte === "raw" ? "✦ Separa parlato e regia" : "✦ Leggi chi parla"}
               </button>
               {via && (
                 <span className="pgd-ok">
@@ -810,6 +1002,15 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       </div>
 
       <div className="pgd-piede">
+        {/* La bozza si salva a mano e si ritrova sotto «Le tue ads»: set e
+            inquadrature sono gia' pagati, e chiudere la scheda non deve
+            costare una seconda generazione. */}
+        <span className="pgd-bozza">
+          <button className="tk-btn" type="button" disabled={busy} onClick={() => void salvaBozza(false)}>
+            💾 {bozzaId ? "Aggiorna la bozza" : "Salva come bozza"}
+          </button>
+          {bozzaNota && <em>{bozzaNota}</em>}
+        </span>
         {passo > 1 && <button className="tk-btn" type="button" onClick={() => setPasso((p) => (p - 1) as 1 | 2 | 3 | 4 | 5)}>← Indietro</button>}
         {passo < 5 && (
           <button className="sb-all" type="button" disabled={!puoi(passo + 1)}
@@ -830,6 +1031,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
             (picker === "conduce" ? setIdConduce : setIdOspite)(id ? String(id) : "");
             setNuovo(null);
           }}
+          onCreato={() => void ricaricaAvatar()}
           onChiudi={() => setPicker(null)}
         />
       )}

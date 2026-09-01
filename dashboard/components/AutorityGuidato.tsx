@@ -16,6 +16,7 @@
 import { useRef, useState } from "react";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { useRouter } from "next/navigation";
+import ProveGenerate from "@/components/ProveGenerate";
 import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
@@ -63,7 +64,14 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
   const [prova, setProva] = useState<number | null>(null);
   const daId = useRef(0);
 
-  const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
+  // La lista degli avatar si ricarica dopo averne creato uno dal picker:
+  // il percorso non deve mai chiedere di uscire e tornare.
+  const [lista, setLista] = useState<Avatar[]>(avatars);
+  async function ricaricaAvatar() {
+    const j = await fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null);
+    if (j?.ok && Array.isArray(j.avatars)) setLista(j.avatars as Avatar[]);
+  }
+  const av = lista.find((a) => String(a.id) === idAvatar) ?? null;
 
   // L'attesa vive in un hook solo (`useAttesaImmagine`): ha una fine
   // dichiarata, legge l'errore vero del provider quando c'è, e rallenta man
@@ -279,16 +287,20 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
               /* eslint-disable-next-line @next/next/no-img-element */
               <img className="pgd-anteprima" src={frame} alt="" />
             )}
-            {prove.length > 1 && (
-              <div className="pgd-prove">
-                {prove.map((u) => (
-                  <button key={u} type="button" className={`pgd-prova ${frame === u ? "on" : ""}`} onClick={() => setFrame(u)}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={u} alt="" />
-                  </button>
-                ))}
-              </div>
-            )}
+            <ProveGenerate
+              etichetta="posa"
+              prove={prove}
+              scelta={frame}
+              generando={attesa}
+              costo={costoImg > 0 ? eur(costoImg) : undefined}
+              onScegli={setFrame}
+              onModifica={(_u, corr) => {
+                setAspetto((a) => `${a.trim() ? a.trim() + ". " : ""}${corr}`);
+                void generaParlante();
+              }}
+              onAncora={() => void generaParlante()}
+              onTogli={(u) => { setProve((p) => p.filter((x) => x !== u)); if (frame === u) setFrame(null); }}
+            />
           </div>
         )}
 
@@ -388,10 +400,11 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
 
       {picker && (
         <AvatarPicker
-          avatars={avatars} scelto={Number(idAvatar) || null}
+          avatars={lista} scelto={Number(idAvatar) || null}
           titolo="Chi parla"
           nota="le sue foto entrano in ogni clip: quello che scegli è quello che uscirà"
           onScegli={(id) => setIdAvatar(id ? String(id) : "")}
+          onCreato={() => void ricaricaAvatar()}
           onChiudi={() => setPicker(false)}
         />
       )}

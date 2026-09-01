@@ -25,53 +25,10 @@ import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
 import { leggiDialogo, type EsitoDialogo } from "@/lib/studio/copione-dialogo";
 
-export type Protagonista = {
-  ruolo: "conduce" | "ospite";
-  avatarId: number | null;
-  nome: string;
-  /** com'è vestito e com'è fatto: entra nel prompt delle inquadrature */
-  aspetto: string;
-};
-
-/**
- * Il prompt del LUOGO: uno scatto del set vuoto, senza persone.
- *
- * Senza persone di proposito — è la stanza che deve restare uguale, e una
- * foto con dentro qualcuno diventa un riferimento ambiguo: il modello copia
- * anche la persona, e le due inquadrature nascono con lo stesso volto in
- * posizioni diverse.
- */
-export function promptLuogo(descrizione: string, formato: string): string {
-  const d = descrizione.trim() || "a warm modern podcast studio: two chairs, a low table, two microphones on boom arms, soft key light, shelves and plants in the background";
-  return [
-    `Photorealistic wide establishing shot of an EMPTY podcast set: ${d}.`,
-    "No people, no hands, nobody in frame — only the room, the seats and the equipment.",
-    "Consistent lighting that a two-camera interview would use: soft key from camera left, gentle fill, practical lamps visible in the background.",
-    "Natural colours, shallow depth of field on the background, no text, no logos, no watermarks.",
-    formato === "9:16" ? "Vertical framing, composed so that a seated person would fit on the right third." : "",
-  ].filter(Boolean).join(" ");
-}
-
-/**
- * Il prompt di una INQUADRATURA: la persona seduta in QUEL luogo.
- *
- * È il fotogramma da cui parte ogni clip di quel parlante, quindi descrive
- * una posa neutra e stabile — chi parla si muove nella clip, non nel frame.
- */
-export function promptInquadratura(p: Protagonista, luogo: string, formato: string): string {
-  const chi = p.ruolo === "conduce"
-    ? "the HOST, seated in the interviewer chair, body angled towards the guest, listening posture"
-    : "the GUEST, seated in the guest chair, body angled towards the host, speaking posture";
-  return [
-    `Photorealistic medium close-up of ${chi} in this exact room: ${luogo.trim() || "the podcast set"}.`,
-    p.aspetto.trim() ? `Wardrobe and look, to be kept identical in every shot: ${p.aspetto.trim()}.` : "",
-    "Camera at eye level, subject framed from the chest up, slightly off-centre, microphone visible in the lower part of the frame.",
-    "Same lighting and same background as the empty set reference: this is the second camera of the same interview, not another room.",
-    "Neutral expression, mouth closed, looking towards the other person off-camera.",
-    "No text, no captions, no logos, no watermarks.",
-    formato === "9:16" ? "Vertical 9:16 framing." : formato === "1:1" ? "Square framing." : "Horizontal framing.",
-  ].filter(Boolean).join(" ");
-}
+// I prompt e i lati delle camere stanno in `podcast-prompt.ts`, che e' PURO:
+// e' la funzione che decide da che parte guarda ognuno, e va provata senza
+// database. Qui si ri-esporta per non rompere chi importava da qui.
+export { promptLuogo, promptInquadratura, LATI, type Protagonista } from "./podcast-prompt";
 
 export type EsitoInterpretazione = EsitoDialogo & {
   /** «lettura» quando il copione lo dichiarava, «modello» quando l'ha dedotto Claude */

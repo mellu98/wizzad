@@ -56,6 +56,12 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
   const [modo, setModo] = useState<"broll" | "racconto">(cercato === "racconto" ? "racconto" : "broll");
   const [idAvatar, setIdAvatar] = useState("");
   const [picker, setPicker] = useState(false);
+  // La lista viva: un avatar creato dal picker deve comparire subito qui.
+  const [lista, setLista] = useState<Avatar[]>(avatars);
+  async function ricaricaAvatar() {
+    const j = await fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null);
+    if (j?.ok && Array.isArray(j.avatars)) setLista(j.avatars as Avatar[]);
+  }
   const [ogniQuante, setOgniQuante] = useState(2);
   const [luogo, setLuogo] = useState("");
   const [stile, setStile] = useState(STILE_DEFAULT);
@@ -74,7 +80,7 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
   /** L'ad appena creata di cui si sta guardando la prima scena. */
   const [prova, setProva] = useState<number | null>(null);
 
-  const av = avatars.find((a) => String(a.id) === idAvatar) ?? null;
+  const av = lista.find((a) => String(a.id) === idAvatar) ?? null;
 
   /** Il piano non scrive e non costa: si guarda quante volte si vuole. */
   async function calcola() {
@@ -311,10 +317,11 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
 
       {picker && (
         <AvatarPicker
-          avatars={avatars} scelto={Number(idAvatar) || null}
+          avatars={lista} scelto={Number(idAvatar) || null}
           titolo="Il protagonista"
           nota="compare mentre la storia gli succede, ma non parla in camera"
           onScegli={(id) => setIdAvatar(id ? String(id) : "")}
+          onCreato={() => void ricaricaAvatar()}
           onChiudi={() => setPicker(false)}
         />
       )}

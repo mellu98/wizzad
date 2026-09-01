@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import { trascrivi } from "@/lib/studio/elevenlabs";
+import { callTool } from "@/lib/agents";
+import { chiaveClaude } from "@/lib/studio/statiche";
+import { interpretaCopy } from "@/lib/studio/copy-interprete";
+import { montaContesto, dichiaraBuchi, PERCORSI as PERCORSI_BIBBIA } from "@/lib/studio/contesto-bibbia";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { avviaImmagine } from "@/lib/studio/jobs";
@@ -19,6 +24,8 @@ export const maxDuration = 180;
 // un'intervista si perde nel montaggio e si paga in clip già generate.
 export async function POST(req: Request) {
   let body: {
+    // copione da riferimento / raw, e bozza
+    url?: string; passo?: number; stato?: Record<string, unknown>; finalizza?: boolean; nome?: string; lingua?: string; mercato?: string;
     azione?: string;
     // interpreta
     testo?: string; conduce?: string; ospite?: string; progetto_id?: number;
@@ -158,6 +165,171 @@ export async function POST(req: Request) {
     return r.ok
       ? NextResponse.json({ ok: true, job_id: r.job_id, stima: r.stima })
       : NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+  }
+
+
+  // ── Il copione da un'AD DI RIFERIMENTO ───────────────────────────────────
+  //
+  // Si carica l'ad che funziona (anche di un altro settore), si trascrive con
+  // Scribe — lo stesso passo caro del Clipping — e Claude fa due cose tenute
+  // separate: LEGGE la struttura (cosa fa ogni parte, e perche') e la
+  // RIPROPONE per il brand come dialogo a due voci, pescando prodotto, avatar
+  // e linguaggio dalla Bibbia. Il testo che torna rientra dalla stessa porta
+  // di un copione scritto a mano — `interpretaCopione` — cosi' durate,
+  // spezzamenti e avvisi restano quelli della funzione pura.
+  if (body.azione === "riferimento") {
+    const url = String(body.url ?? "").trim();
+    if (!url.startsWith("http")) return NextResponse.json({ ok: false, error: "Carica prima il video dell'ad di riferimento." }, { status: 400 });
+    const k = await chiaveClaude();
+    if (!k.ok) return NextResponse.json({ ok: false, error: k.error }, { status: 400 });
+
+    const tr = await trascrivi(url);
+    if (!tr.ok) return NextResponse.json({ ok: false, error: `Trascrizione non riuscita: ${tr.error}` }, { status: 400 });
+    const trascritto = (tr.testo ?? "").trim();
+    if (!trascritto) return NextResponse.json({ ok: false, error: "La trascrizione e' vuota: nel video non si sente parlare." }, { status: 400 });
+
+    const { data: bib } = await supabase.from("bibbia_sections")
+      .select("path, content").eq("brand", BRAND).in("path", PERCORSI_BIBBIA);
+    const ctx = montaContesto((bib as { path: string; content: string | null }[] | null) ?? [], { budget: 7000, perSezione: 1800 });
+    const conduce = String(body.conduce ?? "").trim() || "CONDUCE";
+    const ospite = String(body.ospite ?? "").trim() || "OSPITE";
+
+    const r = await callTool({
+      apiKey: k.apiKey, model: "claude-sonnet-5", maxTokens: 4000,
+      fonte: "podcast-riferimento", brand: BRAND,
+      system: [
+        "Sei un analista di direct response e uno sceneggiatore di interviste.",
+        "Ricevi la TRASCRIZIONE di un'ad che funziona. Non ti interessa il suo prodotto: ti interessa COME e' costruita.",
+        "Lavori in due tempi, separati:",
+        "1) STRUTTURA — leggi l'ad parte per parte: cosa fa ogni parte (apre, nomina il problema, chiude le alternative, spiega il meccanismo, prova, offerta), in che ordine, con che peso.",
+        "2) RIPROPOSTA — riscrivi la STESSA architettura come dialogo a due voci per il brand nel contesto: chi conduce fa le domande e apre/chiude, chi risponde e' l'esperto. Ogni parte diventa uno o piu' scambi, nello stesso ordine e con lo stesso peso, ma ogni parola, dettaglio e claim sono del brand. Niente che venga dalla trascrizione resta: stessa architettura, casa nostra.",
+        "Il dialogo va scritto UNA battuta per riga, nel formato «Nome: battuta», con i nomi dati. Battute parlate, di 5-15 secondi. Niente indicazioni di regia dentro le battute.",
+        "Se un dato del brand non e' nel contesto non lo inventi: lasci la battuta generica e lo dichiari negli avvisi.",
+        ctx.testo ? `\n## CONTESTO BRAND (dalla Bibbia — usalo come verita')\n${ctx.testo}` : "",
+        dichiaraBuchi(ctx),
+      ].filter(Boolean).join("\n"),
+      userMsg: `Chi conduce: ${conduce}. Chi risponde: ${ospite}.\n\nTRASCRIZIONE DELL'AD DI RIFERIMENTO:\n${trascritto.slice(0, 12000)}`,
+      tool: {
+        name: "riproposta",
+        description: "La struttura letta e il dialogo riproposto per il brand.",
+        input_schema: {
+          type: "object",
+          properties: {
+            struttura: {
+              type: "array", description: "Le parti dell'ad di riferimento, in ordine.",
+              items: {
+                type: "object",
+                properties: {
+                  parte: { type: "string", description: "nome breve della parte (apertura, problema, alternative fallite, meccanismo, prova, offerta…)" },
+                  cosa_fa: { type: "string", description: "cosa ottiene su chi guarda, in una riga" },
+                  come: { type: "string", description: "il congegno usato, generico rispetto al prodotto" },
+                  peso: { type: "string", description: "«breve», «media» o «lunga»" },
+                },
+                required: ["parte", "cosa_fa"],
+              },
+            },
+            dialogo: { type: "string", description: "Il dialogo per il brand, una battuta per riga nel formato «Nome: battuta»." },
+            avvisi: { type: "array", items: { type: "string" }, description: "Cosa manca nella Bibbia o non si e' potuto adattare." },
+          },
+          required: ["struttura", "dialogo"],
+        },
+      },
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error ?? "Claude non ha risposto" }, { status: 502 });
+    const out = (r.input ?? {}) as { struttura?: unknown[]; dialogo?: string; avvisi?: string[] };
+    const dialogo = String(out.dialogo ?? "").trim();
+    if (!dialogo) return NextResponse.json({ ok: false, error: "Nessun dialogo prodotto." }, { status: 502 });
+
+    const letto = await interpretaCopione({ testo: dialogo, conduce, ospite });
+    return NextResponse.json({
+      ok: true, battute: letto.battute, via: letto.via,
+      avvisi: [...(letto.avvisi ?? []), ...(out.avvisi ?? [])],
+      struttura: out.struttura ?? [], dialogo, trascrizione: trascritto,
+    });
+  }
+
+  // ── Il copione RAW, con indicazioni e scene ──────────────────────────────
+  //
+  // Un copione vero e' pieno di regia senza forma: «(mostra il bite)», «tono
+  // stanco», «B-ROLL: la confezione». `interpretaCopy` separa cio' che si
+  // sente da cio' che si vede; qui il visto diventa l'`indicazione` della
+  // battuta, e il parlato resta VERBATIM. Poi il dialogo rientra dalla porta
+  // del lettore puro, come tutto il resto.
+  if (body.azione === "interpreta_raw") {
+    const testo = String(body.testo ?? "").trim();
+    if (!testo) return NextResponse.json({ ok: false, error: "Il copione e' vuoto." }, { status: 400 });
+    const conduce = String(body.conduce ?? "").trim() || "CONDUCE";
+    const ospite = String(body.ospite ?? "").trim() || "OSPITE";
+    const letto = await interpretaCopy({
+      testo,
+      contesto: { dueVoci: true, personaggio: `${conduce} (conduce, fa le domande) e ${ospite} (risponde, e' l'esperto)` },
+    });
+    if (!letto.ok) return NextResponse.json({ ok: false, error: letto.error ?? "Copione non letto." }, { status: 400 });
+    // Alternanza come ripiego solo dove il modello non ha detto chi parla:
+    // il primo turno apre, quindi e' di chi conduce.
+    let ultimo: "conduce" | "ospite" = "ospite";
+    const righe = letto.scene.filter((sc) => sc.speech.trim()).map((sc) => {
+      const chi = sc.chi ?? (ultimo === "conduce" ? "ospite" : "conduce");
+      ultimo = chi;
+      return { chi, speech: sc.speech.trim(), indicazione: sc.indicazione };
+    });
+    const dialogo = righe.map((r) => `${r.chi === "conduce" ? conduce : ospite}: ${r.speech}`).join("\n");
+    const rilettura = await interpretaCopione({ testo: dialogo, conduce, ospite });
+    // Le indicazioni tornano sulle battute, nell'ordine: sono cio' che il
+    // b-roll usera' per sapere cosa far vedere.
+    const battute = rilettura.battute.map((b, i) => ({ ...b, indicazione: righe[i]?.indicazione ?? null }));
+    return NextResponse.json({ ok: true, battute, via: rilettura.via, avvisi: [...(rilettura.avvisi ?? []), ...(letto.avvisi ?? [])] });
+  }
+
+  // ── La bozza: il punto a cui si era arrivati, come progetto in draft ─────
+  //
+  // Lo stato del percorso viveva solo nel browser: chiudere la scheda a meta'
+  // buttava set e inquadrature GIA' PAGATI. La bozza e' un progetto vero in
+  // `draft` con dentro lo stato, e compare sotto «Le tue ads» col bottone che
+  // riporta al passo lasciato. `finalizza` la chiude: quando l'ad viene
+  // creata, lo stesso progetto smette di essere una bozza.
+  if (body.azione === "bozza_salva") {
+    const st = ((body.stato && typeof body.stato === "object") ? body.stato : {}) as Record<string, unknown>;
+    const pid = Number(body.progetto_id) || null;
+    const patch: Record<string, unknown> = {
+      aspect_ratio: typeof st.formato === "string" ? st.formato : "9:16",
+      avatar_id: Number(st.idOspite) || null,
+      host_avatar_id: Number(st.idConduce) || null,
+      set_url: typeof st.luogoUrl === "string" ? st.luogoUrl : null,
+      updated_at: new Date().toISOString(),
+    };
+    if (body.finalizza) { patch.bozza = null; patch.bozza_percorso = null; }
+    else { patch.bozza = { ...st, passo: Number(body.passo) || 1 }; patch.bozza_percorso = "podcast"; }
+    if (body.nome) patch.name = String(body.nome).slice(0, 120);
+    // Lingua e mercato dell'ad: arrivano all'ultimo passo, e vanno sul
+    // progetto che gia' esiste — non su un secondo progetto.
+    if (typeof body.lingua === "string" && body.lingua.trim()) patch.lingua = body.lingua.trim();
+    if (typeof body.mercato === "string" && body.mercato.trim()) patch.mercato = body.mercato.trim();
+
+    let id = pid;
+    if (id) {
+      const { error } = await supabase.from("studio_projects").update(patch).eq("id", id).eq("brand", BRAND);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    } else {
+      const { data, error } = await supabase.from("studio_projects").insert({
+        brand: BRAND, name: String(body.nome ?? "").trim() || "Bozza podcast", style: "podcast", status: "draft", ...patch,
+      }).select("id").single();
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      id = (data as { id: number }).id;
+    }
+    const { data: dopo } = await supabase.from("studio_projects").select("id").eq("id", id).eq("brand", BRAND).maybeSingle();
+    if (!dopo) return NextResponse.json({ ok: false, error: "La rilettura non trova la bozza." }, { status: 500 });
+    return NextResponse.json({ ok: true, id, verified: true });
+  }
+
+  if (body.azione === "bozza_leggi") {
+    const pid = Number(body.progetto_id);
+    if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
+    const { data } = await supabase.from("studio_projects")
+      .select("id, name, bozza, bozza_percorso").eq("id", pid).eq("brand", BRAND).maybeSingle();
+    const pr = data as { id: number; name: string; bozza: Record<string, unknown> | null } | null;
+    if (!pr?.bozza) return NextResponse.json({ ok: false, error: "Questa ad non e' una bozza di percorso." }, { status: 404 });
+    return NextResponse.json({ ok: true, id: pr.id, nome: pr.name, stato: pr.bozza });
   }
 
   // ── Le scene: il copione diventa l'ad, già coerente ────────────────────

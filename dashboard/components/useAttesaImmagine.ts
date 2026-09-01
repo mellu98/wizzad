@@ -21,12 +21,12 @@ import { useEffect, useRef } from "react";
 // e rallenta man mano — fitta all'inizio, quando la risposta è probabile.
 
 /** Da quanti secondi si parte e fin dove si rallenta. */
-const PRIMO = 3_000;
-const MAX = 12_000;
+export const PRIMO = 3_000;
+export const MAX = 12_000;
 /** Oltre questo, si smette e si dice perché. La mediana misurata di
  *  un'immagine è ~41s; sei minuti è il novantanovesimo percentile, non una
  *  speranza. */
-const PAZIENZA_MS = 6 * 60_000;
+export const PAZIENZA_MS = 6 * 60_000;
 
 type Asset = { id: number; kind: string; op: string | null; url: string };
 type Job = { id: number; status: string; error: string | null };
@@ -97,4 +97,70 @@ export function useAttesaImmagine(opts: {
 export async function ultimoIdFeed(): Promise<number> {
   const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
   return ((j?.feed ?? []) as { id: number }[]).reduce((m, a) => Math.max(m, a.id), 0);
+}
+
+/**
+ * Aspettare un RITRATTO — che non passa dal feed.
+ *
+ * Il feed di `/api/studio/libera` esclude per costruzione gli asset con
+ * `avatar_id`, e un ritratto ce l'ha: e' la foto che diventa riferimento
+ * bloccato dell'avatar. Quindi qui non si cerca un asset: si guarda se
+ * l'avatar ha UNA FOTO IN PIU' di prima. L'errore invece arriva dallo stesso
+ * posto di sempre — il job, cercato per prefisso di `op`.
+ *
+ * Stesse regole dell'attesa sopra: una fine dichiarata, l'errore vero, il
+ * ritmo che rallenta.
+ */
+export function useAttesaRitratto(opts: {
+  /** L'avatar da guardare. `null` = non aspettare niente. */
+  avatarId: number | null;
+  /** Quante foto aveva PRIMA di lanciare: la nuova e' quella in piu'. */
+  refsPrima: number;
+  onTrovata: (url: string) => void;
+  onFinita: (motivo: string) => void;
+}) {
+  const { avatarId, refsPrima, onTrovata, onFinita } = opts;
+  const cb = useRef({ onTrovata, onFinita });
+  cb.current = { onTrovata, onFinita };
+
+  useEffect(() => {
+    if (!avatarId) return;
+    let vivo = true;
+    let attesa = PRIMO;
+    const inizio = Date.now();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    const giro = async () => {
+      if (!vivo) return;
+      await fetch("/api/studio/refresh", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+      }).catch(() => null);
+
+      const [av, lib] = await Promise.all([
+        fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null),
+        fetch(`/api/studio/libera?op=${encodeURIComponent(`ritratto-${avatarId}`)}`).then((r) => r.json()).catch(() => null),
+      ]);
+      if (!vivo) return;
+
+      const mio = ((av?.avatars ?? []) as { id: number; reference_urls?: string[] | null }[])
+        .find((a) => a.id === avatarId);
+      const refs = mio?.reference_urls ?? [];
+      if (refs.length > refsPrima) { cb.current.onTrovata(refs[refs.length - 1]); return; }
+
+      const morto = ((lib?.attesi ?? []) as Job[]).find((x) => x.status === "error");
+      if (morto) {
+        cb.current.onFinita(morto.error?.trim() || "la generazione e' fallita senza un motivo dichiarato dal fornitore");
+        return;
+      }
+      if (Date.now() - inizio > PAZIENZA_MS) {
+        cb.current.onFinita("il ritratto non e' arrivato in sei minuti. Guarda in Motori e budget se il job e' ancora in volo o se e' finito il tetto.");
+        return;
+      }
+      attesa = Math.min(Math.round(attesa * 1.35), MAX);
+      timer = setTimeout(giro, attesa);
+    };
+
+    timer = setTimeout(giro, PRIMO);
+    return () => { vivo = false; if (timer) clearTimeout(timer); };
+  }, [avatarId, refsPrima]);
 }

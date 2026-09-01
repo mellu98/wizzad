@@ -713,6 +713,24 @@ Perciò i framework, creata l'ad, non vanno allo Storyboard: generano **la prima
 
 `/studio/nuovo/auto` è la strada corta: incolli il copy e il sistema sceglie formato, volto, stile e inquadratura. Il valore non è che decida — è che **dichiara ogni scelta col suo motivo**, e ogni riga è correggibile prima di spendere: una scelta automatica che non si vede è una scelta che non puoi correggere. Sceglie solo fra ciò che **esiste** (avatar del brand, stili del catalogo): un id inventato non fallisce, genera l'ad di nessuno. Il copy non si tocca. Il podcast resta guidato, e lo dice: richiede un set vuoto e due inquadrature bloccate prima del copione, cioè un ordine che dal testo non si indovina.
 
+### Le regole dei percorsi guidati — quello che vale in tutti e tre
+
+- **Se manca, si crea lì.** «Nessun avatar: se ne crea uno dalla libreria» era un vicolo cieco in un percorso che esiste per non uscire. `AvatarPicker` ha sempre l'ultima casella «＋ crealo adesso»: nome, descrizione o foto, e il ritratto si genera senza cambiare pagina. Un avatar nasce **sempre con almeno un riferimento** — senza, cambierebbe volto a ogni clip — quindi finché la foto non c'è la casella non è selezionabile. Il ritratto non passa dal feed (che esclude gli asset con `avatar_id`): `useAttesaRitratto` guarda se l'avatar ha *una foto in più di prima* e legge l'errore dal job, cercato per `op: ritratto-<id>` — senza quell'`op` un ritratto fallito non compariva da nessuna parte.
+- **Si vede nascere, e da ogni prova si agisce.** `ProveGenerate` mostra **subito** il riquadro che pulsa nel posto in cui la prova arriverà, e un clic su una prova finita apre le quattro cose che si fanno davvero: *usala*, *rigenera così* (la correzione entra nell'aspetto o nella descrizione del set), *un'altra copia* (stesso prompt, col prezzo sul bottone), *togli da questa ad*. «Togli» la toglie dall'ad, **non dalla libreria**: è un'immagine pagata, e cancellarla è un gesto della libreria.
+- **La bozza è un progetto in `draft`** (`studio_projects.bozza` jsonb + `bozza_percorso`, migration 0147). Lo stato del percorso viveva solo nel browser e chiudere la scheda buttava set e inquadrature **già pagati**. Si salva a mano — una bozza che si scrive a ogni tasto non si sa quando è stata lasciata — compare sotto «Le tue ads» con «Bozza · passo N · riprendi», e il link riporta **al passo**, non a uno Storyboard vuoto. Creare l'ad **finalizza lo stesso progetto** invece di crearne un secondo.
+
+### La regola dei 180 gradi, scritta nel prompt
+
+`lib/studio/podcast-prompt.ts` (**puro**, prove in `scripts/prova-podcast-inquadrature.ts`; separato da `podcast.ts` perché quello importa `server-only`). Due camere di un'intervista stanno ai due lati di un asse che passa fra le persone. Senza dirlo, il modello disegna le due inquadrature **dallo stesso lato**: i due guardano nella stessa direzione, il set è orientato uguale, e montate insieme sembrano parlare al muro. È successo davvero.
+
+`LATI` è deterministico per ruolo: l'**ospite** guarda a *sinistra*, sta sul terzo di destra, stanza com'è; il **conduttore** guarda a *destra*, sta sul terzo di sinistra, e la stanza è la stessa **specchiata** — è il controcampo. Rigenerare lo stesso prompt cambia solo ciò che il modello interpreta, mai la direzione dello sguardo né il lato del set.
+
+### Il copione: tre ingressi, una porta sola
+
+Nel podcast il copione arriva da tre posti, e la differenza è cosa deve fare il sistema: col **tuo** legge solo chi parla; con uno **raw con indicazioni** (`interpreta_raw`) separa il parlato dalla regia — «(mostra il bite)», «B-ROLL: …» — tenendo il parlato *verbatim* e la regia come `indicazione`; con un'**ad di riferimento** (`riferimento`) carica il video, lo trascrive con Scribe, legge **come è costruita** parte per parte e la **ripropone per il brand** come dialogo a due voci dalla Bibbia — stessa architettura, casa nostra. La struttura letta si mostra accanto al dialogo, perché è quella lettura che si sta riusando.
+
+Tutti e tre **rientrano dalla stessa porta**: il dialogo marcato «Nome: battuta» passa da `interpretaCopione`, così durate, spezzamenti e avvisi restano quelli della funzione pura.
+
 ### I framework guidati
 
 Percorsi che bloccano il **materiale prima del copione**, perché in un'ad a più clip la continuità si rompe in silenzio e si scopre in montaggio.
