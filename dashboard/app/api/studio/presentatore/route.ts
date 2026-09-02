@@ -114,14 +114,14 @@ export async function POST(req: Request) {
 
   const avatarId = Number(body.avatar_id ?? prog.avatar_id ?? 0) || null;
   if (!avatarId) return NextResponse.json({ ok: false, error: "Scegli un avatar: il presentatore è un personaggio, non una descrizione" }, { status: 400 });
-  const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
-  const avatar = av.data as { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null } | null;
+  const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, vestiario").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
+  const avatar = av.data as { id: number; name: string; description: string | null; reference_urls: string[]; voice_id: string | null; vestiario: string | null } | null;
   if (!avatar) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
   const refs = avatar.reference_urls ?? [];
   if (refs.length === 0) return NextResponse.json({ ok: false, error: `${avatar.name} non ha foto di riferimento: senza, il volto cambia a ogni clip` }, { status: 400 });
 
   const stile = await stileEffettivo(body.stile ?? prog.style, BRAND);
-  const personaggio = descriviPersonaggio(avatar.name, avatar.description ?? null);
+  const personaggio = descriviPersonaggio(avatar.name, avatar.description ?? null, "foto", avatar.vestiario);
 
   // La voce del presentatore: quella scelta a mano per questa corsa, poi la
   // catena di coerenza (avatar → progetto). In italiano la differenza la fa

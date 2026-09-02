@@ -14,6 +14,7 @@
 // la differenza che nasce già coerente.
 
 import { useEffect, useRef, useState } from "react";
+import { VESTIARI } from "@/lib/studio/vestiari";
 import { useRouter, useSearchParams } from "next/navigation";
 import ProveGenerate from "@/components/ProveGenerate";
 import AvatarPicker from "@/components/AvatarPicker";
@@ -762,8 +763,14 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                       solo la voce, e chiedergli i vestiti è far compilare un
                       campo che non finirà in nessuna immagine. */}
                   {!soloVoce(ruolo) ? (
+                    <>
+                    <select className="sb-mani" value="" onChange={(e) => { const v = VESTIARI.find((x) => x.id === e.target.value); if (v) setAsp(v.prompt); }}>
+                      <option value="">👔 Vestiario standard…</option>
+                      {VESTIARI.map((v) => <option key={v.id} value={v.id}>{v.nome} — {v.quando}</option>)}
+                    </select>
                     <textarea rows={2} value={asp} onChange={(e) => setAsp(e.target.value)}
                       placeholder="Com'è vestito: «maglione blu a collo alto, orologio nero» — resta identico in tutte le clip" />
+                    </>
                   ) : (
                     <p className="pgd-nota">
                       Le domande si sentono e non si vedono: la clip mostra chi risponde che ascolta.

@@ -14,6 +14,7 @@
 // clip fa una cosa sola.
 
 import { useEffect, useRef, useState } from "react";
+import { VESTIARI } from "@/lib/studio/vestiari";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { useRouter } from "next/navigation";
 import ProveGenerate from "@/components/ProveGenerate";
@@ -297,6 +298,12 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
             {av && !av.reference_urls?.length && (
               <p className="pgd-warn">Questo avatar non ha foto: il volto cambierà a ogni clip. Generane un ritratto dalla sua pagina prima di continuare.</p>
             )}
+            {/* Il vestiario si sceglie da un catalogo o si scrive: un preset
+                riempie la riga, che resta testo libero e si corregge. */}
+            <select className="sb-mani" value="" onChange={(e) => { const v = VESTIARI.find((x) => x.id === e.target.value); if (v) setAspetto(v.prompt); }}>
+              <option value="">👔 Vestiario standard…</option>
+              {VESTIARI.map((v) => <option key={v.id} value={v.id}>{v.nome} — {v.quando}</option>)}
+            </select>
             <textarea rows={2} value={aspetto} onChange={(e) => setAspetto(e.target.value)}
               placeholder="Come si presenta: «camicia bianca, capelli raccolti, orologio» — resta identico in tutte le clip" />
             {/* Su greenscreen non c'e' un posto: lo sfondo lo mette il montaggio.

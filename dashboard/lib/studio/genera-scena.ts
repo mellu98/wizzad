@@ -4,6 +4,8 @@ import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo, avviaVideoParlante, avviaLipSync } from "@/lib/studio/jobs";
 import { sintetizzaVoce, elevenConfig } from "@/lib/studio/elevenlabs";
 import { stradaAudio } from "@/lib/studio/strada-audio";
+import { deduciMani } from "@/lib/studio/mani";
+import { promptVestiario } from "@/lib/studio/vestiari";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import type { StileAd } from "@/lib/studio/styles";
@@ -115,6 +117,7 @@ export async function generaVoceScena(sid: number): Promise<EsitoScena> {
     voiceId: (sc.voice_id as string | null) ?? vAv.voice_id ?? sc.studio_projects?.voice_id ?? null,
     sceneId: sid,
     lingua: await linguaProgetto(Number(sc.project_id), BRAND),
+    emozione: sc.mood as string | null,
   });
   if (!r.ok) return { ok: false, error: r.error, status: 400 };
   return { ok: true, audio_url: r.url, caratteri: r.caratteri };
@@ -158,6 +161,7 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
       voiceId: (sc.voice_id as string | null) ?? vAvL.voice_id ?? sc.studio_projects?.voice_id ?? null,
       sceneId: sid,
       lingua: lingId,
+      emozione: sc.mood as string | null,
     });
     if (!svL.ok) {
       return { ok: false, status: 400, error: `Il ridoppio parte dall'audio, e l'audio lo fa ElevenLabs: ${svL.error}` };
@@ -267,8 +271,8 @@ export async function generaImmagineScena(
       }))];
     }
   } else if (avatarId && !stile.prodottoComeVolto) {
-    const av = await supabase.from("studio_avatars").select("reference_urls, name, description, carta, seed").eq("id", avatarId).maybeSingle();
-    const a = av.data as { reference_urls: string[]; name: string; description: string | null; carta: CartaIdentita | null; seed: string | null } | null;
+    const av = await supabase.from("studio_avatars").select("reference_urls, name, description, carta, seed, vestiario").eq("id", avatarId).maybeSingle();
+    const a = av.data as { reference_urls: string[]; name: string; description: string | null; carta: CartaIdentita | null; seed: string | null; vestiario: string | null } | null;
     seedAvatar = a?.seed ?? null;
     riferimenti = a?.reference_urls ?? [];
     // Allegare le foto non basta: il modello non sa quale parte deve tenere.
@@ -278,9 +282,11 @@ export async function generaImmagineScena(
     // scritta sempre con le stesse parole nello stesso ordine, e due
     // parafrasi dello stesso personaggio sono due personaggi.
     const carta = cartaTesto(a?.name ?? "the character", a?.carta ?? null);
+    // Il vestiario entra anche con la carta d'identità: la carta tiene il
+    // volto, i vestiti li tiene questa riga.
     chiE = carta
-      ? [carta, ancoraIdentita(riferimenti.length ? "foto" : "testo")].join(" ")
-      : (riferimenti.length ? descriviPersonaggio(a?.name ?? "the character", a?.description ?? null) : "");
+      ? [carta, ancoraIdentita(riferimenti.length ? "foto" : "testo"), promptVestiario(a?.vestiario)].filter(Boolean).join(" ")
+      : (riferimenti.length ? descriviPersonaggio(a?.name ?? "the character", a?.description ?? null, "foto", a?.vestiario) : "");
   }
   // L'oggetto parlante: il personaggio È il prodotto. I volti umani non
   // entrano mai (mescolarli produce ibridi), e le foto del prodotto sono
@@ -415,37 +421,40 @@ export async function generaVideoScena(
   if (!sc.start_image_url) {
     return { ok: false, status: 400, error: "Manca l'immagine iniziale: è il frame che tiene la coerenza del personaggio. Genera prima quella." };
   }
-  // Le mani vanno dichiarate, ed è una regola ferma disattesa in 162 clip su
-  // 163: con l'opzione neutra in cima al menu, nessuno la cambiava e il
-  // modello decideva da solo — spesso mettendo in mano un prodotto che non è
-  // il nostro. Un clic contro una clip da rifare.
-  //
-  // L'oggetto parlante è l'eccezione vera: il personaggio È il prodotto e non
-  // ha mani di cui parlare.
-  const mani = String(sc.shot ?? "non_specificato");
-  if (!stile.prodottoComeVolto && (mani === "non_specificato" || !mani)) {
-    return {
-      ok: false, status: 400,
-      error: "Dichiara cosa fanno le mani prima della clip: «prodotto in mano» o «mani libere». Senza, il modello ci mette qualcosa da solo — spesso un prodotto che non è il tuo, e lo scopri dopo aver pagato la clip.",
-    };
-  }
   // Il prompt segue la struttura che i modelli eseguono meglio: cosa si vede,
   // come e' ripreso, cosa fanno le mani, cosa dice parola per parola, stile.
   const speech = String(sc.speech ?? "").trim();
   const durata = Number(sc.duration_s) || 8;
+
+  // Le mani si DEDUCONO, non si chiedono (lib/studio/mani.ts): dalla battuta,
+  // dalla regia e dal tipo di attività — un infobusiness non ha un prodotto
+  // da tenere in mano. Prima la clip si fermava finché qualcuno non sceglieva
+  // fra due opzioni, su ogni scena; ora la scelta si scrive sulla scena, così
+  // resta dichiarata e correggibile, e il motivo arriva nell'avviso.
+  const accM = await supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
+  const maniD = deduciMani({
+    scelta: sc.shot as string | null, speech, regia: prompt,
+    tipoAttivita: (accM.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
+    prodottoComeVolto: stile.prodottoComeVolto,
+  });
+  if (maniD.dedotta && !stile.prodottoComeVolto) {
+    await supabase.from("studio_scenes").update({ shot: maniD.mani, updated_at: new Date().toISOString() })
+      .eq("id", sid).eq("brand", BRAND);
+  }
+  const maniScena: "prodotto" | "libere" = maniD.mani;
   // Chi è il personaggio va ridetto anche qui: la clip parte dal frame, ma
   // il modello video puo' comunque farlo derivare se non glielo ripeti.
   let chiE: string | null = null;
   let voceE: string | null = null;
   const avId = (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
   if (avId) {
-    const av = await supabase.from("studio_avatars").select("name, description, voce_descrizione").eq("id", avId).maybeSingle();
-    const a = av.data as { name: string; description: string | null; voce_descrizione: string | null } | null;
+    const av = await supabase.from("studio_avatars").select("name, description, voce_descrizione, vestiario").eq("id", avId).maybeSingle();
+    const a = av.data as { name: string; description: string | null; voce_descrizione: string | null; vestiario: string | null } | null;
     // «frame» e non «foto»: in image-to-video l'unica immagine allegata è il
     // fotogramma di partenza. Chiedere continuità con foto che non sono
     // allegate insegna al modello a immaginarsele.
     if (a) {
-      chiE = descriviPersonaggio(a.name, a.description, "frame");
+      chiE = descriviPersonaggio(a.name, a.description, "frame", a.vestiario);
       // La scheda VOCE, gemella di quella del volto: ricopiata verbatim in
       // ogni clip in cui questo personaggio parla — è l'unico modo di
       // avvicinare la STESSA voce fra generazioni che non si ricordano.
@@ -488,7 +497,7 @@ export async function generaVideoScena(
     max: maxPrompt,
     regia: [prompt, emozioneV, direttiveV, regiaMuta].filter(Boolean).join("\n"),
     speech: muta ? null : speech,
-    mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
+    mani: maniScena,
     stileVideo: stile.video,
     selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
     personaggio: chiE,
@@ -525,7 +534,8 @@ export async function generaVideoScena(
         testo: speech,
         voiceId: (sc.voice_id as string | null) ?? vAvV.voice_id ?? sc.studio_projects?.voice_id ?? null,
         sceneId: sid,
-        lingua: await linguaProgetto(Number(sc.project_id), BRAND),
+        lingua: linguaClip,
+        emozione: sc.mood as string | null,
       });
       if (!sv.ok) return { ok: false, error: sv.error, status: 400 };
       audioUrl = sv.url;
@@ -533,7 +543,7 @@ export async function generaVideoScena(
     const testoVoce = promptVideo({
       regia: [prompt, emozioneV, direttiveV].filter(Boolean).join("\n"),
       speech: null, // il labiale lo guida l'audio, non il testo nel prompt
-      mani: (sc.shot as "prodotto" | "libere" | null) ?? "non_specificato",
+      mani: maniScena,
       stileVideo: stile.video,
       selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
       personaggio: chiE,
@@ -571,8 +581,10 @@ export async function generaVideoScena(
     ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo,
     modello: r.modello, parole: parole.parole, max_parole: parole.max,
     strada: strada.strada, doppiata: strada.strada === "doppiata",
+    mani: maniScena, mani_motivo: maniD.motivo,
     avviso: [
       strada.avviso,
+      maniD.dedotta && !stile.prodottoComeVolto ? `Mani: ${maniD.mani === "prodotto" ? "prodotto in mano" : "libere"} (${maniD.motivo}). Cambialo sulla scena se non è così.` : null,
       parole.stato === "lungo" ? parole.messaggio : null,
       // Se il prompt è stato compresso va detto: una clip generata con la
       // regia accorciata non è la clip che hai scritto, e tacerlo fa cercare

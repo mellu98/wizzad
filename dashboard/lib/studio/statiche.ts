@@ -158,7 +158,7 @@ export async function scriviCopy(opts: {
 export async function componiPrompt(opts: {
   struttura: Struttura; copy: Copy; linguaId: string;
   stileId: string | null; brand: string;
-  avatar?: { name: string; description: string | null; reference_urls: string[] } | null;
+  avatar?: { name: string; description: string | null; reference_urls: string[]; vestiario?: string | null } | null;
   conProdotto: boolean; refUrl: string;
 }): Promise<{ prompt: string; riferimenti: string[] }> {
   const stile = await stileEffettivo(opts.stileId, opts.brand);
@@ -192,7 +192,7 @@ export async function componiPrompt(opts: {
     lingua: lingua(opts.linguaId).nativo,
     camera: stile.camera,
     riferimenti: etichette,
-    personaggio: opts.avatar ? descriviPersonaggio(opts.avatar.name, opts.avatar.description) : null,
+    personaggio: opts.avatar ? descriviPersonaggio(opts.avatar.name, opts.avatar.description, "foto", opts.avatar.vestiario ?? null) : null,
     fisicita: stile.fisicita,
   });
 

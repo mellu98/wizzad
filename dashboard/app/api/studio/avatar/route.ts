@@ -18,7 +18,7 @@ export async function GET() {
   await aggiornaJobInCorso(10);
   const supabase = getServerSupabase();
   const [avRes, jobRes, clipRes] = await Promise.all([
-    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, kie_voice_id, status").eq("brand", (await brandAttivo())).order("id"),
+    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, kie_voice_id, status, vestiario, voce_descrizione").eq("brand", (await brandAttivo())).order("id"),
     supabase.from("studio_jobs").select("id, avatar_id, status").eq("brand", (await brandAttivo())).not("avatar_id", "is", null).in("status", ["queued", "running"]),
     supabase.from("studio_assets").select("id, avatar_id, kind, url, prompt, style, created_at")
       .eq("brand", (await brandAttivo())).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   let body: {
     azione?: "crea" | "salva" | "elimina" | "rimuovi_riferimento" | "genera_ritratto" | "genera_scena" | "genera_immagine";
-    id?: number; nome?: string; descrizione?: string; voce?: string; voce_kie?: string; voce_descrizione?: string; url?: string; prompt?: string;
+    id?: number; nome?: string; descrizione?: string; voce?: string; voce_kie?: string; voce_descrizione?: string; vestiario?: string; url?: string; prompt?: string;
     stile?: string; formato?: string;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -65,6 +65,9 @@ export async function POST(req: Request) {
     // La scheda VOCE: 2-3 tratti ricopiati verbatim in ogni clip parlata —
     // stessa regola della scheda del volto, per la stessa ragione.
     if (body.voce_descrizione !== undefined) patch.voce_descrizione = String(body.voce_descrizione ?? "").trim().slice(0, 300) || null;
+    // Il VESTIARIO: come è vestito, identico in ogni clip. Entra in ogni
+    // prompt che descrive il personaggio (formati.ts → descriviPersonaggio).
+    if (body.vestiario !== undefined) patch.vestiario = String(body.vestiario ?? "").trim().slice(0, 400) || null;
     const { error } = await supabase.from("studio_avatars").update(patch).eq("id", body.id).eq("brand", (await brandAttivo()));
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
@@ -86,8 +89,8 @@ export async function POST(req: Request) {
   }
 
   if (body.azione === "genera_ritratto") {
-    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
-    const a = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
+    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls, vestiario").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
+    const a = av.data as { id: number; name: string; description: string | null; reference_urls: string[]; vestiario?: string | null } | null;
     if (!a) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     if (!a.description?.trim() && !body.prompt?.trim()) {
       return NextResponse.json({ ok: false, error: "Scrivi prima la descrizione del personaggio: età, aspetto, come si veste, dove vive." }, { status: 400 });
@@ -112,8 +115,8 @@ export async function POST(req: Request) {
   // ritratto non diventa un riferimento bloccato: finisce nella libreria
   // dell'avatar, pronta da animare.
   if (body.azione === "genera_scena") {
-    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
-    const a = av.data as { id: number; name: string; description: string | null; reference_urls: string[] } | null;
+    const av = await supabase.from("studio_avatars").select("id, name, description, reference_urls, vestiario").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
+    const a = av.data as { id: number; name: string; description: string | null; reference_urls: string[]; vestiario?: string | null } | null;
     if (!a) return NextResponse.json({ ok: false, error: "Avatar inesistente" }, { status: 404 });
     const refs = a.reference_urls ?? [];
     if (refs.length === 0) {
@@ -134,7 +137,7 @@ export async function POST(req: Request) {
         scena: idea,
         camera: stile.camera,
         riferimenti: etichettaRiferimenti(fotoRefs.map(() => ({ url: "", cosa: "a reference photo of the character" }))),
-        personaggio: descriviPersonaggio(a.name, a.description ?? null),
+        personaggio: descriviPersonaggio(a.name, a.description ?? null, "foto", a.vestiario ?? null),
         fisicita: stile.fisicita,
       }),
       aspectRatio: formato, riferimenti: fotoRefs,

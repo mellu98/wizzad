@@ -254,10 +254,10 @@ export async function POST(req: Request) {
   }
   let chiE = "";
   if (avatarId) {
-    const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
-    const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
+    const av = await supabase.from("studio_avatars").select("reference_urls, name, description, vestiario").eq("id", avatarId).eq("brand", (await brandAttivo())).maybeSingle();
+    const a = av.data as { reference_urls: string[]; name: string; description: string | null ; vestiario?: string | null } | null;
     avatarRefs = a?.reference_urls ?? [];
-    if (avatarRefs.length) chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null);
+    if (avatarRefs.length) chiE = descriviPersonaggio(a?.name ?? "the character", a?.description ?? null, "foto", a?.vestiario ?? null);
   }
   const stile = await stileEffettivo(stileId, BRAND);
 

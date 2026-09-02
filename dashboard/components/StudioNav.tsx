@@ -18,6 +18,8 @@ const VOCI: { label: string; href: string; esatta?: boolean; badge?: string }[] 
   { label: "Statiche", href: "/studio/statiche" },
   { label: "Libreria", href: "/studio/libreria" },
   { label: "Avatar", href: "/studio/avatar" },
+  { label: "Strumenti", href: "/studio/strumenti" },
+  { label: "Assistente", href: "/studio/assistente" },
   // In costruzione: la voce c'è perché la pagina dichiara cosa arriva e cosa
   // si può già fare oggi — non una porta chiusa, una data di apertura.
   { label: "Brandtracker", href: "/studio/brandtracker" },

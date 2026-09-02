@@ -1,4 +1,5 @@
 import "server-only";
+import { resa, MODELLO_TTS_DEFAULT } from "./espressione";
 import { resolveCreds } from "@/lib/integrations";
 
 // Il fornitore di voce, dietro una porta sola.
@@ -39,6 +40,7 @@ export interface VoiceProvider {
     testo: string; voiceId: string;
     parametri: Record<string, number | boolean>;
     lingua?: string | null;
+    emozione?: string | null;
   }): Promise<EsitoSintesi>;
   listVoices(): Promise<{ ok: boolean; voci: VoceRemota[]; error?: string }>;
   deleteClone(voiceId: string): Promise<{ ok: boolean; error?: string }>;
@@ -52,7 +54,7 @@ async function chiave(): Promise<{ key: string; modelTts: string; formato: strin
   if (!key) return null;
   return {
     key,
-    modelTts: String(config.model_tts ?? "").trim() || "eleven_multilingual_v2",
+    modelTts: String(config.model_tts ?? "").trim() || MODELLO_TTS_DEFAULT,
     formato: String(config.formato ?? "").trim() || "mp3_44100_128",
   };
 }
@@ -106,11 +108,18 @@ class ElevenLabs implements VoiceProvider {
     testo: string; voiceId: string;
     parametri: Record<string, number | boolean>;
     lingua?: string | null;
+    emozione?: string | null;
   }): Promise<EsitoSintesi> {
     const cfg = await chiave();
     if (!cfg) return { ok: false, error: "ElevenLabs non configurato" };
     const testo = opts.testo.trim();
     if (!testo) return { ok: false, error: "Testo vuoto" };
+    // L'emozione tradotta per il modello: tag v3 nel testo, o parametri
+    // mossi su v2, sopra la prosodia scelta (lib/voce/espressione.ts).
+    const r = resa({
+      testo, modello: cfg.modelTts, emozione: opts.emozione,
+      base: opts.parametri as { stability?: number; similarity_boost?: number; style?: number; speed?: number },
+    });
     try {
       const res = await fetch(
         `${BASE}/v1/text-to-speech/${encodeURIComponent(opts.voiceId)}?output_format=${encodeURIComponent(cfg.formato)}`,
@@ -118,12 +127,12 @@ class ElevenLabs implements VoiceProvider {
           method: "POST",
           headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
           body: JSON.stringify({
-            text: testo,
+            text: r.testo,
             model_id: cfg.modelTts,
             // Il codice lingua lo accettano solo i modelli turbo/flash:
             // mandarlo agli altri è un 422.
             ...(opts.lingua && /turbo|flash/i.test(cfg.modelTts) ? { language_code: opts.lingua } : {}),
-            voice_settings: opts.parametri,
+            voice_settings: r.settings,
           }),
         },
       );

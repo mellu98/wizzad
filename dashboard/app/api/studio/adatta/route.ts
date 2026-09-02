@@ -10,6 +10,7 @@ import { brandAttivo } from "@/lib/brand";
 import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 import { componiRegia, type LayoutScena } from "@/lib/studio/composizione";
+import { deduciMani } from "@/lib/studio/mani";
 import { EMOZIONI } from "@/lib/studio/emozioni";
 
 export const dynamic = "force-dynamic";
@@ -115,9 +116,15 @@ export async function POST(req: Request) {
   if (body.azione === "regie") {
     const stileR = stileById(prog.style);
     const scRes = await supabase.from("studio_scenes")
-      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood, beat, layout")
+      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood, beat, layout, shot")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
-    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null; beat: string | null; layout: unknown }[]) ?? [];
+    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null; beat: string | null; layout: unknown; shot: string | null }[]) ?? [];
+    // Le mani le decide chi scrive la regia, non un menu a parte: il regista
+    // sa se in quell'inquadratura il prodotto è in mano. Per un infobusiness
+    // non c'è un prodotto, e la risposta è sempre «libere».
+    const accMani = await supabase.from("accounts").select("tipo_attivita").eq("brand", (await brandAttivo())).maybeSingle();
+    const tipoAttivita = (accMani.data as { tipo_attivita: string | null } | null)?.tipo_attivita ?? null;
+    const infobusiness = String(tipoAttivita ?? "").toLowerCase() === "infobusiness";
     const conCopy = tutte.filter((s) => (s.speech ?? "").trim());
     // Tre modi: default = solo le scene senza regia; forza = riscrive anche
     // quelle che ce l'hanno (il copy è cambiato); scena_id = una sola.
@@ -156,6 +163,7 @@ export async function POST(req: Request) {
                 ...(avatars.length ? { personaggio: { type: "string", enum: avatars.map((a) => a.name), description: "Chi compare in scena, SOLO se il copy lo dice o lo implica chiaramente. Ometti se non c'è nessuno o è ambiguo." } } : {}),
                 ...(luoghi.length ? { luogo: { type: "string", enum: luoghi.map((l) => l.name), description: "Il luogo ricorrente dove la scena si svolge, SOLO se il copy lo dice o lo implica. Ometti se non è uno dei luoghi." } } : {}),
                 emozione: { type: "string", enum: EMOZIONI.map((e) => e.id), description: "Lo stato d'animo dominante della scena, se evidente dal copy. Ometti se neutro." },
+                ...(infobusiness ? {} : { mani: { type: "string", enum: ["prodotto", "libere"], description: "Cosa fanno le mani in QUESTA inquadratura: «prodotto» solo se il copy o la regia lo mostrano in mano; altrimenti «libere» (nessun oggetto)." } }),
                 beat: { type: "string", enum: ["hook", "problema", "agitazione", "dimostrazione", "prova", "offerta", "cta"], description: "Il ruolo di questa scena nella vendita, dedotto dal copy." },
                 split: SPLIT_SCHEMA,
               },
@@ -221,7 +229,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: e instanceof Error ? e.message : String(e) }, { status: 502 });
     }
     const bloccoR = (jsonR.content ?? []).find((b) => b.type === "tool_use" && b.name === "regie");
-    const regie = ((bloccoR?.input?.regie ?? []) as { idx?: number; regia?: string; personaggio?: string; luogo?: string; emozione?: string; beat?: string; split?: SplitOut }[])
+    const regie = ((bloccoR?.input?.regie ?? []) as { idx?: number; regia?: string; personaggio?: string; luogo?: string; emozione?: string; beat?: string; mani?: string; split?: SplitOut }[])
       .filter((r) => typeof r.idx === "number" && (r.regia ?? "").trim());
 
     // L'assetto si SISTEMA, non si prepotenzia: volto, luogo ed emozione
@@ -261,6 +269,16 @@ export async function POST(req: Request) {
       }
       if (!scena.mood && r.emozione && EMOZIONI.some((e) => e.id === r.emozione)) {
         patch.mood = r.emozione; emozioni += 1;
+      }
+      // Le mani: una scelta fatta a mano resta; dove non c'era, si scrive
+      // quella dedotta (dal regista, o dalla regola pura come ripiego).
+      const sceltaMani = String(scena.shot ?? "");
+      if (sceltaMani !== "prodotto" && sceltaMani !== "libere") {
+        patch.shot = deduciMani({
+          scelta: r.mani === "prodotto" || r.mani === "libere" ? r.mani : null,
+          speech: scena.speech, regia: String(patch.prompt ?? r.regia ?? ""),
+          tipoAttivita, prodottoComeVolto: !!stileR.prodottoComeVolto,
+        }).mani;
       }
       // Il tipo di blocco: la scena senza etichetta prende il suo ruolo
       // nella vendita, dedotto dal copy. Un'etichetta gia' scelta resta.

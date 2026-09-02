@@ -14,6 +14,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
+import { regolaInserto } from "@/lib/studio/broll-regole";
 
 export type EsitoBroll = { ok: boolean; creati: number; nota?: string | null; error?: string };
 
@@ -27,12 +28,22 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
   const prog = pr.data as { name: string; angle: string | null; brief: string | null; style: string | null };
 
   const scRes = await supabase.from("studio_scenes")
-    .select("id, idx, beat, speech, duration_s, audio_mode, parent_scene_id")
+    .select("id, idx, beat, section, speech, duration_s, audio_mode, parent_scene_id")
     .eq("project_id", pid).eq("brand", BRAND).is("parent_scene_id", null).order("idx");
-  const scene = ((scRes.data as { id: number; idx: number; beat: string | null; speech: string | null; duration_s: number; audio_mode: string | null }[]) ?? [])
+  const tutte = ((scRes.data as { id: number; idx: number; beat: string | null; section: string | null; speech: string | null; duration_s: number; audio_mode: string | null }[]) ?? [])
     .filter((s) => (s.speech ?? "").trim() && s.audio_mode !== "muta");
-  if (scene.length === 0) {
+  if (tutte.length === 0) {
     return { ok: false, creati: 0, error: "Prima il copione: senza battute non c'è niente da illustrare." };
+  }
+  // La posizione nella vendita decide PRIMA del modello (broll-regole.ts):
+  // hook, CTA, prezzo e testimonianze non ricevono un inserto — il modello
+  // non li vede nemmeno. I «sì» arrivano col suggerimento di cosa mostrare,
+  // i «forse» li decide lui sul contenuto.
+  const regole = new Map(tutte.map((s) => [s.id, regolaInserto(s.section, s.beat)]));
+  const scene = tutte.filter((s) => regole.get(s.id)!.inserto !== "no");
+  const escluse = tutte.filter((s) => regole.get(s.id)!.inserto === "no");
+  if (scene.length === 0) {
+    return { ok: true, creati: 0, nota: `Nessuna scena vuole un inserto in questa struttura: ${escluse.map((s) => `${s.idx} (${regole.get(s.id)!.motivo})`).join("; ")}` };
   }
 
   // Gli inserti che ci sono già: non si propone due volte la stessa cosa.
@@ -70,7 +81,13 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
     },
   };
 
-  const elenco = scene.map((s) => `id ${s.id} · scena ${s.idx} · ${s.duration_s}s${s.beat ? ` · ${s.beat}` : ""}\n  «${(s.speech ?? "").trim()}»`).join("\n");
+  const elenco = scene.map((s) => {
+    const r = regole.get(s.id)!;
+    const posto = r.inserto === "si"
+      ? `  INSERTO CONSIGLIATO qui — cosa mostrare: ${r.cosa ?? "la cosa di cui parla"} (${r.motivo})`
+      : `  forse: ${r.cosa ?? "solo se c'è qualcosa da far vedere"}`;
+    return `id ${s.id} · scena ${s.idx} · ${s.duration_s}s${s.beat ? ` · ${s.beat}` : ""}${s.section ? ` · ${s.section}` : ""}\n  «${(s.speech ?? "").trim()}»\n${posto}`;
+  }).join("\n");
   let json: {
     content?: { type: string; name?: string; input?: { inserti?: { scena_id: number; cosa: string; perche?: string; secondi?: number }[]; scartate?: string } }[];
     error?: { message?: string };
@@ -88,6 +105,7 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
           "NON serve dove la battuta è un'opinione, una domanda o un passaggio emotivo: lì l'inserto toglie la faccia di chi parla, che è la cosa che vende. Meglio nessun inserto che un inserto ovunque.",
           `Proponine al MASSIMO ${quanti}, e solo dove valgono davvero: se ne meritano tre, proponine tre.`,
           "Mai due inserti di fila: si perde chi parla.",
+          "Ogni scena porta la regola della sua posizione nella vendita: dove c'è «INSERTO CONSIGLIATO» proponilo (con quello che è scritto da mostrare, adattato al copy); dove c'è «forse» decidi tu sul contenuto. Le scene che non vogliono un inserto non sono in elenco.",
           "Il campo «cosa» è per un modello video ed è in inglese: descrivi l'inquadratura, non la battuta. Mai persone che parlano in camera, mai testo o sottotitoli dentro l'immagine.",
           prog.angle ? `Angolo dell'ad: ${prog.angle}` : "",
           prog.brief ? `Prodotto: ${prog.brief}` : "",

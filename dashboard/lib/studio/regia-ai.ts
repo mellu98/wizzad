@@ -7,6 +7,7 @@ import { stileEffettivo } from "@/lib/studio/stili-db";
 import { flowById, sezioneDiScena } from "@/lib/studio/flows";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { nomeLingua } from "@/lib/lingue";
+import { regolaInserto } from "@/lib/studio/broll-regole";
 
 // La regia di scene che hanno già la loro battuta.
 //
@@ -86,6 +87,8 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
 
   const LING = await linguaProgetto(progettoId);
   const stile = await stileEffettivo(prog.style, BRAND);
+  const accT = await supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
+  const tipoAttivita = String((accT.data as { tipo_attivita: string | null } | null)?.tipo_attivita ?? "").toLowerCase();
   const flow = flowById(prog.flow);
 
   // L'ad intera con le regie che ci sono già: è il mondo visivo in cui la
@@ -110,7 +113,11 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
       // che parla — la battuta arriva in voce fuori campo dal montaggio.
       s.audio_mode === "muta" ? "  B-ROLL: la regia descrive l'INSERTO (prodotto, schermata, dettaglio, metafora) — MAI il personaggio che parla in camera; nessuna bocca in movimento." : "",
       sez ? `  cosa deve ottenere: ${sez.obiettivo}` : "",
+      sez ? `  cosa deve far capire: ${sez.concetto}` : "",
       sez ? `  clip consigliata: ${sez.clip}` : "",
+      // Un inserto ha la sua regola di posizione: cosa mostrare lo dice la
+      // sezione, non l'estro (broll-regole.ts).
+      s.audio_mode === "muta" && regolaInserto(s.section, s.beat).cosa ? `  cosa mostrare nell'inserto, per la posizione nella vendita: ${regolaInserto(s.section, s.beat).cosa}` : "",
       ind ? `  indicazione visiva dal copione (la regia la realizza, non la ignora): ${ind}` : "",
       s.shot ? `  mani: ${s.shot === "prodotto" ? "tiene il prodotto e lo mostra" : "libere, nessun oggetto in mano"}` : "",
       s.mood ? `  umore: ${s.mood}` : "",
@@ -149,6 +156,9 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
     "La battuta NON si tocca: è già scritta e approvata. La regia è la traduzione VISIVA di quella frase — leggila e chiediti: se lo potessi vedere, cosa vedrei?",
     "Mai descrivere il volto: ci pensano le foto dell'avatar o il blocco di stile.",
     "Mai chiedere testo, sottotitoli o scritte dentro l'immagine: sono un livello del montaggio.",
+    "Movimento: almeno due delle tre leve insieme — la camera si muove, il soggetto agisce (fa l'azione della battuta), l'ambiente reagisce. Un soggetto fermo in un'inquadratura ferma è tempo morto.",
+    "La regia segue la battuta parola per parola: se la frase nomina un oggetto, un gesto, un momento, quello si vede. Non illustrare il tema: illustrare la frase.",
+    tipoAttivita === "infobusiness" ? "È un infobusiness: non esiste un prodotto fisico da mostrare in mano. La prova è lo schermo, il numero, il risultato, la persona." : "",
     "Le scene nuove devono montare con quelle già girate: stesso ambiente, stessa luce, stessa palette. Un'inquadratura che nasce in un altro mondo visivo si vede nello stacco.",
     `Formato dell'ad: ${stile.nome} — ${stile.quando}`,
     stile.camera ? `Camera di questo stile: ${stile.camera}` : "",

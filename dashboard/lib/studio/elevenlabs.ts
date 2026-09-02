@@ -1,4 +1,5 @@
 import "server-only";
+import { resa, MODELLO_TTS_DEFAULT } from "@/lib/voce/espressione";
 import { lingua } from "@/lib/lingue";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
@@ -25,7 +26,9 @@ export async function elevenConfig() {
   return {
     key,
     voiceDefault: String(config.voice_id ?? "").trim() || null,
-    modelTts: String(config.model_tts ?? "").trim() || "eleven_multilingual_v2",
+    // v3 è il default: capisce i tag di emozione e legge invece di
+    // recitare piatto. Chi vuole un altro modello lo scrive in Integrazioni.
+    modelTts: String(config.model_tts ?? "").trim() || MODELLO_TTS_DEFAULT,
     // Il formato del file. 128 kbps è il default del piano base; 192 richiede
     // Creator in su. Configurabile perché chiedere un formato che il piano non
     // copre fa fallire la chiamata con un 401 che non dice il vero motivo.
@@ -107,6 +110,8 @@ export async function sintetizzaVoce(opts: {
   voiceId?: string | null;
   sceneId?: number | null;
   lingua?: string | null;
+  /** l'emozione della scena (`studio_scenes.mood`): la voce la recita, non la legge */
+  emozione?: string | null;
 }): Promise<EsitoVoce> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato: manca la API key in Integrazioni" };
@@ -117,6 +122,13 @@ export async function sintetizzaVoce(opts: {
   const testo = opts.testo.trim();
   if (!testo) return { ok: false, error: "Testo vuoto: la scena non ha speech" };
 
+  // Come si dice QUESTA battuta: l'emozione della scena tradotta per il
+  // modello (tag v3, o parametri mossi su v2) sopra la base del brand.
+  const r = resa({
+    testo, modello: cfg.modelTts, emozione: opts.emozione,
+    base: { stability: cfg.stabilita, similarity_boost: cfg.somiglianza, style: cfg.stile, speed: cfg.velocita },
+  });
+
   try {
     const res = await fetch(
       `${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${encodeURIComponent(cfg.formato)}`,
@@ -124,17 +136,10 @@ export async function sintetizzaVoce(opts: {
         method: "POST",
         headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
         body: JSON.stringify({
-          text: testo,
+          text: r.testo,
           model_id: cfg.modelTts,
           ...codiceLingua(cfg.modelTts, opts.lingua),
-          // Le STESSE impostazioni della presa piena: la voce di una scena e
-          // quella dell'ad intera devono essere la stessa voce, non due rese
-          // diverse dello stesso timbro. Ignorare qui la configurazione era
-          // il motivo della lettura piatta «da telegiornale».
-          voice_settings: {
-            stability: cfg.stabilita, similarity_boost: cfg.somiglianza,
-            style: cfg.stile, use_speaker_boost: true, speed: cfg.velocita,
-          },
+          voice_settings: r.settings,
         }),
       }
     );
@@ -163,7 +168,7 @@ export async function sintetizzaVoce(opts: {
         project_id: (sc.data as { project_id: number } | null)?.project_id ?? null,
         scene_id: opts.sceneId,
         kind: "audio", url: data.publicUrl, source: "generated",
-        prompt: testo, model: cfg.modelTts, meta: { voice_id: voiceId },
+        prompt: testo, model: cfg.modelTts, meta: { voice_id: voiceId, emozione: opts.emozione ?? null, tag: r.tag },
       });
     }
     return { ok: true, url: data.publicUrl, voiceId, caratteri: testo.length };
@@ -181,6 +186,8 @@ export async function sintetizzaVoce(opts: {
  */
 export async function vocePiena(opts: {
   copione: string; voiceId?: string | null; progettoId: number; lingua?: string | null;
+  /** l'emozione dominante dell'ad, per la presa unica; le partiture per blocco scrivono i tag nel copione */
+  emozione?: string | null;
 }): Promise<EsitoVoce> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato: manca la API key in Integrazioni" };
@@ -188,6 +195,10 @@ export async function vocePiena(opts: {
   if (!voiceId) return { ok: false, error: "Nessuna voce scelta: impostala sul progetto o come predefinita in Integrazioni → ElevenLabs" };
   const testo = opts.copione.trim();
   if (!testo) return { ok: false, error: "Nessuna battuta scritta: la voce non ha cosa dire" };
+  const rP = resa({
+    testo, modello: cfg.modelTts, emozione: opts.emozione,
+    base: { stability: cfg.stabilita, similarity_boost: cfg.somiglianza, style: cfg.stile, speed: cfg.velocita },
+  });
 
   try {
     // `with-timestamps` invece della sintesi semplice: ElevenLabs restituisce
@@ -205,12 +216,9 @@ export async function vocePiena(opts: {
         method: "POST",
         headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
         body: JSON.stringify({
-          text: testo, model_id: cfg.modelTts,
+          text: rP.testo, model_id: cfg.modelTts,
           ...codiceLingua(cfg.modelTts, opts.lingua),
-          voice_settings: {
-            stability: cfg.stabilita, similarity_boost: cfg.somiglianza,
-            style: cfg.stile, use_speaker_boost: true, speed: cfg.velocita,
-          },
+          voice_settings: rP.settings,
         }),
       }
     );

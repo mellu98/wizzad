@@ -1,3 +1,4 @@
+import { promptVestiario } from "@/lib/studio/vestiari";
 // I formati come PROTOCOLLI di produzione, non come filtri estetici.
 //
 // Jarvis aveva due livelli: lo stile (come appare) e il flow (in che ordine
@@ -282,21 +283,25 @@ export function descriviPersonaggio(
   nome: string,
   descrizione: string | null,
   fonte: FonteIdentita = "foto",
+  /** come è vestito (studio_avatars.vestiario): i vestiti non stanno nelle foto del volto */
+  vestiario?: string | null,
 ): string {
   const d = (descrizione ?? "").trim();
+  const v = promptVestiario(vestiario);
+  const con = (base: string) => (v ? `${base} ${v}` : base);
   if (fonte === "testo") {
-    return d
+    return con(d
       ? `The character is ${nome}: ${d}. This description IS the character's identity — reproduce every detail of it exactly as written. Do not reinterpret it, do not add features, do not simplify it.`
-      : `The character is ${nome}. No physical description was given, so keep the character as plain and neutral as possible instead of inventing features.`;
+      : `The character is ${nome}. No physical description was given, so keep the character as plain and neutral as possible instead of inventing features.`);
   }
   if (fonte === "frame") {
-    return d
+    return con(d
       ? `The character is ${nome}: ${d}. Keep the exact same character as in the starting frame — same face, same build, same hair, same clothing.`
-      : `Keep the exact same character as in the starting frame: same face, same build, same hair, same clothing.`;
+      : `Keep the exact same character as in the starting frame: same face, same build, same hair, same clothing.`);
   }
-  return d
+  return con(d
     ? `The character is ${nome}: ${d}. Keep the exact same face, age, build and hair as in the reference images.`
-    : `Keep the exact same person as in the reference images: same face, same age, same build, same hair.`;
+    : `Keep the exact same person as in the reference images: same face, same age, same build, same hair.`);
 }
 
 /**

@@ -17106,3 +17106,37 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .pgd-modo.spento { opacity: .42; filter: saturate(.4); cursor: pointer; }
 .pgd-modo.spento:hover { opacity: .6; border-color: var(--border-strong); }
 .pgd-modi-nota { margin: -4px 0 10px; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; }
+
+/* ── Assistente dello Studio ─────────────────────────────────────────── */
+.ast { display: grid; grid-template-columns: 260px 1fr; gap: 18px; align-items: start; }
+.ast-lato { border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; background: var(--surface); font-size: 13px; position: sticky; top: 16px; }
+.ast-lato ul { list-style: none; margin: 8px 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ast-lato code { font-size: 12px; }
+.ast-lato em { color: var(--ink-muted); font-style: normal; }
+.ast-spenti { color: var(--ink-muted); }
+.ast-spenti-lista { opacity: .6; }
+.ast-chat { display: flex; flex-direction: column; gap: 12px; min-height: 60vh; }
+.ast-vuoto { border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: 18px; color: var(--ink-secondary); }
+.ast-sugg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ast-msgs { display: flex; flex-direction: column; gap: 10px; }
+.ast-msg { max-width: 82%; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; }
+.ast-msg.user { align-self: flex-end; background: var(--accent-soft); border-color: transparent; }
+.ast-msg.err { border-color: var(--bad); }
+.ast-msg.attesa { color: var(--ink-muted); font-style: italic; }
+.ast-azioni { margin-top: 8px; font-size: 12.5px; }
+.ast-azioni summary { cursor: pointer; color: var(--ink-secondary); }
+.ast-azione { border-left: 3px solid var(--good); padding: 6px 10px; margin-top: 6px; background: var(--surface-2); border-radius: 6px; }
+.ast-azione.ko { border-left-color: var(--bad); }
+.ast-input { color: var(--ink-muted); margin-left: 8px; font-family: ui-monospace, monospace; font-size: 11.5px; }
+.ast-esito { margin-top: 4px; white-space: pre-wrap; }
+.ast-form { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 0; background: var(--bg); padding-top: 8px; }
+.ast-form textarea { flex: 1; }
+@media (max-width: 900px) { .ast { grid-template-columns: 1fr; } .ast-lato { position: static; } }
+
+/* ── Strumenti singoli ───────────────────────────────────────────────── */
+.strum-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.strum-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; background: var(--surface); display: flex; flex-direction: column; gap: 10px; max-width: 820px; }
+.strum-card h3 { margin: 0; }
+.strum-riga { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.strum-campo { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink-secondary); }
+.strum-lista { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }

@@ -24,12 +24,15 @@ export type EsitoAudio =
 
 /** La chiave del riuso: stesso testo, stessa voce, stessi parametri. */
 export function chiaveAudio(opts: {
-  testo: string; voiceId: string; presetId: string; linguaId?: string | null;
+  testo: string; voiceId: string; presetId: string; linguaId?: string | null; emozione?: string | null;
 }): string {
   const norm = opts.testo.trim().replace(/\s+/g, " ").toLowerCase();
   const p = parametriDi(opts.presetId);
+  // L'emozione fa parte della chiave: la stessa frase detta stanca o detta
+  // entusiasta sono due audio, e riusare l'uno per l'altro è una clip che
+  // recita una cosa e ne dice un'altra.
   return createHash("sha256")
-    .update(JSON.stringify([norm, opts.voiceId, p, opts.linguaId ?? ""]))
+    .update(JSON.stringify([norm, opts.voiceId, p, opts.linguaId ?? "", opts.emozione ?? ""]))
     .digest("hex");
 }
 
@@ -50,6 +53,8 @@ export async function parlato(opts: {
   cloneId?: number | null;
   /** true per l'anteprima: non tocca la scena, serve solo a farsi un'idea */
   anteprima?: boolean;
+  /** l'emozione della scena (`studio_scenes.mood`) */
+  emozione?: string | null;
 }): Promise<EsitoAudio> {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
@@ -58,7 +63,7 @@ export async function parlato(opts: {
   if (!opts.voiceId) return { ok: false, error: "Nessuna voce scelta: clona la tua o scegline una in Integrazioni" };
 
   const presetId = preset(opts.presetId).id;
-  const hash = chiaveAudio({ testo, voiceId: opts.voiceId, presetId, linguaId: opts.linguaId });
+  const hash = chiaveAudio({ testo, voiceId: opts.voiceId, presetId, linguaId: opts.linguaId, emozione: opts.emozione });
 
   // 1. C'è già? Allora è gratis.
   const gia = await supabase.from("audio_assets")
@@ -76,6 +81,7 @@ export async function parlato(opts: {
     testo, voiceId: opts.voiceId,
     parametri: parametriDi(presetId),
     lingua: codiceLingua,
+    emozione: opts.emozione,
   });
   if (!s.ok) return { ok: false, error: s.error };
 
@@ -95,7 +101,7 @@ export async function parlato(opts: {
   const ins = await supabase.from("audio_assets").insert({
     brand: BRAND, project_id: opts.progettoId ?? null, scene_id: opts.scenaId ?? null,
     mode: "clone", voice_clone_id: opts.cloneId ?? null, voice_id: opts.voiceId,
-    text_hash: hash, params_json: { preset: presetId, ...parametriDi(presetId) },
+    text_hash: hash, params_json: { preset: presetId, emozione: opts.emozione ?? null, ...parametriDi(presetId) },
     storage_url: url, duration_ms: durataMs,
   });
   // Una collisione sulla chiave unica non è un errore: vuol dire che qualcuno

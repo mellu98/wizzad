@@ -14,7 +14,7 @@ type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: 
 export default async function StudioAvatarPage() {
   const supabase = getServerSupabase();
   const [avRes, clipRes] = await Promise.all([
-    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, kie_voice_id").eq("brand", (await brandAttivo())).order("id"),
+    supabase.from("studio_avatars").select("id, name, description, reference_urls, voice_id, kie_voice_id, voce_descrizione, vestiario").eq("brand", (await brandAttivo())).order("id"),
     supabase.from("studio_assets").select("id, avatar_id, kind, url, prompt, style, created_at")
       .eq("brand", (await brandAttivo())).not("avatar_id", "is", null).order("id", { ascending: false }).limit(200),
   ]);

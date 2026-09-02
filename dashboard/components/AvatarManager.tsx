@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { VESTIARI } from "@/lib/studio/vestiari";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { STILI_AD } from "@/lib/studio/styles";
@@ -18,7 +19,7 @@ import { VideoShade, ImgShade } from "@/components/Shade";
 //
 // Ogni cosa ha il suo cestino: se una generazione è venuta male, si butta.
 
-type Avatar = { id: number; name: string; description: string | null; voce_descrizione?: string | null; reference_urls: string[]; voice_id: string | null; kie_voice_id?: string | null };
+type Avatar = { id: number; name: string; description: string | null; voce_descrizione?: string | null; vestiario?: string | null; reference_urls: string[]; voice_id: string | null; kie_voice_id?: string | null };
 type VoceEleven = { voice_id: string; name: string; category: string | null; preview_url: string | null };
 type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
 
@@ -327,6 +328,27 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
                 placeholder="La sua voce, in 2–3 tratti: es. «voce maschile calda e profonda, ~40 anni, parlata sicura e veloce». Entra in ogni clip in cui parla."
                 onBlur={(e) => { const v = e.target.value.trim(); if ((a.voce_descrizione ?? "") !== v) { void post({ azione: "salva", id: a.id, voce_descrizione: v }); setAvatars((cur) => cur.map((x) => x.id === a.id ? { ...x, voce_descrizione: v || null } : x)); } }}
               />
+
+              {/* Il VESTIARIO: i vestiti non stanno nelle foto del volto, e se
+                  nessuno li scrive cambiano a ogni clip. Un preset riempie la
+                  riga, che resta testo libero e si corregge. */}
+              <div className="av-vest">
+                <select className="sb-mani" value="" onChange={(e) => {
+                  const v = VESTIARI.find((x) => x.id === e.target.value);
+                  if (!v) return;
+                  void post({ azione: "salva", id: a.id, vestiario: v.prompt });
+                  setAvatars((cur) => cur.map((x) => x.id === a.id ? { ...x, vestiario: v.prompt } : x));
+                }}>
+                  <option value="">👔 Vestiario standard…</option>
+                  {VESTIARI.map((v) => <option key={v.id} value={v.id}>{v.nome} — {v.quando}</option>)}
+                </select>
+                <textarea
+                  key={`vest-${a.id}-${a.vestiario ?? ""}`}
+                  className="av-descr-edit" rows={2} defaultValue={a.vestiario ?? ""}
+                  placeholder="Come è vestito, identico in ogni clip: es. «maglione grigio a girocollo, jeans scuri, niente loghi». Entra in ogni prompt del personaggio."
+                  onBlur={(e) => { const v = e.target.value.trim(); if ((a.vestiario ?? "") !== v) { void post({ azione: "salva", id: a.id, vestiario: v }); setAvatars((cur) => cur.map((x) => x.id === a.id ? { ...x, vestiario: v || null } : x)); } }}
+                />
+              </div>
 
               <div className="av-sez">Foto di riferimento — il volto, bloccato</div>
               <div className="av-refs">

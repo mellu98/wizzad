@@ -36,13 +36,15 @@ export async function POST(req: Request) {
   let voce = String(body.voce ?? "").trim();
   let presetId = String(body.preset ?? "").trim();
   let cloneId: number | null = null;
+  // L'emozione della scena: la voce la recita (lib/voce/espressione.ts).
+  let emozione: string | null = null;
 
   if (sid) {
     const sc = await supabase.from("studio_scenes")
-      .select("id, project_id, speech, voice_id, audio_mode, studio_projects(voice_id, voce_preset)")
+      .select("id, project_id, speech, voice_id, audio_mode, mood, studio_projects(voice_id, voce_preset)")
       .eq("id", sid).eq("brand", BRAND).maybeSingle();
     const s = sc.data as {
-      id: number; project_id: number; speech: string | null; voice_id: string | null; audio_mode: string | null;
+      id: number; project_id: number; speech: string | null; voice_id: string | null; audio_mode: string | null; mood: string | null;
       studio_projects?: { voice_id: string | null; voce_preset: string | null } | null;
     } | null;
     if (!s) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
@@ -53,6 +55,7 @@ export async function POST(req: Request) {
     pid = pid ?? s.project_id;
     voce = voce || (s.voice_id ?? "") || (s.studio_projects?.voice_id ?? "");
     presetId = presetId || (s.studio_projects?.voce_preset ?? "");
+    emozione = s.mood ?? null;
   }
 
   // Il clone pronto del brand: l'ultima parola quando non è stato scelto niente.
@@ -77,6 +80,7 @@ export async function POST(req: Request) {
 
   const r = await parlato({
     testo, voiceId: voce, presetId: preset(presetId).id,
+    emozione,
     linguaId: await linguaProgetto(pid, BRAND),
     progettoId: pid, scenaId: sid, cloneId,
     anteprima: body.anteprima === true,
