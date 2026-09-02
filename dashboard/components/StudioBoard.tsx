@@ -319,7 +319,10 @@ export default function StudioBoard({
       if (!j.ok) { setMsg(`Scena ${s.idx}: ${j.error}`); return; }
       {
         patchScena(s.id, { status: "generating" });
-        setMsg(`Scena ${s.idx}: ${tipo} in generazione · prenotati ${eur(j.stima)} · restano ${eur(j.residuo)} oggi.`);
+        // Gli avvisi della generazione (mani dedotte, ridoppio in arrivo,
+        // prompt accorciato) si leggono QUI, non in un log: sono le cose che
+        // decidono se la clip è quella che volevi.
+        setMsg(`Scena ${s.idx}: ${tipo} in generazione · prenotati ${eur(j.stima)} · restano ${eur(j.residuo)} oggi.${j.avviso ? ` ⚠ ${j.avviso}` : ""}`);
         avviaPolling();
       }
     } finally { setBusy((b) => ({ ...b, [k]: false })); }

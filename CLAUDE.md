@@ -1039,6 +1039,41 @@ Costa una generazione di lip-sync in più per clip (a listino) e qualche minuto.
 
 `accounts.lingua` è la lingua di casa, `studio_projects.lingua` la sovrascrive, l'interfaccia segue `lingua_ui` e il cookie. Un percorso guidato che crea un progetto senza lingua eredita quella del brand: se il brand è impostato in inglese, l'ad esce in inglese anche se il copione era italiano. I percorsi mandano la lingua scelta a ogni passo che scrive testo (`interpreta_raw`, `riferimento`), e la tendina mostra sempre quale lingua sta ereditando.
 
+## Lo Studio che recita — voce, mani, vestiario, inserti
+
+Cinque moduli puri, nati dalla stessa richiesta: le clip devono uscire come le vorresti senza che qualcuno compili un campo per ogni scena.
+
+### La voce recita l'emozione della scena
+
+`lib/voce/espressione.ts` (**puro**, prove in `scripts/prova-espressione.ts`). La scena sa che emozione porta (`studio_scenes.mood`, lo stesso catalogo del prompt video) ma la voce non lo riceveva: si generava con i parametri del brand, uguali per tutte le battute. Ora `resa(testo, modello, emozione, base)` restituisce testo e impostazioni già giusti per il motore:
+
+- **Eleven v3** (il default, `MODELLO_TTS_DEFAULT`): tag audio scritti nel testo (`[tired]`, `[excited]`, `[sighs]`) e stabilità su tre valori soli — 0 creativa, 0.5 naturale, 1 robusta; con un'emozione dichiarata si scende di un gradino perché il tag abbia spazio;
+- **multilingual v2**: niente tag (li leggerebbe ad alta voce), parametri continui mossi dall'emozione.
+
+Passa da `sintetizzaVoce`, `vocePiena`, dal provider e dalla cache di `sintesi.ts`: l'emozione è nella chiave, perché la stessa frase detta stanca o entusiasta sono due audio.
+
+### Le mani si deducono
+
+`lib/studio/mani.ts` (**puro**, prove in `scripts/prova-mani.ts`). «Dichiara le mani prima della clip» era giusta nel motivo e sbagliata nel gesto: fermava la generazione su ogni scena per un'informazione che si legge dalla battuta («ti mostro», «in mano») e dalla regia («holding the bottle»). Un **infobusiness non ha un prodotto** da tenere in mano: la risposta è sempre «libere». La scelta dedotta si **scrive sulla scena** (resta dichiarata e correggibile) e il motivo arriva nell'avviso; una scelta esplicita vince sempre. «Adatta regia» chiede le mani al regista, scena per scena.
+
+### Il vestiario è un campo, non una frase nella descrizione
+
+`studio_avatars.vestiario` (migration 0150) entra in ogni prompt che descrive il personaggio (`descriviPersonaggio(nome, descrizione, fonte, vestiario)`), anche con la carta d'identità. Il volto lo tengono le foto; i vestiti no, e in un'ad a più clip un maglione che cambia colore si scopre in montaggio. Il catalogo `lib/studio/vestiari.ts` (otto vestiari standard, già nella forma che il prompt vuole) riempie la riga nel pannello avatar e nei percorsi podcast e autority: resta testo libero, e vince quello scritto a mano.
+
+### Gli inserti hanno una posizione, non un estro
+
+`lib/studio/broll-regole.ts` (**puro**, prove in `scripts/prova-broll-regole.ts`, con la copertura del catalogo verificata: ogni sezione non-hook ha una regola). La sezione del flow dice se un inserto è **sì, no o forse**, e cosa mostrare: hook, CTA, prezzo, garanzia e testimonianze **non lo ricevono** (i primi due secondi sono la faccia, il prezzo è una card del montaggio, una testimonianza senza volto non è una testimonianza); il meccanismo, la dimostrazione, le prove e gli ingredienti **sì**, col suggerimento; problema, benefici e futuro **forse**, e decide il modello sul contenuto. `broll.ts` non mostra nemmeno i «no» al modello; la regia di un inserto riceve cosa mostrare per la sua posizione. La regia riceve anche il concetto della sezione, le tre leve di movimento e il tipo di attività.
+
+### Strumenti singoli e assistente
+
+`/studio/strumenti` — trascrivi un'ad (Scribe), voce da testo, ridoppia una clip (ElevenLabs + lip-sync): senza progetto, costo dichiarato prima di premere, gate sul modulo `studio`. Rotta `app/api/studio/strumenti/`.
+
+`/studio/assistente` — una chat che **fa**: usa gli stessi tool del server MCP (`lib/mcp/tools.ts`, `eseguiTool`) nel brand della sessione, **filtrati dai moduli del piano** (studio_* → `studio`, numeri → `numeri`, task → `hermes`); un tool fuori piano non compare e viene rifiutato anche per nome. Ogni risposta porta le azioni con il loro esito. Fonte `studio-assistente` in `ai_usage`, storia nel browser: nessuna tabella nuova.
+
+### Quando il piano morde, si dice quale piano lo alza
+
+`lib/piani-upgrade.ts` (**puro**, prove in `scripts/prova-piani-upgrade.ts`): il piano pubblico più economico con un tetto AI più alto di quello attuale, col testo pronto («da 105 a 210 € con Piano B a 119,90 €/mese»). Entra nell'errore di `prenota()` solo quando a mordere è il **tetto**, mai quando sono i crediti. Un piano privato non si propone mai.
+
 ## Statiche in blocco
 
 `/studio/statiche` produce ad statiche partendo da ad che già funzionano: riferimenti × lingue × varianti.

@@ -1,4 +1,5 @@
 import "server-only";
+import { pianoSuperiore, type PianoRiga, type Suggerimento } from "@/lib/piani-upgrade";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { modoCrediti, saldoCrediti, consumaCrediti } from "@/lib/crediti";
@@ -77,6 +78,22 @@ async function attoreCorrente(): Promise<string | null> {
   }
 }
 
+/** Il piano pubblico che alza il tetto rispetto a quello del brand, se esiste. */
+async function suggerimentoPiano(): Promise<Suggerimento | null> {
+  try {
+    const supabase = getServerSupabase();
+    const brand = await brandAttivo();
+    const [acc, piani] = await Promise.all([
+      supabase.from("accounts").select("plan").eq("brand", brand).maybeSingle(),
+      supabase.from("billing_plans").select("slug, nome, prezzo_mese, tetto_ai, attivo, pubblico, gratuito"),
+    ]);
+    return pianoSuperiore(
+      ((piani.data as PianoRiga[] | null) ?? []).map((p) => ({ ...p, prezzo_mese: Number(p.prezzo_mese), tetto_ai: p.tetto_ai == null ? null : Number(p.tetto_ai) })),
+      (acc.data as { plan: string | null } | null)?.plan,
+    );
+  } catch { return null; }
+}
+
 export type Prenotazione =
   | { ok: true; spendId: number; residuoDopo: number }
   | { ok: false; error: string; residuo: number; richiesto: number };
@@ -107,7 +124,10 @@ export async function prenota(
     // ha finito i crediti è un consiglio che non funziona, e lo scopre
     // riprovando. Il messaggio lo compone `crediti-prezzo.ts`, che è puro.
     const m = perchePool(b.morde, b.residuo, stima);
-    return { ok: false, error: `${m.testo} (${m.dove})`, residuo: b.residuo, richiesto: stima };
+    // Se a mordere è il tetto del PIANO, la leva vera è il piano sopra — e
+    // va detto coi numeri (lib/piani-upgrade.ts), o resta un vicolo cieco.
+    const su = b.morde === "tetto" ? await suggerimentoPiano() : null;
+    return { ok: false, error: `${m.testo} (${m.dove})${su ? ` ${su.testo}` : ""}`, residuo: b.residuo, richiesto: stima };
   }
 
   // Il tetto del singolo motore, se dichiarato nel catalogo: un modello caro
