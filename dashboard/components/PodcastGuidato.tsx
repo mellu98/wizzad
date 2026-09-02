@@ -52,6 +52,10 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   // Da dove arriva il copione: il tuo, uno raw con la regia dentro, o un'ad
   // di riferimento da trascrivere e ristrutturare per il brand.
   const [fonte, setFonte] = useState<"tuo" | "raw" | "riferimento">("tuo");
+  // Nel modo singolo chi conduce non e' una persona: e' una VOCE fuori campo,
+  // scelta qui, senza avatar. Chiedergli un volto era chiedere una cosa che
+  // non finira' in nessuna clip.
+  const [voceFuoriCampo, setVoceFuoriCampo] = useState("");
   const [rifUrl, setRifUrl] = useState<string | null>(null);
   const [struttura, setStruttura] = useState<{ parte: string; cosa_fa: string; come?: string; peso?: string }[]>([]);
   const [passo, setPasso] = useState<1 | 2 | 3 | 4 | 5>(1);
@@ -138,6 +142,8 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   }
 
   const nomeDi = (id: string) => lista.find((a) => String(a.id) === id)?.name ?? "";
+  /** Chi conduce, per il copione: nel modo singolo non ha un avatar, ha un ruolo. */
+  const nomeConduce = () => (modo === "singolo" ? "Intervistatore" : nomeDi(idConduce));
 
   // Il look caricato a mano: una foto vale più di qualunque descrizione,
   // perché si ri-allega identica invece di essere reinterpretata ogni volta.
@@ -197,7 +203,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   const statoBozza = () => ({
     modo, formato, idConduce, idOspite, aspettoConduce, aspettoOspite, lookConduce, lookOspite, foto,
     luogoDesc, luogoUrl, luogoId, frameConduce, frameOspite, prove, testo, battute, avvisi, via,
-    linguaAd, mercato, nome, fonte, rifUrl, struttura,
+    linguaAd, mercato, nome, fonte, rifUrl, struttura, voceFuoriCampo,
   });
 
   // Salva a mano, mai da solo: una bozza che si scrive a ogni tasto e' una
@@ -239,6 +245,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       setTesto(st.testo ?? ""); setBattute(st.battute ?? []); setAvvisi(st.avvisi ?? []); setVia(st.via ?? null);
       setLinguaAd(st.linguaAd ?? ""); setMercato(st.mercato ?? ""); setNome(st.nome ?? r.nome ?? "");
       setFonte(st.fonte ?? "tuo"); setRifUrl(st.rifUrl ?? null); setStruttura(st.struttura ?? []);
+      setVoceFuoriCampo(st.voceFuoriCampo ?? "");
       setPasso((Math.min(5, Math.max(1, Number(st.passo) || 1))) as 1 | 2 | 3 | 4 | 5);
       setBozzaNota("Bozza ripresa da dove l'avevi lasciata.");
     })();
@@ -275,7 +282,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
     try {
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "riferimento", url: rifUrl, conduce: nomeDi(idConduce), ospite: nomeDi(idOspite) }),
+        body: JSON.stringify({ azione: "riferimento", url: rifUrl, conduce: nomeConduce(), ospite: nomeDi(idOspite) }),
       }).then((x) => x.json());
       if (!r.ok) throw new Error(r.error ?? "non riproposta");
       setTesto(r.dialogo); setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
@@ -290,7 +297,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
     try {
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "interpreta_raw", testo, conduce: nomeDi(idConduce), ospite: nomeDi(idOspite) }),
+        body: JSON.stringify({ azione: "interpreta_raw", testo, conduce: nomeConduce(), ospite: nomeDi(idOspite) }),
       }).then((x) => x.json());
       if (!r.ok) throw new Error(r.error ?? "non letto");
       setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
@@ -400,7 +407,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
     try {
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "interpreta", testo, conduce: nomeDi(idConduce), ospite: nomeDi(idOspite) }),
+        body: JSON.stringify({ azione: "interpreta", testo, conduce: nomeConduce(), ospite: nomeDi(idOspite) }),
       }).then((x) => x.json());
       if (!r.ok) throw new Error(r.error ?? "non interpretato");
       setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
@@ -433,7 +440,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
           nome: nome.trim() || `Podcast — ${nomeDi(idOspite) || "intervista"}`,
           stile: "podcast", formato, scheletro: false,
           avatar_id: Number(idOspite) || undefined,
-          host_avatar_id: Number(idConduce) || undefined,
+          host_avatar_id: modo === "singolo" ? undefined : Number(idConduce) || undefined,
           ...(linguaAd ? { lingua: linguaAd } : {}),
           ...(mercato ? { mercato } : {}),
         }),
@@ -454,7 +461,8 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           azione: "applica", progetto_id: p.id, modo, battute,
-          avatar_conduce: Number(idConduce) || undefined,
+          avatar_conduce: modo === "singolo" ? undefined : Number(idConduce) || undefined,
+          voce_conduce: modo === "singolo" ? voceFuoriCampo || undefined : undefined,
           avatar_ospite: Number(idOspite) || undefined,
           frame_conduce: frameConduce, frame_ospite: frameOspite,
           luogo_id: luogoId ?? undefined,
@@ -480,7 +488,9 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
     }
   }
 
-  const ok1 = idConduce !== "" && idOspite !== "" && idConduce !== idOspite;
+  const ok1 = modo === "singolo"
+    ? idOspite !== "" && voceFuoriCampo !== ""
+    : idConduce !== "" && idOspite !== "" && idConduce !== idOspite;
   /** C'è già almeno un'immagine pagata in questo formato: cambiarlo adesso la
    *  renderebbe inutile, e lo scopriresti in montaggio. */
   const girato = !!(luogoUrl || frameConduce || frameOspite || lookConduce || lookOspite);
@@ -567,9 +577,28 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                         : "Fa le domande, apre e chiude.")
                       : "L'esperto: è il volto che vende."}
                   </em>
+                  {/* Chi conduce fuori campo NON e' una persona: e' una voce.
+                      Niente volto, niente foto, niente avatar da creare —
+                      niente di tutto questo finirebbe in una clip. */}
+                  {soloVoce(ruolo) && (
+                    <div className="pgd-voce pgd-voce-sola">
+                      <select value={voceFuoriCampo} disabled={busy || voci.length === 0}
+                        onChange={(e) => setVoceFuoriCampo(e.target.value)}>
+                        <option value="">{voci.length ? "🔊 La voce che fa le domande" : "🔊 Voci: collega ElevenLabs"}</option>
+                        {voci.map((x) => <option key={x.voice_id} value={x.voice_id}>{x.name}{x.category === "cloned" ? " · clone" : ""}</option>)}
+                      </select>
+                      {voceFuoriCampo && voci.find((x) => x.voice_id === voceFuoriCampo)?.preview_url && (
+                        <button className="pgd-link" type="button"
+                          onClick={() => { const u = voci.find((x) => x.voice_id === voceFuoriCampo)?.preview_url; if (u) void new Audio(u).play(); }}>
+                          ▶ Ascolta
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {/* Il volto si sceglie guardandolo: in un podcast a due, i
                       due volti sono la scelta che decide l'ad — e da una
                       tendina di nomi non si vede se si somigliano. */}
+                  {!soloVoce(ruolo) && (
                   <button type="button" className="pgd-volto" onClick={() => setPicker(ruolo)}>
                     {av?.reference_urls?.[0]
                       // eslint-disable-next-line @next/next/no-img-element
@@ -578,10 +607,11 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                     <span>{av ? av.name : "Scegli un avatar…"}</span>
                     <em>{av ? "cambia" : "scegli"}</em>
                   </button>
+                  )}
                   {/* Se il protagonista non esiste ancora si crea qui, e la
                       faccia arriva da una descrizione o da una foto: senza
                       riferimenti l'avatar cambia volto a ogni clip. */}
-                  {nuovo !== ruolo ? (
+                  {soloVoce(ruolo) ? null : nuovo !== ruolo ? (
                     <button className="pgd-link" type="button" onClick={() => { setNuovo(ruolo); setNuovoNome(""); setNuovaDesc(""); }}>
                       ＋ Non c&apos;è: crealo adesso
                     </button>
@@ -605,7 +635,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                   {/* La voce: si assegna all'avatar, quindi vale anche per le
                       prossime ads. Due volti con la stessa voce sono una
                       persona sola, e si sente al primo stacco. */}
-                  {av && (
+                  {!soloVoce(ruolo) && av && (
                     <div className="pgd-voce">
                       <select value={av.voice_id ?? ""} disabled={busy || voci.length === 0}
                         onChange={(e) => e.target.value && assegnaVoce(av.id, e.target.value)}>
@@ -684,8 +714,8 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                       placeholder="Com'è vestito: «maglione blu a collo alto, orologio nero» — resta identico in tutte le clip" />
                   ) : (
                     <p className="pgd-nota">
-                      Di lui conta solo la voce: sceglila dalla libreria avatar. Vestiti,
-                      foto e inquadratura non servono — non comparirà in nessuna clip.
+                      Le domande si sentono e non si vedono: la clip mostra chi risponde che ascolta.
+                      Vestiti, foto e inquadratura non servono.
                     </p>
                   )}
                   {/* Le tre strade del look: descriverlo (sopra), generarlo o
@@ -705,11 +735,13 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                         {costoImg > 0 && <i className="pgd-prezzo">{eur(costoImg)}</i>}
                       </button>
                     )}
+                    {!soloVoce(ruolo) && (
                     <label className="pgd-carica">
                       Carica una foto
                       <input type="file" accept="image/*" hidden disabled={busy}
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) caricaLook(ruolo, f); e.target.value = ""; }} />
                     </label>
+                    )}
                   </div>
                   {/* Le prove del look: il riquadro che pulsa mentre arriva,
                       e da ogni prova finita le quattro cose che si fanno
@@ -740,16 +772,16 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                 </div>
               );
             })}
-            {idConduce !== "" && idConduce === idOspite && (
+            {modo !== "singolo" && idConduce !== "" && idConduce === idOspite && (
               <p className="pgd-warn">Sono la stessa persona: un&apos;intervista con un avatar solo è qualcuno che si risponde da solo, e si vede al primo stacco.</p>
             )}
             {/* Il cast vocale: due volti con la stessa voce è lo stesso errore
                 dei due volti uguali, ma sull'audio — e si sente al primo
                 stacco, dopo aver pagato tutte le clip. */}
-            {ok1 && avatarConduce?.voice_id && avatarOspite?.voice_id && avatarConduce.voice_id === avatarOspite.voice_id && (
+            {modo !== "singolo" && ok1 && avatarConduce?.voice_id && avatarOspite?.voice_id && avatarConduce.voice_id === avatarOspite.voice_id && (
               <p className="pgd-warn">I due hanno la <b>stessa voce</b>: l&apos;intervista suonerà come una persona sola. Cambiane una dalla libreria avatar.</p>
             )}
-            {ok1 && (!avatarConduce?.voice_id || !avatarOspite?.voice_id) && (
+            {modo !== "singolo" && ok1 && (!avatarConduce?.voice_id || !avatarOspite?.voice_id) && (
               <p className="pgd-warn">
                 {!avatarConduce?.voice_id && !avatarOspite?.voice_id
                   ? "Nessuno dei due ha una voce assegnata: parleranno entrambi con la voce del progetto, cioè la stessa."
@@ -922,7 +954,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                 un'intervista che nessuno ha scritto. */}
             <textarea rows={10} value={testo}
               onChange={(e) => { setTesto(e.target.value); if (battute.length) { setBattute([]); setVia(null); setAvvisi([]); } }}
-              placeholder={`Incolla il copione. Se dice chi parla è meglio:\n\n${nomeDi(idConduce) || "Giulia"}: Partiamo dall'inizio — perché succede?\n${nomeDi(idOspite) || "Marco"}: Perché la mandibola scivola indietro…`} />
+              placeholder={`Incolla il copione. Se dice chi parla è meglio:\n\n${nomeConduce() || "Giulia"}: Partiamo dall'inizio — perché succede?\n${nomeDi(idOspite) || "Marco"}: Perché la mandibola scivola indietro…`} />
             <div className="pgd-azioni">
               <button className="sb-all" type="button" disabled={busy || !testo.trim()}
                 onClick={fonte === "raw" ? daRaw : interpreta}>
@@ -941,7 +973,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                   <div className={`pgd-turno ${b.ruolo}`} key={i}>
                     <button type="button" className="pgd-chi" onClick={() => inverti(i)}
                       title="Cambia chi parla">
-                      {b.ruolo === "conduce" ? `🎤 ${nomeDi(idConduce) || "Conduce"}` : `💬 ${nomeDi(idOspite) || "Ospite"}`}
+                      {b.ruolo === "conduce" ? `🎤 ${nomeConduce() || "Conduce"}` : `💬 ${nomeDi(idOspite) || "Ospite"}`}
                     </button>
                     <p>{b.speech}</p>
                     <span className="pgd-sec">{b.durata}s{b.spezzata ? " · pezzo" : ""}</span>

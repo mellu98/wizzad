@@ -37,6 +37,8 @@ export async function POST(req: Request) {
     // applica
     battute?: { ruolo?: string; speech?: string; durata?: number; indicazione?: string | null }[];
     avatar_conduce?: number; avatar_ospite?: number; modo?: string;
+    /** la voce fuori campo, quando chi conduce non e' un avatar (modo singolo) */
+    voce_conduce?: string;
     frame_conduce?: string; frame_ospite?: string; luogo_id?: number;
     sostituisci?: boolean;
   };
@@ -385,7 +387,11 @@ export async function POST(req: Request) {
       avatarConduce, avatarOspite,
       frameConduce: String(body.frame_conduce ?? "").startsWith("http") ? String(body.frame_conduce) : null,
       frameOspite: String(body.frame_ospite ?? "").startsWith("http") ? String(body.frame_ospite) : null,
-      voceConduce: avatarConduce ? voci.get(avatarConduce) ?? null : null,
+      // Nel modo singolo chi conduce non e' una persona: e' una voce fuori
+      // campo scelta direttamente, senza avatar. Vince su quella dell'avatar.
+      voceConduce: (typeof body.voce_conduce === "string" && body.voce_conduce.trim())
+        ? body.voce_conduce.trim()
+        : (avatarConduce ? voci.get(avatarConduce) ?? null : null),
       voceOspite: avatarOspite ? voci.get(avatarOspite) ?? null : null,
       luogoId: Number(body.luogo_id) || null,
     });
