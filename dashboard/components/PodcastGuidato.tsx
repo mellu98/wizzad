@@ -505,6 +505,39 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   /** C'è già almeno un'immagine pagata in questo formato: cambiarlo adesso la
    *  renderebbe inutile, e lo scopriresti in montaggio. */
   const girato = !!(luogoUrl || frameConduce || frameOspite || lookConduce || lookOspite);
+  /** Il percorso e' in cammino: da qui il modo non si cambia con un clic. */
+  const inCammino = passo > 1 || girato || idOspite !== "" || idConduce !== "" || voceFuoriCampo !== "";
+
+  // Cambiare modo a meta' strada non e' una modifica: e' un'altra ad. Le
+  // camere, la voce fuori campo, il copione letto valgono per UN modo, e
+  // tenerli dopo il cambio produce un'intervista con un conduttore che non
+  // esiste piu' o una camera per una persona che non e' in campo. Quindi:
+  // le card si spengono, e chi clicca comunque sceglie di ricominciare —
+  // sapendo che le prove gia' generate restano in libreria, non si buttano.
+  function cambiaModo(nuovo: typeof modo) {
+    if (nuovo === modo) return;
+    if (inCammino) {
+      const cosa = [
+        (idOspite || idConduce || voceFuoriCampo) ? "i protagonisti" : "",
+        luogoUrl ? "il set" : "",
+        (frameConduce || frameOspite || lookConduce || lookOspite) ? "le inquadrature e i look scelti" : "",
+        (testo || battute.length) ? "il copione letto" : "",
+      ].filter(Boolean).join(", ");
+      const ok = window.confirm(
+        `Cambiare modo vuol dire ricominciare da capo: si azzerano ${cosa || "le scelte fatte"}.\n\n`
+        + "Le prove gia' generate non si buttano — restano nella libreria — ma per quest'ad si riparte dal passo 1.\n\nRicomincio?",
+      );
+      if (!ok) return;
+    }
+    setModo(nuovo);
+    setPasso(1);
+    setIdConduce(""); setIdOspite(""); setVoceFuoriCampo("");
+    setAspettoConduce(""); setAspettoOspite(""); setLookConduce(null); setLookOspite(null); setFoto({});
+    setLuogoDesc(""); setLuogoUrl(null); setLuogoId(null); setAngoliLuogo({});
+    setFrameConduce(null); setFrameOspite(null); setProve({});
+    setTesto(""); setBattute([]); setAvvisi([]); setVia(null); setStruttura([]); setRifUrl(null);
+    setAttesa(null); setFase(null); setErr(null); setBozzaNota(null);
+  }
   /** Chi non entra mai in campo: nel modo singolo il conduttore è solo una
    *  voce, e tutto ciò che riguarda il suo aspetto è un'immagine pagata per
    *  qualcuno che non si vedrà. */
@@ -546,11 +579,19 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
           { id: "conversazione_broll", eti: "Due + b-roll", sub: "Come sopra, e ogni indicazione del copione diventa un inserto muto da montare sopra il parlato." },
         ] as const).map((m) => (
           <button key={m.id} type="button" role="radio" aria-checked={modo === m.id}
-            className={`pgd-modo ${modo === m.id ? "on" : ""}`} onClick={() => setModo(m.id)}>
+            className={`pgd-modo ${modo === m.id ? "on" : ""} ${inCammino && modo !== m.id ? "spento" : ""}`}
+            title={inCammino && modo !== m.id ? "Cambiare modo ricomincia da capo" : undefined}
+            onClick={() => cambiaModo(m.id)}>
             <b>{m.eti}</b><em>{m.sub}</em>
           </button>
         ))}
       </div>
+      {inCammino && (
+        <p className="pgd-modi-nota">
+          Il modo e' fissato per quest&apos;ad: le camere, la voce e il copione valgono per questo modo.
+          Cliccarne un altro ricomincia dal passo 1 (le prove generate restano in libreria).
+        </p>
+      )}
 
       <div className="pgd-passi" role="tablist">
         {passiPer(modo === "singolo").map((p) => (

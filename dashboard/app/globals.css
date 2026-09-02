@@ -17101,3 +17101,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .lg-cat-item span { font-size: 10.5px; color: var(--ink-muted); }
 .lg-cat-item i { font-size: 10.5px; color: var(--accent); font-style: normal; }
 .lg-cat-item.gia { border-style: dashed; }
+
+/* Podcast: il modo si fissa quando il percorso e' in cammino */
+.pgd-modo.spento { opacity: .42; filter: saturate(.4); cursor: pointer; }
+.pgd-modo.spento:hover { opacity: .6; border-color: var(--border-strong); }
+.pgd-modi-nota { margin: -4px 0 10px; font-size: 11.5px; color: var(--ink-muted); line-height: 1.5; }
