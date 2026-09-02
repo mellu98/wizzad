@@ -17062,3 +17062,42 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 /* Podcast · uno in campo: chi conduce e' solo una voce */
 .pgd-voce-sola { margin-top: 6px; }
 .pgd-card.solo-voce { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+
+/* Luoghi: lo stesso controllo dell'avatar */
+.lgl-card { cursor: pointer; font: inherit; color: inherit; text-align: left; }
+.lgl-card:hover { border-color: var(--accent); }
+.lg-testa { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lg-nome { font: inherit; font-size: 15px; font-weight: 700; padding: 6px 9px; border-radius: 9px; border: 1px solid transparent; background: transparent; color: var(--ink); min-width: 220px; }
+.lg-nome:hover, .lg-nome:focus { border-color: var(--border); background: var(--bg); outline: none; }
+.lg-preset { font-size: 10.5px; color: var(--ink-muted); padding: 2px 8px; border: 1px dashed var(--border-strong); border-radius: 999px; }
+.lg-testa-az { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+.lg-del { color: var(--ink-muted); font-size: 12px; }
+.lg-del:hover { color: var(--bad); }
+.lg-refs .sb-scelta-l { display: flex; align-items: center; gap: 12px; }
+.lg-carica { font-size: 11.5px; padding: 4px 10px; margin-left: auto; }
+.lg-carica.off { opacity: .5; pointer-events: none; }
+.lg-gen { aspect-ratio: 16/10; }
+.lg-gen .pgd-prova-q { width: 100%; height: 100%; }
+
+.lg-angoli { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.lg-angoli-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.lg-angolo { display: flex; flex-direction: column; gap: 7px; padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); }
+.lg-angolo.ok { border-color: color-mix(in srgb, var(--good) 45%, var(--border)); }
+.lg-angolo-t b { font-size: 12.5px; display: block; }
+.lg-angolo-t em { font-size: 10.5px; color: var(--ink-muted); font-style: normal; line-height: 1.45; display: block; }
+.lg-angolo-b { position: relative; }
+.lg-angolo-b img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 9px; display: block; }
+.lg-angolo-b .pgd-link { position: absolute; right: 8px; bottom: 8px; font-size: 11px; background: color-mix(in srgb, var(--bg) 80%, transparent); padding: 2px 8px; border-radius: 999px; }
+.lg-angolo-v { aspect-ratio: 16/10; display: grid; place-items: center; border-radius: 9px; border: 1px dashed var(--border-strong); font-size: 11.5px; color: var(--ink-muted); }
+.lg-angolo-az { display: flex; gap: 6px; align-items: center; }
+.lg-angolo-az .sb-mani { flex: 1; min-width: 0; font-size: 11.5px; }
+.lg-angolo-az .tk-btn { white-space: nowrap; font-size: 11.5px; }
+
+.lg-cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 10px; }
+.lg-cat-item { text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: inherit; cursor: pointer; display: grid; gap: 4px; font: inherit; }
+.lg-cat-item:hover { border-color: var(--accent); }
+.lg-cat-item b { font-size: 13px; }
+.lg-cat-item em { font-size: 11.5px; color: var(--ink-secondary); font-style: normal; line-height: 1.45; }
+.lg-cat-item span { font-size: 10.5px; color: var(--ink-muted); }
+.lg-cat-item i { font-size: 10.5px; color: var(--accent); font-style: normal; }
+.lg-cat-item.gia { border-style: dashed; }

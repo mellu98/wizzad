@@ -754,6 +754,16 @@ Il copione si taglia dove la voce respira — a fine frase — e ogni clip dura 
 
 Il parlato resta **verbatim** — il copy è del CEO, l'AI ne è il lettore. Quello che torna si valida (emozioni dal catalogo, durate nei limiti) e il parser di forma (`importa-copione.ts`) resta il fallback: senza Claude si importa comunque, con meno informazione e senza bugie. La risposta dichiara **come** ha letto.
 
+### I luoghi: lo stesso controllo dell'avatar, e le inquadrature
+
+Il «dove» è un'identità come il «chi». Un luogo (`studio_luoghi`) ha i riferimenti bloccati (la tavola vuota della stanza) e ora **le inquadrature** (`angolazioni`, migration 0149): la stessa stanza vista da camere precise — *camera di chi risponde*, *camera di chi conduce*, *totale*, *dettaglio* — ognuna un'immagine **vuota di persone**, pagata una volta e riusata in ogni ad girata lì. Prima le due camere del podcast nascevano dentro l'ad e morivano con lei.
+
+La regola dei 180 gradi **si riusa, non si ricopia**: `lib/studio/luoghi-preset.ts` (puro, prove in `scripts/prova-luoghi-preset.ts`) costruisce le camere da `LATI` di `podcast-prompt.ts`, e il podcast, scegliendo un luogo con le inquadrature bloccate, mette la persona **in quella vista** (`luogo_url` per ruolo) invece che nella tavola generica.
+
+Il catalogo `STUDI_PODCAST` sono dieci set già descritti nella forma che il prompt vuole — materiali, luce, arredo, palette, e «nessuno in campo» — scelti per aria e per pubblico. Sono una **base da adattare**: «da uno studio standard» crea il luogo col `preset` segnato e costa zero (è una descrizione); si cambia una riga e si generano le prove nello stile del brand. «Duplica per adattarlo» copia descrizione e preset ma **non** riferimenti né inquadrature: sono le immagini di *quella* stanza, e la copia è un'altra stanza da fare.
+
+Le card della libreria si **aprono** (prima un luogo esistente non si poteva più toccare): rinomina, descrizione, avatar di casa, foto vera caricata come riferimento (vale più di qualunque descrizione: si riallega identica), prove con il riquadro che pulsa, elimina. Eliminare non tocca le scene che lo usavano né le prove pagate.
+
 ### Studio — la fabbrica creativa
 
 Tabelle: `studio_avatars`, `studio_projects`, `studio_scenes`, `studio_assets`, `studio_jobs`.

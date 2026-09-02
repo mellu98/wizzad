@@ -44,7 +44,7 @@ const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", c
 export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, costoClip = 0 }: {
   avatars: Avatar[];
   /** i luoghi già bloccati del brand: riusarne uno è gratis e coerente */
-  luoghi?: { id: number; name: string; reference_urls: string[] }[];
+  luoghi?: { id: number; name: string; reference_urls: string[]; angolazioni?: { angolo: string; url: string }[] }[];
   /** quanto costa un'immagine: qui si paga PRIMA del copione, e va detto */
   costoImg?: number;
   /** quanto costa una clip: serve al conto della prova pilota */
@@ -110,6 +110,10 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
 
   const [luogoDesc, setLuogoDesc] = useState("");
   const [luogoUrl, setLuogoUrl] = useState<string | null>(null);
+  // Le inquadrature gia' bloccate sul luogo (camera ospite, camera
+  // conduttore): la persona viene messa in QUELLA vista, non nella tavola
+  // generica. Sono pagate una volta e valgono per ogni ad girata li'.
+  const [angoliLuogo, setAngoliLuogo] = useState<Record<string, string>>({});
   const [frameConduce, setFrameConduce] = useState<string | null>(null);
   const [frameOspite, setFrameOspite] = useState<string | null>(null);
   // Le prove: ogni generazione si aggiunge invece di sostituire, così si
@@ -210,7 +214,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   const statoBozza = () => ({
     modo, formato, idConduce, idOspite, aspettoConduce, aspettoOspite, lookConduce, lookOspite, foto,
     luogoDesc, luogoUrl, luogoId, frameConduce, frameOspite, prove, testo, battute, avvisi, via,
-    linguaAd, mercato, nome, fonte, rifUrl, struttura, voceFuoriCampo,
+    linguaAd, mercato, nome, fonte, rifUrl, struttura, voceFuoriCampo, angoliLuogo,
   });
 
   // Salva a mano, mai da solo: una bozza che si scrive a ogni tasto e' una
@@ -252,7 +256,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       setTesto(st.testo ?? ""); setBattute(st.battute ?? []); setAvvisi(st.avvisi ?? []); setVia(st.via ?? null);
       setLinguaAd(st.linguaAd ?? ""); setMercato(st.mercato ?? ""); setNome(st.nome ?? r.nome ?? "");
       setFonte(st.fonte ?? "tuo"); setRifUrl(st.rifUrl ?? null); setStruttura(st.struttura ?? []);
-      setVoceFuoriCampo(st.voceFuoriCampo ?? "");
+      setVoceFuoriCampo(st.voceFuoriCampo ?? ""); setAngoliLuogo(st.angoliLuogo ?? {});
       setPasso((Math.min(5, Math.max(1, Number(st.passo) || 1))) as 1 | 2 | 3 | 4 | 5);
       setBozzaNota("Bozza ripresa da dove l'avevi lasciata.");
     })();
@@ -394,7 +398,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
             aspetto: ruolo === "conduce" ? aspettoConduce : aspettoOspite,
             look_url: ruolo === "conduce" ? lookConduce : lookOspite,
             foto: foto[ruolo] ?? [],
-            luogo_url: luogoUrl, descrizione: luogoDesc,
+            luogo_url: angoliLuogo[ruolo] ?? luogoUrl, descrizione: luogoDesc,
           };
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
@@ -824,7 +828,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                   {luoghi.filter((l) => l.reference_urls?.length).map((l) => (
                     <button key={l.id} type="button" className={`pgd-prova ${luogoId === l.id ? "on" : ""}`}
                       title={l.name}
-                      onClick={() => { setLuogoId(l.id); setLuogoUrl(l.reference_urls[0]); setLuogoDesc(l.name); }}>
+                      onClick={() => { setLuogoId(l.id); setLuogoUrl(l.reference_urls[0]); setLuogoDesc(l.name); setAngoliLuogo(Object.fromEntries((l.angolazioni ?? []).map((a) => [a.angolo, a.url]))); }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={l.reference_urls[0]} alt={l.name} />
                     </button>
@@ -832,7 +836,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                 </div>
               </>
             )}
-            <textarea rows={3} value={luogoDesc} onChange={(e) => { setLuogoDesc(e.target.value); setLuogoId(null); }}
+            <textarea rows={3} value={luogoDesc} onChange={(e) => { setLuogoDesc(e.target.value); setLuogoId(null); setAngoliLuogo({}); }}
               placeholder="Dove siete: «studio caldo, due poltrone, microfoni a braccio, libreria dietro, luce morbida di lato». Vuoto = uno studio podcast standard." />
             <div className="pgd-azioni">
               {/* Il prezzo sta SUL bottone che spende, non in fondo alla

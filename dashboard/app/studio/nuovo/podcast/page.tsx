@@ -22,7 +22,7 @@ export default async function Pagina() {
   // I luoghi già bloccati del brand: riusarne uno è la strada più corta alla
   // coerenza fra due ads girate «nello stesso posto».
   const { data: luoghi } = await supabase.from("studio_luoghi")
-    .select("id, name, reference_urls").eq("brand", BRAND).order("id", { ascending: false }).limit(30);
+    .select("id, name, reference_urls, angolazioni").eq("brand", BRAND).order("id", { ascending: false }).limit(30);
 
   // Qui si PAGA prima del copione: il set, i due look, le due inquadrature.
   // Cinque immagini messe insieme senza che nessuna dicesse quanto costa.
