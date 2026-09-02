@@ -1,4 +1,4 @@
-import { LATI } from "./podcast-prompt";
+import { LATI, RIPRESA_PODCAST } from "./podcast-prompt";
 
 // Gli studi podcast standard, e le inquadrature di un luogo.
 //
@@ -35,12 +35,12 @@ export const ANGOLI: Angolo[] = [
   {
     id: "ospite", nome: "Camera di chi risponde",
     serve: "Da qui parte ogni clip dell'ospite. Il posto dove siede è sul terzo di destra e guarda a sinistra.",
-    camera: `Camera positioned for the GUEST: ${LATI.ospite.frase.replace("the subject occupies", "the EMPTY guest seat occupies")}. ${LATI.ospite.stanza} Medium shot at seated eye level, the seat is empty.`,
+    camera: `Camera positioned for the GUEST: ${LATI.ospite.frase.replace("the subject occupies", "the EMPTY guest seat occupies")}. ${LATI.ospite.stanza} Medium shot at seated eye level, the desk microphone on its stand in the foreground, the seat behind it is empty.`,
   },
   {
     id: "conduce", nome: "Camera di chi conduce",
     serve: "Il controcampo: stessa stanza vista dall'altro lato, specchiata. Senza, i due guardano dalla stessa parte.",
-    camera: `Camera positioned for the HOST: ${LATI.conduce.frase.replace("the subject occupies", "the EMPTY host seat occupies")}. ${LATI.conduce.stanza} Medium shot at seated eye level, the seat is empty.`,
+    camera: `Camera positioned for the HOST: ${LATI.conduce.frase.replace("the subject occupies", "the EMPTY host seat occupies")}. ${LATI.conduce.stanza} Medium shot at seated eye level, the desk microphone on its stand in the foreground, the seat behind it is empty.`,
   },
   {
     id: "totale", nome: "Totale",
@@ -50,7 +50,7 @@ export const ANGOLI: Angolo[] = [
   {
     id: "dettaglio", nome: "Dettaglio",
     serve: "Il microfono, il tavolo, gli oggetti: la clip d'appoggio quando nessuno parla.",
-    camera: "Close-up on the table: microphone on its boom arm, a glass of water, headphones — shallow depth of field, no people.",
+    camera: "Close-up on the desk: the podcast microphone on its stand, a mug, headphones — shallow depth of field, no people.",
   },
 ];
 
@@ -67,7 +67,9 @@ export type StudioPreset = {
   descrizione: string;
 };
 
-const BASE = "Two seats facing each other across a low table, two microphones on boom arms, a pair of headphones; nobody in frame.";
+// La stessa ripresa di ogni inquadratura podcast: microfono da tavolo in
+// primo piano, sedia dietro. Scritta in `RIPRESA_PODCAST`, non qui.
+const BASE = `${RIPRESA_PODCAST.set} A second identical desk microphone at the other seat, a pair of headphones; nobody in frame.`;
 
 export const STUDI_PODCAST: StudioPreset[] = [
   {
@@ -110,7 +112,7 @@ export const STUDI_PODCAST: StudioPreset[] = [
     id: "studio_radio", nome: "Studio radio",
     mood: "Pannelli fonoassorbenti, cuffie, la sigla che parte.",
     quando: "Chi vuole sembrare un programma vero.",
-    descrizione: `Professional radio booth: dark acoustic foam panels on the walls, a curved desk with two broadcast microphones on arms, an ON AIR sign (unlit), a mixing console in the background, cool neutral studio lighting. Palette: graphite, red accent, silver. ${BASE}`,
+    descrizione: `Professional radio booth: dark acoustic foam panels on the walls, a curved desk with two broadcast microphones on desk stands, an ON AIR sign (unlit), a mixing console in the background, cool neutral studio lighting. Palette: graphite, red accent, silver. ${BASE}`,
   },
   {
     id: "giardino_inverno", nome: "Giardino d'inverno",

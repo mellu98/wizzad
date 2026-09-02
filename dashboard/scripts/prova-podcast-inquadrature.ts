@@ -8,7 +8,7 @@
  * orientato uguale, e montate insieme sembrano parlare al muro. È successo
  * davvero — e si scopre in montaggio, dopo aver pagato le clip.
  */
-import { promptInquadratura, LATI } from "../lib/studio/podcast-prompt";
+import { promptInquadratura, promptLuogo, LATI, RIPRESA_PODCAST } from "../lib/studio/podcast-prompt";
 
 let ok = 0, ko = 0;
 const prova = (n: string, c: boolean) => { c ? (ok++, console.log(`  ✓ ${n}`)) : (ko++, console.log(`  ✗ ${n}`)); };
@@ -27,6 +27,14 @@ console.log("\nIL SET E' SPECCHIATO SOLO DA UN LATO");
 prova("per l'ospite la stanza resta com'e'", /same orientation/.test(ospite) && !/MIRRORED/.test(ospite));
 prova("per il conduttore la stanza e' specchiata", /MIRRORED/.test(conduce) && /REVERSE angle/.test(conduce));
 prova("la tabella dei lati lo dice in chiaro", LATI.ospite.specchio === false && LATI.conduce.specchio === true);
+
+console.log("\nLA RIPRESA PODCAST: microfono da tavolo in primo piano, persona dietro");
+prova("la persona sta DIETRO il microfono, che sta in primo piano", /BEHIND a large studio podcast microphone/.test(ospite) && /FOREGROUND/.test(ospite));
+prova("il microfono e' su stelo da tavolo, non a braccio", /desk stand/.test(ospite) && !/boom arm/.test(ospite));
+prova("mezzo busto a livello occhi, mani sul tavolo", /chest up at seated eye level/.test(ospite) && /hands resting on the table/.test(ospite));
+prova("il set vuoto ha lo stesso tavolo e lo stesso microfono", promptLuogo("", "9:16").includes(RIPRESA_PODCAST.set));
+prova("il set vuoto resta senza persone", /No people/.test(promptLuogo("", "9:16")));
+prova("una definizione sola: set e inquadratura la condividono", ospite.includes(RIPRESA_PODCAST.persona) && conduce.includes(RIPRESA_PODCAST.persona));
 
 console.log("\nDETERMINISMO: stesso ruolo, stesso prompt");
 prova("rigenerare l'ospite da' lo stesso prompt",

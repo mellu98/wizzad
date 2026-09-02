@@ -5,6 +5,26 @@
 // da che parte guarda ognuno e' quella che rende montabile il
 // campo/controcampo: va verificata riga per riga, come `verdict.ts`.
 
+/**
+ * La ripresa podcast — com'e' fatta un'inquadratura di questo formato.
+ *
+ * Scritta UNA volta e riusata da set, inquadrature e angolazioni dei luoghi:
+ * un microfono da tavolo su stelo in PRIMO PIANO fra la camera e la persona,
+ * leggermente decentrato cosi' il volto resta tutto visibile; la persona
+ * seduta DIETRO il microfono, mezzo busto, a livello degli occhi; le mani sul
+ * tavolo. E' la ripresa che il pubblico riconosce come «podcast» prima
+ * ancora di sentire una parola — e senza dirla il modello mette il microfono
+ * in un angolo, o a braccio dall'alto, e la scena diventa un'intervista TV.
+ */
+export const RIPRESA_PODCAST = {
+  /** il set vuoto: cosa c'e' sul tavolo */
+  set: "A wooden desk in the foreground with a large studio podcast microphone on a desk stand (not a boom arm), a chair behind the desk, a mug on the table; the seat is empty.",
+  /** la persona in quella ripresa */
+  persona: "Seated at the desk BEHIND a large studio podcast microphone on a desk stand that stands in the FOREGROUND between the camera and the subject, slightly off-centre so the face stays fully visible; framed from the chest up at seated eye level, hands resting on the table, talking towards the microphone.",
+  /** la luce che rende credibile la ripresa */
+  luce: "Soft natural window light from one side, warm and even, shallow depth of field on the background.",
+} as const;
+
 export type Protagonista = {
   ruolo: "conduce" | "ospite";
   avatarId: number | null;
@@ -22,10 +42,11 @@ export type Protagonista = {
  * posizioni diverse.
  */
 export function promptLuogo(descrizione: string, formato: string): string {
-  const d = descrizione.trim() || "a warm modern podcast studio: two chairs, a low table, two microphones on boom arms, soft key light, shelves and plants in the background";
+  const d = descrizione.trim() || "a warm modern podcast studio: two chairs, a low table, two podcast microphones on desk stands, soft key light, shelves and plants in the background";
   return [
     `Photorealistic wide establishing shot of an EMPTY podcast set: ${d}.`,
-    "No people, no hands, nobody in frame — only the room, the seats and the equipment.",
+    RIPRESA_PODCAST.set,
+    "No people, no hands, nobody in frame — only the room, the desk and the equipment.",
     "Consistent lighting that a two-camera interview would use: soft key from camera left, gentle fill, practical lamps visible in the background.",
     "Natural colours, shallow depth of field on the background, no text, no logos, no watermarks.",
     formato === "9:16" ? "Vertical framing, composed so that a seated person would fit on the right third." : "",
@@ -76,7 +97,8 @@ export function promptInquadratura(p: Protagonista, luogo: string, formato: stri
   return [
     `Photorealistic medium close-up of ${chi} in this exact room: ${luogo.trim() || "the podcast set"}.`,
     p.aspetto.trim() ? `Wardrobe and look, to be kept identical in every shot: ${p.aspetto.trim()}.` : "",
-    "Camera at eye level, subject framed from the chest up, microphone visible in the lower part of the frame.",
+    RIPRESA_PODCAST.persona,
+    RIPRESA_PODCAST.luce,
     `Eyeline and position (180-degree rule, do not break it): ${lato.frase}.`,
     lato.stanza,
     "Same lighting as the empty set reference: this is one of the two cameras of the same interview, not another room.",
