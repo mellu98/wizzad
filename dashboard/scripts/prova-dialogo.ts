@@ -92,9 +92,15 @@ ok(g.battute[0].speech.includes("Il punto è questo"), "la frase col due punti r
 // ── Un'etichetta non e' un nome ──────────────────────────────────────────
 // «Reason number one:» e' un titolo di paragrafo, non un parlante: letto come
 // nome produceva cinque persone in un'ad a una voce.
+// Scritto come si scrive un copione a una voce: un blocco per idea, righe
+// vuote in mezzo.
 const LISTICLE = `Intervistatore: The problem with ONYX? It works too well.
+
 Reason number one: you love waking up with a sore jaw.
+If you enjoy that, ONYX isn't for you.
+
 Reason number two: you enjoy funding your dentist.
+
 Anna: A night guard's job is to take the damage.
 `;
 const l2 = leggiDialogo(LISTICLE, { conduce: "Intervistatore", ospite: "Anna" });
@@ -106,7 +112,8 @@ ok(l2.battute.every((b) => b.nome === null || b.nome === "Intervistatore" || b.n
 const s1 = leggiDialogo(LISTICLE, { conduce: "Intervistatore", ospite: "Anna" }, { singolo: true });
 ok(s1.riconosciuto, "nel singolo si legge sempre: non c'e' niente da inferire");
 ok(s1.battute.filter((b) => b.ruolo === "conduce").length === 1, `una sola domanda fuori campo, quella marcata: ${s1.battute.filter((b) => b.ruolo === "conduce").length}`);
-ok(s1.battute.filter((b) => b.ruolo === "ospite").length >= 3, "tutto il resto e' di chi risponde");
+ok(s1.battute.filter((b) => b.ruolo === "ospite").length === 3, `tutto il resto e' di chi risponde, un blocco per battuta: ${s1.battute.filter((b) => b.ruolo === "ospite").length}`);
+ok(s1.battute[1].speech.includes("isn't for you"), "due righe dello stesso blocco restano una battuta");
 ok(s1.avvisi.some((a) => a.includes("Uno in campo")), "e lo dice");
 
 const s2 = leggiDialogo("Just me talking.\nFor a while.\n", { ospite: "Anna" }, { singolo: true });

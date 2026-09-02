@@ -163,10 +163,15 @@ export function leggiDialogo(
   type Grezza = { nome: string | null; testo: string; durata: number | null; indicazione: string | null };
   const grezze: Grezza[] = [];
   let orfane = 0;
+  // Una riga vuota e' uno stacco: nel modo singolo chiude il paragrafo, e il
+  // paragrafo dopo e' un'altra battuta. I copioni a una voce sono scritti
+  // cosi' — un blocco per idea — e fonderli in un unico muro perde i confini
+  // che l'autore aveva messo.
+  let stacco = false;
 
   for (const rigaRaw of righe) {
     let riga = rigaRaw.trim();
-    if (!riga || /^[-–—_=*]{3,}$/.test(riga)) continue;
+    if (!riga || /^[-–—_=*]{3,}$/.test(riga)) { stacco = true; continue; }
 
     // La durata dichiarata dal copione vince sempre sulla stima.
     let durata: number | null = null;
@@ -188,10 +193,12 @@ export function leggiDialogo(
     const m = riga.match(RE_PARLANTE);
     const nome = m && conta(m[1]) <= 3 && eNome(pulisci(m[1]), nomi) ? pulisci(m[1]) : null;
     const parlato = pulisci(nome && m ? m[2] : riga);
+    const dopoStacco = stacco;
+    stacco = false;
 
     if (nome) {
       grezze.push({ nome, testo: parlato, durata, indicazione });
-    } else if (grezze.length > 0 && !(opzioni.singolo && eMarcatoreConduce(grezze[grezze.length - 1].nome, nomi))) {
+    } else if (grezze.length > 0 && !(opzioni.singolo && (dopoStacco || eMarcatoreConduce(grezze[grezze.length - 1].nome, nomi)))) {
       // Una riga senza marcatore continua l'ultima battuta: è così che i
       // copioni scrivono i paragrafi lunghi. Nel modo singolo NON continua
       // una domanda: la domanda fuori campo è una riga, e quello che segue è
