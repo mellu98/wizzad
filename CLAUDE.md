@@ -1754,6 +1754,12 @@ Una tabella nuova che non è in elenco non viene mai segnalata, e un audit che t
 
 Le esenzioni sono dichiarate e sono tre famiglie: la plancia superadmin (aggrega tutti i tenant di proposito), le rotte di piattaforma (accesso, brand, audit, webhook Whop — che scrive prima di sapere di chi è l'evento) e le due rotte pubbliche di Track'em. Le letture del **cliente** non stanno mai in un file esente: per questo `leggiInvito` vive in `lib/invito.ts` e non in `lib/crescita.ts`.
 
+### Le tabelle senza `brand` sono invisibili all'audit
+
+`widrop_events` è nata senza la colonna `brand`: 16.888 esiti di consegna globali, e la pagina Integrazioni li leggeva senza filtro. Un tenant **solo-Studio** vedeva gli ordini COD di un altro cliente. L'audit non poteva dirlo: guarda solo le tabelle che hanno `brand`, e una tabella che non ce l'ha non è «senza confine» — è fuori dal radar. Da qui la regola: **ogni tabella scritta da un webhook porta il brand dalla prima riga**, e il brand lo dice la credenziale che ha autenticato la richiesta (per WiDrop, il token → la riga di `integration_settings` che lo porta), mai una costante nel codice. Migration 0148; `widrop_events` e `widrop_order_map` sono nell'elenco dell'audit.
+
+I pannelli del modulo **commerce** dentro `/integrazioni` (eventi WiDrop, Shopify, Meta) si montano solo se `moduli` include `commerce`: la rotta è aperta a tutti perché i piani Studio ci collegano KIE, Claude ed ElevenLabs, quindi il gate sta nella pagina, non nel middleware.
+
 ### Le colonne che non esistono
 
 `scripts/audit-colonne.py` genera una query SQL: ogni riga che torna è una `.select()` che **fallisce a runtime**.

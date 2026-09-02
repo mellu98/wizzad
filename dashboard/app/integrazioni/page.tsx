@@ -111,6 +111,7 @@ async function getUnmatchedWidrop(BRAND: string): Promise<Unmatched[]> {
   const { data: events } = await supabase
     .from("widrop_events")
     .select("order_ref, raw_status, received_at")
+    .eq("brand", BRAND)
     .not("order_ref", "is", null)
     .order("received_at", { ascending: false })
     .limit(2000);
@@ -161,11 +162,17 @@ export default async function Integrazioni({
   const { moduli } = await leggiConto(BRAND);
   const sp = await searchParams;
   const oauthNotice = sp.shopify ? (OAUTH_MSG[sp.shopify] ?? null) : null;
+  // Gli eventi WiDrop sono del modulo COMMERCE: un piano solo-Studio non ha
+  // ordini, e mostrargli un pannello di esiti di consegna — anche vuoto — e'
+  // una stanza chiusa a chiave in casa d'altri. Non si legge nemmeno.
+  const haCommerce = moduli.includes("commerce");
   let unmatched: Unmatched[] = [];
-  try {
-    unmatched = await getUnmatchedWidrop(BRAND);
-  } catch {
-    unmatched = [];
+  if (haCommerce) {
+    try {
+      unmatched = await getUnmatchedWidrop(BRAND);
+    } catch {
+      unmatched = [];
+    }
   }
 
   let settings: Awaited<ReturnType<typeof getSettings>> = {};
@@ -342,6 +349,7 @@ export default async function Integrazioni({
           </div>
         )}
 
+        {haCommerce && (
         <section style={{ marginTop: 26 }}>
           <div className="panel">
             <div className="panel-head">
@@ -386,6 +394,7 @@ export default async function Integrazioni({
             )}
           </div>
         </section>
+        )}
       </main>
     </div>
   );

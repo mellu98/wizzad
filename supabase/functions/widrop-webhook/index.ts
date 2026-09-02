@@ -9,7 +9,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
-const BRAND = "onyx";
+// Il brand NON e' una costante: lo dice il token della richiesta (vedi il handler).
 
 // vocabolario stati WiDrop -> cod_status
 // NB: l'ordine conta. "delivered" è controllato prima di "shipped" così
@@ -82,18 +82,19 @@ type OrderRow = { id: number; shopify_id: string; customer_phone: string | null;
 async function matchByPhone(
   // deno-lint-ignore no-explicit-any
   supabase: any,
-  phone: string
+  phone: string,
+  brand: string,
 ): Promise<string | null> {
   const cutoff = new Date(Date.now() - 120 * 86_400_000).toISOString();
   const [ordersRes, mapRes] = await Promise.all([
     supabase
       .from("orders")
       .select("id, shopify_id, customer_phone, cod_status")
-      .eq("brand", BRAND)
+      .eq("brand", brand)
       .eq("channel", "cod")
       .not("customer_phone", "is", null)
       .gte("created_at", cutoff),
-    supabase.from("widrop_order_map").select("shopify_id"),
+    supabase.from("widrop_order_map").select("shopify_id").eq("brand", brand),
   ]);
   const mapped = new Set(((mapRes.data ?? []) as { shopify_id: string }[]).map((m) => m.shopify_id));
   const target = last9(phone);
@@ -106,7 +107,8 @@ async function matchByPhone(
 async function matchByName(
   // deno-lint-ignore no-explicit-any
   supabase: any,
-  name: string
+  name: string,
+  brand: string,
 ): Promise<string | null> {
   const target = new Set(nameTokens(name));
   if (target.size === 0) return null;
@@ -115,11 +117,11 @@ async function matchByName(
     supabase
       .from("orders")
       .select("id, shopify_id, customer_phone, customer_name, cod_status")
-      .eq("brand", BRAND)
+      .eq("brand", brand)
       .eq("channel", "cod")
       .not("customer_name", "is", null)
       .gte("created_at", cutoff),
-    supabase.from("widrop_order_map").select("shopify_id"),
+    supabase.from("widrop_order_map").select("shopify_id").eq("brand", brand),
   ]);
   const mapped = new Set(((mapRes.data ?? []) as { shopify_id: string }[]).map((m) => m.shopify_id));
   const candidates = ((ordersRes.data ?? []) as OrderRow[]).filter((o) => {
@@ -137,26 +139,27 @@ async function resolveShopifyId(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   widropId: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  brand: string,
 ): Promise<{ shopifyId: string | null; autoNote: string | null }> {
-  const { data: m } = await supabase.from("widrop_order_map").select("shopify_id").eq("widrop_id", widropId).maybeSingle();
+  const { data: m } = await supabase.from("widrop_order_map").select("shopify_id").eq("brand", brand).eq("widrop_id", widropId).maybeSingle();
   const mapped = (m as { shopify_id: string } | null)?.shopify_id;
   if (mapped) return { shopifyId: mapped, autoNote: null };
 
   const phone = extractPhone(data);
   if (phone) {
-    const shopifyId = await matchByPhone(supabase, phone);
+    const shopifyId = await matchByPhone(supabase, phone, brand);
     if (shopifyId) {
-      await supabase.from("widrop_order_map").insert({ widrop_id: widropId, shopify_id: shopifyId, brand: BRAND, matched_by: "phone-auto" });
+      await supabase.from("widrop_order_map").insert({ widrop_id: widropId, shopify_id: shopifyId, brand: brand, matched_by: "phone-auto" });
       return { shopifyId, autoNote: "auto-match telefono" };
     }
   }
 
   const name = extractName(data);
   if (name) {
-    const shopifyId = await matchByName(supabase, name);
+    const shopifyId = await matchByName(supabase, name, brand);
     if (shopifyId) {
-      await supabase.from("widrop_order_map").insert({ widrop_id: widropId, shopify_id: shopifyId, brand: BRAND, matched_by: "name-auto" });
+      await supabase.from("widrop_order_map").insert({ widrop_id: widropId, shopify_id: shopifyId, brand: brand, matched_by: "name-auto" });
       return { shopifyId, autoNote: "auto-match nome" };
     }
   }
@@ -174,14 +177,20 @@ Deno.serve(async (req) => {
 
   const url = new URL(req.url);
   const token = url.searchParams.get("token") ?? req.headers.get("x-api-key") ?? "";
-  const { data: st } = await supabase.from("integration_settings").select("secrets").eq("connector", "widrop").single();
-  const expected = (st?.secrets as Record<string, string> | null)?.api_key;
-  if (!expected || token !== expected) return new Response("Unauthorized", { status: 401 });
+  // Il token DICE il brand: ogni tenant con WiDrop ha la sua chiave, e la
+  // riga che la porta e' la riga del suo brand. Prima si leggeva UNA riga
+  // (`.single()`) senza filtro — con due tenant collegati sarebbe esplosa —
+  // e gli eventi venivano scritti senza brand, cioe' letti da chiunque.
+  const { data: righe } = await supabase.from("integration_settings").select("brand, secrets").eq("connector", "widrop");
+  const mio = ((righe ?? []) as { brand: string; secrets: Record<string, string> | null }[])
+    .find((r) => token && r.secrets?.api_key === token);
+  if (!mio) return new Response("Unauthorized", { status: 401 });
+  const BRAND = mio.brand;
 
   const raw = await req.text();
   let payload: Record<string, unknown>;
   try { payload = JSON.parse(raw); } catch {
-    await supabase.from("widrop_events").insert({ payload: { _raw: raw }, note: "JSON non valido" });
+    await supabase.from("widrop_events").insert({ brand: BRAND, payload: { _raw: raw }, note: "JSON non valido" });
     return new Response("Bad JSON", { status: 400 });
   }
 
@@ -194,7 +203,7 @@ Deno.serve(async (req) => {
   let note: string | null = null;
 
   if (widropId) {
-    const { shopifyId, autoNote } = await resolveShopifyId(supabase, widropId, data);
+    const { shopifyId, autoNote } = await resolveShopifyId(supabase, widropId, data, BRAND);
     let flowNote: string | null = null;
     if (!shopifyId) {
       flowNote = "widrop_id non in mappa";
@@ -217,7 +226,7 @@ Deno.serve(async (req) => {
   }
 
   await supabase.from("widrop_events").insert({
-    payload, order_ref: widropId, raw_status: rawStatus || null, mapped_status: mapped, matched, note,
+    brand: BRAND, payload, order_ref: widropId, raw_status: rawStatus || null, mapped_status: mapped, matched, note,
   });
   return new Response(JSON.stringify({ ok: true, matched }), { status: 200, headers: { "Content-Type": "application/json" } });
 });
