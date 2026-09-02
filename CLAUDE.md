@@ -1850,3 +1850,25 @@ Prima di dichiarare una modifica completata:
 8. riportare commit, file modificati, test ed eventuali errori.
 
 Una modifica è conclusa soltanto quando codice, database e produzione rappresentano lo stesso stato reale.
+
+### Il cancello — `npm run verifica`
+
+I passi 1, 2 e 4 più l'audit del confine passano da **un solo comando**, `dashboard/scripts/verifica.sh`, e il **pre-commit** (`.githooks/pre-commit`, attivato con `git config core.hooksPath .githooks`) lo esegue prima di ogni commit. Non è disciplina: è la macchina che si rifiuta.
+
+È nato da tre errori veri, tutti dello stesso tipo — un controllo che sembrava passare:
+
+- una prova rossa è entrata in un commit perché l'exit code era nascosto da `| tail`; il tentativo di correggere con `pipefail` + `grep -q` ha rotto la build in un'altra pipe;
+- `audit-tenant.py` lanciato dalla root del repo leggeva il `lib/` della root e stampava «0» con exit 0: **dieci query fuori confine** (account_members, widrop_events, team_task) sono passate per settimane dietro uno zero che non aveva letto una riga di `app/`;
+- `tsc` tace quando i tipi tornano, e un cancello che non distingue «muto perché ok» da «muto perché non è girato» prima o poi le confonde.
+
+Le regole del cancello:
+
+- **ogni passo gira da solo, senza pipe**: l'exit code che si legge è il suo. L'output va in `.verifica/<passo>.log` e in pagina si vede solo il verdetto;
+- **la verità è l'exit code**, non la frase «tutte passate». Una prova che esce 0 senza scrivere niente è **sospetta**, non verde; solo `tsc` può tacere, ed è dichiarato (`MUTO_OK=1`);
+- **non si ferma al primo rosso**: li elenca tutti, poi esce 1. Fermarsi al primo nasconde il secondo;
+- **l'audit trova `dashboard/` da solo** a partire dal proprio file, e stampa **quanti file ha letto**: uno zero senza denominatore non è un risultato;
+- il pre-commit **rifiuta se ci sono modifiche non in stage**: verificherebbe un albero diverso da quello del commit;
+- `--no-verify` è l'unico modo di saltare il cancello. Si scrive a mano, si vede nel comando, e non si usa;
+- `npm run verifica:rapida` salta la build e lo dichiara come **verde parziale**: serve mentre si lavora, non prima di un commit.
+
+Ogni prova in `scripts/prova-*.ts` deve chiudere con `process.exit(ko === 0 ? 0 : 1)` e stampare il verdetto: una prova che non esce mai non-zero è una prova che il cancello non può leggere.

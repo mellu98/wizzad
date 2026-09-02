@@ -240,12 +240,12 @@ export async function POST(req: Request) {
 
       if (acceso && accountId) {
         const { data: gia } = await supabase.from("account_members")
-          .select("id, role").eq("account_id", accountId).ilike("email", coach.email).maybeSingle();
+          .select("id, role").eq("brand", BRAND).eq("account_id", accountId).ilike("email", coach.email).maybeSingle();
         const membro = gia as { id: number; role: string } | null;
         if (!membro) {
           const idt = await creaIdentita(coach.email);
           const { error: e2 } = await supabase.from("account_members")
-            .insert({ account_id: accountId, email: coach.email, role: "coach" });
+            .insert({ brand: BRAND, account_id: accountId, email: coach.email, role: "coach" });
           if (e2) porta = { nota: `Accesso acceso, posto non creato: ${e2.message}` };
           else porta = idt.password
             ? { posto: "creato", password: idt.password }
@@ -264,9 +264,9 @@ export async function POST(req: Request) {
       // non attivo», cioè un accesso che sembra chiuso e non lo è del tutto.
       if (!acceso && accountId) {
         const { data: m } = await supabase.from("account_members")
-          .select("id, role").eq("account_id", accountId).ilike("email", coach.email).maybeSingle();
+          .select("id, role").eq("brand", BRAND).eq("account_id", accountId).ilike("email", coach.email).maybeSingle();
         const membro = m as { id: number; role: string } | null;
-        if (membro?.role === "coach") await supabase.from("account_members").delete().eq("id", membro.id);
+        if (membro?.role === "coach") await supabase.from("account_members").delete().eq("brand", BRAND).eq("id", membro.id);
       }
 
       await registra({

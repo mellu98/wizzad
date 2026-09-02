@@ -428,12 +428,12 @@ async function apriLaPorta(email: string, brand: string): Promise<Porta> {
   if (!accountId) return { posto: "esisteva", nota: "Account non trovato: l'invito vale, ma il posto va dato a mano." };
 
   const { data: gia } = await supabase.from("account_members")
-    .select("id").eq("account_id", accountId).ilike("email", email).maybeSingle();
+    .select("id").eq("brand", brand).eq("account_id", accountId).ilike("email", email).maybeSingle();
   if (gia) return { posto: "esisteva" };
 
   const idt = await creaIdentita(email);
   const { error } = await supabase.from("account_members")
-    .insert({ account_id: accountId, email, role: "ospite" });
+    .insert({ brand, account_id: accountId, email, role: "ospite" });
   if (error) return { posto: "esisteva", nota: `Posto non creato: ${error.message}` };
 
   return idt.password
@@ -455,10 +455,10 @@ async function chiudiSePiuNiente(email: string, brand: string): Promise<boolean>
   // Solo gli ospiti: un membro del team invitato a uno spazio non perde il
   // posto nell'azienda perché gli è stato tolto un documento.
   const { data: m } = await supabase.from("account_members")
-    .select("id, role").eq("account_id", accountId).ilike("email", email).maybeSingle();
+    .select("id, role").eq("brand", brand).eq("account_id", accountId).ilike("email", email).maybeSingle();
   const membro = m as { id: number; role: string } | null;
   if (!membro || membro.role !== "ospite") return false;
 
-  await supabase.from("account_members").delete().eq("id", membro.id);
+  await supabase.from("account_members").delete().eq("brand", brand).eq("id", membro.id);
   return true;
 }

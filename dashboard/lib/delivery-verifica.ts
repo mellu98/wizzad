@@ -323,6 +323,7 @@ async function apriImpegni(callId: number, studenteId: number | null, brand: str
   const nuove = righe.filter((r) => !prese.has(r.titolo.trim().toLowerCase()));
   if (!nuove.length) return;
 
+  // audit-tenant: ok — ogni riga di `righe` porta `brand` (vedi sopra); `nuove` e' un suo filtro.
   const { error } = await supabase.from("team_task").insert(nuove);
   // Il calendario non deve far fallire la verifica: se non si scrive,
   // l'errore va nei log e la lettura resta valida.

@@ -5,7 +5,9 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "verifica": "bash scripts/verifica.sh",
+    "verifica:rapida": "VERIFICA_BUILD=0 bash scripts/verifica.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",

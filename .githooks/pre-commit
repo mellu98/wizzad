@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Pre-commit: il cancello di dashboard/scripts/verifica.sh.
+# Si attiva una volta per clone:   git config core.hooksPath .githooks
+#
+# Prima del cancello: se ci sono modifiche NON in stage su file tracciati, il
+# cancello verificherebbe un albero diverso da quello che sta per essere
+# committato — verde sul tavolo, rosso nel commit. Si ferma e lo dice.
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 2
+
+if ! git diff --quiet; then
+  echo "pre-commit: ci sono modifiche non in stage su file tracciati."
+  echo "            Il cancello verificherebbe un albero diverso da quello del commit."
+  echo "            Metti tutto in stage (git add -A) o metti da parte il resto (git stash -k)."
+  git diff --stat | tail -n 5
+  exit 1
+fi
+
+exec bash dashboard/scripts/verifica.sh

@@ -172,6 +172,7 @@ export async function POST(req: Request) {
     const { data: evs } = await supabase
       .from("widrop_events")
       .select("order_ref, raw_status, received_at")
+      .eq("brand", BRAND)
       .in("order_ref", newIds)
       .not("raw_status", "is", null);
 

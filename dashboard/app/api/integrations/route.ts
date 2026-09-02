@@ -382,12 +382,16 @@ async function verifyWidrop(): Promise<VerifyResult> {
 
   // WiDrop non ha pull API: la connessione è "attiva" quando il webhook
   // riceve eventi. Contiamo gli eventi ricevuti (ultimi 30 giorni).
+  // Gli eventi sono del brand: contati senza confine, un brand col webhook
+  // mai collegato vedrebbe «attivo» grazie alle consegne di un altro cliente.
   const supabase = getServerSupabase();
+  const brand = await brandAttivo();
   const since = new Date();
   since.setDate(since.getDate() - 30);
   const { count, error } = await supabase
     .from("widrop_events")
     .select("*", { count: "exact", head: true })
+    .eq("brand", brand)
     .gte("received_at", since.toISOString());
   if (error) return { ok: false, detail: `Errore lettura eventi: ${error.message}` };
 
@@ -401,6 +405,7 @@ async function verifyWidrop(): Promise<VerifyResult> {
   const { count: matchedCount } = await supabase
     .from("widrop_events")
     .select("*", { count: "exact", head: true })
+    .eq("brand", brand)
     .eq("matched", true)
     .gte("received_at", since.toISOString());
   return {

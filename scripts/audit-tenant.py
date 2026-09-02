@@ -6,7 +6,7 @@ Cerca ogni query su una tabella che ha la colonna `brand` e segnala quelle che
 non lo filtrano. Non è un test di sicurezza completo — è la rete che impedisce
 alla prossima query scritta di fretta di leggere i dati di un altro cliente.
 
-    python3 scripts/audit-tenant.py     (dalla cartella dashboard/)
+    python3 scripts/audit-tenant.py     (da qualunque cartella: trova dashboard/ da solo)
 
 Le esenzioni sono dichiarate e sono tre famiglie: la plancia superadmin (che
 aggrega tutti i tenant di proposito), le rotte di piattaforma (accesso, brand,
@@ -130,8 +130,23 @@ def brand_dal_client(path: pathlib.Path, righe: list[str]) -> list[tuple[int, st
 
 sospette = []
 brand_client = []
-for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app").rglob("*.tsx"))
-                + list(pathlib.Path("lib").rglob("*.ts"))):
+# L'audit guarda dashboard/app e dashboard/lib, e li trova DA SOLO a partire
+# dal proprio file: lanciato dalla root del repo cercava `app/` e `lib/`
+# relativi alla cwd, e la root ha un `lib/` suo senza query — così stampava
+# «query senza confine di tenant: 0» con exit 0 avendo guardato la cartella
+# sbagliata. E' successo davvero: dieci query fuori confine sono passate per
+# settimane dietro uno zero che non aveva letto una riga di app/. Da qui:
+# la cartella la decide lo script, e il numero di file letti si stampa,
+# perche' uno zero senza denominatore non e' un risultato.
+import os
+os.chdir(pathlib.Path(__file__).resolve().parent.parent / "dashboard")
+FILE = sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app").rglob("*.tsx"))
+              + list(pathlib.Path("lib").rglob("*.ts")))
+if len(FILE) < 50:
+    print(f"audit-tenant: solo {len(FILE)} file in dashboard/app e dashboard/lib — qualcosa non torna", file=sys.stderr)
+    sys.exit(2)
+
+for p in FILE:
     rel = str(p)
     if any(rel.startswith(e) or e in rel for e in ESENTI):
         continue
@@ -236,7 +251,7 @@ for p in sorted(list(pathlib.Path("app").rglob("*.ts")) + list(pathlib.Path("app
                 continue
             sospette.append((rel, i + 1, t, r.strip()[:80]))
 
-print(f"query senza confine di tenant: {len(sospette)}\n")
+print(f"file letti: {len(FILE)} · query senza confine di tenant: {len(sospette)}\n")
 for rel, n, t, riga in sospette:
     print(f"  {rel}:{n}  [{t}]  {riga}")
 
