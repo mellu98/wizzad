@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     if (!testo) return NextResponse.json({ ok: false, error: "Incolla il copione: è vuoto." }, { status: 400 });
     const esito = await interpretaCopione({
       testo, conduce: body.conduce ?? null, ospite: body.ospite ?? null,
-      progettoId: body.progetto_id ?? null,
+      progettoId: body.progetto_id ?? null, singolo: body.modo === "singolo",
     });
     if (esito.battute.length === 0) {
       return NextResponse.json({ ok: false, error: esito.error ?? "Nessun turno riconosciuto.", avvisi: esito.avvisi }, { status: 400 });
@@ -204,7 +204,9 @@ export async function POST(req: Request) {
         "Ricevi la TRASCRIZIONE di un'ad che funziona. Non ti interessa il suo prodotto: ti interessa COME e' costruita.",
         "Lavori in due tempi, separati:",
         "1) STRUTTURA — leggi l'ad parte per parte: cosa fa ogni parte (apre, nomina il problema, chiude le alternative, spiega il meccanismo, prova, offerta), in che ordine, con che peso.",
-        "2) RIPROPOSTA — riscrivi la STESSA architettura come dialogo a due voci per il brand nel contesto: chi conduce fa le domande e apre/chiude, chi risponde e' l'esperto. Ogni parte diventa uno o piu' scambi, nello stesso ordine e con lo stesso peso, ma ogni parola, dettaglio e claim sono del brand. Niente che venga dalla trascrizione resta: stessa architettura, casa nostra.",
+        body.modo === "singolo"
+          ? "2) RIPROPOSTA — riscrivi la STESSA architettura per il brand nel contesto come MONOLOGO di chi risponde (l'esperto, l'unica persona in campo). Chi conduce esiste solo come voce fuori campo: al massimo domande brevissime, una riga, marcate col suo nome."
+          : "2) RIPROPOSTA — riscrivi la STESSA architettura come dialogo a due voci per il brand nel contesto: chi conduce fa le domande e apre/chiude, chi risponde e' l'esperto. Ogni parte diventa uno o piu' scambi, nello stesso ordine e con lo stesso peso, ma ogni parola, dettaglio e claim sono del brand. Niente che venga dalla trascrizione resta: stessa architettura, casa nostra.",
         "Il dialogo va scritto UNA battuta per riga, nel formato «Nome: battuta», con i nomi dati. Battute parlate, di 5-15 secondi. Niente indicazioni di regia dentro le battute.",
         "Se un dato del brand non e' nel contesto non lo inventi: lasci la battuta generica e lo dichiari negli avvisi.",
         ctx.testo ? `\n## CONTESTO BRAND (dalla Bibbia — usalo come verita')\n${ctx.testo}` : "",
@@ -242,7 +244,7 @@ export async function POST(req: Request) {
     const dialogo = String(out.dialogo ?? "").trim();
     if (!dialogo) return NextResponse.json({ ok: false, error: "Nessun dialogo prodotto." }, { status: 502 });
 
-    const letto = await interpretaCopione({ testo: dialogo, conduce, ospite });
+    const letto = await interpretaCopione({ testo: dialogo, conduce, ospite, singolo: body.modo === "singolo" });
     return NextResponse.json({
       ok: true, battute: letto.battute, via: letto.via,
       avvisi: [...(letto.avvisi ?? []), ...(out.avvisi ?? [])],
@@ -276,7 +278,7 @@ export async function POST(req: Request) {
       return { chi, speech: sc.speech.trim(), indicazione: sc.indicazione };
     });
     const dialogo = righe.map((r) => `${r.chi === "conduce" ? conduce : ospite}: ${r.speech}`).join("\n");
-    const rilettura = await interpretaCopione({ testo: dialogo, conduce, ospite });
+    const rilettura = await interpretaCopione({ testo: dialogo, conduce, ospite, singolo: body.modo === "singolo" });
     // Le indicazioni tornano sulle battute, nell'ordine: sono cio' che il
     // b-roll usera' per sapere cosa far vedere.
     const battute = rilettura.battute.map((b, i) => ({ ...b, indicazione: righe[i]?.indicazione ?? null }));

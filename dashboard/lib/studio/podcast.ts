@@ -51,8 +51,10 @@ export async function interpretaCopione(opts: {
   conduce?: string | null;
   ospite?: string | null;
   progettoId?: number | null;
+  /** «uno in campo»: il copione e' dell'ospite, il modello non serve mai */
+  singolo?: boolean;
 }): Promise<EsitoInterpretazione> {
-  const letto = leggiDialogo(opts.testo, { conduce: opts.conduce, ospite: opts.ospite });
+  const letto = leggiDialogo(opts.testo, { conduce: opts.conduce, ospite: opts.ospite }, { singolo: opts.singolo === true });
   if (letto.riconosciuto) return { ...letto, via: "lettura" };
 
   const { secrets, config } = await resolveCreds("claude");
@@ -128,7 +130,7 @@ export async function interpretaCopione(opts: {
     .map((t) => `${t.chi === "conduce" ? conduce : ospite}: ${String(t.speech ?? "").trim()}`)
     .filter((r) => r.split(":").slice(1).join(":").trim())
     .join("\n");
-  const riletto = leggiDialogo(marcato, { conduce, ospite });
+  const riletto = leggiDialogo(marcato, { conduce, ospite }, { singolo: opts.singolo === true });
   return {
     ...riletto,
     via: "modello",

@@ -89,5 +89,32 @@ const g = leggiDialogo(TRAPPOLA, {});
 ok(g.battute.length === 2, `due battute, non tre: ${g.battute.length}`);
 ok(g.battute[0].speech.includes("Il punto è questo"), "la frase col due punti resta intera");
 
+// ── Un'etichetta non e' un nome ──────────────────────────────────────────
+// «Reason number one:» e' un titolo di paragrafo, non un parlante: letto come
+// nome produceva cinque persone in un'ad a una voce.
+const LISTICLE = `Intervistatore: The problem with ONYX? It works too well.
+Reason number one: you love waking up with a sore jaw.
+Reason number two: you enjoy funding your dentist.
+Anna: A night guard's job is to take the damage.
+`;
+const l2 = leggiDialogo(LISTICLE, { conduce: "Intervistatore", ospite: "Anna" });
+ok(l2.riconosciuto, "a due voci: si legge lo stesso");
+ok(!l2.avvisi.some((a) => a.includes("Parlanti trovati")), `nessun terzo parlante inventato: ${l2.avvisi.join(" | ")}`);
+ok(l2.battute.every((b) => b.nome === null || b.nome === "Intervistatore" || b.nome === "Anna"), "i nomi sono solo quelli dati");
+
+// ── Uno in campo: il copione e' dell'ospite ───────────────────────────────
+const s1 = leggiDialogo(LISTICLE, { conduce: "Intervistatore", ospite: "Anna" }, { singolo: true });
+ok(s1.riconosciuto, "nel singolo si legge sempre: non c'e' niente da inferire");
+ok(s1.battute.filter((b) => b.ruolo === "conduce").length === 1, `una sola domanda fuori campo, quella marcata: ${s1.battute.filter((b) => b.ruolo === "conduce").length}`);
+ok(s1.battute.filter((b) => b.ruolo === "ospite").length >= 3, "tutto il resto e' di chi risponde");
+ok(s1.avvisi.some((a) => a.includes("Uno in campo")), "e lo dice");
+
+const s2 = leggiDialogo("Just me talking.\nFor a while.\n", { ospite: "Anna" }, { singolo: true });
+ok(s2.riconosciuto && s2.battute.every((b) => b.ruolo === "ospite"), "senza marcatori: monologo dell'ospite, mai il modello");
+ok(s2.avvisi.some((a) => a.includes("Intervistatore:")), "dice come marcare le domande, se ci sono");
+
+const s3 = leggiDialogo("D: perche' succede?\nR: perche' la mandibola scivola.\n", {}, { singolo: true });
+ok(s3.battute[0].ruolo === "conduce" && s3.battute[1].ruolo === "ospite", "i marcatori generici valgono anche nel singolo");
+
 console.log(ko === 0 ? "OK — tutte le prove passate" : `${ko} prove fallite`);
 process.exit(ko === 0 ? 0 : 1);

@@ -74,6 +74,31 @@ const RUOLI_NOTI: Record<string, Ruolo> = {
   intervistato: "ospite", risposta: "ospite", esperto: "ospite",
 };
 
+/**
+ * Un'etichetta con i due punti NON e' un parlante per il solo fatto di stare
+ * a inizio riga. «Reason number one:», «Punto 2:», «Step three:» sono titoli
+ * di paragrafo — e letti come nomi producono «cinque parlanti» in un'ad a
+ * una voce. Un nome: niente cifre, niente numeri a lettere, niente «numero»,
+ * e al massimo due parole — salvo che sia uno dei nomi dati o un marcatore.
+ */
+const RE_NUMERO = /\b(\d+|numero|number|uno|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|primo|secondo|terzo)\b/i;
+function eNome(etichetta: string, nomi: { conduce?: string | null; ospite?: string | null }): boolean {
+  const k = etichetta.toLowerCase().replace(/[^a-zà-ÿ]/g, "");
+  if (nomi.conduce && nomi.conduce.toLowerCase().replace(/[^a-zà-ÿ]/g, "") === k) return true;
+  if (nomi.ospite && nomi.ospite.toLowerCase().replace(/[^a-zà-ÿ]/g, "") === k) return true;
+  if (RUOLI_NOTI[k]) return true;
+  if (RE_NUMERO.test(etichetta)) return false;
+  return conta(etichetta) <= 2;
+}
+
+/** Il marcatore dice che parla chi conduce: il suo nome, o un ruolo noto. */
+function eMarcatoreConduce(nome: string | null, nomi: { conduce?: string | null }): boolean {
+  if (!nome) return false;
+  const k = nome.toLowerCase().replace(/[^a-zà-ÿ]/g, "");
+  if (nomi.conduce && nomi.conduce.toLowerCase().replace(/[^a-zà-ÿ]/g, "") === k) return true;
+  return RUOLI_NOTI[k] === "conduce";
+}
+
 function pulisci(riga: string): string {
   return riga.replace(/\*\*|__|(?<!\S)\*|\*(?!\S)/g, "").replace(/\s+/g, " ").trim();
 }
@@ -121,6 +146,15 @@ function spezza(speech: string, durata: number): { speech: string; durata: numbe
 export function leggiDialogo(
   testo: string,
   nomi: { conduce?: string | null; ospite?: string | null } = {},
+  opzioni: {
+    /**
+     * «Uno in campo»: il copione E' dell'ospite. Chi conduce esiste solo
+     * dove e' marcato (il suo nome, «Intervistatore:», «D:»); tutto il resto
+     * e' la persona in campo che parla. Qui non c'e' niente da inferire —
+     * quindi il modello non si scomoda mai, e «riconosciuto» e' sempre vero.
+     */
+    singolo?: boolean;
+  } = {},
 ): EsitoDialogo {
   const avvisi: string[] = [];
   const righe = testo.replace(/\r\n?/g, "\n").split("\n");
@@ -152,26 +186,66 @@ export function leggiDialogo(
     }).trim();
 
     const m = riga.match(RE_PARLANTE);
-    const nome = m && conta(m[1]) <= 3 ? pulisci(m[1]) : null;
+    const nome = m && conta(m[1]) <= 3 && eNome(pulisci(m[1]), nomi) ? pulisci(m[1]) : null;
     const parlato = pulisci(nome && m ? m[2] : riga);
 
     if (nome) {
       grezze.push({ nome, testo: parlato, durata, indicazione });
-    } else if (grezze.length > 0) {
+    } else if (grezze.length > 0 && !(opzioni.singolo && eMarcatoreConduce(grezze[grezze.length - 1].nome, nomi))) {
       // Una riga senza marcatore continua l'ultima battuta: è così che i
-      // copioni scrivono i paragrafi lunghi.
+      // copioni scrivono i paragrafi lunghi. Nel modo singolo NON continua
+      // una domanda: la domanda fuori campo è una riga, e quello che segue è
+      // di chi risponde — o la risposta finirebbe nella bocca di chi non è
+      // in campo.
       const ultima = grezze[grezze.length - 1];
       ultima.testo = `${ultima.testo} ${parlato}`.trim();
       if (durata) ultima.durata = (ultima.durata ?? 0) + durata;
       if (indicazione) ultima.indicazione = ultima.indicazione ? `${ultima.indicazione}; ${indicazione}` : indicazione;
     } else if (parlato) {
-      // Testo prima di qualunque marcatore: non si sa di chi è.
-      orfane++;
+      // Testo prima di qualunque marcatore: non si sa di chi è. Nel modo
+      // singolo si sa: è di chi risponde, e non è un'orfana.
+      if (!(opzioni.singolo && grezze.length > 0)) orfane++;
       grezze.push({ nome: null, testo: parlato, durata, indicazione });
     }
   }
 
   const conNome = grezze.filter((g) => g.nome);
+
+  // ── Uno in campo: monologo dell'ospite, domande solo dove marcate ───────
+  if (opzioni.singolo) {
+    const norm0 = (x: string) => x.toLowerCase().replace(/[^a-zà-ÿ]/g, "");
+    const eConduce = (n: string) =>
+      (nomi.conduce && norm0(nomi.conduce) === norm0(n)) || RUOLI_NOTI[norm0(n)] === "conduce";
+    const battute: BattutaDialogo[] = [];
+    let lunghe = 0;
+    for (const g of grezze) {
+      if (!g.testo.trim() && !g.indicazione) continue;
+      const ruolo: Ruolo = g.nome && eConduce(g.nome) ? "conduce" : "ospite";
+      const durata = g.durata ?? Math.max(2, Math.round(conta(g.testo) / PAROLE_SEC));
+      const pezzi = spezza(g.testo, durata);
+      if (pezzi.length > 1) lunghe++;
+      pezzi.forEach((p, i) => battute.push({
+        idx: battute.length, ruolo, nome: g.nome, speech: p.speech,
+        durata: Math.min(DURATA_MAX, Math.max(2, p.durata)), stimata: g.durata === null,
+        indicazione: i === 0 ? g.indicazione : null, spezzata: pezzi.length > 1,
+      }));
+    }
+    if (battute.length === 0) {
+      return { battute: [], riconosciuto: false, nomi: { conduce: nomi.conduce ?? null, ospite: nomi.ospite ?? null }, avvisi: ["Il copione e' vuoto."], durataTotale: 0 };
+    }
+    const domande = battute.filter((b) => b.ruolo === "conduce").length;
+    if (domande === 0) avvisi.push("Uno in campo: tutto il copione e' di chi risponde. Le domande fuori campo, se ci sono, vanno marcate «Intervistatore:».");
+    else avvisi.push(`Uno in campo: ${domande} domande fuori campo (mute in clip), il resto e' di chi risponde.`);
+    if (lunghe > 0) avvisi.push(`${lunghe} battute superavano i ${DURATA_MAX}s di una clip: spezzate sul confine di frase, stesso parlante.`);
+    const sforate = battute.filter((b) => conta(b.speech) > parolePerDurata(b.durata).max).length;
+    if (sforate > 0) avvisi.push(`${sforate} clip hanno più parole di quante ne regga la loro durata: accorcia il testo o allunga la clip.`);
+    return {
+      battute, riconosciuto: true,
+      nomi: { conduce: nomi.conduce ?? null, ospite: nomi.ospite ?? null },
+      avvisi, durataTotale: battute.reduce((t, b) => t + b.durata, 0),
+    };
+  }
+
   const riconosciuto = conNome.length >= 2;
   if (!riconosciuto) {
     return {
