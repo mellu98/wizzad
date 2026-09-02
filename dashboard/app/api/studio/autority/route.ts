@@ -18,7 +18,7 @@ export const maxDuration = 180;
 export async function POST(req: Request) {
   let body: {
     azione?: string; progetto_id?: number;
-    modo?: ModoAutority; descrizione?: string; formato?: string; avatar_id?: number; foto?: string[];
+    modo?: ModoAutority; descrizione?: string; luogo?: string; formato?: string; avatar_id?: number; foto?: string[];
     testo?: string; frame?: string; stile_broll?: string;
     battute?: { speech?: string; durata?: number; prova?: string | null }[];
   };
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Senza foto di riferimento il volto cambia a ogni clip: scegli un avatar con le sue foto." }, { status: 400 });
     }
     const r = await avviaImmagine({
-      prompt: promptParlante({ modo, descrizione: body.descrizione, formato }),
+      prompt: promptParlante({ modo, descrizione: body.descrizione, luogo: typeof body.luogo === "string" ? body.luogo : null, formato }),
       aspectRatio: formato,
       riferimenti: foto,
       riferimentiEtichettati: foto.map((u) => ({ url: u, ruolo: "avatar", etichetta: `the face of ${nome}` })),

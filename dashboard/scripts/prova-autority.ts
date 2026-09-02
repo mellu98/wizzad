@@ -35,5 +35,13 @@ ok(g.includes("9:16"), "il formato pure");
 const a = promptParlante({ modo: "ambiente", formato: "16:9" });
 ok(!a.includes("CHROMA"), "in ambiente niente fondo verde");
 
+// «Nel suo ambiente» senza dire QUALE ambiente e' una stanza a caso a ogni
+// posa. Il luogo entra nel prompt solo li': su greenscreen non c'e' un posto.
+const conLuogo = promptParlante({ modo: "ambiente", luogo: "studio medico, libreria dietro", formato: "9:16" });
+ok(conLuogo.includes("studio medico, libreria dietro"), "in ambiente il luogo entra nel prompt");
+const verde = promptParlante({ modo: "greenscreen", luogo: "studio medico", formato: "9:16" });
+ok(!verde.includes("studio medico"), "su greenscreen il luogo si ignora: lo sfondo lo mette il montaggio");
+ok(promptParlante({ modo: "ambiente", formato: "9:16" }) === promptParlante({ modo: "ambiente", luogo: "  ", formato: "9:16" }), "un luogo vuoto non cambia il prompt");
+
 console.log(ko === 0 ? "OK — tutte le prove passate" : `${ko} prove fallite`);
 process.exit(ko === 0 ? 0 : 1);

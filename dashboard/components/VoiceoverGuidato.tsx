@@ -12,7 +12,7 @@
 // Due versioni, e la differenza non è di stile: cambia cosa si vede mentre la
 // voce parla — la cosa di cui parla, oppure la persona a cui è successa.
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
@@ -98,10 +98,55 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
     } finally { setBusy(false); setFase(null); }
   }
 
+
+  // ── La bozza: lo stesso meccanismo del podcast ───────────────────────────
+  // Lo stato del percorso vive nel browser: chiudere la scheda buttava una
+  // posa gia' pagata. Si salva a mano e si riprende dal passo lasciato.
+  const [bozzaId, setBozzaId] = useState<number | null>(null);
+  const [bozzaNota, setBozzaNota] = useState<string | null>(null);
+  const statoBozza = () => ({ modo, idAvatar, ogniQuante, luogo, stile, formato, lingua, nome, testo, scene, secondi, avvisi });
+  async function salvaBozza(finalizza = false): Promise<number | null> {
+    setBozzaNota(null);
+    const r = await fetch("/api/studio/podcast", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        azione: "bozza_salva", percorso: "voiceover", progetto_id: bozzaId ?? undefined, passo, finalizza,
+        nome: nome.trim() || undefined, stato: statoBozza(),
+        ...(lingua ? { lingua } : {}),
+      }),
+    }).then((x) => x.json()).catch(() => ({ ok: false, error: "rete" }));
+    if (!r.ok) { setBozzaNota(`Non salvata: ${r.error}`); return null; }
+    setBozzaId(Number(r.id));
+    if (!finalizza) setBozzaNota("Bozza salvata: la ritrovi sotto «Le tue ads», e riparte da questo passo.");
+    return Number(r.id);
+  }
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("bozza"));
+    if (!id) return;
+    (async () => {
+      const r = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "bozza_leggi", progetto_id: id }),
+      }).then((x) => x.json()).catch(() => null);
+      if (!r?.ok) { setErr(r?.error ?? "Bozza non trovata."); return; }
+      const st = r.stato as Partial<ReturnType<typeof statoBozza>> & { passo?: number };
+      setBozzaId(id);
+      if (st.modo) setModo(st.modo); setIdAvatar(st.idAvatar ?? ""); if (st.ogniQuante) setOgniQuante(st.ogniQuante);
+      setLuogo(st.luogo ?? ""); if (st.stile) setStile(st.stile); if (st.formato) setFormato(st.formato);
+      setLingua(st.lingua ?? ""); setNome(st.nome ?? r.nome ?? ""); setTesto(st.testo ?? "");
+      setScene(st.scene ?? []); setSecondi(st.secondi ?? 0); setAvvisi(st.avvisi ?? []);
+      setPasso((Math.min(3, Math.max(1, Number(st.passo) || 1))) as 1 | 2 | 3);
+      setBozzaNota("Bozza ripresa da dove l'avevi lasciata.");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function crea() {
     setBusy(true); setErr(null); setFase("Creo l'ad…");
     try {
-      const p = await fetch("/api/studio/progetto", {
+      const p = bozzaId
+        ? await (async () => { const id = await salvaBozza(true); if (!id) throw new Error("bozza non finalizzata"); return { ok: true, id }; })()
+        : await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nome: nome.trim() || `Voce fuori campo — ${modo === "racconto" ? (av?.name ?? "racconto") : "b-roll"}`,
@@ -308,6 +353,12 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
       </div>
 
       <div className="pgd-piede">
+        <span className="pgd-bozza">
+          <button className="tk-btn" type="button" disabled={busy} onClick={() => void salvaBozza(false)}>
+            💾 {bozzaId ? "Aggiorna la bozza" : "Salva come bozza"}
+          </button>
+          {bozzaNota && <em>{bozzaNota}</em>}
+        </span>
         {passo > 1 && <button className="tk-btn" type="button" onClick={() => setPasso((p) => (p - 1) as 1 | 2 | 3)}>← Indietro</button>}
         {passo < 3 && (
           <button className="sb-all" type="button" disabled={passo === 1 && !ok1}

@@ -25,7 +25,7 @@ export const maxDuration = 180;
 export async function POST(req: Request) {
   let body: {
     // copione da riferimento / raw, e bozza
-    url?: string; passo?: number; stato?: Record<string, unknown>; finalizza?: boolean; nome?: string; lingua?: string; mercato?: string;
+    url?: string; passo?: number; stato?: Record<string, unknown>; finalizza?: boolean; nome?: string; lingua?: string; mercato?: string; percorso?: string;
     azione?: string;
     // interpreta
     testo?: string; conduce?: string; ospite?: string; progetto_id?: number;
@@ -293,15 +293,19 @@ export async function POST(req: Request) {
   if (body.azione === "bozza_salva") {
     const st = ((body.stato && typeof body.stato === "object") ? body.stato : {}) as Record<string, unknown>;
     const pid = Number(body.progetto_id) || null;
+    // Vale per tutti e tre i percorsi: cambia solo cosa il progetto porta
+    // con se'. Il podcast ha due persone e un set; gli altri una persona.
+    const percorso = ["podcast", "autority", "voiceover"].includes(String(body.percorso)) ? String(body.percorso) : "podcast";
     const patch: Record<string, unknown> = {
       aspect_ratio: typeof st.formato === "string" ? st.formato : "9:16",
-      avatar_id: Number(st.idOspite) || null,
-      host_avatar_id: Number(st.idConduce) || null,
+      avatar_id: Number(st.idOspite ?? st.idAvatar) || null,
+      host_avatar_id: percorso === "podcast" ? Number(st.idConduce) || null : null,
       set_url: typeof st.luogoUrl === "string" ? st.luogoUrl : null,
       updated_at: new Date().toISOString(),
     };
+    if (percorso !== "podcast" && typeof st.stile === "string" && st.stile) patch.style = st.stile;
     if (body.finalizza) { patch.bozza = null; patch.bozza_percorso = null; }
-    else { patch.bozza = { ...st, passo: Number(body.passo) || 1 }; patch.bozza_percorso = "podcast"; }
+    else { patch.bozza = { ...st, passo: Number(body.passo) || 1 }; patch.bozza_percorso = percorso; }
     if (body.nome) patch.name = String(body.nome).slice(0, 120);
     // Lingua e mercato dell'ad: arrivano all'ultimo passo, e vanno sul
     // progetto che gia' esiste — non su un secondo progetto.
@@ -314,7 +318,9 @@ export async function POST(req: Request) {
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     } else {
       const { data, error } = await supabase.from("studio_projects").insert({
-        brand: BRAND, name: String(body.nome ?? "").trim() || "Bozza podcast", style: "podcast", status: "draft", ...patch,
+        brand: BRAND, name: String(body.nome ?? "").trim() || `Bozza ${percorso}`,
+        style: percorso === "podcast" ? "podcast" : (typeof st.stile === "string" && st.stile ? st.stile : "ugc"),
+        status: "draft", ...patch,
       }).select("id").single();
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
       id = (data as { id: number }).id;

@@ -20,13 +20,16 @@ export type ModoAutority = "greenscreen" | "ambiente";
 export function promptParlante(opts: {
   modo: ModoAutority;
   descrizione?: string | null;
+  /** Dove si trova, nel modo «ambiente». Senza, ogni posa nasce in una stanza a caso. */
+  luogo?: string | null;
   formato: string;
 }): string {
   const g = opts.modo === "greenscreen";
+  const dove = (opts.luogo ?? "").trim();
   return [
     g
       ? "Full-body or medium shot of the presenter standing against a PURE CHROMA GREEN backdrop (#00b140), evenly lit, no shadows falling on the background."
-      : "Medium shot of the presenter in their real environment, natural light, shallow depth of field.",
+      : `Medium shot of the presenter in their real environment${dove ? `: ${dove}` : ""}, natural light, shallow depth of field.`,
     opts.descrizione?.trim() ? `Wardrobe and look, identical in every shot: ${opts.descrizione.trim()}.` : "",
     "The subject is centred with clean space around the body, looking straight into the camera, natural authoritative posture.",
     g

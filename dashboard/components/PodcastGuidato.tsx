@@ -24,10 +24,17 @@ import { LINGUE } from "@/lib/lingue";
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
 type Battuta = { ruolo: "conduce" | "ospite"; speech: string; durata: number; indicazione: string | null; spezzata?: boolean };
 
-const PASSI = [
-  { n: 1, eti: "I due protagonisti", guida: "Chi conduce e chi risponde. Ognuno porta le sue foto: sono quelle che tengono il volto uguale in tutte le clip." },
+// I passi cambiano nome col modo: in «uno in campo» c'e' una persona sola e
+// una camera sola, e un'etichetta che dice «due» racconta un'ad che non si
+// sta facendo.
+const passiPer = (singolo: boolean) => [
+  singolo
+    ? { n: 1, eti: "Chi risponde e la voce", guida: "L'unica persona in campo, con le sue foto: sono quelle che tengono il volto uguale in tutte le clip. Le domande sono una voce fuori campo." }
+    : { n: 1, eti: "I due protagonisti", guida: "Chi conduce e chi risponde. Ognuno porta le sue foto: sono quelle che tengono il volto uguale in tutte le clip." },
   { n: 2, eti: "Il luogo", guida: "Una foto sola del set, che entra in ogni generazione. Il modello non ricorda la stanza di ieri: «lo stesso posto di prima» non significa niente per lui." },
-  { n: 3, eti: "Le due inquadrature", guida: "La camera dell'ospite e quella del conduttore, generate dentro quel luogo. Da qui parte ogni clip: è ciò che tiene vestiti, luce e posizione." },
+  singolo
+    ? { n: 3, eti: "L'inquadratura", guida: "La camera di chi risponde, generata dentro quel luogo. Da qui parte ogni clip: è ciò che tiene vestiti, luce e posizione." }
+    : { n: 3, eti: "Le due inquadrature", guida: "La camera dell'ospite e quella del conduttore, generate dentro quel luogo. Da qui parte ogni clip: è ciò che tiene vestiti, luce e posizione." },
   { n: 4, eti: "Il copione", guida: "Incollalo com'è. Se dice chi parla («Marco:») lo legge; se non lo dice, lo deduce Claude e tu ricontrolli con un clic." },
   { n: 5, eti: "Crea l'ad", guida: "Le scene nascono col volto giusto per il ruolo, il fotogramma della loro camera e la voce del loro avatar. Poi è uno Storyboard normale." },
 ] as const;
@@ -542,7 +549,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       </div>
 
       <div className="pgd-passi" role="tablist">
-        {PASSI.map((p) => (
+        {passiPer(modo === "singolo").map((p) => (
           <button key={p.n} type="button" role="tab" aria-selected={passo === p.n}
             className={`pgd-passo ${passo === p.n ? "on" : ""} ${passo > p.n ? "fatto" : ""}`}
             disabled={!puoi(p.n)}
@@ -551,7 +558,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
           </button>
         ))}
       </div>
-      <p className="pgd-guida">{PASSI[passo - 1].guida}</p>
+      <p className="pgd-guida">{passiPer(modo === "singolo")[passo - 1].guida}</p>
 
       {/* Le due luci giravano intorno a QUESTO blocco, che è alto quanto la
           pagina: a quella misura i due archi del gradiente si leggono come

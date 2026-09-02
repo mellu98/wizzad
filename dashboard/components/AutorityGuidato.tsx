@@ -13,7 +13,7 @@
 // clip serve per tre montaggi diversi. Con lo sfondo cotto dentro, quella
 // clip fa una cosa sola.
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { useRouter } from "next/navigation";
 import ProveGenerate from "@/components/ProveGenerate";
@@ -44,6 +44,9 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
   const [idAvatar, setIdAvatar] = useState("");
   const [picker, setPicker] = useState(false);
   const [aspetto, setAspetto] = useState("");
+  // Dove si trova: conta solo nel modo «ambiente», dove lo sfondo e' cotto
+  // nella clip. Su greenscreen non c'e' nessun posto da descrivere.
+  const [luogo, setLuogo] = useState("");
   const [stile, setStile] = useState(STILE_DEFAULT);
   const [stileBroll, setStileBroll] = useState("anatomia_3d");
   const [formato, setFormato] = useState("9:16");
@@ -89,13 +92,56 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
     },
   });
 
+
+  // ── La bozza: lo stesso meccanismo del podcast ───────────────────────────
+  // Lo stato del percorso vive nel browser: chiudere la scheda buttava una
+  // posa gia' pagata. Si salva a mano e si riprende dal passo lasciato.
+  const [bozzaId, setBozzaId] = useState<number | null>(null);
+  const [bozzaNota, setBozzaNota] = useState<string | null>(null);
+  const statoBozza = () => ({ modo, idAvatar, aspetto, luogo, stile, stileBroll, formato, lingua, nome, frame, prove, testo, battute, avvisi });
+  async function salvaBozza(finalizza = false): Promise<number | null> {
+    setBozzaNota(null);
+    const r = await fetch("/api/studio/podcast", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        azione: "bozza_salva", percorso: "autority", progetto_id: bozzaId ?? undefined, passo, finalizza,
+        nome: nome.trim() || undefined, stato: statoBozza(),
+        ...(lingua ? { lingua } : {}),
+      }),
+    }).then((x) => x.json()).catch(() => ({ ok: false, error: "rete" }));
+    if (!r.ok) { setBozzaNota(`Non salvata: ${r.error}`); return null; }
+    setBozzaId(Number(r.id));
+    if (!finalizza) setBozzaNota("Bozza salvata: la ritrovi sotto «Le tue ads», e riparte da questo passo.");
+    return Number(r.id);
+  }
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("bozza"));
+    if (!id) return;
+    (async () => {
+      const r = await fetch("/api/studio/podcast", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "bozza_leggi", progetto_id: id }),
+      }).then((x) => x.json()).catch(() => null);
+      if (!r?.ok) { setErr(r?.error ?? "Bozza non trovata."); return; }
+      const st = r.stato as Partial<ReturnType<typeof statoBozza>> & { passo?: number };
+      setBozzaId(id);
+      if (st.modo) setModo(st.modo); setIdAvatar(st.idAvatar ?? ""); setAspetto(st.aspetto ?? ""); setLuogo(st.luogo ?? "");
+      if (st.stile) setStile(st.stile); if (st.stileBroll) setStileBroll(st.stileBroll); if (st.formato) setFormato(st.formato);
+      setLingua(st.lingua ?? ""); setNome(st.nome ?? r.nome ?? ""); setFrame(st.frame ?? null); setProve(st.prove ?? []);
+      setTesto(st.testo ?? ""); setBattute(st.battute ?? []); setAvvisi(st.avvisi ?? []);
+      setPasso((Math.min(4, Math.max(1, Number(st.passo) || 1))) as 1 | 2 | 3 | 4);
+      setBozzaNota("Bozza ripresa da dove l'avevi lasciata.");
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function generaParlante() {
     setBusy(true); setErr(null);
     try {
       daId.current = await ultimoIdFeed();
       const j = await fetch("/api/studio/autority", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "genera_parlante", modo, formato, avatar_id: Number(idAvatar) || undefined, descrizione: aspetto }),
+        body: JSON.stringify({ azione: "genera_parlante", modo, formato, avatar_id: Number(idAvatar) || undefined, descrizione: aspetto, luogo: modo === "ambiente" ? luogo : undefined }),
       }).then((r) => r.json());
       if (!j.ok) throw new Error(j.error ?? "non partita");
       setFase("Genero la posa… (un minuto)"); setAttesa(true);
@@ -123,7 +169,9 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
   async function crea() {
     setBusy(true); setErr(null); setFase("Creo l'ad…");
     try {
-      const p = await fetch("/api/studio/progetto", {
+      const p = bozzaId
+        ? await (async () => { const id = await salvaBozza(true); if (!id) throw new Error("bozza non finalizzata"); return { ok: true, id }; })()
+        : await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nome: nome.trim() || `Autority — ${av?.name ?? "spiegazione"}`,
@@ -251,6 +299,13 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
             )}
             <textarea rows={2} value={aspetto} onChange={(e) => setAspetto(e.target.value)}
               placeholder="Come si presenta: «camicia bianca, capelli raccolti, orologio» — resta identico in tutte le clip" />
+            {/* Su greenscreen non c'e' un posto: lo sfondo lo mette il montaggio.
+                Nel suo ambiente si', e senza dirlo ogni posa nasce in una
+                stanza diversa. */}
+            {modo === "ambiente" && (
+              <input value={luogo} onChange={(e) => setLuogo(e.target.value)}
+                placeholder="Dove si trova: «studio medico, luce di finestra, libreria dietro» — resta lo stesso in tutte le pose" />
+            )}
             <div className="pgd-fields">
               <select value={stile} onChange={(e) => setStile(e.target.value)}>
                 {STILI_AD.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.nome}</option>)}
@@ -391,6 +446,12 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
       </div>
 
       <div className="pgd-piede">
+        <span className="pgd-bozza">
+          <button className="tk-btn" type="button" disabled={busy} onClick={() => void salvaBozza(false)}>
+            💾 {bozzaId ? "Aggiorna la bozza" : "Salva come bozza"}
+          </button>
+          {bozzaNota && <em>{bozzaNota}</em>}
+        </span>
         {passo > 1 && <button className="tk-btn" type="button" onClick={() => setPasso((p) => (p - 1) as 1 | 2 | 3 | 4)}>← Indietro</button>}
         {passo < 4 && (
           <button className="sb-all" type="button" disabled={!puoi(passo + 1)}
