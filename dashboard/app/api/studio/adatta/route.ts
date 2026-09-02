@@ -169,7 +169,7 @@ export async function POST(req: Request) {
     let jsonR: { content?: { type: string; name?: string; input?: { regie?: { idx?: number; regia?: string }[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
       jsonR = await chiamaClaude<typeof jsonR>({
-        fonte: "studio-regie", ref: pid, apiKey,
+        fonte: "studio-regie", ref: pid, apiKey, uscita: "motore",
         body: {
           model, max_tokens: 4000,
           // Brand-NEUTRO: questo regista lavora per ogni tenant. Il prodotto
@@ -294,7 +294,7 @@ export async function POST(req: Request) {
     let jsonS: { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
       jsonS = await chiamaClaude<typeof jsonS>({
-        fonte: "studio-riscrivi", ref: pid, apiKey,
+        fonte: "studio-riscrivi", ref: pid, apiKey, uscita: { pubblico: LING },
         body: {
           model, max_tokens: 4000,
           system:
@@ -325,7 +325,7 @@ export async function POST(req: Request) {
     let jsonT: { content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
       jsonT = await chiamaClaude<typeof jsonT>({
-        fonte: "studio-traduci", ref: pid, apiKey,
+        fonte: "studio-traduci", ref: pid, apiKey, uscita: { pubblico: LING },
         body: {
           model, max_tokens: 3000,
           system:
@@ -386,7 +386,7 @@ export async function POST(req: Request) {
     let jsonI: { content?: { type: string; name?: string; input?: { scene?: (SceneOut & { beat?: string })[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
     try {
       jsonI = await chiamaClaude<typeof jsonI>({
-        fonte: "studio-importa", ref: pid, apiKey,
+        fonte: "studio-importa", ref: pid, apiKey, uscita: { pubblico: LING },
         body: {
           model, max_tokens: 8000,
           system:
@@ -494,7 +494,7 @@ export async function POST(req: Request) {
   let json: { content?: { type: string; name?: string; input?: { scene?: SceneOut[] } }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } };
   try {
     json = await chiamaClaude<typeof json>({
-      fonte: "studio-adatta", ref: pid, apiKey,
+      fonte: "studio-adatta", ref: pid, apiKey, uscita: { pubblico: LING },
       body: {
         // 8000: un'ad lunga produce tante scene, e 3000 token troncavano
         // l'output proprio sugli script che ne avevano più bisogno.

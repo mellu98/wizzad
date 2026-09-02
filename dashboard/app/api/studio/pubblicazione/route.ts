@@ -203,7 +203,7 @@ export async function POST(req: Request) {
   };
   try {
     json = await chiamaClaude<typeof json>({
-      fonte: "studio-pubblicazione", ref: pid, apiKey, brand: BRAND,
+      fonte: "studio-pubblicazione", ref: pid, apiKey, brand: BRAND, uscita: { pubblico: LING },
       body: {
         model, max_tokens: 2500, system,
         tools: [tool], tool_choice: { type: "tool", name: "copy" },

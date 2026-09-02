@@ -164,7 +164,7 @@ export async function scriviRegie(progettoId: number, richieste: Richiesta[]): P
   };
   try {
     json = await chiamaClaude<typeof json>({
-      fonte: "studio-variante-regia", ref: progettoId, brand: BRAND, apiKey,
+      fonte: "studio-variante-regia", ref: progettoId, brand: BRAND, apiKey, uscita: "motore",
       body: {
         model, max_tokens: 3000, system,
         tools: [tool], tool_choice: { type: "tool", name: "regie" },

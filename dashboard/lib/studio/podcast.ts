@@ -23,6 +23,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
+import { linguaProgetto } from "@/lib/lingua-attiva";
 import { leggiDialogo, type EsitoDialogo } from "@/lib/studio/copione-dialogo";
 
 // I prompt e i lati delle camere stanno in `podcast-prompt.ts`, che e' PURO:
@@ -97,6 +98,7 @@ export async function interpretaCopione(opts: {
   try {
     json = await chiamaClaude<typeof json>({
       fonte: "studio-podcast-turni", ref: opts.progettoId ?? null, brand: await brandAttivo(), apiKey,
+      uscita: { pubblico: await linguaProgetto(opts.progettoId ?? null) },
       body: {
         model: config.model || "claude-sonnet-5",
         max_tokens: 8000,

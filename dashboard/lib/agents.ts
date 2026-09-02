@@ -1,5 +1,6 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { chiamaClaude } from "@/lib/claude";
+import type { Uscita } from "@/lib/lingua-uscita";
 
 type SB = ReturnType<typeof getServerSupabase>;
 
@@ -53,12 +54,15 @@ export async function callTool(args: {
    * vogliamo quando partiamo da un'ad che funziona.
    */
   immagini?: string[];
+  /** in che lingua esce la risposta (vedi lib/lingua-uscita.ts): italiano se non dichiarato */
+  uscita?: Uscita;
 }): Promise<ToolResult> {
   type Block = { type?: string; name?: string; input?: Record<string, unknown> };
   let json: { error?: { message?: string }; content?: Block[]; stop_reason?: string; usage?: { input_tokens?: number; output_tokens?: number } };
   try {
     json = await chiamaClaude<typeof json>({
       fonte: args.fonte ?? `tool:${args.tool.name}`, ref: args.ref, brand: args.brand, apiKey: args.apiKey,
+      uscita: args.uscita,
       body: {
         model: args.model,
         max_tokens: args.maxTokens ?? 4000,

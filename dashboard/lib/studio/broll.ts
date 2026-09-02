@@ -77,7 +77,7 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
   };
   try {
     json = await chiamaClaude<typeof json>({
-      fonte: "studio-broll-proponi", ref: pid, brand: BRAND, apiKey,
+      fonte: "studio-broll-proponi", ref: pid, brand: BRAND, apiKey, uscita: "motore",
       body: {
         model: config.model || "claude-sonnet-5",
         max_tokens: 4000,

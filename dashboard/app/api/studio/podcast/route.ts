@@ -6,6 +6,7 @@ import { interpretaCopy } from "@/lib/studio/copy-interprete";
 import { montaContesto, dichiaraBuchi, PERCORSI as PERCORSI_BIBBIA } from "@/lib/studio/contesto-bibbia";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { linguaBrand } from "@/lib/lingua-attiva";
 import { avviaImmagine } from "@/lib/studio/jobs";
 import { scriviRegie } from "@/lib/studio/regia-ai";
 import {
@@ -199,6 +200,7 @@ export async function POST(req: Request) {
     const r = await callTool({
       apiKey: k.apiKey, model: "claude-sonnet-5", maxTokens: 4000,
       fonte: "podcast-riferimento", brand: BRAND,
+      uscita: { pubblico: (typeof body.lingua === "string" && body.lingua.trim()) || await linguaBrand(BRAND) },
       system: [
         "Sei un analista di direct response e uno sceneggiatore di interviste.",
         "Ricevi la TRASCRIZIONE di un'ad che funziona. Non ti interessa il suo prodotto: ti interessa COME e' costruita.",
@@ -266,6 +268,7 @@ export async function POST(req: Request) {
     const ospite = String(body.ospite ?? "").trim() || "OSPITE";
     const letto = await interpretaCopy({
       testo,
+      lingua: (typeof body.lingua === "string" && body.lingua.trim()) || await linguaBrand(BRAND),
       contesto: { dueVoci: true, personaggio: `${conduce} (conduce, fa le domande) e ${ospite} (risponde, e' l'esperto)` },
     });
     if (!letto.ok) return NextResponse.json({ ok: false, error: letto.error ?? "Copione non letto." }, { status: 400 });

@@ -293,7 +293,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
     try {
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "riferimento", url: rifUrl, conduce: nomeConduce(), ospite: nomeDi(idOspite), modo }),
+        body: JSON.stringify({ azione: "riferimento", url: rifUrl, conduce: nomeConduce(), ospite: nomeDi(idOspite), modo, lingua: linguaAd || undefined }),
       }).then((x) => x.json());
       if (!r.ok) throw new Error(r.error ?? "non riproposta");
       setTesto(r.dialogo); setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
@@ -308,7 +308,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
     try {
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "interpreta_raw", testo, conduce: nomeConduce(), ospite: nomeDi(idOspite), modo }),
+        body: JSON.stringify({ azione: "interpreta_raw", testo, conduce: nomeConduce(), ospite: nomeDi(idOspite), modo, lingua: linguaAd || undefined }),
       }).then((x) => x.json());
       if (!r.ok) throw new Error(r.error ?? "non letto");
       setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);

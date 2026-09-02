@@ -202,7 +202,7 @@ export async function POST(req: Request) {
             let usatoWeb = false;
             try {
               const j = await chiamaClaude<{ content?: { type: string; name?: string; input?: Record<string, string> }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } }>({
-                fonte: "bibbia-avatar-deep", ref: BRAND, apiKey,
+                fonte: "bibbia-avatar-deep", ref: BRAND, apiKey, uscita: { pubblico: LING.id },
                 body: {
                   model, max_tokens: 6000,
                   tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 5 }, tool],
@@ -273,7 +273,7 @@ export async function POST(req: Request) {
             let out: Record<string, string> = {};
             try {
               const j = await chiamaClaude<{ content?: { type: string; name?: string; input?: Record<string, string> }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } }>({
-                fonte: "bibbia-landing", ref: proprie[0].url, apiKey,
+                fonte: "bibbia-landing", ref: proprie[0].url, apiKey, uscita: { pubblico: LING.id },
                 body: {
                   model, max_tokens: 4000,
                   tools: [tool], tool_choice: { type: "tool", name: "bibbia" },
@@ -317,7 +317,7 @@ export async function POST(req: Request) {
           let analisi = "";
           try {
             const j = await chiamaClaude<{ content?: { type: string; text?: string }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } }>({
-              fonte: "bibbia-competitor", ref: c.url, apiKey,
+              fonte: "bibbia-competitor", ref: c.url, apiKey, uscita: { pubblico: LING.id },
               body: {
                 model, max_tokens: 1200,
                 system:

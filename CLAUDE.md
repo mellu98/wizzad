@@ -1007,6 +1007,38 @@ Cambiare la lingua dell'account **congela quella vecchia** sui progetti aperti: 
 
 Non è la lingua dell'interfaccia, che resta italiana: la usa chi gestisce, non chi compra. La traduzione fedele del riferimento resta italiana per lo stesso motivo.
 
+## La lingua — tre porte, e un controllo
+
+La lingua sfuggiva da tre posti diversi, e una regola scritta in venti prompt non è una regola: è venti occasioni di dimenticarla.
+
+### 1. Il testo: la porta unica lo dichiara e lo rilegge
+
+Ogni chiamata a Claude passa da `chiamaClaude` e dichiara **l'uscita** (`lib/lingua-uscita.ts`, **puro**, prove in `scripts/prova-lingua-uscita.ts`):
+
+- `italiano` — il default: tutto ciò che si legge è in italiano, **anche quando l'input è in un'altra lingua** (un'ad di riferimento, una trascrizione, una pagina). Otto chiamanti su venti non dicevano niente, e con un input inglese il modello rispondeva in inglese;
+- `{ pubblico: lingua }` — il contenuto per il pubblico (speech, copy, sottotitoli) nella lingua del progetto, le note per chi gestisce in italiano;
+- `motore` — i campi per un motore di immagini o video in inglese, il resto in italiano.
+
+Il blocco **apre** il system prompt: in coda il modello lo tratta come una nota. E sull'uscita `italiano` la risposta si **rilegge**: `rilevaLingua` conta le parole-funzione di ogni lingua e, se la risposta è uscita netta in un'altra, si riprova **una volta** insistendo. La seconda chiamata resta nel registro con la fonte marcata `:riprova-lingua`, così quanto costa questa rete si legge in `ai_usage`. Un testo corto o misto non si giudica: «non lo so» non fa scattare una riprova.
+
+### 2. La voce: forzata dall'audio, non dal prompt
+
+Misurato: 486 scene parlate su 491 uscivano con la voce nativa di Kling 3.0, che in inglese è buona e in italiano no. Scrivere «in ITALIAN» nel prompt è un'istruzione; un file audio in italiano non si può fraintendere.
+
+`lib/studio/strada-audio.ts` (**puro**, prove in `scripts/prova-strada-audio.ts`) decide da dove viene la voce:
+
+- inglese → `nativa`;
+- altra lingua, volto umano, ElevenLabs collegato → `doppiata`: la clip nasce nativa (la recitazione, i gesti e il ritmo sono quelli che il modello video fa bene), poi ElevenLabs legge la battuta con la voce del brand e il lip-sync sostituisce voce e labbra. La clip arriva in **`ritocco`, non in `done`**, e il ridoppio si accoda **da solo** al completamento (`op: clip_doppiata` → `accodaRidoppio` in `jobs.ts`); il lip-sync chiude;
+- oggetto parlante → `nativa` (il lip-sync lavora su volti umani) con l'avviso;
+- ElevenLabs non collegato → `nativa` **con l'avviso**, mai una voce inventata;
+- `parlata`, `voce` e `muta` sono scelte esplicite e vincono sempre.
+
+Costa una generazione di lip-sync in più per clip (a listino) e qualche minuto. Le sole lingue in cui la nativa basta stanno in `LINGUE_NATIVE_BUONE`, e sono una lista dichiarata, non un'opinione sparsa nei prompt.
+
+### 3. Le impostazioni: la lingua del progetto viene dal brand, e va vista
+
+`accounts.lingua` è la lingua di casa, `studio_projects.lingua` la sovrascrive, l'interfaccia segue `lingua_ui` e il cookie. Un percorso guidato che crea un progetto senza lingua eredita quella del brand: se il brand è impostato in inglese, l'ad esce in inglese anche se il copione era italiano. I percorsi mandano la lingua scelta a ogni passo che scrive testo (`interpreta_raw`, `riferimento`), e la tendina mostra sempre quale lingua sta ereditando.
+
 ## Statiche in blocco
 
 `/studio/statiche` produce ad statiche partendo da ad che già funzionano: riferimenti × lingue × varianti.

@@ -145,6 +145,7 @@ export async function interpretaCopy(opts: {
   try {
     json = await chiamaClaude<typeof json>({
       fonte: "studio-copy-interprete", ref: opts.progettoId ?? null, brand: await brandAttivo(), apiKey,
+      uscita: { pubblico: opts.lingua ?? "it" },
       body: {
         model: config.model || "claude-sonnet-5",
         max_tokens: 16000,

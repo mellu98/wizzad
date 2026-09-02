@@ -1,6 +1,7 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { bloccoUscita, linguaSbagliata, insistenzaLingua, USCITA_DEFAULT, type Uscita } from "@/lib/lingua-uscita";
 
 // L'UNICA porta verso l'API di Claude.
 //
@@ -17,6 +18,16 @@ import { brandAttivo } from "@/lib/brand";
 //
 // Il registro non deve mai rompere il lavoro: se l'insert fallisce, la
 // risposta del modello arriva lo stesso e l'errore finisce nei log.
+//
+// Da qui passa anche la LINGUA. Otto chiamanti su venti non dicevano in che
+// lingua rispondere, e con un input in inglese (un'ad di riferimento, una
+// trascrizione) il modello rispondeva in inglese. Ora ogni chiamata dichiara
+// l'uscita (`italiano` è il default, `{ pubblico }` per il contenuto,
+// `motore` per i prompt dei modelli — `lib/lingua-uscita.ts`), il blocco
+// APRE il system prompt, e sull'uscita italiana la risposta si LEGGE: se è
+// uscita in un'altra lingua si riprova una volta, insistendo, e la seconda
+// chiamata resta nel registro con la sua fonte marcata. Un'istruzione non è
+// una garanzia; una rilettura sì.
 
 export type UsoClaude = {
   input_tokens?: number;
@@ -64,7 +75,43 @@ export async function costoClaude(model: string, uso: UsoClaude): Promise<number
  * Il tipo di ritorno lo dichiara il chiamante, che conosce la forma della
  * risposta che si aspetta; usage ed error sono comuni a tutte.
  */
-export async function chiamaClaude<T extends { usage?: UsoClaude; error?: { message?: string } }>(opts: {
+export async function chiamaClaude<T extends { usage?: UsoClaude; error?: { message?: string }; content?: unknown }>(opts: {
+  fonte: string;
+  apiKey: string;
+  body: Record<string, unknown>;
+  brand?: string;
+  ref?: string | number | null;
+  /** in che lingua deve uscire la risposta: `italiano` se non dichiarato */
+  uscita?: Uscita;
+}): Promise<T> {
+  const uscita = opts.uscita ?? USCITA_DEFAULT;
+  const body = { ...opts.body, system: conBlocco(opts.body.system, bloccoUscita(uscita)) };
+
+  const primo = await unaChiamata<T>({ ...opts, body });
+  const esame = linguaSbagliata(uscita, primo.content);
+  if (!esame.sbagliata || !esame.rilevata) return primo;
+
+  // La risposta è uscita nella lingua sbagliata, e si vede: si riprova UNA
+  // volta insistendo. La seconda spesa è reale e resta nel registro con la
+  // fonte marcata, così quanto costa questa rete si legge in ai_usage.
+  console.warn(`[claude] ${opts.fonte}: risposta in «${esame.rilevata}» invece che in italiano — riprovo`);
+  const corpoInsistito = { ...body, system: conBlocco(body.system, insistenzaLingua(esame.rilevata)) };
+  const secondo = await unaChiamata<T>({ ...opts, fonte: `${opts.fonte}:riprova-lingua`, body: corpoInsistito });
+  if (secondo.error) return primo;
+  const riesame = linguaSbagliata(uscita, secondo.content);
+  if (riesame.sbagliata) console.error(`[claude] ${opts.fonte}: ancora in «${riesame.rilevata}» dopo il secondo tentativo`);
+  return secondo;
+}
+
+/** Il blocco di lingua APRE il system prompt: in coda il modello lo tratta come una nota. */
+function conBlocco(system: unknown, blocco: string): unknown {
+  if (system == null || system === "") return blocco;
+  if (typeof system === "string") return `${blocco}\n\n${system}`;
+  if (Array.isArray(system)) return [{ type: "text", text: blocco }, ...system];
+  return blocco;
+}
+
+async function unaChiamata<T extends { usage?: UsoClaude; error?: { message?: string } }>(opts: {
   fonte: string;
   apiKey: string;
   body: Record<string, unknown>;

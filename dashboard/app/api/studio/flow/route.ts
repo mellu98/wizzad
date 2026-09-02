@@ -428,7 +428,7 @@ export async function POST(req: Request) {
     };
     try {
       json = await chiamaClaude<typeof json>({
-        fonte: "studio-flow-scrivi", ref: pid, apiKey,
+        fonte: "studio-flow-scrivi", ref: pid, apiKey, uscita: { pubblico: LING },
         body: {
           model, max_tokens: 4000, system,
           tools: [tool], tool_choice: { type: "tool", name: "copy" },

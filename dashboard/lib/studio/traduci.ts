@@ -102,7 +102,7 @@ export async function traduciProgetto(opts: {
     content?: { type: string; text?: string }[];
     error?: { message?: string };
   }>({
-    fonte: "studio-traduci",
+    fonte: "studio-traduci", uscita: { pubblico: target },
     apiKey: secrets.api_key,
     brand: BRAND,
     ref: `progetto:${opts.progettoId}`,

@@ -596,13 +596,37 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
     if (job.scene_id) {
       const slot = String(input.slot ?? "start");
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-      if (job.kind === "video") { patch.video_url = urls[0]; patch.status = "done"; }
+      // Una clip nata per essere doppiata (`op: clip_doppiata`, vedi
+      // strada-audio.ts) non è finita: ha la voce del modello video, e la
+      // scena resta «da ridoppiare» finché il lip-sync con la voce del brand
+      // non arriva. Il ridoppio si accoda qui, e il giro di coda che segue
+      // ogni callback lo avvia. Il lip-sync stesso (`op: lipsync`) chiude.
+      const daDoppiare = job.kind === "video" && input.op === "clip_doppiata";
+      if (job.kind === "video") { patch.video_url = urls[0]; patch.status = daDoppiare ? "ritocco" : "done"; }
       else if (slot === "end") patch.end_image_url = urls[0];
       else patch.start_image_url = urls[0];
       await supabase.from("studio_scenes").update(patch).eq("id", job.scene_id).eq("brand", job.brand);
+      if (daDoppiare) await accodaRidoppio(job.brand, job.project_id, job.scene_id);
     }
   }
   return "completato";
+}
+
+/**
+ * Mette in coda il ridoppio di una scena appena girata. L'indice unico
+ * sulle voci aperte (scena, tipo) fa sì che un «Genera tutto» concorrente non
+ * ne produca due: il conflitto è la risposta giusta, non un errore.
+ */
+async function accodaRidoppio(brand: string, projectId: number | null, sceneId: number): Promise<void> {
+  const supabase = getServerSupabase();
+  const { data } = await supabase.from("studio_scenes").select("idx").eq("id", sceneId).eq("brand", brand).maybeSingle();
+  const idx = Number((data as { idx: number } | null)?.idx ?? 0);
+  const { error } = await supabase.from("studio_coda").insert({
+    brand, project_id: projectId, scene_id: sceneId, tipo: "lipsync", ordine: 2000 + idx,
+  });
+  if (error && !/duplicate|unique|23505/i.test(error.message)) {
+    console.error("[jobs] ridoppio non accodato:", error.message);
+  }
 }
 
 /**

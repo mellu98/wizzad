@@ -125,6 +125,7 @@ export async function runTool(spec: ToolSpec, values: Record<string, string>, cl
     try {
       json = await chiamaClaude<typeof json>({
         fonte: `tool:${spec.id}`, ref: runId, brand: BRAND, apiKey: secrets.api_key,
+        uscita: { pubblico: await linguaBrand(BRAND) },
         body: {
           model,
           max_tokens: 6000,

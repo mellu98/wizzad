@@ -2,7 +2,8 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { avviaImmagine, avviaVideo, avviaVideoParlante, avviaLipSync } from "@/lib/studio/jobs";
-import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
+import { sintetizzaVoce, elevenConfig } from "@/lib/studio/elevenlabs";
+import { stradaAudio } from "@/lib/studio/strada-audio";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import type { StileAd } from "@/lib/studio/styles";
@@ -465,6 +466,16 @@ export async function generaVideoScena(
   // modello ci mette comunque una bocca che si muove.
   const modoAudio = String(sc.audio_mode ?? "auto");
   const muta = modoAudio === "muta";
+  // Da dove viene la voce: la regola sta in `strada-audio.ts` (pura). In
+  // italiano la clip nasce nativa e viene ridoppiata con la voce del brand —
+  // la lingua è forzata dall'audio, non dal prompt.
+  const linguaClip = await linguaProgetto(Number(sc.project_id), BRAND);
+  const strada = stradaAudio({
+    lingua: linguaClip, modo: modoAudio, parla: !!speech,
+    voltoUmano: !stile.prodottoComeVolto,
+    elevenPronto: !!(await elevenConfig().catch(() => null)),
+    inserto: !!sc.parent_scene_id,
+  });
   const regiaMuta = muta
     ? "Silent clip: nobody speaks, the mouth stays closed and still — the voice-over is laid over in the edit."
     : null;
@@ -485,7 +496,7 @@ export async function generaVideoScena(
     movimento: true,
     // La lingua del parlato: quella del progetto, non un «ITALIAN» fisso —
     // detta sbagliata, il modello storpia la pronuncia della battuta.
-    lingua: await linguaProgetto(Number(sc.project_id), BRAND),
+    lingua: linguaClip,
     voce: voceE,
   });
   const testo = montato.testo;
@@ -550,13 +561,18 @@ export async function generaVideoScena(
     durata: Number(sc.duration_s) || 8,
     parla: !muta && !!speech,
     projectId: Number(sc.project_id), sceneId: sid, avatarId: avId,
+    // «clip_doppiata» è il segno che il completamento legge: la clip arriva
+    // in `ritocco`, non in `done`, e il ridoppio si accoda da solo.
+    op: strada.strada === "doppiata" ? "clip_doppiata" : undefined,
   });
   if (!r.ok) return { ok: false, error: r.error, status: 400 };
   await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
   return {
     ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo,
     modello: r.modello, parole: parole.parole, max_parole: parole.max,
+    strada: strada.strada, doppiata: strada.strada === "doppiata",
     avviso: [
+      strada.avviso,
       parole.stato === "lungo" ? parole.messaggio : null,
       // Se il prompt è stato compresso va detto: una clip generata con la
       // regia accorciata non è la clip che hai scritto, e tacerlo fa cercare

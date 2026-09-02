@@ -109,7 +109,7 @@ export async function scriviCopy(opts: {
 }): Promise<{ ok: true; copy: Copy } | { ok: false; error: string }> {
   const l = lingua(opts.linguaId);
   const r = await callTool({
-    apiKey: opts.apiKey, model: opts.model, maxTokens: 1500, fonte: "statiche-copy",
+    apiKey: opts.apiKey, model: opts.model, maxTokens: 1500, fonte: "statiche-copy", uscita: { pubblico: opts.linguaId },
     system: [
       `Scrivi il testo di un'ad statica per ${opts.marca}.`,
       opts.tipo ?? "",
@@ -252,7 +252,7 @@ export async function proponiAngoli(opts: {
   const quanti = Math.min(Math.max(opts.quanti, 1), 12);
   const l = lingua(opts.linguaId);
   const r = await callTool({
-    apiKey: opts.apiKey, model: opts.model, maxTokens: 1500, fonte: "statiche-angoli",
+    apiKey: opts.apiKey, model: opts.model, maxTokens: 1500, fonte: "statiche-angoli", uscita: { pubblico: opts.linguaId },
     system: [
       `Trovi gli ANGOLI di comunicazione per le ad di ${opts.marca}.`,
       "Un angolo non è un beneficio: è la LEVA con cui si attacca — chi guarda deve riconoscersi in una situazione, non leggere una promessa.",
