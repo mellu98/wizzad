@@ -1082,6 +1082,16 @@ Tre ingressi, una macchina: **clona** (copy + foto di una native che gira → la
 
 Le regole che si contano stanno in `controlla()`: hook nei primi **125 caratteri** senza prodotto né marca; prodotto che entra dopo **un terzo** del testo; almeno **tre alternative** nominate e scartate; lunghezza del riferimento ±10% (altrimenti ≥ 1.000 caratteri, 700–2.000 parole); chiusura morbida. Il resto — se la causa è credibile, se il meccanismo le risponde, se suona vera — resta al modello. Ogni lettera esce con **quattro hook e due narratori alternativi**: su Meta gli hook sono varianti di testo primario dello stesso annuncio, e da una lettera escono sedici ads senza toccare la struttura. La foto si genera **senza scritte** e senza posa di prodotto; se il click costa poco e nessuno compra, il problema è il corpo, non l'immagine.
 
+## Traduci una creative — voce, sottotitoli, editor
+
+`/studio/doppia`, rotta `app/api/studio/doppia/`, matematica in `lib/studio/doppiaggio.ts` (**puro**, prove in `scripts/prova-doppiaggio.ts`). Un video che esiste già entra in un'altra lingua **senza un secondo montatore**: diventa un progetto dello Studio in cui ogni blocco di parlato è una scena, il taglio dentro al video è il segmento del montaggio, l'audio nativo è spento, la voce nuova è la traccia della scena, e i sottotitoli nuovi sono le scritte con la fascia opaca che copre quelli incisi. L'editor è quello di sempre, e così il render.
+
+Tre passi, e il caro è l'ultimo: `analizza` trascrive (Scribe) e taglia **sul silenzio vero** (`blocchi`), leggendo la lingua di partenza con `rilevaLingua`; `traduci` transcrea ogni blocco **dentro il suo budget di parole** e dichiara la **tenuta** — ci sta, si allunga nel silenzio, da stringere, da accelerare, non ci sta — prima di incidere niente; `crea` incide le voci (ElevenLabs, flat), costruisce la linea del tempo **intera** (le pause restano video muto, o il doppiato salterebbe le scene senza voce) e scrive il montaggio. Nell'anteprima dell'editor si sente l'audio nativo: la voce nuova si sente nel render, e la pagina lo dice. Il lip-sync non è compreso: sulle labbra in primo piano si vede, e si aggiunge scena per scena dallo Storyboard.
+
+## La Bibbia trova cosa le manca
+
+Terzo bottone in «Compila dalle tue fonti»: **Trova cosa manca e riempila** (`azione: "buchi"` in `app/api/bibbia/compila/route.ts`). La diagnosi è **deterministica**: le sezioni previste dal tipo di business (fonti + ricerca profonda) con meno di 200 caratteri sono buchi, e si contano prima di chiedere niente a un modello — un modello a cui si chiede «cosa manca?» risponde sempre qualcosa. Poi una ricerca sola (Bibbia già scritta, pagine indicate se ci sono, web) riempie fino a dieci buchi per giro con lo stesso `scriviSezione` di sempre: backup, append, proposta sulle sezioni bloccate. Un campo che non regge si omette; quanti buchi restano si dichiara alla fine, e si rilancia.
+
 ## Statiche in blocco
 
 `/studio/statiche` produce ad statiche partendo da ad che già funzionano: riferimenti × lingue × varianti.

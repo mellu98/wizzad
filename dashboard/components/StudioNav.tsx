@@ -16,11 +16,12 @@ const VOCI: { label: string; href: string; esatta?: boolean; badge?: string }[] 
   { label: "Genera", href: "/studio/genera" },
   { label: "Framework", href: "/studio/framework" },
   { label: "Statiche", href: "/studio/statiche" },
-  { label: "Native", href: "/studio/native" },
   { label: "Libreria", href: "/studio/libreria" },
   { label: "Avatar", href: "/studio/avatar" },
+  // Le funzioni singole (trascrivi, voce, ridoppia, native, traduci una
+  // creative, assistente) stanno dietro una porta sola: una barra da tredici
+  // voci non si legge, e «dove sta la cosa che cerco» diventa un lavoro.
   { label: "Strumenti", href: "/studio/strumenti" },
-  { label: "Assistente", href: "/studio/assistente" },
   // In costruzione: la voce c'è perché la pagina dichiara cosa arriva e cosa
   // si può già fare oggi — non una porta chiusa, una data di apertura.
   { label: "Brandtracker", href: "/studio/brandtracker" },
@@ -33,8 +34,11 @@ export default function StudioNav() {
   const pathname = usePathname();
   const t = useT();
 
+  const SOTTO_STRUMENTI = ["/studio/native", "/studio/doppia", "/studio/assistente"];
   const attiva = (href: string, esatta?: boolean) =>
-    esatta ? pathname === href : pathname === href || pathname.startsWith(href + "/");
+    esatta ? pathname === href
+    : href === "/studio/strumenti" && SOTTO_STRUMENTI.some((p) => pathname.startsWith(p)) ? true
+    : pathname === href || pathname.startsWith(href + "/");
 
   // Dentro un progetto nessuna voce è attiva: si è un livello più in giù, e
   // accenderne una racconterebbe il falso.

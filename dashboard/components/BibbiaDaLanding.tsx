@@ -37,8 +37,10 @@ export default function BibbiaDaLanding() {
   const [errore, setErrore] = useState<string | null>(null);
   const [sezioni, setSezioni] = useState<Sez[]>([]);
   const [righe, setRighe] = useState<Riga[]>([]);
-  const [fatto, setFatto] = useState<{ scritte: number; proposte: number; vuote: number } | null>(null);
+  const [fatto, setFatto] = useState<{ scritte: number; proposte: number; vuote: number; nota?: string; restano?: number } | null>(null);
   const [deep, setDeep] = useState(false);
+  const [buchi, setBuchi] = useState(false);
+  const [buchiInfo, setBuchiInfo] = useState<{ totali: number; trovati: number } | null>(null);
   const annulla = useRef<AbortController | null>(null);
 
   const cambia = (i: number, patch: Partial<Fonte>) =>
@@ -48,10 +50,10 @@ export default function BibbiaDaLanding() {
 
   const pronte = fonti.filter((f) => /^https?:\/\/\S+/i.test(f.url.trim()));
 
-  async function avvia(azione: "fonti" | "avatar_deep") {
+  async function avvia(azione: "fonti" | "avatar_deep" | "buchi") {
     if (busy) return;
     if (azione === "fonti" && pronte.length === 0) return;
-    setBusy(true); setErrore(null); setSezioni([]); setRighe([]); setFatto(null); setDeep(azione === "avatar_deep");
+    setBusy(true); setErrore(null); setSezioni([]); setRighe([]); setFatto(null); setDeep(azione !== "fonti"); setBuchi(azione === "buchi");
     const ac = new AbortController();
     annulla.current = ac;
     try {
@@ -91,6 +93,7 @@ export default function BibbiaDaLanding() {
   function applica(e: Record<string, unknown>) {
     const fase = String(e.fase ?? "");
     if (fase === "piano") {
+      if (e.buchi_totali != null) setBuchiInfo({ totali: Number(e.buchi_totali) || 0, trovati: Number(e.buchi_trovati) || 0 });
       setSezioni(((e.sezioni as { path: string; titolo: string }[]) ?? []).map((s) => ({ ...s, stato: "attesa" as StatoSez })));
       setRighe(((e.competitor as string[]) ?? []).map((url) => ({ url, stato: "attesa" as StatoSez })));
     } else if (fase === "leggo") {
@@ -113,7 +116,7 @@ export default function BibbiaDaLanding() {
     } else if (fase === "errore") {
       setErrore(String(e.error ?? "errore"));
     } else if (fase === "fine") {
-      setFatto({ scritte: Number(e.scritte) || 0, proposte: Number(e.proposte) || 0, vuote: Number(e.vuote) || 0 });
+      setFatto({ scritte: Number(e.scritte) || 0, proposte: Number(e.proposte) || 0, vuote: Number(e.vuote) || 0, nota: e.nota ? String(e.nota) : undefined, restano: e.restano != null ? Number(e.restano) : undefined });
     }
   }
 
@@ -162,7 +165,11 @@ export default function BibbiaDaLanding() {
         </button>
         <button className="tk-btn" type="button" disabled={busy} onClick={() => void avvia("avatar_deep")}
           title={t("Cerca sul web come parla davvero chi compra: recensioni, forum, commenti")}>
-          {busy && deep ? t("Sto cercando…") : `◔ ${t("Ricerca profonda sull'avatar")}`}
+          {busy && deep && !buchi ? t("Sto cercando…") : `◔ ${t("Ricerca profonda sull'avatar")}`}
+        </button>
+        <button className="tk-btn" type="button" disabled={busy} onClick={() => void avvia("buchi")}
+          title={t("Conta le sezioni vuote o troppo corte, poi cerca il materiale per riempirle: Bibbia, pagine indicate, web")}>
+          {busy && buchi ? t("Riempio i buchi…") : `🔎 ${t("Trova cosa manca e riempila")}`}
         </button>
         {busy && (
           <button className="tk-btn" type="button" onClick={() => annulla.current?.abort()}>{t("Ferma")}</button>
@@ -188,7 +195,7 @@ export default function BibbiaDaLanding() {
           )}
           {sezioni.length > 0 && (
             <div className="bl-col">
-              <b className="bl-col-t">{deep ? t("Ricerca sull'avatar") : t("Sezioni della Bibbia")}</b>
+              <b className="bl-col-t">{buchi ? t("Sezioni mancanti") : deep ? t("Ricerca sull'avatar") : t("Sezioni della Bibbia")}{buchi && buchiInfo ? ` · ${buchiInfo.trovati} ${t("su")} ${buchiInfo.totali}` : ""}</b>
               {sezioni.map((s) => (
                 <div key={s.path} className={`bl-voce s-${s.stato}`}>
                   <span className="bl-ic">{s.stato === "lavoro" ? <i className="bl-shade" aria-hidden>◈</i> : icona(s.stato)}</span>
@@ -203,7 +210,8 @@ export default function BibbiaDaLanding() {
 
       {fatto && (
         <div className="bl-esito">
-          <p><b>✓ {fatto.scritte} {t("sezioni scritte")}</b>{fatto.proposte ? ` · ◪ ${fatto.proposte} ${t("proposte")}` : ""}{fatto.vuote ? ` · – ${fatto.vuote} ${t("senza materiale")}` : ""}</p>
+          <p><b>✓ {fatto.scritte} {t("sezioni scritte")}</b>{fatto.proposte ? ` · ◪ ${fatto.proposte} ${t("proposte")}` : ""}{fatto.vuote ? ` · – ${fatto.vuote} ${t("senza materiale")}` : ""}{fatto.restano ? ` · ${fatto.restano} ${t("ancora da riempire: rilancia")}` : ""}</p>
+          {fatto.nota && <p className="tk-muted">{fatto.nota}</p>}
           <p className="tk-muted bl-fine">{t("Rileggi le sezioni: le pagine sanno vendere, ma la Bibbia la correggi tu.")}</p>
         </div>
       )}

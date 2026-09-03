@@ -37,6 +37,10 @@ export const maxDuration = 300;
 
 const PATH_COMPETITOR = "03-competitor/analisi-competitor";
 const MAX_FONTI = 14;
+/** Sotto questi caratteri una sezione è un titolo, non una sezione. */
+const SOGLIA_SEZIONE_CORTA = 200;
+/** Quanti buchi si riempiono per giro: una ricerca sola, ma non infinita. */
+const MAX_BUCHI_PER_GIRO = 10;
 
 type Fonte = { tipo: "landing" | "sito" | "competitor"; url: string; nota?: string };
 type Evento = Record<string, unknown>;
@@ -95,7 +99,7 @@ async function scriviSezione(opts: {
 
 export async function POST(req: Request) {
   const BRAND = await brandAttivo();
-  let body: { url?: string; fonti?: Fonte[]; azione?: "fonti" | "avatar_deep" };
+  let body: { url?: string; fonti?: Fonte[]; azione?: "fonti" | "avatar_deep" | "buchi" };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
   // `url` singolo resta accettato: è la forma vecchia, e una rotta che rompe
@@ -115,7 +119,7 @@ export async function POST(req: Request) {
 
   // La ricerca profonda può partire senza link: parte da quello che il brand
   // ha già scritto. Compilare dalle fonti, invece, senza fonti non è niente.
-  if (fonti.length === 0 && body.azione !== "avatar_deep") {
+  if (fonti.length === 0 && body.azione !== "avatar_deep" && body.azione !== "buchi") {
     return NextResponse.json({ ok: false, error: "Serve almeno un URL completo (https://…)" }, { status: 400 });
   }
 
@@ -150,19 +154,120 @@ export async function POST(req: Request) {
       // Il piano, subito: chi guarda deve sapere cosa verrà toccato PRIMA che
       // succeda — è la differenza fra un progresso e una barra che gira.
       const deep = body.azione === "avatar_deep";
+      const buchi = body.azione === "buchi";
+
+      // ── I buchi: quali sezioni mancano DAVVERO ─────────────────────────
+      //
+      // La diagnosi è deterministica: si legge la Bibbia e si contano le
+      // sezioni vuote o troppo corte fra quelle che il tipo di business
+      // prevede. Un modello a cui si chiede «cosa manca?» risponde sempre
+      // qualcosa; un conteggio risponde solo quando manca davvero. Poi, e
+      // solo poi, la ricerca: per ogni buco si cerca materiale REALE (le
+      // pagine del brand se indicate, il web) e si scrive quello che regge.
+      const catalogoBuchi = buchi ? [...SEZIONI, ...DEEP].filter((s, i, a) => a.findIndex((x) => x.path === s.path) === i) : [];
+      let daRiempire: typeof catalogoBuchi = [];
+      if (buchi) {
+        const bib = await getServerSupabase().from("bibbia_sections")
+          .select("path, content").eq("brand", BRAND).is("folder_id", null);
+        const piene = new Map(((bib.data as { path: string; content: string | null }[]) ?? []).map((s) => [s.path, (s.content ?? "").trim().length]));
+        daRiempire = catalogoBuchi.filter((s) => (piene.get(s.path) ?? 0) < SOGLIA_SEZIONE_CORTA).slice(0, MAX_BUCHI_PER_GIRO);
+      }
+
       manda({
         fase: "piano",
-        sezioni: deep
+        sezioni: buchi
+          ? daRiempire.map((s) => ({ path: s.path, titolo: s.titolo }))
+          : deep
           ? DEEP.map((s) => ({ path: s.path, titolo: s.titolo }))
           : proprie.length ? SEZIONI.map((s) => ({ path: s.path, titolo: s.titolo })) : [],
-        competitor: deep ? [] : competitor.map((c) => c.url),
+        competitor: deep || buchi ? [] : competitor.map((c) => c.url),
         path_competitor: PATH_COMPETITOR,
-        deep,
+        deep: deep || buchi,
+        buchi_totali: buchi ? catalogoBuchi.length : undefined,
+        buchi_trovati: buchi ? daRiempire.length : undefined,
       });
 
       let scritte = 0, proposte = 0, vuote = 0, tokens = 0;
 
       try {
+        // ── I buchi, riempiti uno per uno ───────────────────────────────────
+        if (buchi) {
+          if (daRiempire.length === 0) {
+            manda({ fase: "fine", scritte: 0, proposte: 0, vuote: 0, tokens: 0, nota: "Nessuna sezione vuota o troppo corta: la Bibbia è compilata. Se una parte è debole, riscrivila dalla sua pagina." });
+            return;
+          }
+          const pezzi: string[] = [];
+          for (const f of proprie) {
+            manda({ fase: "leggo", url: f.url, tipo: f.tipo });
+            const l = await leggiPagina(f.url);
+            manda({ fase: "letta", url: f.url, ok: l.ok, caratteri: l.ok ? l.caratteri : undefined, error: l.ok ? undefined : l.error });
+            if (l.ok) pezzi.push(`### ${f.tipo.toUpperCase()} — ${f.url}\n${l.testo}`);
+          }
+          const bib = await getServerSupabase().from("bibbia_sections")
+            .select("path, content").eq("brand", BRAND).is("folder_id", null);
+          const contesto = (((bib.data as { path: string; content: string | null }[]) ?? [])
+            .filter((s) => (s.content ?? "").trim())
+            .map((s) => `## ${s.path}\n${(s.content ?? "").slice(0, 700)}`)
+            .join("\n\n")).slice(0, 12_000);
+          const accNome = await getServerSupabase().from("accounts").select("name").eq("brand", BRAND).maybeSingle();
+          const nomeBrand = (accNome.data as { name: string } | null)?.name ?? BRAND;
+
+          manda({ fase: "penso", quante: daRiempire.length, web: true });
+          const tool = {
+            name: "buchi",
+            description: "Le sezioni mancanti della Bibbia, riempite con materiale REALE. Ometti ogni campo per cui non hai trovato niente di sostenibile: un campo omesso è giusto, uno inventato manda a sbattere ogni copy scritto dopo.",
+            input_schema: {
+              type: "object",
+              properties: Object.fromEntries(daRiempire.map((s) => [s.chiave, { type: "string", description: `${s.titolo}: ${s.descrizione}` }])),
+              required: [],
+            },
+          };
+          let out: Record<string, string> = {};
+          let usatoWeb = false;
+          try {
+            const j = await chiamaClaude<{ content?: { type: string; name?: string; input?: Record<string, string> }[]; usage?: { input_tokens?: number; output_tokens?: number }; error?: { message?: string } }>({
+              fonte: "bibbia-buchi", ref: BRAND, apiKey, uscita: { pubblico: LING.id },
+              body: {
+                model, max_tokens: 8000,
+                tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 8 }, tool],
+                system:
+                  `Completi la Bibbia del brand «${nomeBrand}»: ricevi le sezioni che MANCANO e cerchi il materiale per riempirle.\n` +
+                  (rigaTipo ? `${rigaTipo}\n` : "") +
+                  `Parti da quello che la Bibbia sa già (è la verità del brand) e usa web_search per ciò che sta fuori: come parla chi compra (recensioni, forum), cosa fanno i concorrenti, cosa dice il mercato, quali regole di compliance valgono per questa categoria.\n` +
+                  `Regole assolute: 1) niente inventato — numeri, studi, recensioni, premi solo se trovati, e con la fonte; 2) le citazioni sono testuali e virgolettate; 3) scrivi in ${LING.nome} (${LING.id}); 4) concreto e operativo: scene, frasi, elenchi — mai aggettivi generici; 5) un campo che non riesci a sostenere lo OMETTI.\n` +
+                  `Quando hai finito chiama lo strumento "buchi" con i campi che hai potuto riempire.`,
+                messages: [{
+                  role: "user", content:
+                    (contesto ? `QUELLO CHE LA BIBBIA SA GIÀ:\n${contesto}\n\n` : "") +
+                    (pezzi.length ? `LE PAGINE DEL BRAND:\n${pezzi.join("\n\n").slice(0, 16_000)}\n\n` : "") +
+                    `SEZIONI DA RIEMPIRE (${daRiempire.length}):\n${daRiempire.map((s) => `- ${s.path} — ${s.titolo}: ${s.descrizione}`).join("\n")}\n\nFai la ricerca e riempi quelle che riesci a sostenere.`,
+                }],
+              },
+            });
+            if (j.error) throw new Error(j.error.message ?? "Errore API Claude");
+            usatoWeb = (j.content ?? []).some((b) => ["web_search_tool_result", "server_tool_use"].includes(b.type));
+            const uso = (j.content ?? []).find((c) => c.type === "tool_use" && c.name === "buchi");
+            out = (uso?.input as Record<string, string>) ?? {};
+            tokens += (j.usage?.input_tokens ?? 0) + (j.usage?.output_tokens ?? 0);
+          } catch (e) {
+            manda({ fase: "errore", error: `Ricerca fallita: ${e instanceof Error ? e.message : String(e)}` });
+          }
+          for (const s of daRiempire) {
+            const contenuto = String(out[s.chiave] ?? "").trim();
+            if (!contenuto) { vuote++; manda({ fase: "sezione", path: s.path, esito: "vuota" }); continue; }
+            manda({ fase: "scrivo", path: s.path, titolo: s.titolo });
+            const r = await scriviSezione({
+              brand: BRAND, path: s.path, titolo: s.titolo, contenuto,
+              timbro: `${timbro} · trovato cercando cosa mancava${usatoWeb ? " (con ricerca web)" : ""}`,
+              fonte: "ricerca dei buchi",
+            });
+            if (r.esito === "scritta") scritte++; else if (r.esito === "proposta") proposte++; else vuote++;
+            manda({ fase: "sezione", path: s.path, esito: r.esito, caratteri: contenuto.length, nota: r.nota });
+          }
+          manda({ fase: "fine", scritte, proposte, vuote, tokens, restano: Math.max(0, catalogoBuchi.length - daRiempire.length) });
+          return;
+        }
+
         // ── 0. La ricerca profonda sull'avatar ─────────────────────────────
         //
         // Non è «compila di più»: è un lavoro diverso. Parte da ciò che il

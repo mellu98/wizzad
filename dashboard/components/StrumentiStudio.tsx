@@ -101,7 +101,7 @@ export default function StrumentiStudio({ progetti }: { progetti: { id: number; 
   return (
     <div className="strum">
       <nav className="strum-tabs">
-        {([["trascrivi", "🎧 Trascrivi un'ad"], ["voce", "🎤 Voce da testo"], ["lipsync", "👄 Ridoppia una clip"], ["altri", "🧰 Dentro un'ad"]] as const).map(([id, l]) => (
+        {([["trascrivi", "🎧 Trascrivi un'ad"], ["voce", "🎤 Voce da testo"], ["lipsync", "👄 Ridoppia una clip"], ["altri", "🧰 Gli altri strumenti"]] as const).map(([id, l]) => (
           <button key={id} type="button" className={`btn ${tab === id ? "primary" : "ghost"}`} onClick={() => setTab(id)}>{l}</button>
         ))}
       </nav>
@@ -170,6 +170,13 @@ export default function StrumentiStudio({ progetti }: { progetti: { id: number; 
 
       {tab === "altri" && (
         <section className="strum-card">
+          <h3>Gli strumenti con una pagina loro</h3>
+          <div className="strum-porte">
+            <a className="strum-porta" href="/studio/doppia"><b>🌍 Traduci una creative</b><span>Un video che esiste già: voce e sottotitoli nella lingua nuova, poi l&apos;editor. ElevenLabs flat, lip-sync a parte.</span></a>
+            <a className="strum-porta" href="/studio/native"><b>🧬 Native</b><span>Clona una native che gira, scrivila da un concetto, o scrivi il copy di una statica. Il testo vende, la foto ferma.</span></a>
+            <a className="strum-porta" href="/studio/assistente"><b>💬 Assistente</b><span>Una chat che fa: crea, scrive, genera con gli strumenti veri del brand, e mostra ogni azione.</span></a>
+            <a className="strum-porta" href="/studio/statiche"><b>🖼 Statiche in blocco</b><span>Riferimenti × lingue × varianti, con la revisione tenuta/scartata.</span></a>
+          </div>
           <h3>Le funzioni che vivono dentro un&apos;ad</h3>
           <p className="pgd-nota">Queste lavorano sul materiale di un progetto, e si aprono da lì.</p>
           <ul className="strum-lista">

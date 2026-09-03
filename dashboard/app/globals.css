@@ -17153,3 +17153,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .nat-spec dt { font-weight: 600; color: var(--ink-secondary); text-transform: capitalize; }
 .nat-spec dd { margin: 0; }
 @media (max-width: 960px) { .nat-griglia { grid-template-columns: 1fr; } }
+
+/* ── Doppiaggio ──────────────────────────────────────────────────────── */
+.dop { display: flex; flex-direction: column; gap: 14px; }
+.dop .strum-card { max-width: 980px; }
+.dop-blocchi { display: flex; flex-direction: column; gap: 8px; max-height: 60vh; overflow: auto; padding-right: 4px; }
+.dop-blocco { border: 1px solid var(--border); border-left: 4px solid var(--good); border-radius: 8px; padding: 8px 10px; background: var(--surface-2); display: grid; gap: 4px; }
+.dop-blocco.warn { border-left-color: #f59e0b; }
+.dop-blocco.ko { border-left-color: var(--bad); }
+.dop-meta { font-size: 12.5px; color: var(--ink-secondary); display: flex; gap: 10px; font-variant-numeric: tabular-nums; }
+.dop-orig { font-size: 13px; color: var(--ink-muted); }
+.dop-blocco textarea { font-size: 13.5px; }
+
+/* ── Porte degli strumenti ───────────────────────────────────────────── */
+.strum-porte { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 8px; }
+.strum-porta { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); text-decoration: none; color: inherit; }
+.strum-porta:hover { border-color: var(--border-strong); background: var(--surface-hover); }
+.strum-porta span { font-size: 12.5px; color: var(--ink-secondary); }
