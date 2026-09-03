@@ -657,7 +657,7 @@ La stima prenotata sul budget è quella del modello scelto: un motore caro si di
 
 Lettura: `stato_business`, `soglie_cpa`, `ads_verdetti`, `trackem_dati`, `bibbia_leggi`, `budget_ai`, `studio_avatar_lista`, `studio_voci_lista`, `studio_stato`, `studio_modelli`.
 
-Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte), `task_crea`, `studio_avatar_crea`, `studio_progetto_crea`, `studio_storyboard_scrivi`, `studio_genera_immagine`, `studio_genera_video`, `studio_modello_imposta`, `studio_genera_voce` (ElevenLabs, abbonamento flat: non tocca il budget AI).
+Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte), `task_crea`, `studio_avatar_crea`, `studio_progetto_crea`, `studio_storyboard_scrivi`, `studio_genera_immagine`, `studio_genera_video`, `studio_modello_imposta`, `studio_genera_voce` (ElevenLabs, abbonamento flat: non tocca il budget AI), `studio_genera_libera` (il tavolo da disegno: prompt nudo, senza scena, con riferimenti opzionali — le stesse regole di `/api/studio/libera`; i risultati si leggono con `studio_libreria`, in lettura).
 
 I due tool di generazione accettano `modello`: il `model_id` esatto restituito da `studio_modelli`. Vuoto significa modello del progetto, poi predefinito.
 

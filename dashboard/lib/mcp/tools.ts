@@ -3,7 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { statoProvider } from "@/lib/studio/providers";
-import { listaModelli } from "@/lib/studio/models";
+import { listaModelli, risolviModello } from "@/lib/studio/models";
+import { capienzaFornitore } from "@/lib/studio/saldo";
 import { rispondi } from "@/lib/domande";
 import { listaVoci, sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { STILI_AD, STILE_DEFAULT, stileById } from "@/lib/studio/styles";
@@ -187,6 +188,23 @@ export const MCP_TOOLS: McpTool[] = [
     name: "studio_stato",
     description: "Stato di un progetto: scene, immagini, clip, job in corso e costi. Aggiorna anche i job interrogando il provider, quindi usalo per sapere se una generazione è finita.",
     inputSchema: obj({ progetto_id: numero("Id del progetto. Vuoto = elenco progetti.") }),
+  },
+  {
+    name: "studio_genera_libera",
+    description: "Il tavolo da disegno (/studio/genera): una o più immagini da un prompt libero, senza progetto né scena. Il prompt va al motore parola per parola — nessuno stile anteposto, nessun blocco aggiunto. Serve per foto prodotto, illustrazioni, still per una landing. Riferimenti opzionali (URL pubblici di immagini: il prodotto vero, un avatar) solo con un modello che li accetta (vedi studio_modelli). Prenota il budget prima di partire; il risultato entra in libreria e si legge con studio_libreria.",
+    inputSchema: obj({
+      prompt: str("Cosa si deve vedere, parola per parola. In inglese per i motori di immagini."),
+      formato: { type: "string", enum: ["9:16", "1:1", "16:9", "3:4", "4:3"], description: "Default 1:1" },
+      quante: numero("Quante varianti, 1-4 (default 1)"),
+      riferimenti: { type: "array", items: { type: "string" }, description: "URL pubblici di immagini di riferimento (max 8)" },
+      modello: str("model_id da usare (vedi studio_modelli); vuoto = predefinito"),
+    }, ["prompt"]),
+    scrittura: true,
+  },
+  {
+    name: "studio_libreria",
+    description: "Le immagini nate dal tavolo da disegno (studio_genera_libera) con il loro URL, prompt e modello, più i job ancora in volo o falliti. Aggiorna prima i job interrogando il provider: chiamalo un minuto dopo aver generato.",
+    inputSchema: obj({ quante: numero("Quante immagini elencare (default 20, max 80)") }),
   },
 ];
 
@@ -681,6 +699,69 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
       });
       if (!r.ok) return `Non parte: ${r.error}`;
       return `Voce generata (${r.caratteri} caratteri, voce ${r.voiceId}).\nAudio: ${r.url}\nAbbonamento ElevenLabs: nessun consumo del budget AI.`;
+    }
+
+    case "studio_genera_libera": {
+      // Stesse regole della rotta /api/studio/libera, dalla porta MCP: il
+      // prompt parte nudo, la spesa è prenotata sul tetto prima di partire, e
+      // un lotto da quattro si ferma al primo rifiuto invece di sbatterci
+      // quattro volte.
+      const prompt = String(args.prompt ?? "").trim();
+      if (!prompt) return "Errore: prompt obbligatorio — qui il prompt è tutto.";
+      const FORMATI = new Set(["9:16", "1:1", "16:9", "3:4", "4:3"]);
+      const formato = FORMATI.has(String(args.formato)) ? String(args.formato) : "1:1";
+      const quante = Math.min(Math.max(Number(args.quante) || 1, 1), 4);
+      const riferimenti = (Array.isArray(args.riferimenti) ? args.riferimenti : [])
+        .map(String).filter((u) => u.startsWith("http")).slice(0, 8);
+      const modello = String(args.modello ?? "").trim() || null;
+
+      const m = await risolviModello({ kind: "image", richiesto: modello });
+      const cap = await capienzaFornitore({ kind: "image", model: m.ok ? m.modello.model_id : null, chieste: quante });
+      if (!cap.parte) return `Non parte: ${cap.avviso ?? "il conto del fornitore è a secco."}`;
+
+      const righe: string[] = [];
+      let stima = 0;
+      for (let i = 0; i < quante; i++) {
+        const r = await avviaImmagine({
+          prompt, aspectRatio: formato, riferimenti,
+          projectId: null, sceneId: null, avatarId: null, op: "freeform", modello,
+        });
+        if (!r.ok) { righe.push(`Fermato alla ${i + 1}ª: ${r.error}`); break; }
+        stima += r.stima ?? 0;
+        righe.push(`Avviata con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}) · prenotati ${eur(r.stima)} · residuo ${eur(r.residuo)}`);
+      }
+      const avviate = righe.filter((x) => x.startsWith("Avviata")).length;
+      return [
+        `${avviate}/${quante} generazioni avviate · formato ${formato} · prenotato ${eur(stima)}`,
+        riferimenti.length ? `Allegati ${riferimenti.length} riferimenti.` : "Nessun riferimento allegato.",
+        cap.avviso ? `Avviso: ${cap.avviso}` : "",
+        ...righe,
+        avviate ? "Leggi i risultati fra un minuto con studio_libreria." : "",
+      ].filter(Boolean).join("\n");
+    }
+
+    case "studio_libreria": {
+      const agg = await aggiornaJobInCorso(15);
+      const quante = Math.min(Math.max(Number(args.quante) || 20, 1), 80);
+      const [a, j] = await Promise.all([
+        sb.from("studio_assets").select("id, kind, url, prompt, model, created_at")
+          .eq("brand", BRAND).is("project_id", null).is("avatar_id", null).eq("kind", "image")
+          .order("id", { ascending: false }).limit(quante),
+        sb.from("studio_jobs").select("id, status, error, cost_estimate, created_at, input")
+          .eq("brand", BRAND).is("project_id", null).in("status", ["queued", "running", "error"])
+          .order("id", { ascending: false }).limit(20),
+      ]);
+      const assets = (a.data as Record<string, unknown>[]) ?? [];
+      const jobs = ((j.data as Record<string, unknown>[]) ?? [])
+        .filter((r) => String((r.input as { op?: string } | null)?.op ?? "") === "freeform");
+      return [
+        agg.aggiornati ? `(appena aggiornati ${agg.aggiornati} job: ${agg.completati} completati, ${agg.falliti} falliti)` : "",
+        `IN VOLO O FALLITI: ${jobs.length}`,
+        ...jobs.map((r) => `  job ${r.id} [${r.status}]${r.error ? ` — ${r.error}` : ""}`),
+        ``,
+        `IMMAGINI (${assets.length})`,
+        ...assets.map((r) => `  #${r.id} · ${r.model ?? "?"} · ${String(r.created_at).slice(0, 16)}\n     ${r.url}\n     "${String(r.prompt ?? "").slice(0, 120)}"`),
+      ].filter(Boolean).join("\n");
     }
 
     case "studio_stato": {
