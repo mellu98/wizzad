@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
 
 type Budget = { daily_cap: number; residuo: number; speso: number };
-type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null; aspect_ratio: string | null; bozza_percorso: string | null; bozza: { passo?: number } | null };
+type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null; aspect_ratio: string | null; bozza_percorso: string | null; bozza: { passo?: number } | null; tipo?: string | null };
 type Cartella = { id: number; name: string; bibbia_mode: string };
 type Avatar = { id: number; name: string };
 type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
@@ -52,7 +52,7 @@ export default async function StudioPage() {
 
   const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, statoRes, assetRes, settRes] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio, bozza_percorso, bozza").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
+    supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio, bozza_percorso, bozza, tipo").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
     supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
@@ -262,8 +262,14 @@ export default async function StudioPage() {
                                 non allo Storyboard vuoto: aprirla li' farebbe
                                 credere che il percorso non abbia fatto niente,
                                 mentre set e inquadrature sono gia' pagati. */}
+                            {/* Il TIPO dice dove si apre: una native torna
+                                nella sua pagina (copy e foto), una traduzione
+                                nell'editor, un'ad nello Storyboard. */}
                             <Link className={`st-card ${p.bozza_percorso ? "st-bozza" : ""}`}
-                              href={p.bozza_percorso ? `/studio/nuovo/${p.bozza_percorso}?bozza=${p.id}` : `/studio/${p.id}`}>
+                              href={p.bozza_percorso ? `/studio/nuovo/${p.bozza_percorso}?bozza=${p.id}`
+                                : p.tipo === "nativa" ? `/studio/native?p=${p.id}`
+                                : p.tipo === "traduzione" ? `/studio/${p.id}/editor`
+                                : `/studio/${p.id}`}>
                               {/* La copertina: il primo frame dell'ad. Senza,
                                   resta il segno dello stile — mai un'immagine
                                   finta al posto di una che non c'è.
@@ -284,7 +290,13 @@ export default async function StudioPage() {
                                     Bozza · passo {p.bozza?.passo ?? 1} · riprendi
                                   </span>
                                 )}
-                                {!p.bozza_percorso && (() => {
+                                {!p.bozza_percorso && p.tipo === "nativa" && (
+                                  <span className="st-card-status st-2">{t("Native · copy e foto")}</span>
+                                )}
+                                {!p.bozza_percorso && p.tipo === "traduzione" && (
+                                  <span className="st-card-status st-2">{t("Traduzione · editor")}</span>
+                                )}
+                                {!p.bozza_percorso && p.tipo !== "nativa" && p.tipo !== "traduzione" && (() => {
                                   const sa = statoDi(p.id);
                                   return (
                                     <span className={`st-card-status st-${sa.peso}`}

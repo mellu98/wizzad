@@ -49,6 +49,27 @@ export default function NativeStudio({ linguaBrand, modelli }: { linguaBrand: st
   const [copy, setCopy] = useState("");
   const [foto, setFoto] = useState<{ job: number | null; url: string | null; asset: number | null; stima: number | null }>({ job: null, url: null, asset: null, stima: null });
   const [salvato, setSalvato] = useState<number | null>(null);
+  // La native aperta dalla card: si ri-salva sullo stesso id.
+  const [pid, setPid] = useState<number | null>(null);
+  useEffect(() => {
+    const p = Number(new URLSearchParams(window.location.search).get("p"));
+    if (!p) return;
+    void (async () => {
+      const r = await post({ azione: "leggi", id: p });
+      if (!r.ok) { setErr(r.error); return; }
+      const pr = r.progetto as { id: number; testo: string | null; lingua: string | null; aspect_ratio: string | null; angle: string | null; brief: string | null; bozza: { native?: Record<string, unknown> } | null };
+      const n = pr.bozza?.native ?? {};
+      setPid(pr.id); setCopy(pr.testo ?? ""); setLingua(pr.lingua ?? ""); setFormato(pr.aspect_ratio ?? "1:1");
+      setAngolo(pr.angle ?? ""); setConcetto(pr.brief ?? ""); if (pr.brief) setModo("concetto");
+      if (n.specifica) { setSpec(n.specifica as Spec); setModo("clona"); }
+      if (typeof n.foto_url === "string" && n.foto_url) setFoto({ job: null, url: n.foto_url, asset: (n.asset_id as number | null) ?? null, stima: null });
+      setScritto({
+        copy: pr.testo ?? "", hook_varianti: (n.hook_varianti as string[]) ?? [], narratori: (n.narratori as string[]) ?? [],
+        titolo: (n.titolo as string | null) ?? null, nota: null, rilievi: (n.rilievi as Rilievo[]) ?? [], hook_rilievi: [],
+        parole: (pr.testo ?? "").split(/\s+/).filter(Boolean).length,
+      });
+    })();
+  }, []);
   // ── Statica ──
   const [staticaUrl, setStaticaUrl] = useState<string | null>(null);
   const [testi, setTesti] = useState<{ lettura: string; primario: string; titolo: string; descrizione?: string; hook_varianti?: string[] } | null>(null);
@@ -98,10 +119,10 @@ export default function NativeStudio({ linguaBrand, modelli }: { linguaBrand: st
 
   async function salva() {
     setErr(null); setBusy("salvo");
-    const r = await post({ azione: "salva", copy, hook_varianti: scritto?.hook_varianti ?? [], titolo: scritto?.titolo ?? undefined, specifica: spec ?? undefined, asset_id: foto.asset ?? undefined, foto_url: foto.url ?? fotoRif ?? undefined, lingua: lingua || undefined, formato, angolo, concetto, rilievi: scritto?.rilievi ?? [], nome: (copy.split("\n")[0] ?? "").slice(0, 80) });
+    const r = await post({ azione: "salva", id: pid ?? undefined, copy, hook_varianti: scritto?.hook_varianti ?? [], narratori: scritto?.narratori ?? [], titolo: scritto?.titolo ?? undefined, specifica: spec ?? undefined, asset_id: foto.asset ?? undefined, foto_url: foto.url ?? fotoRif ?? undefined, lingua: lingua || undefined, formato, angolo, concetto, rilievi: scritto?.rilievi ?? [], nome: scritto?.titolo ?? (copy.split("\n")[0] ?? "").slice(0, 80) });
     setBusy(null);
     if (!r.ok) { setErr(r.error); return; }
-    setSalvato(r.id);
+    setPid(r.id); setSalvato(r.id);
   }
 
   async function copyStatica() {
@@ -119,7 +140,7 @@ export default function NativeStudio({ linguaBrand, modelli }: { linguaBrand: st
     const r = await post({ azione: "salva", copy: testi.primario, hook_varianti: testi.hook_varianti ?? [], titolo: testi.titolo, descrizione: testi.descrizione, url: staticaUrl, lingua: lingua || undefined, formato, angolo, nome: testi.titolo });
     setBusy(null);
     if (!r.ok) { setErr(r.error); return; }
-    setSalvato(r.id);
+    setPid(r.id); setSalvato(r.id);
   }
 
   const ferme = (scritto?.rilievi ?? []).filter((r) => r.gravita === "ferma");
@@ -186,7 +207,15 @@ export default function NativeStudio({ linguaBrand, modelli }: { linguaBrand: st
           </section>
 
           <section className="strum-card nat-copy">
-            <h3>2 · La lettera</h3>
+            <div className="strum-riga nat-testa">
+              <h3>2 · La lettera</h3>
+              {scritto && (
+                <>
+                  <button className="btn primary" type="button" disabled={!!busy || !copy.trim()} onClick={() => void salva()}>{busy === "salvo" ? "Salvo…" : pid ? "Salva le modifiche" : "Salva fra le tue ads"}</button>
+                  {salvato && <a className="btn ghost" href="/studio">Salvata · cartella Native →</a>}
+                </>
+              )}
+            </div>
             {!scritto && <p className="pgd-nota">Qui arriva il copy, con il controllo: lunghezza, hook entro 125 caratteri, prodotto che entra dopo un terzo, alternative nominate, chiusura morbida. Si corregge nel riquadro prima di salvare.</p>}
             {scritto && (
               <>
@@ -206,8 +235,8 @@ export default function NativeStudio({ linguaBrand, modelli }: { linguaBrand: st
                   <button className="btn ghost" type="button" disabled={!!busy || !!foto.job} onClick={() => void generaFoto()}>{busy === "foto" ? "Avvio…" : "3 · Genera la foto"}</button>
                   {foto.job && !foto.url && <span className="pgd-nota">Foto in generazione{foto.stima != null ? ` · ${eur(foto.stima)}` : ""}…</span>}
                   {foto.url && <img src={foto.url} alt="" className="nat-mini" />}
-                  <button className="btn primary" type="button" disabled={!!busy || !copy.trim()} onClick={() => void salva()}>{busy === "salvo" ? "Salvo…" : "4 · Salva come lotto"}</button>
-                  {salvato && <a className="btn ghost" href="/studio/statiche">Salvata (lotto #{salvato}) → statiche</a>}
+                  <button className="btn primary" type="button" disabled={!!busy || !copy.trim()} onClick={() => void salva()}>{busy === "salvo" ? "Salvo…" : pid ? "4 · Salva le modifiche" : "4 · Salva fra le tue ads"}</button>
+                  {salvato && <a className="btn ghost" href="/studio">Salvata · cartella Native →</a>}
                 </div>
                 {!foto.url && <p className="pgd-nota">Si può salvare anche senza foto: la lettera è il 90% dell&apos;ad. La foto deve solo sembrare vera e un po&apos; strana, senza scritte.</p>}
               </>
@@ -236,8 +265,8 @@ export default function NativeStudio({ linguaBrand, modelli }: { linguaBrand: st
                 <textarea rows={12} value={testi.primario} onChange={(e) => setTesti({ ...testi, primario: e.target.value })} />
                 {testi.hook_varianti?.length ? <ul>{testi.hook_varianti.map((h, i) => <li key={i}>{h}</li>)}</ul> : null}
                 <div className="strum-riga">
-                  <button className="btn primary" type="button" disabled={!!busy} onClick={() => void salvaStatica()}>{busy === "salvo" ? "Salvo…" : "Salva come lotto"}</button>
-                  {salvato && <a className="btn ghost" href="/studio/statiche">Salvata (lotto #{salvato}) → statiche</a>}
+                  <button className="btn primary" type="button" disabled={!!busy} onClick={() => void salvaStatica()}>{busy === "salvo" ? "Salvo…" : "Salva fra le tue ads"}</button>
+                  {salvato && <a className="btn ghost" href="/studio">Salvata · cartella Native →</a>}
                 </div>
               </>
             ) : <p className="pgd-nota">Qui arrivano i testi, modificabili prima di salvare.</p>}

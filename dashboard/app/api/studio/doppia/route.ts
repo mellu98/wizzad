@@ -9,6 +9,7 @@ import { lingua, nomeLingua, istruzioneLingua, LINGUE } from "@/lib/lingue";
 import { rilevaLingua } from "@/lib/lingua-uscita";
 import { blocchi, capienza, tenuta, piano, sottotitoliDoppiati, linguaValida, type Blocco, type Voce } from "@/lib/studio/doppiaggio";
 import type { Montaggio, Segmento, Overlay } from "@/lib/studio/montaggio";
+import { cartellaPerNome, CARTELLA_TRADUZIONI } from "@/lib/studio/cartelle";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -129,8 +130,9 @@ export async function POST(req: Request) {
     const formato = ["9:16", "4:5", "1:1", "16:9"].includes(String(body.formato)) ? String(body.formato) : "9:16";
     const nome = (String(body.nome ?? "").trim() || "Creative") + ` — ${nomeLingua(target)}`;
 
+    const folder = await cartellaPerNome(BRAND, CARTELLA_TRADUZIONI);
     const { data: prog, error: eP } = await supabase.from("studio_projects").insert({
-      brand: BRAND, name: nome.slice(0, 160), aspect_ratio: formato, lingua: target,
+      brand: BRAND, name: nome.slice(0, 160), aspect_ratio: formato, lingua: target, tipo: "traduzione", folder_id: folder,
       mercato: String(body.mercato ?? "").trim() || null, status: "draft", audio_modo: "clone",
       brief: `Doppiaggio da ${nomeLingua(String(body.lingua_origine ?? "") || "en")}: il video originale, voce e sottotitoli in ${nomeLingua(target)}.`,
     }).select("id").single();

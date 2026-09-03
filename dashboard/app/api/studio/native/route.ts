@@ -10,6 +10,7 @@ import { avviaImmagine, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { etichettaRiferimenti } from "@/lib/studio/formati";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { bloccoLetteraNativa, controlla, type Specifica, type Rilievo } from "@/lib/studio/native-lettera";
+import { cartellaPerNome, CARTELLA_NATIVE } from "@/lib/studio/cartelle";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -31,7 +32,8 @@ export const maxDuration = 180;
 // libreria, stessa revisione (tenuta/scartata), stesso download.
 
 type Body = {
-  azione?: "analizza" | "scrivi" | "foto" | "copy_statica" | "stato" | "salva";
+  azione?: "analizza" | "scrivi" | "foto" | "copy_statica" | "stato" | "salva" | "leggi";
+  id?: number; narratori?: string[];
   copy?: string; foto_url?: string; specifica?: Specifica; lettura_foto?: string;
   concetto?: string; narratore?: string; angolo?: string; alternative?: string; lingua?: string;
   formato?: string; modello?: string; prodotto?: boolean; job_id?: number;
@@ -77,34 +79,68 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, status: j.status, url: j.output?.urls?.[0] ?? null, asset_id: (a as { id: number } | null)?.id ?? null, error: j.error });
   }
 
-  // ── Salvare: un lotto di tipo nativa con una riga fatta ─────────────────
+  // ── Salvare: un progetto di tipo «nativa» nella cartella Native ─────────
+  //
+  // Sta fra «Le tue ads», dove si cerca quello che si è fatto, e non in un
+  // lotto a parte: la card mostra la foto, si riapre nella sua pagina con
+  // copy, specifica e hook, e si ri-salva sopra (stesso id, mai un doppione).
   if (body.azione === "salva") {
     const copy = String(body.copy ?? "").trim();
     if (!copy) return NextResponse.json({ ok: false, error: "Manca il copy." }, { status: 400 });
-    const nome = String(body.nome ?? "").trim() || copy.slice(0, 60);
+    const nome = (String(body.nome ?? "").trim() || copy.split(/\n/)[0] || "Native").slice(0, 120);
     const ling = String(body.lingua ?? "").trim() || await linguaBrand(BRAND);
-    const { data: b, error } = await supabase.from("studio_static_batches").insert({
-      brand: BRAND, nome: nome.slice(0, 160), tipo: "nativa", formato: ["9:16", "4:5", "1:1", "16:9"].includes(String(body.formato)) ? String(body.formato) : "1:1",
-      angolo: String(body.angolo ?? "").trim() || null, brief: String(body.concetto ?? "").trim() || null,
-      lingue: [ling], varianti: 1, stato: "finito", stima_eur: null, prodotto: body.prodotto !== false, finito_il: new Date().toISOString(),
-    }).select("id").single();
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    const bid = (b as { id: number }).id;
-    const blocchi = [
-      { ruolo: "hook", testo: copy.split(/\n/)[0] ?? "" },
-      { ruolo: "corpo", testo: copy },
-      ...(body.titolo ? [{ ruolo: "titolo", testo: String(body.titolo) }] : []),
-      ...(body.descrizione ? [{ ruolo: "descrizione", testo: String(body.descrizione) }] : []),
-    ];
-    const { error: e2 } = await supabase.from("studio_static_items").insert({
-      batch_id: bid, brand: BRAND, ref_url: String(body.foto_url ?? body.url ?? "") || null, lingua: ling, variante: 1,
-      struttura: body.specifica ?? null,
-      copy: { blocchi, hook_varianti: body.hook_varianti ?? [], rilievi: body.rilievi ?? [] },
-      asset_id: Number(body.asset_id) || null, stato: "fatta", finito_il: new Date().toISOString(),
-      angolo: String(body.angolo ?? "").trim() || null,
-    });
-    if (e2) return NextResponse.json({ ok: false, error: e2.message }, { status: 500 });
-    return NextResponse.json({ ok: true, id: bid });
+    const formato = ["9:16", "4:5", "1:1", "16:9"].includes(String(body.formato)) ? String(body.formato) : "1:1";
+    const foto = String(body.foto_url ?? body.url ?? "").trim() || null;
+    const bozza = {
+      native: {
+        specifica: body.specifica ?? null, hook_varianti: body.hook_varianti ?? [], narratori: body.narratori ?? [],
+        titolo: body.titolo ?? null, descrizione: body.descrizione ?? null, foto_url: foto, asset_id: Number(body.asset_id) || null,
+        concetto: String(body.concetto ?? "").trim() || null, rilievi: body.rilievi ?? [],
+      },
+    };
+    const patch = {
+      name: nome, tipo: "nativa", testo: copy, lingua: ling, aspect_ratio: formato,
+      angle: String(body.angolo ?? "").trim() || null, brief: String(body.concetto ?? "").trim() || null,
+      bozza, updated_at: new Date().toISOString(),
+    };
+    let pid = Number(body.id) || 0;
+    if (pid) {
+      const { error } = await supabase.from("studio_projects").update(patch).eq("id", pid).eq("brand", BRAND).eq("tipo", "nativa");
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    } else {
+      const folder = await cartellaPerNome(BRAND, CARTELLA_NATIVE);
+      const { data: p, error } = await supabase.from("studio_projects").insert({
+        brand: BRAND, status: "draft", audio_modo: "muto", folder_id: folder, ...patch,
+      }).select("id").single();
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      pid = (p as { id: number }).id;
+    }
+    // La copertina: la foto come frame della prima scena, così la card la
+    // mostra come per ogni ad. Una scena sola, senza battuta: la lettera
+    // sta in `testo`, non nello Storyboard.
+    const { data: sc } = await supabase.from("studio_scenes").select("id").eq("project_id", pid).eq("brand", BRAND).eq("idx", 1).maybeSingle();
+    const sid = (sc as { id: number } | null)?.id;
+    if (sid) {
+      await supabase.from("studio_scenes").update({ start_image_url: foto, updated_at: new Date().toISOString() }).eq("id", sid).eq("brand", BRAND);
+    } else {
+      await supabase.from("studio_scenes").insert({
+        brand: BRAND, project_id: pid, idx: 1, beat: "nativa", speech: null, prompt: null, duration_s: 8,
+        start_image_url: foto, status: "done", audio_mode: "muta", shot: "libere", variants: [], ref_urls: [],
+      });
+    }
+    // Rilettura: un salvataggio non verificato non è un salvataggio.
+    const { data: v } = await supabase.from("studio_projects").select("id, folder_id").eq("id", pid).eq("brand", BRAND).maybeSingle();
+    if (!v) return NextResponse.json({ ok: false, error: "Salvataggio non verificato." }, { status: 500 });
+    return NextResponse.json({ ok: true, id: pid, folder_id: (v as { folder_id: number | null }).folder_id });
+  }
+
+  // ── Riaprire una native salvata ─────────────────────────────────────────
+  if (body.azione === "leggi") {
+    const pid = Number(body.id);
+    if (!pid) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const { data } = await supabase.from("studio_projects").select("id, name, testo, lingua, aspect_ratio, angle, brief, bozza").eq("id", pid).eq("brand", BRAND).eq("tipo", "nativa").maybeSingle();
+    if (!data) return NextResponse.json({ ok: false, error: "Native non trovata." }, { status: 404 });
+    return NextResponse.json({ ok: true, progetto: data });
   }
 
   const k = await chiaveClaude();
