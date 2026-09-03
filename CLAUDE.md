@@ -1074,6 +1074,14 @@ Passa da `sintetizzaVoce`, `vocePiena`, dal provider e dalla cache di `sintesi.t
 
 `lib/piani-upgrade.ts` (**puro**, prove in `scripts/prova-piani-upgrade.ts`): il piano pubblico più economico con un tetto AI più alto di quello attuale, col testo pronto («da 105 a 210 € con Piano B a 119,90 €/mese»). Entra nell'errore di `prenota()` solo quando a mordere è il **tetto**, mai quando sono i crediti. Un piano privato non si propone mai.
 
+## Le native — il testo vende, la foto ferma
+
+`/studio/native`, codice `lib/studio/native-lettera.ts` (**puro**, prove in `scripts/prova-native-lettera.ts`), rotta `app/api/studio/native/`. Una native è una foto che sembra uscita da un rullino e un copy lungo in prima persona che vende: una VSL scritta, senza riprese né attori, e per questo scala. **Non è il post nativo di `nativa.ts`**, che vieta prezzo, garanzia e CTA: qui il prodotto entra (tardi), le alternative si screditano una per una, e la chiusura porta garanzia e invito. Due scuole del formato lungo, tenute separate di proposito.
+
+Tre ingressi, una macchina: **clona** (copy + foto di una native che gira → la si *smonta* in una specifica — struttura, narratore, voce, arco, dove entra il prodotto, prove, lunghezza — senza riscriverla, e la si riscrive per il brand con la stessa architettura), **concetto** (narratore, angolo, situazione → la lettera dalla dottrina e dalla Bibbia), **copy per una statica** (un'immagine → testo primario, titolo, descrizione). Il risultato è un lotto di statiche di **tipo `nativa`** (migration 0151): stessa libreria, stessa revisione, stesso download.
+
+Le regole che si contano stanno in `controlla()`: hook nei primi **125 caratteri** senza prodotto né marca; prodotto che entra dopo **un terzo** del testo; almeno **tre alternative** nominate e scartate; lunghezza del riferimento ±10% (altrimenti ≥ 1.000 caratteri, 700–2.000 parole); chiusura morbida. Il resto — se la causa è credibile, se il meccanismo le risponde, se suona vera — resta al modello. Ogni lettera esce con **quattro hook e due narratori alternativi**: su Meta gli hook sono varianti di testo primario dello stesso annuncio, e da una lettera escono sedici ads senza toccare la struttura. La foto si genera **senza scritte** e senza posa di prodotto; se il click costa poco e nessuno compra, il problema è il corpo, non l'immagine.
+
 ## Statiche in blocco
 
 `/studio/statiche` produce ad statiche partendo da ad che già funzionano: riferimenti × lingue × varianti.

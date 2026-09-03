@@ -16,6 +16,7 @@ const VOCI: { label: string; href: string; esatta?: boolean; badge?: string }[] 
   { label: "Genera", href: "/studio/genera" },
   { label: "Framework", href: "/studio/framework" },
   { label: "Statiche", href: "/studio/statiche" },
+  { label: "Native", href: "/studio/native" },
   { label: "Libreria", href: "/studio/libreria" },
   { label: "Avatar", href: "/studio/avatar" },
   { label: "Strumenti", href: "/studio/strumenti" },
