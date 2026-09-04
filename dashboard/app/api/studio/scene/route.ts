@@ -87,27 +87,35 @@ export async function POST(req: Request) {
     // Le direttive extra della clip: come svilupparla, oltre la regia.
     if (body.direttive !== undefined) patch.direttive = String(body.direttive ?? "").trim() || null;
 
-    // Su un INSERTO quel testo non è un'aggiunta: è tutto quello che l'inserto
-    // ha. Un b-roll non ha battuta e non ha un campo regia — il riquadro
-    // B-ROLL è l'unico posto in cui si scrive cosa si vede. Quindi diventa
-    // anche la regia con cui si gira, e da lì si rideducono le mani: se ora
-    // dice «la confezione in mano», le foto vere del prodotto devono entrare.
-    // Scrivere solo `direttive` era il motivo per cui riscrivere l'inserto non
-    // cambiava niente in quello che veniva generato.
-    if (body.direttive !== undefined) {
-      const testo = String(body.direttive ?? "").trim();
+    // Su un INSERTO il testo non è un'aggiunta: è tutto quello che l'inserto
+    // ha. Un b-roll non ha battuta, quindi «Cosa si vede» è insieme la regia
+    // con cui si gira e quello che leggi nel riquadro — i due campi restano
+    // uguali qualunque dei due arrivi. Scriverne uno solo è ciò che rendeva
+    // l'inserto ingenerabile («la scena non ha una regia») e lo faceva saltare
+    // in silenzio da «Genera tutto».
+    if (body.prompt !== undefined || body.direttive !== undefined) {
+      const testo = String(body.prompt ?? body.direttive ?? "").trim();
+      const BR = await brandAttivo();
       const cur = await supabase.from("studio_scenes")
-        .select("id, parent_scene_id").eq("id", body.scena_id).eq("brand", (await brandAttivo())).maybeSingle();
-      if ((cur.data as { parent_scene_id: number | null } | null)?.parent_scene_id && testo) {
+        .select("id, parent_scene_id, shot").eq("id", body.scena_id).eq("brand", BR).maybeSingle();
+      const sc = cur.data as { parent_scene_id: number | null; shot: string | null } | null;
+      if (sc?.parent_scene_id && testo) {
         patch.prompt = testo;
-        const acc = await supabase.from("accounts")
-          .select("tipo_attivita").eq("brand", (await brandAttivo())).maybeSingle();
-        patch.shot = deduciMani({
-          scelta: null, speech: null, regia: testo,
-          tipoAttivita: (acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
-        }).mani;
+        patch.direttive = testo;
+        // Le mani si rideducono solo se non le ha scelte una persona: la
+        // deduzione aiuta chi scrive «la confezione in mano» — senza, le foto
+        // vere del prodotto non verrebbero nemmeno allegate — ma non deve
+        // ribaltare una scelta esplicita fatta sulla riga dell'inserto.
+        if (!sc.shot || sc.shot === "non_specificato") {
+          const acc = await supabase.from("accounts").select("tipo_attivita").eq("brand", BR).maybeSingle();
+          patch.shot = deduciMani({
+            scelta: null, speech: null, regia: testo,
+            tipoAttivita: (acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
+          }).mani;
+        }
       }
     }
+
     if (body.beat !== undefined) patch.beat = body.beat || null;
     if (body.section !== undefined) patch.section = body.section || null;
     if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;

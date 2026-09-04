@@ -316,9 +316,18 @@ export default function StudioBoard({
         return;
       }
       const j = await post("/api/studio/genera", { scena_id: s.id, tipo });
-      if (!j.ok) { setMsg(`Scena ${s.idx}: ${j.error}`); return; }
+      if (!j.ok) {
+        // Il motivo si scrive SULLA scena, non solo nella riga di stato in
+        // cima: una card è alta uno schermo, il bottone sta in fondo, e un
+        // messaggio che compare fuori campo si legge come «non fa niente».
+        // È il caso del conto del fornitore a secco: il job non nasce
+        // nemmeno, quindi nessun errore arriverebbe mai da solo.
+        setMsg(`Scena ${s.idx}: ${j.error}`);
+        patchScena(s.id, { error: j.error });
+        return;
+      }
       {
-        patchScena(s.id, { status: "generating" });
+        patchScena(s.id, { status: "generating", error: null });
         // Gli avvisi della generazione (mani dedotte, ridoppio in arrivo,
         // prompt accorciato) si leggono QUI, non in un log: sono le cose che
         // decidono se la clip è quella che volevi.
@@ -1543,6 +1552,12 @@ export default function StudioBoard({
                 <div className="sb-err">
                   {t("Errore:")} {s.error} — {/public figure|flagged/i.test(s.error)
                     ? t("è il filtro volti di Google, scattato sulle foto di riferimento (non sulla regia) — è probabilistico: riprova, lo stesso input di solito passa. Se continua, usa come volto dell'avatar un ritratto generato invece di una foto reale.")
+                    /* Il conto del fornitore è un muro diverso da un rifiuto:
+                       la generazione non è nemmeno partita, quindi «ritocca la
+                       regia e riprova» manderebbe a cercare un problema che
+                       non c'è. */
+                    : /crediti|kie\.ai|ricarica|a secco/i.test(s.error)
+                    ? t("non è la regia: il conto del fornitore non copre questa generazione. Ricarica i crediti e il bottone torna a funzionare — non è stato prenotato niente.")
                     : t("la prenotazione è stata rilasciata, ritocca la regia e riprova.")}
                 </div>
               )}
@@ -1614,102 +1629,186 @@ export default function StudioBoard({
                 <div className="sb-broll" key={b.id}>
                   <span className="sb-broll-eti">B-ROLL</span>
                   <div className="sb-broll-corpo">
-                    {/* Quello che scrivi QUI è la regia dell'inserto, non una
-                        nota a margine: un b-roll non ha battuta e non ha un
-                        campo regia suo. Il salvataggio scrive anche `prompt` e
-                        rideduce le mani (rotta scene, azione «salva») — prima
-                        finiva solo in `direttive`, e riscrivere l'inserto non
-                        cambiava una virgola di quello che veniva generato.
-                        Si salva solo se è CAMBIATO: un blur a vuoto
-                        sovrascriverebbe con l'italiano la regia inglese
-                        scritta dall'AI. */}
-                    <textarea
-                      className="sb-broll-txt" rows={2} defaultValue={b.direttive ?? b.prompt ?? ""}
-                      placeholder={t("Cosa si vede nell'inserto")}
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        if (v === (b.direttive ?? b.prompt ?? "").trim()) return;
-                        patchScena(b.id, { direttive: v, prompt: v });
-                        void post("/api/studio/scene", { azione: "salva", scena_id: b.id, direttive: v })
-                          .then(() => router.refresh());
-                      }} />
-                    {/* Una riga, UNA azione.
-                        Prima ce n'erano sei affiancate — durata, miniatura,
-                        «clip pronta», Frame, Clip, togli — e tre di loro
-                        chiedevano la stessa cosa in momenti diversi: senza il
-                        frame «Clip» non fa niente, col video fatto «Frame» lo
-                        butta. Un bottone che non è il passo giusto adesso è
-                        rumore che nasconde quello che lo è.
-                        Qui l'azione primaria è quella che serve in questo
-                        stato; rifare il frame resta possibile ma diventa un
-                        ↻ sulla miniatura, che è dove uno lo cerca. */}
-                    <div className="sb-broll-riga">
-                      {b.start_image_url && (
-                        <span className="sb-broll-frame">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img className="sb-broll-mini" src={b.start_image_url} alt="" />
-                          <button type="button" title={t("Rifai il frame")}
-                            disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
-                            onClick={() => genera(b, "immagine")}>↻</button>
+                    {/* Un inserto è una clip che si paga come le altre, quindi
+                        si dirige come le altre: il frame con le sue azioni, la
+                        regia con l'idea creativa, i riferimenti, il dove e il
+                        chi. Prima era una riga con un bottone — e su una riga
+                        non si decide niente: le uniche scelte possibili erano
+                        «genera» e «butta». */}
+                    <div className="sb-broll-top">
+                      <div className="sb-broll-visual">
+                        <div className={`sb-frame ${formato === "9:16" ? "tall" : formato === "1:1" ? "square" : ""} ${(busy[`${b.id}-immagine`] || busy[`${b.id}-video`] || jobAttivi.some((jb) => jb.scene_id === b.id)) ? "sb-frame-lavora" : ""}`}>
+                          {b.video_url ? (
+                            <video src={b.video_url} controls playsInline />
+                          ) : b.start_image_url ? (
+                            <img src={b.start_image_url} alt={t("Inserto")} />
+                          ) : (
+                            <button className="sb-frame-gen" type="button" disabled={busy[`${b.id}-immagine`]}
+                              onClick={() => genera(b, "immagine")}>
+                              {busy[`${b.id}-immagine`] ? "…" : <>{t("Genera")}<br />start frame<br /><em>{eur(stimaImmagine)}</em></>}
+                            </button>
+                          )}
+                        </div>
+                        <button className="sb-frame-lib" type="button" onClick={() => setPicker(b.id)}
+                          title={t("Scegli il frame dalla libreria, o parti da un'immagine come riferimento")}>
+                          🖼 {b.start_image_url ? t("Cambia dalla libreria") : t("Dalla libreria")}
+                        </button>
+                        {(b.start_image_url || b.video_url) && (
+                          <button className="sb-frame-lib" type="button" onClick={() => void svuotaVisual(b)}
+                            title={t("Torna alla scena vuota: frame e clip restano in libreria")}>
+                            🧹 {t("Svuota la scena")}
+                          </button>
+                        )}
+                        {b.start_image_url && (
+                          <select className="sb-frame-lib sb-frame-pul" value="" disabled={busy[`pul-${b.id}`]}
+                            title={t("Ritocca questo frame: il risultato resta in libreria come versione, non sovrascrive")}
+                            onChange={(e) => {
+                              const v = e.target.value;
+                              if (!v) return;
+                              const nomi: Record<string, string> = {
+                                sottotitoli: "Senza sottotitoli", angolo: "Senza figura nell'angolo",
+                                personaggio: "Senza personaggio", greenscreen: "Su greenscreen",
+                              };
+                              void pulisciFrame(b, v, nomi[v] ?? v);
+                              e.currentTarget.value = "";
+                            }}>
+                            <option value="">{busy[`pul-${b.id}`] ? "…" : `✨ ${t("Ritocca")} · ${eur(stimaImmagine)}`}</option>
+                            <option value="sottotitoli">🚫 Togli i sottotitoli</option>
+                            <option value="angolo">🧹 Togli figura nell&apos;angolo</option>
+                            <option value="personaggio">🧍 Togli il personaggio</option>
+                            <option value="greenscreen">🟩 Metti su greenscreen</option>
+                          </select>
+                        )}
+                      </div>
+
+                      <div className="sb-broll-testo">
+                        <span className="sb-lab-riga">
+                          {t("Cosa si vede")} <em className="sb-lab-tec">regia</em>
+                          {/* L'idea creativa vale anche qui: un inserto è una
+                              scena, e correggerla a parole costa millesimi
+                              contro i sessanta centesimi di una clip. */}
+                          {(b.prompt ?? "").trim() && (
+                            <RegiaIdea progettoId={progettoId} scenaId={b.id} scena={b.idx} regia={b.prompt ?? ""} />
+                          )}
                         </span>
-                      )}
+                        {/* Questo testo È la regia dell'inserto: la rotta tiene
+                            allineate `prompt` e `direttive`, perché un b-roll
+                            non ha un secondo campo dove dire le stesse cose. */}
+                        <textarea
+                          className="sb-broll-txt" rows={3} value={b.prompt ?? b.direttive ?? ""}
+                          placeholder={t("Cosa si vede: «la confezione in mano, macro, luce da finestra»")}
+                          onChange={(e) => { inScrittura.current[`${b.id}:prompt`] = true; patchScena(b.id, { prompt: e.target.value }); }}
+                          onBlur={(e) => salva(b.id, "prompt", e.target.value)} />
+                        <span className="sb-refs">
+                          <span className="sb-refs-eti" title={t("Il pack, il logo, la grafica: l'elemento che il modello non può inventare va allegato, non descritto. In un inserto è quasi sempre la cosa da mostrare.")}>
+                            {t("Riferimenti scena")}
+                          </span>
+                          {(b.ref_urls ?? []).map((u) => (
+                            <span className="sb-ref" key={u}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={u} alt="" />
+                              <button type="button" title={t("Togli questo riferimento")}
+                                onClick={() => salvaRefs(b, (b.ref_urls ?? []).filter((x) => x !== u))}>✕</button>
+                            </span>
+                          ))}
+                          {(b.ref_urls ?? []).length < 4 && (
+                            <label className="sb-ref-add" title={t("Carica un'immagine")}>
+                              {busy[`ref-${b.id}`] ? "…" : "＋"}
+                              <input type="file" accept="image/*" hidden
+                                onChange={(e) => { const f = e.target.files?.[0]; if (f) void caricaRef(b, f); e.currentTarget.value = ""; }} />
+                            </label>
+                          )}
+                          {(b.ref_urls ?? []).length < 4 && (
+                            <button className={`sb-ref-add sb-ref-prod-btn ${prodottoAperto === b.id ? "on" : ""}`} type="button"
+                              title={t("Allega una foto vera del prodotto (da Bibbia → Prodotto)")}
+                              onClick={() => void apriFotoProdotto(b.id)}>🧴</button>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Le scelte che cambiano l'inserto, tutte sulla stessa
+                        riga: quanto dura, cosa fanno le mani, chi si vede
+                        (di norma nessuno), dove, con che assetto. */}
+                    <div className="sb-broll-riga">
                       <span className="sb-broll-dur">
                         {b.duration_s}s · {t("muta")}
-                        {/* Cosa fanno le mani è dedotto dal testo, e si vede:
-                            decide se le foto VERE del prodotto entrano come
-                            riferimenti o se in campo ci finisce un oggetto
-                            inventato. */}
-                        {b.shot === "prodotto" ? ` · ${t("mostra il prodotto")}` : ` · ${t("mani libere")}`}
                         {b.video_url ? <b> · ✓ {t("pronta")}</b> : null}
                       </span>
+                      <select className="sb-broll-sel" value={b.shot ?? "libere"}
+                        title={t("Se l'inserto mostra il prodotto, le sue foto vere entrano come riferimenti; con le mani libere il modello non mette niente in mano")}
+                        onChange={(e) => {
+                          patchScena(b.id, { shot: e.target.value });
+                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, shot: e.target.value });
+                        }}>
+                        <option value="libere">🖐 {t("mani libere")}</option>
+                        <option value="prodotto">📦 {t("mostra il prodotto")}</option>
+                      </select>
                       {/* Il volto in un inserto è un'ECCEZIONE, quindi si
                           chiede: un b-roll esiste per mostrare la cosa, e di
                           suo non porta nessuno. Ma «le mani di Marco che
                           aprono la scatola» è un inserto legittimo, e senza
-                          questo controllo non c'era modo di chiederlo: il
-                          volto del progetto entrava sempre, o mai. */}
+                          questo controllo non c'era modo di chiederlo. */}
                       <select className="sb-broll-sel" value={b.avatar_id ?? ""}
-                        title={t("Chi si vede nell'inserto")}
+                        title={t("Chi si vede nell'inserto. Vuoto = nessuno in campo")}
                         onChange={(e) => {
                           const v = e.target.value ? Number(e.target.value) : null;
                           patchScena(b.id, { avatar_id: v });
                           void post("/api/studio/scene", { azione: "salva", scena_id: b.id, avatar_id: v });
                         }}>
-                        <option value="">{t("nessuno in campo")}</option>
+                        <option value="">👤 {t("nessuno in campo")}</option>
                         {avatars.map((a) => (
                           <option key={a.id} value={a.id}>{a.name}</option>
                         ))}
+                      </select>
+                      <select className="sb-broll-sel" value={b.luogo_id ?? ""}
+                        title={t("Il posto: le sue immagini entrano nella generazione")}
+                        onChange={(e) => {
+                          const v = e.target.value ? Number(e.target.value) : null;
+                          patchScena(b.id, { luogo_id: v });
+                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, luogo_id: v });
+                        }}>
+                        <option value="">📍 {t("nessun luogo")}</option>
+                        {luoghi.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                      </select>
+                      <select className="sb-broll-sel" value={b.ambiente_id ?? ""}
+                        title={t("Vestiti, luogo, luce e inquadratura. Vuoto = come la serie")}
+                        onChange={(e) => {
+                          const v = e.target.value ? Number(e.target.value) : null;
+                          patchScena(b.id, { ambiente_id: v });
+                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, ambiente_id: v });
+                        }}>
+                        <option value="">👕 {t("come la serie")}</option>
+                        {ambienti.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                       </select>
                       {!b.start_image_url ? (
                         <button className="sb-btn" type="button"
                           disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
                           onClick={() => genera(b, "immagine")}>
-                          🖼 {t("Genera il frame")}
-                        </button>
-                      ) : !b.video_url ? (
-                        <button className="sb-btn" type="button"
-                          disabled={busy[`${b.id}-video`] || b.status === "generating"}
-                          onClick={() => genera(b, "video")}>
-                          ▶ {t("Genera la clip")}
+                          🖼 {t("Genera il frame")} · {eur(stimaImmagine)}
                         </button>
                       ) : (
-                        // La clip c'è: l'unica azione che resta è rifarla.
-                        // Prima non c'era, e un inserto venuto male si poteva
-                        // solo buttare e riscrivere da capo.
-                        <button className="pgd-link" type="button"
-                          disabled={busy[`${b.id}-video`] || b.status === "generating"}
-                          onClick={() => genera(b, "video")}>
-                          ↻ {t("rifai la clip")} · {eur(stimaVideo)}
-                        </button>
+                        <>
+                          <button className="sb-btn" type="button"
+                            disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
+                            onClick={() => genera(b, "immagine")}>
+                            ↻ {t("Rigenera frame")} · {eur(stimaImmagine)}
+                          </button>
+                          <button className="sb-btn sb-btn-go" type="button"
+                            disabled={busy[`${b.id}-video`] || b.status === "generating"}
+                            onClick={() => genera(b, "video")}>
+                            {b.video_url ? `↻ ${t("Rigenera clip")}` : `▶ ${t("Genera la clip")}`} · {eur(stimaVideo)}
+                          </button>
+                        </>
                       )}
                       <button className="pgd-link sb-broll-via" type="button" onClick={() => azioneScena(b.id, "elimina")}>
                         {t("togli")}
                       </button>
                     </div>
                     {/* L'errore dell'inserto si legge sull'inserto. Finiva solo
-                        nella riga di stato in cima, che intanto era già
-                        cambiata: da qui sembrava che il bottone non facesse
-                        niente. */}
+                        nella riga di stato in cima alla pagina, che con una
+                        card lunga non si vede nemmeno: da qui sembrava che il
+                        bottone non facesse niente. */}
                     {b.error && <div className="sb-broll-err">{t("Errore:")} {b.error}</div>}
                   </div>
                 </div>
