@@ -196,6 +196,8 @@ export default function StudioGenera({
           ...(p.emozione ? { emozione: p.emozione } : {}),
           ...(p.voice_id ? { voice_id: p.voice_id } : {}),
           ...(p.lingua ? { lingua: p.lingua } : {}),
+          ...(p.riferimenti.length ? { riferimenti: p.riferimenti } : {}),
+          ...(p.muta ? { muta: true } : {}),
         }),
       }).then((r) => r.json());
       setMsg(j.ok ? `${t("Clip avviata")} (${eur(j.stima)}): ${t("compare nel feed da sola.")}` : `${t("Non parte:")} ${j.error}`);

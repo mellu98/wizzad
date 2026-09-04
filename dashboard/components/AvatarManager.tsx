@@ -104,6 +104,8 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
       ...(p.emozione ? { emozione: p.emozione } : {}),
       ...(p.voice_id ? { voice_id: p.voice_id } : {}),
       ...(p.lingua ? { lingua: p.lingua } : {}),
+      ...(p.riferimenti.length ? { riferimenti: p.riferimenti } : {}),
+      ...(p.muta ? { muta: true } : {}),
     });
     setMsg(j.ok ? `Clip avviata (${eur(j.stima)}): compare nella libreria dell'avatar.` : `Non parte: ${j.error}`);
     if (j.ok) { setDaAnimare(null); setInGen((g) => [...g, c.avatar_id]); avviaPolling(); }

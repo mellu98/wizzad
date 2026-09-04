@@ -129,6 +129,10 @@ export async function POST(req: Request) {
     progetto_id?: number; avatar_id?: number | null;
     prompt?: string; speech?: string; stile?: string; formato?: string; durata?: number;
     mani?: string; emozione?: string; voice_id?: string; lingua?: string;
+    /** immagini da allegare oltre al frame di partenza: il pack, un logo */
+    riferimenti?: string[];
+    /** clip muta: nessuno parla, la bocca resta chiusa */
+    muta?: boolean;
     /** false = la scena si rifà SENZA il prodotto: non tutte le scene lo mostrano */
     prodotto?: boolean;
   };
@@ -356,7 +360,16 @@ export async function POST(req: Request) {
   // ── Anima: l'immagine diventa una clip ───────────────────────────────────
   if (body.azione === "anima") {
     const idea = (body.prompt ?? "").trim();
-    const speech = (body.speech ?? "").trim();
+    // Muta è una scelta, non l'assenza di una battuta: senza dirlo il modello
+    // ci mette comunque una bocca che si muove, e in montaggio la clip non si
+    // può usare sotto una voce fuori campo.
+    const muta = body.muta === true;
+    const speech = muta ? "" : (body.speech ?? "").trim();
+    // Le immagini che il modello non può inventare: il pack, un logo, la foto
+    // vera del prodotto. Allegarle è l'unico modo di averle uguali — descrverle
+    // nel prompt produce un oggetto somigliante che non è il tuo.
+    const riferimenti = (Array.isArray(body.riferimenti) ? body.riferimenti : [])
+      .map(String).map((u) => u.trim()).filter((u) => u.startsWith("http")).slice(0, 4);
     // La lingua di destinazione: quella scelta nel popup vince su quella del
     // progetto — un'ad per il mercato tedesco non deve parlare la lingua di
     // casa. `lingua()` valida: un id ignoto ricade sul default, mai su vuoto.
@@ -367,7 +380,10 @@ export async function POST(req: Request) {
     // combacia.
     const prompt = [
       idea || "Bring this still image to life with natural, subtle motion. Keep the subject's identity, framing, lighting and background exactly as in the image.",
-      etichettaRiferimenti([{ url: urlSorgente, cosa: "the start frame of this clip" }]),
+      etichettaRiferimenti([
+        { url: urlSorgente, cosa: "the start frame of this clip" },
+        ...riferimenti.map((u) => ({ url: u, cosa: "an attached reference: this exact object must appear as it is, same shape, same label, same colours" })),
+      ]),
       chiE || "",
       // Le stesse leve della card scena: mani dichiarate ed emozione come
       // espressione + corpo. Dal popup «Anima» arrivano da qui.
@@ -375,12 +391,14 @@ export async function POST(req: Request) {
       promptEmozione(body.emozione) ?? "",
       TRE_LIVELLI,
       speech ? `The person in the scene speaks ${lingua(linguaScelta).nativo.toUpperCase()} and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
+      muta ? "Silent clip: nobody speaks, the mouth stays closed and still — the voice-over is laid over in the edit." : "",
       stile.video,
     ].filter(Boolean).join("\n\n");
 
     const durata = Math.min(Math.max(Number(body.durata) || 8, 2), 30);
     const r = await avviaVideo({
       prompt, immagineIniziale: urlSorgente, aspectRatio: formato, durata,
+      riferimenti,
       parla: !!speech,
       projectId: progettoId, avatarId,
       stile: stile.id, parentId: radice, op: "anima",

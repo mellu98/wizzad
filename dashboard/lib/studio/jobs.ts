@@ -197,6 +197,8 @@ export async function avviaVideo(opts: {
   parentId?: number | null; op?: string | null;
   modello?: string | number | null;
   parla?: boolean;
+  /** immagini allegate oltre al frame di partenza: il pack, un logo */
+  riferimenti?: string[];
 }): Promise<AvvioJob> {
   // Una clip parlata si chiede al fornitore un secondo più lunga della durata
   // creativa: il TTS riempie tutta la clip e senza coda l'ultima frase viene
@@ -210,6 +212,7 @@ export async function avviaVideo(opts: {
       prompt: opts.prompt, immagine_iniziale: opts.immagineIniziale,
       aspect_ratio: opts.aspectRatio, durata, style: opts.stile ?? null,
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
+      riferimenti: opts.riferimenti ?? [],
     },
     // Il prompt montato si persiste anche qui: sui job video restava NULL e
     // l'audit del costo perdeva proprio il testo che ha prodotto la clip.
@@ -217,6 +220,7 @@ export async function avviaVideo(opts: {
     async () => generaVideo({
       prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
       aspectRatio: opts.aspectRatio, durata,
+      riferimenti: opts.riferimenti,
       modello: opts.modello, progettoId: opts.projectId,
       callbackUrl: (await urlCallback()) ?? undefined,
     })

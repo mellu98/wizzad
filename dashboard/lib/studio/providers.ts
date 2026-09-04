@@ -393,6 +393,13 @@ export async function generaVideo(opts: {
   callbackUrl?: string;
   modello?: string | number | null;
   progettoId?: number | null;
+  /**
+   * Le immagini che il modello non può inventare — il pack, un logo, una
+   * foto vera del prodotto. Vengono DOPO il fotogramma di partenza, che
+   * resta il primo: è quello che tiene la coerenza. Quante ne entrano lo
+   * decide `ref_max` del modello, e le scartate le dichiara `costruisciInput`.
+   */
+  riferimenti?: string[];
 }): Promise<Generazione> {
   const r = await risolviModello({ kind: "video", richiesto: opts.modello, progettoId: opts.progettoId });
   if (!r.ok) return { ok: false, error: r.error };
@@ -403,7 +410,10 @@ export async function generaVideo(opts: {
   return generaCon(m, {
     prompt: opts.prompt,
     aspectRatio: opts.aspectRatio,
-    riferimenti: opts.immagineIniziale ? [opts.immagineIniziale] : [],
+    riferimenti: [
+      ...(opts.immagineIniziale ? [opts.immagineIniziale] : []),
+      ...(opts.riferimenti ?? []),
+    ],
     durata: opts.durata,
     callbackUrl: opts.callbackUrl,
   });

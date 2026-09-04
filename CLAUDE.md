@@ -956,6 +956,13 @@ Il clock dell'anteprima è il playhead, non il video: un interval avanza il temp
 
 Il montatore AI propone, non applica** (`lib/studio/montaggio-ai.ts`): riceve copione, durate e materiale più l'istruzione del CEO, restituisce un montaggio intero come BOZZA — si guarda nell'anteprima, la versione di prima resta a un clic. Non riscrive mai le battute: taglia e dispone, lo stesso confine della variante. La proposta passa da `normalizzaMontaggio` come qualunque cosa arrivi dal browser: id inesistenti scartati, tagli riportati dentro la clip — il modello non ha più autorità del client.
 
+### «Anima questa scena» — la clip da un'immagine sola
+
+Il popup che trasforma un'immagine della libreria in una clip (`components/AnimaScena.tsx`, azione `anima` di `/api/studio/assets`) porta le stesse leve della card scena — mani, emozione, lingua, formato, durata, cosa dice, cosa si vede — più due cose che mancavano:
+
+- **i riferimenti**: il pack, un logo, la foto vera del prodotto (dalla Bibbia con un clic, o caricata al momento). Entrano nella generazione **dopo** il fotogramma di partenza, che resta il primo perché è quello che tiene la coerenza; quanti ne accetta lo dice `ref_max` del modello e le scartate le dichiara `costruisciInput`. Descrivere un oggetto nel prompt produce un oggetto somigliante, che in un'ad è un prodotto che non è il tuo;
+- **muta**, nel selettore della voce accanto alle voci ElevenLabs. È una **scelta**, non l'assenza di una battuta: senza dirlo il modello ci mette comunque una bocca che si muove, e la clip non si può montare sotto una voce fuori campo.
+
 ### Genera — il freeform
 
 `/studio/genera` è il tavolo da disegno: immagini singole da zero, prompt e basta. È l'unico punto dello Studio dove il prompt NON viene montato — nessuno stile anteposto, nessun blocco aggiunto — **a meno che una skill di stile non venga scelta esplicitamente**: allora il suo blocco APRE il prompt (stessa regola ferma delle scene), e passa da `stileEffettivo`, quindi le skill scrivibili del brand vincono sul catalogo. Ciò che un playground esterno non dà: spesa prenotata sul tetto prima di partire, risultato in libreria con prompt e modello, riferimenti del brand a un clic (avatar, prodotto, upload). Rotta `/api/studio/libera`; il feed sono gli asset fuori progetto e fuori avatar, nati qui per costruzione. Da ogni risultato: anima (stessa rotta della libreria avatar), riusa come riferimento, riprendi il prompt.
