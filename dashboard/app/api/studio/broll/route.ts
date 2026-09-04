@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { proponiBroll } from "@/lib/studio/broll";
+import { deduciMani } from "@/lib/studio/mani";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -29,6 +30,17 @@ export async function POST(req: Request) {
     if (!madre.data) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
     const m = madre.data as { id: number; idx: number; duration_s: number; luogo_id: number | null; ambiente_id: number | null };
 
+    // Le mani si DEDUCONO dal testo dell'inserto, non si fissano a «libere».
+    // Un inserto nasce per far vedere una cosa, e la cosa è quasi sempre il
+    // prodotto: con «libere» il prompt diceva di non tenere niente in mano e
+    // le foto vere del prodotto non venivano nemmeno allegate — la confezione
+    // in campo la inventava il modello.
+    const acc = await supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
+    const mani = deduciMani({
+      scelta: null, speech: null, regia: testo,
+      tipoAttivita: (acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
+    });
+
     const { data, error } = await supabase.from("studio_scenes").insert({
       brand: BRAND, project_id: pid, parent_scene_id: m.id,
       // L'indice resta quello della madre: l'inserto non sposta il copione.
@@ -36,12 +48,17 @@ export async function POST(req: Request) {
       duration_s: Math.min(6, Math.max(3, Math.round(m.duration_s / 2))),
       // Muta e senza volto per costruzione: se ci fosse qualcuno che parla,
       // sarebbero due persone che parlano nello stesso momento.
-      audio_mode: "muta", shot: "libere", avatar_id: null,
-      direttive: testo, luogo_id: m.luogo_id, ambiente_id: m.ambiente_id,
+      audio_mode: "muta", shot: mani.mani, avatar_id: null,
+      // `prompt` E `direttive`: il primo è la regia con cui si gira, il
+      // secondo è quello che leggi nel riquadro. Scriverne uno solo è ciò che
+      // rendeva l'inserto ingenerabile — «la scena non ha una regia» — e lo
+      // faceva saltare in silenzio da «Genera tutto».
+      prompt: testo, direttive: testo,
+      luogo_id: m.luogo_id, ambiente_id: m.ambiente_id,
       status: "draft",
     }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, id: (data as { id: number }).id });
+    return NextResponse.json({ ok: true, id: (data as { id: number }).id, mani: mani.mani, motivo: mani.motivo });
   }
 
   if (body.azione !== "proponi") {

@@ -5,6 +5,7 @@ import { avviaImmagine, avviaVideo, avviaVideoParlante, avviaLipSync } from "@/l
 import { sintetizzaVoce, elevenConfig } from "@/lib/studio/elevenlabs";
 import { stradaAudio } from "@/lib/studio/strada-audio";
 import { deduciMani } from "@/lib/studio/mani";
+import { regiaScena } from "@/lib/studio/coda-conti";
 import { promptVestiario } from "@/lib/studio/vestiari";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
@@ -80,7 +81,15 @@ async function contestoScena(sid: number): Promise<Contesto | { ok: false; error
   // l'anatomia in 3D — il contrasto è ciò che fa capire che quello è una
   // PROVA e non un'altra battuta della storia. Una sezione anatomica in
   // plastilina non dimostra niente.
-  const eInserto = !!sc.parent_scene_id || sc.audio_mode === "muta";
+  //
+  // Un inserto è una scena FIGLIA, oppure una scena muta che non porta
+  // nessun volto (il formato a voce fuori campo «broll», dove non c'è
+  // nessuno in campo). La condizione «muta» da sola era troppo larga: nel
+  // voiceover «racconto» il protagonista sta in scene mute, e con uno stile
+  // inserto impostato sarebbe finito lui in plastilina — cioè l'ad avrebbe
+  // cambiato mondo visivo proprio dove si vede la persona.
+  const eInserto = !!sc.parent_scene_id
+    || (sc.audio_mode === "muta" && !sc.avatar_id && !sc.studio_projects?.avatar_id);
   const stileBroll = sc.studio_projects?.stile_broll ?? null;
   const stile = eInserto && stileBroll
     ? await stileEffettivo(stileBroll, BRAND).catch(() => stileEffettivo(sc.studio_projects?.style, BRAND))
@@ -194,8 +203,22 @@ export async function generaImmagineScena(
   if ("ok" in ctx) return ctx;
   const { sc, stile, BRAND, supabase } = ctx;
 
-  const prompt = (opts.prompt ?? String(sc.prompt ?? "")).trim();
-  if (!prompt) return { ok: false, status: 400, error: "La scena non ha una regia: scrivi il prompt prima di generare" };
+  // La regia dell'inserto può stare in `direttive`: è il riquadro B-ROLL
+  // dello Storyboard, l'unico testo che un inserto ha. Chiedergli un
+  // «prompt» che nessuna schermata gli fa scrivere era un vicolo cieco.
+  const prompt = (opts.prompt ?? regiaScena({
+    prompt: (sc.prompt as string | null) ?? null,
+    direttive: (sc.direttive as string | null) ?? null,
+    parent_scene_id: (sc.parent_scene_id as number | null) ?? null,
+  })).trim();
+  if (!prompt) {
+    return {
+      ok: false, status: 400,
+      error: sc.parent_scene_id
+        ? "L'inserto non dice cosa si vede: scrivilo nel riquadro B-ROLL e riprova."
+        : "La scena non ha una regia: scrivi il prompt prima di generare",
+    };
+  }
 
   let riferimenti: string[] = [];
   let chiE = "";
@@ -254,7 +277,16 @@ export async function generaImmagineScena(
   }
   // L'avatar della scena vince su quello del progetto: un'ad con due
   // personaggi (Marco e Luca) non può avere un volto solo.
-  const avatarId = (sc.avatar_id as number | null) ?? luogoAvatarId ?? sc.studio_projects?.avatar_id ?? null;
+  //
+  // Su un INSERTO il volto non si eredita. Un b-roll esiste per mostrare la
+  // cosa, e con l'ereditarietà si portava dentro le foto del presentatore:
+  // la faccia di chi parla ricompariva nell'inserto che avrebbe dovuto
+  // sostituirla. Qui vale solo la scelta esplicita — vuoto = nessuno, e
+  // quando le mani o la persona servono davvero l'avatar si sceglie sulla
+  // riga dell'inserto.
+  const avatarId = sc.parent_scene_id
+    ? (sc.avatar_id as number | null) ?? null
+    : (sc.avatar_id as number | null) ?? luogoAvatarId ?? sc.studio_projects?.avatar_id ?? null;
   const eComposta = layout?.tipo === "split" || layout?.tipo === "profondita";
   if (eComposta && (layout?.sinistra?.avatar_id || layout?.destra?.avatar_id)) {
     const nomiLati: [string, number | null | undefined][] = layout!.tipo === "profondita"
@@ -415,8 +447,19 @@ export async function generaVideoScena(
   if ("ok" in ctx) return ctx;
   const { sc, stile, BRAND, supabase, vociAvatar } = ctx;
 
-  const prompt = (opts.prompt ?? String(sc.prompt ?? "")).trim();
-  if (!prompt) return { ok: false, status: 400, error: "La scena non ha una regia: scrivi il prompt prima di generare" };
+  const prompt = (opts.prompt ?? regiaScena({
+    prompt: (sc.prompt as string | null) ?? null,
+    direttive: (sc.direttive as string | null) ?? null,
+    parent_scene_id: (sc.parent_scene_id as number | null) ?? null,
+  })).trim();
+  if (!prompt) {
+    return {
+      ok: false, status: 400,
+      error: sc.parent_scene_id
+        ? "L'inserto non dice cosa si vede: scrivilo nel riquadro B-ROLL e riprova."
+        : "La scena non ha una regia: scrivi il prompt prima di generare",
+    };
+  }
 
   if (!sc.start_image_url) {
     return { ok: false, status: 400, error: "Manca l'immagine iniziale: è il frame che tiene la coerenza del personaggio. Genera prima quella." };
@@ -446,7 +489,12 @@ export async function generaVideoScena(
   // il modello video puo' comunque farlo derivare se non glielo ripeti.
   let chiE: string | null = null;
   let voceE: string | null = null;
-  const avId = (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
+  // Come per il frame: un inserto porta solo il volto che gli è stato
+  // scelto. Ereditare quello del progetto rimetteva il presentatore dentro
+  // la clip che serviva a farne a meno.
+  const avId = sc.parent_scene_id
+    ? (sc.avatar_id as number | null) ?? null
+    : (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
   if (avId) {
     const av = await supabase.from("studio_avatars").select("name, description, voce_descrizione, vestiario").eq("id", avId).maybeSingle();
     const a = av.data as { name: string; description: string | null; voce_descrizione: string | null; vestiario: string | null } | null;

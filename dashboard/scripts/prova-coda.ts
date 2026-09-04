@@ -10,7 +10,7 @@
 
 import {
   posti, prossime, riprova, previsione, statoPool,
-  pianoAccodamento, prontaPerAvvio, attesaScaduta,
+  pianoAccodamento, prontaPerAvvio, attesaScaduta, regiaScena,
   IN_VOLO_PER_BRAND, IN_VOLO_TOTALE, TENTATIVI_MAX, SOSPENSIONE_CREDITI_S,
   type VoceCoda, type ScenaCoda,
 } from "../lib/studio/coda-conti";
@@ -161,6 +161,38 @@ prova("la scena senza regia si salta, come nel batch",
 prova("la scena in ritocco accoda il ridoppio, non una clip nuova",
   piano.some((v) => v.scene_id === 5 && v.tipo === "lipsync") &&
   !piano.some((v) => v.scene_id === 5 && v.tipo === "video"));
+// ─────────────────────────────────────────────────────────────
+// LA REGIA DI UN INSERTO
+//
+// Un b-roll non ha battuta e non ha un campo regia: quello che si scrive nel
+// riquadro B-ROLL finisce in `direttive`. Finché il piano guardava solo
+// `prompt`, ogni inserto aggiunto a mano veniva scartato come «scena senza
+// regia» — e «Genera tutto» lo saltava in silenzio.
+sezione("LA REGIA DI UN INSERTO");
+
+prova("la battuta usa il suo prompt",
+  regiaScena({ prompt: "regia", direttive: "nota", parent_scene_id: null }) === "regia");
+prova("la battuta SENZA prompt non prende le direttive: non è un inserto",
+  regiaScena({ prompt: null, direttive: "nota", parent_scene_id: null }) === "");
+prova("l'inserto senza prompt gira con quello che c'è scritto nel riquadro",
+  regiaScena({ prompt: null, direttive: "la confezione in mano, macro", parent_scene_id: 7 })
+    === "la confezione in mano, macro");
+prova("l'inserto col prompt tiene il prompt: la regia scritta dall'AI vince",
+  regiaScena({ prompt: "macro of the pack", direttive: "la confezione", parent_scene_id: 7 })
+    === "macro of the pack");
+prova("l'inserto vuoto resta vuoto",
+  regiaScena({ prompt: "  ", direttive: null, parent_scene_id: 7 }) === "");
+
+{
+  const p2 = pianoAccodamento([
+    { id: 20, idx: 1, prompt: "regia", start_image_url: null, video_url: null, status: "draft" },
+    { id: 21, idx: 1, prompt: null, direttive: "la confezione in mano", start_image_url: null, video_url: null, status: "draft", parent_scene_id: 20 },
+  ]);
+  prova("l'inserto scritto a mano entra nel piano: frame e clip",
+    p2.some((v) => v.scene_id === 21 && v.tipo === "immagine") &&
+    p2.some((v) => v.scene_id === 21 && v.tipo === "video"));
+}
+
 prova("le immagini vengono prima delle clip, i ridoppi in fondo",
   Math.max(...piano.filter((v) => v.tipo === "immagine").map((v) => v.ordine)) <
   Math.min(...piano.filter((v) => v.tipo === "video").map((v) => v.ordine)) &&

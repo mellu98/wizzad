@@ -1614,12 +1614,24 @@ export default function StudioBoard({
                 <div className="sb-broll" key={b.id}>
                   <span className="sb-broll-eti">B-ROLL</span>
                   <div className="sb-broll-corpo">
+                    {/* Quello che scrivi QUI è la regia dell'inserto, non una
+                        nota a margine: un b-roll non ha battuta e non ha un
+                        campo regia suo. Il salvataggio scrive anche `prompt` e
+                        rideduce le mani (rotta scene, azione «salva») — prima
+                        finiva solo in `direttive`, e riscrivere l'inserto non
+                        cambiava una virgola di quello che veniva generato.
+                        Si salva solo se è CAMBIATO: un blur a vuoto
+                        sovrascriverebbe con l'italiano la regia inglese
+                        scritta dall'AI. */}
                     <textarea
                       className="sb-broll-txt" rows={2} defaultValue={b.direttive ?? b.prompt ?? ""}
                       placeholder={t("Cosa si vede nell'inserto")}
                       onBlur={(e) => {
-                        patchScena(b.id, { direttive: e.target.value });
-                        void post("/api/studio/scene", { azione: "salva", scena_id: b.id, direttive: e.target.value });
+                        const v = e.target.value.trim();
+                        if (v === (b.direttive ?? b.prompt ?? "").trim()) return;
+                        patchScena(b.id, { direttive: v, prompt: v });
+                        void post("/api/studio/scene", { azione: "salva", scena_id: b.id, direttive: v })
+                          .then(() => router.refresh());
                       }} />
                     {/* Una riga, UNA azione.
                         Prima ce n'erano sei affiancate — durata, miniatura,
@@ -1643,8 +1655,31 @@ export default function StudioBoard({
                       )}
                       <span className="sb-broll-dur">
                         {b.duration_s}s · {t("muta")}
+                        {/* Cosa fanno le mani è dedotto dal testo, e si vede:
+                            decide se le foto VERE del prodotto entrano come
+                            riferimenti o se in campo ci finisce un oggetto
+                            inventato. */}
+                        {b.shot === "prodotto" ? ` · ${t("mostra il prodotto")}` : ` · ${t("mani libere")}`}
                         {b.video_url ? <b> · ✓ {t("pronta")}</b> : null}
                       </span>
+                      {/* Il volto in un inserto è un'ECCEZIONE, quindi si
+                          chiede: un b-roll esiste per mostrare la cosa, e di
+                          suo non porta nessuno. Ma «le mani di Marco che
+                          aprono la scatola» è un inserto legittimo, e senza
+                          questo controllo non c'era modo di chiederlo: il
+                          volto del progetto entrava sempre, o mai. */}
+                      <select className="sb-broll-sel" value={b.avatar_id ?? ""}
+                        title={t("Chi si vede nell'inserto")}
+                        onChange={(e) => {
+                          const v = e.target.value ? Number(e.target.value) : null;
+                          patchScena(b.id, { avatar_id: v });
+                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, avatar_id: v });
+                        }}>
+                        <option value="">{t("nessuno in campo")}</option>
+                        {avatars.map((a) => (
+                          <option key={a.id} value={a.id}>{a.name}</option>
+                        ))}
+                      </select>
                       {!b.start_image_url ? (
                         <button className="sb-btn" type="button"
                           disabled={busy[`${b.id}-immagine`] || b.status === "generating"}
@@ -1657,11 +1692,25 @@ export default function StudioBoard({
                           onClick={() => genera(b, "video")}>
                           ▶ {t("Genera la clip")}
                         </button>
-                      ) : null}
+                      ) : (
+                        // La clip c'è: l'unica azione che resta è rifarla.
+                        // Prima non c'era, e un inserto venuto male si poteva
+                        // solo buttare e riscrivere da capo.
+                        <button className="pgd-link" type="button"
+                          disabled={busy[`${b.id}-video`] || b.status === "generating"}
+                          onClick={() => genera(b, "video")}>
+                          ↻ {t("rifai la clip")} · {eur(stimaVideo)}
+                        </button>
+                      )}
                       <button className="pgd-link sb-broll-via" type="button" onClick={() => azioneScena(b.id, "elimina")}>
                         {t("togli")}
                       </button>
                     </div>
+                    {/* L'errore dell'inserto si legge sull'inserto. Finiva solo
+                        nella riga di stato in cima, che intanto era già
+                        cambiata: da qui sembrava che il bottone non facesse
+                        niente. */}
+                    {b.error && <div className="sb-broll-err">{t("Errore:")} {b.error}</div>}
                   </div>
                 </div>
               ))}

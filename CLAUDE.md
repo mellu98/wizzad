@@ -703,6 +703,12 @@ Dove metterli lo decide una regola, non l'entusiasmo: un inserto serve dove c'è
 
 Un inserto si aggiunge anche **uno alla volta**, dalla battuta a cui appartiene («＋ inserto su questa battuta» nello Storyboard): le proposte in blocco sono il gesto giusto per un'ad intera e quello sbagliato quando ne serve uno su una riga sola.
 
+**Quello che scrivi nel riquadro B-ROLL è la regia**, non una nota a margine: un inserto non ha battuta e non ha un campo regia suo, quindi quel testo diventa anche `prompt` e da lì si rideducono le mani. Finiva solo in `direttive`, e le conseguenze erano tre, tutte silenziose: «Genera il frame» rispondeva «la scena non ha una regia», `pianoAccodamento` lo scartava come scena senza regia — quindi «Genera tutto» lo **saltava senza dirlo** — e riscrivere l'inserto non cambiava una virgola di quello che veniva generato. La regola sta in `regiaScena()` (`coda-conti.ts`, **pura**): `prompt`, e su una scena **figlia** anche `direttive`. Una battuta senza prompt resta senza regia: non è un inserto.
+
+**In un inserto il volto non si eredita.** Un b-roll esiste per mostrare la cosa, e con l'ereditarietà dal progetto si portava dentro le foto del presentatore — la faccia che l'inserto serviva a sostituire. Vale solo la scelta esplicita sulla riga: vuoto significa *nessuno in campo*, e quando la persona serve davvero («le mani di Marco che aprono la scatola») si sceglie lì. Per la stessa ragione **le mani si deducono dal testo** invece di nascere `libere`: `libere` dice al modello di non tenere niente in mano *e* impedisce alle foto vere del prodotto di entrare come riferimenti, così la confezione in campo la inventava lui.
+
+Lo **stile degli inserti** si applica a una scena figlia, o a una scena muta **senza nessun volto**. La condizione «muta» da sola era troppo larga: nel voiceover *racconto* il protagonista sta in scene mute, e con uno stile inserto impostato finiva lui in plastilina.
+
 **Gli inserti hanno un mondo visivo proprio** (`studio_projects.stile_broll`, migration 0121; catalogo in `lib/studio/stili-broll.ts`): il presentatore in clay e l'anatomia in 3D. Il contrasto è ciò che fa capire che quello è una prova e non un'altra battuta — una sezione anatomica in plastilina non dimostra niente. Sei stili, ognuno col suo «mai» (niente diagrammi da libro di scuola per l'anatomia, niente volti che parlano, niente scritte). Lo stile **apre** il prompt dell'inserto, come ovunque.
 
 ### La prova pilota, e «metti solo il copy»

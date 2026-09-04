@@ -219,12 +219,32 @@ export type ScenaCoda = {
   id: number;
   idx: number;
   prompt: string | null;
+  /**
+   * Cosa si vede, scritto a mano. Su un INSERTO è l'unico testo che esiste:
+   * un b-roll non ha battuta, e chi lo aggiunge dallo Storyboard scrive lì.
+   */
+  direttive?: string | null;
   start_image_url: string | null;
   video_url: string | null;
   status: string | null;
   /** l'inserto b-roll porta l'indice della madre: serve a metterlo DOPO di lei */
   parent_scene_id?: number | null;
 };
+
+/**
+ * La regia con cui si gira questa scena.
+ *
+ * Su una battuta è `prompt` e basta. Su un INSERTO vale anche `direttive`,
+ * perché è lì che finisce quello che scrivi nel riquadro B-ROLL: gli inserti
+ * aggiunti a mano nascevano senza `prompt`, quindi il piano li scartava come
+ * «scene senza regia» e «Genera tutto» li saltava **in silenzio** — l'ad
+ * usciva senza gli inserti e niente lo diceva.
+ */
+export function regiaScena(s: Pick<ScenaCoda, "prompt" | "direttive" | "parent_scene_id">): string {
+  const p = (s.prompt ?? "").trim();
+  if (p) return p;
+  return s.parent_scene_id ? (s.direttive ?? "").trim() : "";
+}
 
 /**
  * Cosa serve a un progetto, scena per scena.
@@ -242,7 +262,7 @@ export type ScenaCoda = {
 export function pianoAccodamento(scene: ScenaCoda[]): { scene_id: number; tipo: TipoVoce; ordine: number }[] {
   const voci: { scene_id: number; tipo: TipoVoce; ordine: number }[] = [];
   for (const s of scene) {
-    const conRegia = (s.prompt ?? "").trim() !== "";
+    const conRegia = regiaScena(s) !== "";
     if (s.status === "ritocco") {
       // La scena di una variante: la clip c'è e dice le parole di prima.
       voci.push({ scene_id: s.id, tipo: "lipsync", ordine: 2000 + s.idx });

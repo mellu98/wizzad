@@ -15,6 +15,7 @@ import { brandAttivo } from "@/lib/brand";
 import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
 import { regolaInserto } from "@/lib/studio/broll-regole";
+import { deduciMani } from "@/lib/studio/mani";
 
 export type EsitoBroll = { ok: boolean; creati: number; nota?: string | null; error?: string };
 
@@ -50,6 +51,11 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
   const { data: esistenti } = await supabase.from("studio_scenes")
     .select("parent_scene_id").eq("project_id", pid).eq("brand", BRAND).not("parent_scene_id", "is", null);
   const gia = new Set(((esistenti as { parent_scene_id: number }[]) ?? []).map((x) => x.parent_scene_id));
+
+  // Il tipo di attività serve a dedurre le mani: un infobusiness non ha un
+  // prodotto fisico da mostrare, un e-commerce quasi sempre sì.
+  const accB = await supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
+  const tipo = (accB.data as { tipo_attivita: string | null } | null)?.tipo_attivita ?? null;
 
   const { secrets, config } = await resolveCreds("claude");
   const apiKey = secrets.api_key;
@@ -134,7 +140,10 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
       brand: BRAND, project_id: pid, parent_scene_id: madre.id,
       idx: madre.idx, beat: "B-roll", speech: null,
       duration_s: Math.min(6, Math.max(3, Math.round(Number(i.secondi) || 4))),
-      audio_mode: "muta", shot: "libere", avatar_id: null,
+      audio_mode: "muta", avatar_id: null,
+      // Le mani si deducono da cosa mostra l'inserto: se è il prodotto, le
+      // sue foto vere devono poter entrare come riferimenti (mani.ts).
+      shot: deduciMani({ scelta: null, speech: null, regia: i.cosa, tipoAttivita: tipo }).mani,
       direttive: [i.cosa, i.perche ? `(${i.perche})` : null].filter(Boolean).join(" "),
       prompt: i.cosa,
       status: "draft",
