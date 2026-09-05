@@ -14542,6 +14542,36 @@ body:has(.lp2) { background: #faf9f6; }
 .sb-broll-mini { width: 34px; height: 44px; object-fit: cover; border-radius: 6px; }
 .sb-broll-ok { font-size: 11.5px; color: var(--good); }
 
+/* La chat della Direzione: si parla all'ad e l'ad cambia. Chiusa di default —
+   una schermata che si apre con una chat aperta suggerisce che sia l'unica
+   strada, e quasi sempre il gesto giusto è il controllo che hai già sotto. */
+.dch { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.dch.on { border-color: var(--accent); }
+.dch-testa { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 12px 14px;
+  background: none; border: 0; color: var(--ink); cursor: pointer; text-align: left; }
+.dch-testa b { font-size: 13.5px; }
+.dch-testa .tk-muted { font-size: 12px; flex: 1; }
+.dch-testa em { font-style: normal; color: var(--ink-muted); }
+.dch-corpo { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px; }
+.dch-sugg { display: flex; flex-wrap: wrap; gap: 6px; }
+.dch-sugg .btn { font-size: 12px; }
+.dch-msgs { display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto; }
+.dch-msg { border-radius: 10px; padding: 9px 11px; font-size: 13px; line-height: 1.5; }
+.dch-msg.user { background: var(--accent-soft); align-self: flex-end; max-width: 80%; }
+.dch-msg.assistant { background: var(--surface-2, rgba(255,255,255,0.03)); border: 1px solid var(--line); }
+.dch-msg.err { border-color: var(--bad); color: var(--bad); }
+.dch-msg.attesa { color: var(--ink-muted); font-style: italic; }
+.dch-testo { white-space: pre-wrap; }
+.dch-azioni { margin-top: 8px; font-size: 12px; }
+.dch-azioni summary { cursor: pointer; color: var(--ink-muted); }
+.dch-azione { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid var(--line); }
+.dch-azione b { flex: none; min-width: 150px; font-weight: 600; }
+.dch-azione.ok b { color: var(--good); }
+.dch-azione.ko b { color: var(--bad); }
+.dch-form { display: flex; gap: 8px; align-items: flex-end; }
+.dch-form textarea { flex: 1; resize: vertical; font: inherit; font-size: 13px; padding: 8px 10px;
+  border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+
 /* «Come si gira qui»: le impostazioni di partenza del brand. */
 .prs { display: flex; flex-direction: column; gap: 16px; }
 .prs-stato {

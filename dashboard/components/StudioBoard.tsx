@@ -13,6 +13,7 @@ import StudioModelli from "@/components/StudioModelli";
 import DirezioneDiagnosi from "@/components/DirezioneDiagnosi";
 import DirezioneCast from "@/components/DirezioneCast";
 import DirezioneBroll from "@/components/DirezioneBroll";
+import DirezioneChat from "@/components/DirezioneChat";
 import StudioVariante from "@/components/StudioVariante";
 import StudioTraduci from "@/components/StudioTraduci";
 import StudioImporta from "@/components/StudioImporta";
@@ -972,6 +973,10 @@ export default function StudioBoard({
           <DirezioneCast progettoId={progettoId} onAggiorna={() => void refresh()} />
           {/* Gli inserti: pochi e dove servono, mai ovunque. */}
           <DirezioneBroll progettoId={progettoId} onAggiorna={() => void refresh()} />
+          {/* Parlare all'ad invece di compilarla: la stessa decisione detta
+              una volta («Anna su tutte le scene parlate») vale trenta gesti
+              sparsi, ed è il punto in cui si smette di farla. */}
+          <DirezioneChat progettoId={progettoId} onAggiorna={() => void refresh()} />
           <p className="sb-dir-guida">
             {t("Quello che vale per TUTTA l'ad si decide qui, una volta: come parla, in che mondo, con che volti e con che motori. Le altre schermate tornano a fare una cosa sola — il copione, la regia, le clip.")}
           </p>

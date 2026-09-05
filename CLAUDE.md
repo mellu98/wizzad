@@ -682,6 +682,21 @@ Il completamento scatta **da solo** dove nascono scene vuote: dopo l'import di u
 
 Nella Direzione vivono anche il **cast** (chi recita, con che voce, con quale inquadratura fissa) e i **b-roll**. La camera fissa si sceglie fra i frame già generati in quell'ad, vive sul progetto (`studio_projects.camere`) e si applica subito alle scene di quell'avatar senza frame.
 
+### La chat della Direzione — si parla all'ad, e l'ad cambia
+
+`components/DirezioneChat.tsx`, rotta `app/api/studio/direzione-chat/`, strumenti in `lib/studio/direzione-chat.ts`. Le altre schermate chiedono una cosa per volta: su un'ad da trenta scene una decisione sola — «Anna su tutte le parlate, il volto via dagli inserti» — diventa trenta gesti, ed è il punto in cui si smette di farla.
+
+Nove strumenti, tutti sull'assetto: volto sulle scene, personaggio nuovo, luogo, ambiente, impostazioni della serie, inserto b-roll, regia riscritta, battuta riscritta, mani dichiarate.
+
+Quattro confini, e sono il motivo per cui si può lasciarla agire:
+
+- **il perimetro è UN progetto.** Scene, volti, luoghi e ambienti si risolvono *dentro* di esso e per nome: il modello non può toccare un'altra ad né inventare un id — un id inventato non fallisce, assegna il volto di nessuno;
+- **la chat non spende.** Cambia assetto, copione e regie (tutto testo); immagini, clip e voci restano i bottoni col prezzo scritto sopra. Un'AI che decide da sola di pagare venti clip è il modo più rapido di svuotare un conto;
+- **ogni scrittura si rilegge**, e il risultato che torna al modello è quello che c'è nel database — la regola dell'executor di Hermes;
+- **la battuta è del CEO**: si riscrive solo su richiesta esplicita, e la risposta dichiara che la clip già girata dice ancora quella di prima.
+
+L'uscita è `motore`: le regie che scrive vanno in inglese perché le esegue un modello video, tutto il resto resta italiano. Fonte `studio-direzione-chat` in `ai_usage`, storia nel browser, nessuna tabella nuova.
+
 ### «Come si gira qui» — il preset del brand
 
 Misurato su 31 ads reali: il formato era **sempre** lo stesso, il set mancava in **29 su 31**, l'ambiente in tutte, il motore immagini in 30. Ogni impostazione era o sempre uguale — e allora chiederla a ogni ad è rumore — o sempre vuota, e allora è il buco della coerenza che si scopre in montaggio.
