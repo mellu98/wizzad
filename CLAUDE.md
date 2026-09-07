@@ -929,6 +929,21 @@ Studiando come lavorano gli strumenti dedicati (Starpop e le sue skill) è emers
 
 Regola ferma: **il blocco di stile apre il prompt**. Messo in coda il modello lo tratta come una nota a margine e produce la sua estetica di default — era così fino a questa versione.
 
+### Il testo dentro l'immagine, e l'italiano
+
+Su una statica il testo **è** l'ad, e il punto in cui i motori sbagliano non è quello che ci si aspetta. Misurato su Flux 2 con un hook italiano vero (job 885, 04/09/2026):
+
+- gli **accenti escono giusti** — `é è à È` e il simbolo `€` resi correttamente al primo colpo;
+- le **parole italiane si rompono**: «svegli» è diventato «sveggi», «così» è diventato «cosìì». Il modello disegna forme di parole che conosce poco, e una lettera in più non si vede finché non la si legge.
+
+Da qui due regole. La prima sta in `lib/studio/testo-immagine.ts` (**puro**, prove in `scripts/prova-testo-immagine.ts`) e distingue due problemi che sembrano uno solo: la **punteggiatura tipografica** si normalizza (apostrofo curvo, caporali, puntini di sospensione, trattino lungo, spazi unificatori) perché è lo stesso testo senza i glifi che escono storti; gli **accenti non si toccano** — «perche'» non è italiano, è un ripiego da tastiera — e si **dichiarano al modello uno per uno**, perché «scrivi gli accenti» il modello lo tratta come decorazione. La seconda non è codice: **il testo di una statica si rilegge nell'immagine prima di pubblicarla**, e le parole corte e comuni sono le più sicure.
+
+### I motori Flux su KIE
+
+`flux-2/pro-text-to-image` (da zero), `flux-2/pro-image-to-image` e `flux-2/flex-image-to-image` (1-8 riferimenti in `input_urls`, la variante flex è quella per la tipografia). Prompt fino a 5.000 caratteri, `resolution` 1K o 2K.
+
+**Flux 3 non è chiamabile**: KIE lo ha annunciato ma è in early access a fasi, senza id pubblici né schema di input. Un id inventato non fallisce al build — fallisce al primo job, dopo aver prenotato il budget (è già successo con `google/veo3-fast`, che resta in catalogo disattivato per questo). Quando gli id usciranno, Flux 3 entra come una **riga** di `ai_models`: aggiungere un motore non è un deploy.
+
 ### Le regole dei prompt video
 
 Da `lib/studio/prompting.ts`, e nessuna delle due si intuisce guardando il risultato:

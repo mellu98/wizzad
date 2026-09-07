@@ -15,6 +15,7 @@
 
 import { lingua, LINGUA_DEFAULT } from "@/lib/lingue";
 import { NON_DERIVARE, VOCI_DISTINTE } from "@/lib/studio/formati";
+import { normalizzaPerImmagine, istruzioneAccenti } from "@/lib/studio/testo-immagine";
 
 // ── 1. Il budget di parole ────────────────────────────────────────────────
 // Tabella dal riferimento. Non è lineare: le clip lunghe reggono un parlato
@@ -187,14 +188,24 @@ export function promptStatica(opts: {
   personaggio?: string | null;
   fisicita?: string | null;
 }): string {
-  const testi = opts.testi.filter((t) => (t.testo ?? "").trim());
+  // Il testo passa da `testo-immagine.ts` prima di entrare nel prompt: la
+  // punteggiatura tipografica (apostrofo curvo, caporali, puntini di
+  // sospensione) si normalizza — è lo stesso testo, senza i glifi che i motori
+  // rendono storti — mentre gli accenti restano e vengono ELENCATI uno per
+  // uno. Dire «scrivi gli accenti» non basta: il modello li tratta come
+  // decorazione, e «perché» esce «perche».
+  const testi = opts.testi
+    .map((t) => ({ ruolo: t.ruolo, testo: normalizzaPerImmagine(t.testo ?? "") }))
+    .filter((t) => t.testo);
+  const accenti = istruzioneAccenti(testi.map((t) => t.testo));
   const blocco = testi.length
     ? [
         `TEXT RENDERED IN THE IMAGE — language: ${opts.lingua}. Spell every character exactly as written, accents included:`,
-        ...testi.map((t) => `- ${t.ruolo}: "${t.testo.trim()}"`),
+        ...testi.map((t) => `- ${t.ruolo}: "${t.testo}"`),
+        accenti,
         "Do not add, translate, shorten or rephrase any of it. Do not invent extra text, logos, badges, ratings or watermarks.",
         "Typography: clean bold sans-serif, high contrast against what sits behind it, safe margins, readable at thumbnail size on a phone.",
-      ].join("\n")
+      ].filter(Boolean).join("\n")
     : "No text anywhere in the image.";
 
   return [
