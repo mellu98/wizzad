@@ -15,17 +15,35 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
+import type { BloccanteAzione } from "@/lib/studio/completa-direzione";
 
 type Diagnosi = {
   totale: number; senzaVolto: number; senzaLuogo: number; senzaMani: number;
   senzaVoce: number; senzaFrame: number; dueVoci: boolean;
   patch: { id: number; campi: Record<string, unknown>; perche: string[] }[];
   bloccanti: string[];
+  /** stessi indici di `bloccanti`: vedi lib/studio/completa-direzione.ts */
+  bloccantiAzioni?: (BloccanteAzione | null)[];
 };
 
-export default function DirezioneDiagnosi({ progettoId, onFatto }: {
+export default function DirezioneDiagnosi({ progettoId, onFatto, onNavigaBloccante }: {
   progettoId: number;
   onFatto?: () => void;
+  /**
+   * TODO(StudioBoard.tsx — non toccato da questo lavoro): oggi nessuno passa
+   * questa prop, quindi il click su un bloccante ricade sul fallback DOM qui
+   * sotto (cerca `id="dir-<azione>"` e ci scorre sopra) — che è un no-op
+   * finché quegli id non esistono. Per farlo funzionare davvero, StudioBoard
+   * dovrebbe passare qui una funzione che: per "avatar" apre/mette a fuoco la
+   * tendina avatar di `StudioModelli` (o le dà `id="dir-avatar"`, visto che
+   * vive nella STESSA tab "direzione"); per "luogo" scorre al select
+   * `Ambiente della serie…` (già nella tab "direzione", riga ~1041 — basta
+   * dargli `id="dir-luogo"`); per "set" chiama `setTab("riferimento")`,
+   * perché `StudioSet` vive in un'ALTRA tab e non è nemmeno montato quando
+   * si è su "direzione" — nessuno scrollIntoView può raggiungerlo, serve il
+   * cambio di tab.
+   */
+  onNavigaBloccante?: (azione: BloccanteAzione) => void;
 }) {
   const t = useT();
   const [d, setD] = useState<Diagnosi | null>(null);
@@ -52,6 +70,18 @@ export default function DirezioneDiagnosi({ progettoId, onFatto }: {
       onFatto?.();
     } finally { setBusy(false); }
   }
+
+  // Il gesto che risolve un bloccante: se chi monta il componente ha dato un
+  // callback, usa quello (è l'unico modo per "set", che vive in un'altra tab
+  // e nessuno scrollIntoView può raggiungere). Senza, il ripiego cerca un
+  // elemento con un id concordato nella STESSA tab — vedi il TODO sulla prop.
+  const vaiA = useCallback((azione: BloccanteAzione) => {
+    if (onNavigaBloccante) { onNavigaBloccante(azione); return; }
+    const el = document.getElementById(`dir-${azione}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.focus({ preventScroll: true });
+  }, [onNavigaBloccante]);
 
   if (!d || d.totale === 0) return null;
   const buchi = d.senzaVolto + d.senzaLuogo + d.senzaMani;
@@ -100,8 +130,21 @@ export default function DirezioneDiagnosi({ progettoId, onFatto }: {
 
       {/* Quello che il completamento NON può decidere da solo: si dice, non
           si indovina. Un automatismo che sceglie al posto tuo su queste è il
-          modo di ritrovarsi un'ad che non è la tua. */}
-      {d.bloccanti.map((b, i) => <p className="dgn-blocca" key={i}>⚠ {b}</p>)}
+          modo di ritrovarsi un'ad che non è la tua.
+          Quando il bloccante ha una destinazione dichiarata (avatar, luogo o
+          set), diventa un gesto invece di solo testo — prima era una frase
+          senza nessun modo di agire su di essa. */}
+      {d.bloccanti.map((b, i) => {
+        const azione = d.bloccantiAzioni?.[i] ?? null;
+        if (!azione) return <p className="dgn-blocca" key={i}>⚠ {b}</p>;
+        return (
+          <button key={i} type="button" className="dgn-blocca" onClick={() => vaiA(azione)}
+            title={t("Vai al controllo che lo risolve")}
+            style={{ background: "none", border: "none", padding: 0, display: "block", width: "100%", textAlign: "left", font: "inherit", color: "inherit", cursor: "pointer" }}>
+            ⚠ {b} <span aria-hidden style={{ textDecoration: "underline" }}>{t("Vai")} →</span>
+          </button>
+        );
+      })}
       {msg && <p className="dgn-msg">{msg}</p>}
     </div>
   );

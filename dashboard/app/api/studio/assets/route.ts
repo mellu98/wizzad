@@ -415,12 +415,19 @@ export async function POST(req: Request) {
     if (voiceId && speech) {
       const sv = await sintetizzaVoce({ testo: speech, voiceId, lingua: linguaScelta });
       if (sv.ok) {
-        await supabase.from("studio_assets").insert({
+        const ins = await supabase.from("studio_assets").insert({
           brand: BRAND, project_id: progettoId, avatar_id: avatarId,
           kind: "audio", url: sv.url, source: "generated", prompt: speech,
           parent_id: radice, meta: { voice_id: sv.voiceId, op: "anima-voce" },
-        });
-        voceUrl = sv.url;
+        }).select("id").maybeSingle();
+        // La voce ElevenLabs è già stata pagata: `voce_url` torna solo se la
+        // riga in libreria esiste davvero, altrimenti si dichiara il motivo
+        // invece di far credere che la traccia sia salvata.
+        if (ins.error || !ins.data) {
+          voceErrore = `Voce generata (${sv.url}, già pagata) ma non salvata in libreria: ${ins.error?.message ?? "riga non confermata"}`;
+        } else {
+          voceUrl = sv.url;
+        }
       } else {
         voceErrore = sv.error;
       }

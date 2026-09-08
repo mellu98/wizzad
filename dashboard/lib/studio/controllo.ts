@@ -172,7 +172,10 @@ export function passi(f: Fatto): Passo[] {
     id: "luogo", titolo: "Dove si gira",
     cosa: "Almeno un luogo con il suo set.",
     senza: "L'ambiente cambia a ogni scena. È la seconda cosa che si vede in montaggio, dopo il volto.",
-    dove: "/studio/preset", cta: "Aggiungi un luogo",
+    // I luoghi si creano in /studio/avatar (sezione "I luoghi ricorrenti"):
+    // /studio/preset SCEGLIE un luogo già fatto, non ne crea uno nuovo — un
+    // link lì non risolveva mai questo bloccante.
+    dove: "/studio/avatar", cta: "Crea un luogo",
     gravita: "migliora", fatto: f.luoghi > 0, quanto: `${f.luoghi}`,
   });
 

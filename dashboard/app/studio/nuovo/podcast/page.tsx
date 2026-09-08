@@ -1,6 +1,7 @@
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { stimaCosto } from "@/lib/studio/providers";
+import { linguaBrand } from "@/lib/lingua-attiva";
 import { Suspense } from "react";
 import PodcastGuidato from "@/components/PodcastGuidato";
 
@@ -26,7 +27,9 @@ export default async function Pagina() {
 
   // Qui si PAGA prima del copione: il set, i due look, le due inquadrature.
   // Cinque immagini messe insieme senza che nessuna dicesse quanto costa.
-  const [costoImg, costoClip] = await Promise.all([stimaCosto("image"), stimaCosto("video")]);
+  const [costoImg, costoClip, linguaDelBrand] = await Promise.all([
+    stimaCosto("image"), stimaCosto("video"), linguaBrand(BRAND),
+  ]);
 
   // Suspense perché il guidato legge ?modo= dalla query: è il confine che
   // Next chiede per useSearchParams, e senza il build lo dichiara.
@@ -37,6 +40,7 @@ export default async function Pagina() {
       luoghi={((luoghi as { id: number; name: string; reference_urls: string[] | null }[]) ?? [])
         .map((l) => ({ id: l.id, name: l.name, reference_urls: l.reference_urls ?? [] }))}
       costoImg={costoImg} costoClip={costoClip}
+      linguaBrand={linguaDelBrand}
     />
     </Suspense>
   );

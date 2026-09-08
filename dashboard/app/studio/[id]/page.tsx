@@ -9,6 +9,7 @@ import { stileById } from "@/lib/studio/styles";
 import { listaModelli, risolviModello } from "@/lib/studio/models";
 import { fotoProdotto } from "@/lib/studio/prodotto-refs";
 import { brandAttivo } from "@/lib/brand";
+import { haFunzione } from "@/lib/funzioni";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     supabase.from("studio_assets")
       .select("id, kind, url, prompt, created_at, scene_id, meta, idx, style, op, parent_id, chosen_id")
       .eq("project_id", pid).order("id", { ascending: false }).limit(200),
-    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
+    supabase.from("v_pool_settimana").select("weekly_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", (await brandAttivo())).order("id"),
     kieConfig(),
     elevenConfig(),
@@ -90,7 +91,11 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
   }
 
   const stile = stileById(progetto.style);
-  const budget = bRes.data as { daily_cap: number; residuo: number; speso: number } | null;
+  // Lo stesso tetto che la prenotazione controlla: la settimana. Leggere
+  // «oggi» qui e «settimana» nel polling dava un badge «Budget a zero» sotto
+  // clip che uscivano regolarmente.
+  const budRow = bRes.data as { weekly_cap: number; residuo: number; speso: number } | null;
+  const budget = budRow ? { cap: Number(budRow.weekly_cap), residuo: Number(budRow.residuo), speso: Number(budRow.speso) } : null;
   const sceneRows = (sRes.data as { prompt: string | null }[] | null) ?? [];
   const conRegia = sceneRows.filter((x) => (x.prompt ?? "").trim()).length;
 
@@ -118,7 +123,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         ? "Accetta le foto dell'avatar: il volto resta lo stesso"
         : "Questo modello NON accetta riferimenti: con un avatar la generazione viene rifiutata",
     },
-    { label: "Budget AI", ok: Number(budget?.daily_cap ?? 0) > 0, href: "/studio/motori", nota: "Tetto a zero = generazioni ferme" },
+    { label: "Budget AI", ok: Number(budget?.cap ?? 0) > 0 && Number(budget?.residuo ?? 0) > 0, href: "/studio/motori", nota: "Tetto a zero o finito = generazioni ferme" },
     {
       label: stile.serveAvatar ? "Avatar con foto" : "Avatar (facoltativo per questo stile)",
       ok: stile.serveAvatar ? avatarPronto : true,
@@ -183,7 +188,9 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
         voceKie={progetto.kie_voice_id ?? null}
         scene={(sRes.data as never[]) ?? []}
         assets={(aRes.data as never[]) ?? []}
-        budget={(bRes.data as never) ?? null}
+        budget={budget}
+        statoProgetto={progetto.status}
+        autoediting={await haFunzione("autoediting", await brandAttivo())}
         stimaImmagine={motoreImg?.stima ?? cfg?.stimaImage ?? 0.05}
         stimaVideo={motoreVid?.stima ?? cfg?.stimaVideo ?? 0.5}
         maxPrompt={motoreVid?.prompt_max ?? null}

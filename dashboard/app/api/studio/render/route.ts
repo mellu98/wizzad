@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { creaRenderJob, statoRenderProgetto } from "@/lib/studio/render";
+import { svegliaWorkerRender } from "@/lib/studio/render-sveglia";
 import { haFunzione } from "@/lib/funzioni";
 import { brandAttivo } from "@/lib/brand";
 
@@ -30,7 +31,11 @@ export async function POST(req: Request) {
     }
     const r = await creaRenderJob(pid);
     if (!r.ok) return NextResponse.json(r, { status: 400 });
-    return NextResponse.json({ ok: true, job: r.job, gia_in_coda: r.gia_in_coda });
+    // Il worker si sveglia subito se l'app sa come chiamarlo; altrimenti
+    // parte al giro a orario, e la risposta lo dichiara: «puoi chiudere la
+    // pagina» vale solo se qualcuno prenderà davvero il job.
+    const sveglia = await svegliaWorkerRender();
+    return NextResponse.json({ ok: true, job: r.job, gia_in_coda: r.gia_in_coda, sveglia });
   }
 
   const job = await statoRenderProgetto(pid);

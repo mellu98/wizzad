@@ -11,18 +11,27 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
+import { LINGUE, nomeLingua } from "@/lib/lingue";
 
 type Framework = {
   id: string; nome: string; fonte: string; quando: string; durata: number;
   sezioni: { label: string; obiettivo: string; durata: number; battute?: number }[];
 };
 
-export default function FrameworkGallery({ framework }: { framework: Framework[] }) {
+export default function FrameworkGallery({ framework, linguaBrand }: {
+  framework: Framework[];
+  /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
+  linguaBrand?: string;
+}) {
   const router = useRouter();
   const t = useT();
   const [aperto, setAperto] = useState<string | null>(null);
   const [nome, setNome] = useState("");
   const [angolo, setAngolo] = useState("");
+  // In che lingua nasce il progetto: vuoto eredita quella del brand, come
+  // ovunque nello Studio. Senza questo campo ogni ad partita da qui usciva
+  // sempre nella lingua di casa, anche quando non era quella giusta.
+  const [lingua, setLingua] = useState("");
   // Il copy subito, di default: è il metodo — struttura dal framework, lingua
   // dalla Bibbia — e il motivo per cui questa pagina esiste. Chi vuole
   // scrivere a mano lo spegne.
@@ -51,7 +60,7 @@ export default function FrameworkGallery({ framework }: { framework: Framework[]
     try {
       const nomeProgetto = nome.trim() || `${f.nome} · ${new Date().toLocaleDateString("it-IT")}`;
       setFase(t("Creo il progetto…"));
-      const p = await post("/api/studio/progetto", { nome: nomeProgetto, scheletro: false });
+      const p = await post("/api/studio/progetto", { nome: nomeProgetto, scheletro: false, ...(lingua ? { lingua } : {}) });
       if (!p.ok) { setErrore(p.error ?? "Progetto non creato"); return; }
       setFase(t("Applico il framework…"));
       const a = await post("/api/studio/flow", { azione: "applica", progetto_id: p.id, flow: f.id });
@@ -103,6 +112,11 @@ export default function FrameworkGallery({ framework }: { framework: Framework[]
                       placeholder={t("Il nome della tua ad (vuoto: lo mette il framework)")} />
                     <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
                       placeholder={t("Angolo — vuoto: lo prende dalla Bibbia")} />
+                    <select value={lingua} onChange={(e) => setLingua(e.target.value)}
+                      title={t("In che lingua parlano le clip")}>
+                      <option value="">🗣 {linguaBrand ? `${t("— del brand")}: ${nomeLingua(linguaBrand)}` : t("Lingua del brand")}</option>
+                      {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
+                    </select>
                     <button className="sb-all" type="button" disabled={busy === f.id}
                       onClick={() => void partiDa(f)}>
                       {busy === f.id ? (fase ?? t("Creo…")) : copySubito ? `✍ ${t("Scrivi l'ad con questo")}` : `✨ ${t("Parti da questo")}`}

@@ -52,15 +52,33 @@ export async function POST(req: Request) {
     // Trascrizione subito, con l'esito vero: se Scribe non risponde il video
     // resta e il transcript si può incollare a mano o riprovare.
     const tr = await trascrivi(url);
+    let salvatoTranscript = true;
+    let erroreSalvataggioTranscript: string | null = null;
     if (tr.ok && tr.testo) {
+      const BRAND = await brandAttivo();
       // Anche i tempi parola per parola: sono quelli che legano ogni frame
       // marcato al pezzo di copy del suo lasso. Un nuovo video azzera la
       // traduzione: apparteneva al transcript vecchio.
-      await supabase.from("studio_projects")
+      const upd = await supabase.from("studio_projects")
         .update({ reference_transcript: tr.testo, reference_words: tr.parole ?? null, reference_translation: null })
-        .eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
+        .eq("id", body.progetto_id).eq("brand", BRAND);
+      if (upd.error) {
+        salvatoTranscript = false;
+        erroreSalvataggioTranscript = upd.error.message;
+      } else {
+        // Rilettura: Scribe è già stato pagato, quindi `salvato:false` deve
+        // riflettere il DB vero, non la sola assenza di eccezioni.
+        const back = await supabase.from("studio_projects").select("reference_transcript").eq("id", body.progetto_id).eq("brand", BRAND).maybeSingle();
+        salvatoTranscript = (back.data as { reference_transcript: string | null } | null)?.reference_transcript === tr.testo;
+        if (!salvatoTranscript) erroreSalvataggioTranscript = "la rilettura non conferma il transcript salvato";
+      }
     }
-    return NextResponse.json({ ok: true, url, trascritto: tr.ok, transcript: tr.testo ?? null, errore_trascrizione: tr.ok ? null : tr.error });
+    return NextResponse.json({
+      ok: true, url, trascritto: tr.ok, transcript: tr.testo ?? null,
+      errore_trascrizione: tr.ok ? null : tr.error,
+      salvato: salvatoTranscript,
+      ...(erroreSalvataggioTranscript ? { errore_salvataggio_transcript: `Trascrizione già pagata, ma non salvata sul progetto: ${erroreSalvataggioTranscript}` } : {}),
+    });
   }
 
   if (body.azione === "trascrivi") {
@@ -70,10 +88,26 @@ export async function POST(req: Request) {
     if (!url) return NextResponse.json({ ok: false, error: "Nessun video di riferimento caricato" }, { status: 400 });
     const tr = await trascrivi(url);
     if (!tr.ok) return NextResponse.json({ ok: false, error: tr.error }, { status: 400 });
-    await supabase.from("studio_projects")
+    const BRAND = await brandAttivo();
+    const upd = await supabase.from("studio_projects")
       .update({ reference_transcript: tr.testo ?? "", reference_words: tr.parole ?? null, reference_translation: null })
-      .eq("id", body.progetto_id).eq("brand", (await brandAttivo()));
-    return NextResponse.json({ ok: true, transcript: tr.testo });
+      .eq("id", body.progetto_id).eq("brand", BRAND);
+    let salvato = !upd.error;
+    let motivo: string | null = upd.error?.message ?? null;
+    if (salvato) {
+      // Rilettura: Scribe è già stato pagato, quindi `ok:true` deve
+      // riflettere il DB vero, non la sola assenza di eccezioni.
+      const back = await supabase.from("studio_projects").select("reference_transcript").eq("id", body.progetto_id).eq("brand", BRAND).maybeSingle();
+      salvato = (back.data as { reference_transcript: string | null } | null)?.reference_transcript === (tr.testo ?? "");
+      if (!salvato) motivo = "la rilettura non conferma il transcript salvato";
+    }
+    if (!salvato) {
+      return NextResponse.json({
+        ok: false, error: `Trascrizione fatta (già pagata) ma non salvata sul progetto: ${motivo}`,
+        transcript: tr.testo ?? null, salvato: false,
+      }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, transcript: tr.testo, salvato: true });
   }
 
   // Un'immagine dal computer entra in libreria come asset a se': senza

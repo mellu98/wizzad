@@ -9,6 +9,7 @@ import { diagnosiStudio } from "@/lib/studio/diagnosi";
 import { avvisiStudio } from "@/lib/studio/avvisi";
 import { statoAd, contaScene } from "@/lib/studio/stato-ad";
 import { brandAttivo } from "@/lib/brand";
+import { linguaBrand } from "@/lib/lingua-attiva";
 import { tradutt } from "@/lib/i18n/attiva";
 import Testata from "@/components/Testata";
 import OnboardingPercorso from "@/components/OnboardingPercorso";
@@ -50,7 +51,7 @@ export default async function StudioPage() {
   lunedi.setHours(0, 0, 0, 0);
   lunedi.setDate(lunedi.getDate() - ((lunedi.getDay() + 6) % 7));
 
-  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, statoRes, assetRes, settRes] = await Promise.all([
+  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, statoRes, assetRes, settRes, linguaDelBrand] = await Promise.all([
     supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio, bozza_percorso, bozza, tipo").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
@@ -77,6 +78,7 @@ export default async function StudioPage() {
     supabase.from("studio_assets").select("kind").eq("brand", BRAND).eq("source", "generated").limit(500),
     // La settimana vera: le generazioni riuscite, giorno per giorno.
     supabase.from("studio_jobs").select("created_at, status, kind").eq("brand", BRAND).gte("created_at", lunedi.toISOString()),
+    linguaBrand(BRAND),
   ]);
 
   // Gli angoli della Bibbia: si sceglie da lì quando non se ne scrive uno nuovo.
@@ -179,6 +181,7 @@ export default async function StudioPage() {
         avatars={avatars} angoli={angoliBibbia}
         cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))}
         recenti={recenti}
+        linguaBrand={linguaDelBrand}
         banner
       />
 
@@ -227,7 +230,7 @@ export default async function StudioPage() {
             <h3>{t("Progetti")}</h3>
             <span className="crt-head-destra">
               <StudioCartelle />
-              <StudioNewProject avatars={avatars} angoli={angoliBibbia} cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))} recenti={recenti} />
+              <StudioNewProject avatars={avatars} angoli={angoliBibbia} cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))} recenti={recenti} linguaBrand={linguaDelBrand} />
             </span>
           </div>
           {progetti.length === 0 ? (

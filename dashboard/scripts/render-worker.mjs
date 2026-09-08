@@ -5,6 +5,7 @@
 //
 //   node scripts/render-worker.mjs https://<dominio>/api/studio/callback/render/<token>
 //   node scripts/render-worker.mjs <url> --loop     # resta in ascolto, un job al minuto
+//   node scripts/render-worker.mjs <url> --drain    # svuota la coda ed esce (GitHub Actions)
 //
 // Il token è lo stesso del collettore (derivato dal segreto di firma): si
 // legge una volta da chi amministra e si passa nell'URL. Il ciclo:
@@ -28,6 +29,11 @@ import { execSync } from "node:child_process";
 
 const base = process.argv[2];
 const loop = process.argv.includes("--loop");
+// `--drain`: prendi tutto quello che c'è in coda, poi esci. È il modo giusto
+// per un runner che ha un tempo massimo (GitHub Actions): `--loop` non
+// finirebbe mai, un giro solo lascerebbe indietro il secondo job.
+const drain = process.argv.includes("--drain");
+const DRAIN_MAX = Number(process.env.RENDER_DRAIN_MAX ?? 6);
 if (!base || !/^https?:\/\//.test(base)) {
   console.error("Uso: node render-worker.mjs https://<dominio>/api/studio/callback/render/<token> [--loop]");
   process.exit(1);
@@ -97,6 +103,14 @@ if (loop) {
     const lavorato = await unGiro().catch((e) => { console.error(e); return false; });
     await new Promise((r) => setTimeout(r, lavorato ? 2_000 : 60_000));
   }
+} else if (drain) {
+  let fatti = 0;
+  for (let i = 0; i < DRAIN_MAX; i++) {
+    const lavorato = await unGiro().catch((e) => { console.error(e); return false; });
+    if (!lavorato) break;
+    fatti += 1;
+  }
+  console.log(`Svuotata: ${fatti} job in questo giro.`);
 } else {
   await unGiro();
 }

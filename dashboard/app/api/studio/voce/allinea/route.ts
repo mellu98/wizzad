@@ -72,10 +72,14 @@ export async function POST(req: Request) {
   // Ogni scena riceve il SUO pezzo: stesso file, tempi diversi. Non si taglia
   // l'audio in file separati — il montaggio legge i tempi, e un file solo
   // resta la presa unica che era.
+  //
+  // La trascrizione è già pagata quando arriviamo qui: un update silenzioso
+  // che fallisce lascerebbe la scena senza audio dietro un `ok:true`.
   let incerte = 0;
+  const erroriScene: { idx: number; errore: string }[] = [];
   for (const t of tagli) {
     if (t.incerto) incerte++;
-    await supabase.from("studio_scenes").update({
+    const upd = await supabase.from("studio_scenes").update({
       audio_url: url,
       audio_mode: "parlata",
       // La durata della scena diventa quella VERA della lettura: è il motivo
@@ -83,6 +87,7 @@ export async function POST(req: Request) {
       duration_s: Math.max(2, Math.min(30, Math.round(t.a - t.da))),
       updated_at: new Date().toISOString(),
     }).eq("id", t.id).eq("brand", BRAND);
+    if (upd.error) erroriScene.push({ idx: t.idx, errore: upd.error.message });
   }
 
   await supabase.from("audio_assets").upsert({
@@ -91,6 +96,21 @@ export async function POST(req: Request) {
     storage_url: url, parole,
     params_json: { tagli },
   }, { onConflict: "brand,text_hash" });
+
+  // Rilettura: `ok:true` solo se il DB conferma davvero l'audio scritto su
+  // ogni scena, non perché nessuna chiamata ha sollevato un'eccezione.
+  const back = await supabase.from("studio_scenes").select("id, audio_url")
+    .eq("project_id", pid).eq("brand", BRAND).in("id", tagli.map((t) => t.id));
+  const confermate = ((back.data as { id: number; audio_url: string | null }[]) ?? [])
+    .filter((s) => s.audio_url === url).length;
+
+  if (erroriScene.length > 0 || confermate < tagli.length) {
+    return NextResponse.json({
+      ok: false,
+      error: `La lettura è già trascritta e pagata, ma il salvataggio sulle scene è riuscito solo per ${confermate}/${tagli.length} (${erroriScene[0]?.errore ?? "la rilettura non conferma tutte le scritture"}). Riprova: la trascrizione resta buona e non va rifatta.`,
+      tagli, scene: tagli.length, scritte: confermate, errori_scene: erroriScene,
+    }, { status: 500 });
+  }
 
   return NextResponse.json({
     ok: true, tagli, scene: tagli.length, incerte,

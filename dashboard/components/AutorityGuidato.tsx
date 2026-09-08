@@ -22,7 +22,7 @@ import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
-import { LINGUE } from "@/lib/lingue";
+import { LINGUE, nomeLingua } from "@/lib/lingue";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
 type Battuta = { speech: string; durata: number; prova: string | null };
@@ -36,8 +36,10 @@ const PASSI = [
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
 
-export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
+export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBrand }: {
   avatars: Avatar[]; costoImg: number; costoClip: number;
+  /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
+  linguaBrand?: string;
 }) {
   const router = useRouter();
   const [passo, setPasso] = useState<1 | 2 | 3 | 4>(1);
@@ -418,7 +420,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip }: {
             <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome dell'ad" />
             <div className="pgd-fields">
               <select value={lingua} onChange={(e) => setLingua(e.target.value)}>
-                <option value="">🗣 Lingua — quella del brand</option>
+                <option value="">🗣 {linguaBrand ? `— del brand: ${nomeLingua(linguaBrand)}` : "Lingua — quella del brand"}</option>
                 {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
               </select>
             </div>

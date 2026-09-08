@@ -20,7 +20,7 @@ import ProveGenerate from "@/components/ProveGenerate";
 import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
-import { LINGUE } from "@/lib/lingue";
+import { LINGUE, nomeLingua } from "@/lib/lingue";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
 type Battuta = { ruolo: "conduce" | "ospite"; speech: string; durata: number; indicazione: string | null; spezzata?: boolean };
@@ -42,7 +42,7 @@ const passiPer = (singolo: boolean) => [
 
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
 
-export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, costoClip = 0 }: {
+export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, costoClip = 0, linguaBrand }: {
   avatars: Avatar[];
   /** i luoghi già bloccati del brand: riusarne uno è gratis e coerente */
   luoghi?: { id: number; name: string; reference_urls: string[]; angolazioni?: { angolo: string; url: string }[] }[];
@@ -50,6 +50,8 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   costoImg?: number;
   /** quanto costa una clip: serve al conto della prova pilota */
   costoClip?: number;
+  /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
+  linguaBrand?: string;
 }) {
   const router = useRouter();
   const query = useSearchParams();
@@ -1054,7 +1056,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
             <div className="pgd-fields">
               <select value={linguaAd} onChange={(e) => setLinguaAd(e.target.value)}
                 title="In che lingua PARLANO le clip">
-                <option value="">🗣 Lingua parlata — quella del brand</option>
+                <option value="">🗣 {linguaBrand ? `— del brand: ${nomeLingua(linguaBrand)}` : "Lingua parlata — quella del brand"}</option>
                 {LINGUE.map((l) => <option key={l.id} value={l.id}>🗣 {l.bandiera} {l.nome}</option>)}
               </select>
               <select value={mercato} onChange={(e) => setMercato(e.target.value)}

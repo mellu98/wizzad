@@ -34,6 +34,14 @@ export type Scelte = {
   formato: "9:16" | "1:1" | "16:9";
   luogo: string | null;
   nome: string;
+  /**
+   * Il mondo visivo degli inserti nel ramo autority — dal catalogo di
+   * `lib/studio/stili-broll.ts`. Il modello non lo sceglie: non è nel tool
+   * schema qui sotto, perché è una decisione estetica che si fa GUARDANDO
+   * le opzioni, come nel percorso guidato. Arriva dal client solo quando il
+   * framework è «autority» e la persona l'ha scelto nella pagina.
+   */
+  stile_broll?: string | null;
   /** perché ha scelto così, campo per campo: è ciò che rende correggibile la scelta */
   perche: { framework?: string; avatar?: string; stile?: string; formato?: string };
 };

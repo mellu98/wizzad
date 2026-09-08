@@ -63,7 +63,8 @@ export async function POST(req: Request) {
     }));
 
     const brandCorrente = await brandAttivo();
-    await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrente);
+    const del = await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrente);
+    if (del.error) return NextResponse.json({ ok: false, error: `Cancellazione scene fallita: ${del.error.message}` }, { status: 500 });
     const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => ({
       brand: brandCorrente, project_id: pid, idx: i + 1,
       speech: s.speech, duration_s: s.durata, status: "draft",

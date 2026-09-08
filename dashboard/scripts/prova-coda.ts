@@ -193,6 +193,21 @@ prova("l'inserto vuoto resta vuoto",
     p2.some((v) => v.scene_id === 21 && v.tipo === "video"));
 }
 
+{
+  // Un secondo «Genera tutto» con un frame ancora in volo non ne accoda un
+  // secondo: doppio addebito, e vinceva l'ultimo a scrivere l'URL.
+  const p3 = pianoAccodamento([
+    { id: 30, idx: 1, prompt: "regia", start_image_url: null, video_url: null, status: "draft" },
+    { id: 31, idx: 2, prompt: "regia", start_image_url: "f.png", video_url: null, status: "draft" },
+  ], { immagine: new Set([30]), video: new Set([31]) });
+  prova("il frame in volo non si riaccoda", !p3.some((v) => v.scene_id === 30 && v.tipo === "immagine"));
+  prova("…ma la sua clip sì: aspetterà il frame all'avvio", p3.some((v) => v.scene_id === 30 && v.tipo === "video"));
+  prova("la clip in volo non si riaccoda", !p3.some((v) => v.scene_id === 31));
+  prova("senza in-volo il piano è quello di sempre", pianoAccodamento([
+    { id: 30, idx: 1, prompt: "regia", start_image_url: null, video_url: null, status: "draft" },
+  ]).length === 2);
+}
+
 prova("le immagini vengono prima delle clip, i ridoppi in fondo",
   Math.max(...piano.filter((v) => v.tipo === "immagine").map((v) => v.ordine)) <
   Math.min(...piano.filter((v) => v.tipo === "video").map((v) => v.ordine)) &&

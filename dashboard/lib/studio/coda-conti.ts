@@ -259,8 +259,20 @@ export function regiaScena(s: Pick<ScenaCoda, "prompt" | "direttive" | "parent_s
  * clip di una scena il cui frame non è ancora arrivato non parte comunque:
  * lo dice `prontaPerAvvio`, non la posizione in coda.
  */
-export function pianoAccodamento(scene: ScenaCoda[]): { scene_id: number; tipo: TipoVoce; ordine: number }[] {
+export function pianoAccodamento(
+  scene: ScenaCoda[],
+  /**
+   * Le scene con una generazione GIÀ in volo, per tipo: non si riaccodano.
+   * Il piano guardava solo `start_image_url`/`video_url`, e un secondo
+   * «Genera tutto» — o due schede aperte — mentre un frame era ancora in
+   * generazione metteva in coda un secondo frame per la stessa scena: doppio
+   * addebito, e vinceva l'ultimo a scrivere l'URL.
+   */
+  inVolo: { immagine?: Set<number>; video?: Set<number> } = {},
+): { scene_id: number; tipo: TipoVoce; ordine: number }[] {
   const voci: { scene_id: number; tipo: TipoVoce; ordine: number }[] = [];
+  const frameInVolo = inVolo.immagine ?? new Set<number>();
+  const clipInVolo = inVolo.video ?? new Set<number>();
   for (const s of scene) {
     const conRegia = regiaScena(s) !== "";
     if (s.status === "ritocco") {
@@ -274,8 +286,8 @@ export function pianoAccodamento(scene: ScenaCoda[]): { scene_id: number; tipo: 
     // lei. Mezzo posto dopo: se i crediti finiscono a metà batch è meglio
     // avere il parlato senza inserti che gli inserti senza parlato.
     const pos = s.idx + (s.parent_scene_id ? 0.5 : 0);
-    if (!s.start_image_url) voci.push({ scene_id: s.id, tipo: "immagine", ordine: pos });
-    if (!s.video_url) voci.push({ scene_id: s.id, tipo: "video", ordine: 1000 + pos });
+    if (!s.start_image_url && !frameInVolo.has(s.id)) voci.push({ scene_id: s.id, tipo: "immagine", ordine: pos });
+    if (!s.video_url && !clipInVolo.has(s.id)) voci.push({ scene_id: s.id, tipo: "video", ordine: 1000 + pos });
   }
   return voci;
 }

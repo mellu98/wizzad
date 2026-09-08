@@ -157,6 +157,14 @@ export async function consegnaRender(
   await supabase.from("studio_render_jobs")
     .update({ stato: "fatto", video_url: esito.publicUrl, errore: null, aggiornato_il: new Date().toISOString() })
     .eq("id", jobId).eq("stato", "preso");
+
+  // L'ad è PRONTA: è l'unico evento verificato — un MP4 riletto nello
+  // storage — che merita di scrivere `ready` sul progetto. Nessun altro punto
+  // del codice lo faceva: 11 ad con tutte le clip restavano «draft» a vita, e
+  // il tracker in cima alla pagina non diceva mai «hai finito».
+  await supabase.from("studio_projects")
+    .update({ status: "ready", updated_at: new Date().toISOString() })
+    .eq("id", job.project_id).eq("brand", job.brand);
   return { ok: true };
 }
 

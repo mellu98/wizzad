@@ -78,7 +78,17 @@ export async function accodaProgetto(
   // conferma. È l'unica revisione del flusso che salta un conto: i frame
   // costano centesimi, le clip mezzo euro l'una — rivedere 8 immagini prima
   // di pagare 60 secondi di clip è il gesto più economico dello Studio.
-  const pianoIntero = pianoAccodamento(scene);
+  // Cosa è già in volo per queste scene: i job del fornitore ancora aperti.
+  // Senza questo, ripremere «Genera tutto» con un frame in generazione ne
+  // accodava un secondo (vedi `pianoAccodamento`).
+  const { data: jobsAperti } = await supabase.from("studio_jobs")
+    .select("scene_id, kind").eq("project_id", progettoId).eq("brand", BRAND)
+    .in("status", ["queued", "running"]).not("scene_id", "is", null);
+  const inVolo = { immagine: new Set<number>(), video: new Set<number>() };
+  for (const j of ((jobsAperti as { scene_id: number; kind: string }[]) ?? [])) {
+    (j.kind === "video" ? inVolo.video : inVolo.immagine).add(j.scene_id);
+  }
+  const pianoIntero = pianoAccodamento(scene, inVolo);
   const piano = opts.fase === "frame"
     ? pianoIntero.filter((v) => v.tipo === "immagine")
     : pianoIntero;
@@ -292,7 +302,7 @@ export async function avanzaCoda(limite = 6): Promise<EsitoAvanzamento> {
     try {
       await eseguiVoce(voce, esito);
     } catch (e) {
-      await chiudi(voce.id, "fallita", e instanceof Error ? e.message : String(e));
+      await chiudi(voce.id, "fallita", e instanceof Error ? e.message : String(e), voce.scene_id);
       esito.fallite += 1;
     }
   }
@@ -332,7 +342,7 @@ async function eseguiVoce(voce: RigaCoda, esito: EsitoAvanzamento): Promise<void
 
   if (pronta.esito === "aspetta") {
     if (attesaScaduta(voce.creato_il, ADESSO())) {
-      await chiudi(voce.id, "fallita", `${pronta.motivo} — e dopo 40 minuti non sta arrivando: la sua generazione è fallita o non è mai partita`);
+      await chiudi(voce.id, "fallita", `${pronta.motivo} — e dopo 40 minuti non sta arrivando: la sua generazione è fallita o non è mai partita`, voce.scene_id);
       esito.fallite += 1;
       return;
     }
@@ -368,7 +378,7 @@ async function eseguiVoce(voce: RigaCoda, esito: EsitoAvanzamento): Promise<void
   const decisione = riprova(r.error, voce.tentativi);
 
   if (decisione.azione === "arrenditi") {
-    await chiudi(voce.id, "fallita", `${r.error} (${decisione.motivo})`);
+    await chiudi(voce.id, "fallita", `${r.error} (${decisione.motivo})`, voce.scene_id);
     esito.fallite += 1;
     return;
   }
@@ -396,9 +406,18 @@ async function eseguiVoce(voce: RigaCoda, esito: EsitoAvanzamento): Promise<void
   }).eq("id", voce.id);
 }
 
-async function chiudi(id: number, stato: "fatta" | "fallita", motivo: string): Promise<void> {
-  await getServerSupabase().from("studio_coda")
+async function chiudi(id: number, stato: "fatta" | "fallita", motivo: string, sceneId?: number | null): Promise<void> {
+  const sb = getServerSupabase();
+  await sb.from("studio_coda")
     .update({ stato, errore: motivo, aggiornato_il: ADESSO() }).eq("id", id);
+  // Una voce fallita si legge SULLA SCENA: `studio_coda.errore` lo mostrava
+  // solo il log del lotto in corso, e al reload spariva. La scena è l'unico
+  // posto che la pagina rilegge sempre — e senza, «Genera tutto» sembrava
+  // aver saltato la scena senza una ragione.
+  if (stato === "fallita" && sceneId) {
+    await sb.from("studio_scenes").update({ status: "error", error: motivo.slice(0, 1000) })
+      .eq("id", sceneId).in("status", ["draft", "generating", "error"]);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────

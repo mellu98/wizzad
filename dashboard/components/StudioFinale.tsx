@@ -40,7 +40,11 @@ export default function StudioFinale({
   const [busy, setBusy] = useState(false);
   const [pacchetto, setPacchetto] = useState<Record<string, string> | null>(null);
   const [voce, setVoce] = useState(voceUnica);
-  type RenderJob = { stato: string; video_url: string | null; errore: string | null };
+  type RenderJob = { stato: string; video_url: string | null; errore: string | null; creato_il?: string; aggiornato_il?: string };
+  // Come è stato svegliato il worker all'ultimo accodamento: «dispatch» parte
+  // entro un minuto, «orario» al prossimo giro (ogni due ore). Si dice,
+  // perché «puoi chiudere la pagina» vale solo se qualcuno prenderà il job.
+  const [sveglia, setSveglia] = useState<{ ok: boolean; via: string; motivo?: string } | null>(null);
   const [renderJob, setRenderJob] = useState<RenderJob | null>(null);
   const [renderBusy, setRenderBusy] = useState(false);
 
@@ -70,6 +74,7 @@ export default function StudioFinale({
       }).then((x) => x.json());
       if (!r.ok) { setMsg(r.error ?? "render non accodato"); return; }
       setRenderJob(r.job as RenderJob);
+      if (r.sveglia) setSveglia(r.sveglia as { ok: boolean; via: string; motivo?: string });
       for (let i = 0; i < 60; i++) {
         await new Promise((res) => setTimeout(res, 10_000));
         const st = await fetch("/api/studio/render", {
@@ -287,13 +292,26 @@ export default function StudioFinale({
           <a className="sb-all" href={renderJob.video_url} target="_blank" rel="noreferrer">⬇ Scarica l'MP4</a>
         )}
       </div>
-      {renderJob && renderJob.stato !== "fatto" && (
-        <p className="tk-muted">
-          {renderJob.stato === "in_attesa" && "Render in coda: appena un worker è libero parte da solo — puoi chiudere la pagina."}
-          {renderJob.stato === "preso" && "Un worker sta montando l'MP4… (qualche minuto: il render è la parte lenta)"}
-          {renderJob.stato === "errore" && `Render fallito: ${renderJob.errore ?? "?"} — sistemata la causa, ripremi il bottone.`}
-        </p>
-      )}
+      {renderJob && renderJob.stato !== "fatto" && (() => {
+        // Da quanto aspetta, detto in minuti: tre render sono rimasti «in
+        // coda» per quindici giorni sotto la frase «parte da solo». Un'attesa
+        // che si conta è un'attesa che si può giudicare.
+        const daMin = renderJob.creato_il ? Math.max(0, Math.round((Date.now() - new Date(renderJob.creato_il).getTime()) / 60_000)) : null;
+        const lunga = daMin != null && daMin > 150;
+        return (
+          <p className={lunga ? "sb-err" : "tk-muted"}>
+            {renderJob.stato === "in_attesa" && (
+              lunga
+                ? `Render in coda da ${Math.round(daMin / 60)} ore e nessun worker l'ha preso: il montaggio automatico non sta girando. Intanto l'ad si chiude con «Monta il video» (pacchetto Remotion) o nell'Editor; chi amministra deve attivare il worker (workflow render-worker su GitHub, segreto RENDER_WORKER_URL).`
+                : sveglia?.ok
+                  ? `Render in coda${daMin != null ? ` da ${daMin} min` : ""}: il worker è stato svegliato, parte entro un minuto e ci mette qualche minuto — puoi chiudere la pagina, torna qui pronto.`
+                  : `Render in coda${daMin != null ? ` da ${daMin} min` : ""}: parte al prossimo giro del worker (ogni due ore)${sveglia?.motivo ? ` — ${sveglia.motivo}` : ""}. Puoi chiudere la pagina, torna qui pronto.`
+            )}
+            {renderJob.stato === "preso" && "Un worker sta montando l'MP4… (qualche minuto: il render è la parte lenta)"}
+            {renderJob.stato === "errore" && `Render fallito: ${renderJob.errore ?? "?"} — sistemata la causa, ripremi il bottone.`}
+          </p>
+        );
+      })()}
 
       {/* L'ultimo gesto prima di caricare: testo principale, titolo e
           descrizione, in due varianti. Compare solo a lavoro finito, e quando

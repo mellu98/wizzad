@@ -121,16 +121,23 @@ export async function POST(req: Request) {
     const { data: sc } = await supabase.from("studio_scenes").select("id").eq("project_id", pid).eq("brand", BRAND).eq("idx", 1).maybeSingle();
     const sid = (sc as { id: number } | null)?.id;
     if (sid) {
-      await supabase.from("studio_scenes").update({ start_image_url: foto, updated_at: new Date().toISOString() }).eq("id", sid).eq("brand", BRAND);
+      const upd = await supabase.from("studio_scenes").update({ start_image_url: foto, updated_at: new Date().toISOString() }).eq("id", sid).eq("brand", BRAND);
+      if (upd.error) return NextResponse.json({ ok: false, error: `Native salvata (id ${pid}) ma copertina non aggiornata: ${upd.error.message}`, id: pid }, { status: 500 });
     } else {
-      await supabase.from("studio_scenes").insert({
+      const ins = await supabase.from("studio_scenes").insert({
         brand: BRAND, project_id: pid, idx: 1, beat: "nativa", speech: null, prompt: null, duration_s: 8,
         start_image_url: foto, status: "done", audio_mode: "muta", shot: "libere", variants: [], ref_urls: [],
       });
+      if (ins.error) return NextResponse.json({ ok: false, error: `Native salvata (id ${pid}) ma copertina non creata: ${ins.error.message}`, id: pid }, { status: 500 });
     }
-    // Rilettura: un salvataggio non verificato non è un salvataggio.
-    const { data: v } = await supabase.from("studio_projects").select("id, folder_id").eq("id", pid).eq("brand", BRAND).maybeSingle();
-    if (!v) return NextResponse.json({ ok: false, error: "Salvataggio non verificato." }, { status: 500 });
+    // Rilettura: un salvataggio non verificato non è un salvataggio — si
+    // verificano il progetto E la scena-copertina, non solo il progetto.
+    const [{ data: v }, { data: sceneBack }] = await Promise.all([
+      supabase.from("studio_projects").select("id, folder_id").eq("id", pid).eq("brand", BRAND).maybeSingle(),
+      supabase.from("studio_scenes").select("id, start_image_url").eq("project_id", pid).eq("brand", BRAND).eq("idx", 1).maybeSingle(),
+    ]);
+    const sceneOk = !!sceneBack && (sceneBack as { start_image_url: string | null }).start_image_url === foto;
+    if (!v || !sceneOk) return NextResponse.json({ ok: false, error: "Salvataggio non verificato.", id: pid }, { status: 500 });
     return NextResponse.json({ ok: true, id: pid, folder_id: (v as { folder_id: number | null }).folder_id });
   }
 

@@ -298,9 +298,11 @@ export async function POST(req: Request) {
   if (body.azione === "bozza_salva") {
     const st = ((body.stato && typeof body.stato === "object") ? body.stato : {}) as Record<string, unknown>;
     const pid = Number(body.progetto_id) || null;
-    // Vale per tutti e tre i percorsi: cambia solo cosa il progetto porta
-    // con se'. Il podcast ha due persone e un set; gli altri una persona.
-    const percorso = ["podcast", "autority", "voiceover"].includes(String(body.percorso)) ? String(body.percorso) : "podcast";
+    // Vale per tutti e quattro i percorsi: cambia solo cosa il progetto porta
+    // con se'. Il podcast ha due persone e un set; gli altri una persona sola
+    // (o nessuna: «auto» può restare senza volto — vince quello che c'è nello
+    // stato salvato).
+    const percorso = ["podcast", "autority", "voiceover", "auto"].includes(String(body.percorso)) ? String(body.percorso) : "podcast";
     const patch: Record<string, unknown> = {
       aspect_ratio: typeof st.formato === "string" ? st.formato : "9:16",
       avatar_id: Number(st.idOspite ?? st.idAvatar) || null,

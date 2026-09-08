@@ -53,6 +53,26 @@ async function avvia(
 ): Promise<AvvioJob> {
   const supabase = getServerSupabase();
 
+  // Una generazione per (scena, tipo) alla volta, decisa dal SERVER.
+  //
+  // La coda ha la sua presa atomica; il bottone singolo aveva solo `busy`
+  // nel browser — che due schede aperte sullo stesso progetto non condividono.
+  // Il risultato era una seconda clip pagata per la stessa scena, e vinceva
+  // l'ultimo job a scrivere l'URL. Qui si guarda cosa c'è davvero in volo.
+  if (ctx.sceneId) {
+    const { data: inVolo } = await supabase.from("studio_jobs")
+      .select("id, created_at").eq("brand", (await brandAttivo())).eq("scene_id", ctx.sceneId).eq("kind", kind)
+      .in("status", ["queued", "running"]).order("id", { ascending: false }).limit(1).maybeSingle();
+    const j = inVolo as { id: number; created_at: string } | null;
+    if (j) {
+      const min = Math.round((Date.now() - new Date(j.created_at).getTime()) / 60_000);
+      return {
+        ok: false,
+        error: `Questa scena ha già ${kind === "video" ? "una clip" : "un frame"} in generazione da ${min} min (job ${j.id}): aspetta che arrivi invece di pagarne un secondo.`,
+      };
+    }
+  }
+
   // Il modello si risolve PRIMA di toccare il budget: la stima da prenotare è
   // la sua, e un modello caro deve dichiararsi caro prima di partire.
   const scelta = await risolviModello({ kind, richiesto: ctx.modello, progettoId: ctx.projectId });
@@ -116,6 +136,15 @@ async function avvia(
       started_at: new Date().toISOString(),
       finished_at: new Date().toISOString(),
     });
+    // E sulla SCENA, non solo sul job: dalla coda («Genera tutto», il cron)
+    // nessuno legge la risposta di questa funzione, e un rifiuto del provider
+    // — «flagged», «credits insufficient» — spariva al primo reload. La scena
+    // è l'unico posto che la pagina rilegge sempre.
+    if (ctx.sceneId) {
+      await supabase.from("studio_scenes")
+        .update({ status: "error", error: task.error.slice(0, 1000) })
+        .eq("id", ctx.sceneId).eq("brand", (await brandAttivo()));
+    }
     return { ok: false, error: task.error };
   }
 
@@ -400,7 +429,7 @@ const SCADENZA_LUNGA_MIN = 90;
  * Se il provider dice «sta girando», si lascia stare e si guarda al giro dopo.
  * Se non risponde affatto, la si chiude: da qualche parte bisogna smettere.
  */
-async function chiudiJobScaduti(brand?: string): Promise<number> {
+export async function chiudiJobScaduti(brand?: string): Promise<number> {
   const supabase = getServerSupabase();
   const limite = new Date(Date.now() - SCADENZA_MIN * 60_000).toISOString();
   const limiteLungo = new Date(Date.now() - SCADENZA_LUNGA_MIN * 60_000).toISOString();
@@ -552,10 +581,14 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
   // chiamate concorrenti lo passavano entrambe e l'asset entrava in libreria
   // DUE volte (job 386 → due righe a 130ms). Chi vince questo UPDATE
   // condizionato scrive gli asset; chi perde esce qui.
+  // `cost_actual` prende SOLO il costo confermato dal fornitore. Ricopiarci
+  // la stima è quello che rendeva ogni card della libreria «reale» — e la
+  // regola scritta per `ai_spend.actual` valeva anche qui, solo che nessuno
+  // l'aveva applicata. Chi legge ripiega su `cost_estimate` e lo dice.
   const { data: presa } = await supabase.from("studio_jobs").update({
     status: "done", progress: 100,
     output: { urls, crediti: st.crediti ?? null, costo_stimato: stimato },
-    cost_actual: costoEuro, finished_at: new Date().toISOString(),
+    cost_actual: stimato ? null : costoEuro, finished_at: new Date().toISOString(),
   }).eq("id", job.id).in("status", ["queued", "running"]).select("id");
   if (!presa || presa.length === 0) return "già_chiuso";
 

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { FLOWS, durataFlow, battuteFlow } from "@/lib/studio/flows";
-import { LINGUE } from "@/lib/lingue";
+import { LINGUE, nomeLingua } from "@/lib/lingue";
 
 // Nuova ad GUIDATA, in tre passi: stile → informazioni → struttura. Prima era
 // un modulo unico con i dettagli richiusi, e i dettagli richiusi restavano
@@ -13,7 +13,7 @@ import { LINGUE } from "@/lib/lingue";
 // senza il quadro. Tre passi brevi dicono in che ordine si decide e PERCHÉ
 // ogni informazione serve — così il progetto parte già completo e la prima
 // generazione lavora verso l'ad finale, non verso un segnaposto.
-export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, banner = false, recenti = {} }: {
+export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, banner = false, recenti = {}, linguaBrand }: {
   avatars: { id: number; name: string }[];
   /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
   angoli?: string[];
@@ -33,6 +33,8 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
    * veloce del decadimento.
    */
   recenti?: Record<string, number>;
+  /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
+  linguaBrand?: string;
 }) {
   const router = useRouter();
   const t = useT();
@@ -298,7 +300,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                 <div className="snp-fields">
                   <select value={linguaAd} onChange={(e) => setLinguaAd(e.target.value)}
                     title={t("In che lingua PARLANO le clip: comanda voce, prompt e budget di parole")}>
-                    <option value="">🗣 {t("Lingua parlata — quella del brand")}</option>
+                    <option value="">🗣 {linguaBrand ? `${t("— del brand")}: ${nomeLingua(linguaBrand)}` : t("Lingua parlata — quella del brand")}</option>
                     {LINGUE.map((l) => <option key={l.id} value={l.id}>🗣 {l.bandiera} {l.nome}</option>)}
                   </select>
                   <select value={mercato} onChange={(e) => setMercato(e.target.value)}

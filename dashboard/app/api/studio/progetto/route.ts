@@ -78,7 +78,7 @@ export async function POST(req: Request) {
       .eq("id", pid).eq("brand", BRAND);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     const back = await supabase.from("studio_projects").select("ambiente_id").eq("id", pid).eq("brand", BRAND).maybeSingle();
-    return NextResponse.json({ ok: true, verified: true, ...(back.data ?? {}) });
+    return NextResponse.json({ ok: true, verified: !!back.data, ...(back.data ?? {}) });
   }
 
   if (body.azione === "set") {
@@ -97,7 +97,7 @@ export async function POST(req: Request) {
       .eq("id", pid).eq("brand", BRAND);
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     const back = await supabase.from("studio_projects").select("set_url, set_nota").eq("id", pid).eq("brand", BRAND).maybeSingle();
-    return NextResponse.json({ ok: true, verified: true, ...(back.data ?? {}) });
+    return NextResponse.json({ ok: true, verified: !!back.data, ...(back.data ?? {}) });
   }
 
   if (body.azione === "elimina") {
@@ -269,13 +269,24 @@ async function daLibreria(body: { asset_ids?: number[]; nome?: string; stile?: s
     prompt: a.prompt ?? null, style: a.style ?? null, idx: i,
     meta: { riuso_da_asset: a.id },
   }));
-  await supabase.from("studio_assets").insert(righe);
+  const insA = await supabase.from("studio_assets").insert(righe);
+  if (insA.error) {
+    // Le scene ci sono già (e sono valide): si dichiara l'errore reale invece
+    // di un ok:true che nasconde una libreria del progetto rimasta vuota.
+    return NextResponse.json({ ok: false, error: `Scene create ma libreria non salvata: ${insA.error.message}`, id: nid }, { status: 500 });
+  }
 
-  // Rilettura: una scrittura non verificata è una speranza.
-  const back = await supabase.from("studio_scenes").select("id")
-    .eq("project_id", nid).eq("brand", BRAND);
+  // Rilettura: una scrittura non verificata è una speranza. Si verificano
+  // scene E asset — un progetto con le scene ma senza libreria non è
+  // davvero completo, anche se l'insert non ha sollevato errore.
+  const [backScene, backAsset] = await Promise.all([
+    supabase.from("studio_scenes").select("id").eq("project_id", nid).eq("brand", BRAND),
+    supabase.from("studio_assets").select("id").eq("project_id", nid).eq("brand", BRAND),
+  ]);
+  const sceneOk = ((backScene.data as unknown[]) ?? []).length === utili.length;
+  const assetOk = ((backAsset.data as unknown[]) ?? []).length === utili.length;
   return NextResponse.json({
-    ok: true, verified: ((back.data as unknown[]) ?? []).length === utili.length,
+    ok: true, verified: sceneOk && assetOk,
     id: nid, scene: utili.length,
     clip: utili.filter((a) => a.kind === "video").length,
     immagini: utili.filter((a) => a.kind === "image").length,

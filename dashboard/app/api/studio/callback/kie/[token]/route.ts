@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { concludiPerExternalId } from "@/lib/studio/jobs";
+import { concludiPerExternalId, chiudiJobScaduti } from "@/lib/studio/jobs";
 import { avanzaCoda } from "@/lib/studio/coda";
 import { tokenCallbackValido } from "@/lib/studio/callback";
 
@@ -56,7 +56,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ token: string 
   // ha fatto il suo mestiere, il resto è nostro.
   const giro = await avanzaCoda(6).catch(() => null);
 
-  return NextResponse.json({ ok: true, esito, job_id: jobId, coda: giro?.avviate ?? 0 });
+  // E i job scaduti si chiudono QUI, a ogni consegna: la rete dei timeout
+  // viveva solo nel refresh della pagina (per brand, e solo se qualcuno la
+  // guarda) e nel cron, che gira una volta al giorno. Un job senza callback
+  // restava «in generazione» fino a 24 ore invece di 20 minuti. Ogni
+  // consegna del fornitore è un momento in cui il server è sveglio comunque.
+  const scaduti = await chiudiJobScaduti().catch(() => 0);
+
+  return NextResponse.json({ ok: true, esito, job_id: jobId, coda: giro?.avviate ?? 0, scaduti });
 }
 
 // Alcuni fornitori verificano l'indirizzo con una GET prima di usarlo.

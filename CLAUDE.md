@@ -974,6 +974,31 @@ Tre scelte con un perché:
 
 Il pacchetto porta anche il proprio `CLAUDE.md`: chi lo apre con Claude Code trova le regole per estenderlo (props è il dato, `Ad.tsx` è la forma) invece di ricostruirlo.
 
+### Il traguardo — «pronta» si guadagna con un MP4
+
+Undici ads su trentasei avevano tutte le clip e restavano `draft`: nessun punto del codice scriveva mai `ready`, il tracker in cima alla pagina non arrivava mai a «fatto», e la consegna era un muro tecnico (quindici file, `npm install`, `npm run render`). Le regole, e il piano intero, stanno in `docs/studio-piano.md`.
+
+- **`ready` lo scrive solo `consegnaRender`**, dopo aver riletto l'MP4 nello storage. Nessun clic lo imposta: è l'unico evento verificato che significa «finita». Lo stato intermedio resta calcolato (`statoAd`, puro), come prima.
+- **Il worker di render è un workflow di GitHub Actions** (`.github/workflows/render-worker.yml`): parte a orario ogni due ore e, se l'app ha `GITHUB_RENDER_REPO` + `GITHUB_RENDER_TOKEN`, subito con un `repository_dispatch` (`lib/studio/render-sveglia.ts`). Tre render sono rimasti «in coda» per quindici giorni perché la macchina «qualunque con Node» non la teneva accesa nessuno. Il segreto `RENDER_WORKER_URL` è l'URL del collettore col token; senza, il workflow si ferma e lo scrive. Il worker ha `--drain`: svuota la coda ed esce, come vuole un runner a tempo.
+- **L'attesa si conta.** La Finale dice da quanti minuti il render aspetta e come è stato svegliato; oltre le due ore e mezza dichiara che il worker non sta girando e cosa fare intanto. «Puoi chiudere la pagina» vale solo se qualcuno prenderà il job.
+- Il **prossimo passo** a clip complete propone «Montalo per me» a chi ha l'autoediting, e la Consegna diventa «fatto» solo a `ready`.
+
+### Lo Storyboard non tace
+
+Sei azioni finivano in `if (ok) refresh()` senza ramo di errore — salva, duplica/elimina, sposta, aggiungi, riferimenti, inserto. «Il bottone non fa niente» è la frase con cui l'utente descrive un errore che non gli è stato mostrato. Ora ogni fallimento arriva in `msg`, e il testo scritto **non torna al server finché non è salvato**: prima `inScrittura` veniva liberato prima della risposta, e il polling sovrascriveva con il valore vecchio quello appena scritto.
+
+Rigenerare il frame di una scena che ha la clip **chiede conferma** e dice quanto costa: un frame nuovo rende la clip vecchia sbagliata, e sessanta centesimi si perdevano senza saperlo.
+
+Il **budget** che la pagina mostra è quello che la prenotazione controlla — la settimana (`v_pool_settimana`) — non «oggi»: il badge diceva «Budget a zero» mentre le clip uscivano. A budget finito i bottoni di generazione si spengono con la guida scritta accanto.
+
+### Una generazione per scena, e il costo che si chiama col suo nome
+
+- **Presa server-side sul bottone singolo**: `avvia()` rifiuta una seconda generazione dello stesso tipo su una scena che ne ha una in volo. La coda aveva la sua presa atomica, il bottone aveva solo `busy` nel browser, che due schede non condividono.
+- **Il piano non riaccoda l'in-volo**: `pianoAccodamento(scene, inVolo)` esclude le scene con un job aperto per quel tipo. Ripremere «Genera tutto» con un frame in generazione ne accodava un secondo.
+- **Il rifiuto del provider e la voce fallita si scrivono sulla scena**, non solo su `studio_jobs` o `studio_coda.errore`: la scena è l'unico posto che la pagina rilegge sempre.
+- **`cost_actual` è null finché il fornitore non conferma**: ricopiarci la stima faceva dire «reale» a ogni card. Chi legge ripiega su `cost_estimate` e lo dice.
+- **I job scaduti si chiudono a ogni callback del fornitore**, non solo dal cron di notte.
+
 ### L'editor di montaggio
 
 `/studio/<id>/editor` decide il montaggio senza renderizzarlo: ordine dei segmenti, tagli dentro le clip, card di testo, scritte sopra il video, sottotitoli on/off. La decisione è UN documento (`studio_projects.montaggio`, jsonb, migration 0089) che l'anteprima nel browser e il pacchetto Remotion leggono con le stesse regole (`lib/studio/montaggio.ts`, puro, con le prove in `scripts/prova-montaggio.ts`): un'anteprima che usa regole sue mentirebbe sul render.

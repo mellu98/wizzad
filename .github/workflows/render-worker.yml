@@ -1,0 +1,55 @@
+# Il worker di render gestito: la macchina sempre accesa che mancava.
+#
+# «Montalo per me» accodava un job che aspettava «una macchina qualunque con
+# Node» — che nessuno teneva accesa: tre render sono rimasti in coda dal 23
+# agosto, con la pagina che diceva «parte da solo, puoi chiudere». Qui la
+# macchina è un runner di GitHub Actions: Node c'è, Chrome per Remotion si
+# scarica da solo, e il costo è in minuti inclusi nel piano del repository.
+#
+# Due modi di partire:
+#   - repository_dispatch «render»: l'app lo manda appena accoda un job
+#     (serve GITHUB_RENDER_REPO + GITHUB_RENDER_TOKEN su Vercel) → entro un minuto;
+#   - a orario, ogni due ore: la rete sotto, se la sveglia manca o fallisce.
+#
+# Il segreto RENDER_WORKER_URL è l'URL del collettore col token dentro:
+#   https://<dominio>/api/studio/callback/render/<token>
+# Si legge da superadmin (GET /api/admin/macchine) e va in Settings →
+# Secrets and variables → Actions. Senza, il workflow si ferma subito e lo dice.
+name: render-worker
+
+on:
+  repository_dispatch:
+    types: [render]
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  # Un solo worker alla volta: la presa è atomica lato server, ma due runner
+  # in parallelo consumerebbero il doppio dei minuti per la stessa coda.
+  group: render-worker
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Il segreto c'è?
+        run: |
+          if [ -z "${{ secrets.RENDER_WORKER_URL }}" ]; then
+            echo "::error::RENDER_WORKER_URL non impostato: il worker non sa dove prendere i job."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            dashboard/scripts/render-worker.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Svuota la coda di render
+        env:
+          RENDER_DRAIN_MAX: "4"
+        run: node dashboard/scripts/render-worker.mjs "${{ secrets.RENDER_WORKER_URL }}" --drain

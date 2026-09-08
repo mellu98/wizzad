@@ -17,7 +17,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
-import { LINGUE } from "@/lib/lingue";
+import { LINGUE, nomeLingua } from "@/lib/lingue";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
@@ -39,17 +39,21 @@ const MODI = [
 
 // `useSearchParams` va avvolto in Suspense o il build si ferma: la pagina è
 // dinamica e Next vuole saperlo esplicitamente.
-export default function VoiceoverGuidato({ avatars, costoImg, costoClip }: {
+export default function VoiceoverGuidato({ avatars, costoImg, costoClip, linguaBrand }: {
   avatars: Avatar[]; costoImg: number; costoClip: number;
+  /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
+  linguaBrand?: string;
 }) {
   return (
     <Suspense fallback={null}>
-      <Corpo avatars={avatars} costoImg={costoImg} costoClip={costoClip} />
+      <Corpo avatars={avatars} costoImg={costoImg} costoClip={costoClip} linguaBrand={linguaBrand} />
     </Suspense>
   );
 }
 
-function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: number; costoClip: number }) {
+function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
+  avatars: Avatar[]; costoImg: number; costoClip: number; linguaBrand?: string;
+}) {
   const cercato = useSearchParams().get("modo");
   const router = useRouter();
   const [passo, setPasso] = useState<1 | 2 | 3>(1);
@@ -281,7 +285,7 @@ function Corpo({ avatars, costoImg, costoClip }: { avatars: Avatar[]; costoImg: 
                 <option value="16:9">16:9 — orizzontale</option>
               </select>
               <select value={lingua} onChange={(e) => setLingua(e.target.value)}>
-                <option value="">Lingua del brand</option>
+                <option value="">{linguaBrand ? `— del brand: ${nomeLingua(linguaBrand)}` : "Lingua del brand"}</option>
                 {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
               </select>
             </div>

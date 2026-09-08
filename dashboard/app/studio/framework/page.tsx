@@ -6,6 +6,7 @@ import ModelliGallery from "@/components/ModelliGallery";
 import { tradutt } from "@/lib/i18n/attiva";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { linguaBrand } from "@/lib/lingua-attiva";
 import { vetrina, oltreIlTetto, unisci, tettiDelPiano } from "@/lib/studio/modelli";
 import type { Modello } from "@/lib/studio/modelli";
 import Testata from "@/components/Testata";
@@ -30,10 +31,11 @@ export default async function FrameworkPage() {
   // Le card: prima quello da cui si parte davvero — un video che ha già
   // funzionato — e sotto le strutture astratte per chi sa già cosa vuole.
   const campi = "id, brand, tipo, nome, descrizione, video_url, cover_url, fonte, flow, durata_s, tag, attivo, sort";
-  const [piattaformaR, brandR, accR] = await Promise.all([
+  const [piattaformaR, brandR, accR, linguaDelBrand] = await Promise.all([
     supabase.from("studio_modelli").select(campi).is("brand", null),
     supabase.from("studio_modelli").select(campi).eq("brand", BRAND),
     supabase.from("accounts").select("plan").eq("brand", BRAND).maybeSingle(),
+    linguaBrand(BRAND),
   ]);
   const tutti = unisci((piattaformaR.data as Modello[]) ?? [], (brandR.data as Modello[]) ?? []);
   const piano = (accR.data as { plan: string | null } | null)?.plan ?? null;
@@ -59,6 +61,7 @@ export default async function FrameworkPage() {
         organici={vetrina(tutti, "organico", tetti.organico)}
         ads={vetrina(tutti, "ads", tetti.ads)}
         oltre={{ organico: oltreIlTetto(tutti, "organico", tetti.organico), ads: oltreIlTetto(tutti, "ads", tetti.ads) }}
+        linguaBrand={linguaDelBrand}
       />
 
       {/* Le scene podcast: non sono strutture di copy, sono modi di GIRARE.
@@ -186,7 +189,7 @@ export default async function FrameworkPage() {
         <h2>{t("Oppure parti da una struttura")}</h2>
         <p>{t("Senza un video davanti: l'ordine in cui le informazioni devono arrivare, e basta.")}</p>
       </div>
-      <FrameworkGallery framework={framework} />
+      <FrameworkGallery framework={framework} linguaBrand={linguaDelBrand} />
     </>
   );
 }

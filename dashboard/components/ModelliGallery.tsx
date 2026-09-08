@@ -17,6 +17,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
+import { LINGUE, nomeLingua } from "@/lib/lingue";
 
 export type Modello = {
   id: number; tipo: "organico" | "ads"; nome: string;
@@ -28,15 +29,19 @@ type Props = {
   organici: Modello[];
   ads: Modello[];
   oltre: { organico: number; ads: number };
+  /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
+  linguaBrand?: string;
 };
 
-export default function ModelliGallery({ organici, ads, oltre }: Props) {
+export default function ModelliGallery({ organici, ads, oltre, linguaBrand }: Props) {
   const router = useRouter();
   const t = useT();
   const [tab, setTab] = useState<"organico" | "ads">("organico");
   const [aperto, setAperto] = useState<Modello | null>(null);
   const [nome, setNome] = useState("");
   const [angolo, setAngolo] = useState("");
+  // In che lingua nasce il progetto: vuoto eredita quella del brand.
+  const [lingua, setLingua] = useState("");
   const [copySubito, setCopySubito] = useState(true);
   const [fase, setFase] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -56,7 +61,7 @@ export default function ModelliGallery({ organici, ads, oltre }: Props) {
     try {
       const nomeProgetto = nome.trim() || `${m.nome} · ${new Date().toLocaleDateString("it-IT")}`;
       setFase(t("Creo il progetto…"));
-      const p = await post("/api/studio/progetto", { nome: nomeProgetto, scheletro: false });
+      const p = await post("/api/studio/progetto", { nome: nomeProgetto, scheletro: false, ...(lingua ? { lingua } : {}) });
       if (!p.ok) { setErrore(p.error ?? "Progetto non creato"); return; }
 
       // La struttura, se il modello ne dichiara una. Senza flow il progetto
@@ -147,6 +152,13 @@ export default function ModelliGallery({ organici, ads, oltre }: Props) {
             <label className="mdl-campo">
               <span>{t("Nome del progetto")}</span>
               <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder={aperto.nome} disabled={busy} />
+            </label>
+            <label className="mdl-campo">
+              <span>{t("Lingua")}</span>
+              <select value={lingua} onChange={(e) => setLingua(e.target.value)} disabled={busy}>
+                <option value="">{linguaBrand ? `${t("— del brand")}: ${nomeLingua(linguaBrand)}` : t("Lingua del brand")}</option>
+                {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
+              </select>
             </label>
             {aperto.flow && (
               <>

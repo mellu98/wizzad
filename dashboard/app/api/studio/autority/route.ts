@@ -5,6 +5,7 @@ import { avviaImmagine } from "@/lib/studio/jobs";
 import { scriviRegie } from "@/lib/studio/regia-ai";
 import { interpretaCopy } from "@/lib/studio/copy-interprete";
 import { pianoAutority, promptParlante, type ModoAutority } from "@/lib/studio/autority";
+import { creaSceneAutority } from "@/lib/studio/autority-scene";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -104,39 +105,10 @@ export async function POST(req: Request) {
   const frame = String(body.frame ?? "").startsWith("http") ? String(body.frame) : null;
   const avatarId = Number(body.avatar_id) || (pr.data as { avatar_id: number | null }).avatar_id;
 
-  // Le madri: il parlato. Tutte partono dallo stesso fotogramma — è ciò che
-  // rende quaranta clip la stessa ripresa invece di quaranta riprese.
-  const madri = piano.scene.map((s, i) => ({
-    brand: BRAND, project_id: pid, idx: i + 1, beat: "Parlato",
-    speech: s.speech, duration_s: s.durata, shot: "libere", audio_mode: "auto",
-    avatar_id: avatarId, start_image_url: frame, ref_urls: frame ? [frame] : null,
-    status: "draft",
-  }));
-  const { data: create, error } = await supabase.from("studio_scenes").insert(madri).select("id, idx");
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-
-  // I figli: le prove. Mute e senza volto — sopra il parlato, non al suo posto.
-  const perIdx = new Map(((create as { id: number; idx: number }[]) ?? []).map((r) => [r.idx, r.id]));
-  const figli = piano.scene.flatMap((s, i) => s.inserto ? [{
-    brand: BRAND, project_id: pid, parent_scene_id: perIdx.get(i + 1)!, idx: i + 1,
-    beat: "B-roll", speech: null,
-    duration_s: Math.min(6, Math.max(3, Math.round(s.durata / 2))),
-    shot: "libere", audio_mode: "muta", avatar_id: null,
-    direttive: s.inserto, prompt: s.inserto, status: "draft",
-  }] : []);
-  // L'errore si guarda. È esattamente questo insert non controllato che ha
-  // tenuto nascosto per settimane il fatto che NESSUN inserto veniva creato:
-  // il vincolo lo rifiutava, la riga non nasceva, e l'ad usciva senza la metà
-  // che caratterizza il formato — senza che niente lo dicesse.
-  if (figli.length > 0) {
-    const { error: eF } = await supabase.from("studio_scenes").insert(figli);
-    if (eF) {
-      return NextResponse.json({
-        ok: false,
-        error: `Il parlato è stato scritto, ma gli inserti no: ${eF.message}. Aprili nello Storyboard e aggiungili a mano.`,
-      }, { status: 500 });
-    }
-  }
+  // Le madri (il parlato) e i figli (le prove): stessa funzione condivisa
+  // con la strada corta «Metti solo il copy», che scrive le stesse righe.
+  const scene = await creaSceneAutority({ brand: BRAND, progettoId: pid, piano, avatarId, frame });
+  if (!scene.ok) return NextResponse.json({ ok: false, error: scene.error }, { status: 500 });
 
   // Il mondo visivo degli inserti, se scelto nel percorso.
   if (body.stile_broll) {
@@ -149,7 +121,7 @@ export async function POST(req: Request) {
     .map((s) => ({ id: s.id, indicazione: s.direttive })));
 
   return NextResponse.json({
-    ok: true, scene: madri.length, inserti: figli.length,
+    ok: true, scene: scene.madri, inserti: scene.figli,
     regie: regie.ok ? { scritte: regie.scritte } : { errore: regie.error },
     avvisi: piano.avvisi,
   });

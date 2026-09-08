@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
+import { NAV_STUDIO } from "@/lib/studio/nav";
 
 type Child = { label: string; href: string };
 type NavItem = {
@@ -85,13 +86,12 @@ const NAV: { group: string; items: NavItem[] }[] = [
         ic: "▶",
         href: "/studio",
         badge: "A PARTE",
-        children: [
-          { label: "Avatar", href: "/studio/avatar" },
-          { label: "La tua voce", href: "/studio/voce" },
-          { label: "Controllo", href: "/studio/controllo" },
-          { label: "Motori e budget", href: "/studio/motori" },
-          { label: "Claude via MCP", href: "/studio/collegamenti" },
-        ],
+        // Il sottoinsieme "di servizio": materiale e regole, non il lavoro —
+        // quello si fa dentro allo Studio, cliccando "Studio". Viene dalla
+        // lista canonica (voci con `teaser: true`) invece di essere
+        // ricopiato a mano: prima Preset mancava qui e non c'era modo di
+        // accorgersene finché qualcuno non lo cercava.
+        children: NAV_STUDIO.filter((v) => v.teaser).map((v) => ({ label: v.etichetta, href: v.href })),
       },
       // Il Clipping non compare in navigazione: il focus del prodotto è lo
       // Studio, e una voce in menu è una promessa di manutenzione. Le pagine
@@ -181,22 +181,13 @@ function navPerPiano(piano: string): typeof NAV {
       // cima e PIATTE: dentro la propria fabbrica non si apre un sottomenu per
       // andare in Libreria. Il badge «A PARTE» qui non esiste — a parte da
       // cosa, se non c'è nient'altro?
+      //
+      // La lista è quella canonica per intero (questo piano non monta mai
+      // StudioNav né StudioRail, quindi questa È la sua unica navigazione
+      // dello Studio): niente da filtrare oltre a Discovery, già fuori dalla
+      // lista canonica di proposito.
       group: "STUDIO",
-      items: [
-        { label: "Le tue ads", ic: "▶", href: "/studio", esatta: true },
-        { label: "Genera", ic: "✦", href: "/studio/genera" },
-        { label: "Framework", ic: "▤", href: "/studio/framework" },
-        { label: "Statiche", ic: "▦", href: "/studio/statiche" },
-        { label: "Libreria", ic: "▣", href: "/studio/libreria" },
-        { label: "Avatar", ic: "◐", href: "/studio/avatar" },
-        // Le due stanze in costruzione stanno in menu di proposito: la pagina
-        // dice cosa arriva e cosa si può già fare oggi con Framework e Genera.
-        { label: "Brandtracker", ic: "◉", href: "/studio/brandtracker" },
-        { label: "Discovery", ic: "☄", href: "/studio/discovery", badge: "A BREVE" },
-        { label: "Controllo", ic: "◎", href: "/studio/controllo" },
-        { label: "Motori e budget", ic: "◫", href: "/studio/motori" },
-        { label: "Claude via MCP", ic: "✳", href: "/studio/collegamenti" },
-      ],
+      items: NAV_STUDIO.map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta })),
     },
     {
       group: "PRODURRE",

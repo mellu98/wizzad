@@ -52,6 +52,10 @@ export type Patch = {
   perche: string[];
 };
 
+/** Le tre destinazioni dentro la Direzione che un bloccante può indicare:
+ *  quale controllo apre, o su cosa scorre, quando lo risolvi da lì. */
+export type BloccanteAzione = "avatar" | "luogo" | "set";
+
 export type Diagnosi = {
   totale: number;
   senzaVolto: number;
@@ -64,6 +68,14 @@ export type Diagnosi = {
   patch: Patch[];
   /** quello che il completamento NON può risolvere da solo */
   bloccanti: string[];
+  /** Stessi indici di `bloccanti`: dove porta il gesto che lo risolve.
+   *  `null` quando il bloccante non ha un controllo diretto da raggiungere
+   *  (si dichiara e basta, come prima). Un array parallelo e non un campo
+   *  su ogni bloccante per non toccare la forma di `bloccanti`, che
+   *  `scripts/prova-direzione.ts` legge come string[] puro con `.includes`
+   *  e `.join` — cambiarla avrebbe rotto quelle prove senza poterle
+   *  aggiornare (non sono fra i file di questo lavoro). */
+  bloccantiAzioni: (BloccanteAzione | null)[];
 };
 
 /** Il beat dice chi parla in un'intervista: è il campo che scrive il flow. */
@@ -113,6 +125,14 @@ export function completaDirezione(scene: ScenaDaCompletare[], ctx: ContestoProge
   const dueVoci = !!coppia;
   const altro = (id: number): number => (coppia ? (id === coppia[0] ? coppia[1] : coppia[0]) : id);
   const bloccanti: string[] = [];
+  const bloccantiAzioni: (BloccanteAzione | null)[] = [];
+  // Tiene i due array allineati indice per indice: un bloccante e la sua
+  // destinazione nascono insieme, non si rischia di disallinearli aggiungendo
+  // un push senza l'altro.
+  const aggiungiBloccante = (messaggio: string, azione: BloccanteAzione | null = null) => {
+    bloccanti.push(messaggio);
+    bloccantiAzioni.push(azione);
+  };
   const patch: Patch[] = [];
 
   // L'alternanza si calcola sulle sole scene parlate: un b-roll in mezzo non
@@ -189,26 +209,28 @@ export function completaDirezione(scene: ScenaDaCompletare[], ctx: ContestoProge
   // Quello che il completamento non può inventare, e che va deciso a mano.
   if (dueVoci) {
     const senzaVoce = [ctx.hostAvatarId, ctx.avatarId].filter((id) => id && !ctx.voci?.[id]).length;
-    if (senzaVoce > 0) bloccanti.push("Uno dei due protagonisti non ha una voce assegnata: parleranno con la stessa voce.");
+    // Si assegna sulla pagina Avatar (voice_id dell'avatar), non nella
+    // tendina della Direzione: nessuna destinazione in-tab da indicare qui.
+    if (senzaVoce > 0) aggiungiBloccante("Uno dei due protagonisti non ha una voce assegnata: parleranno con la stessa voce.");
     if (ctx.voci && ctx.hostAvatarId && ctx.avatarId
       && ctx.voci[ctx.hostAvatarId] && ctx.voci[ctx.hostAvatarId] === ctx.voci[ctx.avatarId]) {
-      bloccanti.push("I due protagonisti hanno la STESSA voce: l'intervista suonerà come una persona sola.");
+      aggiungiBloccante("I due protagonisti hanno la STESSA voce: l'intervista suonerà come una persona sola.");
     }
   }
   if (coppia && !ctx.hostAvatarId) {
-    bloccanti.push("Il dialogo è dedotto dalle scene: dichiara chi conduce in Direzione, così vale anche per le scene nuove.");
+    aggiungiBloccante("Il dialogo è dedotto dalle scene: dichiara chi conduce in Direzione, così vale anche per le scene nuove.", "avatar");
   }
   if (!ctx.avatarId && scene.some((s) => !s.avatar_id && (s.speech ?? "").trim())) {
-    bloccanti.push("Nessun personaggio sul progetto: le scene senza volto genereranno una faccia diversa ognuna.");
+    aggiungiBloccante("Nessun personaggio sul progetto: le scene senza volto genereranno una faccia diversa ognuna.", "avatar");
   }
   if (!ctx.luogoId && !ctx.ambienteId) {
-    bloccanti.push("Nessun luogo né ambiente sulla serie: ogni scena inventerà la sua stanza.");
+    aggiungiBloccante("Nessun luogo né ambiente sulla serie: ogni scena inventerà la sua stanza.", "luogo");
   }
   // Il SET è l'unica cosa che tiene i vestiti fra due generazioni che non si
   // ricordano fra loro: senza, il maglione cambia colore fra la clip 2 e la 3
   // e l'ad si scopre da rifare in montaggio.
   if (!ctx.setUrl && scene.some((s) => (s.speech ?? "").trim())) {
-    bloccanti.push("Nessun set bloccato: vestiti, luce e posizione della camera cambieranno da una clip all'altra.");
+    aggiungiBloccante("Nessun set bloccato: vestiti, luce e posizione della camera cambieranno da una clip all'altra.", "set");
   }
 
   return {
@@ -221,5 +243,6 @@ export function completaDirezione(scene: ScenaDaCompletare[], ctx: ContestoProge
     dueVoci,
     patch,
     bloccanti,
+    bloccantiAzioni,
   };
 }

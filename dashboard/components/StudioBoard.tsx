@@ -48,7 +48,13 @@ type Scena = {
 };
 type Asset = AssetLite & { created_at: string; scene_id: number | null };
 type Voce = { voice_id: string; name: string; category: string | null; preview_url: string | null };
-type Budget = { daily_cap: number; residuo: number; speso: number } | null;
+/**
+ * Il budget come lo vede la PRENOTAZIONE: il tetto della settimana
+ * (`v_pool_settimana`), non quello «di oggi». La pagina partiva da
+ * `v_ai_budget_today` e il polling tornava con la settimana: il badge diceva
+ * «Budget a zero» mentre le clip uscivano regolarmente.
+ */
+type Budget = { cap: number; residuo: number; speso: number } | null;
 type Check = { label: string; ok: boolean; href?: string; nota?: string };
 type Avatar = { id: number; name: string; conFoto: boolean; foto?: string | null };
 export type SpesaProgetto = {
@@ -67,7 +73,12 @@ export default function StudioBoard({
   progettoId, nomeProgetto, formato, voceProgetto, voceKie = null, maxPrompt = null, scene: sceneIniziali, assets, budget: budgetIniziale,
   stimaImmagine, stimaVideo, hostAvatarId, dueVoci, setUrl, setNota, audioModo: audioModoIn, ambienteId, vocePreset: vocePresetIn, videoRiferimento, transcript, traduzione, parole, stileNome, stileId, checklist, avatars,
   modelli, imageModelId, videoModelId, flow, angolo, angoliBibbia, avatarId, voceUnica, spesa, lingua = "it",
+  statoProgetto = "draft", autoediting = false,
 }: {
+  /** `studio_projects.status`: «ready» solo quando un MP4 è stato consegnato davvero */
+  statoProgetto?: string;
+  /** il piano ha «Montalo per me»: il prossimo passo a clip complete è quello */
+  autoediting?: boolean;
   progettoId: number; nomeProgetto: string; formato: string; voceProgetto: string | null; voceKie?: string | null;
   /** `ai_models.prompt_max` del motore video di questa ad: il muro del provider */
   maxPrompt?: number | null;
@@ -171,7 +182,10 @@ export default function StudioBoard({
     if (j.ok) {
       setScene((cur) => conservaEdit(j.scene as Scena[], cur));
       setJobAttivi((j.job_attivi as typeof jobAttivi) ?? []);
-      if (j.budget) setBudget(j.budget as Budget);
+      if (j.budget) {
+        const b = j.budget as { weekly_cap?: number; cap?: number; residuo: number; speso: number };
+        setBudget({ cap: Number(b.cap ?? b.weekly_cap ?? 0), residuo: Number(b.residuo), speso: Number(b.speso) });
+      }
       return (j.job_attivi as unknown[]).length;
     }
     return 0;
@@ -293,9 +307,16 @@ export default function StudioBoard({
 
   async function salva(id: number, campo: "speech" | "prompt" | "durata" | "direttive", valore: string | number) {
     if (campo === "speech") setSpeechToccato((c) => ({ ...c, [id]: true }));
+    const j = await post("/api/studio/scene", { azione: "salva", scena_id: id, [campo]: valore });
+    if (!j.ok) {
+      // Il testo NON torna al server finché non è salvato: liberare il campo
+      // prima della risposta lasciava il polling sovrascrivere con il valore
+      // vecchio quello appena scritto — e spariva senza una parola.
+      setMsg(`${t("Non salvato")} (${campo}): ${j.error ?? "?"} — ${t("il testo resta qui, riprova.")}`);
+      return;
+    }
     // Il campo torna al server: da qui il polling può di nuovo sovrascriverlo.
     if (campo === "speech" || campo === "prompt" || campo === "direttive") delete inScrittura.current[`${id}:${campo}`];
-    await post("/api/studio/scene", { azione: "salva", scena_id: id, [campo]: valore });
   }
 
   async function genera(s: Scena, tipo: "immagine" | "video" | "voce" | "lipsync") {
@@ -389,15 +410,19 @@ export default function StudioBoard({
     } finally { setBusy((b) => ({ ...b, batch: false })); }
   }
 
+  // Un'azione che fallisce lo DICE. Sei funzioni finivano in `if (j.ok)
+  // router.refresh()` senza ramo di errore: il bottone sembrava non fare
+  // niente, e «non fa niente» è la frase con cui l'utente descrive un errore
+  // che non gli è stato mostrato.
   async function azioneScena(id: number, azione: "duplica" | "elimina") {
-    if (azione === "elimina" && !confirm("Eliminare questa scena?")) return;
+    if (azione === "elimina" && !confirm(t("Eliminare questa scena?"))) return;
     const j = await post("/api/studio/scene", { azione, scena_id: id });
-    if (j.ok) router.refresh();
+    if (j.ok) router.refresh(); else setMsg(`${t("Non riuscito")}: ${j.error ?? "?"}`);
   }
 
   async function spostaScena(id: number, direzione: "su" | "giu") {
     const j = await post("/api/studio/scene", { azione: "sposta", scena_id: id, direzione });
-    if (j.ok) router.refresh();
+    if (j.ok) router.refresh(); else setMsg(`${t("Non spostata")}: ${j.error ?? "?"}`);
   }
 
   // La regia riscritta DOPO le modifiche: hai toccato il copy, duplicato o
@@ -414,7 +439,7 @@ export default function StudioBoard({
   }
   async function aggiungiScena() {
     const j = await post("/api/studio/scene", { azione: "aggiungi", progetto_id: progettoId });
-    if (j.ok) router.refresh();
+    if (j.ok) router.refresh(); else setMsg(`${t("Scena non aggiunta")}: ${j.error ?? "?"}`);
   }
 
   // La revisione totale: dopo un giro di modifiche, duplicazioni e spostamenti
@@ -597,8 +622,15 @@ export default function StudioBoard({
   // I riferimenti della scena: un logo, un pack — l'elemento che il modello
   // non può inventare va ALLEGATO, non descritto nel prompt.
   async function salvaRefs(s: Scena, refs: string[]) {
+    const prima = s.ref_urls ?? [];
     patchScena(s.id, { ref_urls: refs });
-    await post("/api/studio/scene", { azione: "salva", scena_id: s.id, ref_urls: refs });
+    const j = await post("/api/studio/scene", { azione: "salva", scena_id: s.id, ref_urls: refs });
+    if (!j.ok) {
+      // L'ottimismo si ritira: l'immagine sembrava tolta e sarebbe ricomparsa
+      // al refresh successivo senza spiegazione.
+      patchScena(s.id, { ref_urls: prima });
+      setMsg(`${t("Riferimenti non salvati")}: ${j.error ?? "?"}`);
+    }
   }
   async function caricaRef(s: Scena, file: File) {
     setBusy((b) => ({ ...b, [`ref-${s.id}`]: true })); setMsg(null);
@@ -839,7 +871,11 @@ export default function StudioBoard({
       stato: assets.some((a) => a.op === "presentatore_lungo" && a.kind === "video") ? "fatto"
         : assets.some((a) => (a.op ?? "").startsWith("presentatore")) ? "corso" : "dafare",
     },
-    { n: 9, tab: "finale", label: "Consegna", spiega: "Materiale in ordine di montaggio, copy accanto alle clip, pacchetto da scaricare", stato: conClip === nScene && nScene > 0 && daRidoppiare.length === 0 ? "corso" : "dafare" },
+    // «Fatto» solo quando un MP4 è stato consegnato davvero: `ready` lo
+    // scrive la consegna del render dopo aver riletto lo storage. Prima non
+    // c'era nessun «fatto» e il tracker restava a lampeggiare su un'ad finita.
+    { n: 9, tab: "finale", label: "Consegna", spiega: "Materiale in ordine di montaggio, copy accanto alle clip, MP4 montato",
+      stato: statoProgetto === "ready" ? "fatto" : conClip === nScene && nScene > 0 && daRidoppiare.length === 0 ? "corso" : "dafare" },
   ];
 
   // La prossima azione: una sola, calcolata, col bottone che porta lì.
@@ -863,7 +899,11 @@ export default function StudioBoard({
                 ? { testo: `${t("Le durate sono quelle vere. Mancano")} ${nScene - conClip} ${t("clip: «Genera tutto» fa partire quelle delle scene pronte.")}`, bottone: { label: `▶ ${t("Genera le clip")}`, vai: "storyboard" as const, agisci: true } }
                 : daRidoppiare.length > 0
                   ? { testo: `${daRidoppiare.length} ${t("clip arrivate dalla variante dicono ancora le parole di prima: si ridoppiano col lip-sync, dieci centesimi l'una invece di sessanta.")}`, bottone: { label: `💋 ${t("Ridoppia le clip")}`, vai: "storyboard" as const, agisci: true } }
-                  : { testo: t("Tutte le clip ci sono: scarica il pacchetto di montaggio e chiudi in CapCut o con Remotion."), bottone: { label: `📦 ${t("Vai alla consegna")}`, vai: "finale" as const } };
+                  : statoProgetto === "ready"
+                    ? { testo: t("L'ad è pronta: l'MP4 montato è nella Consegna. Da qui si scarica, o si rimonta dopo una modifica."), bottone: { label: `⬇ ${t("Scarica l'MP4")}`, vai: "finale" as const } }
+                    : autoediting
+                      ? { testo: t("Tutte le clip ci sono. Un gesto e un worker monta l'MP4 con l'ordine e i tagli dell'editor: puoi chiudere la pagina, torna qui pronto."), bottone: { label: `⚙ ${t("Montalo per me")}`, vai: "finale" as const } }
+                      : { testo: t("Tutte le clip ci sono: nell'Editor decidi ordine e tagli, poi scarichi il pacchetto e chiudi in CapCut o con Remotion."), bottone: { label: `📦 ${t("Vai alla consegna")}`, vai: "finale" as const } };
 
   // Il passo da fare ADESSO, marcato nel tracker: una cosa alla volta. È il
   // primo non completato (il Riferimento, facoltativo, non blocca la mira).
@@ -967,7 +1007,16 @@ export default function StudioBoard({
         <div className="sb-dir">
           {/* Prima di tutto: cosa manca perché l'ad sia coerente. È la
               domanda che si faceva solo dopo aver pagato le clip. */}
-          <DirezioneDiagnosi progettoId={progettoId} onFatto={() => void refresh()} />
+          <DirezioneDiagnosi progettoId={progettoId} onFatto={() => void refresh()}
+            // Un bloccante che si legge e basta è un avviso che si ignora: ognuno
+            // porta al controllo che lo chiude. Il volto è la tendina qui sotto;
+            // luogo e ambiente sono l'ambiente della serie (vestiti + luogo +
+            // luce, un popup solo); il set vive nella tab del riferimento.
+            onNavigaBloccante={(azione) => {
+              if (azione === "set") { setTab("riferimento"); return; }
+              if (azione === "luogo") { setAmbientePopup("progetto"); return; }
+              document.getElementById("dir-avatar")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }} />
           {/* Chi recita e come si vede: voce, vestiti, inquadratura fissa.
               Una domanda sola, in un posto solo. */}
           <DirezioneCast progettoId={progettoId} onAggiorna={() => void refresh()} />
@@ -1032,16 +1081,19 @@ export default function StudioBoard({
           </a>
         ))}
         {budget && (
-          <a className={`sb-check-item bud ${Number(budget.daily_cap) > 0 ? "" : "ko"}`} href="/studio/motori"
-            title="Apri il budget AI: è il tetto giornaliero che decide se una generazione può partire">
-            {Number(budget.daily_cap) > 0
-              ? `Budget oggi ${eur(Number(budget.residuo))} / ${eur(Number(budget.daily_cap))}`
-              : "Budget a zero — impostalo"}
+          <a className={`sb-check-item bud ${Number(budget.cap) > 0 && Number(budget.residuo) > 0 ? "" : "ko"}`} href="/studio/motori"
+            title={t("Apri il budget AI: è il tetto della settimana che decide se una generazione può partire")}>
+            {Number(budget.cap) <= 0
+              ? t("Budget a zero — impostalo")
+              : Number(budget.residuo) <= 0
+                ? `${t("Budget della settimana finito")} (${eur(Number(budget.cap))})`
+                : `${t("Budget settimana")} ${eur(Number(budget.residuo))} / ${eur(Number(budget.cap))}`}
           </a>
         )}
       </div>}
 
       {tab === "direzione" && (<>
+        <div id="dir-avatar" />
         <StudioModelli
           progettoId={progettoId} modelli={modelli}
           immagine={imageModelId} video={videoModelId}
@@ -1569,16 +1621,25 @@ export default function StudioBoard({
 
               <div className="sb-scene-actions">
                 {s.start_image_url && (
-                  <button className="sb-btn" type="button" disabled={busy[`${s.id}-immagine`]}
-                    onClick={() => genera(s, "immagine")}>
+                  <button className="sb-btn" type="button" disabled={busy[`${s.id}-immagine`] || (budget != null && Number(budget.residuo) <= 0)}
+                    title={budget != null && Number(budget.residuo) <= 0 ? t("Budget della settimana finito: nessuna generazione può partire") : undefined}
+                    onClick={() => {
+                      // Un frame nuovo rende la clip vecchia sbagliata: la clip
+                      // resta in libreria, ma la scena la perde. Sessanta
+                      // centesimi buttati senza saperlo è il caso reale
+                      // successo sulla scena 15.
+                      if (s.video_url && !confirm(t("Questa scena ha già la clip (0,60 €): con un frame nuovo va rifatta. La clip resta in libreria. Continuo?"))) return;
+                      genera(s, "immagine");
+                    }}>
                     ↻ {t("Rigenera frame")} · {eur(stimaImmagine)}
                   </button>
                 )}
                 <button className="sb-btn sb-btn-go" type="button"
-                  disabled={!s.start_image_url || !maniDette(s) || busy[`${s.id}-video`] || s.status === "generating"}
+                  disabled={!s.start_image_url || !maniDette(s) || busy[`${s.id}-video`] || s.status === "generating" || (budget != null && Number(budget.residuo) <= 0)}
                   title={!s.start_image_url
                     ? t("Serve prima l'immagine iniziale")
-                    : !maniDette(s) ? t("Scegli cosa fanno le mani: senza, il modello ci mette qualcosa da solo") : ""}
+                    : !maniDette(s) ? t("Scegli cosa fanno le mani: senza, il modello ci mette qualcosa da solo")
+                    : budget != null && Number(budget.residuo) <= 0 ? t("Budget della settimana finito: nessuna generazione può partire") : ""}
                   onClick={() => genera(s, "video")}>
                   {s.video_url ? `↻ ${t("Rigenera clip")}` : `▶ ${t("Genera clip")}`} · {eur(stimaVideo)}
                 </button>
@@ -1621,6 +1682,14 @@ export default function StudioBoard({
                 {!s.start_image_url && !s.video_url && (
                   <span className="sb-scene-guida">
                     {t("La clip parte dall'immagine: genera prima lo start frame (o prendilo dalla libreria), poi il bottone si accende.")}
+                  </span>
+                )}
+                {/* Il muro del budget, detto PRIMA di premere e vicino al
+                    bottone: il badge in Direzione non si vede da qui, e un
+                    bottone spento senza motivo è un bottone rotto. */}
+                {budget != null && Number(budget.residuo) <= 0 && (
+                  <span className="sb-scene-guida">
+                    {t("Il budget AI della settimana è finito: alzalo in Motori e budget, poi i bottoni si riaccendono.")}
                   </span>
                 )}
               </div>
@@ -1839,7 +1908,10 @@ export default function StudioBoard({
                       setInserto(null);
                       void post("/api/studio/broll", {
                         azione: "aggiungi", progetto_id: progettoId, scena_id: s.id, testo,
-                      }).then((j) => { if (j.ok) router.refresh(); });
+                      }).then((j) => {
+                        if (j.ok) router.refresh();
+                        else setMsg(`${t("Inserto non aggiunto")}: ${j.error ?? "?"}`);
+                      });
                     }}
                     onBlur={() => setInserto(null)} />
                 </div>

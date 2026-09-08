@@ -4,6 +4,7 @@ import { brandAttivo } from "@/lib/brand";
 import { scegliImpostazioni, type Scelte } from "@/lib/studio/autopilota";
 import { pianoVoiceover, promptScenaVoce } from "@/lib/studio/voiceover";
 import { pianoAutority } from "@/lib/studio/autority";
+import { creaSceneAutority } from "@/lib/studio/autority-scene";
 import { interpretaCopy } from "@/lib/studio/copy-interprete";
 import { scriviRegie } from "@/lib/studio/regia-ai";
 
@@ -35,7 +36,7 @@ async function avatarDelBrand(brand: string) {
 }
 
 export async function POST(req: Request) {
-  let body: { azione?: string; copy?: string; scelte?: Partial<Scelte>; lingua?: string };
+  let body: { azione?: string; copy?: string; scelte?: Partial<Scelte>; lingua?: string; progetto_id?: number };
   try { body = await req.json(); }
   catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
@@ -81,15 +82,32 @@ export async function POST(req: Request) {
     }, { status: 400 });
   }
   const formato = ["9:16", "1:1", "16:9"].includes(String(s.formato)) ? String(s.formato) : "9:16";
-
-  const p = await supabase.from("studio_projects").insert({
-    brand: BRAND, name: (s.nome ?? "Ad").slice(0, 120),
-    style: s.stile ?? null, aspect_ratio: formato, status: "draft",
+  const datiProgetto = {
+    name: (s.nome ?? "Ad").slice(0, 120),
+    style: s.stile ?? null, aspect_ratio: formato,
     avatar_id: avatar?.id ?? null,
     ...(body.lingua ? { lingua: body.lingua } : {}),
-  }).select("id").single();
-  if (p.error) return NextResponse.json({ ok: false, error: p.error.message }, { status: 500 });
-  const pid = (p.data as { id: number }).id;
+  };
+
+  // Una bozza salvata durante la lettura è già un progetto: si riusa la
+  // riga invece di lasciarne una vuota abbandonata sotto «Le tue ads».
+  // `bozza`/`bozza_percorso` si azzerano qui: da qui in poi non è più un
+  // percorso a metà, è un'ad che sta nascendo.
+  let pid: number;
+  if (body.progetto_id) {
+    const upd = await supabase.from("studio_projects")
+      .update({ ...datiProgetto, bozza: null, bozza_percorso: null })
+      .eq("id", Number(body.progetto_id)).eq("brand", BRAND).select("id").maybeSingle();
+    if (upd.error || !upd.data) {
+      return NextResponse.json({ ok: false, error: upd.error?.message ?? "La bozza non esiste più." }, { status: 404 });
+    }
+    pid = (upd.data as { id: number }).id;
+  } else {
+    const p = await supabase.from("studio_projects")
+      .insert({ brand: BRAND, status: "draft", ...datiProgetto }).select("id").single();
+    if (p.error) return NextResponse.json({ ok: false, error: p.error.message }, { status: 500 });
+    pid = (p.data as { id: number }).id;
+  }
 
   // ── Voce fuori campo ────────────────────────────────────────────────────
   if (framework !== "autority") {
@@ -108,7 +126,19 @@ export async function POST(req: Request) {
     }));
     const { error } = await supabase.from("studio_scenes").insert(righe);
     if (error) return NextResponse.json({ ok: false, error: error.message, progetto_id: pid }, { status: 500 });
-    await supabase.from("studio_projects").update({ audio_modo: "muto" }).eq("id", pid).eq("brand", BRAND);
+    // La voce è UNA per l'ad intera, e le clip non hanno audio proprio: sul
+    // progetto questo si dichiara con `muto`. L'errore si guarda invece di
+    // ignorarlo — stessa regola di /api/studio/voiceover: un progetto rimasto
+    // col modo audio sbagliato genera clip parlate sotto una voce fuori
+    // campo, il difetto esatto che questo formato esiste per evitare.
+    const { error: eAudio } = await supabase.from("studio_projects")
+      .update({ audio_modo: "muto" }).eq("id", pid).eq("brand", BRAND);
+    if (eAudio) {
+      return NextResponse.json({
+        ok: false, progetto_id: pid,
+        error: `Scene create, ma il progetto non è passato a voce fuori campo: ${eAudio.message}. Mettilo a mano dalla Direzione prima di generare.`,
+      }, { status: 500 });
+    }
 
     const regie = await scriviRegie(pid, await idsScene(pid, BRAND));
     return NextResponse.json({
@@ -134,37 +164,20 @@ export async function POST(req: Request) {
   }
   const piano = pianoAutority(battute);
 
-  const madri = piano.scene.map((sc, i) => ({
-    brand: BRAND, project_id: pid, idx: i + 1, beat: "Parlato",
-    speech: sc.speech, duration_s: sc.durata, shot: "libere", audio_mode: "auto",
-    avatar_id: avatar?.id ?? null, status: "draft",
-  }));
-  const { data: create, error: e2 } = await supabase.from("studio_scenes").insert(madri).select("id, idx");
-  if (e2) return NextResponse.json({ ok: false, error: e2.message, progetto_id: pid }, { status: 500 });
+  // Le madri (il parlato) e i figli (le prove): stessa funzione condivisa
+  // col percorso guidato. Qui non c'è ancora un fotogramma — lo prende la
+  // prova pilota — quindi `frame` resta al suo default `null`.
+  const scene = await creaSceneAutority({ brand: BRAND, progettoId: pid, piano, avatarId: avatar?.id ?? null });
+  if (!scene.ok) return NextResponse.json({ ok: false, error: scene.error, progetto_id: pid }, { status: 500 });
 
-  const perIdx = new Map(((create as { id: number; idx: number }[]) ?? []).map((r) => [r.idx, r.id]));
-  const figli = piano.scene.flatMap((sc, i) => sc.inserto ? [{
-    brand: BRAND, project_id: pid, parent_scene_id: perIdx.get(i + 1)!, idx: i + 1,
-    beat: "B-roll", speech: null,
-    duration_s: Math.min(6, Math.max(3, Math.round(sc.durata / 2))),
-    shot: "libere", audio_mode: "muta", avatar_id: null,
-    direttive: sc.inserto, prompt: sc.inserto, status: "draft",
-  }] : []);
-  if (figli.length > 0) {
-    // Stesso controllo, stessa ragione: un insert muto è il modo in cui una
-    // funzione smette di esistere senza che nessuno se ne accorga.
-    const { error: eF } = await supabase.from("studio_scenes").insert(figli);
-    if (eF) {
-      return NextResponse.json({
-        ok: false, progetto_id: pid,
-        error: `Il parlato è stato scritto, ma gli inserti no: ${eF.message}.`,
-      }, { status: 500 });
-    }
+  // Il mondo visivo degli inserti, se scelto: stessa regola del percorso guidato.
+  if (s.stile_broll) {
+    await supabase.from("studio_projects").update({ stile_broll: s.stile_broll }).eq("id", pid).eq("brand", BRAND);
   }
 
   const regie = await scriviRegie(pid, await idsScene(pid, BRAND));
   return NextResponse.json({
-    ok: true, progetto_id: pid, framework, scene: madri.length, inserti: figli.length,
+    ok: true, progetto_id: pid, framework, scene: scene.madri, inserti: scene.figli,
     regie: regie.ok ? { scritte: regie.scritte } : { errore: regie.error },
     avvisi: piano.avvisi,
     lettura: letto.ok ? "ai" : "forma",
