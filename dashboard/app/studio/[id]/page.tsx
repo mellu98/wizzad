@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import StudioBoard from "@/components/StudioBoard";
 import StudioProjectFolder from "@/components/StudioProjectFolder";
+import StudioRinomina from "@/components/StudioRinomina";
 import { getServerSupabase } from "@/lib/supabase";
 import { kieConfig } from "@/lib/studio/providers";
 import { elevenConfig } from "@/lib/studio/elevenlabs";
@@ -155,7 +156,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
       <div className="topbar">
         <div className="breadcrumb">
           <Link className="day-link" href="/studio">Le tue ads</Link>
-          <span>/</span><span className="cur">{progetto.name}</span>
+          <span>/</span><StudioRinomina id={pid} nome={progetto.name} />
         </div>
         <div className="sb-meta">
           {progetto.angle && <span className="sb-meta-angle">{progetto.angle}</span>}

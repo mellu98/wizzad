@@ -485,6 +485,32 @@ export default function StudioBoard({
     } finally { setBusy((b) => ({ ...b, regieTutte: false })); }
   }
 
+  // Le regie MANCANTI, e solo quelle: è il passo in cui si fermano più ads
+  // (sei su trentasei, con quarantuno scene di media). «Scrivi la regia»
+  // portava allo Storyboard e lasciava cercare il bottone giusto scena per
+  // scena; qui il prossimo passo la fa. Le regie già scritte non si toccano:
+  // per quelle c'è «Rivedi tutte».
+  async function scriviRegieMancanti() {
+    if (busy.regieMancanti) return;
+    const daFare = scene.filter((s) => (s.speech ?? "").trim() && !(s.prompt ?? "").trim());
+    if (daFare.length === 0) { setMsg(t("Tutte le scene con una battuta hanno già la regia.")); return; }
+    setBusy((b) => ({ ...b, regieMancanti: true }));
+    try {
+      let fatte = 0;
+      let errore: string | null = null;
+      for (const s of daFare) {
+        setMsg(`${t("Regia")} ${fatte + 1}/${daFare.length} — ${t("Scena")} ${s.idx}…`);
+        const j = await post("/api/studio/adatta", { progetto_id: progettoId, azione: "regie", scena_id: s.id });
+        if (!j.ok) { errore = `${t("Scena")} ${s.idx}: ${j.error}`; break; }
+        fatte += 1;
+      }
+      setMsg(errore
+        ? `${t("Scritte")} ${fatte}, ${t("poi fermo:")} ${errore}`
+        : `${fatte} ${t("regie scritte. Rileggile nello Storyboard, poi «Genera tutto» fa le immagini.")}`);
+      router.refresh();
+    } finally { setBusy((b) => ({ ...b, regieMancanti: false })); }
+  }
+
   // Il frame dalla libreria: usato com'è, o come riferimento da rifare.
   const [picker, setPicker] = useState<number | null>(null);
   // Le scene il cui speech è stato toccato: la regia vecchia racconta un'altra
@@ -664,8 +690,11 @@ export default function StudioBoard({
       return;
     }
     if (conPrompt === 0) {
-      alert(t("Il copione c'è ma manca la regia: nessuna scena dice cosa si vede. Ti porto allo Storyboard — «Scrivi le regie» le fa tutte in sequenza."));
+      // Non un vicolo cieco: la cosa da fare si fa da qui.
       setTab("storyboard");
+      if (confirm(t("Il copione c'è ma manca la regia: nessuna scena dice cosa si vede. Le scrivo adesso, una alla volta dal copy? Poi ripremi «Genera tutto» per le immagini."))) {
+        void scriviRegieMancanti();
+      }
       return;
     }
     // Il conto PRIMA del via. Chi è nuovo non preme un bottone che non dice
@@ -881,24 +910,24 @@ export default function StudioBoard({
   // La prossima azione: una sola, calcolata, col bottone che porta lì.
   // Tradotta QUI, alla costruzione: i testi coi numeri dentro non possono
   // essere chiavi di catalogo, quindi si compongono da pezzi tradotti.
-  const prossimo: { testo: string; bottone: null | { label: string; vai: typeof tab; agisci?: boolean } } = inCoda
+  const prossimo: { testo: string; bottone: null | { label: string; vai: typeof tab; agisci?: "genera" | "regie" } } = inCoda
     ? { testo: t("Generazioni in corso: i risultati arrivano da soli, non serve ripremere."), bottone: null }
     : nScene === 0 || conCopy === 0
       ? { testo: t("Si parte dal copione: scegli le sezioni del flow e falle sviluppare all'AI. Il copy costa millesimi, una clip cinquanta centesimi — si gioca qui."), bottone: { label: `✎ ${t("Scrivi il copione")}`, vai: "lavagna" as const } }
       : conCopy < nScene
         ? { testo: `${nScene - conCopy} ${t("scene sono ancora senza battuta: si scrivono nella Lavagna prima di generare qualsiasi cosa.")}`, bottone: { label: `✎ ${t("Completa il copione")}`, vai: "lavagna" as const } }
         : conRegia < nScene
-          ? { testo: `${t("Il copione c'è. Ora la regia:")} ${nScene - conRegia} ${t("scene non dicono ancora cosa si vede. Ogni scena vuole il suo prompt.")}`, bottone: { label: `🎬 ${t("Scrivi la regia")}`, vai: "storyboard" as const } }
+          ? { testo: `${t("Il copione c'è. Ora la regia:")} ${nScene - conRegia} ${t("scene non dicono ancora cosa si vede. Le scrive l'AI una alla volta, dal copy e dall'assetto dell'ad — poi le rileggi.")}`, bottone: { label: `🎬 ${t("Scrivi le regie mancanti")}`, vai: "storyboard" as const, agisci: "regie" as const } }
           : conFrame < nScene
-            ? { testo: `${t("Mancano")} ${nScene - conFrame} ${t("immagini di partenza: sono il frame che tiene fermo il personaggio. «Genera tutto» le fa in parallelo.")}`, bottone: { label: `🖼 ${t("Genera le immagini")}`, vai: "storyboard" as const, agisci: true } }
+            ? { testo: `${t("Mancano")} ${nScene - conFrame} ${t("immagini di partenza: sono il frame che tiene fermo il personaggio. «Genera tutto» le fa in parallelo.")}`, bottone: { label: `🖼 ${t("Genera le immagini")}`, vai: "storyboard" as const, agisci: "genera" as const } }
             : !voceUnica && conClip < nScene
               ? { testo: t("Prima delle clip, la voce unica: una presa sola fissa le durate vere delle scene e i sottotitoli al fotogramma. Farla dopo significa clip da rigenerare."), bottone: { label: `🎙 ${t("Fai la voce unica")}`, vai: "finale" as const } }
               : conClip < nScene && senzaManiTot > 0
                 ? { testo: `${senzaManiTot} ${t("scene non dicono cosa fanno le mani: le genero a mani libere. Se in qualcuna il prodotto va mostrato, dichiaralo — un clic contro una clip da rifare.")}`, bottone: { label: `🖐 ${t("Dichiara le mani")}`, vai: "storyboard" as const } }
               : conClip < nScene
-                ? { testo: `${t("Le durate sono quelle vere. Mancano")} ${nScene - conClip} ${t("clip: «Genera tutto» fa partire quelle delle scene pronte.")}`, bottone: { label: `▶ ${t("Genera le clip")}`, vai: "storyboard" as const, agisci: true } }
+                ? { testo: `${t("Le durate sono quelle vere. Mancano")} ${nScene - conClip} ${t("clip: «Genera tutto» fa partire quelle delle scene pronte.")}`, bottone: { label: `▶ ${t("Genera le clip")}`, vai: "storyboard" as const, agisci: "genera" as const } }
                 : daRidoppiare.length > 0
-                  ? { testo: `${daRidoppiare.length} ${t("clip arrivate dalla variante dicono ancora le parole di prima: si ridoppiano col lip-sync, dieci centesimi l'una invece di sessanta.")}`, bottone: { label: `💋 ${t("Ridoppia le clip")}`, vai: "storyboard" as const, agisci: true } }
+                  ? { testo: `${daRidoppiare.length} ${t("clip arrivate dalla variante dicono ancora le parole di prima: si ridoppiano col lip-sync, dieci centesimi l'una invece di sessanta.")}`, bottone: { label: `💋 ${t("Ridoppia le clip")}`, vai: "storyboard" as const, agisci: "genera" as const } }
                   : statoProgetto === "ready"
                     ? { testo: t("L'ad è pronta: l'MP4 montato è nella Consegna. Da qui si scarica, o si rimonta dopo una modifica."), bottone: { label: `⬇ ${t("Scarica l'MP4")}`, vai: "finale" as const } }
                     : autoediting
@@ -991,12 +1020,13 @@ export default function StudioBoard({
         <span className="sb-next-eti">{inCoda ? t("In corso") : t("Prossimo passo")}</span>
         <span className="sb-next-txt">{prossimo.testo}</span>
         {prossimo.bottone && (prossimo.bottone.agisci || tab !== prossimo.bottone.vai) && (
-          <button className="sb-next-btn" type="button" disabled={busy.tutto}
+          <button className="sb-next-btn" type="button" disabled={busy.tutto || busy.regieMancanti}
             onClick={() => {
               setTab(prossimo.bottone!.vai);
               // Dove il passo è UNA azione, il bottone la fa: portare nella
               // tab giusta e lasciar cercare il bottone giusto non è guidare.
-              if (prossimo.bottone!.agisci) void generaTutto();
+              if (prossimo.bottone!.agisci === "genera") void generaTutto();
+              if (prossimo.bottone!.agisci === "regie") void scriviRegieMancanti();
             }}>
             {prossimo.bottone.label}
           </button>
@@ -1110,7 +1140,12 @@ export default function StudioBoard({
         <div className="sb-scenes">
           {scene.some((s) => (s.speech ?? "").trim()) && (
             <div className="sb-regie-bar">
-              <button className="tk-btn" type="button" disabled={busy.regieTutte} onClick={rivediTutteLeRegie}>
+              {scene.some((s) => (s.speech ?? "").trim() && !(s.prompt ?? "").trim()) && (
+                <button className="sb-all" type="button" disabled={busy.regieMancanti || busy.regieTutte} onClick={scriviRegieMancanti}>
+                  {busy.regieMancanti ? t("Scrivo…") : `✎ ${t("Scrivi le")} ${scene.filter((s) => (s.speech ?? "").trim() && !(s.prompt ?? "").trim()).length} ${t("regie mancanti")}`}
+                </button>
+              )}
+              <button className="tk-btn" type="button" disabled={busy.regieTutte || busy.regieMancanti} onClick={rivediTutteLeRegie}>
                 {busy.regieTutte ? "Riscrivo…" : "↻ Rivedi tutte le regie"}
               </button>
               <span className="tk-muted">

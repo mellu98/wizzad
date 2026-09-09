@@ -94,8 +94,8 @@ export async function percorsoOnboarding(): Promise<Percorso> {
     {
       id: "prima_ad", emoji: "✍️", titolo: "Scrivi la prima ad",
       premio: "Struttura da 31 campagne vere e copy dalla tua Bibbia, in un minuto.",
-      come: "«Nuova ad»: scegli lo stile, il flow può sceglierlo l'AI, il copy si scrive da solo.",
-      href: "/studio", cta: "Nuova ad",
+      come: "Scegli una ricetta, metti solo ciò che serve (un volto, il copy o lo scrive lei), guarda la prima scena.",
+      href: "/studio/nuovo", cta: "Nuova ad",
       fatto: haAd,
     },
     {

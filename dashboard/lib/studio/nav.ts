@@ -48,6 +48,9 @@ export type VoceNav = {
 export const NAV_STUDIO: VoceNav[] = [
   // — lavoro: dove nasce un'ad —
   { id: "ads", href: "/studio", etichetta: "Le tue ads", icona: "▤", gruppo: "lavoro", esatta: true, rail: true },
+  // L'ingresso unico: le ricette. I percorsi guidati (podcast, autority,
+  // voiceover, auto) stanno sotto /studio/nuovo/… e accendono questa voce.
+  { id: "nuovo", href: "/studio/nuovo", etichetta: "Nuova ad", icona: "＋", gruppo: "lavoro", rail: true },
   { id: "framework", href: "/studio/framework", etichetta: "Framework", icona: "✎", gruppo: "lavoro", rail: true },
   { id: "statiche", href: "/studio/statiche", etichetta: "Statiche", icona: "▦", gruppo: "lavoro", rail: true },
   { id: "libreria", href: "/studio/libreria", etichetta: "Libreria", icona: "▣", gruppo: "lavoro" },

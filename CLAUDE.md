@@ -661,6 +661,18 @@ Scrittura: `bibbia_scrivi` (le sezioni lock diventano automaticamente proposte),
 
 I due tool di generazione accettano `modello`: il `model_id` esatto restituito da `studio_modelli`. Vuoto significa modello del progetto, poi predefinito.
 
+### L'ingresso unico — `/studio/nuovo` e le ricette
+
+Contato, non immaginato: otto modi di creare un'ad sparsi su due pagine (il wizard, tre podcast, autority, due voiceover, «metti solo il copy», la gallery), il flow di vendita scelto **3 volte su 38** perché stava dietro «Opzioni», e **6 ads su 36 ferme «da dirigere»** con 41 scene di media. Chi vuole fare un'ad non vuole scegliere fra otto strade: vuole dire *che* ad vuole e vedere la prima scena. Gli scenari, cento, stanno in `docs/studio-scenari.md`.
+
+`lib/studio/ricette.ts` (**puro**, prove in `scripts/prova-ricette.ts`) è il catalogo: dodici ricette in cinque famiglie (una persona in campo, una conversazione, una voce che racconta, si vede il perché, parto dal mio testo). Ogni ricetta dichiara **cosa le serve** (un volto? due? il copy?), **cosa decide per te** riga per riga (stile, struttura, formato, voce), **quante clip** escono e **quanto costano**, e **come si esegue** — e qui sta la regola: una ricetta non è un secondo modo di costruire un'ad. Chiama le stesse rotte del wizard e di «metti solo il copy» (`/api/studio/progetto`, `/flow`, `/importa`, `/auto`) o manda al percorso guidato che blocca il materiale prima del copione (podcast). Un percorso parallelo con regole sue sarebbe un secondo posto dove i bug si nascondono.
+
+`components/NuovoGuidato.tsx`, tre passi: **che ad** (si sceglie guardando), **il materiale** (solo ciò che la ricetta non può decidere: il volto con «crealo adesso», il copione o «lo scrive lei», il nome), **conferma** (cosa è stato deciso per te, cosa hai deciso tu, il conto) → **prova pilota**. Da lì è un progetto normale: «guidato al 100% all'inizio, controllo totale a ritroso» significa che ogni scelta sta scritta sul progetto e si cambia dalla Direzione, non che è nascosta in un default.
+
+**Cosa manca si dice prima**, e si distingue: `cosaManca()` separa i **blocchi** (volto senza foto, copy assente dove è obbligatorio, Claude scollegato dove il copy lo scrive lei — risolvibili in pagina o con un link) dagli **avvisi** (motore scollegato, tetto a zero — l'ad nasce lo stesso, è testo; la prova aspetta). Con il copy incollato Claude non serve: l'import di forma legge timestamp e blocchi senza modello. Un volto solo non si chiede: è quello.
+
+Dallo stesso giro: **«da dirigere» è un'azione** — il prossimo passo dello Storyboard scrive le regie mancanti una alla volta (solo dove mancano; «Rivedi tutte» resta per riscriverle), e «Genera tutto» senza regie lo propone invece di fermarsi; il **nome dell'ad si cambia** dal breadcrumb (`azione: rinomina`, riletta); gli **avatar senza foto** sono marcati nel wizard e bloccati dove lo stile vive sul volto — scoprirlo alla prima clip è il modo più caro. «Decido tutto io» apre il wizard completo nella stessa pagina (`apriSubito`): la strada lunga esiste, non è la porta.
+
 ### La Direzione — il passo zero di ogni ad
 
 Le impostazioni che valgono per l'ad INTERA stanno nel primo passo della pipeline (`Direzione`), non sparse sopra ogni schermata: come parla, in che mondo, con che volti, con che motori. Le altre schermate fanno una cosa sola — il copione, la regia, le clip.

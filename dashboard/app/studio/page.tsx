@@ -22,7 +22,7 @@ const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency
 type Budget = { daily_cap: number; residuo: number; speso: number };
 type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null; aspect_ratio: string | null; bozza_percorso: string | null; bozza: { passo?: number } | null; tipo?: string | null };
 type Cartella = { id: number; name: string; bibbia_mode: string };
-type Avatar = { id: number; name: string };
+type Avatar = { id: number; name: string; conFoto: boolean };
 type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
 
 // «2 h fa» invece di una data intera: in una lista di avvisi conta la
@@ -122,7 +122,7 @@ export default async function StudioPage() {
     if (p.style) recenti[p.style] = (recenti[p.style] ?? 0) + 1;
   }
   const avatarRows = (avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [];
-  const avatars: Avatar[] = avatarRows.map((a) => ({ id: a.id, name: a.name }));
+  const avatars: Avatar[] = avatarRows.map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0 }));
   const conFoto = avatarRows.filter((a) => (a.reference_urls?.length ?? 0) > 0).length;
   const jobs = (jobRes.data as Job[]) ?? [];
   const chiaviAttive = ((keyRes.data as { revoked: boolean }[]) ?? []).filter((k) => !k.revoked).length;
@@ -177,13 +177,16 @@ export default async function StudioPage() {
       {/* Il gesto principale, grosso e inequivocabile: come «Crea un
           progetto» su CapCut. Dentro c'è lo stesso wizard guidato in tre
           passi — il bottone è grande perché è la porta, non perché urla. */}
-      <StudioNewProject
-        avatars={avatars} angoli={angoliBibbia}
-        cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))}
-        recenti={recenti}
-        linguaBrand={linguaDelBrand}
-        banner
-      />
+      {/* La porta è UNA pagina, non un modale: dodici ricette che dicono
+          cosa serve e quanto costano, il materiale, la prima scena. Il
+          wizard completo resta sotto «Decido tutto io» e nel ＋ qui sotto. */}
+      <Link className="st-banner" href="/studio/nuovo">
+        <span className="st-banner-ic">＋</span>
+        <span className="st-banner-t">
+          <b>{t("Crea un'ad")}</b>
+          <em>{t("Scegli che ad vuoi, metti solo ciò che serve, guarda la prima scena — il resto lo decide la ricetta, e te lo scrive")}</em>
+        </span>
+      </Link>
 
       <div className="clh-ingressi" style={{ marginBottom: 14 }}>
         {/* Il primo framework GUIDATO: non una struttura da applicare, un

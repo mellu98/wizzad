@@ -56,6 +56,8 @@ Lo Studio più semplice
 │   ├── B3 budget finito: bottoni spenti con la guida accanto       ✓
 │   ├── B4 badge budget sulla stessa vista della prenotazione       ✓
 │   ├── B5 card scena: 43 controlli → mostrare per stato            P1
+│   ├── B8 «da dirigere» è un'azione: scrive le regie mancanti      ✓ (09/09)
+│   ├── B9 il nome dell'ad si cambia dal breadcrumb                 ✓ (09/09)
 │   ├── B6 «Voce» e «Audio» a più livelli con vocabolari diversi    P1
 │   └── B7 polling con backoff anche fuori da «Genera tutto»        P2
 ├── C. Le generazioni (coda, jobs)                   [P0 — fatto]
@@ -72,7 +74,7 @@ Lo Studio più semplice
 │   ├── D3 creazione scene autority in un posto solo                ✓
 │   ├── D4 bozza anche per Auto                                     ✓
 │   ├── D5 pilota anche su «copia il copy» e gallery framework      P1
-│   ├── D6 un ingresso unico che smista (hai copy? è un'intervista?) P1
+│   ├── D6 un ingresso unico che smista → /studio/nuovo a ricette     ✓ (09/09)
 │   └── D7 foto vera del set/posa come bypass a KIE                 P1
 ├── E. Le funzioni laterali e la navigazione         [P0/P1 — builder]
 │   ├── E1 una lista di navigazione sola (Preset e Controllo dentro)✓
@@ -92,8 +94,10 @@ P0 = fatto in questa sessione. P1 = prossima sessione, un giorno di lavoro ciasc
 ## Le prossime tre cose, in ordine
 
 1. **A5 + A6 — la consegna in un gesto.** Un bottone «Monta da solo» fuori dall'editor (proposta AI + salva + render) e un unico zip per chi monta a mano. È il pezzo che separa «tutte le clip» da «un file».
-2. **D6 — un ingresso che smista.** Otto modi di creare un'ad sparsi su due pagine; tre domande («hai già il copy?», «è un'intervista?», «serve un volto?») portano a uno.
-3. **B5 — la card scena per stato.** Quarantatré controlli su una card: si mostrano quelli del passo in corso, il resto dietro «⋯».
+2. **B5 — la card scena per stato.** Quarantatré controlli su una card: si mostrano quelli del passo in corso, il resto dietro «⋯».
+3. **D8 — «salva come ricetta».** Un'ad che ha funzionato diventa una ricetta del brand (stile, struttura, volto, voce): la seconda ad uguale si fa in tre clic. Oggi le ricette sono solo quelle di piattaforma (`lib/studio/ricette.ts`).
+
+D6 è fatto il 09/09: `/studio/nuovo`, le ricette, gli scenari in `docs/studio-scenari.md`.
 
 ## Cosa serve da chi amministra (una volta)
 

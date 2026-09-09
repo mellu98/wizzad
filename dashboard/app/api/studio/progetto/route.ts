@@ -14,7 +14,7 @@ const BEAT_DEFAULT = ["hook", "problema", "agitazione", "dimostrazione", "prova"
 // Crea un progetto dalla UI. Con `scheletro` parte già con i sette beat del
 // COD italiano: uno storyboard vuoto è un invito a improvvisare.
 export async function POST(req: Request) {
-  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio" | "ambiente"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; host_avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; mercato?: string; asset_ids?: number[]; ambiente_id?: number | null };
+  let body: { azione?: "crea" | "elimina" | "da_libreria" | "set" | "audio" | "ambiente" | "rinomina"; id?: number; url?: string | null; nota?: string; modo?: string; preset?: string; nome?: string; angolo?: string; brief?: string; avatar_id?: number; host_avatar_id?: number; formato?: string; voce?: string; scheletro?: boolean; stile?: string; folder_id?: number; lingua?: string; mercato?: string; asset_ids?: number[]; ambiente_id?: number | null };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
 
@@ -98,6 +98,22 @@ export async function POST(req: Request) {
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     const back = await supabase.from("studio_projects").select("set_url, set_nota").eq("id", pid).eq("brand", BRAND).maybeSingle();
     return NextResponse.json({ ok: true, verified: !!back.data, ...(back.data ?? {}) });
+  }
+
+  // Il nome si cambia: nasceva dal wizard con un esempio nel placeholder e
+  // restava per sempre. Rilettura come ovunque.
+  if (body.azione === "rinomina") {
+    const pid = Number(body.id);
+    const nuovo = (body.nome ?? "").trim().slice(0, 120);
+    if (!pid) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    if (!nuovo) return NextResponse.json({ ok: false, error: "Serve un nome" }, { status: 400 });
+    const { error } = await supabase.from("studio_projects")
+      .update({ name: nuovo, updated_at: new Date().toISOString() })
+      .eq("id", pid).eq("brand", (await brandAttivo()));
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const back = await supabase.from("studio_projects").select("name").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle();
+    const letto = (back.data as { name: string } | null)?.name ?? null;
+    return NextResponse.json({ ok: letto === nuovo, verified: letto === nuovo, nome: letto, ...(letto === nuovo ? {} : { error: "Il nome non risulta scritto" }) });
   }
 
   if (body.azione === "elimina") {

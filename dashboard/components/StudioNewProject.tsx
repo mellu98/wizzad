@@ -13,8 +13,9 @@ import { LINGUE, nomeLingua } from "@/lib/lingue";
 // senza il quadro. Tre passi brevi dicono in che ordine si decide e PERCHÉ
 // ogni informazione serve — così il progetto parte già completo e la prima
 // generazione lavora verso l'ad finale, non verso un segnaposto.
-export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, banner = false, recenti = {}, linguaBrand }: {
-  avatars: { id: number; name: string }[];
+export default function StudioNewProject({ avatars, angoli = [], cartelle = [], ingresso = false, banner = false, recenti = {}, linguaBrand, apriSubito = false }: {
+  /** `conFoto` false = l'avatar non ha foto di riferimento: non tiene il volto, e si dice */
+  avatars: { id: number; name: string; conFoto?: boolean }[];
   /** gli angoli già scritti nella Bibbia: si sceglie da lì invece di inventarne uno */
   angoli?: string[];
   cartelle?: { id: number; name: string }[];
@@ -35,10 +36,12 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
   recenti?: Record<string, number>;
   /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
   linguaBrand?: string;
+  /** già aperto: da /studio/nuovo («Decido tutto io») il wizard È la pagina */
+  apriSubito?: boolean;
 }) {
   const router = useRouter();
   const t = useT();
-  const [aperto, setAperto] = useState(false);
+  const [aperto, setAperto] = useState(apriSubito);
   const [passo, setPasso] = useState<1 | 2>(1);
   const [opzioni, setOpzioni] = useState(false);
   const [stile, setStile] = useState(STILE_DEFAULT);
@@ -286,7 +289,14 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
                     <option value="">{scelto.serveAvatar
                       ? t("⚠ Scegli un avatar — questo stile vive sul personaggio")
                       : t("Senza avatar (per questo stile va bene)")}</option>
-                    {avatars.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    {/* Un avatar senza foto non tiene il volto: si vede nel
+                        nome, e dove lo stile vive sul personaggio non si
+                        sceglie — scoprirlo alla prima clip è il modo più caro. */}
+                    {avatars.map((a) => (
+                      <option key={a.id} value={a.id} disabled={a.conFoto === false && scelto.serveAvatar}>
+                        {a.name}{a.conFoto === false ? ` — ${t("senza foto: non tiene il volto")}` : ""}
+                      </option>
+                    ))}
                   </select>
                   <input value={angolo} onChange={(e) => setAngolo(e.target.value)}
                     placeholder={angoli.length ? t("Angolo — vuoto = lo prende dalla Bibbia") : t("Angolo (es. il partner non dorme più)")}

@@ -17210,3 +17210,57 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 
 .nat-testa { justify-content: space-between; }
 .nat-testa h3 { margin: 0; }
+
+/* ── /studio/nuovo — l'ingresso unico a ricette ─────────────────────────
+   Le card si scelgono guardando: anteprima, nome, una riga, e le chip che
+   dicono cosa serve e quanto costa. Il resto della pagina riusa `.pgd`. */
+.nv .pgd-titolo { font-size: 24px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 12px; }
+.nv-fam { display: flex; flex-direction: column; gap: 10px; }
+.nv-fam-h { display: flex; flex-direction: column; gap: 2px; }
+.nv-fam-h b { font-size: 14px; }
+.nv-fam-h span { font-size: 12px; color: var(--ink-muted); }
+.nv-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.nv-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 0 0 12px; text-align: left; cursor: pointer;
+  border-radius: 14px; border: 1px solid var(--border-strong); background: var(--surface); font: inherit; color: var(--ink);
+  overflow: hidden; transition: border-color .15s ease, transform .15s ease;
+}
+.nv-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.nv-card.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent); }
+.nv-card-img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+.nv-card-ph { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; background: var(--surface-2); }
+.nv-card-ph i { font-style: normal; font-size: 36px; }
+.nv-card-t { display: flex; flex-direction: column; gap: 3px; padding: 0 12px; }
+.nv-card-t b { font-size: 13.5px; }
+.nv-card-t em { font-style: normal; font-size: 11.5px; line-height: 1.45; color: var(--ink-secondary); }
+.nv-chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 12px; }
+.nv-chips i {
+  font-style: normal; font-size: 10.5px; padding: 3px 8px; border-radius: 999px;
+  background: var(--surface-2); color: var(--ink-secondary); border: 1px solid var(--border);
+}
+.nv-chips i.nv-chip-ruota { color: var(--series-3); border-color: currentColor; }
+.nv-scelta {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 14px;
+  border: 1px solid var(--accent); background: var(--accent-soft); position: sticky; bottom: 12px; z-index: 2;
+}
+.nv-scelta p { margin: 0; font-size: 13px; line-height: 1.55; }
+.nv-volti { display: flex; flex-wrap: wrap; gap: 8px; }
+.nv-volto {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; width: 84px; padding: 6px; cursor: pointer;
+  border-radius: 12px; border: 1.5px solid var(--border-strong); background: var(--bg); font: inherit; color: var(--ink);
+}
+.nv-volto img, .nv-volto-ph { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; }
+.nv-volto-ph { display: flex; align-items: center; justify-content: center; font-size: 26px; background: var(--surface-2); color: var(--ink-muted); }
+.nv-volto b { font-size: 11px; text-align: center; line-height: 1.3; }
+.nv-volto.on { border-color: var(--accent); background: var(--accent-soft); }
+.nv-volto-add { border-style: dashed; }
+.nv-lista { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.5; }
+.nv .pgd-conto { margin: 0; font-size: 13.5px; line-height: 1.6; }
+@media (max-width: 760px) { .nv-griglia { grid-template-columns: 1fr 1fr; } }
+/* Il bottegone della home è un link, non più un bottone: stessa veste. */
+a.st-banner { text-decoration: none; color: #fff; }
+/* Rinomina nel breadcrumb: la matita compare accanto al nome, l'input al posto suo. */
+.sb-rinomina { border: 0; background: none; cursor: pointer; font-size: 12px; color: var(--ink-muted); padding: 0 2px; }
+.sb-rinomina:hover { color: var(--accent); }
+.sb-rinomina-form input { font: inherit; font-size: inherit; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--bg); color: var(--ink); min-width: 220px; }
+.sb-rinomina-form em { font-style: normal; font-size: 11px; margin-left: 6px; }
