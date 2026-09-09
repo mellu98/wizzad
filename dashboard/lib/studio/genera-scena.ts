@@ -10,7 +10,8 @@ import { promptVestiario } from "@/lib/studio/vestiari";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import type { StileAd } from "@/lib/studio/styles";
-import { risolviModello, slotRiferimenti } from "@/lib/studio/models";
+import { risolviModello, slotRiferimenti, listaModelli } from "@/lib/studio/models";
+import { motoreSilenzioso } from "@/lib/studio/modelli-input";
 import { allocaSlot, perderebbeIlVolto, contestoEffettivo, descriviAmbiente, cartaTesto, ancoraIdentita } from "@/lib/studio/coerenza";
 import type { Riferimento, CartaIdentita, Ambiente } from "@/lib/studio/coerenza";
 import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech } from "@/lib/studio/prompting";
@@ -49,6 +50,8 @@ type Scena = Record<string, unknown> & {
     set_url?: string | null; set_nota?: string | null;
     /** lo stile degli inserti: gli inserti hanno il loro mondo visivo */
     stile_broll?: string | null;
+    /** il motore video scelto sull'ad: se c'è, non si scavalca */
+    video_model_id?: number | null;
   };
 };
 
@@ -69,7 +72,7 @@ async function contestoScena(sid: number): Promise<Contesto | { ok: false; error
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ambiente_id, ref_urls, layout, mood, audio_mode, direttive, parent_scene_id, studio_projects(aspect_ratio, avatar_id, ambiente_id, voice_id, style, kie_voice_id, set_url, set_nota, stile_broll)")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ambiente_id, ref_urls, layout, mood, audio_mode, direttive, parent_scene_id, studio_projects(aspect_ratio, avatar_id, ambiente_id, voice_id, style, kie_voice_id, set_url, set_nota, stile_broll, video_model_id)")
     .eq("id", sid).eq("brand", BRAND).maybeSingle();
   const sc = data as Scena | null;
   if (!sc) return { ok: false, error: "Scena inesistente", status: 404 };
@@ -613,11 +616,28 @@ export async function generaVideoScena(
   // parlato o taglia la frase. Meglio saperlo prima di pagare la clip.
   const parole = verificaSpeech(speech, durata);
 
+  // Il motore silenzioso dove l'audio del motore si butta comunque (muta,
+  // inserto, voce fuori campo): la regola è pura (`motoreSilenzioso`), il
+  // candidato lo dice il catalogo (`extra.ruolo`), e la scelta si dichiara
+  // nell'avviso — un motore scelto in silenzio è un motore che non si può
+  // correggere. Un modello impostato sull'ad vince sempre.
+  const silenzioso = motoreSilenzioso({
+    parla: !muta && !!speech, inserto: !!sc.parent_scene_id,
+    scelto: !!sc.studio_projects?.video_model_id,
+    candidati: await listaModelli("video"),
+  });
+
   const r = await avviaVideo({
     prompt: testo, immagineIniziale: String(sc.start_image_url),
     aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
     durata: Number(sc.duration_s) || 8,
+    modello: silenzioso.usa ? silenzioso.modello.id : undefined,
     parla: !muta && !!speech,
+    // L'audio nativo si paga solo dove si sente: la clip parla E resta con la
+    // sua voce (strada «nativa»). Muta, inserto e doppiata lo buttano — e
+    // sulle ads italiane la doppiata è OGNI clip: due terzi del prezzo di
+    // Kling per un audio che il lip-sync sostituisce.
+    audioNativo: !muta && !!speech && strada.strada === "nativa",
     projectId: Number(sc.project_id), sceneId: sid, avatarId: avId,
     // «clip_doppiata» è il segno che il completamento legge: la clip arriva
     // in `ritocco`, non in `done`, e il ridoppio si accoda da solo.
@@ -630,8 +650,10 @@ export async function generaVideoScena(
     modello: r.modello, parole: parole.parole, max_parole: parole.max,
     strada: strada.strada, doppiata: strada.strada === "doppiata",
     mani: maniScena, mani_motivo: maniD.motivo,
+    motore_silenzioso: silenzioso.usa,
     avviso: [
       strada.avviso,
+      silenzioso.usa ? `Motore: ${silenzioso.modello.label} (${silenzioso.motivo}). Per usare il predefinito, imposta il motore video sull'ad.` : null,
       maniD.dedotta && !stile.prodottoComeVolto ? `Mani: ${maniD.mani === "prodotto" ? "prodotto in mano" : "libere"} (${maniD.motivo}). Cambialo sulla scena se non è così.` : null,
       parole.stato === "lungo" ? parole.messaggio : null,
       // Se il prompt è stato compresso va detto: una clip generata con la

@@ -228,6 +228,13 @@ export async function avviaVideo(opts: {
   parla?: boolean;
   /** immagini allegate oltre al frame di partenza: il pack, un logo */
   riferimenti?: string[];
+  /**
+   * La clip tiene l'audio che il motore inventa. `false` per muta, inserti e
+   * clip doppiate (la voce arriva da ElevenLabs e il lip-sync la sostituisce):
+   * su Kling 3.0 l'audio nativo è quasi due terzi del prezzo, e su quelle
+   * clip si buttava. `undefined` lascia il default del catalogo.
+   */
+  audioNativo?: boolean;
 }): Promise<AvvioJob> {
   // Una clip parlata si chiede al fornitore un secondo più lunga della durata
   // creativa: il TTS riempie tutta la clip e senza coda l'ultima frase viene
@@ -242,6 +249,7 @@ export async function avviaVideo(opts: {
       aspect_ratio: opts.aspectRatio, durata, style: opts.stile ?? null,
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
       riferimenti: opts.riferimenti ?? [],
+      audio_nativo: opts.audioNativo ?? null,
     },
     // Il prompt montato si persiste anche qui: sui job video restava NULL e
     // l'audit del costo perdeva proprio il testo che ha prodotto la clip.
@@ -250,6 +258,7 @@ export async function avviaVideo(opts: {
       prompt: opts.prompt, immagineIniziale: opts.immagineIniziale,
       aspectRatio: opts.aspectRatio, durata,
       riferimenti: opts.riferimenti,
+      audioNativo: opts.audioNativo,
       modello: opts.modello, progettoId: opts.projectId,
       callbackUrl: (await urlCallback()) ?? undefined,
     })

@@ -400,6 +400,8 @@ export async function POST(req: Request) {
       prompt, immagineIniziale: urlSorgente, aspectRatio: formato, durata,
       riferimenti,
       parla: !!speech,
+      // Muta o senza battuta: l'audio nativo non serve e non si paga.
+      audioNativo: !!speech && !muta,
       projectId: progettoId, avatarId,
       stile: stile.id, parentId: radice, op: "anima",
     });

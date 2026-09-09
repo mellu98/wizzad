@@ -166,72 +166,9 @@ export async function risolviModello(opts: {
   return { ok: false, error: `Nessun modello ${opts.kind} abilitato: aprilo in Integrazioni → Modelli` };
 }
 
-/**
- * Costruisce l'input della richiesta secondo la mappatura del modello.
- *
- * È il punto in cui si evita l'errore silenzioso più caro di tutti: se un
- * modello non accetta riferimenti e noi ne passiamo, i riferimenti vengono
- * ignorati e l'avatar cambia faccia senza che nessuno se ne accorga. Qui la
- * cosa viene dichiarata a chi chiama.
- */
-export function costruisciInput(m: Modello, opts: {
-  prompt: string;
-  aspectRatio?: string;
-  riferimenti?: string[];
-  durata?: number;
-  /**
-   * Il seme dell'avatar. A parità di prompt e riferimenti, un seme fisso
-   * riduce la varianza fra due generazioni: è la terza gamba della coerenza,
-   * dopo le foto e la carta d'identità. Fino a qui `studio_avatars.seed` era
-   * una colonna che nessuno leggeva.
-   */
-  seed?: string | null;
-}): { input: Record<string, unknown>; riferimentiUsati: number; riferimentiIgnorati: number } {
-  const input: Record<string, unknown> = { prompt: opts.prompt };
-  if (opts.aspectRatio) input.aspect_ratio = opts.aspectRatio;
-
-  const rif = (opts.riferimenti ?? []).filter(Boolean);
-  let usati = 0;
-  if (m.ref_field && m.ref_max > 0 && rif.length) {
-    const tagliati = rif.slice(0, m.ref_max);
-    input[m.ref_field] = tagliati;
-    usati = tagliati.length;
-  }
-
-  if (opts.durata && m.duration_field) {
-    // La durata si stringe nell'intervallo del motore: Kling accetta 3-15s,
-    // le scene fino a 30. Fuori intervallo il provider fallirebbe comunque —
-    // ma dopo aver prenotato il budget e pagato l'attesa.
-    let d = Math.round(opts.durata);
-    if (m.duration_min != null) d = Math.max(d, m.duration_min);
-    if (m.duration_max != null) d = Math.min(d, m.duration_max);
-    input[m.duration_field] = m.duration_as_text ? String(d) : d;
-  }
-
-  // Il seme entra solo se il modello dichiara di accettarlo: `extra.seed_field`
-  // dice come si chiama il campo da quel fornitore. Senza dichiarazione non si
-  // manda niente — un campo sconosciuto fa rifiutare la richiesta, e il rifiuto
-  // arriva prima che il job esista.
-  const campoSeed = typeof m.extra?.seed_field === "string" ? m.extra.seed_field : null;
-  if (campoSeed && opts.seed != null && String(opts.seed).trim() !== "") {
-    const n = Number(opts.seed);
-    input[campoSeed] = Number.isFinite(n) ? n : String(opts.seed);
-  }
-
-  // `extra` va applicato PER ULTIMO, non per primo.
-  //
-  // Prima veniva sparso all'inizio e ogni campo calcolato qui lo sovrascriveva:
-  // un modello che chiama il formato `image_size` invece di `aspect_ratio` non
-  // aveva modo di dirlo, e si ritrovava un `aspect_ratio` che ignora e nessun
-  // `image_size`. È lo stesso errore silenzioso di `ref_field`, che era già
-  // costato un avatar con la faccia diversa a ogni scena.
-  // `seed_field` è metadato NOSTRO, non un parametro del fornitore: dice come
-  // si chiama il campo del seme, e mandarlo farebbe rifiutare la richiesta.
-  const { seed_field: _ignora, ...extraVero } = (m.extra ?? {}) as Record<string, unknown>;
-  Object.assign(input, extraVero);
-
-  return { input, riferimentiUsati: usati, riferimentiIgnorati: rif.length - usati };
-}
+// `costruisciInput` vive in `modelli-input.ts` (puro, con le prove): qui si
+// riesporta perché chi lo chiama lo cercava già in questo file.
+export { costruisciInput } from "./modelli-input";
 
 /**
  * Quanti riferimenti accetta davvero il modello che verrà usato.

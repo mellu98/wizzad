@@ -944,6 +944,19 @@ Da qui due regole. La prima sta in `lib/studio/testo-immagine.ts` (**puro**, pro
 
 **Flux 3 non è chiamabile**: KIE lo ha annunciato ma è in early access a fasi, senza id pubblici né schema di input. Un id inventato non fallisce al build — fallisce al primo job, dopo aver prenotato il budget (è già successo con `google/veo3-fast`, che resta in catalogo disattivato per questo). Quando gli id usciranno, Flux 3 entra come una **riga** di `ai_models`: aggiungere un motore non è un deploy.
 
+### I motori KIE — misurati, non elencati
+
+Studio del 09/09/2026 sui modelli nuovi del market KIE, con prove vere (progetto usa-e-getta, poi cancellato; job 886–889) e i 60 giorni di `studio_jobs` alle spalle. Le regole nate da lì:
+
+- **l'audio nativo si paga solo dove si sente.** Kling 3.0 con `sound: true` costa ~20 crediti/s, e era acceso su OGNI clip: mute, inserti e doppiate — dove la voce arriva da ElevenLabs e il lip-sync la sostituisce. Sulle ads italiane la doppiata è ogni clip. Ora la scena decide (`genera-scena.ts` → `audioNativo`, vero solo su strada `nativa` con parlato) e il catalogo dice come si chiama l'interruttore (`extra.audio_field`: Kling `sound`, Wan `audio`). Senza dichiarazione non si manda niente: un campo inventato fa rifiutare la richiesta prima che il job esista;
+- **il motore silenzioso si sceglie da solo, e lo dice.** Wan 2.6 Flash (`wan/2-6-flash-image-to-video`): 20 crediti per 5 s, 51 s di attesa, 716×1284 a 30 fps, movimento fedele al frame — un quinto di Kling. `motoreSilenzioso()` (`lib/studio/modelli-input.ts`, **puro**, prove in `scripts/prova-modelli-input.ts`) lo prende per scene mute, inserti e voce fuori campo quando l'ad non ha un motore impostato; il candidato lo dice il catalogo (`extra.ruolo = "silenzioso"`), non un id nel codice; una clip che parla resta sul motore che parla anche se sarà doppiata (il lip-sync su Wan non è misurato); la scelta compare nell'avviso della generazione. Migration 0155, riga di piattaforma più una per ogni brand con Kling;
+- **le durate ammesse stanno in tabella** (`extra.duration_values`: Wan 5/10/15): `costruisciInput` arrotonda alla prima ammessa sopra, altrimenti il provider rifiuta. Anche questo metadato, come `audio_field` e `seed_field`, non parte verso il fornitore;
+- **un id inventato non fallisce al build**: `hailuo/2-3-image-to-video-standard` (la doc mostra solo `-pro`) ha risposto «Internal Error» al primo job. Resta in catalogo **spento** perché `ai_spend` lo referenzia — le righe del catalogo non si cancellano, si spengono;
+- **Grok Imagine** funziona (14,4 crediti per 6 s, 32 s) ma esce a 400×736 e vuole il prompt in inglese: non è risoluzione da consegna, spento;
+- **cosa non conviene**: OmniHuman 1.5 costa più di Kling (premium, non un risparmio); Z-image e Seedream 5 lite costano un decimo di Nano Banana ma **non accettano riferimenti**, quindi solo per frame senza avatar; Flux 3 resta non chiamabile.
+
+Il candidato per il parlato italiano è un'altra strada, non un altro motore: oggi la doppiata paga Kling (~160 cr) più il lip-sync (80 cr, con **5 fallimenti su 21**); InfiniTalk in modo `voce` (~6 cr/s, audio-driven, labiale vero) la farebbe a un quinto. Va misurato sulla qualità della recitazione prima di cambiare il default.
+
 ### Le regole dei prompt video
 
 Da `lib/studio/prompting.ts`, e nessuna delle due si intuisce guardando il risultato:
