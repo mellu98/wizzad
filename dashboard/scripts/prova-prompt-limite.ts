@@ -167,20 +167,23 @@ const muta = promptVideoDettaglio({
   regia: "Ben sits on the bed.", speech: null, muta: true, mani: "libere",
   stileVideo: "Clay.", personaggio: "The character is Ben.",
 });
-ok(/CRITICAL — the mouth does not move/.test(muta.testo), "una clip muta porta il blocco della bocca chiusa");
+ok(/CRITICAL — the lips stay pressed together/.test(muta.testo), "una clip muta porta il blocco della bocca chiusa");
 ok(muta.testo.trimEnd().endsWith("voice-over."), "e lo porta in CODA, dove il modello legge per ultimo");
+ok(/lips stay pressed together/.test(muta.testo), "e lo dice al positivo: cosa fa la bocca, non solo cosa non fa");
+ok(/the subject acts without speaking/.test(muta.testo), "il blocco del movimento non chiede più di «eseguire l'azione della battuta»");
+ok(!/performs the action of the line/.test(muta.testo), "quella frase, con un volto in campo, è un invito a recitarla");
 
 const strettissimo = promptVideoDettaglio({
   regia: "x".repeat(3000), speech: null, muta: true, mani: "libere",
   stileVideo: "Clay.", personaggio: "The character is Ben.", max: 600,
 });
-ok(/the mouth does not move/.test(strettissimo.testo), "col prompt al limite la bocca chiusa resta: è sacra come la battuta");
+ok(/lips stay pressed together/.test(strettissimo.testo), "col prompt al limite la bocca chiusa resta: è sacra come la battuta");
 
 const parlata = promptVideoDettaglio({
   regia: "Ben sits.", speech: "Ciao.", mani: "libere",
   stileVideo: "Clay.", personaggio: "The character is Ben.", lingua: "it",
 });
-ok(!/the mouth does not move/.test(parlata.testo), "una clip che parla non riceve la bocca chiusa");
+ok(!/lips stay pressed together/.test(parlata.testo), "una clip che parla non riceve la bocca chiusa");
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

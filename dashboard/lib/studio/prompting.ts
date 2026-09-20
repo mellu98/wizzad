@@ -408,6 +408,12 @@ const MANI_MUTA: Record<Mani, string> = {
 const TRE_LIVELLI =
   "Motion: at least two of these three at once — the camera moves (push-in, orbit, tilt or handheld drift), the subject acts (enters, leans, gestures, performs the action of the line), the environment reacts (light shifts, particles, objects respond). A static subject in a static frame is dead air.";
 
+// Lo stesso blocco per una clip muta. «Performs the action of THE LINE» è, per
+// un modello video con un volto in campo, un invito a dire la battuta: il
+// soggetto continua ad agire, ma la sua azione non è più parlare.
+const TRE_LIVELLI_MUTO =
+  "Motion: at least two of these three at once — the camera moves (push-in, orbit, tilt or handheld drift), the subject acts without speaking (enters, leans, turns, reacts, gestures with the hands), the environment reacts (light shifts, particles, objects respond). A static subject in a static frame is dead air.";
+
 const CHIUSURA_UGC =
   "Style: 4k resolution, shot on smartphone, natural lighting, cinematic realism, raw social media content.";
 
@@ -424,8 +430,15 @@ const NON_DERIVARE_CORTO = "No character drift, no morphing faces.";
 // mezzo al prompt, e su ogni primo piano la bocca si muoveva lo stesso: un
 // labiale sotto una narrazione non si monta, e lo scopri dopo aver pagato la
 // clip. Qui si dice cosa NON deve muoversi, non cosa non deve sentirsi.
+// E si dice al POSITIVO, cioè cosa la bocca FA.
+//
+// «The mouth does not move», provato su una clip vera, non basta: davanti a un
+// primo piano verticale il modello ha un solo schema — una persona che parla —
+// e una negazione non gliene offre un altro. Serve dare alla faccia un'altra
+// cosa da fare: labbra premute, e l'espressione affidata a occhi, sopracciglia
+// e testa. Le negazioni restano dopo, come rete, non come unica istruzione.
 const BOCCA_CHIUSA =
-  "CRITICAL — the mouth does not move: lips closed and still for the entire shot, no talking, no mouthing words, no lip-sync, no jaw movement. This shot is silent b-roll under a separate voice-over.";
+  "CRITICAL — the lips stay pressed together in one closed line for the entire shot, sealed, as if holding something in the mouth. All the expression happens in the eyes, the eyebrows, the blinks and the tilt of the head — never in the mouth. The mouth never opens, never mouths words, never lip-syncs, the jaw never moves. This is silent b-roll under a separate voice-over.";
 
 /**
  * Il prompt della clip, montato nell'ordine che i modelli eseguono meglio:
@@ -531,7 +544,7 @@ export function promptVideoDettaglio(opts: {
           `No burned-in subtitles or captions.`
         : "",
     },
-    { nome: "movimento", testo: opts.movimento !== false ? TRE_LIVELLI : "", peso: "extra", corto: TRE_LIVELLI_CORTO },
+    { nome: "movimento", testo: opts.movimento !== false ? (muta ? TRE_LIVELLI_MUTO : TRE_LIVELLI) : "", peso: "extra", corto: TRE_LIVELLI_CORTO },
     { nome: "chiusura", testo: opts.selfie ? CHIUSURA_UGC : "", peso: "extra" },
     // In coda, sempre: le tre derive che si scoprono solo in montaggio.
     //
