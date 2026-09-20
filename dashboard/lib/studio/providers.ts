@@ -206,7 +206,14 @@ async function hfCreateTask(model: string, input: Record<string, unknown>): Prom
       body: JSON.stringify(input),
     });
     const json = await res.json().catch(() => ({})) as Record<string, unknown>;
-    if (!res.ok) return { ok: false, error: String(json.error ?? json.detail ?? `Higgsfield HTTP ${res.status}`) };
+    // L'errore di Higgsfield può essere un oggetto (validazione campo per
+    // campo): `String()` lo rendeva «[object Object]», e un errore che non
+    // si legge è un errore che non si corregge.
+    if (!res.ok) {
+      const e = json.error ?? json.detail ?? json.message;
+      const testo = e == null ? `Higgsfield HTTP ${res.status}` : typeof e === "string" ? e : JSON.stringify(e).slice(0, 400);
+      return { ok: false, error: testo };
+    }
     // Il campo dell'id non è documentato in modo stabile: si accettano le
     // forme note e, se non c'è, si dice quali chiavi sono tornate invece di
     // fingere che il task sia partito.
