@@ -574,8 +574,11 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
         modello: (args.modello as string) ?? null,
       });
       if (!r.ok) return `Non parte: ${r.error}`;
+      // La risposta dice solo quello che la porta restituisce davvero:
+      // `provider` e `external_id` non escono da lì, e stampare «undefined»
+      // è peggio che non scrivere niente — sembra un motore che non c'è.
       return [
-        `Generazione avviata con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}).`,
+        `Generazione avviata${r.modello ? ` con ${r.modello}` : ""} — job ${r.job_id}.`,
         `Costo prenotato: ${eur(Number(r.stima))} · budget residuo: ${eur(Number(r.residuo))}`,
         r.avviso ? String(r.avviso) : null,
         `Il risultato arriva da solo sulla scena: rileggila con studio_stato.`,
@@ -595,8 +598,11 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
         modello: (args.modello as string) ?? null,
       });
       if (!r.ok) return `Non parte: ${r.error}`;
+      // La risposta dice solo quello che la porta restituisce davvero:
+      // `provider` e `external_id` non escono da lì, e stampare «undefined»
+      // è peggio che non scrivere niente — sembra un motore che non c'è.
       return [
-        `Clip in generazione con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}).`,
+        `Clip in generazione${r.modello ? ` con ${r.modello}` : ""} — job ${r.job_id}.`,
         `Costo prenotato: ${eur(Number(r.stima))} · budget residuo: ${eur(Number(r.residuo))}`,
         r.avviso ? String(r.avviso) : null,
         `I video richiedono qualche minuto: controlla con studio_stato.`,
