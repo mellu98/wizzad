@@ -128,5 +128,39 @@ const unico = comprimi(
 ok(unico.testo.trim().length > 0, "il blocco unico si taglia, non si butta");
 ok(unico.testo.length <= 60, `e sta nel limite: ${unico.testo.length}`);
 
+// ── Le mani appartengono a una persona ───────────────────────────────────
+//
+// Da un'ad vera (progetto 66, 26 clip a voce fuori campo): la riga delle mani
+// entrava in OGNI clip, comprese le macro di prodotto dichiarate «no people,
+// no hands» e le anatomie scorticate. Due danni, entrambi visti nel girato:
+// una mano gigante dentro una macro, e una persona vera che entra in campo
+// col prodotto in mano. E la coda «as they talk passionately to the camera»
+// contraddiceva, nello stesso prompt, la riga «nobody speaks».
+const senzaNessuno = promptVideoDettaglio({
+  regia: "Photoreal macro of the guard on a dark table. No people, no hands.",
+  speech: null, mani: "prodotto", stileVideo: "Macro.", personaggio: null,
+});
+ok(!/other hand/.test(senzaNessuno.testo), "senza personaggio in campo la riga delle mani non entra");
+ok(!/talk passionately/.test(senzaNessuno.testo), "e nessuno «parla appassionatamente alla camera» in una macro");
+
+const conPersonaMuta = promptVideoDettaglio({
+  regia: "Ben sits on the bed.", speech: null, mani: "libere",
+  stileVideo: "Clay.", personaggio: "The character is Ben.",
+});
+ok(/hand is completely free/.test(conPersonaMuta.testo), "con un personaggio in campo le mani si dichiarano");
+ok(!/talk passionately/.test(conPersonaMuta.testo), "ma in una clip muta non gli si chiede di parlare alla camera");
+
+const conPersonaParla = promptVideoDettaglio({
+  regia: "Ben sits on the bed.", speech: "Ciao, ti spiego una cosa.", mani: "libere",
+  stileVideo: "Clay.", personaggio: "The character is Ben.", lingua: "it",
+});
+ok(/talk passionately/.test(conPersonaParla.testo), "in una clip che parla la riga resta quella di prima");
+
+const selfieSenzaScheda = promptVideoDettaglio({
+  regia: "She films herself.", speech: null, mani: "libere",
+  stileVideo: "UGC.", personaggio: null, selfie: true,
+});
+ok(/hand is completely free/.test(selfieSenzaScheda.testo), "un selfie è una persona in campo anche senza scheda personaggio");
+
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

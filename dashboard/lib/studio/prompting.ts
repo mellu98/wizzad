@@ -365,8 +365,9 @@ const SELFIE =
 
 /** Il frammento delle mani, per chi monta il prompt fuori da promptVideo
  *  (es. «anima» dalla libreria): stessa fonte, niente copie divergenti. */
-export function testoMani(m: Mani | null | undefined): string {
-  return MANI_TESTO[(m ?? "non_specificato") as Mani] ?? "";
+export function testoMani(m: Mani | null | undefined, muta = false): string {
+  const t = (muta ? MANI_MUTA : MANI_TESTO)[(m ?? "non_specificato") as Mani];
+  return t ?? "";
 }
 
 const MANI_TESTO: Record<Mani, string> = {
@@ -381,6 +382,24 @@ const MANI_TESTO: Record<Mani, string> = {
   // la clip parte, e chi vuole il prodotto in mano lo dichiara.
   non_specificato:
     "Their hands are free, making natural gestures as they talk. No products, bottles or objects in their hands.",
+};
+
+// Le stesse tre righe per una clip MUTA, cioè senza «as they talk ... to the
+// camera».
+//
+// Quella coda è un'istruzione a recitare: in un'ad a voce fuori campo la
+// stessa richiesta portava due ordini opposti nello stesso prompt — «nobody
+// speaks, the mouth stays closed» due righe sopra, «as they talk passionately
+// to the camera» due righe sotto. Il modello ne esegue uno dei due, e si
+// scopre quale guardando la clip: bocche che si muovono e mani che salutano
+// l'obiettivo in un'ad dove nessuno doveva parlare.
+const MANI_MUTA: Record<Mani, string> = {
+  prodotto:
+    "Their other hand is holding the product shown in the provided image, showing it off naturally to the camera.",
+  libere:
+    "Their other hand is completely free, making natural, authentic gestures. No products, bottles or objects in their hands.",
+  non_specificato:
+    "Their hands are free, making natural gestures. No products, bottles or objects in their hands.",
 };
 
 // I tre livelli di movimento. Un soggetto fermo in un'inquadratura ferma è
@@ -446,6 +465,10 @@ export function promptVideoDettaglio(opts: {
 }): Compresso {
   const speech = (opts.speech ?? "").trim();
   const mani = opts.mani ?? "non_specificato";
+  // Chi è in campo: il personaggio dichiarato, o il selfie (che è una persona
+  // che si riprende da sola). Senza nessuno dei due, in campo non c'è nessuno
+  // a cui appartengano delle mani.
+  const personaInCampo = !!opts.personaggio?.trim() || opts.selfie === true;
 
   // L'ordine è quello che i modelli eseguono meglio: cosa si vede → come è
   // ripreso → cosa fanno le mani → cosa dice parola per parola → stile.
@@ -463,7 +486,15 @@ export function promptVideoDettaglio(opts: {
     { nome: "riferimenti", testo: opts.riferimenti ?? "", peso: "utile" },
     { nome: "personaggio", testo: opts.personaggio ?? "", peso: "utile" },
     { nome: "selfie", testo: opts.selfie ? SELFIE : "", peso: "utile" },
-    { nome: "mani", testo: MANI_TESTO[mani] ?? "", peso: "utile" },
+    // Le mani si dichiarano solo dove c'è QUALCUNO in campo.
+    //
+    // «Their other hand…» descrive la mano di una persona: su una macro di
+    // prodotto («no people, no hands») o su un'anatomia scorticata non
+    // precisa niente, inventa. Su un'ad intera si è visto cosa produce —
+    // una mano gigante dentro una macro, e in una clip una donna vera che
+    // entra in campo col prodotto in mano. Il segnale è il personaggio
+    // dichiarato: senza, la riga non entra.
+    { nome: "mani", testo: personaInCampo ? testoMani(mani, !speech) : "", peso: "utile" },
     {
       nome: "battuta", peso: "sacro",
       testo: speech

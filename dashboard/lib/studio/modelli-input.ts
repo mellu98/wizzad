@@ -18,6 +18,20 @@ export type ModelloInput = {
 };
 
 /**
+ * Quale durata ammessa si prende, fra quelle che il motore dichiara.
+ *
+ * `parla` è tutto: una battuta non si taglia (si sale), una clip muta non si
+ * allunga (si va alla più vicina, e a parità si scende).
+ */
+export function durataAmmessa(ammesse: number[], chiesta: number, parla: boolean): number {
+  const ord = [...ammesse].sort((a, b) => a - b);
+  if (!ord.length) return chiesta;
+  if (parla) return ord.find((v) => v >= chiesta) ?? ord[ord.length - 1];
+  return ord.reduce((best, v) =>
+    Math.abs(v - chiesta) < Math.abs(best - chiesta) ? v : best, ord[0]);
+}
+
+/**
  * Costruisce l'input della richiesta secondo la mappatura del modello.
  *
  * È il punto in cui si evita l'errore silenzioso più caro di tutti: se un
@@ -46,6 +60,11 @@ export function costruisciInput(m: ModelloInput, opts: {
    * `undefined` = come dice il catalogo (`extra`).
    */
   audioNativo?: boolean;
+  /**
+   * La clip parla (default: sì). Decide come si sceglie fra le durate
+   * ammesse dal motore: chi parla non si taglia, chi tace non si allunga.
+   */
+  parla?: boolean;
 }): { input: Record<string, unknown>; riferimentiUsati: number; riferimentiIgnorati: number } {
   const input: Record<string, unknown> = { prompt: opts.prompt };
   if (opts.aspectRatio) input.aspect_ratio = opts.aspectRatio;
@@ -66,14 +85,22 @@ export function costruisciInput(m: ModelloInput, opts: {
     if (m.duration_min != null) d = Math.max(d, m.duration_min);
     if (m.duration_max != null) d = Math.min(d, m.duration_max);
     // Alcuni motori accettano solo certe durate (Wan: 5, 10, 15; Hailuo:
-    // 6, 10): `extra.duration_values` le dichiara, e si prende la prima
-    // ammessa che copre la scena — una clip più corta della battuta taglia
-    // la frase, una più lunga lascia silenzio, e fra le due il silenzio si
-    // monta.
+    // 6, 10): `extra.duration_values` le dichiara, e quale si prende dipende
+    // da una cosa sola — se la clip PARLA.
+    //
+    // Una clip che parla prende la prima ammessa che copre la battuta: più
+    // corta taglia la frase, più lunga lascia silenzio, e fra le due il
+    // silenzio si monta. Una clip MUTA non ha nessuna frase da tagliare, e
+    // i secondi in più non restano vuoti: il modello li riempie inventando.
+    // Misurato su un'ad intera (progetto 66, 20 clip su 26 allungate dallo
+    // snapping): è lì che il volto deriva, che la macro esce dal soggetto,
+    // che le monete diventano biscotti. Quindi muta → la più vicina, e a
+    // parità si scende: un secondo da coprire in montaggio costa meno di
+    // quattro secondi di invenzione.
     const ammesse = Array.isArray(m.extra?.duration_values)
       ? (m.extra.duration_values as unknown[]).map(Number).filter((n) => Number.isFinite(n)).sort((a, b) => a - b)
       : [];
-    if (ammesse.length) d = ammesse.find((v) => v >= d) ?? ammesse[ammesse.length - 1];
+    if (ammesse.length) d = durataAmmessa(ammesse, d, opts.parla !== false);
     input[m.duration_field] = m.duration_as_text ? String(d) : d;
   }
 
@@ -130,12 +157,19 @@ export type CandidatoSilenzioso = {
  * del motore si butta comunque — scena muta, inserto b-roll, voce fuori
  * campo — pagare Kling è pagare cinque volte per la stessa clip.
  *
- * Tre confini, tutti dichiarati:
+ * Quattro confini, tutti dichiarati:
  * - la scelta esplicita vince sempre: un modello richiesto o impostato
  *   sull'ad (`video_model_id`) non si scavalca;
  * - una clip che PARLA resta sul motore che parla, anche se sarà doppiata:
  *   il lip-sync sostituisce voce e labbra su una recitazione che Kling fa
  *   bene, e nessuno l'ha ancora misurato su Wan;
+ * - una clip che porta un'IDENTITÀ da tenere — un personaggio dichiarato,
+ *   con un volto che deve restare lo stesso da una clip all'altra — resta
+ *   sul motore caro. Misurato sull'ad 66: su 14 clip con un personaggio in
+ *   campo il volto derivava verso un altro volto dentro la stessa clip, e
+ *   una deriva si scopre in montaggio, cioè dopo aver pagato tutte le clip.
+ *   Il quinto del prezzo vale su un prodotto, un inserto, un'anatomia: dove
+ *   non c'è nessuno da riconoscere;
  * - il candidato lo dice il catalogo (`extra.ruolo = "silenzioso"`), non un
  *   id scritto qui: un motore che cambia nome cambia in una riga di tabella.
  */
@@ -146,10 +180,15 @@ export function motoreSilenzioso(opts: {
   inserto: boolean;
   /** un modello richiesto o impostato sull'ad */
   scelto: boolean;
+  /** in campo c'è un personaggio dichiarato: un volto che deve restare uguale */
+  identita?: boolean;
   candidati: CandidatoSilenzioso[];
 }): { usa: false; motivo: string } | { usa: true; modello: CandidatoSilenzioso; motivo: string } {
   if (opts.scelto) return { usa: false, motivo: "modello scelto sull'ad" };
   if (opts.parla && !opts.inserto) return { usa: false, motivo: "la clip parla" };
+  // Un inserto è per definizione senza volto (la regola dei b-roll: in un
+  // inserto il volto non si eredita), quindi l'identità non lo riguarda.
+  if (opts.identita && !opts.inserto) return { usa: false, motivo: "in campo c'è un personaggio da tenere uguale" };
   const c = opts.candidati.find((m) => m.enabled && m.extra?.ruolo === "silenzioso");
   if (!c) return { usa: false, motivo: "nessun motore silenzioso nel catalogo" };
   const perche = opts.inserto ? "inserto b-roll" : "scena senza parlato";

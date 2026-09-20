@@ -281,7 +281,7 @@ export type Generazione = CreaTask & { modelloId?: number; riferimentiIgnorati?:
 
 async function generaCon(m: Modello, opts: {
   prompt: string; aspectRatio?: string; riferimenti?: string[]; durata?: number; callbackUrl?: string;
-  audioNativo?: boolean;
+  audioNativo?: boolean; parla?: boolean;
 }): Promise<Generazione> {
   // L'ultima rete sul limite del provider (`ai_models.prompt_max`).
   //
@@ -424,6 +424,12 @@ export async function generaVideo(opts: {
   riferimenti?: string[];
   /** la clip tiene la voce che il motore inventa? Solo se parla E resta nativa. */
   audioNativo?: boolean;
+  /**
+   * La clip parla. Non è la stessa cosa di `audioNativo` — una clip doppiata
+   * parla ma butta l'audio del motore — e serve a scegliere fra le durate
+   * ammesse: una battuta non si taglia, una clip muta non si allunga.
+   */
+  parla?: boolean;
 }): Promise<Generazione> {
   const r = await risolviModello({ kind: "video", richiesto: opts.modello, progettoId: opts.progettoId });
   if (!r.ok) return { ok: false, error: r.error };
@@ -441,6 +447,7 @@ export async function generaVideo(opts: {
     durata: opts.durata,
     callbackUrl: opts.callbackUrl,
     audioNativo: opts.audioNativo,
+    parla: opts.parla,
   });
 }
 

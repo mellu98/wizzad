@@ -540,6 +540,14 @@ export async function generaVideoScena(
   const regiaMuta = muta
     ? "Silent clip: nobody speaks, the mouth stays closed and still — the voice-over is laid over in the edit."
     : null;
+  // Su una clip muta la battuta NON entra come dialogo (niente lip-sync) —
+  // ma deve entrare come SENSO, o il modello sa solo come muovere la camera
+  // e non cosa quella inquadratura deve far capire. È la differenza fra una
+  // pila di monete che significa «il preventivo del dentista» e una pila di
+  // monete che, allungata di quattro secondi, diventa una pila di biscotti.
+  const sensoMuto = muta && speech
+    ? `Voice-over laid over this shot (nobody says it on camera, no mouth moves): "${speech}". The shot must make that line land visually.`
+    : null;
   // Le direttive extra della scena: come sviluppare la clip, oltre la regia.
   // Entrano DOPO la regia — sono un'aggiunta, non una sostituzione.
   const direttiveV = String(sc.direttive ?? "").trim()
@@ -547,7 +555,7 @@ export async function generaVideoScena(
     : null;
   const montato = promptVideoDettaglio({
     max: maxPrompt,
-    regia: [prompt, emozioneV, direttiveV, regiaMuta].filter(Boolean).join("\n"),
+    regia: [prompt, emozioneV, direttiveV, regiaMuta, sensoMuto].filter(Boolean).join("\n"),
     speech: muta ? null : speech,
     mani: maniScena,
     stileVideo: stile.video,
@@ -625,6 +633,9 @@ export async function generaVideoScena(
   const silenzioso = motoreSilenzioso({
     parla: !muta && !!speech, inserto: !!sc.parent_scene_id,
     scelto: !!opts.modello || !!sc.studio_projects?.video_model_id,
+    // Un personaggio dichiarato è un volto che deve restare lo stesso: il
+    // motore da un quinto non lo tiene, e la deriva si vede in montaggio.
+    identita: !!chiE,
     candidati: await listaModelli("video"),
   });
 
@@ -635,6 +646,8 @@ export async function generaVideoScena(
     // Un motore chiesto esplicitamente vince sulla scelta automatica: il
     // silenzioso è un default, non un'imposizione.
     modello: opts.modello ?? (silenzioso.usa ? silenzioso.modello.id : undefined),
+    // `parla` serve a due cose diverse: dire al prompt che la bocca si
+    // muove, e scegliere fra le durate ammesse dal motore.
     parla: !muta && !!speech,
     // L'audio nativo si paga solo dove si sente: la clip parla E resta con la
     // sua voce (strada «nativa»). Muta, inserto e doppiata lo buttano — e

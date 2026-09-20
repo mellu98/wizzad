@@ -387,7 +387,11 @@ export async function POST(req: Request) {
       chiE || "",
       // Le stesse leve della card scena: mani dichiarate ed emozione come
       // espressione + corpo. Dal popup «Anima» arrivano da qui.
-      testoMani(body.mani as Mani | undefined),
+      //
+      // Le mani entrano solo dove c'è qualcuno in campo, e senza «mentre parla
+      // alla camera» se la clip è muta: stessa regola di `promptVideo`, perché
+      // qui si anima anche una foto di prodotto, dove una mano è inventata.
+      chiE ? testoMani(body.mani as Mani | undefined, muta) : "",
       promptEmozione(body.emozione) ?? "",
       TRE_LIVELLI,
       speech ? `The person in the scene speaks ${lingua(linguaScelta).nativo.toUpperCase()} and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.` : "",
@@ -399,7 +403,10 @@ export async function POST(req: Request) {
     const r = await avviaVideo({
       prompt, immagineIniziale: urlSorgente, aspectRatio: formato, durata,
       riferimenti,
-      parla: !!speech,
+      // Una clip muta non parla nemmeno se ha una battuta: quella battuta è
+      // la voce fuori campo, e il secondo di respiro che serve a un TTS qui
+      // sarebbe un secondo di invenzione in più.
+      parla: !muta && !!speech,
       // Muta o senza battuta: l'audio nativo non serve e non si paga.
       audioNativo: !!speech && !muta,
       projectId: progettoId, avatarId,

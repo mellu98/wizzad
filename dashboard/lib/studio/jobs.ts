@@ -259,6 +259,10 @@ export async function avviaVideo(opts: {
       aspectRatio: opts.aspectRatio, durata,
       riferimenti: opts.riferimenti,
       audioNativo: opts.audioNativo,
+      // `parla` arriva fin qui perché decide anche quale durata ammessa si
+      // prende sui motori che ne accettano solo alcune: una battuta non si
+      // taglia, una clip muta non si allunga.
+      parla: opts.parla,
       modello: opts.modello, progettoId: opts.projectId,
       callbackUrl: (await urlCallback()) ?? undefined,
     })
