@@ -200,7 +200,7 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
 
 export async function generaImmagineScena(
   sid: number,
-  opts: { prompt?: string | null; slot?: "start" | "end" } = {},
+  opts: { prompt?: string | null; slot?: "start" | "end"; modello?: string | number | null } = {},
 ): Promise<EsitoScena> {
   const ctx = await contestoScena(sid);
   if ("ok" in ctx) return ctx;
@@ -404,6 +404,7 @@ export async function generaImmagineScena(
   const etichette = etichettaRiferimenti(coppie.map(({ etichetta }) => ({ url: "", cosa: etichetta })));
   const emozione = promptEmozione(sc.mood as string | null);
   const r = await avviaImmagine({
+    modello: opts.modello ?? null,
     prompt: promptImmagine({
       stile: stile.immagine,
       // La regia è scritta per la CLIP e porta indicazioni di movimento
@@ -444,7 +445,7 @@ export async function generaImmagineScena(
 
 export async function generaVideoScena(
   sid: number,
-  opts: { prompt?: string | null } = {},
+  opts: { prompt?: string | null; modello?: string | number | null } = {},
 ): Promise<EsitoScena> {
   const ctx = await contestoScena(sid);
   if ("ok" in ctx) return ctx;
@@ -623,7 +624,7 @@ export async function generaVideoScena(
   // correggere. Un modello impostato sull'ad vince sempre.
   const silenzioso = motoreSilenzioso({
     parla: !muta && !!speech, inserto: !!sc.parent_scene_id,
-    scelto: !!sc.studio_projects?.video_model_id,
+    scelto: !!opts.modello || !!sc.studio_projects?.video_model_id,
     candidati: await listaModelli("video"),
   });
 
@@ -631,7 +632,9 @@ export async function generaVideoScena(
     prompt: testo, immagineIniziale: String(sc.start_image_url),
     aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
     durata: Number(sc.duration_s) || 8,
-    modello: silenzioso.usa ? silenzioso.modello.id : undefined,
+    // Un motore chiesto esplicitamente vince sulla scelta automatica: il
+    // silenzioso è un default, non un'imposizione.
+    modello: opts.modello ?? (silenzioso.usa ? silenzioso.modello.id : undefined),
     parla: !muta && !!speech,
     // L'audio nativo si paga solo dove si sente: la clip parla E resta con la
     // sua voce (strada «nativa»). Muta, inserto e doppiata lo buttano — e

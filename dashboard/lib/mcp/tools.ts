@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
+import { generaImmagineScena, generaVideoScena } from "@/lib/studio/genera-scena";
 import { statoProvider } from "@/lib/studio/providers";
 import { listaModelli, risolviModello } from "@/lib/studio/models";
 import { capienzaFornitore } from "@/lib/studio/saldo";
@@ -560,75 +561,46 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
     }
 
     case "studio_genera_immagine": {
+      // La generazione di una scena passa da UNA porta: `generaImmagineScena`,
+      // la stessa del bottone e della coda. Qui dentro c'era una seconda
+      // versione scritta a mano — prompt montato diversamente, niente mani,
+      // niente luogo, niente ambiente, niente riferimenti della scena — e
+      // una seconda versione è un secondo posto in cui i bug si nascondono.
       const sid = Number(args.scena_id);
       if (!sid) return "Errore: scena_id obbligatorio.";
-      const { data } = await sb.from("studio_scenes")
-        .select("id, project_id, prompt, speech, beat, studio_projects(aspect_ratio, avatar_id, style)")
-        .eq("id", sid).eq("brand", BRAND).maybeSingle();
-      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string; avatar_id: number | null; style: string | null } }) | null;
-      if (!sc) return `Scena ${sid} inesistente.`;
-      const stile = stileById(sc.studio_projects?.style);
-
-      let riferimenti: string[] = [];
-      const avatarId = sc.studio_projects?.avatar_id ?? null;
-      if (avatarId) {
-        const av = await sb.from("studio_avatars").select("reference_urls, description").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
-        riferimenti = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
-      }
-
-      const prompt = String(args.prompt ?? sc.prompt ?? "").trim();
-      if (!prompt) return "Errore: la scena non ha una regia e non ne hai passata una.";
-
-      const r = await avviaImmagine({
-        prompt: `${prompt}\n\n${stile.immagine}`,
-        aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
-        riferimenti, projectId: Number(sc.project_id), sceneId: sid,
+      const r = await generaImmagineScena(sid, {
+        prompt: (args.prompt as string) ?? null,
         slot: args.slot === "end" ? "end" : "start",
         modello: (args.modello as string) ?? null,
       });
       if (!r.ok) return `Non parte: ${r.error}`;
       return [
         `Generazione avviata con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}).`,
-        `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
-        riferimenti.length ? `Allegati ${riferimenti.length} riferimenti dell'avatar: il volto resterà lo stesso.` : `Nessun riferimento avatar: la coerenza NON è garantita.`,
-        `Controlla fra un minuto con studio_stato.`,
-      ].join("\n");
+        `Costo prenotato: ${eur(Number(r.stima))} · budget residuo: ${eur(Number(r.residuo))}`,
+        r.avviso ? String(r.avviso) : null,
+        `Il risultato arriva da solo sulla scena: rileggila con studio_stato.`,
+      ].filter(Boolean).join("\n");
     }
 
     case "studio_genera_video": {
+      // Stessa porta del frame, e per la stessa ragione. Qui dentro la
+      // versione scritta a mano faceva parlare OGNI clip in italiano col
+      // lip-sync — ignorando `audio_mode`, le direttive della scena e il
+      // motore silenzioso: un'ad a voce fuori campo usciva piena di teste
+      // parlanti, e a quattro volte il prezzo.
       const sid = Number(args.scena_id);
       if (!sid) return "Errore: scena_id obbligatorio.";
-      const { data } = await sb.from("studio_scenes")
-        .select("id, project_id, prompt, speech, duration_s, start_image_url, studio_projects(aspect_ratio, style)")
-        .eq("id", sid).eq("brand", BRAND).maybeSingle();
-      const sc = data as (Record<string, unknown> & { studio_projects?: { aspect_ratio: string; style: string | null } }) | null;
-      if (!sc) return `Scena ${sid} inesistente.`;
-      const stile = stileById(sc.studio_projects?.style);
-      if (!sc.start_image_url) {
-        return `La scena ${sid} non ha ancora l'immagine iniziale. Genera prima quella con studio_genera_immagine: è il frame che tiene la coerenza del personaggio, senza si parte da zero e il volto cambia.`;
-      }
-      const prompt = String(args.prompt ?? sc.prompt ?? "").trim();
-      if (!prompt) return "Errore: la scena non ha una regia.";
-      const speech = String(sc.speech ?? "").trim();
-      const promptVideo = (speech
-        ? `${prompt}\n\nThe person in the scene speaks ITALIAN and says, in a natural conversational tone: "${speech}". Accurate lip-sync. No burned-in subtitles or captions.`
-        : prompt) + `\n\n${stile.video}`;
-
-      const r = await avviaVideo({
-        prompt: promptVideo, immagineIniziale: String(sc.start_image_url),
-        aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
-        durata: Number(sc.duration_s) || 8,
-        parla: !!speech,
-        projectId: Number(sc.project_id), sceneId: sid,
+      const r = await generaVideoScena(sid, {
+        prompt: (args.prompt as string) ?? null,
         modello: (args.modello as string) ?? null,
       });
       if (!r.ok) return `Non parte: ${r.error}`;
-      await sb.from("studio_scenes").update({ status: "generating" }).eq("id", sid).eq("brand", BRAND);
       return [
         `Clip in generazione con ${r.modello} (${r.provider}) — job ${r.job_id} (task ${r.external_id}).`,
-        `Costo prenotato: ${eur(r.stima)} · budget residuo di oggi: ${eur(r.residuo)}`,
-        `I video richiedono qualche minuto. Controlla con studio_stato.`,
-      ].join("\n");
+        `Costo prenotato: ${eur(Number(r.stima))} · budget residuo: ${eur(Number(r.residuo))}`,
+        r.avviso ? String(r.avviso) : null,
+        `I video richiedono qualche minuto: controlla con studio_stato.`,
+      ].filter(Boolean).join("\n");
     }
 
     case "studio_modelli": {
