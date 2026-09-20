@@ -69,12 +69,26 @@ export async function kieConfig() {
 
 export async function higgsfieldConfig() {
   const { secrets, config } = await resolveCreds("higgsfield");
-  const key = String(secrets.api_key ?? "").trim();
+  let key = String(secrets.api_key ?? "").trim();
+  let secret = String(secrets.api_secret ?? "").trim();
   if (!key) return null;
+  // La console di Higgsfield consegna la credenziale in UN campo solo,
+  // «id:secret» (è la forma di HF_KEY nei loro SDK). Incollata così nel campo
+  // API key, il secret restava vuoto e l'header usciva `Key id:secret:` —
+  // «Invalid credentials» al primo job. Se il secret non c'è e la chiave
+  // porta i due punti, si separa qui: il campo secret resta per chi li ha
+  // ricevuti separati.
+  if (!secret && key.includes(":")) {
+    const i = key.indexOf(":");
+    secret = key.slice(i + 1).trim();
+    key = key.slice(0, i).trim();
+  }
   return {
     key,
-    secret: String(secrets.api_secret ?? "").trim(),
-    base: String(config.base_url ?? "").trim() || "https://platform.higgsfield.ai",
+    secret,
+    // L'API pubblica sta su api.higgsfield.ai (docs.higgsfield.ai):
+    // platform.higgsfield.ai era il vecchio default e non risponde.
+    base: String(config.base_url ?? "").trim() || "https://api.higgsfield.ai",
     modelVideo: String(config.model_video ?? "").trim() || "",
     stimaVideo: Number(config.stima_video ?? "") || STIMA_DEFAULT.video,
   };

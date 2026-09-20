@@ -130,9 +130,9 @@ export const CONNECTORS: ConnectorDef[] = [
     blurb: "Video AI con avatar coerenti. Alternativa/affiancamento a KIE per le clip parlate.",
     managed: true,
     fields: [
-      { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "hf_…" },
-      { name: "api_secret", label: "API secret (se previsto)", secret: true, where: "secrets", placeholder: "…" },
-      { name: "base_url", label: "Base URL API", secret: false, where: "config", placeholder: "https://platform.higgsfield.ai" },
+      { name: "api_key", label: "API key (va bene anche «id:secret» in un campo solo)", secret: true, where: "secrets", placeholder: "id-della-chiave oppure id:secret" },
+      { name: "api_secret", label: "API secret (se ricevuto a parte)", secret: true, where: "secrets", placeholder: "…" },
+      { name: "base_url", label: "Base URL API (vuoto = api.higgsfield.ai)", secret: false, where: "config", placeholder: "https://api.higgsfield.ai" },
       { name: "model_video", label: "Modello video", secret: false, where: "config", placeholder: "lascia vuoto per il default" },
       { name: "stima_video", label: "Stima costo per video (€)", secret: false, where: "config", placeholder: "0.50" },
     ],
