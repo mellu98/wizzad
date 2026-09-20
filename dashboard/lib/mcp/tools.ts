@@ -212,6 +212,11 @@ export const MCP_TOOLS: McpTool[] = [
 // ── esecuzione ─────────────────────────────────────────────────────────────
 
 const eur = (n: number) => n.toFixed(2).replace(".", ",") + " €";
+
+/** I primi sette caratteri del commit che sta servendo la richiesta, quando
+ *  la piattaforma lo dichiara. Vuoto in locale, e va bene: è una diagnosi,
+ *  non un dato — nessuna decisione ci si appoggia sopra. */
+const build = () => (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 7);
 const pct = (n: number | null | undefined, d = 1) =>
   n == null ? "n/d" : (100 * Number(n)).toFixed(d).replace(".", ",") + "%";
 
@@ -754,8 +759,15 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
       if (!pid) {
         const { data } = await sb.from("studio_projects").select("id, name, angle, status, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(20);
         const rows = (data as Record<string, unknown>[]) ?? [];
-        if (rows.length === 0) return "Nessun progetto. Creane uno con studio_progetto_crea.";
-        return ["PROGETTI", ...rows.map((r) => `#${r.id} ${r.name} [${r.status}] — ${r.angle ?? "senza angolo"}`)].join("\n");
+        // La build che sta rispondendo, in testa all'elenco.
+        //
+        // Serve a una domanda che si fa ogni volta che si corregge un prompt:
+        // «la correzione è già viva?». Senza una risposta gratuita, l'unico
+        // modo di saperlo era lanciare una generazione e leggerne il prompt —
+        // cioè pagare una clip per interrogare un deploy.
+        const testa = `PROGETTI${build() ? ` · build ${build()}` : ""}`;
+        if (rows.length === 0) return `${testa}\nNessun progetto. Creane uno con studio_progetto_crea.`;
+        return [testa, ...rows.map((r) => `#${r.id} ${r.name} [${r.status}] — ${r.angle ?? "senza angolo"}`)].join("\n");
       }
 
       const [p, sr, j] = await Promise.all([

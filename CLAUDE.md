@@ -985,6 +985,20 @@ Un cattivo di plastilina non ha foto: la sua identità **è** il blocco di testo
 
 Il prompt si monta nell'ordine che i modelli eseguono meglio: cosa si vede → come è ripreso → cosa fanno le mani → cosa dice parola per parola → stile. La battuta va ripetuta due volte (istruzione + script) perché è così che il lip-sync si aggancia alle parole esatte.
 
+### Una clip muta è un protocollo, non una clip senza battuta
+
+Cinque regole nate tutte dallo stesso posto: un'ad intera a voce fuori campo (26 clip, progetto 66) guardata clip per clip dopo averla pagata. Nessuna si intuisce leggendo il prompt — si vedono solo nel girato.
+
+1. **Le mani appartengono a una persona.** Il blocco `MANI_TESTO` entrava in *ogni* clip, comprese le macro di prodotto dichiarate «no people, no hands» e le anatomie scorticate. Su quelle scene non precisa niente: **inventa**. Nel girato è uscita una mano gigante dentro una macro e, in una clip, una donna vera che entra in campo col prodotto in mano. Ora la riga entra solo dove c'è un personaggio dichiarato — o un selfie, che è una persona che si riprende da sola.
+2. **«As they talk passionately to the camera» non può stare in una clip muta.** Era la coda fissa del blocco delle mani, e contraddiceva «nobody speaks» due righe sopra, nello stesso prompt. Il modello ne esegue uno dei due, e quale si scopre guardando: bocche che si muovono, mani che salutano l'obiettivo. `MANI_MUTA` sono le stesse tre righe senza quella coda.
+3. **La bocca chiusa si dice al POSITIVO, in coda, e non si comprime.** «The mouth does not move», provato su una clip vera, non basta: davanti a un primo piano verticale il modello ha un solo schema — una persona che parla — e una negazione non gliene offre un altro. `BOCCA_CHIUSA` dà alla faccia un'altra cosa da fare (labbra premute «come se tenesse qualcosa in bocca», espressione su occhi, sopracciglia e testa) e chiude il prompt, dove si legge per ultimo. È `sacro`: resta anche col prompt al limite del provider. Per la stessa ragione il blocco del movimento ha una versione muta: «performs the action of **the line**», con un volto in campo, è un invito a dire la battuta.
+4. **La battuta entra come senso, ma solo dove non c'è una bocca.** Su una clip muta lo speech non va al lip-sync — giusto — ma non andava nemmeno alla regia: il modello sapeva come muovere la camera e non cosa quell'inquadratura deve far capire, e una pila di monete che significa «il preventivo del dentista» diventava una pila di biscotti. Ora la narrazione entra come contesto dichiarato **sui soli piani senza volto** (prodotto, anatomia, oggetti): darla fra virgolette a un primo piano significa darla da recitare, e il volto la recita.
+5. **Chi parla non si taglia, chi tace non si allunga.** Sui motori che accettano solo certe durate (Wan: 5, 10, 15) si prendeva sempre la prima *sopra*: giusto per una battuta, sbagliato per una clip muta, dove non c'è nessuna frase da tagliare e i secondi in più il modello li riempie **inventando**. 20 clip su 26 erano state allungate così. Ora muta → la più vicina, a parità si scende (`durataAmmessa`, puro).
+
+E la regola che tiene insieme il conto: **il motore da un quinto non prende una clip che porta un volto da tenere uguale.** Wan 2.6 Flash è fedele al frame su un prodotto o un'anatomia; su 14 clip con un personaggio in campo il volto derivava verso un altro volto *dentro la stessa clip* — clay che diventa semi-realistico, e una deriva si scopre in montaggio, cioè dopo aver pagato tutte le clip. `motoreSilenzioso` riceve `identita` e si tira indietro; l'inserto b-roll è l'eccezione, perché in un inserto il volto non si eredita per definizione.
+
+Prove: `scripts/prova-modelli-input.ts` e `scripts/prova-prompt-limite.ts`.
+
 ### Il montaggio — Remotion
 
 Il video finale non lo renderizza Jarvis: su una funzione serverless vorrebbe dire tenere occupato un container per minuti per fare quello che il tuo computer fa gratis.
