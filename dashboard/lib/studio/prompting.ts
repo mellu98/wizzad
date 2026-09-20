@@ -418,6 +418,15 @@ const TRE_LIVELLI_CORTO =
   "Motion: camera moves, subject acts, environment reacts — at least two at once.";
 const NON_DERIVARE_CORTO = "No character drift, no morphing faces.";
 
+// La bocca chiusa, detta per ultima e mai compressa.
+//
+// Su un'ad a voce fuori campo (progetto 66) la riga «nobody speaks» stava in
+// mezzo al prompt, e su ogni primo piano la bocca si muoveva lo stesso: un
+// labiale sotto una narrazione non si monta, e lo scopri dopo aver pagato la
+// clip. Qui si dice cosa NON deve muoversi, non cosa non deve sentirsi.
+const BOCCA_CHIUSA =
+  "CRITICAL — the mouth does not move: lips closed and still for the entire shot, no talking, no mouthing words, no lip-sync, no jaw movement. This shot is silent b-roll under a separate voice-over.";
+
 /**
  * Il prompt della clip, montato nell'ordine che i modelli eseguono meglio:
  * cosa si vede → come è ripreso → cosa fanno le mani → cosa dice, parola per
@@ -462,6 +471,13 @@ export function promptVideoDettaglio(opts: {
   movimento?: boolean; lingua?: string | null; max?: number | null;
   /** la scheda VOCE del personaggio (schedaVoce): ricopiata verbatim, come quella del volto */
   voce?: string | null;
+  /**
+   * La clip è muta per scelta (voce fuori campo), non solo priva di battuta.
+   * Senza dirlo, un modello video davanti a un primo piano anima comunque una
+   * bocca che parla — e una bocca che si muove sotto una voce narrante è il
+   * modo più rapido di buttare la clip.
+   */
+  muta?: boolean;
 }): Compresso {
   const speech = (opts.speech ?? "").trim();
   const mani = opts.mani ?? "non_specificato";
@@ -469,6 +485,8 @@ export function promptVideoDettaglio(opts: {
   // che si riprende da sola). Senza nessuno dei due, in campo non c'è nessuno
   // a cui appartengano delle mani.
   const personaInCampo = !!opts.personaggio?.trim() || opts.selfie === true;
+  // Muta dichiarata, o muta di fatto (nessuna battuta da dire).
+  const muta = opts.muta === true || !speech;
 
   // L'ordine è quello che i modelli eseguono meglio: cosa si vede → come è
   // ripreso → cosa fanno le mani → cosa dice parola per parola → stile.
@@ -494,7 +512,7 @@ export function promptVideoDettaglio(opts: {
     // una mano gigante dentro una macro, e in una clip una donna vera che
     // entra in campo col prodotto in mano. Il segnale è il personaggio
     // dichiarato: senza, la riga non entra.
-    { nome: "mani", testo: personaInCampo ? testoMani(mani, !speech) : "", peso: "utile" },
+    { nome: "mani", testo: personaInCampo ? testoMani(mani, muta) : "", peso: "utile" },
     {
       nome: "battuta", peso: "sacro",
       testo: speech
@@ -516,7 +534,13 @@ export function promptVideoDettaglio(opts: {
     { nome: "movimento", testo: opts.movimento !== false ? TRE_LIVELLI : "", peso: "extra", corto: TRE_LIVELLI_CORTO },
     { nome: "chiusura", testo: opts.selfie ? CHIUSURA_UGC : "", peso: "extra" },
     // In coda, sempre: le tre derive che si scoprono solo in montaggio.
+    //
+    // E in coda, dove il modello legge per ultimo, la bocca chiusa: dirlo una
+    // volta sola in mezzo al prompt non basta — su un primo piano il modello
+    // anima comunque un parlato. Questo blocco NON si comprime: è la regola
+    // che rende la clip montabile sotto una voce fuori campo.
     { nome: "anti-deriva", testo: NON_DERIVARE, peso: "extra", corto: NON_DERIVARE_CORTO },
+    { nome: "bocca-chiusa", testo: muta ? BOCCA_CHIUSA : "", peso: "sacro" },
   ];
 
   return comprimi(blocchi, opts.max);

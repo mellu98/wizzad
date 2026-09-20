@@ -162,5 +162,25 @@ const selfieSenzaScheda = promptVideoDettaglio({
 });
 ok(/hand is completely free/.test(selfieSenzaScheda.testo), "un selfie è una persona in campo anche senza scheda personaggio");
 
+// ── La bocca chiusa si dice per ultima, e non si comprime ────────────────
+const muta = promptVideoDettaglio({
+  regia: "Ben sits on the bed.", speech: null, muta: true, mani: "libere",
+  stileVideo: "Clay.", personaggio: "The character is Ben.",
+});
+ok(/CRITICAL — the mouth does not move/.test(muta.testo), "una clip muta porta il blocco della bocca chiusa");
+ok(muta.testo.trimEnd().endsWith("voice-over."), "e lo porta in CODA, dove il modello legge per ultimo");
+
+const strettissimo = promptVideoDettaglio({
+  regia: "x".repeat(3000), speech: null, muta: true, mani: "libere",
+  stileVideo: "Clay.", personaggio: "The character is Ben.", max: 600,
+});
+ok(/the mouth does not move/.test(strettissimo.testo), "col prompt al limite la bocca chiusa resta: è sacra come la battuta");
+
+const parlata = promptVideoDettaglio({
+  regia: "Ben sits.", speech: "Ciao.", mani: "libere",
+  stileVideo: "Clay.", personaggio: "The character is Ben.", lingua: "it",
+});
+ok(!/the mouth does not move/.test(parlata.testo), "una clip che parla non riceve la bocca chiusa");
+
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

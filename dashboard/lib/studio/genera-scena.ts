@@ -545,8 +545,16 @@ export async function generaVideoScena(
   // e non cosa quella inquadratura deve far capire. È la differenza fra una
   // pila di monete che significa «il preventivo del dentista» e una pila di
   // monete che, allungata di quattro secondi, diventa una pila di biscotti.
-  const sensoMuto = muta && speech
-    ? `Voice-over laid over this shot (nobody says it on camera, no mouth moves): "${speech}". The shot must make that line land visually.`
+  // …ma SOLO dove non c'è un volto in campo.
+  //
+  // Provato e misurato sulla scena 1 di questa stessa ad: dare la battuta fra
+  // virgolette a un primo piano significa darla a un modello che quella frase
+  // la fa recitare — il volto restava coerente e la bocca parlava, che in
+  // un'ad a voce fuori campo è comunque una clip da buttare. Dove non c'è una
+  // bocca (prodotto, anatomia, oggetti) il rischio non esiste e il senso è
+  // esattamente ciò che mancava.
+  const sensoMuto = muta && speech && !chiE
+    ? `Voice-over laid over this shot (nobody says it on camera): "${speech}". The shot must make that line land visually — no text, no captions.`
     : null;
   // Le direttive extra della scena: come sviluppare la clip, oltre la regia.
   // Entrano DOPO la regia — sono un'aggiunta, non una sostituzione.
@@ -567,6 +575,7 @@ export async function generaVideoScena(
     // detta sbagliata, il modello storpia la pronuncia della battuta.
     lingua: linguaClip,
     voce: voceE,
+    muta,
   });
   const testo = montato.testo;
 
