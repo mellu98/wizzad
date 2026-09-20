@@ -531,8 +531,12 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
       const prog = await sb.from("studio_projects").select("id, aspect_ratio").eq("id", pid).eq("brand", BRAND).maybeSingle();
       if (!prog.data) return `Progetto ${pid} inesistente.`;
 
+      // Il tetto è dichiarato: un copione da 26 battute tagliato a 20 in
+      // silenzio è un'ad senza CTA, scoperta dopo aver generato le clip.
+      const MAX_SCENE = 40;
+      if (scene.length > MAX_SCENE) return `Errore: ${scene.length} scene, il massimo è ${MAX_SCENE}. Accorpa le battute più corte e riprova: non ne scrivo nessuna piuttosto che tagliare la coda dell'ad.`;
       await sb.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
-      const righe = scene.slice(0, 20).map((s, i) => ({
+      const righe = scene.map((s, i) => ({
         brand: BRAND, project_id: pid, idx: i + 1,
         beat: String(s.beat ?? "") || null,
         speech: String(s.speech ?? "") || null,

@@ -12288,8 +12288,12 @@ a.clh-av:hover { border-color: var(--accent); }
 .fg-vuoto p { font-size: 13px; line-height: 1.6; margin: 0; }
 
 /* Masonry a colonne: le immagini tengono la loro forma, come su un feed. */
-.fg-feed { columns: 4 260px; column-gap: 12px; }
-.fg-card { position: relative; margin: 0 0 12px; break-inside: avoid; border-radius: 14px;
+/* Griglia a righe dense, non `columns`: le generazioni più nuove stanno in
+   ALTO attraverso le colonne, e i buchi si riempiono con ciò che ci sta. Ogni
+   card dichiara le sue righe (Tassello); align-items: start evita che la
+   card si stiri sullo span e misuri sé stessa in un ciclo. */
+.fg-feed { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); grid-auto-rows: 8px; grid-auto-flow: row dense; column-gap: 12px; align-items: start; }
+.fg-card { position: relative; margin: 0; break-inside: avoid; border-radius: 14px;
   overflow: hidden; border: 1px solid var(--border); background: var(--surface); }
 .fg-card img, .fg-card video { width: 100%; display: block; cursor: zoom-in; }
 .fg-card video { cursor: default; }

@@ -34,6 +34,32 @@ const FORMATI = ["9:16", "1:1", "16:9", "3:4", "4:3"];
 // A ogni interazione la luce dà uno strappo breve e irregolare: la regola su
 // cosa conta come interazione (e perché uno spazio non conta) sta in
 // `lib/studio/scintilla.ts`, che è pura e provata.
+// Il tassello del feed: una figure che dice alla griglia quante righe
+// occupa. Il feed era in `columns` CSS, che riempie la PRIMA colonna dall'alto
+// in basso prima di passare alla seconda: la generazione più nuova finiva in
+// cima a sinistra e la seconda più nuova SOTTO di lei, non accanto — su
+// quattro colonne, l'ordine si leggeva a serpentina. Con la griglia a righe
+// dense l'ordine è quello di lettura: le più nuove in alto, attraverso le
+// colonne, e i buchi si riempiono con ciò che ci sta.
+const RIGA_PX = 8;
+const SPAZIO_PX = 12;
+function Tassello({ className, children }: { className: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const misura = () => {
+      const h = el.getBoundingClientRect().height;
+      el.style.gridRowEnd = `span ${Math.max(1, Math.ceil((h + SPAZIO_PX) / RIGA_PX))}`;
+    };
+    misura();
+    const ro = new ResizeObserver(misura);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return <figure ref={ref} className={className}>{children}</figure>;
+}
+
 export default function StudioGenera({
   modelli, avatarRefs, prodottoRefs, feedIniziale, residuo, lingua, stili,
 }: {
@@ -217,13 +243,13 @@ export default function StudioGenera({
       ) : (
         <div className="fg-feed">
           {jobs.map((j) => (
-            <figure className="fg-card fg-load" key={`j${j.id}`}>
+            <Tassello className="fg-card fg-load" key={`j${j.id}`}>
               <div className="sb-lib-shimmer"><span className="sb-lib-load-ic">{j.kind === "video" ? "🎬" : "🖼"}</span></div>
               <figcaption>{j.kind === "video" ? t("clip in lavorazione") : t("in generazione")}{j.progress ? ` · ${j.progress}%` : "…"}</figcaption>
-            </figure>
+            </Tassello>
           ))}
           {feed.map((a) => (
-            <figure className="fg-card" key={a.id}>
+            <Tassello className="fg-card" key={a.id}>
               {a.kind === "video"
                 ? <VideoShade src={a.url} controls playsInline preload="metadata" />
                 : <ImgShade src={a.url} alt={a.prompt ?? ""} loading="lazy" onClick={() => setGrande(a)} />}
@@ -241,7 +267,7 @@ export default function StudioGenera({
                 <button type="button" title={t("Scarica")} onClick={() => void scarica(a)}>⬇</button>
                 <button type="button" className="fg-del" title={t("Elimina")} onClick={() => void elimina(a)}>✕</button>
               </div>
-            </figure>
+            </Tassello>
           ))}
         </div>
       )}
