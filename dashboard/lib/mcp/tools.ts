@@ -3,6 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { generaImmagineScena, generaVideoScena } from "@/lib/studio/genera-scena";
+import { cerca as cercaLibreria, type Media as MediaLib } from "@/lib/studio/libreria";
+import { schedaClip } from "@/lib/studio/scheda-ai";
 import { statoProvider } from "@/lib/studio/providers";
 import { listaModelli, risolviModello } from "@/lib/studio/models";
 import { capienzaFornitore } from "@/lib/studio/saldo";
@@ -134,6 +136,21 @@ export const MCP_TOOLS: McpTool[] = [
         }, ["speech", "prompt"]),
       },
     }, ["progetto_id", "scene"]),
+    scrittura: true,
+  },
+  {
+    name: "libreria_cerca",
+    description: "Cerca nella libreria b-roll del brand: le clip già girate (generate dalle ads o caricate dal CEO). Restituisce durata, formato, se qualcuno parla e in quante ads è già stata usata. Usalo PRIMA di generare una clip nuova: quello che esiste già non si ripaga.",
+    inputSchema: obj({
+      testo: str("Cosa cerchi, in italiano: «il bite sul comodino», «mandibola anatomica»"),
+      solo_mute: { type: "boolean", description: "Solo le clip senza parlato: le uniche usabili sotto una voce fuori campo" },
+      secondi: numero("I secondi che la clip deve coprire, se ti serve che li copra"),
+    }),
+  },
+  {
+    name: "libreria_scheda",
+    description: "Dà un nome italiano e dei tag alle clip della libreria che non ce l'hanno, leggendo il prompt con cui sono nate. Senza titolo italiano una clip non si trova cercando in italiano: è il passo che rende la libreria pescabile. Non sovrascrive mai un titolo scritto a mano.",
+    inputSchema: obj({ max: numero("Quante clip schedare in questo giro (default 40)") }),
     scrittura: true,
   },
   {
@@ -612,6 +629,46 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
         r.avviso ? String(r.avviso) : null,
         `I video richiedono qualche minuto: controlla con studio_stato.`,
       ].filter(Boolean).join("\n");
+    }
+
+    case "libreria_cerca": {
+      const { data } = await sb.from("studio_assets")
+        .select("id, url, kind, titolo, prompt, tag, durata_s, larghezza, altezza, parlato, style, diritti, archiviata, source, project_id")
+        .eq("brand", BRAND).eq("kind", "video").eq("archiviata", false).limit(500);
+      const usi = await sb.from("v_media_usi").select("asset_id, ads").eq("brand", BRAND);
+      const mappa = new Map<number, number>(
+        (((usi.data as { asset_id: number; ads: number }[]) ?? [])).map((u) => [u.asset_id, Number(u.ads)]),
+      );
+      const lib = ((data as unknown as MediaLib[]) ?? []).map((m) => ({ ...m, usi: mappa.get(m.id) ?? 0 }));
+      const r = cercaLibreria(lib, {
+        testo: String(args.testo ?? ""),
+        secondi: args.secondi ? Number(args.secondi) : null,
+        // Il filtro della voce fuori campo è il più importante, e va CHIESTO:
+        // acceso di default escluderebbe in silenzio tutto il parlato quando
+        // si sta solo cercando materiale.
+        voceFuoriCampo: args.solo_mute === true,
+        pubblica: false,
+      });
+      if (r.length === 0) return "Niente in libreria per questa ricerca. Se cerchi in italiano e la libreria è fatta di clip generate, prova prima libreria_scheda: senza un titolo italiano non si trovano.";
+      return [
+        `LIBRERIA — ${r.length} clip pertinenti (su ${lib.length})`,
+        ...r.slice(0, 20).map((c) => {
+          const m = c.media;
+          return [
+            `#${m.id} · ${Math.round(c.punteggio * 100)}% · ${m.titolo ?? (m.prompt ?? "").slice(0, 60)}`,
+            `   ${m.durata_s ?? "?"}s${c.copre ? "" : ` (mancano ${c.manca}s)`} · ${m.parlato === false ? "muta" : m.parlato === true ? "parlata" : "non sappiamo se parla"}${m.usi ? ` · in ${m.usi} ads` : ""}`,
+            `   ${m.url}`,
+          ].join("\n");
+        }),
+      ].join("\n");
+    }
+
+    case "libreria_scheda": {
+      const r = await schedaClip({ max: args.max ? Number(args.max) : undefined });
+      if (!r.ok) return `Non riuscita: ${r.error}`;
+      return r.scritte === 0
+        ? `Nessuna clip da schedare fra le ${r.lette} lette: hanno già un nome.`
+        : `${r.scritte} clip schedate su ${r.lette} lette. Ora si trovano cercando in italiano.`;
     }
 
     case "studio_modelli": {
