@@ -76,6 +76,14 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
   const [scene, setScene] = useState<Scena[]>([]);
   const [secondi, setSecondi] = useState(0);
   const [avvisi, setAvvisi] = useState<string[]>([]);
+  // Cosa di questa VSL è già girato. Si guarda PRIMA di creare le scene,
+  // perché è il numero che cambia la decisione: un'ad in cui metà delle clip
+  // esistono già costa metà, e nessun'altra schermata lo dice.
+  const [libreria, setLibreria] = useState<{
+    riusate: number; daGenerare: number; costo: number; costoSenzaLibreria: number;
+    voci: { idx: number; esito: string; testo: string; motivo?: string; media?: { id: number; url: string; titolo: string | null } }[];
+  } | null>(null);
+  const [usaLibreria, setUsaLibreria] = useState(true);
   const [busy, setBusy] = useState(false);
   const [fase, setFase] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -92,10 +100,14 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
     try {
       const j = await fetch("/api/studio/voiceover", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ azione: "piano", modo, testo, lingua: lingua || undefined, ogni_quante: ogniQuante }),
+        body: JSON.stringify({
+          azione: "piano", modo, testo, lingua: lingua || undefined, ogni_quante: ogniQuante,
+          formato, stile: stile || undefined,
+        }),
       }).then((r) => r.json());
       if (!j.ok) throw new Error(j.error ?? "piano non calcolato");
       setScene(j.scene ?? []); setSecondi(j.secondi ?? 0); setAvvisi(j.avvisi ?? []);
+      setLibreria(j.libreria ?? null);
       if ((j.scene ?? []).length > 0) setPasso(3);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -166,6 +178,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           azione: "applica", progetto_id: p.id, modo, testo,
+          usa_libreria: usaLibreria, formato, stile: stile || undefined,
           lingua: lingua || undefined, ogni_quante: ogniQuante,
           avatar_id: modo === "racconto" ? Number(idAvatar) || undefined : undefined,
           luogo: luogo.trim() || undefined,
@@ -324,14 +337,51 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
                   {" · "}<b>{eur(scene.length * (costoImg + costoClip))}</b> a generarla tutta
                 </p>
                 {avvisi.map((a, i) => <p className="pgd-warn" key={i}>{a}</p>)}
+
+                {/* La libreria, prima di pagare.
+                    Il numero da leggere è il risparmio: se una VSL non riusa
+                    niente, la libreria non è vuota — è che non c'entra, e
+                    saperlo prima vale quanto il riuso. */}
+                {libreria && (
+                  <div className="pgd-lib">
+                    <label>
+                      <input type="checkbox" checked={usaLibreria}
+                        onChange={(e) => setUsaLibreria(e.target.checked)} />
+                      {" "}Pesca dalla libreria quello che è già girato
+                    </label>
+                    {usaLibreria ? (
+                      libreria.riusate > 0 ? (
+                        <p className="pgd-lib-conto">
+                          <b>{libreria.riusate}</b> clip su {scene.length} esistono già:
+                          {" "}si generano solo le altre <b>{libreria.daGenerare}</b>
+                          {" — "}<b>{eur(libreria.costo)}</b> invece di {eur(libreria.costoSenzaLibreria)}.
+                        </p>
+                      ) : (
+                        <p className="pgd-lib-conto">
+                          Niente di questa VSL è già girato: si generano tutte e {scene.length}.
+                          {" "}Non vuol dire che la libreria sia vuota — vuol dire che quello che c&apos;è
+                          non racconta questi beat, e riempirli con «quasi» sarebbe peggio.
+                        </p>
+                      )
+                    ) : (
+                      <p className="pgd-lib-conto">Si genera tutto da zero, anche dove esisteva già.</p>
+                    )}
+                  </div>
+                )}
+
                 <ol className="pgd-lista">
-                  {scene.map((s) => (
-                    <li key={s.idx} className={s.conVolto ? "con-volto" : ""}>
-                      <span className="pgd-lista-d">{s.durata}s</span>
-                      <span className="pgd-lista-t">{s.testo}</span>
-                      {s.avviso && <em>{s.avviso}</em>}
-                    </li>
-                  ))}
+                  {scene.map((s) => {
+                    const v = libreria?.voci.find((x) => x.idx === s.idx);
+                    const riusata = usaLibreria && v?.esito === "riuso";
+                    return (
+                      <li key={s.idx} className={`${s.conVolto ? "con-volto" : ""}${riusata ? " gia-girata" : ""}`}>
+                        <span className="pgd-lista-d">{s.durata}s</span>
+                        <span className="pgd-lista-t">{s.testo}</span>
+                        {riusata && <em className="pgd-riuso">già girata: {v?.media?.titolo || "clip in libreria"}</em>}
+                        {s.avviso && <em>{s.avviso}</em>}
+                      </li>
+                    );
+                  })}
                 </ol>
                 <input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Come si chiama questa ad" />
                 {/* Cosa succede DOPO, detto prima: in questo formato l'ad non

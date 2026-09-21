@@ -999,6 +999,40 @@ E la regola che tiene insieme il conto: **il motore da un quinto non prende una 
 
 Prove: `scripts/prova-modelli-input.ts` e `scripts/prova-prompt-limite.ts`.
 
+### La libreria b-roll — il magazzino del girato
+
+`/studio/libreria`, codice `lib/studio/libreria.ts` (**puro**, prove in `scripts/prova-libreria.ts`), rotta `app/api/studio/libreria/`, migration 0158.
+
+Non nasce una tabella nuova, e non è una scelta di comodo: in `studio_assets` c'erano già **607 clip generate** e 15 file caricati. Una `media_library` accanto sarebbe la seconda verità sullo stesso file — lo stesso errore di un `provider_costs` accanto ad `ai_spend`. Quello che mancava non era un posto: erano le informazioni che un montatore tiene su ogni pezzo di girato, e senza le quali 607 clip sono un mucchio. Le colonne si aggiungono dove le righe già stanno; l'orientamento si **calcola** da larghezza e altezza e «dove è già stata usata» è una **view** sulle scene (`v_media_usi`) — un contatore scritto diverge al primo montaggio cambiato.
+
+Un video girato col telefono entra nella stessa tabella con `source = 'upload'`: per chi monta, un pezzo girato e una clip generata sono la stessa cosa, e tenerli in due posti è il modo di non trovarli in nessuno dei due.
+
+**Chi può stare sotto un beat** lo decidono filtri, non punteggi — nessuna somiglianza di testo compensa una bocca che si muove:
+
+1. **sotto una voce fuori campo nessuna clip può parlare**, e «non sappiamo se parla» vale come no. Su un materiale non schedato il dubbio costa un montaggio da rifare, mentre dichiararlo costa una spunta;
+2. il **formato**: un 16:9 dentro un 9:16 sono due fasce nere. Un file senza misure non si scarta — il buco è nella scheda, non nel girato — e si dichiara;
+3. i **diritti**: `solo_studio` è il materiale che si guarda e non si manda in onda (un frame preso da un'ad altrui). Senza questa riga la libreria diventa il modo più rapido di pubblicare la roba di un altro;
+4. lo **stile**, solo quando entrambi lo dichiarano: un girato vero non ha uno stile del catalogo, e scartarlo per questo toglierebbe dalla libreria proprio il materiale del CEO;
+5. la **stessa clip mai due volte nella stessa ad**: chi guarda non ricorda da dove viene un b-roll, ma si accorge benissimo di averlo già visto trenta secondi prima.
+
+`pianoLibreria` dice, per ogni beat, cosa si riusa e cosa si genera **col motivo scritto**: «non ce l'ho» e «ce l'ho ma copre 5s su 12» sono due problemi con due prezzi diversi — il secondo si risolve spostando un taglio. E il riuso **va guadagnato**: sotto `SOGLIA_RIUSO` si genera anche se qualcosa di vagamente simile c'è, perché riempire un beat con «quasi» produce un'ad che non racconta niente, e quella differenza si paga in conversioni, non in euro.
+
+### Il titolo italiano è il passo senza cui la libreria non serve
+
+Misurato sulle righe vere del brand, non ipotizzato: una VSL italiana cercata contro 70 clip schedate **solo dal loro prompt inglese** riusa **zero** clip su tre; le stesse clip, con un titolo italiano in scheda, le riusa **tutte e tre**. Il prompt che ha generato una clip è in inglese, è lungo, ed è quasi identico fra venti varianti della stessa cosa: descrive *come è stata fatta*, non *cosa si vede*.
+
+«Dai un nome alle clip» (`lib/studio/scheda-ai.ts`, fonte `studio-scheda-libreria`) legge il prompt e scrive titolo e tag in italiano. Tre confini: scrive **solo** quello che è nel prompt — un tag inventato è peggio di un tag mancante, perché la ricerca ci crede; un id che il modello si inventa si **scarta**, perché un aggancio sbagliato non fallisce, mette il titolo di una clip su un'altra; e **un titolo scritto a mano non si sovrascrive mai** (`is("titolo", null)` anche nell'update).
+
+### La durata si misura, non si deduce
+
+La durata dedotta dalla scena è quella **chiesta** al motore, non quella uscita: sui motori a durate fisse (Wan: 5/10/15) sono due numeri diversi, e un montaggio costruito sul primo lascia un buco o un silenzio. La pagina misura il file nel browser — l'unico posto dove la durata esiste davvero, perché il server non esegue ffprobe — e scrive `meta.durata_fonte = "misurata"`. Il fps resta fuori: il browser non lo sa dire, e fingerlo sarebbe peggio.
+
+### La VSL che si monta da sola
+
+Nel percorso voce fuori campo la libreria entra **dalla stessa porta**, non da un secondo percorso: il piano dichiara quante clip esistono già e quanto costa il resto, e all'applicazione le scene coperte nascono con `status = 'done'` e la loro `video_url` — senza generare e senza pagare. Le righe riusate si clonano con `meta.riuso_da`, come nella variante, così l'ad è completa da sola e il file resta uno solo.
+
+Il piano si **ricalcola** al momento di applicare invece di fidarsi di quello rimandato dal browser: nel frattempo una clip può essere stata archiviata o presa da un'altra ad.
+
 ### Il montaggio — Remotion
 
 Il video finale non lo renderizza Jarvis: su una funzione serverless vorrebbe dire tenere occupato un container per minuti per fare quello che il tuo computer fa gratis.

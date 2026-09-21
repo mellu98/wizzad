@@ -377,6 +377,28 @@ export default function StudioLibreria({
           onClick={() => fileRef.current?.click()}>
           {caricando ? t("Carico…") : t("+ Dal computer (foto o video)")}
         </button>
+        {/* Il titolo italiano: senza, la libreria non è pescabile.
+            Misurato sulle righe vere — una VSL italiana cercata contro clip
+            schedate col solo prompt inglese riusa zero clip; le stesse, con
+            un titolo in italiano, le riusa tutte. Costa millesimi ed è testo,
+            e un titolo scritto a mano non viene mai sovrascritto. */}
+        <button type="button" className="lib-carica" disabled={caricando}
+          title="Dà un nome italiano alle clip che non ce l'hanno, leggendo il prompt con cui sono nate"
+          onClick={async () => {
+            setCaricando(true); setMsg(null);
+            const j = await fetch("/api/studio/libreria", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ azione: "scheda_auto" }),
+            }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+            setCaricando(false);
+            if (!j.ok) { setMsg(j.error ?? "schedatura non riuscita"); return; }
+            setMsg(j.scritte === 0
+              ? "Nessuna clip da schedare: hanno già un nome."
+              : `${j.scritte} clip schedate su ${j.lette} lette. Ora si trovano cercando in italiano.`);
+            router.refresh();
+          }}>
+          {t("Dai un nome alle clip")}
+        </button>
         {/* Da qui parte l'unica strada che mancava: la libreria era un vicolo
             chiuso — si animava un frame, e poi restava lì. */}
         {scelti.length > 0 && (

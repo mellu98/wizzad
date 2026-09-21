@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { cerca, cosaManca, orientamento, tagDedotti, type Media } from "@/lib/studio/libreria";
+import { schedaClip } from "@/lib/studio/scheda-ai";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +80,8 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   let body: {
-    azione?: "aggiorna" | "misura" | "registra_video" | "archivia" | "tag_dedotti";
+    azione?: "aggiorna" | "misura" | "registra_video" | "archivia" | "tag_dedotti" | "scheda_auto";
+    max?: number;
     id?: number; ids?: number[];
     titolo?: string; tag?: string[]; note?: string;
     parlato?: boolean | null; diritti?: string; archiviata?: boolean;
@@ -196,6 +198,18 @@ export async function POST(req: Request) {
       if (!up.error) scritte++;
     }
     return NextResponse.json({ ok: true, scritte, lette: righe.length });
+  }
+
+  // Il titolo italiano: il passo senza cui la libreria non è pescabile.
+  //
+  // Misurato sulle righe vere del brand: una VSL italiana cercata contro clip
+  // schedate solo dal loro prompt inglese riusa ZERO clip; le stesse, con un
+  // titolo in italiano, le riusa tutte. Costa millesimi ed è testo, e si paga
+  // una volta per clip.
+  if (body.azione === "scheda_auto") {
+    const r = await schedaClip({ ids: body.ids, max: body.max });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ scritte: r.scritte, lette: r.lette, ok: true });
   }
 
   return NextResponse.json({ ok: false, error: "azione sconosciuta" }, { status: 400 });
