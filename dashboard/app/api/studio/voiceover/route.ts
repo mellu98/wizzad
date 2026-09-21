@@ -3,6 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { scriviRegie } from "@/lib/studio/regia-ai";
 import { pianoVoiceover, promptScenaVoce, type ModoVoce } from "@/lib/studio/voiceover";
+import { pianoLibreria, type Media } from "@/lib/studio/libreria";
+import { stimaCosto } from "@/lib/studio/providers";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -23,6 +25,8 @@ export async function POST(req: Request) {
     azione?: string; progetto_id?: number;
     modo?: ModoVoce; testo?: string; lingua?: string;
     ogni_quante?: number; avatar_id?: number; luogo?: string;
+    /** Pescare dalla libreria quello che c'è già invece di rigenerarlo. */
+    usa_libreria?: boolean; formato?: string; stile?: string;
   };
   try { body = await req.json(); }
   catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -34,10 +38,41 @@ export async function POST(req: Request) {
     modo, lingua: body.lingua, ogniQuante: Number(body.ogni_quante) || 2,
   });
 
+  // ── La libreria: cosa di questa VSL è già girato ───────────────────────
+  //
+  // Si guarda PRIMA di creare le scene, perché è il numero che cambia la
+  // decisione: un'ad da venti clip in cui dodici esistono già costa un terzo.
+  // La lettura è la stessa funzione pura della ricerca (`pianoLibreria`), e
+  // qui non si scrive niente — guardare il piano resta gratis.
+  //
+  // Il filtro non negoziabile è `voceFuoriCampo`: sotto una voce narrante non
+  // entra nessuna clip che parla, e «non sappiamo se parla» vale come no.
+  async function controLibreria() {
+    const { data } = await supabase.from("studio_assets")
+      .select("id, url, kind, titolo, prompt, tag, note, durata_s, larghezza, altezza, parlato, style, diritti, archiviata, source, project_id")
+      .eq("brand", BRAND).eq("kind", "video").eq("archiviata", false).limit(500);
+    const libreria = ((data as unknown as Media[]) ?? []);
+    const usi = await supabase.from("v_media_usi").select("asset_id, ads").eq("brand", BRAND);
+    const mappa = new Map<number, number>(
+      (((usi.data as { asset_id: number; ads: number }[]) ?? [])).map((u) => [u.asset_id, Number(u.ads)]),
+    );
+    return pianoLibreria(
+      piano.scene.map((s) => ({ idx: s.idx, testo: s.testo, secondi: s.durata })),
+      libreria.map((m) => ({ ...m, usi: mappa.get(m.id) ?? 0 })),
+      {
+        formato: (body.formato as "9:16" | "1:1" | "16:9" | null) ?? null,
+        stile: body.stile ?? null,
+        voceFuoriCampo: true,
+        costoClip: await stimaCosto("video"),
+      },
+    );
+  }
+
   // Guardare il piano non costa e non scrive: si può rifare quante volte si
   // vuole prima di premere, ed è il momento in cui il conto si dichiara.
   if (body.azione === "piano") {
-    return NextResponse.json({ ok: true, ...piano });
+    const libreria = body.usa_libreria === false ? null : await controLibreria();
+    return NextResponse.json({ ok: true, ...piano, libreria });
   }
 
   if (body.azione !== "applica") {
@@ -64,6 +99,14 @@ export async function POST(req: Request) {
 
   const avatarId = Number(body.avatar_id) || (pr.data as { avatar_id: number | null }).avatar_id;
 
+  // Cosa la libreria copre davvero. Si ricalcola QUI invece di fidarsi del
+  // piano rimandato dal browser: stessa regola della variante — il piano che
+  // torna indietro può essere di dieci minuti fa, e nel frattempo una clip
+  // può essere stata archiviata o usata da un'altra ad.
+  const daLibreria = body.usa_libreria ? await controLibreria() : null;
+  const riuso = new Map<number, Media>();
+  for (const v of daLibreria?.voci ?? []) if (v.esito === "riuso") riuso.set(v.idx, v.media);
+
   const righe = piano.scene.map((s) => ({
     brand: BRAND, project_id: pid, idx: s.idx,
     beat: s.conVolto ? "Racconto" : "B-roll",
@@ -79,7 +122,12 @@ export async function POST(req: Request) {
     direttive: promptScenaVoce({
       modo, conVolto: s.conVolto, cosaSiVede: s.testo, luogo: body.luogo ?? null,
     }),
-    status: "draft",
+    // Una scena che ha già il suo girato nasce FATTA: la clip è quella della
+    // libreria, e non c'è niente da generare né da pagare. Le altre nascono
+    // in bozza come sempre — la differenza fra le due è tutto il senso della
+    // libreria, e si vede nello Storyboard senza spiegazioni.
+    video_url: riuso.get(s.idx)?.url ?? null,
+    status: riuso.has(s.idx) ? "done" : "draft",
   }));
   const { error } = await supabase.from("studio_scenes").insert(righe);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
@@ -109,14 +157,48 @@ export async function POST(req: Request) {
   }
 
   const { data: tutte } = await supabase.from("studio_scenes")
-    .select("id, direttive").eq("project_id", pid).eq("brand", BRAND).order("idx");
+    .select("id, idx, direttive").eq("project_id", pid).eq("brand", BRAND).order("idx");
   const regie = await scriviRegie(pid, ((tutte as { id: number; direttive: string | null }[]) ?? [])
     .map((s) => ({ id: s.id, indicazione: s.direttive })));
+
+  // Le righe di libreria riusate si clonano nella nuova ad con `riuso_da`:
+  // stessa regola della variante — l'ad dev'essere completa da sola, e il
+  // file resta uno solo perché è già stato pagato una volta.
+  if (riuso.size > 0) {
+    // L'aggancio è sull'`idx`, non sulla posizione nell'array: due liste
+    // ordinate allo stesso modo sembrano accoppiarsi da sole finché una
+    // scena non viene saltata, e allora ogni clip finisce sulla battuta
+    // sbagliata — senza nessun errore.
+    const perIdx = new Map<number, number>(
+      (((tutte as { id: number; idx: number }[]) ?? []).map((s) => [s.idx, s.id])),
+    );
+    const cloni = [...riuso.entries()].map(([idx, m]) => ({
+      brand: BRAND, project_id: pid, scene_id: perIdx.get(idx) ?? null,
+      kind: "video", url: m.url, source: m.source ?? "generated",
+      prompt: m.prompt ?? null, style: m.style ?? null,
+      titolo: m.titolo ?? null, durata_s: m.durata_s ?? null,
+      larghezza: m.larghezza ?? null, altezza: m.altezza ?? null,
+      parlato: m.parlato ?? null, tag: m.tag ?? [],
+      meta: { riuso_da: m.id, origine: "ripreso dalla libreria" },
+    }));
+    const { error: eClone } = await supabase.from("studio_assets").insert(cloni);
+    // Un clone mancato non invalida l'ad: la scena ha già la sua clip. Si
+    // dichiara, invece di tacere e far sembrare la libreria più vuota di
+    // quanto sia quando qualcuno guarderà gli usi.
+    if (eClone) piano.avvisi.push(`Le clip riusate non sono state registrate in libreria: ${eClone.message}`);
+  }
 
   return NextResponse.json({
     ok: true, scene: righe.length, secondi: piano.secondi,
     con_volto: righe.filter((r) => r.avatar_id).length,
     regie: regie.ok ? { scritte: regie.scritte } : { errore: regie.error },
     avvisi: piano.avvisi,
+    libreria: daLibreria
+      ? {
+          riusate: daLibreria.riusate,
+          da_generare: daLibreria.daGenerare,
+          risparmio: Math.round((daLibreria.costoSenzaLibreria - daLibreria.costo) * 100) / 100,
+        }
+      : null,
   });
 }

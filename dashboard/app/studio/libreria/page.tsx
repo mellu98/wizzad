@@ -14,7 +14,10 @@ export default async function StudioLibreriaPage() {
   const supabase = getServerSupabase();
   const [assetRes, progRes, avRes, jobRes] = await Promise.all([
     supabase.from("studio_assets")
-      .select("id, project_id, scene_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at")
+      // Le colonne della scheda b-roll viaggiano con l'asset: sono quelle che
+      // dicono se una clip può entrare in un montaggio, e senza di loro la
+      // card può mostrare il file ma non sa dire se è utilizzabile.
+      .select("id, project_id, scene_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at, titolo, tag, durata_s, larghezza, altezza, parlato, diritti, archiviata")
       .eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(400),
     supabase.from("studio_projects").select("id, name").eq("brand", (await brandAttivo())),
     supabase.from("studio_avatars").select("id, name").eq("brand", (await brandAttivo())),

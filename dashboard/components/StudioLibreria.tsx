@@ -30,8 +30,20 @@ type Asset = {
   model: string | null;
   source: string;
   op: string | null;
-  meta: { job_id?: number; voice_id?: string; t?: number } | null;
+  meta: { job_id?: number; voice_id?: string; t?: number; durata_fonte?: string } | null;
   created_at: string;
+  // ── La scheda b-roll ───────────────────────────────────────────────────
+  // Quello che serve a RITROVARE e a USARE un pezzo di girato, non a
+  // produrlo. `parlato` è il campo che decide più di tutti: sotto una voce
+  // fuori campo una clip che parla non entra, e «non lo so» vale come no.
+  titolo?: string | null;
+  tag?: string[] | null;
+  durata_s?: number | null;
+  larghezza?: number | null;
+  altezza?: number | null;
+  parlato?: boolean | null;
+  diritti?: string | null;
+  archiviata?: boolean | null;
 };
 type JobAttivo = { id: number; kind: string; project_id: number | null; cost_estimate: number; created_at: string };
 type JobDettaglio = {
@@ -62,6 +74,50 @@ const quando = (iso: string) =>
   new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const eur = (v: number) => Number(v).toFixed(2).replace(".", ",") + " €";
+
+/**
+ * Durata e misure di un video: le legge il browser dal file, ed è l'unico
+ * posto dove esistono davvero. Il server non esegue ffprobe, e una durata
+ * dedotta dalla scena è quella CHIESTA al motore — non quella uscita, che sui
+ * motori a durate fisse (Wan: 5/10/15) è un'altra.
+ *
+ * Un file che non si apre non è un errore da mostrare: è una sorgente scaduta
+ * o un formato che il browser non legge, e la card continuerà a dichiarare il
+ * buco. Un avviso per ogni clip sarebbe rumore.
+ */
+function misuraVideo(url: string): Promise<{ durata: number; w: number; h: number } | null> {
+  return new Promise((risolvi) => {
+    const v = document.createElement("video");
+    v.preload = "metadata"; v.muted = true;
+    const chiudi = (r: { durata: number; w: number; h: number } | null) => {
+      v.removeAttribute("src"); v.load(); risolvi(r);
+    };
+    v.onloadedmetadata = () => {
+      const d = Number(v.duration);
+      chiudi(Number.isFinite(d) && d > 0 ? { durata: d, w: v.videoWidth, h: v.videoHeight } : null);
+    };
+    v.onerror = () => chiudi(null);
+    v.src = url;
+  });
+}
+
+/** Il formato dalle misure: una lettura, non una colonna. */
+function formatoDa(w?: number | null, h?: number | null): string | null {
+  if (!w || !h) return null;
+  const r = w / h;
+  return r < 0.8 ? "9:16" : r > 1.25 ? "16:9" : "1:1";
+}
+
+/** Cosa manca a una clip per entrare in un montaggio. Si dice nella card:
+ *  una libreria mente in un modo solo, sembrando piena e non pescabile. */
+function buchiScheda(a: Asset): string[] {
+  if (a.kind !== "video") return [];
+  const b: string[] = [];
+  if (a.durata_s == null) b.push("durata");
+  if (a.parlato == null) b.push("parla?");
+  if (!formatoDa(a.larghezza, a.altezza)) b.push("formato");
+  return b;
+}
 
 // Il tempo di sviluppo di una generazione: da quando è partita a quando il
 // provider ha consegnato. Sotto il minuto si dice in secondi.
@@ -109,7 +165,30 @@ export default function StudioLibreria({
   // progetto, e un Set la perderebbe.
   const [scelti, setScelti] = useState<number[]>([]);
   const [montando, setMontando] = useState(false);
+  // «Pronte per una VSL»: le clip mute, cioè quelle che possono stare sotto
+  // una voce narrante. È il filtro che si usa davvero quando si monta, e
+  // senza di lui bisogna aprirle una per una per scoprire che parlano.
+  const [soloVsl, setSoloVsl] = useState(false);
+  // Le misure scritte in questa sessione: la pagina è server-rendered e non
+  // si ricarica a ogni misura, quindi la card legge da qui.
+  const [misure, setMisure] = useState<Record<number, { durata_s: number; larghezza: number; altezza: number }>>({});
+  const [scheda, setScheda] = useState<Record<number, Partial<Asset>>>({});
+  const misurate = useRef<Set<number>>(new Set());
   const t = useT();
+
+  /** La scheda di una clip, riletta dal server dopo ogni scrittura. */
+  async function salvaScheda(id: number, patch: Record<string, unknown>) {
+    const j = await fetch("/api/studio/libreria", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "aggiorna", id, ...patch }),
+    }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+    if (!j.ok) { setMsg(j.error ?? "non salvato"); return; }
+    setScheda((p) => ({ ...p, [id]: { ...(p[id] ?? {}), ...j.media } }));
+    setMsg(null);
+  }
+
+  /** L'asset come va letto: la riga del server più quello che è cambiato qui. */
+  const conScheda = (a: Asset): Asset => ({ ...a, ...(misure[a.id] ?? {}), ...(scheda[a.id] ?? {}) });
 
   // Finché ci sono generazioni in corso la pagina si aggiorna da sola: il
   // risultato compare al posto della card in caricamento, senza F5.
@@ -155,13 +234,45 @@ export default function StudioLibreria({
   const visibili = useMemo(
     () =>
       assets.filter((a) => {
+        if (a.archiviata) return false;
+        // Il filtro della VSL non è «le clip»: è «le clip che possono stare
+        // sotto una voce narrante». Una parlata e una non schedata sono fuori
+        // per la stessa ragione — la prima si sente, la seconda non si sa.
+        if (soloVsl && !(a.kind === "video" && conScheda(a).parlato === false)) return false;
         if (tipo !== "tutti" && a.kind !== tipo) return false;
         if (progetto === "tutti") return true;
         if (progetto === "fuori") return a.project_id == null;
         return a.project_id === Number(progetto);
       }),
-    [assets, tipo, progetto]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [assets, tipo, progetto, soloVsl, misure, scheda]
   );
+
+  // Le clip senza misure si misurano quando la pagina è aperta, poche per
+  // volta: una libreria da quattrocento file non si scarica tutta per
+  // contarne i secondi. Il risultato si scrive, così si misura una volta sola.
+  useEffect(() => {
+    const daFare = visibili
+      .filter((a) => a.kind === "video" && !misurate.current.has(a.id) && (a.durata_s == null || a.larghezza == null))
+      .slice(0, 5);
+    if (daFare.length === 0) return;
+    let vivo = true;
+    void (async () => {
+      for (const a of daFare) {
+        misurate.current.add(a.id);
+        const m = await misuraVideo(a.url);
+        if (!vivo || !m) continue;
+        const j = await fetch("/api/studio/libreria", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ azione: "misura", id: a.id, durata_s: m.durata, larghezza: m.w, altezza: m.h }),
+        }).then((r) => r.json()).catch(() => ({ ok: false }));
+        if (j.ok) {
+          setMisure((p) => ({ ...p, [a.id]: { durata_s: m.durata, larghezza: m.w, altezza: m.h } }));
+        }
+      }
+    })();
+    return () => { vivo = false; };
+  }, [visibili]);
 
   const jobVisibili = useMemo(
     () =>
@@ -205,7 +316,7 @@ export default function StudioLibreria({
             upload (il browser carica dritto su storage, il server non vede i
             byte). Le immagini caricate sono materiale come le generate: fanno
             da riferimento per le statiche e da partenza per «rifai». */}
-        <input ref={fileRef} type="file" accept="image/*" multiple hidden
+        <input ref={fileRef} type="file" accept="image/*,video/*" multiple hidden
           onChange={async (e) => {
             const files = [...(e.target.files ?? [])];
             if (!files.length) return;
@@ -220,6 +331,32 @@ export default function StudioLibreria({
                 if (!firma.ok) throw new Error(firma.error ?? "firma non riuscita");
                 const put = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": f.type || "image/jpeg" }, body: f });
                 if (!put.ok) throw new Error(`upload fallito (HTTP ${put.status})`);
+                // Un VIDEO girato da te entra come clip, con durata e misure
+                // lette dal file prima di spedirlo: senza, sarebbe un file in
+                // libreria che nessun montaggio può usare. Cosa NON si legge
+                // dal file è se qualcuno parla — lo dichiari tu nella card, e
+                // finché non lo fai la clip resta fuori dalle VSL.
+                if (f.type.startsWith("video/")) {
+                  const locale = URL.createObjectURL(f);
+                  const m = await misuraVideo(locale);
+                  URL.revokeObjectURL(locale);
+                  const pub = await fetch("/api/studio/upload", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
+                  }).then((r) => r.json());
+                  if (!pub.ok) throw new Error(pub.error ?? "URL non disponibile");
+                  const regV = await fetch("/api/studio/libreria", {
+                    method: "POST", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      azione: "registra_video", url: pub.url,
+                      titolo: f.name.replace(/\.[^.]+$/, ""), tag: ["girata"],
+                      durata_s: m?.durata ?? null, larghezza: m?.w ?? null, altezza: m?.h ?? null,
+                    }),
+                  }).then((r) => r.json());
+                  if (!regV.ok) throw new Error(regV.error ?? "registrazione non riuscita");
+                  fatte += 1;
+                  continue;
+                }
                 const reg = await fetch("/api/studio/upload", {
                   method: "POST", headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ azione: "registra_libreria", path: firma.path }),
@@ -227,7 +364,7 @@ export default function StudioLibreria({
                 if (!reg.ok) throw new Error(reg.error ?? "registrazione non riuscita");
                 fatte += 1;
               }
-              setMsg(fatte === 1 ? "Immagine caricata." : `${fatte} immagini caricate.`);
+              setMsg(fatte === 1 ? "Caricata. Se è un video, dichiara nella card se qualcuno parla: senza, resta fuori dalle VSL." : `${fatte} file caricati.`);
               router.refresh();
             } catch (err) {
               setMsg(`${fatte ? `${fatte} caricate, poi ` : ""}errore: ${(err as Error).message}`);
@@ -238,7 +375,7 @@ export default function StudioLibreria({
           }} />
         <button type="button" className="lib-carica" disabled={caricando}
           onClick={() => fileRef.current?.click()}>
-          {caricando ? t("Carico…") : t("+ Dal computer")}
+          {caricando ? t("Carico…") : t("+ Dal computer (foto o video)")}
         </button>
         {/* Da qui parte l'unica strada che mancava: la libreria era un vicolo
             chiuso — si animava un frame, e poi restava lì. */}
@@ -277,6 +414,14 @@ export default function StudioLibreria({
               {t(tt.label)} <span>{conteggi[tt.id] ?? 0}</span>
             </button>
           ))}
+          {/* Il filtro che serve quando si monta: le clip che possono stare
+              sotto una voce narrante. Il numero accanto è il magazzino vero
+              di una VSL — «quattrocento clip» non lo è. */}
+          <button type="button" className={`lib-tipo ${soloVsl ? "on" : ""}`}
+            title="Le clip mute: quelle che possono stare sotto una voce fuori campo"
+            onClick={() => setSoloVsl((x) => !x)}>
+            {t("Pronte per una VSL")} <span>{assets.filter((a) => a.kind === "video" && conScheda(a).parlato === false).length}</span>
+          </button>
         </div>
         {(progettiConAsset.length > 0 || haFuoriProgetto) && (
           <select className="lib-prog" value={progetto} onChange={(e) => setProgetto(e.target.value)} aria-label="Filtra per progetto">
@@ -339,8 +484,34 @@ export default function StudioLibreria({
                   {a.style ? ` · ${a.style}` : ""}
                   {" · "}{quando(a.created_at)}
                   {da && <> · <Link href={da.href} className="lib-da">{da.label}</Link></>}
+                  {/* La riga del montatore: quanto dura, che formato è, se
+                      qualcuno parla. Sono le tre cose che decidono se quella
+                      clip si può usare, e stavano solo dentro il file. */}
+                  {a.kind === "video" && (() => {
+                    const c = conScheda(a);
+                    const buchi = buchiScheda(c);
+                    return (
+                      <span className="lib-broll">
+                        {c.durata_s != null ? `${Number(c.durata_s).toFixed(1)}s` : "durata ?"}
+                        {formatoDa(c.larghezza, c.altezza) ? ` · ${formatoDa(c.larghezza, c.altezza)}` : ""}
+                        {c.parlato === false ? " · muta" : c.parlato === true ? " · parlata" : ""}
+                        {c.titolo ? ` · ${c.titolo}` : ""}
+                        {buchi.length > 0 && <em className="lib-buchi"> manca: {buchi.join(", ")}</em>}
+                      </span>
+                    );
+                  })()}
                   {a.prompt && <span className="lib-prompt">{a.prompt}</span>}
                 </figcaption>
+                {/* «Parla o no» si dichiara dove si guarda la clip, non in un
+                    pannello che nessuno apre: è la spunta che la fa entrare
+                    nelle VSL, e due clic qui valgono venti minuti dopo. */}
+                {a.kind === "video" && conScheda(a).parlato == null && (
+                  <div className="lib-chiede">
+                    <span>qualcuno parla?</span>
+                    <button type="button" onClick={() => void salvaScheda(a.id, { parlato: false })}>no</button>
+                    <button type="button" onClick={() => void salvaScheda(a.id, { parlato: true })}>sì</button>
+                  </div>
+                )}
                 <div className="lib-card-acts">
                   <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => setDettaglio(a)}>ⓘ Dettagli</button>
                   <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => scarica(a)}>↓ Scarica</button>

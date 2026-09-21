@@ -1,0 +1,152 @@
+// Prove di `lib/studio/libreria.ts`: chi entra in un montaggio e chi no.
+//
+// `npx tsx scripts/prova-libreria.ts` dalla cartella dashboard.
+//
+// La domanda a cui questo file risponde è una sola: **cosa può stare sotto
+// una voce fuori campo**. Sbagliarla non produce un errore — produce un'ad
+// montata in cui due voci parlano insieme, o in cui compare una fascia nera,
+// e lo si scopre guardando il render.
+
+import {
+  orientamento, scarto, cerca, pianoLibreria, cosaManca, tagDedotti,
+  SOGLIA_RIUSO, type Media, type Beat,
+} from "../lib/studio/libreria";
+
+let ok = 0, ko = 0;
+const prova = (n: string, c: boolean) => { c ? (ok++, console.log(`  ✓ ${n}`)) : (ko++, console.log(`  ✗ ${n}`)); };
+const sezione = (t: string) => console.log(`\n${t}`);
+
+const base: Media = {
+  id: 1, url: "u", kind: "video", titolo: "bite sul comodino, macro notturna",
+  tag: ["prodotto", "macro", "notte"], durata_s: 10, larghezza: 716, altezza: 1284,
+  parlato: false, style: "asmr", diritti: "pubblicabile", archiviata: false,
+  source: "generated", usi: 0,
+};
+const clip = (p: Partial<Media>): Media => ({ ...base, ...p });
+
+sezione("IL FORMATO SI LEGGE DALLE MISURE, NON DA UNA COLONNA");
+prova("716×1284 è un verticale", orientamento(716, 1284) === "9:16");
+prova("1920×1080 è un orizzontale", orientamento(1920, 1080) === "16:9");
+prova("1080×1080 è quadrato", orientamento(1080, 1080) === "1:1");
+prova("1024×1080 resta quadrato: i motori non consegnano misure esatte", orientamento(1024, 1080) === "1:1");
+prova("senza misure il formato è «non lo so», non un default", orientamento(null, 1284) === null && orientamento(0, 0) === null);
+
+sezione("SOTTO UNA VOCE FUORI CAMPO NESSUNO PARLA");
+const vfc = { testo: "il bite sul comodino", secondi: 5, voceFuoriCampo: true };
+prova("una clip parlata è esclusa, e non è un punteggio basso: è un no",
+  scarto(clip({ parlato: true }), vfc) === "parla");
+prova("«non sappiamo se parla» è un no anche lui: il dubbio costa un montaggio",
+  scarto(clip({ parlato: null }), vfc) === "non sappiamo se parla");
+prova("in un'ad che NON è a voce fuori campo la stessa clip entra",
+  scarto(clip({ parlato: true }), { ...vfc, voceFuoriCampo: false }) === null);
+
+sezione("GLI ALTRI MOTIVI DI ESCLUSIONE");
+prova("un'orizzontale in un'ad verticale è una fascia nera",
+  scarto(clip({ larghezza: 1920, altezza: 1080 }), { ...vfc, formato: "9:16" }) === "formato diverso");
+prova("un file senza misure NON si scarta: il buco è nella scheda, non nel girato",
+  scarto(clip({ larghezza: null, altezza: null }), { ...vfc, formato: "9:16" }) === null);
+prova("il materiale di studio non va in onda",
+  scarto(clip({ diritti: "solo_studio" }), vfc) === "solo studio");
+prova("…ma resta usabile dove non si pubblica",
+  scarto(clip({ diritti: "solo_studio" }), { ...vfc, pubblica: false }) === null);
+prova("un'immagine non è una clip", scarto(clip({ kind: "image" }), vfc) === "non è una clip");
+prova("un'archiviata resta fuori", scarto(clip({ archiviata: true }), vfc) === "archiviata");
+prova("la stessa clip non torna due volte nella stessa ad",
+  scarto(base, { ...vfc, esclusi: [1] }) === "già usata in questa ad");
+prova("stili diversi non si mescolano",
+  scarto(clip({ style: "clay_pulita" }), { ...vfc, stile: "asmr" }) === "stile diverso");
+prova("un girato vero senza stile non si scarta per lo stile dell'ad",
+  scarto(clip({ style: null, source: "upload" }), { ...vfc, stile: "asmr" }) === null);
+prova("senza durata non entra in un piano: lascerebbe un buco nel render",
+  scarto(clip({ durata_s: null }), vfc) === "durata sconosciuta");
+
+sezione("LA RICERCA ORDINA, NON DECIDE");
+{
+  const lib = [
+    clip({ id: 1, titolo: "bite sul comodino, macro notturna", tag: ["prodotto", "notte"] }),
+    clip({ id: 2, titolo: "mandibola anatomica, muscoli rossi", tag: ["anatomia", "medico"] }),
+    clip({ id: 3, titolo: "uomo che dorme sereno", tag: ["persona", "notte"] }),
+  ];
+  const r = cerca(lib, { testo: "il bite appoggiato sul comodino di notte", secondi: 5, voceFuoriCampo: true });
+  prova("la clip giusta esce prima", r.length > 0 && r[0].media.id === 1);
+  prova("l'anatomia non c'entra e resta fuori o in fondo",
+    !r.some((c) => c.media.id === 2) || r[r.length - 1].media.id === 2);
+}
+{
+  const meno = clip({ id: 10, usi: 0 });
+  const piu = clip({ id: 11, usi: 7 });
+  const r = cerca([piu, meno], { testo: "bite sul comodino, macro notturna", secondi: 5, voceFuoriCampo: true });
+  prova("a parità di pertinenza vince la meno usata", r[0].media.id === 10);
+}
+{
+  const r = cerca([clip({ durata_s: 3 })], { testo: "bite sul comodino macro notturna", secondi: 8, voceFuoriCampo: true });
+  prova("una clip più corta del beat è un candidato che NON copre, e dice quanto manca",
+    r.length === 1 && !r[0].copre && r[0].manca === 5);
+}
+
+sezione("IL PIANO: COSA C'È, COSA MANCA, QUANTO COSTA");
+{
+  const beats: Beat[] = [
+    { idx: 1, testo: "il bite appoggiato sul comodino di notte", secondi: 5 },
+    { idx: 2, testo: "i muscoli della mandibola che si stringono", secondi: 5 },
+    { idx: 3, testo: "il bite appoggiato sul comodino di notte", secondi: 5 },
+  ];
+  const lib = [clip({ id: 1, titolo: "bite sul comodino, macro notturna", tag: ["prodotto", "notte", "comodino"] })];
+  const p = pianoLibreria(beats, lib, { formato: "9:16", voceFuoriCampo: true, costoClip: 0.6 });
+  prova("il beat che ha il suo materiale si riusa", p.voci[0].esito === "riuso");
+  prova("quello che non ce l'ha si genera, col motivo scritto",
+    p.voci[1].esito === "genera" && /pertinent/.test((p.voci[1] as { motivo: string }).motivo));
+  prova("la STESSA clip non copre anche il terzo beat: si genera",
+    p.voci[2].esito === "genera");
+  prova("il conto: una riusata, due da generare", p.riusate === 1 && p.daGenerare === 2);
+  prova("il costo è solo di quelle da generare", p.costo === 1.2 && p.costoSenzaLibreria === 1.8);
+  prova("i secondi coperti dalla libreria si dichiarano", p.secondiRiusati === 5);
+}
+{
+  // Il caso che tiene onesta la soglia: qualcosa di vagamente simile c'è
+  // sempre, e riempire un beat con «quasi» è come non averlo girato.
+  const beats: Beat[] = [{ idx: 1, testo: "una donna corre al parco al tramonto", secondi: 5 }];
+  const lib = [clip({ id: 1, titolo: "bite sul comodino, macro notturna", tag: ["prodotto"] })];
+  const p = pianoLibreria(beats, lib, { voceFuoriCampo: true, costoClip: 0.6 });
+  prova("sotto la soglia di riuso si genera, non si riempie", p.voci[0].esito === "genera");
+}
+{
+  // Una clip pertinente ma corta: il motivo deve dire che manca tempo, non
+  // che manca materiale — sono due problemi con due prezzi diversi.
+  const beats: Beat[] = [{ idx: 1, testo: "bite sul comodino, macro notturna", secondi: 12 }];
+  const p = pianoLibreria(beats, [clip({ durata_s: 5 })], { voceFuoriCampo: true });
+  const v = p.voci[0] as { esito: string; motivo: string };
+  prova("il piano distingue «non ce l'ho» da «ce l'ho ma è corta»",
+    v.esito === "genera" && /mancano 7s/.test(v.motivo));
+}
+{
+  const beats: Beat[] = [{ idx: 1, testo: "bite sul comodino, macro notturna", secondi: 5 }];
+  const p = pianoLibreria(beats, [clip({ id: 1 }), clip({ id: 2 }), clip({ id: 3 }), clip({ id: 4 })], { voceFuoriCampo: true });
+  const v = p.voci[0] as { esito: string; alternative: Media[] };
+  prova("un riuso porta con sé le alternative, per cambiare senza rifare la ricerca",
+    v.esito === "riuso" && v.alternative.length === 3);
+}
+prova("la soglia di riuso è dichiarata, non sepolta in un confronto", SOGLIA_RIUSO > 0 && SOGLIA_RIUSO < 1);
+
+sezione("COSA MANCA A UNA SCHEDA");
+prova("una clip completa non ha buchi", cosaManca(base).length === 0);
+prova("senza durata lo dice", cosaManca(clip({ durata_s: null })).includes("la durata"));
+prova("senza «parla o no» lo dice: è il filtro che decide tutto",
+  cosaManca(clip({ parlato: null })).includes("se qualcuno parla"));
+prova("senza misure manca il formato",
+  cosaManca(clip({ larghezza: null, altezza: null })).includes("il formato"));
+prova("senza titolo né tag non la ritrova nessuno",
+  cosaManca(clip({ titolo: null, tag: [] })).includes("un titolo o dei tag"));
+
+sezione("I TAG CHE SI DEDUCONO DA SOLI");
+{
+  const t = tagDedotti({ ...base, shot: "prodotto", beat: "dimostrazione" });
+  prova("muta, prodotto, beat, stile e formato escono dai dati",
+    t.includes("muta") && t.includes("prodotto") && t.includes("dimostrazione") && t.includes("asmr") && t.includes("9:16"));
+  prova("un file caricato si marca come girato", tagDedotti({ ...base, source: "upload" }).includes("girata"));
+  prova("niente si deduce da ciò che non è scritto: nessun tag inventato dal prompt",
+    !tagDedotti({ ...base, prompt: "a woman running in a park at sunset" }).includes("parco"));
+}
+
+console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);
+process.exit(ko === 0 ? 0 : 1);

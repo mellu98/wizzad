@@ -1,0 +1,202 @@
+import { NextResponse } from "next/server";
+import { getServerSupabase } from "@/lib/supabase";
+import { brandAttivo } from "@/lib/brand";
+import { cerca, cosaManca, orientamento, tagDedotti, type Media } from "@/lib/studio/libreria";
+
+export const dynamic = "force-dynamic";
+
+// La libreria b-roll: il magazzino del girato, non un secondo posto dove
+// salvare i file.
+//
+// Le righe sono quelle di `studio_assets` — le stesse che lo Studio scrive a
+// ogni generazione. Qui si aggiunge solo ciò che serve a RITROVARLE: durata,
+// misure, se qualcuno parla, tag, diritti. Un file caricato dal computer
+// entra nella stessa tabella con `source = 'upload'`: per chi monta, un pezzo
+// girato col telefono e una clip generata sono la stessa cosa, e tenerli in
+// due posti diversi è il modo di non trovarli in nessuno dei due.
+
+const COLONNE =
+  "id, url, kind, titolo, prompt, tag, note, durata_s, larghezza, altezza, parlato, style, diritti, archiviata, source, project_id, scene_id, created_at, meta";
+
+type Riga = Media & { created_at: string; scene_id: number | null; meta: Record<string, unknown> };
+
+/** La card come la legge chi monta: coi buchi della scheda dichiarati. */
+function scheda(r: Riga, usi: number) {
+  return {
+    ...r,
+    usi,
+    orientamento: orientamento(r.larghezza, r.altezza),
+    manca: cosaManca({ ...r, usi }),
+    durata_fonte: (r.meta?.durata_fonte as string) ?? null,
+  };
+}
+
+export async function GET(req: Request) {
+  const supabase = getServerSupabase();
+  const brand = await brandAttivo();
+  const q = new URL(req.url).searchParams;
+
+  let sel = supabase.from("studio_assets").select(COLONNE).eq("brand", brand);
+  // Il default è «le clip che posso usare»: la libreria serve a montare, e
+  // aprirla su mille immagini di frame intermedi è aprirla su niente.
+  sel = sel.eq("kind", q.get("tipo") ?? "video");
+  if (q.get("archiviate") !== "1") sel = sel.eq("archiviata", false);
+  if (q.get("muta") === "1") sel = sel.eq("parlato", false);
+  if (q.get("tag")) sel = sel.contains("tag", [String(q.get("tag"))]);
+
+  const { data, error } = await sel.order("created_at", { ascending: false }).limit(500);
+  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  const righe = (data as unknown as Riga[]) ?? [];
+
+  // Dove è già stata usata: dalla view, non da un contatore sulla riga.
+  const usi = await supabase.from("v_media_usi").select("asset_id, ads").eq("brand", brand);
+  const mappa = new Map<number, number>(
+    (((usi.data as { asset_id: number; ads: number }[]) ?? [])).map((u) => [u.asset_id, Number(u.ads)]),
+  );
+
+  const schede = righe.map((r) => scheda(r, mappa.get(r.id) ?? 0));
+
+  // La ricerca testuale passa dalla stessa funzione pura del piano: due modi
+  // di cercare nella stessa libreria darebbero due risposte diverse alla
+  // stessa domanda, e quella sbagliata sarebbe sempre l'altra.
+  const testo = (q.get("q") ?? "").trim();
+  const trovate = testo
+    ? cerca(schede as Media[], { testo, voceFuoriCampo: false, pubblica: false }).map((c) => ({
+        ...(c.media as ReturnType<typeof scheda>), punteggio: Math.round(c.punteggio * 100),
+      }))
+    : schede;
+
+  return NextResponse.json({
+    ok: true,
+    media: trovate,
+    totale: schede.length,
+    // Il conto che serve prima di pianificare una VSL: quante clip sono
+    // davvero utilizzabili sotto una voce narrante.
+    mute: schede.filter((s) => s.parlato === false).length,
+    da_schedare: schede.filter((s) => s.manca.length > 0).length,
+  });
+}
+
+export async function POST(req: Request) {
+  let body: {
+    azione?: "aggiorna" | "misura" | "registra_video" | "archivia" | "tag_dedotti";
+    id?: number; ids?: number[];
+    titolo?: string; tag?: string[]; note?: string;
+    parlato?: boolean | null; diritti?: string; archiviata?: boolean;
+    durata_s?: number; larghezza?: number; altezza?: number;
+    path?: string; url?: string;
+  };
+  try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
+  const supabase = getServerSupabase();
+  const brand = await brandAttivo();
+
+  // ── Un video girato da te entra in libreria ────────────────────────────
+  //
+  // Stessa tabella delle generate, `source = 'upload'`. Le misure e la durata
+  // le manda il browser: le ha lette dal tag <video> prima di spedire il
+  // file, che è l'unico posto dove si possono leggere davvero — il server non
+  // esegue ffprobe e inventarle sarebbe peggio che non averle.
+  if (body.azione === "registra_video") {
+    const url = String(body.url ?? "").trim();
+    if (!url) return NextResponse.json({ ok: false, error: "url mancante" }, { status: 400 });
+    const riga = {
+      brand, project_id: null, scene_id: null, kind: "video", url,
+      source: "upload", prompt: null,
+      titolo: (body.titolo ?? "").trim() || null,
+      durata_s: body.durata_s ?? null,
+      larghezza: body.larghezza ?? null,
+      altezza: body.altezza ?? null,
+      // Di un girato vero NON si indovina se qualcuno parla: lo dichiara chi
+      // l'ha girato. Null finché non lo dice, e la card lo chiede.
+      parlato: typeof body.parlato === "boolean" ? body.parlato : null,
+      tag: body.tag ?? [],
+      note: (body.note ?? "").trim() || null,
+      meta: { origine: "caricato dal computer", durata_fonte: body.durata_s != null ? "misurata" : null },
+    };
+    const { data, error } = await supabase.from("studio_assets").insert(riga).select(COLONNE).single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, media: scheda(data as unknown as Riga, 0) });
+  }
+
+  // ── Le misure vere, lette dal browser ──────────────────────────────────
+  //
+  // La durata dedotta dalla scena è quella CHIESTA al motore, non quella
+  // uscita: i motori che accettano solo certe durate (Wan: 5/10/15) l'hanno
+  // arrotondata, e un montaggio costruito sul numero chiesto lascia un buco
+  // o un silenzio. Questa azione scrive la misura vera e dichiara che è tale.
+  if (body.azione === "misura") {
+    if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const patch: Record<string, unknown> = {};
+    if (body.durata_s != null) patch.durata_s = Math.round(Number(body.durata_s) * 100) / 100;
+    if (body.larghezza != null) patch.larghezza = Math.round(Number(body.larghezza));
+    if (body.altezza != null) patch.altezza = Math.round(Number(body.altezza));
+    if (Object.keys(patch).length === 0) return NextResponse.json({ ok: false, error: "niente da misurare" }, { status: 400 });
+
+    const pre = await supabase.from("studio_assets").select("meta").eq("id", body.id).eq("brand", brand).maybeSingle();
+    patch.meta = { ...(((pre.data as { meta: Record<string, unknown> } | null)?.meta) ?? {}), durata_fonte: "misurata" };
+
+    const { data, error } = await supabase.from("studio_assets")
+      .update(patch).eq("id", body.id).eq("brand", brand).select(COLONNE).single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, media: scheda(data as unknown as Riga, 0) });
+  }
+
+  if (body.azione === "aggiorna") {
+    if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const patch: Record<string, unknown> = {};
+    if (body.titolo !== undefined) patch.titolo = String(body.titolo).trim() || null;
+    if (body.note !== undefined) patch.note = String(body.note).trim() || null;
+    if (body.tag !== undefined) {
+      patch.tag = [...new Set((body.tag ?? []).map((t) => String(t).trim().toLowerCase()).filter(Boolean))];
+    }
+    if (body.parlato !== undefined) patch.parlato = body.parlato === null ? null : !!body.parlato;
+    if (body.diritti !== undefined) {
+      if (!["pubblicabile", "solo_studio"].includes(String(body.diritti))) {
+        return NextResponse.json({ ok: false, error: "diritti: pubblicabile oppure solo_studio" }, { status: 400 });
+      }
+      patch.diritti = body.diritti;
+    }
+    if (body.archiviata !== undefined) patch.archiviata = !!body.archiviata;
+    if (Object.keys(patch).length === 0) return NextResponse.json({ ok: false, error: "niente da aggiornare" }, { status: 400 });
+
+    const { data, error } = await supabase.from("studio_assets")
+      .update(patch).eq("id", body.id).eq("brand", brand).select(COLONNE).single();
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    // La scrittura si rilegge e torna indietro: la card mostra quello che c'è
+    // nel database, non quello che il browser credeva di aver scritto.
+    return NextResponse.json({ ok: true, media: scheda(data as unknown as Riga, 0) });
+  }
+
+  // I tag che si deducono dai dati, su tutta la libreria o su una riga sola.
+  // Non toccano i tag scritti a mano: si UNISCONO, perché una deduzione non
+  // ha l'autorità di cancellare quello che una persona ha scritto.
+  if (body.azione === "tag_dedotti") {
+    const sel = supabase.from("studio_assets")
+      .select("id, tag, parlato, style, source, larghezza, altezza, scene_id")
+      .eq("brand", brand).eq("kind", "video");
+    const { data, error } = body.id ? await sel.eq("id", body.id) : await sel.limit(500);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+
+    const righe = (data as (Media & { scene_id: number | null })[]) ?? [];
+    const idScene = righe.map((r) => r.scene_id).filter(Boolean) as number[];
+    const sc = idScene.length
+      ? await supabase.from("studio_scenes").select("id, shot, beat").eq("brand", brand).in("id", idScene)
+      : { data: [] };
+    const mappa = new Map<number, { shot: string | null; beat: string | null }>(
+      (((sc.data as { id: number; shot: string | null; beat: string | null }[]) ?? [])).map((s) => [s.id, s]),
+    );
+
+    let scritte = 0;
+    for (const r of righe) {
+      const s = r.scene_id ? mappa.get(r.scene_id) : undefined;
+      const dedotti = tagDedotti({ ...r, shot: s?.shot ?? null, beat: s?.beat ?? null });
+      const uniti = [...new Set([...(r.tag ?? []), ...dedotti])];
+      if (uniti.length === (r.tag ?? []).length) continue;
+      const up = await supabase.from("studio_assets").update({ tag: uniti }).eq("id", r.id).eq("brand", brand);
+      if (!up.error) scritte++;
+    }
+    return NextResponse.json({ ok: true, scritte, lette: righe.length });
+  }
+
+  return NextResponse.json({ ok: false, error: "azione sconosciuta" }, { status: 400 });
+}
