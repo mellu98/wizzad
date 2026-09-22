@@ -17333,3 +17333,48 @@ a.st-banner { text-decoration: none; color: #fff; }
 .lib-scheda input, .lib-scheda select, .lib-scheda textarea { width: 100%; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font: inherit; font-size: 12px; }
 .lib-scheda textarea { resize: vertical; line-height: 1.45; }
 .lib-riga2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+/* La nav che si spiega: il nome, e sotto cosa ci fai.
+   «Doppia» dice qualcosa a chi ha costruito il prodotto e niente a chi lo
+   apre; con la riga sotto non serve entrare per sapere cos'è. */
+.nav-item.con-nota { align-items: flex-start; padding-top: 7px; padding-bottom: 7px; }
+.nav-item.con-nota .ic { margin-top: 1px; }
+.nav-testo { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.nav-nota { font-size: 11px; line-height: 1.35; color: var(--ink-muted); white-space: normal; }
+.nav-item.active .nav-nota { color: var(--ink-secondary); }
+.sidebar.collapsed .nav-nota { display: none; }
+
+/* «Tutto lo Studio»: l'indice che si apre.
+   In barra restano le tre voci di ogni giorno; il resto sta qui, diviso nei
+   suoi quattro gruppi e con la riga che dice cosa ci fai. Diciassette
+   pillole in fila non sono un indice — a ogni ricerca si rileggono tutte. */
+.sn-tutto { position: relative; }
+.sn-piu { font: inherit; font-size: 12.5px; cursor: pointer; background: transparent; }
+.sn-piu span { font-size: 9px; vertical-align: 1px; color: var(--ink-muted); }
+.sn-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 40;
+  display: grid; grid-template-columns: repeat(2, minmax(210px, 1fr)); gap: 4px 18px;
+  padding: 14px 16px; border-radius: 14px;
+  border: 1px solid var(--border-strong); background: var(--surface);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .22);
+}
+.sn-menu-g { display: flex; flex-direction: column; gap: 1px; }
+.sn-menu-g h4 {
+  margin: 6px 0 5px; font-size: 9.5px; font-weight: 700; letter-spacing: .13em;
+  text-transform: uppercase; color: var(--ink-muted);
+}
+.sn-menu-v {
+  display: flex; align-items: flex-start; gap: 9px; padding: 6px 8px;
+  border-radius: 9px; text-decoration: none; color: var(--ink-secondary);
+}
+.sn-menu-v:hover { background: var(--surface-hover); color: var(--ink); }
+.sn-menu-v.on { background: var(--accent-soft); color: var(--ink); }
+.sn-menu-ic { width: 16px; text-align: center; font-size: 13px; line-height: 1.5; color: var(--ink-muted); }
+.sn-menu-v.on .sn-menu-ic { color: var(--accent); }
+.sn-menu-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sn-menu-txt b { font-size: 12.5px; font-weight: 600; color: var(--ink); letter-spacing: -.005em; }
+.sn-menu-txt em { font-style: normal; font-size: 11px; line-height: 1.35; color: var(--ink-muted); }
+
+@media (max-width: 720px) {
+  .sn-menu { grid-template-columns: 1fr; left: auto; right: 0; }
+}

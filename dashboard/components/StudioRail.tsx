@@ -30,8 +30,12 @@ export default function StudioRail() {
       <Link className="strl-logo" href="/studio" title="Studio" aria-label="Studio">◈</Link>
       {gruppi.map((g, i) => (
         <div className="strl-gruppo" key={i}>
+          {/* Il titolo porta anche la nota: nel rail si vede solo l'icona, e
+              il passaggio del mouse è l'unico posto in cui «❖» può dire
+              cos'è. */}
           {g.map((v) => (
-            <Link key={v.href} href={v.href} className={`strl-v ${attiva(v) ? "on" : ""}`} title={t(v.etichetta)}>
+            <Link key={v.href} href={v.href} className={`strl-v ${attiva(v) ? "on" : ""}`}
+              title={v.nota ? `${t(v.etichetta)} — ${t(v.nota)}` : t(v.etichetta)}>
               <span aria-hidden>{v.icona}</span>
               <em>{t(v.etichetta)}</em>
             </Link>

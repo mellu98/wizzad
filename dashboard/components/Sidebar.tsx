@@ -19,6 +19,9 @@ type NavItem = {
   esatta?: boolean;
   /** sottovoci: restano chiuse finché non entri nel ramo o apri il chevron */
   children?: Child[];
+  /** cosa ci fai, sotto il nome: «Doppia» non dice niente, «stesso video, un'altra
+      lingua» sì. Viene da `lib/studio/nav.ts`, non scritta qui. */
+  nota?: string;
 };
 
 // Quattro gruppi, quindici voci. Il criterio non è "dove sta il codice" ma
@@ -186,9 +189,9 @@ function navPerPiano(piano: string): typeof NAV {
       // StudioNav né StudioRail, quindi questa È la sua unica navigazione
       // dello Studio): niente da filtrare oltre a Discovery, già fuori dalla
       // lista canonica di proposito.
-      group: ETICHETTA_GRUPPO.fare,
-      items: NAV_STUDIO.filter((v) => v.gruppo === "fare")
-        .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta })),
+      group: ETICHETTA_GRUPPO.lavoro,
+      items: NAV_STUDIO.filter((v) => v.gruppo === "lavoro")
+        .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta, nota: v.nota })),
     },
     // Le altre stanze dello Studio, divise per che cosa sono.
     //
@@ -200,10 +203,10 @@ function navPerPiano(piano: string): typeof NAV {
     // I gruppi sono quelli dichiarati in `lib/studio/nav.ts`, non un secondo
     // ordine scritto qui: una voce nuova prende il suo posto da sola, e le
     // quattro superfici che leggono quel file restano d'accordo fra loro.
-    ...(["formati", "materiale"] as const).map((g) => ({
+    ...(["crea", "materiale"] as const).map((g) => ({
       group: ETICHETTA_GRUPPO[g],
       items: NAV_STUDIO.filter((v) => v.gruppo === g)
-        .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta })),
+        .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta, nota: v.nota })),
     })),
     {
       // Le impostazioni stanno dietro UNA voce che si apre: si toccano una
@@ -312,10 +315,17 @@ export default function Sidebar({ active }: { active?: string }) {
 
               if (!item.children) {
                 return (
-                  <Link key={item.label} className={`nav-item ${parentActive ? "active" : ""}`}
-                    href={item.href} title={collapsed ? t(item.label) : undefined}>
+                  <Link key={item.label} className={`nav-item ${item.nota ? "con-nota" : ""} ${parentActive ? "active" : ""}`}
+                    href={item.href} title={collapsed ? t(item.label) : item.nota ? t(item.nota) : undefined}>
                     <span className="ic">{item.ic}</span>
-                    <span className="nav-label">{t(item.label)}</span>
+                    <span className="nav-testo">
+                      <span className="nav-label">{t(item.label)}</span>
+                      {/* La riga che dice cosa ci fai. Sparisce quando la
+                          sidebar è chiusa — lì c'è solo l'icona — e resta nel
+                          title, che è l'unico posto in cui una nav stretta può
+                          ancora spiegarsi. */}
+                      {item.nota && !collapsed && <span className="nav-nota">{t(item.nota)}</span>}
+                    </span>
                     {item.badge && <span className="nav-badge">{t(item.badge)}</span>}
                   </Link>
                 );
