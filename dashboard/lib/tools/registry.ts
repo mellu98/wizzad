@@ -15,6 +15,17 @@ export type ToolField = {
   hint?: string;
   max?: number;
   options?: string[];
+  /**
+   * Il campo è il MATERIALE su cui il tool lavora: l'ad da smontare, le
+   * recensioni da leggere, i numeri da interpretare.
+   *
+   * È l'unica cosa che non si può dedurre dalla Bibbia né ipotizzare — senza,
+   * il tool non lavorerebbe su niente: inventerebbe l'ad da riscrivere e poi
+   * la riscriverebbe. Tutti gli altri campi obbligatori, se li lasci vuoti,
+   * vengono presi dal brand o dedotti dal materiale stesso: il modulo non
+   * ferma mai il lavoro per una riga non compilata.
+   */
+  materiale?: boolean;
 };
 
 /** I blocchi di dottrina che un tool può chiedere. Il testo lo costruiscono i
@@ -571,6 +582,7 @@ export const TOOLS: ToolSpec[] = [
         label: "Recensioni da analizzare",
         type: "textarea",
         required: true,
+        materiale: true,
         max: 6000,
         placeholder: "Incolla qui le recensioni, una per riga o separate da riga vuota.",
         hint: "Puoi incollarne anche centinaia: le raggruppo per tema.",
@@ -640,6 +652,11 @@ export const TOOLS: ToolSpec[] = [
     minutes: 3,
     kind: "generation",
     tier: "fast",
+    // Scrive messaggi ai clienti del brand: prodotto, prezzo e tono stanno
+    // nella Bibbia. Era l'unico tool del catalogo senza nessuna fonte — né la
+    // cosa incollata, né il brand, né il web — quindi i suoi WhatsApp uscivano
+    // buoni per qualunque negozio.
+    useBrand: true,
     fields: [
       F_PRODOTTO,
       {
@@ -941,7 +958,7 @@ export const TOOLS: ToolSpec[] = [
     tier: "reasoning",
     useBrand: true,
     fields: [
-      { name: "dati", label: "I numeri, annuncio per annuncio", type: "textarea", required: true, max: 3000, placeholder: "Incolla la tabella: spesa, impression, CTR, hook rate, hold rate, CPC, aggiunte al carrello, acquisti, CPA, ROAS, da quanti giorni gira", hint: "Copia e incolla dal gestore inserzioni." },
+      { name: "dati", label: "I numeri, annuncio per annuncio", type: "textarea", required: true, materiale: true, max: 3000, placeholder: "Incolla la tabella: spesa, impression, CTR, hook rate, hold rate, CPC, aggiunte al carrello, acquisti, CPA, ROAS, da quanti giorni gira", hint: "Copia e incolla dal gestore inserzioni." },
       { name: "cpa_target", label: "CPA che ti va bene", type: "text", required: true, max: 40, placeholder: "Es. 22€" },
       { name: "landing", label: "Landing in uso", type: "text", max: 200, placeholder: "URL, più eventuali metriche di pagina" },
     ],
@@ -1009,7 +1026,7 @@ export const TOOLS: ToolSpec[] = [
     useBrand: true,
     dottrina: "nativa",
     fields: [
-      { name: "donatore", label: "L'ad che funziona", type: "textarea", required: true, max: 8000, placeholder: "Incolla qui il testo dell'ad. Può essere di qualunque settore.", hint: "Di cosa parla non conta: quello che prendiamo è come è costruita." },
+      { name: "donatore", label: "L'ad che funziona", type: "textarea", required: true, materiale: true, max: 8000, placeholder: "Incolla qui il testo dell'ad. Può essere di qualunque settore.", hint: "Di cosa parla non conta: quello che prendiamo è come è costruita." },
       { name: "formato", label: "Cosa devo produrre", type: "chips", required: true, options: ["Ad nativa (post lungo)", "Script video", "Advertorial (pagina)"] },
       F_TARGET,
       { name: "livello", label: "Livello di consapevolezza", type: "chips", options: ["Ignaro", "Consapevole del problema", "Consapevole della soluzione", "Consapevole del prodotto", "Pronto a comprare"] },
@@ -1055,7 +1072,7 @@ export const TOOLS: ToolSpec[] = [
     dottrina: ["arena", "consapevolezza"],
     fields: [
       {
-        name: "originale", label: "Il suo copy o la sua ad", type: "textarea", required: true, max: 8000,
+        name: "originale", label: "Il suo copy o la sua ad", type: "textarea", required: true, materiale: true, max: 8000,
         placeholder: "Incolla il testo dell'annuncio, del post o della pagina.",
         hint: "Il testo, non uno screenshot: qui si lavora sulle parole. Per leggere un'immagine c'è il Brandtracker.",
       },

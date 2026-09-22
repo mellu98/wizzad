@@ -71,6 +71,30 @@ sezione("I CAMPI SONO COMPILABILI");
     TOOLS.every((t) => t.fields.filter((f) => f.type === "textarea").every((f) => (f.max ?? 0) > 0)));
 }
 
+sezione("IL MATERIALE È L'UNICA COSA CHE FERMA UN TOOL");
+{
+  // Tutto il resto del brief, lasciato vuoto, viene preso dal brand o dedotto
+  // e dichiarato. Il materiale no: senza, il tool inventerebbe la cosa su cui
+  // lavorare e poi lavorerebbe su quella.
+  for (const t of TOOLS) {
+    const mat = t.fields.filter((f) => f.materiale);
+    prova(`«${t.name}» non ha due materiali: due soggetti sono due tool`, mat.length <= 1);
+    prova(`«${t.name}»: il materiale, se c'è, è obbligatorio e ci si incolla dentro`,
+      mat.every((f) => f.required === true && f.type === "textarea" && (f.max ?? 0) >= 500));
+  }
+  const conMat = TOOLS.filter((t) => t.fields.some((f) => f.materiale));
+  prova("i tool che partono da una cosa incollata lo dichiarano", conMat.length >= 4);
+  prova("fra questi ci sono i due che partono dall'ad di un altro",
+    conMat.some((t) => t.id === "trapianto-struttura") && conMat.some((t) => t.id === "riscrivi-competitor"));
+  // Il contratto col modulo: premendo «Genera» con i campi vuoti il tool
+  // parte lo stesso. Perché non produca aria, ogni tool deve avere ALMENO una
+  // fonte: la cosa incollata, la Bibbia del brand, il web o le view.
+  const senzaFonte = TOOLS.filter((t) =>
+    !t.fields.some((f) => f.materiale) && !t.useBrand && !t.useWeb && t.category !== "numeri");
+  prova(`ogni tool ha almeno una fonte${senzaFonte.length ? `: a secco ${senzaFonte.map((t) => t.id).join(", ")}` : ""}`,
+    senzaFonte.length === 0);
+}
+
 sezione("LA DOTTRINA ARRIVA DAI MODULI, NON DAL TESTO DEL TOOL");
 {
   const conDottrina = TOOLS.filter((t) => t.dottrina);

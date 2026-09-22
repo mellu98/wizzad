@@ -304,6 +304,17 @@ Le esecuzioni sono salvate in `tool_runs` con brief, output, modello e costo.
 
 Il registry sta in `dashboard/lib/tools/registry.ts` ed è solo dati: il prompt si costruisce server-side.
 
+### Un tool consegna sempre
+
+Ci sono quattro modi in cui un riquadro può restare senza il lavoro dentro, e per chi preme il bottone sono la stessa cosa. Nessuno dei quattro è un errore tecnico: la chiamata riesce, il costo si paga, la riga di `tool_runs` dice `done`.
+
+1. **Il modulo che non parte.** Un campo obbligatorio vuoto spegneva il bottone, e la rotta rispondeva «Campi obbligatori mancanti». Ora premi e basta: quello che manca viene preso dal brand (`autofill` sui soli buchi — quello che hai scritto tu vince sempre), e quello che il brand non ha lo deduce il modello **dichiarando cosa ha dedotto**. L'unico campo che ferma ancora è il **materiale** (`ToolField.materiale`): l'ad da smontare, le recensioni, i numeri da leggere. Lì non c'è niente da dedurre — senza, il tool inventerebbe la cosa su cui lavorare e poi lavorerebbe su quella.
+2. **La domanda di ritorno.** «Dimmi prima chi è il tuo cliente» a chi ha appena compilato un modulo è rimandargli indietro il suo stesso gesto. La regola `SEMPRE_CONSEGNA` vale per tutti i tool: non ci si ferma a chiedere, e dove un dato manca davvero esce `[MANCA: cosa servirebbe]` — un buco dichiarato è utilizzabile, una domanda no.
+3. **Il rifiuto.** Studiare il mercato prima di scrivere è il lavoro di chi fa pubblicità, non un aggiramento, e lo stesso prompt lo dichiara. Quando la risposta arriva lo stesso senza il pezzo, `lib/tools/rifiuto.ts` (**puro**, prove in `scripts/prova-rifiuto.ts`) lo riconosce e si **riprova una volta** spiegando cosa si sta producendo. Il riconoscimento è conservativo di proposito, e servono due condizioni insieme: la risposta è **corta** (sotto 1.200 caratteri: nessuno spiega un rifiuto in tremila) e la formula sta nei **primi 200 caratteri**. «Non posso» è una delle frasi più usate da un cliente che descrive il suo problema: scambiare un copy per un rifiuto significherebbe ripagarlo e buttarlo.
+4. **Il troncamento.** `max_tokens` non arriva come errore: la risposta è valida e finisce a metà frase. Il tetto ora è per tier (4k/8k/12k invece di 6k per tutti), un pezzo tagliato viene **ripreso** fino a due volte, e se il tempo della rotta sta per finire si consegna quello che c'è **dicendolo** — un pezzo completo che non torna indietro è peggio di un pezzo tagliato che torna.
+
+`scripts/prova-tools.ts` guarda il catalogo intero, perché il registry è solo dati e nessuno dei suoi errori lo vede il typecheck: un `{{campo}}` scritto male non fallisce — `buildPrompt` lo sostituisce con «(non specificato)» e il modello risponde su un brief monco. Controlla anche che ogni campo obbligatorio arrivi al prompt, che due tool non scrivano nella stessa sezione della Bibbia, che chi deposita legga il contesto brand, e che **ogni tool abbia almeno una fonte** — la cosa incollata, la Bibbia, il web o le view. Ha trovato due casi veri: `mining-recensioni` sostituiva `02-avatar/linguaggio` senza aver mai letto quello che c'era, e `recupero-giacenza` scriveva i WhatsApp ai clienti del brand senza conoscere il brand.
+
 ## Il lancio — la ricerca che si accumula nella Bibbia
 
 Categoria `/tools/lancio`, cinque passi in ordine: ricerca di mercato → i 5 pubblici → mappa della consapevolezza → angoli da testare → lettura dei segnali. È la sequenza di lancio di un prodotto, modellata su un metodo che dice «esegui il passo 1 in una chat, incolla l'output in un progetto, esegui gli altri lì dentro così ogni passo si somma».
@@ -351,8 +362,6 @@ Le regole, e nessuna è di stile:
 - dove la Bibbia non ha di che sostenere una riga, esce `[MANCA: …]` e le righe si raccolgono in fondo: un dato inventato è peggio di un buco dichiarato.
 
 La lettura di diretto/indiretto/riferimento **non è riscritta nel prompt**: `bloccoArena()` la costruisce da `RELAZIONI` di `reftracker-conti.ts`, dove la usa già il Brandtracker. Stessa regola degli altri blocchi di dottrina — la definizione resta una, il prompt la cita.
-
-`scripts/prova-tools.ts` guarda il catalogo intero, perché il registry è solo dati e nessuno dei suoi errori lo vede il typecheck: un `{{campo}}` scritto male non fallisce — `buildPrompt` lo sostituisce con «(non specificato)» e il modello risponde lo stesso su un brief monco. Controlla anche che ogni campo obbligatorio arrivi al prompt, che due tool non scrivano nella stessa sezione della Bibbia, e che **chi deposita legga il contesto brand** — è il controllo che ha trovato `mining-recensioni`, che sostituiva `02-avatar/linguaggio` senza aver mai letto quello che c'era.
 
 ## Proof of execution
 

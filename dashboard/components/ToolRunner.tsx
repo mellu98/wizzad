@@ -47,11 +47,27 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
       setDepNota(e instanceof Error ? e.message : String(e));
     }
   }
-  const missing = spec.fields.filter((f) => f.required && !(values[f.name] ?? "").trim());
-  const canRun = missing.length === 0 && !busy;
+  const missing = spec.fields.filter((f) => f.required && !f.materiale && !(values[f.name] ?? "").trim());
+  // Il bottone non si spegne per un campo vuoto: quello che manca si prende
+  // dal brand, e quello che il brand non ha lo deduce il modello dichiarando
+  // cosa ha dedotto (regola `SEMPRE_CONSEGNA` nell'executor). Un modulo che si
+  // rifiuta di partire è il primo posto in cui uno strumento smette di essere
+  // usato.
+  //
+  // L'unica cosa che serve davvero è il MATERIALE — l'ad da smontare, le
+  // recensioni, i numeri — perché lì non c'è niente da dedurre: senza, il
+  // tool inventerebbe la cosa su cui lavorare.
+  const senzaMateriale = spec.fields.filter((f) => f.materiale && !(values[f.name] ?? "").trim());
+  const canRun = !busy && !filling && senzaMateriale.length === 0;
 
-  // Compila il brief partendo dal brand attivo (Bibbia).
-  async function autofill() {
+  /**
+   * Compila il brief partendo dal brand attivo (Bibbia).
+   *
+   * Restituisce i valori invece di limitarsi a scriverli nello stato: `run()`
+   * la chiama al volo sui campi rimasti vuoti, e lo stato di React non è
+   * ancora aggiornato quando la richiesta parte.
+   */
+  async function autofill(soloVuoti = false): Promise<Record<string, string>> {
     setFilling(true); setError(null); setFillNote(null);
     try {
       const r = await fetch("/api/tools/autofill", {
@@ -60,12 +76,23 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "Compilazione fallita");
-      setValues((cur) => ({ ...cur, ...(j.values as Record<string, string>) }));
+      const dal = (j.values ?? {}) as Record<string, string>;
+      // Riempiendo i soli buchi non si tocca quello che hai scritto tu: il
+      // tuo testo vince sempre su quello dedotto dalla Bibbia.
+      const uniti: Record<string, string> = { ...values };
+      for (const [k, v] of Object.entries(dal)) {
+        if (!soloVuoti || !(uniti[k] ?? "").trim()) uniti[k] = v;
+      }
+      setValues(uniti);
       setFillNote(j.bibbiaUsed === 0
         ? "La Bibbia del brand è vuota: ho proposto valori di partenza da correggere."
         : (j.note as string | null) ?? "Brief compilato dalla Bibbia del brand.");
+      return uniti;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // Nemmeno questo è un blocco: se la compilazione non riesce si parte
+      // con quello che c'è, e il modello deduce il resto.
+      setFillNote(`Non sono riuscito a leggere il brand (${e instanceof Error ? e.message : String(e)}): parto con quello che hai scritto.`);
+      return values;
     } finally { setFilling(false); }
   }
 
@@ -93,13 +120,24 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
 
   async function run() {
     if (!canRun) return;
+    // Manca qualcosa? Non si dice «compila»: si va a prenderlo. Il gesto
+    // resta UNO — premi e parte — e cosa è stato preso dal brand si legge
+    // nei campi, che restano correggibili prima del giro dopo.
+    let usati = values;
+    if (missing.length > 0) {
+      usati = await autofill(true);
+      const vuoti = spec.fields.filter((f) => f.required && !(usati[f.name] ?? "").trim());
+      setFillNote(vuoti.length === 0
+        ? `Ho preso dal brand: ${missing.map((f) => f.label.toLowerCase()).join(", ")}.`
+        : `Nel brand non c'era tutto: ${vuoti.map((f) => f.label.toLowerCase()).join(", ")} li deduco dal materiale e te lo dico in fondo.`);
+    }
     const ref = `${spec.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    setBusy(true); setError(null); setResult(null); setFillNote(null);
+    setBusy(true); setError(null); setResult(null);
     try {
       const r = await fetch("/api/tools/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: spec.category, tool: spec.id, values, client_ref: ref }),
+        body: JSON.stringify({ category: spec.category, tool: spec.id, values: usati, client_ref: ref }),
       });
       const j = await r.json();
       if (!j.ok) throw new Error(j.error ?? "Errore sconosciuto");
@@ -133,7 +171,10 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
       <section className="tr-brief">
         <div className="tr-brief-head">
           <span>/ BRIEF</span>
-          <button className="tr-fill" onClick={autofill} disabled={filling || busy}>
+          {/* Il bottone riempie TUTTO dal brand (anche sopra quello che hai
+              scritto): è il gesto di chi vuole ripartire dalla Bibbia. Il
+              riempimento dei soli buchi lo fa «Genera» da solo. */}
+          <button className="tr-fill" onClick={() => void autofill(false)} disabled={filling || busy}>
             {filling ? "Compilo dal brand…" : "✦ Compila dal brand"}
           </button>
         </div>
@@ -187,11 +228,15 @@ export default function ToolRunner({ spec }: { spec: ToolSpec }) {
 
         <div className="tr-actions">
           <button className="tr-run" disabled={!canRun} onClick={run}>
-            {busy ? "Sto lavorando…" : spec.kind === "analysis" ? "Analizza" : "Genera"}
+            {busy ? "Sto lavorando…" : filling ? "Leggo il brand…" : spec.kind === "analysis" ? "Analizza" : "Genera"}
           </button>
-          {missing.length > 0 && (
-            <div className="tr-missing">Compila «{missing[0].label}» per continuare</div>
-          )}
+          {senzaMateriale.length > 0 ? (
+            <div className="tr-missing">Incolla «{senzaMateriale[0].label}»: è il materiale su cui lavoro</div>
+          ) : missing.length > 0 && !busy ? (
+            <div className="tr-missing">
+              {missing.length === 1 ? `«${missing[0].label}» è vuoto` : `${missing.length} campi vuoti`}: li prendo dal brand e parto
+            </div>
+          ) : null}
         </div>
       </section>
 
