@@ -4,6 +4,8 @@ import { brandAttivo } from "@/lib/brand";
 import { montaggioAI } from "@/lib/studio/montaggio-ai";
 import { haFunzione } from "@/lib/funzioni";
 import { normalizzaMontaggio, montaggioDaScene, diagnosiMontaggio, type ScenaPerMontaggio, type Montaggio } from "@/lib/studio/montaggio";
+import { togliIBuchi, type Parola, type Pezzo } from "@/lib/studio/silenzi";
+import { trascrivi } from "@/lib/studio/elevenlabs";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -20,9 +22,10 @@ export async function POST(req: Request) {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   let body: {
-    azione?: "salva" | "ai" | "versioni" | "metti_da_parte" | "usa" | "scarta";
+    azione?: "salva" | "ai" | "versioni" | "metti_da_parte" | "usa" | "scarta" | "buchi";
     progetto_id?: number; montaggio?: unknown; istruzione?: string;
     nome?: string; versione_id?: number;
+    soglia?: number; respiro?: number; minimo?: number;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
 
@@ -30,12 +33,12 @@ export async function POST(req: Request) {
   if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
 
   const [pRes, sRes] = await Promise.all([
-    supabase.from("studio_projects").select("id, montaggio").eq("id", pid).eq("brand", BRAND).maybeSingle(),
+    supabase.from("studio_projects").select("id, montaggio, vo_url").eq("id", pid).eq("brand", BRAND).maybeSingle(),
     supabase.from("studio_scenes")
       .select("id, idx, beat, speech, duration_s, video_url, start_image_url, audio_url")
       .eq("project_id", pid).eq("brand", BRAND).order("idx"),
   ]);
-  const prog = pRes.data as { id: number; montaggio: unknown } | null;
+  const prog = pRes.data as { id: number; montaggio: unknown; vo_url: string | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
   const scene = ((sRes.data as ScenaPerMontaggio[]) ?? []);
 
@@ -130,5 +133,118 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, montaggio: r.montaggio, nota: r.nota, scartati: r.scartati });
   }
 
-  return NextResponse.json({ ok: false, error: "azione non valida (salva | ai | versioni | metti_da_parte | usa | scarta)" }, { status: 400 });
+  // ── I buchi di voce ─────────────────────────────────────────────────────
+  //
+  // Il primo gesto di chiunque monti un parlato: via le attese. Questa azione
+  // NON scrive il montaggio — restituisce i pezzi, il browser li applica e
+  // tu guardi l'anteprima prima di salvare. Stessa regola del montatore AI:
+  // propone, non applica.
+  //
+  // Quello che scrive è solo la CACHE della trascrizione sul file: Scribe
+  // costa, e la stessa clip non si ritrascrive a ogni giro. Le parole sono
+  // una proprietà del file, non del montaggio — quindi vivono sull'asset.
+  if (body.azione === "buchi") {
+    if (prog.vo_url) {
+      return NextResponse.json({
+        ok: false,
+        error: "Quest'ad ha una voce unica: è una presa sola, cronometrata sull'ordine delle scene. Accorciare le clip la manderebbe fuori sincrono, e l'audio non si ritaglia da qui. I buchi si tolgono sul copione, prima di incidere la voce.",
+      }, { status: 400 });
+    }
+
+    const { montaggio } = normalizzaMontaggio(body.montaggio ?? prog.montaggio ?? montaggioDaScene(scene), scene);
+    const perId = new Map(scene.map((s) => [s.id, s]));
+    // Le scene da guardare: quelle che in questo montaggio si SENTONO. Una
+    // clip muta non ha buchi di voce, e una scena fuori dal montaggio non è
+    // nel video.
+    const candidate = [...new Set(
+      montaggio.segmenti
+        .filter((sg): sg is Extract<typeof sg, { tipo: "scena" }> => sg.tipo === "scena" && !sg.muta)
+        .map((sg) => sg.scena_id),
+    )].filter((id) => {
+      const s = perId.get(id);
+      return !!s && !!(s.audio_url || s.video_url);
+    });
+
+    // Un tetto per richiesta: la rotta ha 120 secondi, e mezza ad guardata
+    // con l'altra metà dichiarata è meglio di un timeout che non dice niente.
+    const MAX = 24;
+    const lotto = candidate.slice(0, MAX);
+    const rimaste = candidate.length - lotto.length;
+
+    // La cache: le parole già lette di quei file.
+    const urls = lotto.map((id) => {
+      const s = perId.get(id)!;
+      return (s.audio_url || s.video_url)!;
+    });
+    const { data: assetRows } = await supabase.from("studio_assets")
+      .select("id, url, meta, durata_s").eq("brand", BRAND).in("url", urls);
+    const assetPerUrl = new Map(
+      ((assetRows ?? []) as { id: number; url: string; meta: Record<string, unknown>; durata_s: number | null }[])
+        .map((a) => [a.url, a]),
+    );
+
+    const pezzi: Record<number, Pezzo[]> = {};
+    const conti: { scena: number; idx: number; tolti: number; tagli: number; cache: boolean }[] = [];
+    const senza: { idx: number; motivo: string }[] = [];
+    let scritte = 0;
+
+    // A gruppi, non in fila: con dodici clip una trascrizione dopo l'altra
+    // supera il tempo della rotta. Stessa forma della riconciliazione dei job.
+    const GRUPPO = 4;
+    for (let i = 0; i < lotto.length; i += GRUPPO) {
+      await Promise.all(lotto.slice(i, i + GRUPPO).map(async (id) => {
+        const s = perId.get(id)!;
+        const url = (s.audio_url || s.video_url)!;
+        const asset = assetPerUrl.get(url) ?? null;
+        const inCache = Array.isArray((asset?.meta as { parole?: unknown } | undefined)?.parole)
+          ? ((asset!.meta as { parole: Parola[] }).parole)
+          : null;
+
+        let parole = inCache;
+        if (!parole) {
+          const r = await trascrivi(url);
+          if (!r.ok || !r.parole?.length) {
+            senza.push({ idx: s.idx, motivo: r.error ?? "nessuna parola riconosciuta" });
+            return;
+          }
+          parole = r.parole;
+          if (asset) {
+            // La cache si scrive e si rilegge: `.select()` restituisce la
+            // riga aggiornata, che è la rilettura.
+            const { data: back } = await supabase.from("studio_assets")
+              .update({ meta: { ...(asset.meta ?? {}), parole } })
+              .eq("id", asset.id).eq("brand", BRAND).select("id");
+            if (back?.length) scritte += 1;
+          }
+        }
+
+        // La durata MISURATA del file vince su quella chiesta al motore:
+        // sui motori a durate fisse sono due numeri diversi, e un taglio in
+        // coda calcolato su quella chiesta cade fuori dal file.
+        const r = togliIBuchi(parole, {
+          durata: Math.max(0.5, Number(asset?.durata_s) || s.duration_s || 8),
+          ...(Number.isFinite(body.soglia) ? { soglia: Number(body.soglia) } : {}),
+          ...(Number.isFinite(body.respiro) ? { respiro: Number(body.respiro) } : {}),
+          ...(Number.isFinite(body.minimo) ? { minimo: Number(body.minimo) } : {}),
+        });
+        if (r.pezzi.length === 0 || r.tolti <= 0) return;
+        pezzi[id] = r.pezzi;
+        conti.push({ scena: id, idx: s.idx, tolti: r.tolti, tagli: r.tagli, cache: !!inCache });
+      }));
+    }
+
+    return NextResponse.json({
+      ok: true,
+      pezzi,
+      conti: conti.sort((a, b) => a.idx - b.idx),
+      senza: senza.sort((a, b) => a.idx - b.idx),
+      tolti: Math.round(conti.reduce((t, c) => t + c.tolti, 0) * 10) / 10,
+      tagli: conti.reduce((t, c) => t + c.tagli, 0),
+      guardate: lotto.length,
+      rimaste,
+      trascritte: scritte,
+    });
+  }
+
+  return NextResponse.json({ ok: false, error: "azione non valida (salva | ai | versioni | metti_da_parte | usa | scarta | buchi)" }, { status: 400 });
 }

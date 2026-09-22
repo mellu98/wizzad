@@ -1084,6 +1084,25 @@ Il clock dell'anteprima è il playhead, non il video: un interval avanza il temp
 
 Il montatore AI propone, non applica** (`lib/studio/montaggio-ai.ts`): riceve copione, durate e materiale più l'istruzione del CEO, restituisce un montaggio intero come BOZZA — si guarda nell'anteprima, la versione di prima resta a un clic. Non riscrive mai le battute: taglia e dispone, lo stesso confine della variante. La proposta passa da `normalizzaMontaggio` come qualunque cosa arrivi dal browser: id inesistenti scartati, tagli riportati dentro la clip — il modello non ha più autorità del client.
 
+### I buchi di voce — il primo gesto di chi monta un parlato
+
+`lib/studio/silenzi.ts` (**puro**, prove in `scripts/prova-silenzi.ts`), azione `buchi` di `/api/studio/montaggio`, bottone nell'editor. Una clip parlata non è fatta di parlato: è fatta di parlato e di **attese** — chi parla prende fiato, cerca la frase, comincia un secondo dopo che la camera gira. Ogni attesa sul feed è mezzo secondo in cui il pollice scorre.
+
+Le soglie sono **misurate** sul materiale vero (`silencedetect` a −35 dB), non scelte a occhio: le tracce ElevenLabs hanno pause di **0,40–0,54 s** fra le frasi — la punteggiatura di chi parla, non buchi — mentre le clip con l'audio nativo aprono con **0,48 e 0,97 s** di niente prima della prima parola. È lì che sta il guadagno, ed è il posto peggiore dove perderlo: su una clip da 13 secondi quasi un secondo di silenzio iniziale è un terzo del gancio buttato.
+
+Le regole, tutte con un costo dietro:
+
+- **i confini si agganciano alle parole vere**, lette parola per parola da Scribe. Una durata stimata dal numero di parole non sa *dove* sta il silenzio: tagliare su una stima cade a metà di una sillaba, e mezza sillaba si sente. Senza trascrizione non si taglia, si **dichiara che manca**;
+- **sotto `SOGLIA` (0,6 s) non c'è un buco: c'è il ritmo.** Toglierlo produce un blocco unico senza respiro, il difetto tipico dei tagliatori automatici — si sente subito e non si sa dire perché;
+- **il `RESPIRO` (0,18 s) resta ai lati del taglio**, o le due parole collidono e si sente una parola mangiata. In testa e in coda il respiro è uno solo: lì un lato confina col nulla;
+- **sotto `MINIMO` (0,25 s) risparmiati il taglio non si fa.** In un parlato a camera ogni taglio è uno stacco *visibile*: due decimi non valgono un salto della testa;
+- **le scritte restano attaccate al loro momento.** I tempi di un overlay vivono sul montaggio: accorciando le clip ogni istante dopo il primo taglio si sposta indietro, e senza rimapparli tutte le scritte si sfasano **in silenzio** — il difetto peggiore, perché il render funziona lo stesso. La rimappatura è lineare dentro ogni segmento, ed è dichiarata;
+- **ogni pezzo porta le sue parole** (`Segmento.parlato`), o venti frammenti sottotitolerebbero venti volte la stessa battuta. Anteprima e pacchetto Remotion leggono lo stesso campo;
+- **il taglio di una persona vince**: i pezzi si ritagliano dentro la finestra scelta a mano, quelli fuori si buttano. Una clip **muta** non si tocca — dove non c'è voce non c'è un buco di voce;
+- **la trascrizione si paga una volta**: le parole sono una proprietà del file e restano su `studio_assets.meta.parole`. La durata usata è quella **misurata** del file quando c'è, non quella chiesta al motore.
+
+L'azione **non scrive il montaggio**: restituisce i pezzi, il browser li applica, si guarda l'anteprima e si salva solo se convince — stessa regola del montatore AI. Su un'ad a **voce unica** si rifiuta e spiega: la presa è cronometrata sull'ordine delle scene, accorciare le clip la manderebbe fuori sincrono e l'audio non si ritaglia da lì.
+
 ### «Anima questa scena» — la clip da un'immagine sola
 
 Il popup che trasforma un'immagine della libreria in una clip (`components/AnimaScena.tsx`, azione `anima` di `/api/studio/assets`) porta le stesse leve della card scena — mani, emozione, lingua, formato, durata, cosa dice, cosa si vede — più due cose che mancavano:

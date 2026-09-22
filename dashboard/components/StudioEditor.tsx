@@ -24,6 +24,7 @@ import {
   FONT_SOTTOTITOLI, fontStack, stileSfondo, SFONDO_DEFAULT,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
+import { applicaStrette, type Pezzo } from "@/lib/studio/silenzi";
 import { useT } from "@/components/LinguaProvider";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -692,8 +693,51 @@ export default function StudioEditor({
     } finally { setBusy(null); }
   }
 
+  /**
+   * Via i buchi di voce: il primo gesto di chiunque monti un parlato.
+   *
+   * Il server legge DOVE sta il silenzio — parola per parola, dalla
+   * trascrizione del file — e restituisce i pezzi che restano. Non scrive
+   * niente: l'applicazione avviene qui, si guarda nell'anteprima e si salva
+   * solo se convince. La revisione prima di salvare è l'unico passo che
+   * costa zero, e togliere secondi al girato è esattamente il gesto che non
+   * si vuole scoprire in montaggio.
+   */
+  async function togliBuchi() {
+    setBusy("buchi"); setMsg(null);
+    try {
+      const j = await post("/api/studio/montaggio", { azione: "buchi", progetto_id: progettoId, montaggio: mont });
+      if (!j.ok) { setMsg(String(j.error ?? t("Non sono riuscito a leggere il parlato."))); return; }
+      const pezzi = (j.pezzi ?? {}) as Record<number, Pezzo[]>;
+      const senza = (j.senza as { idx: number; motivo: string }[]) ?? [];
+      const coda = senza.length
+        ? ` ${t("Senza trascrizione")}: ${senza.map((s) => `${t("scena")} ${s.idx}`).join(", ")} — ${t("lì non si taglia: senza i tempi veri il taglio cadrebbe a metà di una parola.")}`
+        : "";
+      if (!Object.keys(pezzi).length) {
+        setMsg(`${t("Nessun buco da togliere: il parlato è già stretto.")}${coda}`);
+        return;
+      }
+      const r = applicaStrette(mont, pezzi, scene);
+      setPrimaAI(mont);           // «Torna a prima» vale anche per questa
+      metti(r.montaggio); setSporco(true); setPlayhead(0); setSel(0);
+      const rimaste = Number(j.rimaste ?? 0);
+      setMsg(
+        `✂ ${t("Tolti")} ${Number(j.tolti ?? 0)}s ${t("di silenzio da")} ${r.scene_strette} ${t("clip")}, `
+        + `${j.tagli} ${t("stacchi in più")}.${coda}`
+        + (rimaste ? ` ${t("Altre")} ${rimaste} ${t("clip non guardate: ripremi per continuare.")}` : "")
+        + ` ${t("Guarda l'anteprima e salva.")}`,
+      );
+    } finally { setBusy(null); }
+  }
+
   const sott = mont.sottotitoli && attivo?.seg.tipo === "scena"
-    ? sottotitolo(attivo.scena?.speech ?? "", corrente.offset, attivo.durata)
+    // Su un pezzo di clip vale quello che si sente NEL pezzo, come nel
+    // render: un'anteprima che scrive la battuta intera sopra un frammento
+    // mentirebbe sul montaggio, ed è l'unica cosa che l'anteprima non può fare.
+    ? sottotitolo(
+        (attivo.seg.tipo === "scena" && attivo.seg.parlato?.trim()) || attivo.scena?.speech || "",
+        corrente.offset, attivo.durata,
+      )
     : null;
   const ar = (formato || "9:16").replace(":", " / ");
 
@@ -1068,6 +1112,15 @@ export default function StudioEditor({
                 setMsg(`✂ ${r.strette} ${t("clip strette sul parlato")}${r.su_stima ? ` (${r.su_stima} ${t("a stima: senza voce unica i tempi sono calcolati dalle parole")})` : ""}. ${t("Guarda l'anteprima e salva.")}`);
               }}>
               ⏱ {t("Stringi sul parlato")}
+            </button>
+            {/* La stretta VERA: non la coda della clip, i buchi DENTRO il
+                parlato. Costa una trascrizione per clip (ElevenLabs, piatto)
+                la prima volta e zero le successive — le parole restano
+                attaccate al file. */}
+            <button className="skl-ghost" type="button" disabled={busy !== null}
+              title={t("Legge dove sta il silenzio parola per parola e spezza ogni clip in pezzi, saltando le attese. Le pause sotto 0,6s restano: sono il ritmo del parlato, non buchi. Ogni taglio è uno stacco che si vede — sotto 0,25s risparmiati non si fa. Le scritte si spostano insieme.")}
+              onClick={() => void togliBuchi()}>
+              {busy === "buchi" ? t("Leggo il parlato…") : `✂ ${t("Togli i buchi di voce")}`}
             </button>
           </div>
 

@@ -138,7 +138,11 @@ export function costruisciPacchetto(opts: {
         const tipo = s?.video_url ? ("video" as const) : s?.start_image_url ? ("immagine" as const) : ("testo" as const);
         if (!s) avvisi.push(`Un segmento del montaggio punta a una scena eliminata: saltato.`);
         if (tipo === "testo" && s) avvisi.push(`Scena ${s.idx} senza clip né frame: diventa una card di testo.`);
-        const righe = mont.sottotitoli ? sottotitoli(s?.speech ?? "", durataFrame) : [];
+        // Un segmento può essere un PEZZO di clip (una stretta sui silenzi la
+        // spezza in N): allora il sottotitolo è quello che si sente qui, non
+        // la battuta intera — che su venti frammenti comparirebbe venti volte.
+        const detto = (seg.parlato ?? "").trim() || (s?.speech ?? "");
+        const righe = mont.sottotitoli ? sottotitoli(detto, durataFrame) : [];
         return {
           idx: i + 1, beat: s?.beat ?? "", tipo,
           src: s?.video_url ?? s?.start_image_url ?? null,
@@ -150,7 +154,7 @@ export function costruisciPacchetto(opts: {
           taglioDa: Math.round(Math.max(0, seg.da ?? 0) * FPS),
           muto: seg.muta === true || !!opts.voceUnica,
           durata: durataFrame,
-          speech: (s?.speech ?? "").trim(),
+          speech: detto.trim(),
           sottotitoli: righe,
           esatti: false,
           fade: seg.stacco === "morbido",

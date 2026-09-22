@@ -17,6 +17,17 @@ export type Segmento =
       a?: number | null;
       /** true = la clip va muta (resta la voce unica o il silenzio) */
       muta?: boolean;
+      /**
+       * Le parole che si sentono in QUESTO pezzo, quando il segmento è un
+       * frammento di una clip più lunga (una clip stretta sui silenzi
+       * diventa N segmenti).
+       *
+       * Senza, ogni frammento sottotitolerebbe la battuta INTERA della scena:
+       * venti pezzi che scrivono tutti la stessa frase. Non è una seconda
+       * copia del copione — è quale parte di quel copione cade dentro questo
+       * taglio, e cambia col taglio.
+       */
+      parlato?: string;
       /** come si entra in questo segmento: netto (default) o morbido (dissolvenza da nero) */
       stacco?: "netto" | "morbido";
     }
@@ -346,10 +357,14 @@ export function normalizzaMontaggio(
       const da = Math.min(Math.max(0, Number(s.da) || 0), base - 0.2);
       const aRaw = s.a == null ? null : Number(s.a);
       const a = aRaw == null || !Number.isFinite(aRaw) ? null : Math.min(Math.max(aRaw, da + 0.2), base);
+      // Il parlato del pezzo è testo che finisce nei sottotitoli: si taglia
+      // alla lunghezza di una battuta, non si crede sulla parola.
+      const parlato = String((s as { parlato?: unknown }).parlato ?? "").trim().slice(0, 400);
       segmenti.push({
         tipo: "scena", scena_id: scena.id,
         ...(da > 0 ? { da } : {}), ...(a != null && a < base ? { a } : {}),
         ...(s.muta ? { muta: true } : {}),
+        ...(parlato ? { parlato } : {}),
         ...(s.stacco === "morbido" ? { stacco: "morbido" as const } : {}),
       });
       continue;
