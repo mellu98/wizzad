@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
-import { NAV_STUDIO } from "@/lib/studio/nav";
+import { NAV_STUDIO, GRUPPI_NAV, ETICHETTA_GRUPPO } from "@/lib/studio/nav";
 
 type Child = { label: string; href: string };
 type NavItem = {
@@ -186,8 +186,36 @@ function navPerPiano(piano: string): typeof NAV {
       // StudioNav né StudioRail, quindi questa È la sua unica navigazione
       // dello Studio): niente da filtrare oltre a Discovery, già fuori dalla
       // lista canonica di proposito.
-      group: "STUDIO",
-      items: NAV_STUDIO.map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta })),
+      group: ETICHETTA_GRUPPO.fare,
+      items: NAV_STUDIO.filter((v) => v.gruppo === "fare")
+        .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta })),
+    },
+    // Le altre stanze dello Studio, divise per che cosa sono.
+    //
+    // Erano diciassette voci in una lista sola sotto «STUDIO»: per arrivare
+    // in Libreria si leggeva ogni riga dall'alto, ogni volta. Quattro titoli
+    // non aggiungono passaggi — tolgono la lettura, perché si scende al
+    // titolo giusto e si guardano tre voci invece di diciassette.
+    //
+    // I gruppi sono quelli dichiarati in `lib/studio/nav.ts`, non un secondo
+    // ordine scritto qui: una voce nuova prende il suo posto da sola, e le
+    // quattro superfici che leggono quel file restano d'accordo fra loro.
+    ...(["formati", "materiale"] as const).map((g) => ({
+      group: ETICHETTA_GRUPPO[g],
+      items: NAV_STUDIO.filter((v) => v.gruppo === g)
+        .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta })),
+    })),
+    {
+      // Le impostazioni stanno dietro UNA voce che si apre: si toccano una
+      // volta al mese, e tenerle sempre aperte significa quattro righe che
+      // ogni giorno stanno fra te e quello che cerchi. Si apre da sola
+      // quando sei dentro quel ramo.
+      group: "",
+      items: [{
+        label: "Impostazioni", ic: "⚙", href: "/studio/preset",
+        children: NAV_STUDIO.filter((v) => v.gruppo === "regole")
+          .map((v) => ({ label: v.etichetta, href: v.href })),
+      }],
     },
     {
       group: "PRODURRE",

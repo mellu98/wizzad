@@ -12,7 +12,22 @@
 // component (Sidebar via navPerPiano è client, ma il file resta puro) e da
 // uno client senza differenze.
 
-export type GruppoNav = "lavoro" | "materiale" | "regole";
+export type GruppoNav = "fare" | "formati" | "materiale" | "regole";
+
+/**
+ * Come si chiama ogni gruppo quando lo si mostra. Sono i titoli che una
+ * persona legge per capire DOVE sta una cosa, e sono quattro perché
+ * diciassette voci in fila non sono un indice: sono un muro.
+ *
+ * L'ordine è di frequenza, non di importanza: in cima quello che si apre
+ * dieci volte al giorno, in fondo quello che si tocca una volta al mese.
+ */
+export const ETICHETTA_GRUPPO: Record<GruppoNav, string> = {
+  fare: "STUDIO",
+  formati: "ALTRI FORMATI",
+  materiale: "MATERIALE",
+  regole: "IMPOSTAZIONI",
+};
 
 export type VoceNav = {
   id: string;
@@ -46,22 +61,25 @@ export type VoceNav = {
 };
 
 export const NAV_STUDIO: VoceNav[] = [
-  // — lavoro: dove nasce un'ad —
-  { id: "ads", href: "/studio", etichetta: "Le tue ads", icona: "▤", gruppo: "lavoro", esatta: true, rail: true },
+  // — STUDIO: il giro di tutti i giorni. Tre voci, non dieci: qui si torna
+  //   dieci volte al giorno, e una lista lunga costringe a cercare ogni volta
+  //   la stessa riga.
+  { id: "ads", href: "/studio", etichetta: "Le tue ads", icona: "▤", gruppo: "fare", esatta: true, rail: true },
   // L'ingresso unico: le ricette. I percorsi guidati (podcast, autority,
   // voiceover, auto) stanno sotto /studio/nuovo/… e accendono questa voce.
-  { id: "nuovo", href: "/studio/nuovo", etichetta: "Nuova ad", icona: "＋", gruppo: "lavoro", rail: true },
-  { id: "framework", href: "/studio/framework", etichetta: "Framework", icona: "✎", gruppo: "lavoro", rail: true },
-  { id: "statiche", href: "/studio/statiche", etichetta: "Statiche", icona: "▦", gruppo: "lavoro", rail: true },
-  { id: "libreria", href: "/studio/libreria", etichetta: "Libreria", icona: "▣", gruppo: "lavoro" },
-  { id: "native", href: "/studio/native", etichetta: "Native", icona: "❖", gruppo: "lavoro" },
-  { id: "doppia", href: "/studio/doppia", etichetta: "Doppia", icona: "⇄", gruppo: "lavoro" },
-  { id: "assistente", href: "/studio/assistente", etichetta: "Assistente", icona: "✧", gruppo: "lavoro" },
-  { id: "strumenti", href: "/studio/strumenti", etichetta: "Strumenti", icona: "⚒", gruppo: "lavoro" },
-  { id: "brandtracker", href: "/studio/brandtracker", etichetta: "Brandtracker", icona: "◉", gruppo: "lavoro" },
-  // — materiale: chi recita, e in che mondo —
+  { id: "nuovo", href: "/studio/nuovo", etichetta: "Nuova ad", icona: "＋", gruppo: "fare", rail: true },
+  { id: "framework", href: "/studio/framework", etichetta: "Framework", icona: "✎", gruppo: "formati" },
+  { id: "statiche", href: "/studio/statiche", etichetta: "Statiche", icona: "▦", gruppo: "formati", rail: true },
+  { id: "libreria", href: "/studio/libreria", etichetta: "Libreria", icona: "▣", gruppo: "materiale", rail: true },
+  { id: "native", href: "/studio/native", etichetta: "Native", icona: "❖", gruppo: "formati" },
+  { id: "doppia", href: "/studio/doppia", etichetta: "Doppia", icona: "⇄", gruppo: "formati" },
+  { id: "assistente", href: "/studio/assistente", etichetta: "Assistente", icona: "✧", gruppo: "fare", rail: true },
+  { id: "strumenti", href: "/studio/strumenti", etichetta: "Strumenti", icona: "⚒", gruppo: "materiale" },
+  { id: "brandtracker", href: "/studio/brandtracker", etichetta: "Brandtracker", icona: "◉", gruppo: "materiale" },
+  // — MATERIALE: quello con cui si fa un'ad. Non è «dove si lavora»: è il
+  //   magazzino da cui il lavoro pesca.
   { id: "avatar", href: "/studio/avatar", etichetta: "Avatar", icona: "◐", gruppo: "materiale", rail: true, teaser: true },
-  { id: "genera", href: "/studio/genera", etichetta: "Genera", icona: "✦", gruppo: "materiale", rail: true },
+  { id: "genera", href: "/studio/genera", etichetta: "Genera", icona: "✦", gruppo: "formati", rail: true },
   { id: "voce", href: "/studio/voce", etichetta: "La tua voce", icona: "♪", gruppo: "materiale", teaser: true },
   // — regole: come si gira qui, e quanto costa —
   { id: "preset", href: "/studio/preset", etichetta: "Come si gira qui", icona: "◎", gruppo: "regole", rail: true, teaser: true },
@@ -73,7 +91,7 @@ export const NAV_STUDIO: VoceNav[] = [
   // navigazione — mostrarla in menu promette una stanza che non c'è ancora.
 ];
 
-export const GRUPPI_NAV: GruppoNav[] = ["lavoro", "materiale", "regole"];
+export const GRUPPI_NAV: GruppoNav[] = ["fare", "formati", "materiale", "regole"];
 
 /** L'href è "dentro" quando il pathname lo eguaglia, o ne è un discendente —
  *  salvo le voci `esatta`, che si accendono solo sul percorso esatto. */
