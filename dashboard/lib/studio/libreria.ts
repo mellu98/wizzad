@@ -45,7 +45,68 @@ export type Media = {
   usi?: number | null;
   /** L'ad in cui è nata: serve a non rimettere due volte lo stesso pezzo. */
   project_id?: number | null;
+
+  // ── La scheda del montatore ────────────────────────────────────────────
+  /** Che pezzo è: talking head, b-roll, dimostrazione… (vedi `TIPOLOGIE`). */
+  tipologia?: string | null;
+  /** Quando è stato GIRATO, che non è quando è entrato in libreria. */
+  girata_il?: string | null;
+  /** Dove: casa, cucina, esterno. Testo libero: un luogo è del brand. */
+  luogo?: string | null;
+  /** Chi appare. In un archivio di talking head è il primo filtro. */
+  soggetto?: string | null;
+  /** L'angolo: la ragione per cui quella clip esiste. */
+  angolo?: string | null;
+  /** Cosa dice, parola per parola. Su un parlato è il campo che la ritrova. */
+  copione?: string | null;
+  qualita?: string | null;
+  stato?: string | null;
+  /** Quando è entrata in libreria. */
+  created_at?: string | null;
 };
+
+/**
+ * Il codice con cui chiami una clip: `CLP-2274`.
+ *
+ * Deriva dall'id e NON è una colonna: un contatore separato andrebbe tenuto
+ * allineato da qualcuno, e il giorno in cui salta due righe diverse portano
+ * lo stesso codice — in un archivio è l'errore che rende inutile l'archivio.
+ * L'id non cambia mai, quindi il codice nemmeno.
+ */
+export const codiceClip = (id: number) => `CLP-${String(id).padStart(3, "0")}`;
+
+/**
+ * Le tipologie. Il catalogo sta qui e non in un vincolo del database: cresce
+ * ogni volta che si gira un formato nuovo, e una regola che costa una
+ * migration è una regola che si aggira scrivendo nel campo sbagliato.
+ */
+export const TIPOLOGIE: { id: string; label: string; parla: boolean | null }[] = [
+  { id: "talking_head", label: "UGC / Talking head", parla: true },
+  { id: "testimonianza", label: "Testimonianza", parla: true },
+  { id: "voce_fuori_campo", label: "Voce fuori campo (clip muta)", parla: false },
+  { id: "broll", label: "B-roll", parla: false },
+  { id: "dimostrazione", label: "Dimostrazione", parla: null },
+  { id: "unboxing", label: "Unboxing", parla: null },
+  { id: "prodotto", label: "Prodotto (macro, packshot)", parla: false },
+  { id: "anatomia", label: "Anatomia / medico", parla: false },
+  { id: "lifestyle", label: "Lifestyle / ambiente", parla: null },
+  { id: "ad_intera", label: "Ad intera (riferimento)", parla: null },
+];
+
+export const QUALITA = ["grezza", "montata", "pronta"] as const;
+export const STATI = ["da_usare", "in_uso", "usata", "scartata"] as const;
+
+/**
+ * Se la tipologia lo dice, «qualcuno parla» non va chiesto.
+ *
+ * Un talking head parla per definizione, un b-roll no: chiedere la spunta su
+ * quei due è chiedere una cosa che si sa già. Dove la tipologia non decide
+ * (una dimostrazione può essere muta o commentata) resta `null`, e la card
+ * continua a chiederlo — perché lì il dubbio è reale.
+ */
+export function parlaDaTipologia(tipologia?: string | null): boolean | null {
+  return TIPOLOGIE.find((t) => t.id === tipologia)?.parla ?? null;
+}
 
 export type Orientamento = "9:16" | "1:1" | "16:9";
 
@@ -149,8 +210,14 @@ export function scarto(m: Media, r: Richiesta): Scarto | null {
 /** Il testo su cui si cerca: titolo, tag e note pesano più del prompt. */
 function testoCercabile(m: Media): { forte: string; debole: string } {
   return {
-    // Quello che una persona ha scritto per ritrovarla.
-    forte: [m.titolo ?? "", (m.tag ?? []).join(" "), m.note ?? ""].join(" ").trim(),
+    // Quello che una persona ha scritto per ritrovarla, più le tre domande
+    // con cui si cerca davvero in un archivio: chi appare, di cosa parla,
+    // dove è girata. E **cosa dice**: su un talking head è il campo che la
+    // ritrova, perché una clip parlata si cerca per la frase che pronuncia.
+    forte: [
+      m.titolo ?? "", (m.tag ?? []).join(" "), m.note ?? "",
+      m.soggetto ?? "", m.angolo ?? "", m.luogo ?? "", m.copione ?? "",
+    ].join(" ").trim(),
     // Il prompt: è in inglese, è lungo, ed è quasi uguale fra venti varianti
     // della stessa cosa. Aiuta, ma non decide.
     debole: (m.prompt ?? "").trim(),

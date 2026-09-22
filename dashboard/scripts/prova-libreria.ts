@@ -9,6 +9,7 @@
 
 import {
   orientamento, scarto, cerca, pianoLibreria, cosaManca, tagDedotti,
+  codiceClip, parlaDaTipologia, TIPOLOGIE,
   SOGLIA_RIUSO, type Media, type Beat,
 } from "../lib/studio/libreria";
 
@@ -146,6 +147,35 @@ sezione("I TAG CHE SI DEDUCONO DA SOLI");
   prova("un file caricato si marca come girato", tagDedotti({ ...base, source: "upload" }).includes("girata"));
   prova("niente si deduce da ciò che non è scritto: nessun tag inventato dal prompt",
     !tagDedotti({ ...base, prompt: "a woman running in a park at sunset" }).includes("parco"));
+}
+
+sezione("LA SCHEDA DELL'ARCHIVIO");
+prova("il codice deriva dall'id e non è un contatore da tenere allineato",
+  codiceClip(1) === "CLP-001" && codiceClip(2274) === "CLP-2274");
+prova("un talking head parla per definizione: non si chiede",
+  parlaDaTipologia("talking_head") === true);
+prova("un b-roll no", parlaDaTipologia("broll") === false);
+prova("una dimostrazione può essere muta o commentata: resta «non lo so»",
+  parlaDaTipologia("dimostrazione") === null);
+prova("una tipologia sconosciuta non decide niente", parlaDaTipologia("boh") === null);
+prova("ogni tipologia del catalogo ha un'etichetta leggibile",
+  TIPOLOGIE.every((t) => t.id.length > 2 && t.label.length > 2));
+
+{
+  // Il caso del CEO: un talking head caricato da HeyGen, trascritto. Si cerca
+  // per la FRASE che pronuncia — è l'unica cosa che una persona ricorda.
+  const th: Media = {
+    id: 9, url: "u", kind: "video", titolo: null, tag: [], durata_s: 22,
+    larghezza: 1080, altezza: 1920, parlato: true, diritti: "pubblicabile",
+    archiviata: false, source: "upload", tipologia: "talking_head",
+    soggetto: "Gaia", angolo: "alito fresco in pochi secondi",
+    copione: "Ho trovato un dispositivo che rende l'alito a prova di bacio in pochi secondi",
+  };
+  const r = cerca([th], { testo: "alito a prova di bacio", voceFuoriCampo: false });
+  prova("un parlato si ritrova per quello che dice", r.length === 1 && r[0].punteggio > 0.3);
+  prova("…e anche per chi appare", cerca([th], { testo: "le clip di Gaia", voceFuoriCampo: false }).length === 1);
+  prova("ma resta fuori da una VSL a voce fuori campo: parla",
+    scarto(th, { testo: "alito", voceFuoriCampo: true }) === "parla");
 }
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);

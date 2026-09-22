@@ -44,7 +44,30 @@ type Asset = {
   parlato?: boolean | null;
   diritti?: string | null;
   archiviata?: boolean | null;
+  // La scheda del montatore: le colonne del foglio.
+  tipologia?: string | null;
+  girata_il?: string | null;
+  luogo?: string | null;
+  soggetto?: string | null;
+  angolo?: string | null;
+  copione?: string | null;
+  qualita?: string | null;
+  stato?: string | null;
 };
+
+const TIPOLOGIE: { id: string; label: string }[] = [
+  { id: "talking_head", label: "UGC / Talking head" },
+  { id: "testimonianza", label: "Testimonianza" },
+  { id: "voce_fuori_campo", label: "Voce fuori campo (muta)" },
+  { id: "broll", label: "B-roll" },
+  { id: "dimostrazione", label: "Dimostrazione" },
+  { id: "unboxing", label: "Unboxing" },
+  { id: "prodotto", label: "Prodotto (macro, packshot)" },
+  { id: "anatomia", label: "Anatomia / medico" },
+  { id: "lifestyle", label: "Lifestyle / ambiente" },
+  { id: "ad_intera", label: "Ad intera (riferimento)" },
+];
+const codiceClip = (id: number) => `CLP-${String(id).padStart(3, "0")}`;
 type JobAttivo = { id: number; kind: string; project_id: number | null; cost_estimate: number; created_at: string };
 type JobDettaglio = {
   id: number;
@@ -169,6 +192,10 @@ export default function StudioLibreria({
   // una voce narrante. È il filtro che si usa davvero quando si monta, e
   // senza di lui bisogna aprirle una per una per scoprire che parlano.
   const [soloVsl, setSoloVsl] = useState(false);
+  const [schedaAperta, setSchedaAperta] = useState<number | null>(null);
+  // Cosa sto caricando. Sta accanto al bottone e non dentro un pannello
+  // perché decide due cose subito: se la clip parla, e se va trascritta.
+  const [tipoUpload, setTipoUpload] = useState("talking_head");
   // Le misure scritte in questa sessione: la pagina è server-rendered e non
   // si ricarica a ogni misura, quindi la card legge da qui.
   const [misure, setMisure] = useState<Record<number, { durata_s: number; larghezza: number; altezza: number }>>({});
@@ -345,15 +372,22 @@ export default function StudioLibreria({
                     body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
                   }).then((r) => r.json());
                   if (!pub.ok) throw new Error(pub.error ?? "URL non disponibile");
+                  const parlante = ["talking_head", "testimonianza"].includes(tipoUpload);
                   const regV = await fetch("/api/studio/libreria", {
                     method: "POST", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                       azione: "registra_video", url: pub.url,
                       titolo: f.name.replace(/\.[^.]+$/, ""), tag: ["girata"],
                       durata_s: m?.durata ?? null, larghezza: m?.w ?? null, altezza: m?.h ?? null,
+                      tipologia: tipoUpload,
+                      // Su un parlato il copione si TRASCRIVE dal file: è il
+                      // campo con cui lo ritrovi, e una battuta ricordata a
+                      // memoria è un'altra battuta.
+                      trascrivi: parlante,
                     }),
                   }).then((r) => r.json());
                   if (!regV.ok) throw new Error(regV.error ?? "registrazione non riuscita");
+                  if (regV.avviso) setMsg(String(regV.avviso));
                   fatte += 1;
                   continue;
                 }
@@ -364,7 +398,9 @@ export default function StudioLibreria({
                 if (!reg.ok) throw new Error(reg.error ?? "registrazione non riuscita");
                 fatte += 1;
               }
-              setMsg(fatte === 1 ? "Caricata. Se è un video, dichiara nella card se qualcuno parla: senza, resta fuori dalle VSL." : `${fatte} file caricati.`);
+              setMsg(fatte === 1
+                ? "Caricata. Apri «Scheda» per chi appare, angolo e data: sono i campi con cui la ritroverai."
+                : `${fatte} file caricati.`);
               router.refresh();
             } catch (err) {
               setMsg(`${fatte ? `${fatte} caricate, poi ` : ""}errore: ${(err as Error).message}`);
@@ -373,6 +409,10 @@ export default function StudioLibreria({
               if (fileRef.current) fileRef.current.value = "";
             }
           }} />
+        <select className="lib-tipo-up" value={tipoUpload} onChange={(e) => setTipoUpload(e.target.value)}
+          title="Cosa stai caricando: decide se la clip parla e se va trascritta">
+          {TIPOLOGIE.map((tp) => <option key={tp.id} value={tp.id}>{tp.label}</option>)}
+        </select>
         <button type="button" className="lib-carica" disabled={caricando}
           onClick={() => fileRef.current?.click()}>
           {caricando ? t("Carico…") : t("+ Dal computer (foto o video)")}
@@ -399,6 +439,12 @@ export default function StudioLibreria({
           }}>
           {t("Dai un nome alle clip")}
         </button>
+        {/* L'archivio esce come foglio, nelle colonne che usi già: un
+            magazzino che vive solo dentro questa pagina si ricopia a mano il
+            primo giorno che serve altrove. */}
+        <a className="lib-carica" href="/api/studio/libreria?csv=1&tipo=video" download>
+          {t("↓ Scarica il foglio")}
+        </a>
         {/* Da qui parte l'unica strada che mancava: la libreria era un vicolo
             chiuso — si animava un frame, e poi restava lì. */}
         {scelti.length > 0 && (
@@ -534,7 +580,57 @@ export default function StudioLibreria({
                     <button type="button" onClick={() => void salvaScheda(a.id, { parlato: true })}>sì</button>
                   </div>
                 )}
+                {/* La scheda dell'archivio, dove si guarda la clip.
+                    Le tre domande con cui si cerca davvero — chi appare, di
+                    cosa parla, dove è girata — non stanno in un pannello che
+                    nessuno apre: stanno sulla card, e si scrivono uscendo dal
+                    campo. Il codice CLP- deriva dall'id e non è una colonna:
+                    un contatore separato prima o poi dà lo stesso codice a
+                    due righe, ed è l'errore che rende inutile un archivio. */}
+                {a.kind === "video" && schedaAperta === a.id && (() => {
+                  const c = conScheda(a);
+                  return (
+                    <div className="lib-scheda">
+                      <span className="lib-codice">{codiceClip(a.id)}</span>
+                      <input defaultValue={c.titolo ?? ""} placeholder="nome clip"
+                        onBlur={(e) => { if (e.target.value !== (c.titolo ?? "")) void salvaScheda(a.id, { titolo: e.target.value }); }} />
+                      <div className="lib-riga2">
+                        <select defaultValue={c.tipologia ?? ""} onChange={(e) => void salvaScheda(a.id, { tipologia: e.target.value })}>
+                          <option value="">tipologia…</option>
+                          {TIPOLOGIE.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                        </select>
+                        <input type="date" defaultValue={c.girata_il ?? ""} title="quando è stata girata"
+                          onBlur={(e) => { if (e.target.value !== (c.girata_il ?? "")) void salvaScheda(a.id, { girata_il: e.target.value }); }} />
+                      </div>
+                      <div className="lib-riga2">
+                        <input defaultValue={c.soggetto ?? ""} placeholder="chi appare"
+                          onBlur={(e) => { if (e.target.value !== (c.soggetto ?? "")) void salvaScheda(a.id, { soggetto: e.target.value }); }} />
+                        <input defaultValue={c.luogo ?? ""} placeholder="dove"
+                          onBlur={(e) => { if (e.target.value !== (c.luogo ?? "")) void salvaScheda(a.id, { luogo: e.target.value }); }} />
+                      </div>
+                      <input defaultValue={c.angolo ?? ""} placeholder="angolo / topic"
+                        onBlur={(e) => { if (e.target.value !== (c.angolo ?? "")) void salvaScheda(a.id, { angolo: e.target.value }); }} />
+                      <textarea defaultValue={c.copione ?? ""} rows={3} placeholder="cosa dice, parola per parola"
+                        onBlur={(e) => { if (e.target.value !== (c.copione ?? "")) void salvaScheda(a.id, { copione: e.target.value }); }} />
+                      <div className="lib-riga2">
+                        <select defaultValue={c.qualita ?? "grezza"} onChange={(e) => void salvaScheda(a.id, { qualita: e.target.value })}>
+                          <option value="grezza">grezza</option><option value="montata">montata</option><option value="pronta">pronta</option>
+                        </select>
+                        <select defaultValue={c.stato ?? "da_usare"} onChange={(e) => void salvaScheda(a.id, { stato: e.target.value })}>
+                          <option value="da_usare">da usare</option><option value="in_uso">in uso</option>
+                          <option value="usata">usata</option><option value="scartata">scartata</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
                 <div className="lib-card-acts">
+                  {a.kind === "video" && (
+                    <button className="sb-lib-dl lib-dl-btn" type="button"
+                      onClick={() => setSchedaAperta(schedaAperta === a.id ? null : a.id)}>
+                      {schedaAperta === a.id ? "▴ Chiudi" : "▾ Scheda"}
+                    </button>
+                  )}
                   <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => setDettaglio(a)}>ⓘ Dettagli</button>
                   <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => scarica(a)}>↓ Scarica</button>
                 </div>

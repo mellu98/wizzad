@@ -17324,3 +17324,12 @@ a.st-banner { text-decoration: none; color: #fff; }
 .pgd-lib-conto { margin: 6px 0 0; font-size: 12px; color: var(--ink-secondary); line-height: 1.5; }
 .pgd-lista li.gia-girata { border-left: 2px solid var(--good); padding-left: 8px; }
 .pgd-riuso { font-style: normal; font-size: 11px; color: var(--good); }
+
+/* La scheda d'archivio dentro la card della libreria: le colonne del foglio
+   dove si guarda la clip, non in un pannello che nessuno apre. */
+.lib-tipo-up { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink-secondary); font: inherit; font-size: 12px; }
+.lib-scheda { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-top: 1px solid var(--border); }
+.lib-codice { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.lib-scheda input, .lib-scheda select, .lib-scheda textarea { width: 100%; padding: 5px 7px; border-radius: 6px; border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink); font: inherit; font-size: 12px; }
+.lib-scheda textarea { resize: vertical; line-height: 1.45; }
+.lib-riga2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }

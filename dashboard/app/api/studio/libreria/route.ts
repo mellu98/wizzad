@@ -3,6 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { cerca, cosaManca, orientamento, tagDedotti, type Media } from "@/lib/studio/libreria";
 import { schedaClip } from "@/lib/studio/scheda-ai";
+import { codiceClip, parlaDaTipologia, TIPOLOGIE } from "@/lib/studio/libreria";
+import { trascrivi } from "@/lib/studio/elevenlabs";
 
 export const dynamic = "force-dynamic";
 
@@ -17,14 +19,39 @@ export const dynamic = "force-dynamic";
 // due posti diversi è il modo di non trovarli in nessuno dei due.
 
 const COLONNE =
-  "id, url, kind, titolo, prompt, tag, note, durata_s, larghezza, altezza, parlato, style, diritti, archiviata, source, project_id, scene_id, created_at, meta";
+  "id, url, kind, titolo, prompt, tag, note, durata_s, larghezza, altezza, parlato, style, diritti, archiviata, source, project_id, scene_id, created_at, meta, tipologia, girata_il, luogo, soggetto, angolo, copione, qualita, stato";
 
 type Riga = Media & { created_at: string; scene_id: number | null; meta: Record<string, unknown> };
+
+/** Una cella CSV: le virgolette raddoppiate, non tolte. Un copione contiene
+ *  virgole e a capo, e un export che li perde è un export da rifare. */
+const cella = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+/** La riga del foglio, nelle colonne che il CEO usa già. */
+const INTESTAZIONI = [
+  "ID Clip", "Nome Clip", "Data Registrazione", "Tipologia Clip",
+  "Ambientazione / Location", "Soggetto / Chi appare", "Angolo / Topic",
+  "Copy / Script", "Durata (sec)", "Formato", "Qualità Video", "Stato", "Note", "URL",
+];
+
+function rigaFoglio(r: Riga & { id: number }): string {
+  const tip = TIPOLOGIE.find((t) => t.id === r.tipologia)?.label ?? r.tipologia ?? "";
+  const o = orientamento(r.larghezza, r.altezza);
+  const formato = o === "9:16" ? "9:16 Verticale" : o === "16:9" ? "16:9 Orizzontale" : o === "1:1" ? "1:1 Quadrato" : "";
+  return [
+    codiceClip(r.id), r.titolo ?? "", r.girata_il ?? "", tip,
+    r.luogo ?? "", r.soggetto ?? "", r.angolo ?? "",
+    r.copione ?? "",
+    r.durata_s != null ? Number(r.durata_s).toFixed(1) : "",
+    formato, r.qualita ?? "", r.stato ?? "", r.note ?? "", r.url,
+  ].map(cella).join(",");
+}
 
 /** La card come la legge chi monta: coi buchi della scheda dichiarati. */
 function scheda(r: Riga, usi: number) {
   return {
     ...r,
+    codice: codiceClip(r.id),
     usi,
     orientamento: orientamento(r.larghezza, r.altezza),
     manca: cosaManca({ ...r, usi }),
@@ -57,6 +84,20 @@ export async function GET(req: Request) {
 
   const schede = righe.map((r) => scheda(r, mappa.get(r.id) ?? 0));
 
+  // L'archivio esce come foglio, nelle colonne che il CEO usa già: un
+  // magazzino che non si può guardare in un foglio è un magazzino che vive
+  // solo dentro la nostra pagina, e il primo giorno che serve altrove si
+  // ricopia a mano.
+  if (q.get("csv") === "1") {
+    const corpo = [INTESTAZIONI.map(cella).join(","), ...righe.map((r) => rigaFoglio(r as Riga & { id: number }))].join("\n");
+    return new Response(`\uFEFF${corpo}`, {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="libreria-${brand}.csv"`,
+      },
+    });
+  }
+
   // La ricerca testuale passa dalla stessa funzione pura del piano: due modi
   // di cercare nella stessa libreria darebbero due risposte diverse alla
   // stessa domanda, e quella sbagliata sarebbe sempre l'altra.
@@ -87,6 +128,11 @@ export async function POST(req: Request) {
     parlato?: boolean | null; diritti?: string; archiviata?: boolean;
     durata_s?: number; larghezza?: number; altezza?: number;
     path?: string; url?: string;
+    // La scheda del montatore
+    tipologia?: string; girata_il?: string; luogo?: string; soggetto?: string;
+    angolo?: string; copione?: string; qualita?: string; stato?: string;
+    /** Trascrivere il parlato: su un talking head è cosa dice, non un extra. */
+    trascrivi?: boolean;
   };
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   const supabase = getServerSupabase();
@@ -108,16 +154,50 @@ export async function POST(req: Request) {
       durata_s: body.durata_s ?? null,
       larghezza: body.larghezza ?? null,
       altezza: body.altezza ?? null,
-      // Di un girato vero NON si indovina se qualcuno parla: lo dichiara chi
-      // l'ha girato. Null finché non lo dice, e la card lo chiede.
-      parlato: typeof body.parlato === "boolean" ? body.parlato : null,
+      // Di un girato vero NON si indovina se qualcuno parla — ma se la
+      // tipologia lo dice, chiederlo è chiedere una cosa che si sa già: un
+      // talking head parla, un b-roll no. Dove la tipologia non decide resta
+      // null, e la card continua a chiederlo perché lì il dubbio è reale.
+      parlato: typeof body.parlato === "boolean" ? body.parlato : parlaDaTipologia(body.tipologia),
       tag: body.tag ?? [],
       note: (body.note ?? "").trim() || null,
+      tipologia: body.tipologia ?? null,
+      girata_il: body.girata_il || null,
+      luogo: (body.luogo ?? "").trim() || null,
+      soggetto: (body.soggetto ?? "").trim() || null,
+      angolo: (body.angolo ?? "").trim() || null,
+      copione: (body.copione ?? "").trim() || null,
+      qualita: body.qualita ?? "grezza",
+      stato: body.stato ?? "da_usare",
       meta: { origine: "caricato dal computer", durata_fonte: body.durata_s != null ? "misurata" : null },
     };
     const { data, error } = await supabase.from("studio_assets").insert(riga).select(COLONNE).single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, media: scheda(data as unknown as Riga, 0) });
+    const nuova = data as unknown as Riga & { id: number };
+
+    // ── Cosa dice, trascritto dal file ─────────────────────────────────────
+    //
+    // Su un parlato il copione è il campo che lo ritrova: si cerca per la
+    // frase che pronuncia, non per il nome del file. E NON si scrive a
+    // memoria — una battuta ricordata è un'altra battuta, e un archivio che
+    // cita male non si può montare. Lo dice Scribe, dal file.
+    //
+    // Se la trascrizione non riesce la clip resta: è già in libreria, e il
+    // motivo vero torna indietro invece di far sembrare muto un parlato.
+    let avviso: string | null = null;
+    if (body.trascrivi) {
+      const tr = await trascrivi(url);
+      if (tr.ok && (tr.testo ?? "").trim()) {
+        const up = await supabase.from("studio_assets")
+          .update({ copione: tr.testo!.trim(), parlato: true })
+          .eq("id", nuova.id).eq("brand", brand).select(COLONNE).single();
+        if (!up.error) return NextResponse.json({ ok: true, media: scheda(up.data as unknown as Riga, 0), trascritta: true });
+        avviso = `Trascritta, ma non salvata: ${up.error.message}`;
+      } else {
+        avviso = `Non trascritta: ${tr.error ?? "Scribe non ha risposto"}. Il copione si incolla a mano nella scheda.`;
+      }
+    }
+    return NextResponse.json({ ok: true, media: scheda(nuova, 0), avviso });
   }
 
   // ── Le misure vere, lette dal browser ──────────────────────────────────
@@ -159,6 +239,24 @@ export async function POST(req: Request) {
       patch.diritti = body.diritti;
     }
     if (body.archiviata !== undefined) patch.archiviata = !!body.archiviata;
+    // La scheda del montatore: testo libero dove il valore è del brand
+    // (luogo, chi appare, angolo), vocabolario dove serve confrontare.
+    for (const campo of ["tipologia", "luogo", "soggetto", "angolo", "copione"] as const) {
+      if (body[campo] !== undefined) patch[campo] = String(body[campo]).trim() || null;
+    }
+    if (body.girata_il !== undefined) patch.girata_il = body.girata_il || null;
+    if (body.qualita !== undefined) {
+      if (!["grezza", "montata", "pronta"].includes(String(body.qualita))) {
+        return NextResponse.json({ ok: false, error: "qualità: grezza, montata o pronta" }, { status: 400 });
+      }
+      patch.qualita = body.qualita;
+    }
+    if (body.stato !== undefined) {
+      if (!["da_usare", "in_uso", "usata", "scartata"].includes(String(body.stato))) {
+        return NextResponse.json({ ok: false, error: "stato: da_usare, in_uso, usata o scartata" }, { status: 400 });
+      }
+      patch.stato = body.stato;
+    }
     if (Object.keys(patch).length === 0) return NextResponse.json({ ok: false, error: "niente da aggiornare" }, { status: 400 });
 
     const { data, error } = await supabase.from("studio_assets")
