@@ -786,7 +786,7 @@ export async function avviaSpina(opts: {
   sceneId?: number | null;
 }): Promise<AvvioJob> {
   const supabase = getServerSupabase();
-  const { creaSpina, heygenConfig } = await import("./heygen");
+  const { creaSpina, heygenConfig, stimaSpina } = await import("./heygen");
 
   const cfg = await heygenConfig();
   if (!cfg) return { ok: false, error: "HeyGen non è collegato: incolla la chiave in Integrazioni → HeyGen." };
@@ -798,12 +798,21 @@ export async function avviaSpina(opts: {
       error: `Questa spina durerebbe ${Math.round(secondi)}s e il tetto per render è ${cfg.limiteS}s: spezza il copione, non troncarlo.`,
     };
   }
-  // La stima è il minuto del fornitore, arrotondato per eccesso: HeyGen fattura
-  // a scatti, e prenotare meno del vero significa un tetto che non ferma niente.
-  const stima = Math.round((Math.ceil(secondi / 60) * cfg.euroAlMinuto) * 100) / 100;
+  // La stima viene dal MOTORE che si sta usando, non da un numero piatto:
+  // HeyGen fattura al secondo e la tariffa al secondo dipende dall'avatar —
+  // fra uno studio avatar e un talking photo ci sono 2,6 volte, e prenotare
+  // meno del vero significa un tetto che non ferma niente.
+  const st = await stimaSpina(secondi, opts.avatarGenere);
+  if (st.euro == null) {
+    return {
+      ok: false,
+      error: "Il prezzo del credito HeyGen non è nel listino, quindi non so quanto costerebbe questa spina e non posso prenotarla sul tetto. Aggiungi la riga `heygen/credito` in `listino_fornitori`, oppure scrivi il tuo € al minuto in Integrazioni → HeyGen.",
+    };
+  }
+  const stima = st.euro;
 
   const p = await prenota(stima, {
-    provider: "heygen", kind: "video", note: `spina heygen ${Math.round(secondi)}s`,
+    provider: "heygen", kind: "video", note: `spina heygen ${Math.round(secondi)}s · ${st.motore} · ${st.fonte}`,
     projectId: opts.projectId ?? null,
   });
   if (!p.ok) return { ok: false, error: p.error };

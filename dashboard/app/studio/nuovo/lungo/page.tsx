@@ -1,7 +1,7 @@
 import LungoGuidato from "@/components/LungoGuidato";
 import { brandAttivo } from "@/lib/brand";
 import { linguaBrand } from "@/lib/lingua-attiva";
-import { heygenConfig } from "@/lib/studio/heygen";
+import { heygenConfig, stimaSpina } from "@/lib/studio/heygen";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Video lungo — Studio" };
@@ -13,12 +13,14 @@ export const metadata = { title: "Video lungo — Studio" };
 // quattro minuti di copione e poi fallire al bottone.
 export default async function LungoPage() {
   const BRAND = await brandAttivo();
-  const [cfg, lingua] = await Promise.all([heygenConfig(), linguaBrand(BRAND)]);
+  const [cfg, lingua, alMin] = await Promise.all([
+    heygenConfig(), linguaBrand(BRAND), stimaSpina(60, "avatar"),
+  ]);
   return (
     <LungoGuidato
       collegato={!!cfg}
       limiteS={cfg?.limiteS ?? 300}
-      euroAlMinuto={cfg?.euroAlMinuto ?? 0.5}
+      euroAlMinuto={alMin.euroMinuto ?? 0}
       linguaBrand={lingua}
     />
   );

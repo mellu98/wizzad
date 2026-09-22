@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { linguaBrand } from "@/lib/lingua-attiva";
-import { heygenConfig, avatarHeygen, vociHeygen } from "@/lib/studio/heygen";
+import { heygenConfig, avatarHeygen, vociHeygen, stimaSpina } from "@/lib/studio/heygen";
 import { pianoLungo, doveCoprire } from "@/lib/studio/lungo";
 import { avviaSpina } from "@/lib/studio/jobs";
 
@@ -43,22 +43,32 @@ export async function POST(req: Request) {
     }, { status: 400 });
   }
 
+  // Un talking photo costa 2,6 volte uno studio avatar: il prezzo al minuto
+  // non è del connettore, è del motore che recita.
+  const genere = body.avatar_genere === "foto" ? "foto" : "avatar";
+
   if (body.azione === "chi") {
-    const [a, v] = await Promise.all([avatarHeygen(), vociHeygen()]);
+    const [a, v, alMin, alMinFoto] = await Promise.all([
+      avatarHeygen(), vociHeygen(), stimaSpina(60, "avatar"), stimaSpina(60, "foto"),
+    ]);
     return NextResponse.json({
       ok: true,
       avatar: a.avatar, voci: v.voci,
       errore_avatar: a.error ?? null, errore_voci: v.error ?? null,
       predefiniti: { avatar_id: cfg.avatarId || null, voice_id: cfg.voiceId || null },
-      limite_s: cfg.limiteS, euro_al_minuto: cfg.euroAlMinuto,
+      limite_s: cfg.limiteS,
+      euro_al_minuto: alMin.euroMinuto,
+      euro_al_minuto_foto: alMinFoto.euroMinuto,
+      prezzo_fonte: alMin.fonte,
     });
   }
 
   const copione = String(body.copione ?? "").trim();
   const lingua = await linguaBrand(BRAND);
+  const euroAlMinuto = (await stimaSpina(60, genere)).euroMinuto ?? 0;
 
   if (body.azione === "piano") {
-    const p = pianoLungo(copione, { lingua, euroAlMinuto: cfg.euroAlMinuto, limiteS: cfg.limiteS });
+    const p = pianoLungo(copione, { lingua, euroAlMinuto, limiteS: cfg.limiteS });
     return NextResponse.json({ ok: true, ...p, coperture: doveCoprire(p.beat) });
   }
 
@@ -72,7 +82,7 @@ export async function POST(req: Request) {
     // Si ricalcola: fra il piano guardato e il bottone premuto il tetto per
     // render può essere cambiato, e un piano vecchio manderebbe in lavorazione
     // una spina che il fornitore tronca.
-    const piano = pianoLungo(copione, { lingua, euroAlMinuto: cfg.euroAlMinuto, limiteS: cfg.limiteS });
+    const piano = pianoLungo(copione, { lingua, euroAlMinuto, limiteS: cfg.limiteS });
     if (piano.beat.length === 0) {
       return NextResponse.json({ ok: false, error: "Il copione è vuoto: non c'è niente da far leggere." }, { status: 400 });
     }

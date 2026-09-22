@@ -474,7 +474,7 @@ async function verifyElevenLabs(): Promise<VerifyResult> {
  * due cose che servono davvero — la chiave passa, e c'è qualcuno che recita.
  */
 async function verifyHeygen(): Promise<VerifyResult> {
-  const { avatarHeygen, heygenConfig } = await import("@/lib/studio/heygen");
+  const { avatarHeygen, heygenConfig, stimaSpina } = await import("@/lib/studio/heygen");
   const cfg = await heygenConfig();
   if (!cfg) return { ok: false, detail: "Nessuna API key: incollala qui sopra e salva." };
   const r = await avatarHeygen();
@@ -486,9 +486,15 @@ async function verifyHeygen(): Promise<VerifyResult> {
     };
   }
   const conto = `${r.avatar.length} avatar (${r.avatar.filter((a) => a.genere === "foto").length} da foto)`;
+  // Due prezzi e non uno: fra uno studio avatar e un talking photo ci sono
+  // 2,6 volte, e una stima piatta nasconde proprio la scelta che costa.
+  const [alMin, alMinFoto] = await Promise.all([stimaSpina(60, "avatar"), stimaSpina(60, "foto")]);
+  const prezzo = alMin.euroMinuto == null
+    ? "prezzo del credito non a listino: la spina non parte finché non c'è"
+    : `${alMin.euroMinuto.toFixed(2)} €/min con uno studio avatar, ${alMinFoto.euroMinuto?.toFixed(2)} €/min da foto (${alMin.fonte})`;
   return {
     ok: true,
-    detail: `Chiave valida · ${conto} · stima ${cfg.euroAlMinuto} €/min, tetto ${cfg.limiteS}s per render. Il saldo API lo vedi solo su HeyGen: se è a zero, la prima spina fallisce.`,
+    detail: `Chiave valida · ${conto} · ${prezzo}, tetto ${cfg.limiteS}s per render. Il saldo API lo vedi solo su HeyGen: se è a zero, la prima spina fallisce.`,
   };
 }
 

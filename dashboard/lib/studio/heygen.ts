@@ -1,5 +1,7 @@
 import "server-only";
 import { resolveCreds } from "@/lib/integrations";
+import { prezzoUnitario } from "@/lib/costi-listino";
+import { euroAlMinuto, motorePerSpina, euroVideo, type MotoreHeygen } from "./heygen-costo";
 import type { CreaTask, StatoTask } from "./providers";
 
 // HeyGen — il motore che regge un copione intero.
@@ -55,10 +57,50 @@ export async function heygenConfig() {
     key,
     avatarId: String(config.avatar_id ?? "").trim(),
     voiceId: String(config.voice_id ?? "").trim(),
-    /** € al minuto di video, dal connettore. Serve alla stima prenotata
-     *  PRIMA di partire: senza, il tetto non può fermare niente. */
-    euroAlMinuto: Number(config.euro_al_minuto) > 0 ? Number(config.euro_al_minuto) : 0.5,
+    /** Il prezzo scritto a mano nel connettore, se c'è. È un'ECCEZIONE, non
+     *  la regola: serve a chi ha una tariffa negoziata. Vuoto significa «usa
+     *  il listino», che è la strada normale. */
+    euroAlMinutoScritto: Number(config.euro_al_minuto) > 0 ? Number(config.euro_al_minuto) : null,
     limiteS: Number.isFinite(limite) && limite > 0 ? limite : LIMITE_SPINA_S,
+  };
+}
+
+/**
+ * Quanto costa un secondo di spina, davvero.
+ *
+ * HeyGen fattura **al secondo di video prodotto**, in crediti, e i crediti al
+ * secondo dipendono dal **motore**: fra uno studio avatar e un talking photo
+ * ci sono 2,6 volte, fra uno studio avatar e Avatar IV ce ne sono sei. Un
+ * numero piatto nel connettore era comodo e sbagliato nella direzione che
+ * costa: prenotare meno del vero significa un tetto che non ferma niente.
+ *
+ * Il prezzo del credito viene dal **listino versionato** (`listino_fornitori`,
+ * `heygen/credito`), come per KIE. Quando non è dichiarato il costo non si sa,
+ * e si restituisce `null` invece di un default — ma la generazione non si
+ * ferma per questo: chi chiama decide se prenotare il minimo o dichiarare
+ * l'incertezza.
+ */
+export async function stimaSpina(secondi: number, genere?: "avatar" | "foto"): Promise<{
+  euro: number | null; motore: MotoreHeygen; euroMinuto: number | null; fonte: "listino" | "connettore" | "nessuna";
+}> {
+  const cfg = await heygenConfig();
+  const motore = motorePerSpina(genere);
+
+  // Il prezzo scritto a mano vince: chi lo ha messo ha una ragione, ed è la
+  // stessa regola del preset — quello che il singolo dichiara batte il
+  // generale.
+  if (cfg?.euroAlMinutoScritto) {
+    const euro = Math.round((Math.ceil(secondi) / 60) * cfg.euroAlMinutoScritto * 100) / 100;
+    return { euro, motore, euroMinuto: cfg.euroAlMinutoScritto, fonte: "connettore" };
+  }
+
+  const giorno = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
+  const perCredito = await prezzoUnitario("heygen", "credito", giorno);
+  return {
+    euro: euroVideo(secondi, motore, perCredito),
+    motore,
+    euroMinuto: euroAlMinuto(motore, perCredito),
+    fonte: perCredito == null ? "nessuna" : "listino",
   };
 }
 

@@ -1139,7 +1139,7 @@ Un long form **non è un'ad più lunga**: è una clip sola — un avatar che leg
 
 Le regole:
 
-- **la stima dipende dalla durata**, quindi la spina non passa da `avvia()` ma da `avviaSpina()`: una spina da quattro minuti costa otto volte una da trenta secondi, e una stima piatta o ferma tutto per niente o non ferma niente. Il prezzo al minuto sta nel **connettore**, non nel codice. Tutto il resto è identico agli altri job — stessa prenotazione, stessa riga in `studio_jobs`, stesso `concludiJob` che travasa il file, scrive la clip sulla scena e la mette in libreria;
+- **la stima dipende dalla durata**, quindi la spina non passa da `avvia()` ma da `avviaSpina()`: una spina da quattro minuti costa otto volte una da trenta secondi, e una stima piatta o ferma tutto per niente o non ferma niente. Tutto il resto è identico agli altri job — stessa prenotazione, stessa riga in `studio_jobs`, stesso `concludiJob` che travasa il file, scrive la clip sulla scena e la mette in libreria;
 - **i beat li segni tu**, con le righe vuote: è lì che chi scrive ha messo i suoi stacchi, e vale più di qualunque euristica. Quello che resta sopra i 30 s si spezza sulle frasi, quello sotto i 4 s si accorpa — un beat da due parole non è un beat, è una riga;
 - **il tetto per render spezza ai confini di un beat, mai a metà frase**: due file tagliati male, montati, dicono una parola due volte o nessuna. Il tetto è una manopola del connettore perché dipende dal piano HeyGen;
 - **un beat che da solo sfora diventa un avviso, non un taglio**;
@@ -1150,6 +1150,32 @@ Le regole:
 **Dove si copre lo decide una regola, non l'estro** (`doveCoprire`): l'apertura resta la faccia (i primi secondi vendono con una persona che guarda in camera — è la stessa regola di `broll-regole.ts`), la chiusura pure, mai due coperture di fila, e si copre quando il volto è in campo da più di `FACCIA_MAX_S` **di fila**. Cosa mostrare lo dice il modello leggendo il beat; la posizione è codice, e non cambia a ogni chiamata.
 
 **Il resto della catena non cambia di una riga**, ed è il motivo per cui il formato costa poco da mantenere: la spina è una clip parlata come tutte le altre, quindi si stringe sui silenzi con `silenzi.ts` (che la spezza in pezzi, ognuno con le sue parole), i sottotitoli vengono dai tempi veri di Scribe, i b-roll arrivano dalla libreria con `pianoLibreria`, e il render è il pacchetto Remotion di sempre.
+
+### Quanto consuma HeyGen — il prezzo lo fa il motore, non il minuto
+
+`lib/studio/heygen-costo.ts` (**puro**, prove in `scripts/prova-heygen-costo.ts`). HeyGen fattura **al secondo di video prodotto**, in crediti, e i crediti al secondo dipendono dal **motore dell'avatar**. La prima versione prenotava un euro al minuto fisso, preso dal connettore: giusto per uno studio avatar e **2,6 volte sotto** per un talking photo — cioè sbagliato nella direzione che costa, perché un tetto sotto il vero non ferma niente.
+
+Tariffe ufficiali (developers.heygen.com, lette il 22/09/2026; **1 credito = 0,50 $**, e il pay-as-you-go costa lo stesso: Avatar V è pubblicato a «0,05 $ al secondo — 3 $ al minuto», che è esattamente 0,1 cr/s × 0,50 $):
+
+| motore | crediti/s | $/min | dove |
+|---|---|---|---|
+| Avatar III — studio / digital twin | 0,0167 | ~0,50 | **è quello che Jarvis chiama** |
+| Avatar III — talking photo | 0,0433 | ~1,30 | quando scegli un avatar da foto |
+| Avatar IV / Avatar V | 0,1 | 3,00 | endpoint suo (`/v2/video/av4/generate`), non chiamato |
+| Video Agent | 0,0667 | 2,00 | non usato: il copione lo scrive il CEO |
+| Lip-sync / traduzione — preciso | 0,1 | 3,00 | non usato: il ridoppio passa da KIE |
+| Lip-sync / traduzione — veloce | 0,05 | 1,50 | non usato |
+| Voce da testo (Starfish) | 0,000333 | 0,02 | non usato: la voce del brand è ElevenLabs |
+| Creare un digital twin o un talking photo | 1 credito a chiamata | 0,50 | una tantum, non al secondo |
+
+Una VSL da quattro minuti: **1,84 €** con uno studio avatar, **4,72 €** da foto, **10,92 €** con Avatar IV. Le altre cose da sapere prima di collegare: ricarica minima 5 $, i crediti API **scadono dopo 12 mesi**, dal febbraio 2026 non ci sono più crediti API gratuiti, 10 video in parallelo, e il **saldo API è separato** da quello dell'abbonamento web — un account che genera dal sito può avere zero crediti API.
+
+Le regole, le stesse del resto del sistema:
+
+- **le tariffe stanno nel codice, il prezzo del credito in tabella.** Quante unità consuma una cosa è il prodotto del fornitore; quanto vale un'unità è denaro, cambia nel tempo e va versionato — `listino_fornitori('heygen','credito')`, migration 0161, come per KIE. Con un solo numero, il costo di marzo cambierebbe ad agosto;
+- **senza prezzo a listino non si inventa un costo**: `euroVideo` torna `null`, mai zero, e `avviaSpina` si rifiuta di partire dicendolo. Uno zero è un costo, e sarebbe falso;
+- **i secondi si arrotondano per eccesso**: il fornitore fattura il video che consegna, e una spina da 182,3 s non costa 182;
+- **il campo del connettore resta come scavalcamento dichiarato** (`euro_al_minuto`): un contratto enterprise può avere un prezzo suo, e `stimaSpina` dice sempre da dove viene il numero — `listino`, `connettore` o `nessuna`.
 
 ### «Anima questa scena» — la clip da un'immagine sola
 

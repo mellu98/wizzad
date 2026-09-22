@@ -36,6 +36,13 @@ export default function LungoGuidato(props: {
   const [chi, setChi] = useState("");
   const [voce, setVoce] = useState("");
   const [piano, setPiano] = useState<(PianoLungo & { coperture: Copertura[] }) | null>(null);
+  // Il prezzo al minuto lo dice il motore, non il connettore: `chi` ne
+  // restituisce due, e quello che vale è quello dell'avatar scelto.
+  const [alMinuto, setAlMinuto] = useState<{ avatar: number | null; foto: number | null }>(
+    { avatar: props.euroAlMinuto || null, foto: null },
+  );
+  const genere = avatar.find((a) => a.id === chi)?.genere ?? "avatar";
+  const prezzoMinuto = genere === "foto" ? alMinuto.foto : alMinuto.avatar;
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [fatto, setFatto] = useState<{ progetto: number; spina: boolean; errore?: string } | null>(null);
@@ -66,6 +73,10 @@ export default function LungoGuidato(props: {
       const a = (j.avatar as Avatar[]) ?? [];
       const v = (j.voci as Voce[]) ?? [];
       setAvatar(a); setVoci(v);
+      setAlMinuto({
+        avatar: typeof j.euro_al_minuto === "number" ? j.euro_al_minuto : null,
+        foto: typeof j.euro_al_minuto_foto === "number" ? j.euro_al_minuto_foto : null,
+      });
       const pre = j.predefiniti as { avatar_id: string | null; voice_id: string | null };
       setChi(pre?.avatar_id || a[0]?.id || "");
       setVoce(pre?.voice_id || v.find((x) => x.lingua.toLowerCase().startsWith(props.linguaBrand))?.id || v[0]?.id || "");
@@ -80,19 +91,19 @@ export default function LungoGuidato(props: {
     let vivo = true;
     const id = setTimeout(() => {
       void (async () => {
-        const j = await post({ azione: "piano", copione });
+        const j = await post({ azione: "piano", copione, avatar_genere: genere });
         if (vivo && j.ok) setPiano(j as unknown as PianoLungo & { coperture: Copertura[] });
       })();
     }, 500);
     return () => { vivo = false; clearTimeout(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [copione, props.collegato]);
+  }, [copione, props.collegato, genere]);
 
   async function crea() {
     setBusy("crea"); setMsg(null);
     try {
       const j = await post({ azione: "crea", copione, nome, avatar_id: chi, voice_id: voce, formato,
-        avatar_genere: avatar.find((a) => a.id === chi)?.genere });
+        avatar_genere: genere });
       if (!j.ok) { setMsg(String(j.error ?? "")); return; }
       const sp = j.spina as { ok: boolean; error?: string };
       setFatto({ progetto: Number(j.progetto_id), spina: sp?.ok === true, errore: sp?.error });
@@ -153,7 +164,9 @@ export default function LungoGuidato(props: {
           <ul className="pgd-lista">
             <li>{piano.beat.length} {t("beat")} · {mm(piano.secondi)} · {piano.parole} {t("parole")}</li>
             <li>
-              <b>{piano.costo.toFixed(2)} €</b> {t("di spina")} ({props.euroAlMinuto} €/min).{" "}
+              <b>{piano.costo.toFixed(2)} €</b> {t("di spina")} ({prezzoMinuto == null
+                ? t("prezzo del credito non a listino")
+                : `${prezzoMinuto.toFixed(2)} €/min ${genere === "foto" ? t("da foto") : t("con uno studio avatar")}`}).{" "}
               {t("Le clip dei b-roll e il montaggio sono a parte.")}
             </li>
             <li>
