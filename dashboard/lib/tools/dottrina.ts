@@ -1,4 +1,5 @@
 import { LIVELLI, STADI } from "@/lib/studio/consapevolezza";
+import { RELAZIONI } from "@/lib/studio/reftracker-conti";
 import { BEATS, PAROLE_MIN, PAROLE_MAX, TESTIMONI } from "@/lib/studio/advertorial";
 import { PAROLE_MIN as NAT_MIN, PAROLE_MAX as NAT_MAX, BLOCCO_MAX, TITOLO_META_MAX } from "@/lib/studio/nativa";
 
@@ -63,9 +64,40 @@ export function bloccoNativa(): string {
   ].join("\n");
 }
 
-export function dottrinaPer(id: string | undefined): string {
+/**
+ * Che rapporto ha con te il brand da cui stai prendendo — ed è il blocco che
+ * decide COSA si porta via.
+ *
+ * Le tre relazioni e la loro lettura vivono in `reftracker-conti.ts`, dove le
+ * usa il Brandtracker: qui si citano, non si riscrivono. Un'ad di un diretto e
+ * una di un indiretto si smontano allo stesso modo e si riusano in due modi
+ * opposti, e confonderli produce l'errore più caro del formato — un'ad
+ * identica a quella di chi ha già l'offerta migliore.
+ */
+export function bloccoArena(): string {
+  const rel = RELAZIONI.map((r) => `- **${r.nome}** — ${r.cosa} ${r.serve}`).join("\n");
+  return [
+    "",
+    "## CHE RAPPORTO HA CON TE (decide cosa si porta via)",
+    rel,
+    "",
+    "Sul terreno di un DIRETTO si può trasportare il formato, mai l'argomento: lì lo scontro lo vince chi ha "
+    + "l'offerta migliore, non chi ha l'ad migliore. Di un INDIRETTO la cosa di valore è proprio l'argomento — "
+    + "il cliente lo ha già in testa e nella nostra categoria non lo dice nessuno.",
+    "",
+    "## COSA NON ATTRAVERSA MAI (non è stile: è ciò che non puoi sostenere)",
+    "Il nome del suo meccanismo, i suoi numeri, i suoi studi, i suoi testimoni, i termini della sua garanzia, "
+    + "le sue certificazioni. Sono suoi e non li puoi dimostrare: un claim che non puoi sostenere è un claim che "
+    + "non puoi mandare in onda. Ogni affermazione della riscrittura viene dal contesto brand; dove non c'è, "
+    + "scrivi `[MANCA: cosa servirebbe]` e vai avanti — un dato inventato è peggio di un buco dichiarato.",
+  ].join("\n");
+}
+
+export function dottrinaPer(id: string | string[] | undefined): string {
+  if (Array.isArray(id)) return id.map((x) => dottrinaPer(x)).join("");
   if (id === "consapevolezza") return bloccoConsapevolezza();
   if (id === "advertorial") return bloccoAdvertorial();
   if (id === "nativa") return bloccoNativa();
+  if (id === "arena") return bloccoArena();
   return "";
 }

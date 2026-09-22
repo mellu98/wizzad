@@ -17,6 +17,10 @@ export type ToolField = {
   options?: string[];
 };
 
+/** I blocchi di dottrina che un tool può chiedere. Il testo lo costruiscono i
+ *  moduli puri in `lib/tools/dottrina.ts`: qui c'è solo il nome. */
+export type Dottrina = "consapevolezza" | "advertorial" | "nativa" | "arena";
+
 export type ToolSpec = {
   id: string;
   category: string;
@@ -55,7 +59,7 @@ export type ToolSpec = {
    * quella che il controllore verifica. Così la definizione resta UNA — il
    * modulo — e il prompt la cita invece di ricopiarla.
    */
-  dottrina?: "consapevolezza" | "advertorial" | "nativa";
+  dottrina?: Dottrina | Dottrina[];
   fields: ToolField[];
   system: string;
   promptTemplate: string;
@@ -556,6 +560,11 @@ export const TOOLS: ToolSpec[] = [
     minutes: 4,
     kind: "analysis",
     tier: "balanced",
+    // Deposita in `02-avatar/linguaggio`, e il deposito SOSTITUISCE: senza il
+    // contesto brand riscriveva le parole del cliente senza aver letto quelle
+    // che c'erano già. Il backup salva il contenuto, non il lavoro di chi
+    // l'aveva scritto.
+    useBrand: true,
     fields: [
       {
         name: "recensioni",
@@ -576,7 +585,9 @@ export const TOOLS: ToolSpec[] = [
     ],
     system:
       "Sei un analista di voice-of-customer. Lavora SOLO sul testo fornito: non inventare recensioni né statistiche. " +
-      "Quando citi, riporta la frase testuale. Quantifica i temi (quante volte ricorrono) sui dati che hai davvero.",
+      "Quando citi, riporta la frase testuale. Quantifica i temi (quante volte ricorrono) sui dati che hai davvero. " +
+      "Il contesto brand serve a sapere cosa era già stato raccolto — non è una fonte di citazioni: ogni virgolettato "
+      + "viene dalle recensioni incollate, e quello che confermi o smentisci del già scritto lo dichiari.",
     promptTemplate:
       "Analizza queste recensioni.\n\nOBIETTIVO: {{obiettivo}}\n\nRECENSIONI:\n{{recensioni}}\n\n" +
       "Consegna: **Temi positivi** (con frequenza e citazioni testuali) · **Temi negativi** (idem) · " +
@@ -986,7 +997,7 @@ export const TOOLS: ToolSpec[] = [
     id: "trapianto-struttura",
     category: "copy",
     name: "Trapianto di struttura",
-    tagline: "Lo scheletro di un'ad che vince, il nostro contenuto",
+    tagline: "Un'ad di un ALTRO settore, il nostro contenuto",
     description:
       "Incolli un'ad che sta girando bene, anche di un'altra categoria. Ne estraggo lo SCHELETRO — tipo di apertura, " +
       "sequenza dei beat, arco emotivo, dove cadono le prove, come insegna il meccanismo — e lo riempio con la ricerca " +
@@ -1018,6 +1029,76 @@ export const TOOLS: ToolSpec[] = [
       "i cerchi aperti e dove si chiudono; come insegna il meccanismo; dove cadono le prove; quali obiezioni anticipa e in che punto; " +
       "le 3-5 mosse che fanno il lavoro pesante e che la ricostruzione DEVE mantenere.\n\n" +
       "PARTE C — **Il pezzo nuovo**, completo, che segue lo scheletro beat per beat con il nostro contenuto.",
+  },
+
+  // Il fratello del trapianto, e la differenza non è di sfumatura: là l'ad
+  // viene da UN'ALTRA categoria, quindi l'argomento non è una prova e si butta
+  // tutto tranne lo scheletro. Qui viene dalla TUA arena, e il pericolo si
+  // ribalta — quello che dice «ci sta benissimo», perché parla dello stesso
+  // problema allo stesso cliente. Il lavoro non è più tenere la struttura: è
+  // sapere cosa NON puoi portarti dietro.
+  {
+    id: "riscrivi-competitor",
+    category: "copy",
+    name: "Riscrivi l'ad di un concorrente",
+    tagline: "Il suo formato, il tuo prodotto",
+    description:
+      "Incolli il copy o l'ad di un concorrente diretto o indiretto. La smonto — formato, angolo, a che " +
+      "consapevolezza parla, dove cadono le prove, che obiezioni chiude — e te la riscrivo nello stesso formato " +
+      "col tuo prodotto e la tua ricerca. Quello che è suo e non puoi sostenere (meccanismo, numeri, testimoni, " +
+      "garanzia) non attraversa, e ti dico cosa ho dovuto cambiare e perché.",
+    icon: "⇆",
+    minutes: 6,
+    kind: "generation",
+    tier: "reasoning",
+    useBrand: true,
+    dottrina: ["arena", "consapevolezza"],
+    fields: [
+      {
+        name: "originale", label: "Il suo copy o la sua ad", type: "textarea", required: true, max: 8000,
+        placeholder: "Incolla il testo dell'annuncio, del post o della pagina.",
+        hint: "Il testo, non uno screenshot: qui si lavora sulle parole. Per leggere un'immagine c'è il Brandtracker.",
+      },
+      {
+        name: "rapporto", label: "Chi è, rispetto a te", type: "chips", required: true,
+        options: ["Concorrente diretto", "Concorrente indiretto"],
+        hint: "Cambia cosa si può riusare: di un diretto si prende il formato, di un indiretto anche l'argomento. "
+          + "Se l'ad viene da un altro settore usa «Trapianto di struttura»: lì si tiene solo lo scheletro.",
+      },
+      {
+        name: "formato", label: "In che formato lo rivuoi", type: "chips", required: true,
+        options: ["Lo stesso formato dell'originale", "Ad nativa (post lungo)", "Script video", "Advertorial (pagina)", "Testo primario Meta"],
+      },
+      F_TARGET,
+      {
+        name: "differenza", label: "In cosa sei diverso da lui", type: "textarea", max: 300,
+        placeholder: "Es. il suo è in gel e va rifatto ogni notte, il nostro è un bite che dura un anno",
+        hint: "Facoltativo, ma su un concorrente diretto è la riga che decide tutto: senza, resta la stessa ad con un altro nome.",
+      },
+      { name: "livello", label: "Livello di consapevolezza", type: "chips", options: ["Ignaro", "Consapevole del problema", "Consapevole della soluzione", "Consapevole del prodotto", "Pronto a comprare"] },
+    ],
+    system:
+      "Sei un analista di direct response che riscrive per un altro brand della stessa arena. " +
+      "Lavori in due tempi e li mostri tutti e due: prima LEGGI l'originale, poi RISCRIVI. " +
+      "Non traduci e non parafrasi: una riga che, messa accanto all'originale, si riconosce come riscrittura va rifatta più a fondo. " +
+      "La struttura si trasporta, il contenuto no. " +
+      "Non dai giudizi sull'originale e non spieghi il metodo: il CEO vuole il pezzo pronto e la lista di cosa è cambiato.",
+    promptTemplate:
+      "Riscrivi questa per il nostro brand.\n\nLA SUA AD:\n{{originale}}\n\n" +
+      "CHI È: {{rapporto}}\nFORMATO RICHIESTO: {{formato}}\nA CHI PARLIAMO: {{target}}\n" +
+      "LIVELLO: {{livello}}\nIN COSA SIAMO DIVERSI: {{differenza}}\n\n" +
+      "PARTE A — **Come è fatta la sua**: che formato è; l'angolo in una frase; a che livello di consapevolezza parla; "
+      + "il congegno dell'apertura (perché ferma lo scroll, non di cosa parla); la sequenza dei beat numerata col peso in parole; "
+      + "come insegna il meccanismo; dove cadono le prove e di che tipo sono; quali obiezioni chiude e in che punto; come chiude.\n\n"
+      + "PARTE B — **Cosa passa e cosa no**, tre elenchi corti: (1) si trasporta — struttura, ritmo, posizione delle prove; "
+      + "(2) non attraversa — quello che è suo e non possiamo sostenere, riga per riga col motivo; "
+      + "(3) l'angolo: se è un DIRETTO dichiara il suo e proponi quello nostro con la ragione per cui è diverso — usare il suo "
+      + "significa vincere solo se abbiamo l'offerta migliore; se è un INDIRETTO puoi tenerlo, e dichiara perché nella nostra "
+      + "categoria non lo dice nessuno.\n\n"
+      + "PARTE C — **Il copy nuovo**, completo e pronto da incollare nel formato richiesto, senza commenti dentro. "
+      + "Stessa lunghezza dell'originale entro il 10% se il formato è lo stesso.\n\n"
+      + "PARTE D — **Prima di mandarlo in onda**: le righe `[MANCA: …]` raccolte in elenco, cioè cosa serve alla Bibbia "
+      + "perché questo pezzo regga; e una riga sola che dice se stiamo entrando in uno scontro frontale o in un varco.",
   },
 
 ];

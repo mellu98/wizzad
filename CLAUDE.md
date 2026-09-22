@@ -335,9 +335,24 @@ Le due leve psicologiche del metodo — il *divario* fra punto A e punto B, la *
 
 Nota tecnica emersa dalle prove: una sonda su uno stem troncato («impegnat») **non chiude con `\b`** — dopo lo stem c'è una lettera, quindi lì il confine di parola non esiste e la sonda non matcherebbe mai. Un controllo che tace sembra un controllo che passa.
 
-### Il trapianto di struttura
+### Partire dall'ad di un altro: due tool, non uno
 
-Tool `copy/trapianto-struttura`: si incolla un'ad che funziona, anche di un'altra categoria; il tool separa cosa è specifico di quel settore (si butta) da cosa è struttura (si trasporta — apertura, sequenza dei beat, arco emotivo, posizione delle prove, come insegna il meccanismo) e ricostruisce con il contenuto della nostra Bibbia. Stessa architettura, casa nostra.
+Sono due perché la domanda «cosa posso portarmi via?» ha due risposte opposte, e darne una sola è il modo di sbagliare in silenzio.
+
+**`copy/trapianto-struttura`** — l'ad viene da un **altro settore**. L'argomento lì non è una prova per la nostra categoria, quindi si butta tutto tranne lo scheletro: tipo di apertura, sequenza dei beat, arco emotivo, posizione delle prove, come insegna il meccanismo. Si ricostruisce con la Bibbia. Stessa architettura, casa nostra.
+
+**`copy/riscrivi-competitor`** — l'ad viene dalla **tua arena**, e il pericolo si ribalta. Quello che dice «ci sta benissimo», perché parla dello stesso problema allo stesso cliente: il lavoro non è più tenere la struttura, è sapere cosa **non** puoi portarti dietro. Si incolla il copy, si dichiara che rapporto ha con te, e torna la lettura (formato, angolo, a che consapevolezza parla, il congegno dell'apertura, dove cadono le prove, quali obiezioni chiude), poi il pezzo riscritto nello stesso formato, poi cosa manca alla Bibbia perché regga.
+
+Le regole, e nessuna è di stile:
+
+- **il nome del suo meccanismo, i suoi numeri, i suoi studi, i suoi testimoni, i termini della sua garanzia non attraversano mai.** Sono suoi e non li puoi dimostrare: un claim che non puoi sostenere è un claim che non puoi mandare in onda;
+- su un **diretto** si trasporta il formato, **mai l'argomento**: sullo stesso terreno vince chi ha l'offerta migliore, non chi ha l'ad migliore — quindi il tool dichiara il suo angolo e propone quello nostro;
+- di un **indiretto** la cosa di valore è proprio l'argomento: il cliente lo ha già in testa e nella nostra categoria non lo dice nessuno. È il **varco**;
+- dove la Bibbia non ha di che sostenere una riga, esce `[MANCA: …]` e le righe si raccolgono in fondo: un dato inventato è peggio di un buco dichiarato.
+
+La lettura di diretto/indiretto/riferimento **non è riscritta nel prompt**: `bloccoArena()` la costruisce da `RELAZIONI` di `reftracker-conti.ts`, dove la usa già il Brandtracker. Stessa regola degli altri blocchi di dottrina — la definizione resta una, il prompt la cita.
+
+`scripts/prova-tools.ts` guarda il catalogo intero, perché il registry è solo dati e nessuno dei suoi errori lo vede il typecheck: un `{{campo}}` scritto male non fallisce — `buildPrompt` lo sostituisce con «(non specificato)» e il modello risponde lo stesso su un brief monco. Controlla anche che ogni campo obbligatorio arrivi al prompt, che due tool non scrivano nella stessa sezione della Bibbia, e che **chi deposita legga il contesto brand** — è il controllo che ha trovato `mining-recensioni`, che sostituiva `02-avatar/linguaggio` senza aver mai letto quello che c'era.
 
 ## Proof of execution
 
