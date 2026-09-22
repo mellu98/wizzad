@@ -1127,6 +1127,30 @@ Le regole, tutte con un costo dietro:
 
 L'azione **non scrive il montaggio**: restituisce i pezzi, il browser li applica, si guarda l'anteprima e si salva solo se convince — stessa regola del montatore AI. Su un'ad a **voce unica** si rifiuta e spiega: la presa è cronometrata sull'ordine delle scene, accorciare le clip la manderebbe fuori sincrono e l'audio non si ritaglia da lì.
 
+### Il formato lungo — una spina parlata, e cosa la copre
+
+`/studio/nuovo/lungo`, `lib/studio/lungo.ts` (**puro**, prove in `scripts/prova-lungo.ts`), motore in `lib/studio/heygen.ts`, rotta `app/api/studio/lungo/`, migration 0160.
+
+Un long form **non è un'ad più lunga**: è una clip sola — un avatar che legge un copione da minuti — più quello che ci va sopra. La differenza è di architettura, non di durata: in un'ad a scene ogni clip porta il suo audio e rifarne una non tocca le altre; in un long form **l'audio è uno solo e continuo**, ed è la cosa che tiene insieme quattro minuti. Spezzarlo si sente al primo stacco.
+
+**Perché un terzo fornitore.** I motori KIE fanno clip da 5-15 secondi partendo da un fotogramma: lo stesso copione diventa trenta generazioni, trenta lip-sync (di cui 5 su 21 falliscono, misurato) e trenta occasioni perché il volto derivi — e una deriva si scopre in montaggio, cioè dopo aver pagato tutte le clip. HeyGen fa la cosa opposta e la fa bene: un file solo, con la voce e il labiale già attaccati.
+
+**Le credenziali non si prestano.** A differenza di KIE e Higgsfield, HeyGen **non è nel pool di piattaforma**: `resolveCreds("heygen")` legge la chiave del brand e basta. Gli avatar di HeyGen sono persone, spesso persone vere che hanno firmato per *quel* brand, e farle recitare sul conto di un altro non è un risparmio: è un problema di chi ha firmato.
+
+Le regole:
+
+- **la stima dipende dalla durata**, quindi la spina non passa da `avvia()` ma da `avviaSpina()`: una spina da quattro minuti costa otto volte una da trenta secondi, e una stima piatta o ferma tutto per niente o non ferma niente. Il prezzo al minuto sta nel **connettore**, non nel codice. Tutto il resto è identico agli altri job — stessa prenotazione, stessa riga in `studio_jobs`, stesso `concludiJob` che travasa il file, scrive la clip sulla scena e la mette in libreria;
+- **i beat li segni tu**, con le righe vuote: è lì che chi scrive ha messo i suoi stacchi, e vale più di qualunque euristica. Quello che resta sopra i 30 s si spezza sulle frasi, quello sotto i 4 s si accorpa — un beat da due parole non è un beat, è una riga;
+- **il tetto per render spezza ai confini di un beat, mai a metà frase**: due file tagliati male, montati, dicono una parola due volte o nessuna. Il tetto è una manopola del connettore perché dipende dal piano HeyGen;
+- **un beat che da solo sfora diventa un avviso, non un taglio**;
+- **il piano si guarda a costo zero**: quanto dura, quanto costa, in quante spine esce, dove servirà una copertura. E si **ricalcola** al momento di creare invece di fidarsi di quello rimandato dal browser.
+
+**La copertura** (`Segmento.copertura`) è il pezzo che rende montabile un long form, e non esisteva: in un'ad a scene un b-roll *sostituisce* un pezzo — porta la sua immagine e il suo audio — mentre qui entra come **secondo livello**, si vede lui e sotto la voce non si interrompe mai. La clip che copre è muta per costruzione: due audio sovrapposti non sono un montaggio. Una copertura su una scena inesistente si scarta e si dichiara, una scena non copre sé stessa, e la durata si riporta dentro il pezzo e dentro la clip. Anteprima dell'editor e pacchetto Remotion la disegnano con lo stesso documento: un'anteprima che non la mostrasse racconterebbe un talking head fisso, cioè esattamente la cosa che la copertura esiste per non essere.
+
+**Dove si copre lo decide una regola, non l'estro** (`doveCoprire`): l'apertura resta la faccia (i primi secondi vendono con una persona che guarda in camera — è la stessa regola di `broll-regole.ts`), la chiusura pure, mai due coperture di fila, e si copre quando il volto è in campo da più di `FACCIA_MAX_S` **di fila**. Cosa mostrare lo dice il modello leggendo il beat; la posizione è codice, e non cambia a ogni chiamata.
+
+**Il resto della catena non cambia di una riga**, ed è il motivo per cui il formato costa poco da mantenere: la spina è una clip parlata come tutte le altre, quindi si stringe sui silenzi con `silenzi.ts` (che la spezza in pezzi, ognuno con le sue parole), i sottotitoli vengono dai tempi veri di Scribe, i b-roll arrivano dalla libreria con `pianoLibreria`, e il render è il pacchetto Remotion di sempre.
+
 ### «Anima questa scena» — la clip da un'immagine sola
 
 Il popup che trasforma un'immagine della libreria in una clip (`components/AnimaScena.tsx`, azione `anima` di `/api/studio/assets`) porta le stesse leve della card scena — mani, emozione, lingua, formato, durata, cosa dice, cosa si vede — più due cose che mancavano:

@@ -21,7 +21,7 @@ export type FieldDef = {
 };
 
 export type ConnectorDef = {
-  id: "shopify" | "meta" | "widrop" | "supabase" | "claude" | "kie" | "higgsfield" | "elevenlabs" | "adlibrary";
+  id: "shopify" | "meta" | "widrop" | "supabase" | "claude" | "kie" | "higgsfield" | "elevenlabs" | "heygen" | "adlibrary";
   name: string;
   icon: string;
   accent: string;
@@ -120,6 +120,21 @@ export const CONNECTORS: ConnectorDef[] = [
       { name: "model_tts", label: "Modello TTS", secret: false, where: "config", placeholder: "eleven_multilingual_v2" },
       { name: "stability", label: "Stabilità 0-1 (vuoto = 0.4, tarata per l'adv)", secret: false, where: "config", placeholder: "0.4" },
       { name: "speed", label: "Velocità 0.5-1.2 (vuoto = 1)", secret: false, where: "config", placeholder: "1" },
+    ],
+  },
+  {
+    id: "heygen",
+    name: "HeyGen",
+    icon: "🗣",
+    accent: "#7c5cff",
+    blurb: "Un avatar che legge un copione INTERO in un file solo: è la spina dei video lunghi. A consumo, con un saldo sul loro conto — non passa dal pool di piattaforma.",
+    managed: true,
+    fields: [
+      { name: "api_key", label: "API key", secret: true, where: "secrets", placeholder: "la chiave generata da Settings → API" },
+      { name: "avatar_id", label: "Avatar predefinito", secret: false, where: "config", placeholder: "vuoto = si sceglie per ogni video" },
+      { name: "voice_id", label: "Voce predefinita", secret: false, where: "config", placeholder: "vuoto = si sceglie per ogni video" },
+      { name: "euro_al_minuto", label: "€ al minuto di video", secret: false, where: "config", placeholder: "0.5 — serve alla stima prenotata sul tetto PRIMA di partire" },
+      { name: "limite_s", label: "Secondi massimi per render", secret: false, where: "config", placeholder: "300 — dipende dal tuo piano: sopra, il copione esce in più spine" },
     ],
   },
   {

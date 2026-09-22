@@ -158,6 +158,20 @@ export function costruisciPacchetto(opts: {
           sottotitoli: righe,
           esatti: false,
           fade: seg.stacco === "morbido",
+          // La copertura si risolve QUI in un src: il documento di montaggio
+          // porta un id di scena, e un id non si puo' renderizzare.
+          copertura: (() => {
+            const c = seg.copertura;
+            if (!c) return null;
+            const cs = perId.get(c.scena_id);
+            const src = cs?.video_url ?? cs?.start_image_url ?? null;
+            if (!src) { avvisi.push(`La copertura del segmento ${i + 1} punta a una scena senza clip ne' frame: saltata.`); return null; }
+            return {
+              src,
+              taglioDa: Math.round(Math.max(0, c.da ?? 0) * FPS),
+              durata: c.dura ? Math.max(1, Math.round(c.dura * FPS)) : durataFrame,
+            };
+          })(),
         };
       }).filter((s) => s.tipo === "testo" ? !!s.speech : !!s.src || !!s.speech)
     : null;
@@ -316,6 +330,15 @@ export type Scena = {
   esatti?: boolean;
   /** true = si entra con una dissolvenza da nero (stacco morbido dell'editor) */
   fade?: boolean;
+  /**
+   * L'inserto che COPRE questo pezzo: si vede lui, si continua a sentire
+   * l'audio di sotto.
+   *
+   * E' il livello che rende montabile un long form. La clip che copre e'
+   * sempre muta: due audio sovrapposti non sono un montaggio, sono un
+   * errore che si sente al primo ascolto.
+   */
+  copertura?: { src: string; taglioDa?: number; durata?: number } | null;
 };
 export type Voce = { src: string; durata: number } | null;
 export type Scritta = {
@@ -515,6 +538,15 @@ export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica, sottotitoliS
             ) : (
               <CardTesto scena={s} />
             )}
+
+            {/* La copertura: sta SOPRA il video e sotto le scritte, ed e'
+                muta per costruzione — l'audio resta quello di sotto. */}
+            {s.copertura?.src ? (
+              <Sequence from={0} durationInFrames={s.copertura.durata ?? s.durata}>
+                <OffthreadVideo src={s.copertura.src} startFrom={s.copertura.taglioDa ?? 0} muted
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              </Sequence>
+            ) : null}
 
             {/* La voce separata copre la clip: serve quando il modello video
                 ha generato un audio che non ti convince. */}

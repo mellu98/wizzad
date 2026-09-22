@@ -8,7 +8,7 @@ import { costruisciInput, risolviModello, type Modello } from "./models";
 // dura minuti e non può stare dentro una richiesta HTTP. Qui si crea il task e
 // si legge lo stato; l'attesa la gestisce la coda.
 
-export type ProviderId = "kie" | "higgsfield";
+export type ProviderId = "kie" | "higgsfield" | "heygen";
 
 export type CreaTask =
   | { ok: true; externalId: string; model: string }
@@ -453,6 +453,12 @@ export async function generaVideo(opts: {
 
 /** Stato di un task, instradato al provider che l'ha creato. */
 export async function statoTask(provider: string, externalId: string): Promise<StatoTask> {
+  // HeyGen sta in un file suo e si importa qui per non trascinare il suo
+  // client in ogni percorso che chiede lo stato di un job KIE.
+  if (provider === "heygen") {
+    const { statoSpina } = await import("./heygen");
+    return statoSpina(externalId);
+  }
   return provider === "higgsfield" ? hfStato(externalId) : kieStato(externalId);
 }
 

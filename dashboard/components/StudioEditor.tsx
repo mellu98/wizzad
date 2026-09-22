@@ -880,6 +880,25 @@ export default function StudioEditor({
             ) : !attivo?.scena?.video_url ? (
               <div className="ve-card-testo ve-sopra"><span>{attivo?.scena?.speech ?? t("vuoto")}</span></div>
             ) : null}
+            {/* La COPERTURA: l'inserto che si vede mentre sotto continua la
+                voce. Sta qui e non solo nel render perche' un'anteprima che
+                non la mostra direbbe che l'ad e' un talking head fisso —
+                che e' esattamente la cosa che la copertura esiste per non
+                essere. E' muta: l'audio resta quello di sotto. */}
+            {(() => {
+              if (attivo?.seg.tipo !== "scena") return null;
+              const cop = attivo.seg.copertura;
+              if (!cop) return null;
+              if (cop.dura && corrente.offset >= cop.dura) return null;
+              const cs = scene.find((x) => x.id === cop.scena_id);
+              const src = cs?.video_url ?? cs?.start_image_url ?? null;
+              if (!src) return null;
+              return cs?.video_url
+                ? <video className="ve-sopra ve-copertura" src={src} muted playsInline autoPlay loop />
+                // eslint-disable-next-line @next/next/no-img-element
+                : <img className="ve-sopra ve-copertura" src={src} alt="" />;
+            })()}
+
             {/* Lo stacco morbido, come nel render: dissolvenza da nero in testa. */}
             {attivo?.seg.tipo === "scena" && attivo.seg.stacco === "morbido" && corrente.offset < 0.27 && (
               <div className="ve-fade" style={{ opacity: Math.max(0, 1 - corrente.offset / 0.27) }} />

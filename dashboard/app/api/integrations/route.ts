@@ -159,6 +159,7 @@ async function verify(connector: string): Promise<VerifyResult> {
     if (connector === "claude") return await verifyClaude();
     if (connector === "kie") return await verifyKie();
     if (connector === "elevenlabs") return await verifyElevenLabs();
+    if (connector === "heygen") return await verifyHeygen();
     if (connector === "higgsfield") return await verifyHiggsfield();
     if (connector === "adlibrary") return await verifyAdLibrary();
   } catch (e) {
@@ -462,6 +463,33 @@ async function verifyElevenLabs(): Promise<VerifyResult> {
   } catch (e) {
     return { ok: false, detail: `Rete ElevenLabs: ${e instanceof Error ? e.message : String(e)}` };
   }
+}
+
+/**
+ * HeyGen: la verifica CHIEDE il catalogo degli avatar.
+ *
+ * Una chiave salvata non è una chiave che funziona, e qui il caso che conta
+ * è il terzo: la chiave è buona ma il saldo API è a zero, e allora la prima
+ * spina fallisce dopo aver prenotato il budget. Contare gli avatar dice le
+ * due cose che servono davvero — la chiave passa, e c'è qualcuno che recita.
+ */
+async function verifyHeygen(): Promise<VerifyResult> {
+  const { avatarHeygen, heygenConfig } = await import("@/lib/studio/heygen");
+  const cfg = await heygenConfig();
+  if (!cfg) return { ok: false, detail: "Nessuna API key: incollala qui sopra e salva." };
+  const r = await avatarHeygen();
+  if (!r.ok) return { ok: false, detail: r.error ?? "HeyGen non risponde" };
+  if (r.avatar.length === 0) {
+    return {
+      ok: true,
+      detail: "Chiave valida, ma il tuo account non ha nessun avatar: creane uno su HeyGen (o carica una foto) prima di generare una spina.",
+    };
+  }
+  const conto = `${r.avatar.length} avatar (${r.avatar.filter((a) => a.genere === "foto").length} da foto)`;
+  return {
+    ok: true,
+    detail: `Chiave valida · ${conto} · stima ${cfg.euroAlMinuto} €/min, tetto ${cfg.limiteS}s per render. Il saldo API lo vedi solo su HeyGen: se è a zero, la prima spina fallisce.`,
+  };
 }
 
 async function verifyKie(): Promise<VerifyResult> {

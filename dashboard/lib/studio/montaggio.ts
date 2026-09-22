@@ -28,6 +28,27 @@ export type Segmento =
        * taglio, e cambia col taglio.
        */
       parlato?: string;
+      /**
+       * Un inserto che **copre** questo pezzo: si vede lui, si sente questo.
+       *
+       * È la differenza fra un long form e un'ad a scene, e non è una
+       * sfumatura. In un'ad a scene un b-roll SOSTITUISCE un pezzo: porta la
+       * sua immagine e il suo audio. In un long form l'audio è uno solo e
+       * continuo — è la cosa che tiene insieme quattro minuti — quindi
+       * l'inserto entra come un secondo livello: la voce sotto non si
+       * interrompe mai, e chi guarda non sente nessuno stacco.
+       *
+       * La clip che copre va **muta** per costruzione: due audio sovrapposti
+       * non sono un montaggio, sono un errore che si sente al primo ascolto.
+       */
+      copertura?: {
+        scena_id: number;
+        /** taglio dentro la clip che copre, in secondi dal suo inizio */
+        da?: number;
+        /** quanto resta a coprire, in secondi sul tempo di QUESTO segmento:
+         *  assente = per tutta la durata del pezzo */
+        dura?: number;
+      };
       /** come si entra in questo segmento: netto (default) o morbido (dissolvenza da nero) */
       stacco?: "netto" | "morbido";
     }
@@ -360,11 +381,38 @@ export function normalizzaMontaggio(
       // Il parlato del pezzo è testo che finisce nei sottotitoli: si taglia
       // alla lunghezza di una battuta, non si crede sulla parola.
       const parlato = String((s as { parlato?: unknown }).parlato ?? "").trim().slice(0, 400);
+
+      // La copertura punta a un'altra scena di QUESTA ad: un id che non
+      // esiste non fallisce, mette sopra la spina il video di nessuno. E una
+      // scena non può coprire sé stessa — sarebbe la stessa immagine due
+      // volte, con un taglio che non si vede.
+      const cRaw = (s as { copertura?: { scena_id?: unknown; da?: unknown; dura?: unknown } }).copertura;
+      let copertura: { scena_id: number; da?: number; dura?: number } | null = null;
+      if (cRaw && cRaw.scena_id != null) {
+        const cid = Number(cRaw.scena_id);
+        const cScena = perId.get(cid);
+        if (!cScena) scartati.push(`copertura su scena inesistente (${String(cRaw.scena_id)})`);
+        else if (cid === scena.id) scartati.push(`copertura di una scena su sé stessa (${cid})`);
+        else {
+          const cBase = Math.max(1, cScena.duration_s || 8);
+          const cDa = Math.min(Math.max(0, Number(cRaw.da) || 0), cBase - 0.2);
+          const durataSeg = Math.max(0.2, (a == null ? base : a) - da);
+          const duraRaw = Number(cRaw.dura);
+          const dura = Number.isFinite(duraRaw) && duraRaw > 0
+            // Non può coprire più di quanto il pezzo duri, né più di quanto la
+            // clip che copre abbia da mostrare.
+            ? Math.min(duraRaw, durataSeg, cBase - cDa)
+            : undefined;
+          copertura = { scena_id: cid, ...(cDa > 0 ? { da: cDa } : {}), ...(dura ? { dura: Math.round(dura * 100) / 100 } : {}) };
+        }
+      }
+
       segmenti.push({
         tipo: "scena", scena_id: scena.id,
         ...(da > 0 ? { da } : {}), ...(a != null && a < base ? { a } : {}),
         ...(s.muta ? { muta: true } : {}),
         ...(parlato ? { parlato } : {}),
+        ...(copertura ? { copertura } : {}),
         ...(s.stacco === "morbido" ? { stacco: "morbido" as const } : {}),
       });
       continue;

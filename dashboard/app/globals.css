@@ -17378,3 +17378,32 @@ a.st-banner { text-decoration: none; color: #fff; }
 @media (max-width: 720px) {
   .sn-menu { grid-template-columns: 1fr; left: auto; right: 0; }
 }
+
+/* Il percorso del video lungo: poche cose, e il conto sempre visibile.
+   Riusa le classi `.pgd-*` dei percorsi guidati; qui ci sono solo i pezzi
+   che quel guscio non aveva (l'area del copione, la griglia degli avatar
+   HeyGen, la riga di avviso). */
+.pgd-area {
+  width: 100%; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--border-strong); background: var(--bg); color: var(--ink);
+  font: inherit; font-size: 14px; line-height: 1.6; resize: vertical;
+}
+.pgd-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin: 10px 0; }
+.pgd-griglia .pgd-card { align-items: center; text-align: center; gap: 6px; cursor: pointer; padding: 8px; }
+.pgd-griglia .pgd-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+.pgd-card-vuota {
+  width: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border-radius: 10px; background: var(--surface-2); font-size: 26px;
+}
+.pgd-riga { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+.pgd-riga > span { min-width: 120px; color: var(--ink-secondary); }
+.pgd-riga select, .pgd-riga input {
+  flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--ink); font: inherit; font-size: 13px;
+}
+.pgd-avviso { font-size: 12.5px; color: var(--series-3); line-height: 1.5; margin: 6px 0 0; }
+.pgd-msg { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13px; margin: 10px 0; }
+/* La copertura nell'anteprima: sta sopra la clip e sotto le scritte, come nel
+   render. `object-fit: cover` perché un inserto 16:9 dentro un 9:16 non deve
+   mostrare due fasce nere che nel render non ci sono. */
+.ve-copertura { object-fit: cover; width: 100%; height: 100%; }

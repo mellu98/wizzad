@@ -759,3 +759,100 @@ async function riconcilia(limite: number, brand: string | null): Promise<{ aggio
 
   return { aggiornati, completati, falliti };
 }
+
+/**
+ * La spina di un long form: un avatar HeyGen che legge un copione intero.
+ *
+ * Non passa da `avvia()` — che risolve il modello dal catalogo e prende la
+ * stima dalla sua riga — perché qui la stima **dipende dalla durata**: una
+ * spina da quattro minuti costa otto volte una da trenta secondi, e una
+ * stima piatta o ferma la generazione per niente o non ferma niente.
+ *
+ * Tutto il resto è identico agli altri job, di proposito: stessa
+ * prenotazione, stessa riga in `studio_jobs`, stesso `concludiJob` che
+ * scrive la clip sulla scena e la mette in libreria. Il fornitore cambia,
+ * la macchina no.
+ */
+export async function avviaSpina(opts: {
+  testo: string;
+  avatarId: string;
+  avatarGenere?: "avatar" | "foto";
+  voiceId: string;
+  audioUrl?: string | null;
+  formato?: "9:16" | "1:1" | "16:9";
+  /** quanto durerà, dal piano: è il numero su cui si prenota il budget */
+  secondiStimati: number;
+  projectId?: number | null;
+  sceneId?: number | null;
+}): Promise<AvvioJob> {
+  const supabase = getServerSupabase();
+  const { creaSpina, heygenConfig } = await import("./heygen");
+
+  const cfg = await heygenConfig();
+  if (!cfg) return { ok: false, error: "HeyGen non è collegato: incolla la chiave in Integrazioni → HeyGen." };
+
+  const secondi = Math.max(1, opts.secondiStimati);
+  if (secondi > cfg.limiteS) {
+    return {
+      ok: false,
+      error: `Questa spina durerebbe ${Math.round(secondi)}s e il tetto per render è ${cfg.limiteS}s: spezza il copione, non troncarlo.`,
+    };
+  }
+  // La stima è il minuto del fornitore, arrotondato per eccesso: HeyGen fattura
+  // a scatti, e prenotare meno del vero significa un tetto che non ferma niente.
+  const stima = Math.round((Math.ceil(secondi / 60) * cfg.euroAlMinuto) * 100) / 100;
+
+  const p = await prenota(stima, {
+    provider: "heygen", kind: "video", note: `spina heygen ${Math.round(secondi)}s`,
+    projectId: opts.projectId ?? null,
+  });
+  if (!p.ok) return { ok: false, error: p.error };
+
+  const task = await creaSpina({
+    testo: opts.testo, avatarId: opts.avatarId, avatarGenere: opts.avatarGenere,
+    voiceId: opts.voiceId, audioUrl: opts.audioUrl, formato: opts.formato,
+    callbackUrl: (await urlCallback()) ?? undefined,
+  });
+  if (!task.ok) {
+    await rilascia(p.spendId, task.error);
+    // Stessa regola degli altri job: un fallimento all'avvio lascia una riga,
+    // o da fuori sembra che il sistema si sia bloccato.
+    await supabase.from("studio_jobs").insert({
+      brand: (await brandAttivo()),
+      project_id: opts.projectId ?? null, scene_id: opts.sceneId ?? null,
+      provider: "heygen", kind: "video", model: "heygen/avatar-video",
+      input: { prompt: opts.testo.slice(0, 500), op: "spina", secondi },
+      status: "error", error: task.error,
+      cost_estimate: stima, cost_actual: 0, spend_id: p.spendId,
+      started_at: new Date().toISOString(), finished_at: new Date().toISOString(),
+    });
+    if (opts.sceneId) {
+      await supabase.from("studio_scenes")
+        .update({ status: "error", error: task.error.slice(0, 1000) })
+        .eq("id", opts.sceneId).eq("brand", (await brandAttivo()));
+    }
+    return { ok: false, error: task.error };
+  }
+
+  const { data, error } = await supabase.from("studio_jobs").insert({
+    brand: (await brandAttivo()),
+    project_id: opts.projectId ?? null, scene_id: opts.sceneId ?? null,
+    provider: "heygen", kind: "video", model: task.model,
+    prompt_finale: opts.testo.slice(0, 4000),
+    input: {
+      prompt: opts.testo.slice(0, 500), op: "spina", secondi,
+      avatar_id: opts.avatarId, voice_id: opts.voiceId, formato: opts.formato ?? "9:16",
+    },
+    external_id: task.externalId, status: "running",
+    cost_estimate: stima, spend_id: p.spendId,
+    started_at: new Date().toISOString(),
+  }).select("id").single();
+
+  if (error) { await rilascia(p.spendId, error.message); return { ok: false, error: error.message }; }
+  await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
+
+  return {
+    ok: true, job_id: (data as { id: number }).id, external_id: task.externalId,
+    stima, residuo: p.residuoDopo, modello: "HeyGen · avatar", provider: "heygen",
+  };
+}

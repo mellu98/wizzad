@@ -328,5 +328,45 @@ const riordinato = riportaSfondi(
 ok(riordinato[0].sfondo === undefined && riordinato[1].sfondo === "banda",
    "riordinando, lo sfondo segue la scritta e non la posizione");
 
+// ── La copertura: l'inserto che copre la spina senza toccarne l'audio ─────
+//
+// È il pezzo che rende montabile un long form: si vede l'inserto, si continua
+// a sentire la voce sotto. Tutto quello che si può sbagliare qui produce un
+// render che FUNZIONA e mostra la cosa sbagliata, quindi si controlla al
+// momento della normalizzazione.
+{
+  const conCop = (cop: unknown) => normalizzaMontaggio(
+    { versione: 1, segmenti: [{ tipo: "scena", scena_id: 1, copertura: cop }], overlay: [], sottotitoli: true },
+    scene,
+  );
+
+  const buona = conCop({ scena_id: 2, da: 1, dura: 3 });
+  const seg0 = buona.montaggio.segmenti[0];
+  ok(seg0.tipo === "scena" && seg0.copertura?.scena_id === 2 && seg0.copertura?.da === 1 && seg0.copertura?.dura === 3,
+     "una copertura valida resta com'e'");
+
+  const fantasma = conCop({ scena_id: 999 });
+  const segF = fantasma.montaggio.segmenti[0];
+  ok(segF.tipo === "scena" && !segF.copertura,
+     "una copertura su una scena che non esiste si scarta");
+  ok(fantasma.scartati.some((x) => /copertura/.test(x)), "…e lo dichiara invece di tacere");
+
+  const seStessa = conCop({ scena_id: 1 });
+  const segS = seStessa.montaggio.segmenti[0];
+  ok(segS.tipo === "scena" && !segS.copertura && seStessa.scartati.some((x) => /stessa/.test(x)),
+     "una scena non copre se stessa");
+
+  // Il pezzo dura 8s (scena 1 intera) e la clip che copre ne ha 5: non puo'
+  // coprire 60 secondi solo perche' qualcuno lo ha scritto nel documento.
+  const troppo = conCop({ scena_id: 2, dura: 60 });
+  const segT = troppo.montaggio.segmenti[0];
+  const c = segT.tipo === "scena" ? segT.copertura : null;
+  ok(!!c && (c.dura ?? 0) <= 5.01, `la durata della copertura si riporta dentro: ${c?.dura}`);
+
+  // La copertura non cambia quanto dura il pezzo: la voce sotto non si tocca.
+  ok(Math.abs(durataSegmento(buona.montaggio.segmenti[0], scene[0]) - 8) < 0.01,
+     "coprire non accorcia il segmento");
+}
+
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

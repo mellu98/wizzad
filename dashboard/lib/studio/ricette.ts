@@ -247,6 +247,26 @@ export const RICETTE: Ricetta[] = [
     ],
   },
   {
+    // L'unica ricetta che NON produce un'ad a scene: qui la clip è una sola e
+    // dura minuti. Sta nella famiglia «persona» perché è quello che si vede —
+    // un volto che parla — e quello che decide se conviene è la lunghezza del
+    // copione, non lo stile.
+    id: "lungo_avatar", nome: "Un video lungo, letto da un avatar", icona: "🗣",
+    tagline: "Un avatar legge il copione INTERO in un file solo: la voce non si interrompe mai, e i b-roll ci vanno sopra.",
+    quando: "Quando il copione supera il minuto: una VSL, una spiegazione, un video per la landing. Con le clip da 5-15 secondi lo stesso copione sono trenta generazioni e trenta occasioni perché il volto derivi.",
+    famiglia: "persona",
+    serve: { avatar: "no", copy: "obbligatorio" },
+    esecuzione: { tipo: "guidato", href: "/studio/nuovo/lungo" },
+    // Una clip sola: è esattamente il punto del formato.
+    clip: 1, durata: 180,
+    decide: [
+      "La spina è UN file: l'audio è continuo e non si spezza mai fra una scena e l'altra",
+      "I beat li segnano le righe vuote del tuo copione: è lì che si appende una copertura",
+      "Dice prima quanto dura, quanto costa e dove servirà un b-roll sopra",
+      "Serve HeyGen collegato: è il motore che regge un copione intero",
+    ],
+  },
+  {
     id: "personalizza", nome: "Decido tutto io", icona: "⚙",
     tagline: "Il wizard completo: ventinove stili, quaranta strutture, lingua e mercato, cartella.",
     quando: "Quando sai già cosa vuoi. Le altre ricette portano qui comunque, dopo la prima scena.",
