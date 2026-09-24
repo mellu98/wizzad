@@ -51,6 +51,16 @@ export type Segmento =
       };
       /** come si entra in questo segmento: netto (default) o morbido (dissolvenza da nero) */
       stacco?: "netto" | "morbido";
+      /**
+       * L'avvicinamento dentro il pezzo, 1 = inquadratura com'è.
+       *
+       * È il gesto con cui un montatore nasconde un taglio nel parlato: due
+       * pezzi della stessa clip uno dopo l'altro fanno saltare la testa di
+       * pochi centimetri, e il salto si vede come un errore. Con il secondo
+       * pezzo un po' più stretto (1,12) lo stesso salto si legge come un
+       * cambio di camera voluto. Oltre 1,6 si vedono i pixel.
+       */
+      zoom?: number;
     }
   | {
       tipo: "testo";
@@ -335,8 +345,8 @@ export function montaggioDaScene(scene: ScenaPerMontaggio[]): Montaggio {
  *  - il `parlato` è quello dei pezzi di prima che cadono DENTRO il suo taglio
  *    (tolleranza 0,15 s), uniti nell'ordine — se prima la scena era intera,
  *    non c'è niente da riportare e vale la battuta;
- *  - la `copertura` e lo `stacco` tornano se il modello non ne ha messi e il
- *    pezzo è lo stesso di prima (stesso inizio).
+ *  - la `copertura`, lo `stacco` e lo `zoom` tornano se il modello non ne ha
+ *    messi e il pezzo è lo stesso di prima (stesso inizio).
  */
 export function riportaSegmenti(proposta: Segmento[], prima: Segmento[]): Segmento[] {
   const TOLL = 0.15;
@@ -359,6 +369,7 @@ export function riportaSegmenti(proposta: Segmento[], prima: Segmento[]): Segmen
     if (gemello) {
       if (!seg.copertura && gemello.copertura) out = { ...out, copertura: gemello.copertura };
       if (!seg.stacco && gemello.stacco) out = { ...out, stacco: gemello.stacco };
+      if (seg.zoom == null && gemello.zoom) out = { ...out, zoom: gemello.zoom };
     }
     return out;
   });
@@ -432,6 +443,105 @@ export function dividiSegmento(
     if (avanza > 0.2) secondo.copertura = { scena_id: copertura.scena_id, da: Math.round(((copertura.da ?? 0) + offset) * 100) / 100, dura: Math.round(avanza * 100) / 100 };
   }
   return [primo, secondo];
+}
+
+// ── Cosa si sente, e le parole con i loro tempi ─────────────────────────────
+
+/** Oltre questo l'avvicinamento mostra i pixel di una clip a 720p. */
+export const ZOOM_MAX = 1.6;
+/** Lo stretto che nasconde un taglio: si nota come camera, non come salto. */
+export const ZOOM_STACCO = 1.12;
+
+export type ParolaTempo = { testo: string; da: number; a: number };
+
+/**
+ * Il file che porta la VOCE di una scena: la traccia separata quando c'è,
+ * altrimenti la clip. È lo stesso file che «Togli i buchi» trascrive, quindi
+ * le parole salvate stanno su questo indirizzo.
+ */
+export function sorgenteVoce(s: Pick<ScenaPerMontaggio, "audio_url" | "video_url"> | null): string | null {
+  return s?.audio_url || s?.video_url || null;
+}
+
+/**
+ * L'audio NATIVO della clip va spento? Sì quando il segmento è muto, quando
+ * c'è la voce unica (è lei sopra tutto), e quando la scena ha una voce
+ * separata: quella voce SOSTITUISCE la clip. Suonarle insieme dava due
+ * parlati sovrapposti — la clip nativa in un'altra lingua sotto la voce del
+ * brand, o la stessa voce due volte, sfasata di un soffio.
+ */
+export function nativoMuto(
+  seg: Segmento, scena: Pick<ScenaPerMontaggio, "audio_url"> | null, voceUnica: boolean,
+): boolean {
+  if (seg.tipo !== "scena") return true;
+  return seg.muta === true || voceUnica || !!scena?.audio_url;
+}
+
+/**
+ * I sottotitoli di un pezzo dai tempi VERI delle parole: gruppi fino a tre
+ * parole, spezzati anche dove chi parla prende fiato (oltre 0,6 s), con i
+ * tempi relativi all'inizio del pezzo. Una parola sta nel pezzo se il suo
+ * centro cade fra `da` e `a`: a cavallo di un taglio va dalla parte dove si
+ * sente di più.
+ *
+ * Senza parole si torna alla stima: questa funzione restituisce [] e chi
+ * chiama lo sa.
+ */
+export function sottotitoliDaParole(
+  parole: ParolaTempo[] | null | undefined, da: number, a: number,
+): { testo: string; da: number; a: number }[] {
+  if (!parole?.length || a <= da) return [];
+  const dentro = parole.filter((p) => {
+    const c = (p.da + p.a) / 2;
+    return c >= da && c < a && (p.testo ?? "").trim();
+  });
+  const righe: { testo: string; da: number; a: number }[] = [];
+  let gruppo: ParolaTempo[] = [];
+  const chiudi = () => {
+    if (!gruppo.length) return;
+    righe.push({
+      testo: gruppo.map((p) => p.testo.trim()).join(" "),
+      da: Math.max(0, gruppo[0].da - da),
+      a: Math.min(a - da, Math.max(gruppo[gruppo.length - 1].a - da, gruppo[0].da - da + 0.25)),
+    });
+    gruppo = [];
+  };
+  for (const p of dentro) {
+    const ultima = gruppo[gruppo.length - 1];
+    if (gruppo.length >= 3 || (ultima && p.da - ultima.a > 0.6)) chiudi();
+    gruppo.push(p);
+  }
+  chiudi();
+  return righe;
+}
+
+/** La riga da mostrare a un istante del pezzo: resta un soffio dopo la fine, mai nel buco lungo. */
+export function rigaAl(righe: { testo: string; da: number; a: number }[], t: number): string | null {
+  // Prima la riga che si sta dicendo; solo se nessuna, quella appena finita.
+  for (const r of righe) if (t >= r.da && t < r.a) return r.testo;
+  for (const r of righe) if (t >= r.a && t < r.a + 0.15) return r.testo;
+  return null;
+}
+
+/**
+ * Lo stretto alternato sui pezzi della stessa clip messi uno dopo l'altro:
+ * 1, 1,12, 1, 1,12… È quello che fa un montatore dopo aver tolto i silenzi,
+ * e il motivo per cui un parlato tagliato non sembra rotto. Uno zoom già
+ * deciso a mano non si tocca; un pezzo coperto da un inserto non ne ha
+ * bisogno (la faccia non si vede) ma conta nell'alternanza.
+ */
+export function alternaZoom(segmenti: Segmento[], zoom = ZOOM_STACCO): { segmenti: Segmento[]; cambiati: number } {
+  let cambiati = 0;
+  let serie = 0;
+  const out = segmenti.map((seg, i) => {
+    const prima = segmenti[i - 1];
+    const stessa = seg.tipo === "scena" && prima?.tipo === "scena" && prima.scena_id === seg.scena_id;
+    serie = stessa ? serie + 1 : 0;
+    if (seg.tipo !== "scena" || seg.zoom != null || seg.copertura) return seg;
+    if (serie % 2 === 1) { cambiati += 1; return { ...seg, zoom }; }
+    return seg;
+  });
+  return { segmenti: out, cambiati };
 }
 
 /** Quanto dura un segmento, in secondi. La verità sui tagli sta qui, una volta. */
@@ -570,6 +680,10 @@ export function normalizzaMontaggio(
         ...(parlato ? { parlato } : {}),
         ...(copertura ? { copertura } : {}),
         ...(s.stacco === "morbido" ? { stacco: "morbido" as const } : {}),
+        ...(() => {
+          const z = Number((s as { zoom?: unknown }).zoom);
+          return Number.isFinite(z) && z > 1.005 ? { zoom: Math.round(Math.min(ZOOM_MAX, z) * 100) / 100 } : {};
+        })(),
       });
       continue;
     }

@@ -6,6 +6,7 @@ import { haFunzione } from "@/lib/funzioni";
 import { normalizzaMontaggio, montaggioDaScene, diagnosiMontaggio, type ScenaPerMontaggio, type Montaggio } from "@/lib/studio/montaggio";
 import { togliIBuchi, type Parola, type Pezzo } from "@/lib/studio/silenzi";
 import { trascrivi } from "@/lib/studio/elevenlabs";
+import { scenePerMontaggio } from "@/lib/studio/montaggio-dati";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -32,15 +33,13 @@ export async function POST(req: Request) {
   const pid = Number(body.progetto_id);
   if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
 
-  const [pRes, sRes] = await Promise.all([
+  const [pRes, dati] = await Promise.all([
     supabase.from("studio_projects").select("id, montaggio, vo_url").eq("id", pid).eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_scenes")
-      .select("id, idx, beat, speech, duration_s, video_url, start_image_url, audio_url, parent_scene_id")
-      .eq("project_id", pid).eq("brand", BRAND).order("idx"),
+    scenePerMontaggio(BRAND, pid),
   ]);
   const prog = pRes.data as { id: number; montaggio: unknown; vo_url: string | null } | null;
   if (!prog) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
-  const scene = ((sRes.data as ScenaPerMontaggio[]) ?? []);
+  const scene: ScenaPerMontaggio[] = dati.scene;
 
   if (body.azione === "salva") {
     const { montaggio, scartati } = normalizzaMontaggio(body.montaggio, scene);
@@ -185,6 +184,9 @@ export async function POST(req: Request) {
 
     const pezzi: Record<number, Pezzo[]> = {};
     const conti: { scena: number; idx: number; tolti: number; tagli: number; cache: boolean }[] = [];
+    // Le parole lette tornano al browser: coi loro tempi i sottotitoli
+    // dell'anteprima diventano esatti senza ricaricare la pagina.
+    const paroleOut: Record<string, Parola[]> = {};
     const senza: { idx: number; motivo: string }[] = [];
     let scritte = 0;
 
@@ -218,6 +220,7 @@ export async function POST(req: Request) {
           }
         }
 
+        paroleOut[url] = parole;
         // La durata MISURATA del file vince su quella chiesta al motore:
         // sui motori a durate fisse sono due numeri diversi, e un taglio in
         // coda calcolato su quella chiesta cade fuori dal file.
@@ -236,6 +239,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       pezzi,
+      parole: paroleOut,
       conti: conti.sort((a, b) => a.idx - b.idx),
       senza: senza.sort((a, b) => a.idx - b.idx),
       tolti: Math.round(conti.reduce((t, c) => t + c.tolti, 0) * 10) / 10,

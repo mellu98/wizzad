@@ -1172,6 +1172,25 @@ Il montatore AI propone, non applica** (`lib/studio/montaggio-ai.ts`): riceve co
 
 Prove in `scripts/prova-montaggio.ts`.
 
+### Quello che si sente in anteprima è quello che si sente nel render
+
+Sei difetti trovati rileggendo editor e pacchetto insieme, e nessuno si vedeva guardando: si sentivano solo nell'MP4.
+
+- **La voce separata sostituisce l'audio della clip** (`nativoMuto`). 249 scene su 444 hanno sia la clip sia una voce separata (la doppiata: ElevenLabs + lip-sync). Il render le suonava **insieme** — due parlati sovrapposti, o la stessa voce due volte sfasata di un soffio — e l'anteprima faceva sentire solo la clip, cioè la voce sbagliata. Ora in entrambi: voce separata dove c'è, clip muta sotto; la voce unica suona dall'inizio sotto tutto, anche in anteprima.
+- **La voce separata parte dal punto di taglio** (`<Audio startFrom={taglioDa}>`): dopo «Togli i buchi» ogni frammento ricominciava la battuta da capo.
+- **Un inserto di cui c'è solo il frame è un'immagine**: dato come copertura a un lettore video, il render si fermava su quel pezzo.
+- **La copertura in anteprima segue il clock** dal suo punto di taglio, invece di girare in loop per conto suo.
+- **Il segmento scelto è quello sotto il cursore**: ⌫ buttava l'ultimo cliccato mentre il pannello mostrava un altro pezzo.
+- **Le scene si leggono in un posto solo** (`lib/studio/montaggio-dati.ts` → `scenePerMontaggio`): editor, rotta, montatore AI, render ed export avevano cinque `select` diverse. La **durata misurata** del file (`studio_assets.durata_s`) vince su quella chiesta al motore.
+
+E tre cose che mancavano:
+
+- **Sottotitoli dalle parole vere** (`sottotitoliDaParole`, `rigaAl`): «Togli i buchi» salva le parole coi tempi sul file della voce (`sorgenteVoce`), e da lì anteprima e render scrivono i sottotitoli al momento esatto — gruppi fino a tre parole, spezzati sul respiro, la parola a cavallo di un taglio va dove si sente di più. Senza parole resta la stima, e il pacchetto lo dichiara (`esatti`).
+- **Lo zoom che nasconde i tagli** (`Segmento.zoom`, `alternaZoom`): due pezzi della stessa clip uno dopo l'altro fanno saltare la testa, e il salto si vede come un errore; col secondo pezzo stretto al 12% si legge come un cambio di camera. Si applica da solo dopo «Togli i buchi» e in «Monta da solo», c'è il bottone «Nascondi i tagli» e la manopola «Avvicina» su ogni segmento (massimo `ZOOM_MAX` 1,6: oltre si vedono i pixel). Uno zoom deciso a mano non si tocca, un pezzo coperto non ne ha bisogno.
+- **L'anteprima di un'immagine si avvicina piano come nel render** (fino all'8% in fondo al pezzo).
+
+`remotion.ts` non è più marcato `server-only`: costruisce testo, non tocca niente, e ora si prova (`scripts/prova-pacchetto.ts`) — era l'ultimo anello della catena, e l'unico senza prove.
+
 ### I buchi di voce — il primo gesto di chi monta un parlato
 
 `lib/studio/silenzi.ts` (**puro**, prove in `scripts/prova-silenzi.ts`), azione `buchi` di `/api/studio/montaggio`, bottone nell'editor. Una clip parlata non è fatta di parlato: è fatta di parlato e di **attese** — chi parla prende fiato, cerca la frase, comincia un secondo dopo che la camera gira. Ogni attesa sul feed è mezzo secondo in cui il pollice scorre.

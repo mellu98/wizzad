@@ -21,6 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio, riportaDentro, coperturePossibili, dividiSegmento,
+  sorgenteVoce, nativoMuto, sottotitoliDaParole, rigaAl, alternaZoom, ZOOM_MAX, ZOOM_STACCO, type ParolaTempo,
   FONT_SOTTOTITOLI, fontStack, stileSfondo, SFONDO_DEFAULT,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
@@ -170,7 +171,7 @@ function Onda({ url, da, durata, larghezza, muta }: {
 }
 
 export default function StudioEditor({
-  progettoId, nome, formato, scene, montaggioIniziale, voceUnica, senzaClip = false,
+  progettoId, nome, formato, scene, montaggioIniziale, voceUnica, voceUrl = null, parole = {}, senzaClip = false,
 }: {
   progettoId: number;
   nome: string;
@@ -178,13 +179,22 @@ export default function StudioEditor({
   scene: ScenaPerMontaggio[];
   montaggioIniziale: Montaggio | null;
   voceUnica: boolean;
+  /** la presa unica: in anteprima suona come nel render, dall'inizio sotto tutto */
+  voceUrl?: string | null;
+  /** le parole coi loro tempi veri, per file della voce: sottotitoli esatti */
+  parole?: Record<string, ParolaTempo[]>;
   /** nessuna scena ha una clip: si monta lo stesso, ma va detto adesso */
   senzaClip?: boolean;
 }) {
   const t = useT();
   const perId = useMemo(() => new Map(scene.map((s) => [s.id, s])), [scene]);
   const [mont, setMont] = useState<Montaggio>(montaggioIniziale ?? montaggioDaScene(scene));
-  const [sel, setSel] = useState(0);
+  /** Dove portare il cursore dopo una modifica: la scaletta nuova si conosce
+   *  solo al giro dopo, e il cursore deve cadere sul segmento giusto di QUELLA. */
+  const [vaiA, setVaiA] = useState<number | null>(null);
+  /** Le parole coi tempi: quelle caricate con la pagina più quelle appena
+   *  lette da «Togli i buchi» — i sottotitoli diventano esatti subito. */
+  const [paroleVive, setParoleVive] = useState<Record<string, ParolaTempo[]>>(parole);
   const [playhead, setPlayhead] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -206,6 +216,9 @@ export default function StudioEditor({
   const [notaAI, setNotaAI] = useState<string | null>(null);
   const videoMap = useRef(new Map<string, HTMLVideoElement>());
   const musRef = useRef<HTMLAudioElement>(null);
+  const voRef = useRef<HTMLAudioElement>(null);
+  const copRef = useRef<HTMLVideoElement>(null);
+  const audioMap = useRef(new Map<string, HTMLAudioElement>());
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // ── La scaletta risolta: ogni segmento con la sua durata e il suo inizio ──
@@ -255,6 +268,29 @@ export default function StudioEditor({
 
   const corrente = dove(playhead);
   const attivo = scaletta[corrente.i] ?? null;
+  // Il segmento SCELTO è quello sotto il cursore, sempre. Erano due cose
+  // diverse: ⌫ buttava quello cliccato per ultimo mentre il pannello mostrava
+  // quello su cui stava il cursore — cercando nella timeline col righello si
+  // cancellava un altro pezzo.
+  const sel = corrente.i;
+  const setSel = setVaiA;
+  useEffect(() => {
+    if (vaiA == null) return;
+    const s2 = scaletta[Math.max(0, Math.min(vaiA, scaletta.length - 1))];
+    if (s2) setPlayhead(s2.inizio + 0.01);
+    setVaiA(null);
+  }, [vaiA, scaletta]);
+
+  /** I sottotitoli di ogni segmento: dalle parole VERE quando ci sono (esatti),
+   *  a stima altrimenti — come nel pacchetto di render. */
+  const righeSott = useMemo(() => scaletta.map((s2) => {
+    if (s2.seg.tipo !== "scena") return null;
+    const voce = sorgenteVoce(s2.scena);
+    const p = voce ? paroleVive[voce] : null;
+    if (!p?.length) return null;
+    const da = s2.seg.da ?? 0;
+    return sottotitoliDaParole(p, da, da + s2.durata);
+  }), [scaletta, paroleVive]);
 
   // ── La cronologia ─────────────────────────────────────────────────────
   //
@@ -387,6 +423,42 @@ export default function StudioEditor({
       if (vp && Math.abs(vp.currentTime - attacco) > 0.3) vp.currentTime = attacco;
     }
   }, [playing, playhead, attivo, attivoUrl, corrente.offset, corrente.i, scaletta]);
+
+  // La voce separata della scena attiva segue il clock dal punto di taglio,
+  // come nel render (`startFrom` = inizio del pezzo): un frammento dopo un
+  // taglio non ricomincia la battuta da capo.
+  const voceUrls = useMemo(
+    () => [...new Set(scene.map((s2) => s2.audio_url).filter((u): u is string => !!u))],
+    [scene],
+  );
+  const voceAttiva = attivo?.seg.tipo === "scena" && !voceUnica ? (attivo.scena?.audio_url ?? null) : null;
+  useEffect(() => {
+    for (const [u, a] of audioMap.current) {
+      if (u === voceAttiva && attivo?.seg.tipo === "scena") {
+        const atteso = (attivo.seg.da ?? 0) + corrente.offset;
+        const dur = a.duration || Infinity;
+        if (atteso >= dur) { if (!a.paused) a.pause(); continue; }
+        if (Math.abs(a.currentTime - atteso) > 0.3) a.currentTime = atteso;
+        if (playing && a.paused) void a.play().catch(() => null);
+        if (!playing && !a.paused) a.pause();
+      } else if (!a.paused) a.pause();
+    }
+    // La voce unica: dall'inizio, sotto tutto, come nel render.
+    const vo = voRef.current;
+    if (vo) {
+      if (Math.abs(vo.currentTime - playhead) > 0.3) vo.currentTime = Math.min(playhead, vo.duration || playhead);
+      if (playing && vo.paused) void vo.play().catch(() => null);
+      if (!playing && !vo.paused) vo.pause();
+    }
+    // La copertura: dal suo punto di taglio più quanto è passato del pezzo.
+    const cv = copRef.current;
+    if (cv && attivo?.seg.tipo === "scena" && attivo.seg.copertura) {
+      const atteso = (attivo.seg.copertura.da ?? 0) + corrente.offset;
+      if (Math.abs(cv.currentTime - atteso) > 0.35) cv.currentTime = atteso;
+      if (playing && cv.paused) void cv.play().catch(() => null);
+      if (!playing && !cv.paused) cv.pause();
+    }
+  }, [playing, playhead, attivo, corrente.offset, voceAttiva]);
 
   // La musica in anteprima segue lo STESSO clock e si abbassa negli STESSI
   // intervalli del render: gli intervalli vengono dalla stessa funzione pura,
@@ -596,9 +668,12 @@ export default function StudioEditor({
       if (!voceUnica) {
         const b = await post("/api/studio/montaggio", { azione: "buchi", progetto_id: progettoId, montaggio: lavoro });
         const pezzi = (b.pezzi ?? {}) as Record<number, Pezzo[]>;
+        if (b.parole) setParoleVive((v) => ({ ...v, ...(b.parole as Record<string, ParolaTempo[]>) }));
         if (b.ok && Object.keys(pezzi).length) {
           lavoro = applicaStrette(lavoro, pezzi, scene).montaggio;
-          passi.push(`✂ ${Number(b.tolti ?? 0)}s ${t("di silenzio tolti")}`);
+          const z = alternaZoom(lavoro.segmenti);
+          lavoro = { ...lavoro, segmenti: z.segmenti };
+          passi.push(`✂ ${Number(b.tolti ?? 0)}s ${t("di silenzio tolti")}${z.cambiati ? ` · ${z.cambiati} ${t("tagli nascosti con l'avvicinamento")}` : ""}`);
         } else if (b.ok) passi.push(t("parlato già stretto"));
         else passi.push(`${t("buchi non letti")} (${b.error ?? "?"})`);
       }
@@ -743,20 +818,28 @@ export default function StudioEditor({
         setMsg(`${t("Nessun buco da togliere: il parlato è già stretto.")}${coda}`);
         return;
       }
+      if (j.parole) setParoleVive((v) => ({ ...v, ...(j.parole as Record<string, ParolaTempo[]>) }));
       const r = applicaStrette(mont, pezzi, scene);
+      // I pezzi della stessa clip uno dopo l'altro si alternano con un lieve
+      // avvicinamento: il taglio si legge come cambio di camera, non come
+      // un salto della testa.
+      const z = alternaZoom(r.montaggio.segmenti);
       setPrimaAI(mont);           // «Torna a prima» vale anche per questa
-      metti(r.montaggio); setSporco(true); setPlayhead(0); setSel(0);
+      metti({ ...r.montaggio, segmenti: z.segmenti }); setSporco(true); setPlayhead(0); setSel(0);
       const rimaste = Number(j.rimaste ?? 0);
       setMsg(
         `✂ ${t("Tolti")} ${Number(j.tolti ?? 0)}s ${t("di silenzio da")} ${r.scene_strette} ${t("clip")}, `
-        + `${j.tagli} ${t("stacchi in più")}.${coda}`
+        + `${j.tagli} ${t("stacchi in più")}${z.cambiati ? `, ${z.cambiati} ${t("nascosti con un lieve avvicinamento")}` : ""}.${coda}`
         + (rimaste ? ` ${t("Altre")} ${rimaste} ${t("clip non guardate: ripremi per continuare.")}` : "")
         + ` ${t("Guarda l'anteprima e salva.")}`,
       );
     } finally { setBusy(null); }
   }
 
-  const sott = mont.sottotitoli && attivo?.seg.tipo === "scena"
+  const righeAttive = righeSott[corrente.i] ?? null;
+  const sott = mont.sottotitoli && attivo?.seg.tipo === "scena" && righeAttive
+    ? rigaAl(righeAttive, corrente.offset)
+    : mont.sottotitoli && attivo?.seg.tipo === "scena"
     // Su un pezzo di clip vale quello che si sente NEL pezzo, come nel
     // render: un'anteprima che scrive la battuta intera sopra un frammento
     // mentirebbe sul montaggio, ed è l'unica cosa che l'anteprima non può fare.
@@ -893,16 +976,25 @@ export default function StudioEditor({
                 key={u}
                 ref={(el) => { if (el) videoMap.current.set(u, el); else videoMap.current.delete(u); }}
                 src={u} playsInline preload="auto"
-                muted={attivoUrl !== u || (attivo?.seg.tipo === "scena" && attivo.seg.muta === true)}
+                // L'audio nativo tace dove c'è una voce che lo sostituisce
+                // (la traccia della scena, o la voce unica): stessa regola
+                // del render, o l'anteprima farebbe sentire due parlati.
+                muted={attivoUrl !== u || !attivo || nativoMuto(attivo.seg, attivo.scena, voceUnica)}
                 className="ve-clip"
-                style={{ opacity: attivoUrl === u ? 1 : 0, pointerEvents: "none" }}
+                style={{
+                  opacity: attivoUrl === u ? 1 : 0, pointerEvents: "none",
+                  transform: attivoUrl === u && attivo?.seg.tipo === "scena" && attivo.seg.zoom ? `scale(${attivo.seg.zoom})` : undefined,
+                }}
               />
             ))}
             {attivo?.seg.tipo === "testo" ? (
               <div className="ve-card-testo ve-sopra"><span>{attivo.seg.testo}</span></div>
             ) : !attivo?.scena?.video_url && attivo?.scena?.start_image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img className="ve-sopra" src={attivo.scena.start_image_url} alt="" />
+              // Come nel render: un'immagine ferma si avvicina piano (fino
+              // all'8% in fondo al pezzo), moltiplicata per lo zoom deciso.
+              <img className="ve-sopra" src={attivo.scena.start_image_url} alt=""
+                style={{ transform: `scale(${((attivo.seg.tipo === "scena" ? attivo.seg.zoom : undefined) ?? 1) * (1 + 0.08 * Math.min(1, corrente.offset / Math.max(0.1, attivo.durata)))})` }} />
             ) : !attivo?.scena?.video_url ? (
               <div className="ve-card-testo ve-sopra"><span>{attivo?.scena?.speech ?? t("vuoto")}</span></div>
             ) : null}
@@ -920,7 +1012,7 @@ export default function StudioEditor({
               const src = cs?.video_url ?? cs?.start_image_url ?? null;
               if (!src) return null;
               return cs?.video_url
-                ? <video className="ve-sopra ve-copertura" src={src} muted playsInline autoPlay loop />
+                ? <video ref={copRef} className="ve-sopra ve-copertura" src={src} muted playsInline preload="auto" />
                 // eslint-disable-next-line @next/next/no-img-element
                 : <img className="ve-sopra ve-copertura" src={src} alt="" />;
             })()}
@@ -1048,6 +1140,15 @@ export default function StudioEditor({
             {guide?.v && <div className="ve-guida v" />}
             {guide?.h && <div className="ve-guida h" />}
             {mont.musica && <audio ref={musRef} src={mont.musica.url} loop preload="auto" />}
+            {/* Le voci separate delle scene e la voce unica: in anteprima si
+                sentono come nel render. Prima si sentiva solo l'audio nativo
+                delle clip — su un'ad doppiata, la voce sbagliata. */}
+            {voceUrls.map((u) => (
+              <audio key={u} preload="auto"
+                ref={(el) => { if (el) audioMap.current.set(u, el); else audioMap.current.delete(u); }}
+                src={u} />
+            ))}
+            {voceUrl && <audio ref={voRef} src={voceUrl} preload="auto" />}
           </div>
 
           {apriDiagnosi && diagnosi.rilievi.length > 0 && (
@@ -1107,7 +1208,12 @@ export default function StudioEditor({
             )}
           </div>
           <p className="ve-nota-audio tk-muted">
-            {t("L'anteprima suona l'audio nativo delle clip. Voce unica e tracce separate si sentono nel render.")}
+            {voceUnica
+              ? t("Si sente la voce unica, dall'inizio, come nel render: le clip sotto sono mute.")
+              : t("Si sente quello che si sentirà nel render: la voce separata della scena dove c'è (al posto dell'audio della clip), altrimenti l'audio della clip.")}
+            {" "}{righeSott.some(Boolean)
+              ? t("Sottotitoli dai tempi veri delle parole dove sono stati letti; altrove a stima.")
+              : t("Sottotitoli a stima: «Togli i buchi di voce» legge i tempi veri delle parole e li rende esatti.")}
           </p>
           {/* Le scorciatoie erano scritte solo nel commento del sorgente: cioè
               esistevano per chi il codice lo scrive, non per chi monta. Un
@@ -1167,6 +1273,16 @@ export default function StudioEditor({
               onClick={() => void togliBuchi()}>
               {busy === "buchi" ? t("Leggo il parlato…") : `✂ ${t("Togli i buchi di voce")}`}
             </button>
+            <button className="skl-ghost" type="button" disabled={busy !== null}
+              title={t("Sui pezzi della stessa clip messi uno dopo l'altro alterna l'inquadratura normale e un lieve avvicinamento: il taglio sembra un cambio di camera, non un salto. Non tocca gli avvicinamenti decisi a mano.")}
+              onClick={() => {
+                const z = alternaZoom(mont.segmenti, ZOOM_STACCO);
+                if (!z.cambiati) { setMsg(t("Nessun taglio da nascondere: non ci sono pezzi della stessa clip uno dopo l'altro senza avvicinamento.")); return; }
+                cambia((m) => ({ ...m, segmenti: z.segmenti }));
+                setMsg(`🔍 ${z.cambiati} ${t("tagli nascosti con un avvicinamento del 12%. Guarda l'anteprima e salva.")}`);
+              }}>
+              🔍 {t("Nascondi i tagli (zoom)")}
+            </button>
           </div>
 
           {attivo && (
@@ -1216,6 +1332,14 @@ export default function StudioEditor({
                           <input type="checkbox" checked={seg.stacco === "morbido"}
                             onChange={(e) => aggiornaSeg(corrente.i, { stacco: e.target.checked ? "morbido" : undefined } as Partial<Segmento>)} />
                           <span>{t("Stacco morbido: si entra con una dissolvenza da nero")}</span>
+                        </label>
+                        <label className="ve-riga">
+                          <span>{t("Avvicina")} ×{(seg.zoom ?? 1).toFixed(2)}{(seg.zoom ?? 1) > 1 ? "" : ` (${t("com'è")})`}</span>
+                          <input type="range" min={1} max={ZOOM_MAX} step={0.02} value={seg.zoom ?? 1}
+                            onChange={(e) => {
+                              const z = Number(e.target.value);
+                              aggiornaSeg(corrente.i, { zoom: z > 1.005 ? z : undefined } as Partial<Segmento>, `zoom-${corrente.i}`);
+                            }} />
                         </label>
                         {/* La copertura: un inserto che si vede SOPRA questo pezzo
                             mentre sotto continua la sua voce. Prima gli inserti
@@ -1482,9 +1606,11 @@ export default function StudioEditor({
               return (
                 <div key={i} className="tl-onda" style={{ width: w }}
                   onClick={() => { setSel(i); setPlayhead(s.inizio + 0.01); }}>
-                  {s.seg.tipo === "scena" && s.scena?.video_url ? (
-                    <Onda url={s.scena.video_url} da={s.seg.da ?? 0} durata={s.durata}
-                      larghezza={w} muta={s.seg.muta === true} />
+                  {s.seg.tipo === "scena" && sorgenteVoce(s.scena) ? (
+                    // L'onda di quello che SI SENTE: la voce separata dove
+                    // c'è, altrimenti la clip. «Muta» spegne solo la clip.
+                    <Onda url={sorgenteVoce(s.scena)!} da={s.seg.da ?? 0} durata={s.durata}
+                      larghezza={w} muta={s.seg.muta === true && !s.scena?.audio_url} />
                   ) : null}
                 </div>
               );

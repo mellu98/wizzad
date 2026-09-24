@@ -1,5 +1,6 @@
-import "server-only";
-import { durataSegmento, intervalliParlato, stileSfondo, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
+// File PURO: costruisce testo (props.json, sorgenti Remotion), niente I/O —
+// per questo si prova (`scripts/prova-pacchetto.ts`) come le altre regole.
+import { durataSegmento, intervalliParlato, stileSfondo, nativoMuto, sorgenteVoce, sottotitoliDaParole, type Montaggio, type ParolaTempo, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montaggio, che finora finiva a mano in CapCut.
 //
@@ -86,6 +87,15 @@ function sottotitoliDaVoce(parole: { testo: string; da: number; a: number }[], o
   return righe;
 }
 
+/** I sottotitoli di un pezzo dalle parole vere, in frame. [] = non ci sono: si stima. */
+function sottotitoliEsatti(parole: ParolaTempo[] | undefined, daSec: number, durataSec: number) {
+  return sottotitoliDaParole(parole, daSec, daSec + durataSec).map((r) => ({
+    testo: r.testo,
+    da: Math.round(r.da * FPS),
+    durata: Math.max(4, Math.round((r.a - r.da) * FPS)),
+  }));
+}
+
 export type Pacchetto = {
   files: Record<string, string>;
   durataSecondi: number;
@@ -101,6 +111,8 @@ export function costruisciPacchetto(opts: {
   voceUnica?: { url: string; durata: number } | null;
   /** il montaggio dell'editor: scaletta, tagli, card, scritte. null = tutte le scene in ordine */
   montaggio?: Montaggio | null;
+  /** le parole coi tempi veri, per file della voce: sottotitoli esatti invece che stimati */
+  parole?: Record<string, ParolaTempo[]>;
 }): Pacchetto {
   const [larghezzaRatio, altezzaRatio] = (opts.formato || "9:16").split(":").map(Number);
   const verticale = (larghezzaRatio || 9) < (altezzaRatio || 16);
@@ -151,7 +163,12 @@ export function costruisciPacchetto(opts: {
         // spezza in N): allora il sottotitolo è quello che si sente qui, non
         // la battuta intera — che su venti frammenti comparirebbe venti volte.
         const detto = (seg.parlato ?? "").trim() || (s?.speech ?? "");
-        const righe = mont.sottotitoli ? sottotitoli(detto, durataFrame) : [];
+        // Dalle parole vere quando «Togli i buchi» le ha lette: esatti.
+        // Altrimenti la stima di sempre, e `esatti` lo dichiara.
+        const voce = sorgenteVoce(s as ScenaPerMontaggio | null);
+        const esatte = mont.sottotitoli && voce && !opts.voceUnica
+          ? sottotitoliEsatti(opts.parole?.[voce], Math.max(0, seg.da ?? 0), durataSec) : [];
+        const righe = !mont.sottotitoli ? [] : esatte.length ? esatte : sottotitoli(detto, durataFrame);
         return {
           idx: i + 1, beat: s?.beat ?? "", tipo,
           src: s?.video_url ?? s?.start_image_url ?? null,
@@ -161,11 +178,14 @@ export function costruisciPacchetto(opts: {
           // rubber-hose perdonano e il lip-sync non serve.
           audio: opts.voceUnica ? null : (s?.audio_url ?? null),
           taglioDa: Math.round(Math.max(0, seg.da ?? 0) * FPS),
-          muto: seg.muta === true || !!opts.voceUnica,
+          // La voce separata SOSTITUISCE l'audio della clip: insieme erano due
+          // parlati sovrapposti (nativoMuto, la stessa regola dell'anteprima).
+          muto: nativoMuto(seg, s as ScenaPerMontaggio | null, !!opts.voceUnica),
           durata: durataFrame,
           speech: detto.trim(),
           sottotitoli: righe,
-          esatti: false,
+          esatti: esatte.length > 0,
+          ...(seg.zoom ? { zoom: seg.zoom } : {}),
           fade: seg.stacco === "morbido",
           // La copertura si risolve QUI in un src: il documento di montaggio
           // porta un id di scena, e un id non si puo' renderizzare.
@@ -177,6 +197,9 @@ export function costruisciPacchetto(opts: {
             if (!src) { avvisi.push(`La copertura del segmento ${i + 1} punta a una scena senza clip ne' frame: saltata.`); return null; }
             return {
               src,
+              // Un inserto di cui c'è solo il frame è un'IMMAGINE: dato a un
+              // lettore video, il render si fermava su quel pezzo.
+              tipo: cs?.video_url ? ("video" as const) : ("immagine" as const),
               taglioDa: Math.round(Math.max(0, c.da ?? 0) * FPS),
               durata: c.dura ? Math.max(1, Math.round(c.dura * FPS)) : durataFrame,
             };
@@ -212,9 +235,11 @@ export function costruisciPacchetto(opts: {
       // Con la voce unica i sottotitoli non si stimano: si leggono. Ogni
       // parola ha il suo istante vero, misurato sull'audio generato.
       const conVoce = !!opts.voceUnica && (s.vo_words?.length ?? 0) > 0 && s.vo_start != null;
+      const voce = sorgenteVoce(s as unknown as ScenaPerMontaggio);
+      const esatte = !conVoce && voce ? sottotitoliEsatti(opts.parole?.[voce], 0, durataFrame / FPS) : [];
       const righe = conVoce
         ? sottotitoliDaVoce(s.vo_words!, s.vo_start!)
-        : sottotitoli(s.speech ?? "", durataFrame);
+        : esatte.length ? esatte : sottotitoli(s.speech ?? "", durataFrame);
 
       return {
         idx: s.idx,
@@ -225,13 +250,13 @@ export function costruisciPacchetto(opts: {
         // scena non servono più e sovrapporle darebbe due parlati.
         audio: opts.voceUnica ? null : (s.audio_url ?? null),
         taglioDa: 0,
-        muto: !!opts.voceUnica,
+        muto: !!opts.voceUnica || !!s.audio_url,
         durata: conVoce
           ? Math.max(FPS, Math.round(((s.vo_end ?? 0) - (s.vo_start ?? 0)) * FPS))
           : durataFrame,
         speech: (s.speech ?? "").trim(),
         sottotitoli: righe,
-        esatti: conVoce,
+        esatti: conVoce || esatte.length > 0,
       };
     }),
   };
@@ -347,7 +372,9 @@ export type Scena = {
    * sempre muta: due audio sovrapposti non sono un montaggio, sono un
    * errore che si sente al primo ascolto.
    */
-  copertura?: { src: string; taglioDa?: number; durata?: number } | null;
+  copertura?: { src: string; tipo?: "video" | "immagine"; taglioDa?: number; durata?: number } | null;
+  /** l'avvicinamento dell'editor (1 = com'è): nasconde i tagli nel parlato */
+  zoom?: number;
 };
 export type Voce = { src: string; durata: number } | null;
 export type Scritta = {
@@ -433,9 +460,9 @@ const CardTesto: React.FC<{ scena: Scena }> = ({ scena }) => {
 
 // Un'immagine ferma per otto secondi è morta: un lento avvicinamento basta a
 // tenerla viva senza sembrare un effetto.
-const Immagine: React.FC<{ src: string; durata: number }> = ({ src, durata }) => {
+const Immagine: React.FC<{ src: string; durata: number; base?: number }> = ({ src, durata, base = 1 }) => {
   const frame = useCurrentFrame();
-  const zoom = interpolate(frame, [0, durata], [1, 1.08], { extrapolateRight: "clamp" });
+  const zoom = base * interpolate(frame, [0, durata], [1, 1.08], { extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ overflow: "hidden", background: "#000" }}>
       <Img src={src} style={{ width: "100%", height: "100%", objectFit: "cover", transform: \`scale(\${zoom})\` }} />
@@ -541,9 +568,9 @@ export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica, sottotitoliS
           <Sequence key={s.idx} from={inizio} durationInFrames={s.durata}>
             {s.tipo === "video" && s.src ? (
               <OffthreadVideo src={s.src} startFrom={s.taglioDa ?? 0} muted={s.muto === true}
-                style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                style={{ width: "100%", height: "100%", objectFit: "cover", transform: s.zoom ? \`scale(\${s.zoom})\` : undefined }} />
             ) : s.tipo === "immagine" && s.src ? (
-              <Immagine src={s.src} durata={s.durata} />
+              <Immagine src={s.src} durata={s.durata} base={s.zoom ?? 1} />
             ) : (
               <CardTesto scena={s} />
             )}
@@ -552,14 +579,20 @@ export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica, sottotitoliS
                 muta per costruzione — l'audio resta quello di sotto. */}
             {s.copertura?.src ? (
               <Sequence from={0} durationInFrames={s.copertura.durata ?? s.durata}>
-                <OffthreadVideo src={s.copertura.src} startFrom={s.copertura.taglioDa ?? 0} muted
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                {s.copertura.tipo === "immagine" ? (
+                  <Immagine src={s.copertura.src} durata={s.copertura.durata ?? s.durata} base={1} />
+                ) : (
+                  <OffthreadVideo src={s.copertura.src} startFrom={s.copertura.taglioDa ?? 0} muted
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                )}
               </Sequence>
             ) : null}
 
             {/* La voce separata copre la clip: serve quando il modello video
                 ha generato un audio che non ti convince. */}
-            {s.audio ? <Audio src={s.audio} /> : null}
+            {/* Dal punto di taglio: un pezzo dopo un taglio non ricomincia
+                la battuta da capo. */}
+            {s.audio ? <Audio src={s.audio} startFrom={s.taglioDa ?? 0} /> : null}
 
             {s.fade ? <FadeIn /> : null}
             <Sottotitoli righe={s.sottotitoli} stile={sottotitoliStile} />

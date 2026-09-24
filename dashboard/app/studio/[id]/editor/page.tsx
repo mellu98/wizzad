@@ -2,7 +2,8 @@ import Link from "next/link";
 import StudioEditor from "@/components/StudioEditor";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
-import { normalizzaMontaggio, type Montaggio, type ScenaPerMontaggio } from "@/lib/studio/montaggio";
+import { normalizzaMontaggio, type Montaggio } from "@/lib/studio/montaggio";
+import { scenePerMontaggio } from "@/lib/studio/montaggio-dati";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Montaggio — Studio" };
@@ -14,11 +15,11 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
   const pid = Number(id);
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
-  const [pRes, sRes] = await Promise.all([
+  // Le scene con la durata MISURATA dei file e le parole coi loro tempi: la
+  // stessa lettura del render, così l'anteprima non mente sul video.
+  const [pRes, dati] = await Promise.all([
     supabase.from("studio_projects").select("id, name, aspect_ratio, montaggio, vo_url").eq("id", pid).eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_scenes")
-      .select("id, idx, beat, speech, duration_s, video_url, start_image_url, audio_url, vo_start, vo_end, parent_scene_id")
-      .eq("project_id", pid).eq("brand", BRAND).order("idx"),
+    scenePerMontaggio(BRAND, pid),
   ]);
   const prog = pRes.data as { id: number; name: string; aspect_ratio: string | null; montaggio: unknown; vo_url: string | null } | null;
   if (!prog) {
@@ -33,7 +34,7 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
       </main>
     );
   }
-  const scene = ((sRes.data as ScenaPerMontaggio[]) ?? []);
+  const scene = dati.scene;
 
   // Un'ad senza scene non si monta: e la risposta giusta non è un editor
   // vuoto con una timeline di zero secondi — è dire dove si va a farle. Un
@@ -74,6 +75,8 @@ export default async function EditorPage({ params }: { params: Promise<{ id: str
       scene={scene}
       montaggioIniziale={montaggio}
       voceUnica={!!prog.vo_url}
+      voceUrl={prog.vo_url}
+      parole={dati.parole}
       senzaClip={senzaClip}
     />
   );

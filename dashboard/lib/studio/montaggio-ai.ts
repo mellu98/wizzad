@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
 import { chiamaClaude } from "@/lib/claude";
+import { scenePerMontaggio } from "./montaggio-dati";
 import { normalizzaMontaggio, riportaSfondi, riportaSegmenti, durataSegmento, type Montaggio, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montatore AI: propone, non applica.
@@ -34,15 +35,13 @@ export async function montaggioAI(opts: {
   if (!apiKey) return { ok: false, error: "Claude non è collegato: il montaggio si fa a mano qui accanto — i tagli funzionano lo stesso." };
   const model = config.model || "claude-sonnet-5";
 
-  const [pRes, sRes] = await Promise.all([
+  const [pRes, dati] = await Promise.all([
     supabase.from("studio_projects").select("name, angle, vo_url").eq("id", opts.progettoId).eq("brand", BRAND).maybeSingle(),
-    supabase.from("studio_scenes")
-      .select("id, idx, beat, speech, duration_s, video_url, start_image_url, audio_url, parent_scene_id, audio_mode")
-      .eq("project_id", opts.progettoId).eq("brand", BRAND).order("idx"),
+    scenePerMontaggio(BRAND, opts.progettoId),
   ]);
   const prog = pRes.data as { name: string; angle: string | null; vo_url: string | null } | null;
   if (!prog) return { ok: false, error: "Progetto inesistente" };
-  const scene = ((sRes.data as (ScenaPerMontaggio & { audio_mode: string | null })[]) ?? []);
+  const scene = dati.scene;
   if (scene.length === 0) return { ok: false, error: "Nessuna scena da montare" };
 
   // Il quadro dice al montatore quello che serve a decidere: chi parla e

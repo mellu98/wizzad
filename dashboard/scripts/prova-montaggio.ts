@@ -1,7 +1,8 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
 import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
-  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay, riportaSfondi, riportaSegmenti, coperturePossibili, dividiSegmento, type Segmento } from "../lib/studio/montaggio";
+  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay, riportaSfondi, riportaSegmenti, coperturePossibili, dividiSegmento, type Segmento,
+  sottotitoliDaParole, rigaAl, alternaZoom, nativoMuto, sorgenteVoce, ZOOM_MAX } from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -410,6 +411,8 @@ ok(riordinato[0].sfondo === undefined && riordinato[1].sfondo === "banda",
   const r = riportaSegmenti(proposta, prima);
   ok(r[0].tipo === "scena" && r[0].copertura?.scena_id === 1, "la copertura torna sul pezzo che il modello ha solo spostato");
   ok(r[1].tipo === "scena" && r[1].parlato === "seconda metà." && r[1].stacco === "morbido", "il frammento spostato riprende il suo parlato e il suo stacco");
+  const rz = riportaSegmenti([{ tipo: "scena", scena_id: 1, da: 3.9, a: 7.2 }], [{ tipo: "scena", scena_id: 1, da: 3.9, a: 7.2, zoom: 1.12 }]);
+  ok(rz[0].tipo === "scena" && rz[0].zoom === 1.12, "anche l'avvicinamento torna sul pezzo che il modello ha solo spostato");
   ok(r[2].tipo === "scena" && r[2].parlato === "Prima metà seconda metà.", "un pezzo che ne unisce due unisce anche il loro parlato");
   const intera = riportaSegmenti([{ tipo: "scena", scena_id: 2, da: 1 }], [{ tipo: "scena", scena_id: 2 }]);
   ok(intera[0].tipo === "scena" && !intera[0].parlato, "se prima la scena era intera non si inventa un parlato");
@@ -428,6 +431,46 @@ ok(riordinato[0].sfondo === undefined && riordinato[1].sfondo === "banda",
   ok(c.copertura?.dura === 1.5 && !d.copertura, "una copertura che finisce prima del taglio non passa alla seconda metà");
   const [e, f] = dividiSegmento({ tipo: "scena", scena_id: 1, da: 1, a: 5, parlato: "alfa beta gamma delta" }, 3, sc);
   ok(e.parlato === "alfa beta" && f.parlato === "gamma delta" && e.da === 1 && f.a === 5, "su un pezzo già tagliato si divide il suo parlato, non la battuta");
+}
+
+// ── La voce, le parole, lo zoom ──────────────────────────────────────────
+{
+  const conVoce = { audio_url: "voce", video_url: "clip" };
+  ok(sorgenteVoce(conVoce) === "voce" && sorgenteVoce({ audio_url: null, video_url: "clip" }) === "clip", "la voce che si sente: la traccia separata, altrimenti la clip");
+  ok(nativoMuto({ tipo: "scena", scena_id: 1 }, conVoce, false), "con la voce separata l'audio della clip tace");
+  ok(!nativoMuto({ tipo: "scena", scena_id: 1 }, { audio_url: null }, false), "senza, la clip si sente");
+  ok(nativoMuto({ tipo: "scena", scena_id: 1 }, { audio_url: null }, true), "con la voce unica tace sempre");
+  ok(nativoMuto({ tipo: "scena", scena_id: 1, muta: true }, { audio_url: null }, false), "«muta» tace");
+
+  const parole = [
+    { testo: "uno", da: 0.1, a: 0.3 }, { testo: "due", da: 0.35, a: 0.5 }, { testo: "tre", da: 0.55, a: 0.7 },
+    { testo: "quattro", da: 0.75, a: 1.0 },
+    { testo: "cinque", da: 2.0, a: 2.3 }, // dopo un respiro lungo
+    { testo: "sei", da: 4.9, a: 5.3 }, // a cavallo del taglio: centro 5,1
+  ];
+  const r = sottotitoliDaParole(parole, 0, 5);
+  ok(r.map((x) => x.testo).join("|") === "uno due tre|quattro|cinque", `gruppi da tre, spezzati sul respiro, la parola a cavallo va dove si sente di più: ${r.map((x) => x.testo).join("|")}`);
+  ok(Math.abs(r[0].da - 0.1) < 0.001 && Math.abs(r[0].a - 0.7) < 0.001, "tempi veri, relativi al pezzo");
+  const r2 = sottotitoliDaParole(parole, 1.8, 6);
+  ok(r2[0].testo === "cinque" && Math.abs(r2[0].da - 0.2) < 0.001, "da un pezzo tagliato più avanti, i tempi ripartono dal taglio");
+  ok(sottotitoliDaParole(null, 0, 5).length === 0 && sottotitoliDaParole(parole, 3, 3).length === 0, "senza parole o senza durata: niente (si stima)");
+  ok(rigaAl(r, 0.2) === "uno due tre" && rigaAl(r, 1.5) === null && rigaAl(r, 0.72) === "uno due tre", "la riga resta un soffio dopo la fine, mai nel buco lungo");
+  ok(rigaAl(r, 0.8) === "quattro", "quando comincia la parola dopo, vince quella che si sta dicendo");
+
+  const segs: Segmento[] = [
+    { tipo: "scena", scena_id: 1, a: 2 }, { tipo: "scena", scena_id: 1, da: 2.5, a: 4 }, { tipo: "scena", scena_id: 1, da: 4.5 },
+    { tipo: "scena", scena_id: 2 },
+    { tipo: "scena", scena_id: 3 }, { tipo: "scena", scena_id: 3, da: 3, zoom: 1.3 }, { tipo: "scena", scena_id: 3, da: 5, copertura: { scena_id: 9 } },
+  ];
+  const z = alternaZoom(segs);
+  const zz = z.segmenti.map((x) => (x.tipo === "scena" ? x.zoom ?? 1 : 0));
+  ok(zz.join(",") === "1,1.12,1,1,1,1.3,1", `alternato sui pezzi della stessa clip, mai sulla prima, uno zoom a mano resta, un pezzo coperto no: ${zz.join(",")}`);
+  ok(z.cambiati === 1, "conta solo quelli che ha cambiato lui");
+  const norm = normalizzaMontaggio({ segmenti: [{ tipo: "scena", scena_id: 1, zoom: 9 }, { tipo: "scena", scena_id: 1, zoom: 1 }, { tipo: "scena", scena_id: 1, zoom: "x" }] }, scene).montaggio.segmenti;
+  ok(norm[0].tipo === "scena" && norm[0].zoom === ZOOM_MAX && norm[1].tipo === "scena" && norm[1].zoom === undefined && norm[2].tipo === "scena" && norm[2].zoom === undefined,
+     "lo zoom arriva dal browser e si serra: mai oltre il massimo, 1 e i valori sporchi spariscono");
+  const [h1, h2] = dividiSegmento({ tipo: "scena", scena_id: 1, zoom: 1.12 }, 3, scene[0]);
+  ok(h1.zoom === 1.12 && h2.zoom === 1.12, "dividere un pezzo avvicinato tiene l'avvicinamento su entrambe le metà");
 }
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
