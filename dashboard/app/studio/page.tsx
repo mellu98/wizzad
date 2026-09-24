@@ -180,11 +180,14 @@ export default async function StudioPage() {
       {/* La porta è UNA pagina, non un modale: dodici ricette che dicono
           cosa serve e quanto costano, il materiale, la prima scena. Il
           wizard completo resta sotto «Decido tutto io» e nel ＋ qui sotto. */}
-      <Link className="st-banner" href="/studio/nuovo">
+      {/* La porta grande apre sulla domanda, non sul catalogo: «cosa vuoi
+          fare?», dieci ads e-commerce con cosa serve e cosa costa. Le
+          ricette restano un clic più in là, per chi sa già che formato vuole. */}
+      <Link className="st-banner" href="/studio/crea">
         <span className="st-banner-ic">＋</span>
         <span className="st-banner-t">
           <b>{t("Crea un'ad")}</b>
-          <em>{t("Scegli che ad vuoi, metti solo ciò che serve, guarda la prima scena — il resto lo decide la ricetta, e te lo scrive")}</em>
+          <em>{t("Scegli cosa vuoi ottenere — rifare l'ad di un concorrente, una persona che consiglia il prodotto, una VSL — e vedi subito cosa ti serve")}</em>
         </span>
       </Link>
 

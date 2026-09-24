@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { brandAttivo } from "@/lib/brand";
 import { getServerSupabase } from "@/lib/supabase";
 import { trascrivi, sintetizzaVoce, elevenConfig } from "@/lib/studio/elevenlabs";
+import { isolaVoce, effettoSonoro, cambiaVoce } from "@/lib/studio/elevenlabs-audio";
 import { avviaLipSync, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { risolviModello } from "@/lib/studio/models";
 import { linguaBrand } from "@/lib/lingua-attiva";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 // Gli strumenti singoli dello Studio: una funzione, un ingresso, un'uscita.
 //
@@ -18,8 +19,10 @@ export const maxDuration = 120;
 // spesa passa dal budget come sempre.
 
 type Body = {
-  azione?: "trascrivi" | "lipsync" | "stato" | "stima";
-  url?: string; video_url?: string; audio_url?: string; testo?: string; voce?: string; emozione?: string; job_id?: number;
+  azione?: "trascrivi" | "lipsync" | "stato" | "stima" | "isola" | "effetto" | "cambia_voce" | "recenti";
+  url?: string; link?: string; video_url?: string; audio_url?: string; testo?: string; voce?: string; emozione?: string; job_id?: number;
+  lingua?: string; parlanti?: boolean; num_parlanti?: number; eventi?: boolean;
+  durata?: number; loop?: boolean; aderenza?: number; togli_rumore?: boolean; tipo?: string;
 };
 
 export async function POST(req: Request) {
@@ -30,11 +33,74 @@ export async function POST(req: Request) {
 
   // ── Trascrivi: un video o un audio → testo e parole coi tempi ──────────
   if (body.azione === "trascrivi") {
+    const url = String(body.url ?? body.link ?? "").trim();
+    if (!url) return NextResponse.json({ ok: false, error: "Manca il file: carica un video o un audio, o incolla un link." }, { status: 400 });
+    // Solo https: a Scribe si passa un indirizzo che va a leggersi da solo,
+    // e un indirizzo qualunque non è un file.
+    if (!/^https:\/\/[^\s]+$/i.test(url)) {
+      return NextResponse.json({ ok: false, error: "Il link deve cominciare con https:// (YouTube, TikTok, o un file pubblico)." }, { status: 400 });
+    }
+    const nostro = /\.supabase\.co\/storage\//.test(url);
+    const lingua = String(body.lingua ?? "").trim().toLowerCase();
+    const tr = await trascrivi(url, {
+      linkEsterno: !nostro,
+      lingua: /^[a-z]{2,3}$/.test(lingua) ? lingua : null,
+      parlanti: body.parlanti === true,
+      numParlanti: Number(body.num_parlanti) || null,
+      eventi: body.eventi === true,
+    });
+    if (!tr.ok) {
+      const suggerimento = nostro ? "" : " Se il link non si apre senza login, scarica il video e caricalo come file.";
+      return NextResponse.json({ ok: false, error: `Trascrizione non riuscita: ${tr.error}.${suggerimento}` }, { status: 400 });
+    }
+    return NextResponse.json({
+      ok: true, testo: tr.testo ?? "", parole: tr.parole ?? [], eventi: tr.eventi ?? [],
+      lingua: tr.lingua ?? null, lingua_probabilita: tr.linguaProbabilita ?? null, durata: tr.durata ?? null,
+      caratteri: (tr.testo ?? "").length,
+    });
+  }
+
+  // ── Isola la voce: via rumore, stanza e musica ─────────────────────────
+  if (body.azione === "isola") {
     const url = String(body.url ?? "").trim();
-    if (!url) return NextResponse.json({ ok: false, error: "Manca il file: carica un video o un audio." }, { status: 400 });
-    const tr = await trascrivi(url);
-    if (!tr.ok) return NextResponse.json({ ok: false, error: `Trascrizione non riuscita: ${tr.error}` }, { status: 400 });
-    return NextResponse.json({ ok: true, testo: tr.testo ?? "", parole: tr.parole ?? [], caratteri: (tr.testo ?? "").length });
+    if (!url) return NextResponse.json({ ok: false, error: "Carica l'audio o il video da pulire." }, { status: 400 });
+    const r = await isolaVoce(url);
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, url: r.url, asset_id: r.assetId });
+  }
+
+  // ── Effetto sonoro da una descrizione ──────────────────────────────────
+  if (body.azione === "effetto") {
+    const r = await effettoSonoro({
+      testo: String(body.testo ?? ""),
+      durata: body.durata != null && String(body.durata) !== "" ? Number(body.durata) : null,
+      loop: body.loop === true,
+      aderenza: body.aderenza != null && String(body.aderenza) !== "" ? Number(body.aderenza) : null,
+    });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, url: r.url, asset_id: r.assetId });
+  }
+
+  // ── Cambia voce: stessa recitazione, voce del brand ─────────────────────
+  if (body.azione === "cambia_voce") {
+    const url = String(body.url ?? "").trim();
+    if (!url) return NextResponse.json({ ok: false, error: "Carica la registrazione da rifare con un'altra voce." }, { status: 400 });
+    const r = await cambiaVoce({ fileUrl: url, voiceId: String(body.voce ?? "").trim() || null, togliRumore: body.togli_rumore === true });
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });
+    return NextResponse.json({ ok: true, url: r.url, asset_id: r.assetId });
+  }
+
+  // ── Gli ultimi audio fatti con uno strumento: non si perdono ricaricando ─
+  if (body.azione === "recenti") {
+    const tipo = String(body.tipo ?? "").trim();
+    let q = supabase.from("studio_assets").select("id, url, prompt, op, created_at")
+      .eq("brand", BRAND).eq("kind", "audio").like("op", "strumento:%")
+      .eq("archiviata", false)
+      .order("id", { ascending: false }).limit(12);
+    if (["isola", "effetto", "cambia_voce"].includes(tipo)) q = q.eq("op", `strumento:${tipo}`);
+    const { data, error } = await q;
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: true, audio: data ?? [] });
   }
 
   // ── Quanto costa un lip-sync, prima di premere ─────────────────────────

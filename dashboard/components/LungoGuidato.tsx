@@ -17,6 +17,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/components/LinguaProvider";
 import type { PianoLungo, Copertura } from "@/lib/studio/lungo";
+import { prendiCopione } from "@/lib/passamano";
 
 type Avatar = { id: string; nome: string; genere: "avatar" | "foto"; anteprima: string | null };
 type Voce = { id: string; nome: string; lingua: string; anteprima: string | null };
@@ -29,6 +30,11 @@ export default function LungoGuidato(props: {
 }) {
   const t = useT();
   const [copione, setCopione] = useState("");
+  // Il copione passato da «Riadatta» o «Trascrivi»: arriva già incollato.
+  useEffect(() => {
+    const passato = prendiCopione();
+    if (passato) setCopione((t) => t.trim() ? t : passato.testo);
+  }, []);
   const [nome, setNome] = useState("");
   const [formato, setFormato] = useState<"9:16" | "1:1" | "16:9">("9:16");
   const [avatar, setAvatar] = useState<Avatar[]>([]);

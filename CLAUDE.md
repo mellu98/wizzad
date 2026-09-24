@@ -697,6 +697,24 @@ Contato, non immaginato: otto modi di creare un'ad sparsi su due pagine (il wiza
 
 Dallo stesso giro: **«da dirigere» è un'azione** — il prossimo passo dello Storyboard scrive le regie mancanti una alla volta (solo dove mancano; «Rivedi tutte» resta per riscriverle), e «Genera tutto» senza regie lo propone invece di fermarsi; il **nome dell'ad si cambia** dal breadcrumb (`azione: rinomina`, riletta); gli **avatar senza foto** sono marcati nel wizard e bloccati dove lo stile vive sul volto — scoprirlo alla prima clip è il modo più caro. «Decido tutto io» apre il wizard completo nella stessa pagina (`apriSubito`): la strada lunga esiste, non è la porta.
 
+### «Cosa vuoi fare» — l'ingresso per esito
+
+`/studio/crea`, prima voce della nav e porta del banner «Crea un'ad». Le ricette dicono *come* si gira un'ad; qui si parte da *cosa vuole* chi entra, con le sue parole: dieci ads che un **e-commerce su prodotto fisico** fa davvero (rifare l'ad di un concorrente, ho già il testo, scrivimela da zero, una persona che consiglia il prodotto, unboxing, voce fuori campo, come funziona, VSL lunga, statiche, un'altra lingua). Catalogo in `lib/studio/casistiche.ts` (**puro**, prove in `scripts/prova-casistiche.ts`).
+
+Una casistica **non è un secondo modo di fare un'ad**: è un indice sopra i percorsi che esistono. Porta alla ricetta preselezionata (`/studio/nuovo?ricetta=…`, che apre direttamente il passo giusto) o al percorso guidato. Ogni card dice cosa porti, cosa esce, i passi (al massimo quattro: di più, il percorso è troppo lungo), il tempo, e **se si può partire adesso**: `prontezza()` (`lib/studio/prontezza-conti.ts`, puro) confronta cosa serve con lo stato del brand, letto una volta da `statoCollegamenti()` (`lib/studio/prontezza.ts`). Se manca qualcosa il bottone non porta al percorso: porta a sistemarlo. Scoprirlo al passo due è lo stesso errore detto nel momento peggiore.
+
+Le prove tengono i cataloghi onesti: una ricetta rinominata, una casistica che non dichiara il volto che la sua ricetta esige, un prezzo scritto a mano in una card — nessuno dei tre lo vede il typecheck.
+
+### Gli strumenti singoli — una funzione, una pagina
+
+`/studio/strumenti` (indice) e `/studio/strumenti/<id>`, catalogo in `lib/studio/strumenti.ts`. Stavano sotto IMPOSTAZIONI, dentro una pagina a schede: una funzione che si trova aprendo una scheda in un posto dove nessuno cerca un lavoro da fare è una funzione nascosta. Ora hanno un gruppo di nav loro (STRUMENTI) e ogni pagina apre con porti / esce / costo e cosa manca, prima del modulo.
+
+- **Riadatta un testo** (`/api/studio/riadatta`, regole e controlli in `lib/studio/riadatta.ts`, **puro**, prove in `scripts/prova-riadatta.ts`): un testo — tuo, di un concorrente diretto o indiretto, di un altro settore — o il video da cui trascriverlo diventa il copione del nostro prodotto, una battuta per riga. È la dottrina di `copy/riscrivi-competitor` portata a un'uscita *da girare*. I controlli si contano e si ricalcolano nel browser mentre si corregge: **numeri dell'originale che non sono nella Bibbia**, **somiglianza ≥ `SOGLIA_COPIA`** (è una copia con un altro nome), durata fuori formato, buchi `[MANCA: …]`. Finché un blocco resta, «Fanne un'ad» è spento e dice perché. La durata è `durataTesto` del formato lungo, non una stima sua: due stime dello stesso copione vorrebbero dire che una pagina mente.
+- **Trascrivi** (speech to text, `trascrivi()` in `elevenlabs.ts` con `OpzioniTrascrizione`): file o link (YouTube/TikTok via `source_url`; i file del nostro storage restano su `cloud_storage_url`), lingua, chi parla (`diarize`), eventi sonori. SRT, VTT e TXT si costruiscono **nel browser** da `lib/studio/trascrizione-export.ts` (**puro**, prove in `scripts/prova-trascrizione-export.ts`), che riusa `righeDaParole` del Clipping: `additional_formats` dell'API non ha uno schema verificabile, e un campo inventato fa perdere la trascrizione per avere il sottotitolo. Chi chiamava `trascrivi(url)` ottiene quello di prima: le parole restano solo parole, eventi e parlanti arrivano a parte.
+- **Voce da testo**, **Cambia voce** (`/v1/speech-to-speech`), **Pulisci l'audio** (`/v1/audio-isolation`), **Effetti sonori** (`/v1/sound-generation`), **Ridoppia una clip**. Gli audio di ElevenLabs stanno in `lib/studio/elevenlabs-audio.ts`: il file di partenza si legge **solo dal nostro storage** (`eNostroStorage`: una funzione server che scarica un indirizzo qualunque è una porta sulla rete di chi la ospita), il risultato va nello storage e in libreria (`op = strumento:<tipo>`), e la pagina mostra gli ultimi fatti — un file che vive solo nella risposta si perde alla prima ricarica.
+
+Il testo passa da uno strumento all'altro (Trascrivi → Riadatta → Nuova ad, auto, lungo, voce fuori campo) con `lib/passamano.ts`: sessione del browser, letto una volta, scade in mezz'ora. È una comodità, non uno stato: senza sessione la pagina si apre vuota come sempre.
+
 ### La Direzione — il passo zero di ogni ad
 
 Le impostazioni che valgono per l'ad INTERA stanno nel primo passo della pipeline (`Direzione`), non sparse sopra ogni schermata: come parla, in che mondo, con che volti, con che motori. Le altre schermate fanno una cosa sola — il copione, la regia, le clip.
@@ -1638,6 +1656,8 @@ Le ads si **incollano** — Ctrl+V con uno screenshot negli appunti carica il fi
 - niente spesa e niente impression sulle commerciali: c'è `eu_total_reach`, un totale senza andamento;
 - il **token è di piattaforma e si presta a tutti** — è la terza categoria di credenziale, distinta da `meta` (dati privati di un'azienda, mai condivisi) e dai motori a pool: l'archivio è pubblico e la verifica d'identità è sulla nostra società;
 - il **tetto di ~200 chiamate all'ora è dell'app**, quindi condiviso: si registra in `ref_sync`, si legge da `v_adlibrary_tetto`, e il turno fra i brand è a rotazione come nella coda delle generazioni.
+
+**Senza token l'archivio si usa lo stesso, da link.** `lib/adlibrary/link.ts` (**puro**, prove in `scripts/prova-adlibrary-link.ts`): il campo della pagina accetta il **link** dell'archivio e ne legge il page id — nessuno sa dove trovare «il page id (solo numeri)», tutti hanno in mano il link che stanno guardando; un link di una singola ad o di un post non contiene la pagina, e lo si dice invece di indovinare. La ricerca per parola e paese **apre** l'archivio pubblico già filtrato: non si interroga né si raschia niente. Il token serve a misurare nel tempo, guardare cosa gira oggi è un link.
 
 Le ads si incollano o si caricano **anche** quando l'API c'è, e ogni riga dichiara la sua `fonte` — stessa posizione già presa per gli account seguiti nel Clipping.
 

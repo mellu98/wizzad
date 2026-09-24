@@ -258,8 +258,14 @@ export async function vocePiena(opts: {
  * tempi PAROLA PER PAROLA — è quello che rende possibile allineare le scene
  * alla voce invece di stimarle.
  */
-export async function trascrivi(fileUrl: string): Promise<{
-  ok: boolean; testo?: string; parole?: ParolaScribe[]; error?: string;
+export async function trascrivi(fileUrl: string, opts: OpzioniTrascrizione = {}): Promise<{
+  ok: boolean; testo?: string;
+  /** solo le parole pronunciate: è quello che allineamento e montaggio si aspettano */
+  parole?: (ParolaScribe & { parlante?: string | null })[];
+  /** i suoni che non sono parole — «(risata)», «(musica)» — tenuti a parte */
+  eventi?: { testo: string; da: number; a: number; parlante: string | null }[];
+  lingua?: string | null; linguaProbabilita?: number | null; durata?: number | null;
+  error?: string;
 }> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato" };
@@ -269,7 +275,16 @@ export async function trascrivi(fileUrl: string): Promise<{
     // limiti di memoria proprio sui riferimenti più utili.
     const form = new FormData();
     form.append("model_id", "scribe_v1");
-    form.append("cloud_storage_url", fileUrl);
+    // Un link esterno (YouTube, TikTok, una pagina) va in `source_url`, che
+    // li accetta; i file nel nostro storage restano su `cloud_storage_url`,
+    // la strada provata da mesi.
+    form.append(opts.linkEsterno ? "source_url" : "cloud_storage_url", fileUrl);
+    if (opts.lingua) form.append("language_code", opts.lingua);
+    if (opts.parlanti) form.append("diarize", "true");
+    if (opts.parlanti && opts.numParlanti && opts.numParlanti >= 1 && opts.numParlanti <= 32) {
+      form.append("num_speakers", String(Math.round(opts.numParlanti)));
+    }
+    if (opts.eventi !== undefined) form.append("tag_audio_events", opts.eventi ? "true" : "false");
     const res = await fetch(`${BASE}/v1/speech-to-text`, {
       method: "POST", headers: { "xi-api-key": cfg.key }, body: form,
     });
@@ -278,16 +293,48 @@ export async function trascrivi(fileUrl: string): Promise<{
       return { ok: false, error: `Scribe HTTP ${res.status}: ${txt.slice(0, 160)}` };
     }
     const j = await res.json() as {
-      text?: string;
-      words?: { text?: string; word?: string; start?: number; end?: number; type?: string }[];
+      text?: string; language_code?: string; language_probability?: number; audio_duration_secs?: number;
+      words?: { text?: string; word?: string; start?: number; end?: number; type?: string; speaker_id?: string }[];
     };
     // Scribe marca anche gli spazi: si tengono solo le parole vere.
     const parole = (j.words ?? [])
       .filter((w) => (w.type ?? "word") === "word")
-      .map((w) => ({ testo: String(w.text ?? w.word ?? "").trim(), da: Number(w.start ?? 0), a: Number(w.end ?? 0) }))
+      .map((w) => ({
+        testo: String(w.text ?? w.word ?? "").trim(), da: Number(w.start ?? 0), a: Number(w.end ?? 0),
+        parlante: w.speaker_id ?? null,
+      }))
       .filter((w) => w.testo);
-    return { ok: true, testo: j.text ?? "", parole };
+    const eventi = (j.words ?? [])
+      .filter((w) => w.type === "audio_event")
+      .map((w) => ({
+        testo: String(w.text ?? "").trim(), da: Number(w.start ?? 0), a: Number(w.end ?? 0),
+        parlante: w.speaker_id ?? null,
+      }))
+      .filter((w) => w.testo);
+    return {
+      ok: true, testo: j.text ?? "", parole, eventi,
+      lingua: j.language_code ?? null, linguaProbabilita: j.language_probability ?? null,
+      durata: j.audio_duration_secs ?? null,
+    };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
+
+/**
+ * Le opzioni che la pagina Trascrivi espone, con i nomi dell'API a fianco.
+ * Tutte facoltative: chi chiama `trascrivi(url)` come prima ottiene quello
+ * che otteneva prima.
+ */
+export type OpzioniTrascrizione = {
+  /** codice ISO della lingua (`it`, `en`…); vuoto = la riconosce da sola — `language_code` */
+  lingua?: string | null;
+  /** separa chi parla — `diarize` */
+  parlanti?: boolean;
+  /** quanti parlanti ci sono, se lo sai (1–32) — `num_speakers` */
+  numParlanti?: number | null;
+  /** marca risate, applausi, musica — `tag_audio_events` */
+  eventi?: boolean;
+  /** l'URL è un link esterno (YouTube, TikTok…), non un file nel nostro storage — `source_url` */
+  linkEsterno?: boolean;
+};

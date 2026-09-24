@@ -17,6 +17,7 @@ import { STILI_AD } from "@/lib/studio/styles";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
 import { leggiJson } from "@/lib/leggi-json";
+import { prendiCopione } from "@/lib/passamano";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
 type Scelte = {
@@ -43,6 +44,11 @@ export default function AutoGuidato({ avatars, costoImg, costoClip, linguaBrand 
   linguaBrand?: string;
 }) {
   const [copy, setCopy] = useState("");
+  // Il copione passato da «Riadatta» o «Trascrivi»: arriva già incollato.
+  useEffect(() => {
+    const passato = prendiCopione();
+    if (passato) setCopy((t) => t.trim() ? t : passato.testo);
+  }, []);
   const [lingua, setLingua] = useState("");
   const [scelte, setScelte] = useState<Scelte | null>(null);
   const [avvisi, setAvvisi] = useState<string[]>([]);

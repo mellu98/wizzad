@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { leggiJson } from "@/lib/leggi-json";
+import { leggiLinkLibreria, linkRicerca } from "@/lib/adlibrary/link";
 
 // L'Ad Library dentro il Brandtracker.
 //
@@ -44,9 +45,18 @@ export default function AdLibraryPannello() {
     return leggiJson(r);
   }, []);
 
+  // La ricerca nell'archivio pubblico: funziona anche senza token, perché
+  // apre il sito di Meta già filtrato invece di interrogarne l'API.
+  const [parola, setParola] = useState("");
+  const [paese, setPaese] = useState("IT");
+  // Cosa si è capito dal link incollato nel campo della pagina.
+  const [letto, setLetto] = useState<string | null>(null);
+
   const carica = useCallback(async () => {
     const j = await chiama({ azione: "stato" }).catch(() => null);
-    if (!j?.ok) return;
+    // Se lo stato non si legge il pannello si mostra lo stesso, scollegato,
+    // con il motivo: restare `null` lo faceva sparire senza dire niente.
+    if (!j?.ok) { setCollegata(false); setMsg(j?.error ? `Stato dell'archivio non leggibile: ${j.error}` : null); return; }
     setCollegata(Boolean(j.collegata));
     setTetto(j.tetto as Tetto);
     setToken((j.token as Token) ?? null);
@@ -68,6 +78,22 @@ export default function AdLibraryPannello() {
     setPid(""); setNome("");
     if (j.muti?.length) setMsg(`Aggiunta. ${j.muti.join(", ")}: fuori dall'UE l'archivio non espone le ads commerciali, quindi non sono stati inclusi.`);
     void carica();
+  }
+
+  // Si incolla il LINK che si ha in mano: il page id si legge da lì. Un link
+  // di una singola ad non contiene la pagina, e lo si dice invece di
+  // indovinare.
+  function leggiCampo(v: string) {
+    const l = leggiLinkLibreria(v);
+    if (l?.tipo === "pagina") {
+      setPid(l.pageId);
+      setLetto(/^\d+$/.test(v.trim()) ? null : `Page id letto dal link: ${l.pageId}`);
+      return;
+    }
+    setPid(v);
+    setLetto(l?.tipo === "ad"
+      ? "Questo è il link di una sola ad. Aprila, premi il nome del brand («Vedi tutte le ads») e incolla quel link."
+      : l?.tipo === "ricerca" ? "Questo è il link di una ricerca: apri la pagina del brand e incolla quel link." : null);
   }
 
   async function togli(id: number) {
@@ -114,6 +140,17 @@ export default function AdLibraryPannello() {
           : <span className="tk-bad">non collegata</span>}
       </div>
 
+      <form className="adl-cerca" onSubmit={(e) => { e.preventDefault(); if (parola.trim()) window.open(linkRicerca(parola, paese), "_blank", "noopener"); }}>
+        <label className="adl-cerca-l" htmlFor="adl-parola">Cerca cosa gira adesso</label>
+        <input id="adl-parola" className="tk-input" value={parola} onChange={(e) => setParola(e.target.value)}
+          placeholder="Una parola: il prodotto, il problema, il nome di un concorrente" />
+        <select className="tk-input" value={paese} onChange={(e) => setPaese(e.target.value)} aria-label="Paese">
+          {["IT", "ES", "FR", "DE", "PT", "NL", "BE", "AT", "GB"].map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <button className="tk-btn" type="submit" disabled={!parola.trim()}>Apri nell&apos;archivio ↗</button>
+        <span className="tk-muted">Funziona senza token: apre l&apos;archivio pubblico di Meta già filtrato. Trovato un brand, copia il link della sua pagina e seguilo qui sotto.</span>
+      </form>
+
       {!collegata ? (
         <p className="adl-nota">
           È l&apos;archivio pubblico che il DSA obbliga Meta a pubblicare, e da qui arriva la cosa che
@@ -123,6 +160,13 @@ export default function AdLibraryPannello() {
           va in <a href="/integrazioni">Integrazioni → Meta Ad Library</a>. Il token è uno per tutta
           la piattaforma: l&apos;archivio è pubblico, non sono dati di nessun cliente.
         </p>
+      ) : null}
+      {!collegata ? (
+        <ol className="adl-passi">
+          <li>Su <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">developers.facebook.com</a> crea un&apos;app di tipo «Business».</li>
+          <li>Completa la conferma d&apos;identità su <a href="https://www.facebook.com/ID" target="_blank" rel="noreferrer">facebook.com/ID</a>: senza, l&apos;archivio non risponde (richiede qualche giorno).</li>
+          <li>Genera un token dal Graph API Explorer e incollalo in <a href="/integrazioni">Integrazioni → Meta Ad Library</a>.</li>
+        </ol>
       ) : (
         <>
           <p className="adl-nota">
@@ -144,8 +188,8 @@ export default function AdLibraryPannello() {
                 <option key={b.id} value={b.id}>{b.nome} — {b.relazione}</option>
               ))}
             </select>
-            <input className="tk-input" value={pid} onChange={(e) => setPid(e.target.value)}
-              placeholder="Page id della pagina Meta (solo numeri)" inputMode="numeric" />
+            <input className="tk-input" value={pid} onChange={(e) => leggiCampo(e.target.value)}
+              placeholder="Link della pagina nell'Ad Library (o il page id)" />
             <input className="tk-input" value={nome} onChange={(e) => setNome(e.target.value)}
               placeholder="Nome, per riconoscerla" />
             <button className="tk-btn" type="button" onClick={() => void aggiungi()}
@@ -157,6 +201,7 @@ export default function AdLibraryPannello() {
               {busy ? "…" : "↻ Sincronizza"}
             </button>
           </div>
+          {letto && <p className="adl-nota" role="status">{letto}</p>}
 
           {seguiti.length === 0 && (
             <p className="adl-nota">

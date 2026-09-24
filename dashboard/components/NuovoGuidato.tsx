@@ -20,7 +20,7 @@
 // `/importa`, `/auto`): un percorso parallelo con regole sue sarebbe un
 // secondo posto dove i bug si nascondono.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import ProvaPilota from "@/components/ProvaPilota";
@@ -33,6 +33,7 @@ import {
 import { stileById } from "@/lib/studio/styles";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
 import { leggiJson } from "@/lib/leggi-json";
+import { prendiCopione, lasciaCopione } from "@/lib/passamano";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
 
@@ -49,7 +50,9 @@ async function post(url: string, body: unknown) {
   return leggiJson(r).catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
 }
 
-export default function NuovoGuidato({ avatars: avatarsIniziali, stato: statoIniziale, costoImg, costoClip, linguaBrand, angoli, cartelle, recenti }: {
+export default function NuovoGuidato({ avatars: avatarsIniziali, stato: statoIniziale, costoImg, costoClip, linguaBrand, angoli, cartelle, recenti, iniziale }: {
+  /** la ricetta da aprire subito: arriva da «Cosa vuoi fare» (`?ricetta=`) */
+  iniziale?: string | null;
   avatars: Avatar[];
   stato: StatoBrand;
   costoImg: number; costoClip: number;
@@ -94,6 +97,25 @@ export default function NuovoGuidato({ avatars: avatarsIniziali, stato: statoIni
     if (r.serve.avatar !== "no" && conFoto.length === 1 && avatarId === null) setAvatarId(conFoto[0].id);
     if (r.serve.avatar === "no") setAvatarId(null);
   }
+
+  // Arrivando da «Cosa vuoi fare» la scelta è già fatta: si apre la ricetta
+  // e, se il copione è stato passato da «Riadatta» o «Trascrivi», lo si
+  // trova già incollato. Rifare la domanda a chi ha appena risposto è il
+  // gesto che fa sembrare un prodotto un labirinto.
+  useEffect(() => {
+    const passato = prendiCopione();
+    if (passato) setCopy(passato.testo);
+    const r = ricettaById(iniziale);
+    if (!r) return;
+    scegli(r);
+    if (r.esecuzione.tipo === "guidato") {
+      if (passato) lasciaCopione(passato.testo, passato.da);
+      router.push(r.esecuzione.href);
+      return;
+    }
+    if (r.esecuzione.tipo !== "personalizza") setPasso(2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function avanti() {
     if (!ricetta) return;

@@ -13,7 +13,8 @@ export const metadata = { title: "Nuova ad — Studio" };
 // Lo stato del brand si legge QUI, una volta: cosa manca (motore, Claude,
 // tetto, volti con foto) si dice prima di scegliere, non alla prima scena
 // che fallisce.
-export default async function NuovoPage() {
+export default async function NuovoPage({ searchParams }: { searchParams: Promise<{ ricetta?: string }> }) {
+  const { ricetta } = await searchParams;
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
   const [avRes, cfg, claude, budRes, costoImg, costoClip, linguaDelBrand, angRes, cartRes, recentiRes] = await Promise.all([
@@ -55,6 +56,7 @@ export default async function NuovoPage() {
       angoli={angoli}
       cartelle={((cartRes.data as { id: number; name: string }[]) ?? [])}
       recenti={recenti}
+      iniziale={ricetta ?? null}
     />
   );
 }

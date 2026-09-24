@@ -19,6 +19,7 @@ import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
 import { leggiJson } from "@/lib/leggi-json";
+import { prendiCopione } from "@/lib/passamano";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
@@ -74,6 +75,11 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
   const [lingua, setLingua] = useState("");
   const [nome, setNome] = useState("");
   const [testo, setTesto] = useState("");
+  // Il copione passato da «Riadatta» o «Trascrivi»: arriva già incollato.
+  useEffect(() => {
+    const passato = prendiCopione();
+    if (passato) setTesto((t) => t.trim() ? t : passato.testo);
+  }, []);
   const [scene, setScene] = useState<Scena[]>([]);
   const [secondi, setSecondi] = useState(0);
   const [avvisi, setAvvisi] = useState<string[]>([]);

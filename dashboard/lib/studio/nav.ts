@@ -12,7 +12,7 @@
 // component (Sidebar via navPerPiano è client, ma il file resta puro) e da
 // uno client senza differenze.
 
-export type GruppoNav = "lavoro" | "crea" | "materiale" | "regole";
+export type GruppoNav = "lavoro" | "crea" | "strumenti" | "materiale" | "regole";
 
 /**
  * Come si chiama ogni gruppo quando lo si mostra. Sono i titoli che una
@@ -25,6 +25,7 @@ export type GruppoNav = "lavoro" | "crea" | "materiale" | "regole";
 export const ETICHETTA_GRUPPO: Record<GruppoNav, string> = {
   lavoro: "OGNI GIORNO",
   crea: "CREA",
+  strumenti: "STRUMENTI",
   materiale: "IL TUO MATERIALE",
   regole: "IMPOSTAZIONI",
 };
@@ -76,6 +77,12 @@ export type VoceNav = {
 export const NAV_STUDIO: VoceNav[] = [
   // — OGNI GIORNO: il giro che si apre dieci volte al giorno. Tre voci, non
   //   dieci: in una lista lunga si rilegge ogni riga per trovare la stessa.
+  // L'ingresso per ESITO: dieci ads che un e-commerce fa davvero, e per
+  // ognuna cosa serve e se si può partire adesso. Sta in cima perché è la
+  // domanda con cui si entra — «cosa voglio fare?» — non il nome di un
+  // reparto.
+  { id: "crea", href: "/studio/crea", etichetta: "Cosa vuoi fare", icona: "◇", gruppo: "lavoro", rail: true,
+    nota: "dieci ads: scegli il risultato" },
   { id: "ads", href: "/studio", etichetta: "Le tue ads", icona: "▤", gruppo: "lavoro", esatta: true, rail: true,
     nota: "tutto quello che hai prodotto" },
   // L'ingresso unico: le ricette. I percorsi guidati (podcast, autority,
@@ -98,6 +105,23 @@ export const NAV_STUDIO: VoceNav[] = [
   { id: "genera", href: "/studio/genera", etichetta: "Genera", icona: "✦", gruppo: "crea", rail: true,
     nota: "un'immagine sola, prompt libero" },
 
+  // — STRUMENTI: una funzione alla volta, senza aprire un progetto. Stavano
+  //   dentro IMPOSTAZIONI, cioè nel posto dove nessuno cerca una cosa da
+  //   fare, e dentro una pagina a schede, cioè dietro un secondo clic. Ora
+  //   ognuno ha la sua pagina; l'indice li mostra tutti e sette.
+  { id: "strumenti", href: "/studio/strumenti", etichetta: "Tutti gli strumenti", icona: "⚒", gruppo: "strumenti", esatta: true, rail: true,
+    nota: "una funzione alla volta, senza progetto" },
+  { id: "riadatta", href: "/studio/strumenti/riadatta", etichetta: "Riadatta un testo", icona: "⇆", gruppo: "strumenti",
+    nota: "un copy altrui diventa il tuo copione" },
+  { id: "trascrivi", href: "/studio/strumenti/trascrivi", etichetta: "Trascrivi", icona: "✎", gruppo: "strumenti",
+    nota: "da video o link a testo, SRT e VTT" },
+  { id: "voce-testo", href: "/studio/strumenti/voce", etichetta: "Voce da testo", icona: "♫", gruppo: "strumenti",
+    nota: "un testo letto con la voce del brand" },
+  { id: "effetti", href: "/studio/strumenti/effetti", etichetta: "Effetti sonori", icona: "✺", gruppo: "strumenti",
+    nota: "un suono da una descrizione" },
+  { id: "isola", href: "/studio/strumenti/isola", etichetta: "Pulisci l'audio", icona: "◌", gruppo: "strumenti",
+    nota: "via rumore e musica: resta la voce" },
+
   // — IL TUO MATERIALE: il magazzino da cui il lavoro pesca. Non è «dove si
   //   lavora»: è quello con cui si lavora.
   { id: "libreria", href: "/studio/libreria", etichetta: "Libreria", icona: "▣", gruppo: "materiale", rail: true,
@@ -118,8 +142,6 @@ export const NAV_STUDIO: VoceNav[] = [
     nota: "cosa non torna, prima di pubblicare" },
   { id: "motori", href: "/studio/motori", etichetta: "Motori e budget", icona: "⚙", gruppo: "regole", rail: true, teaser: true,
     nota: "chi genera, e quanto stai spendendo" },
-  { id: "strumenti", href: "/studio/strumenti", etichetta: "Strumenti", icona: "⚒", gruppo: "regole",
-    nota: "trascrivi, incidi una voce, ridoppia" },
   { id: "mcp", href: "/studio/collegamenti", etichetta: "Claude via MCP", icona: "✳", gruppo: "regole", teaser: true,
     nota: "usa Jarvis da Claude Desktop" },
   // Discovery NON è qui di proposito: è un placeholder «A BREVE», non una
@@ -127,7 +149,7 @@ export const NAV_STUDIO: VoceNav[] = [
   // navigazione — mostrarla in menu promette una stanza che non c'è ancora.
 ];
 
-export const GRUPPI_NAV: GruppoNav[] = ["lavoro", "crea", "materiale", "regole"];
+export const GRUPPI_NAV: GruppoNav[] = ["lavoro", "crea", "strumenti", "materiale", "regole"];
 
 /** L'href è "dentro" quando il pathname lo eguaglia, o ne è un discendente —
  *  salvo le voci `esatta`, che si accendono solo sul percorso esatto. */
