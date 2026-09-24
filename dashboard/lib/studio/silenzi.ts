@@ -81,6 +81,17 @@ export const RESPIRO = 0.18;
  */
 export const MINIMO = 0.25;
 
+/**
+ * Un pezzo più corto di così non si lascia da solo fra due tagli.
+ *
+ * Misurato dal vivo sul podcast di anti-bruxismo: in fondo a una clip la
+ * parola «Onyx» restava isolata in un pezzo da mezzo secondo — un lampo, con
+ * lo stacco (e lo zoom) prima e dopo. A schermo non si legge come ritmo: si
+ * legge come un errore. Il taglio che lo isolerebbe non si fa, e quella
+ * pausa resta: si perdono pochi decimi, si evita un salto che si vede.
+ */
+export const PEZZO_MIN = 0.8;
+
 const arrotonda = (x: number) => Math.round(x * 100) / 100;
 
 /**
@@ -93,7 +104,7 @@ const arrotonda = (x: number) => Math.round(x * 100) / 100;
  */
 export function togliIBuchi(
   parole: Parola[],
-  opts: { durata: number; soglia?: number; respiro?: number; minimo?: number },
+  opts: { durata: number; soglia?: number; respiro?: number; minimo?: number; pezzoMin?: number },
 ): Stretta {
   const durata = Math.max(0.1, opts.durata);
   const soglia = Math.max(0.1, opts.soglia ?? SOGLIA);
@@ -146,14 +157,36 @@ export function togliIBuchi(
   if (durata > fine) proponi(fine, durata, "prima");
 
   // I pezzi sono il complemento dei tagli.
-  const pezzi: Pezzo[] = [];
-  let cursore = 0;
-  const bordi = [...tagli].sort((a, b) => a.da - b.da);
-  for (const tg of bordi) {
-    if (tg.da > cursore) pezzi.push({ da: cursore, a: tg.da, parlato: "" });
-    cursore = Math.max(cursore, tg.a);
+  const complemento = (tt: Taglio[]) => {
+    const out: Pezzo[] = [];
+    let cursore = 0;
+    for (const tg of [...tt].sort((a, b) => a.da - b.da)) {
+      if (tg.da > cursore) out.push({ da: cursore, a: tg.da, parlato: "" });
+      cursore = Math.max(cursore, tg.a);
+    }
+    if (cursore < durata) out.push({ da: cursore, a: durata, parlato: "" });
+    // Sotto un decimo non è un pezzo: è il resto di un arrotondamento (una
+    // coda tagliata «fino a 7,2» che finisce a 7,1999…).
+    return out.filter((p) => p.a - p.da >= 0.1);
+  };
+  // Nessun pezzo sotto PEZZO_MIN isolato fra due tagli: fra i tagli che lo
+  // staccano da un vicino si rinuncia a quello che fa risparmiare meno.
+  const pezzoMin = Math.max(0, opts.pezzoMin ?? PEZZO_MIN);
+  for (let giro = 0; giro < 50; giro += 1) {
+    const pz = complemento(tagli);
+    if (pz.length <= 1) break;
+    const k = pz.findIndex((p) => p.a - p.da < pezzoMin);
+    if (k < 0) break;
+    const candidati: number[] = [];
+    if (k > 0) candidati.push(tagli.findIndex((t) => Math.abs(t.a - pz[k].da) < 1e-9));
+    if (k < pz.length - 1) candidati.push(tagli.findIndex((t) => Math.abs(t.da - pz[k].a) < 1e-9));
+    const validi = candidati.filter((i) => i >= 0);
+    if (!validi.length) break;
+    const via = validi.sort((x, y) => (tagli[x].a - tagli[x].da) - (tagli[y].a - tagli[y].da))[0];
+    tagli.splice(via, 1);
+    lasciati += 1;
   }
-  if (cursore < durata) pezzi.push({ da: cursore, a: durata, parlato: "" });
+  const pezzi = complemento(tagli);
 
   // A ogni pezzo le parole che ci cadono dentro: è il suo sottotitolo, e
   // senza questo passo ogni frammento porterebbe la battuta INTERA — venti

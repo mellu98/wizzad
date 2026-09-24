@@ -7,7 +7,7 @@
 // parola, una scritta non rimappata compare sulla frase sbagliata, e ci si
 // accorge di entrambi guardando l'MP4 — cioè dopo aver pagato tutte le clip.
 
-import { togliIBuchi, applicaStrette, SOGLIA, RESPIRO, MINIMO, type Parola } from "../lib/studio/silenzi";
+import { PEZZO_MIN, togliIBuchi, applicaStrette, SOGLIA, RESPIRO, MINIMO, type Parola } from "../lib/studio/silenzi";
 import type { Montaggio } from "../lib/studio/montaggio";
 
 let ok = 0, ko = 0;
@@ -79,23 +79,38 @@ sezione("UN TAGLIO CHE NON VALE UNO STACCO NON SI FA");
 {
   // Buco da 0,9s: sopra soglia, ma tolti i due respiri resta poco.
   const parole = [p("uno", 0, 0.5), p("due", 1.4, 1.9)];
-  const r = togliIBuchi(parole, { durata: 1.9, minimo: 0.6 });
+  const r = togliIBuchi(parole, { durata: 1.9, minimo: 0.6, pezzoMin: 0 });
   prova(`0,9s − 2×${RESPIRO} = 0,54 < minimo 0,6: si lascia`, r.tagli === 0 && r.lasciati === 1);
-  const r2 = togliIBuchi(parole, { durata: 1.9, minimo: MINIMO });
+  const r2 = togliIBuchi(parole, { durata: 1.9, minimo: MINIMO, pezzoMin: 0 });
   prova("con il minimo dichiarato (0,25) invece si taglia", r2.tagli === 1);
 }
 
 sezione("LE SOGLIE SONO MANOPOLE, E CAMBIANO IL CONTO");
 {
   const parole = [p("uno", 0, 0.5), p("due", 1.3, 1.8), p("tre", 2.6, 3.1)];
-  const stretto = togliIBuchi(parole, { durata: 3.1, soglia: 0.3 });
-  const largo = togliIBuchi(parole, { durata: 3.1, soglia: 1.2 });
+  const stretto = togliIBuchi(parole, { durata: 3.1, soglia: 0.3, pezzoMin: 0 });
+  const largo = togliIBuchi(parole, { durata: 3.1, soglia: 1.2, pezzoMin: 0 });
   prova("con la soglia bassa si taglia di più", stretto.tolti > largo.tolti);
   prova("con la soglia alta non si taglia niente nel mezzo", largo.tagli === 0);
 }
 
 // ─────────────────────────────────────────────────────────────
 // Il montaggio
+
+sezione("UN PEZZO DA MEZZO SECONDO NON SI LASCIA DA SOLO");
+{
+  // Il caso vero del podcast: una frase lunga, una pausa, e in fondo alla
+  // clip una parola sola («Onyx») che resterebbe un lampo fra due stacchi.
+  const parole = [p("If", 1.44, 1.6), p("you", 1.62, 1.8), p("enjoy", 1.82, 8.58), p("Onyx", 9.66, 9.9)];
+  const r = togliIBuchi(parole, { durata: 10 });
+  prova("il taglio che isolerebbe la parola non si fa", r.pezzi.length === 1 && r.tagli === 0);
+  prova("e si dichiara fra i buchi lasciati", r.lasciati >= 1);
+  prova("la testa si toglie lo stesso (la coda da 0,1s è sotto soglia: resta)", quasi(r.pezzi[0].da, 1.44 - RESPIRO, 0.03) && quasi(r.pezzi[0].a, 10, 0.01));
+  const lungo = togliIBuchi([p("uno", 0.2, 2.0), p("due", 3.0, 4.2)], { durata: 4.4 });
+  prova("due pezzi lunghi il taglio lo tengono", lungo.pezzi.length === 2);
+  prova(`la soglia è dichiarata: ${PEZZO_MIN}s`, PEZZO_MIN === 0.8);
+}
+
 // ─────────────────────────────────────────────────────────────
 
 const scene = [{ id: 1, duration_s: 10 }, { id: 2, duration_s: 6 }];
