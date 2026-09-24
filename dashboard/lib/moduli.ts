@@ -38,6 +38,11 @@ export function moduloDiRotta(pathname: string): Modulo | null {
   // Le chiavi Claude vivono storicamente sotto /api/hermes/keys ma servono a
   // TUTTI i piani (le usa la pagina Integrazioni → Claude): non sono Hermes.
   if (p("/api/hermes/keys")) return null;
+  // La campanella e le approvazioni della Bibbia: le proposte nascono dai tool
+  // dello Studio (sezioni bloccate), quindi servono a ogni piano che scrive
+  // nella Bibbia. Chiuse sotto «hermes», un piano solo-Studio vedeva la
+  // campanella rispondere 403 su ogni pagina e non poteva approvare niente.
+  if (p("/api/hermes/notifications") || p("/api/hermes/proposals") || p("/hermes/approvazioni")) return null;
   if (p("/hermes") || p("/api/hermes")) return "hermes";
 
   if (["/dashboard", "/finance", "/vendite", "/fulfillment", "/trackem",

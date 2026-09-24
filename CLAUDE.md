@@ -304,7 +304,7 @@ Le proposte per la Bibbia arrivano nel Centro Approvazioni (`/hermes/approvazion
 
 Ogni proposta mostra input (perché, chi, dove) e output (il contenuto esatto).
 
-L'approvazione scrive davvero nella sezione; il rifiuto non applica nulla.
+L'approvazione scrive davvero nella sezione — dalla stessa porta di ogni scrittura della Bibbia (`scriviSezione` con `approvata: true`: backup in `bibbia_versions`, append, rilettura), e la proposta passa ad `approved` solo dopo; se la scrittura fallisce resta in attesa e l'errore si vede. Il rifiuto non applica nulla. Il Centro approvazioni, la campanella e le proposte sono fuori dal modulo `hermes` e dentro il perimetro: le proposte nascono dai tool dello Studio, e un piano solo-Studio vedeva la campanella rispondere 403 su ogni pagina.
 
 Le notifiche in topbar permettono di accettare o scartare senza cambiare pagina.
 
@@ -1163,6 +1163,15 @@ Il clock dell'anteprima è il playhead, non il video: un interval avanza il temp
 
 Il montatore AI propone, non applica** (`lib/studio/montaggio-ai.ts`): riceve copione, durate e materiale più l'istruzione del CEO, restituisce un montaggio intero come BOZZA — si guarda nell'anteprima, la versione di prima resta a un clic. Non riscrive mai le battute: taglia e dispone, lo stesso confine della variante. La proposta passa da `normalizzaMontaggio` come qualunque cosa arrivi dal browser: id inesistenti scartati, tagli riportati dentro la clip — il modello non ha più autorità del client.
 
+### Gli inserti nel montaggio, e il montatore che non perde i pezzi
+
+- **Un inserto b-roll copre la sua battuta, non va in fila.** `montaggioDaScene()` mette gli inserti di una battuta parlata come `copertura` della madre (si vede lui, si sente lei, per la durata dell'inserto): in fila allungavano l'ad e ci mettevano un buco di voce. Sotto una madre muta l'inserto va in fila, muto. `montaggioPerRender()` usa lo stesso montaggio anche quando nessuno ha aperto l'editor; senza montaggio e con la voce unica gli inserti restano fuori e lo si dichiara (sfaserebbero la presa). Nell'editor ogni segmento ha «Coperto da», con gli inserti di quella battuta per primi.
+- **Il montatore AI non perde quello che non vede.** Il suo schema non ha `parlato`: dopo «Togli i buchi» ogni frammento tornava senza, e i sottotitoli scrivevano la battuta intera su ogni pezzo. `riportaSegmenti()` riporta parlato, copertura e stacco dai pezzi di prima; musica e stile dei sottotitoli non si azzerano più. Il quadro che riceve dice cosa è un inserto e di quale battuta, la sezione del flow, i secondi di voce; la dottrina è gancio forte nei primi 2 secondi, argomento nell'ordine del copione, un cambio visivo ogni ~5 secondi, inserti come coperture, mai coperture sul gancio.
+- **«Monta da solo» è una catena**: via i buchi di voce → montatore AI (se il piano non ce l'ha, si va avanti col passo prima) → sottotitoli accesi → salvataggio riletto → render in coda. Ogni passo dice il suo esito, «Torna a com'era» annulla il gesto intero.
+- **«Taglia qui» divide, non copia** (`dividiSegmento`): le parole in proporzione al tempo, la copertura continua sulla seconda metà dal punto giusto, lo stacco morbido resta all'ingresso.
+
+Prove in `scripts/prova-montaggio.ts`.
+
 ### I buchi di voce — il primo gesto di chi monta un parlato
 
 `lib/studio/silenzi.ts` (**puro**, prove in `scripts/prova-silenzi.ts`), azione `buchi` di `/api/studio/montaggio`, bottone nell'editor. Una clip parlata non è fatta di parlato: è fatta di parlato e di **attese** — chi parla prende fiato, cerca la frase, comincia un secondo dopo che la camera gira. Ogni attesa sul feed è mezzo secondo in cui il pollice scorre.
@@ -1181,6 +1190,10 @@ Le regole, tutte con un costo dietro:
 - **la trascrizione si paga una volta**: le parole sono una proprietà del file e restano su `studio_assets.meta.parole`. La durata usata è quella **misurata** del file quando c'è, non quella chiesta al motore.
 
 L'azione **non scrive il montaggio**: restituisce i pezzi, il browser li applica, si guarda l'anteprima e si salva solo se convince — stessa regola del montatore AI. Su un'ad a **voce unica** si rifiuta e spiega: la presa è cronometrata sull'ordine delle scene, accorciare le clip la manderebbe fuori sincrono e l'audio non si ritaglia da lì.
+
+### Il filo verso Meta — il nome dell'inserzione
+
+`lib/studio/meta-legame.ts` (**puro**, prove in `scripts/prova-meta-legame.ts`), spec della fase dopo in `dashboard/docs/meta-collegamento.md`. «J66 · …» all'inizio del nome dell'inserzione = ad 66: è l'unico campo che passa da Jarvis a Meta e torna indietro senza API (`meta_entities` lo salva già). La tab Finale mostra il nome da copiare. Il tag vale solo come parola intera, e due tag diversi nello stesso nome non legano niente: un legame sbagliato attribuisce i numeri di un'ad a un'altra. Le ads caricate senza il tag restano da legare a mano — questo non si recupera dopo.
 
 ### Il formato lungo — una spina parlata, e cosa la copre
 
@@ -1361,7 +1374,7 @@ Passa da `sintetizzaVoce`, `vocePiena`, dal provider e dalla cache di `sintesi.t
 
 `/studio/strumenti` — trascrivi un'ad (Scribe), voce da testo, ridoppia una clip (ElevenLabs + lip-sync): senza progetto, costo dichiarato prima di premere, gate sul modulo `studio`. Rotta `app/api/studio/strumenti/`.
 
-`/studio/assistente` — una chat che **fa**: usa gli stessi tool del server MCP (`lib/mcp/tools.ts`, `eseguiTool`) nel brand della sessione, **filtrati dai moduli del piano** (studio_* → `studio`, numeri → `numeri`, task → `hermes`); un tool fuori piano non compare e viene rifiutato anche per nome. Ogni risposta porta le azioni con il loro esito. Fonte `studio-assistente` in `ai_usage`, storia nel browser: nessuna tabella nuova.
+`/studio/assistente` — una chat che **fa**, **chiede** e **porta dove si agisce**. Usa gli stessi tool del server MCP (`lib/mcp/tools.ts`, `eseguiTool`) nel brand della sessione, filtrati dai moduli del piano, più quattro strumenti suoi: `chiedi` (una domanda sola con 2-4 opzioni che diventano bottoni — quando manca un'informazione che decide il risultato non si indovina, e una domanda chiude il turno), `mostra_bottoni` (la pagina dove guardare o agire), `angoli_leggi` e `brandtracker_leggi` (banco angoli e ads più provate dei concorrenti, già pronti da scegliere). Le regole stanno in `lib/studio/assistente-conti.ts` (**puro**, prove in `scripts/prova-assistente.ts`): **un bottone porta solo a una destinazione del catalogo** (`DESTINAZIONI`) — il modello dice «il progetto 12», il catalogo sa che è `/studio/12`, e un href proposto dal modello si ignora; i bottoni delle azioni fatte si calcolano dall'esito vero (un progetto creato si apre, una scena in generazione porta al suo storyboard), mai da un'azione fallita. A sinistra un bottone per ogni funzione (`FUNZIONI`): chi non sa da dove partire non scrive niente. Fonte `studio-assistente` in `ai_usage`, storia nel browser.
 
 ### Quando il piano morde, si dice quale piano lo alza
 
@@ -1392,6 +1405,7 @@ Un angolo forte che la Bibbia non ha è un'ad che non si scrive. Il caso da cui 
 - **Le famiglie** (`lib/bibbia/angoli-conti.ts`, **puro**, prove in `scripts/prova-angoli-conti.ts`): quattordici domande diverse a cui un angolo risponde (prezzo contro il professionista, prova prima, tempo, costo del non fare, nemico, identità…). Ogni angolo nel banco porta `[famiglia: id]`, e la copertura si **conta dai tag**, non si chiede a un modello — un modello a cui si chiede «cosa manca?» risponde sempre qualcosa.
 - **I rapporti si ricontano a codice**: `controllaRapporti()` legge ogni «N volte meno/più» e verifica i due importi sulla stessa riga (tolleranza 15%). Un rapporto senza i due numeri accanto o che non torna finisce in «⚠ DA VERIFICARE»: un claim di prezzo sbagliato è l'ad che viene bloccata, o peggio quella che passa.
 - **«Trova nuovi angoli»** in `/bibbia` (`/api/bibbia/angoli`): Bibbia intera + concorrenti del Brandtracker + web, parte dalle famiglie che mancano, scrive in coda a `04-strategia/angle` con `scriviSezione()` (`lib/bibbia/scrivi.ts`: backup in `bibbia_versions` prima, sezione bloccata → proposta, rilettura dopo). Gli scartati si scrivono col perché.
+- **Il banco entra in ogni prompt di scrittura** (`bancoCompatto()`): angoli forti con la frase, cosa NON dire col motivo, le regole. Prima entravano i primi 800 caratteri grezzi — un angolo solo e nessuna regola. `04-strategia/angle` è fra gli indispensabili del contesto. Chi sceglie un angolo (home, nuova ad, progetto, motore del copy) legge le frasi con `angoliScrivibili()`: prima prendeva la prima riga lunga, cioè l'intestazione del documento.
 - **Le idee in home** (`lib/studio/idee.ts`, **puro**, prove in `scripts/prova-idee.ts`; `components/IdeeProssimaAd.tsx`): gli angoli con la stella e famiglie diverse («Scrivi l'ad →» apre i framework con l'angolo già scelto), e le ads dei concorrenti in ordine di quanto sono **provate** — attive da più giorni prima, poi i test in corso, le spente solo se hanno girato a lungo. «Riadattala» porta il copy a Riadatta con l'origine che segue la relazione: del diretto il formato, dell'indiretto l'argomento. Senza ads nel tracker la riga diventa «Concorrenti da guardare», col link alle loro ads attive: la home non mostra mai una riga vuota.
 
 ## Statiche in blocco

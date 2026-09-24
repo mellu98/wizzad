@@ -25,7 +25,7 @@ export default async function ApprovazioniPage() {
       <Sidebar active="Approvazioni" />
       <main className="main">
         <div className="topbar">
-          <div className="breadcrumb"><span>⌂</span><span>Hermes</span><span>/</span><span className="cur">Approvazioni</span></div>
+          <div className="breadcrumb"><span>⌂</span><span>Bibbia</span><span>/</span><span className="cur">Approvazioni</span></div>
         </div>
 
         <div className="tc-head">

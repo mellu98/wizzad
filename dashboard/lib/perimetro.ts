@@ -62,10 +62,11 @@ export const DENTRO: string[] = [
   "/tools", "/api/tools",
   "/integrazioni", "/api/integrations", "/api/hermes/keys",
   // La campanella in alto e le proposte per la Bibbia: le proposte nascono
-  // dai tool dello Studio (sezioni bloccate), e senza queste due rotte non ci
-  // sarebbe modo di approvarle. A perimetro chiuso la campanella non legge
+  // dai tool dello Studio (sezioni bloccate), e senza queste rotte — e il
+  // Centro approvazioni, che legge solo sezioni e proposte — non ci sarebbe
+  // modo di approvarle. A perimetro chiuso la campanella non legge
   // task né esecuzioni di Hermes.
-  "/api/hermes/notifications", "/api/hermes/proposals",
+  "/api/hermes/notifications", "/api/hermes/proposals", "/hermes/approvazioni",
   "/impostazioni", "/api/impostazioni",
   "/crediti", "/api/crediti",
   "/invita", "/api/invito", "/api/ruota",

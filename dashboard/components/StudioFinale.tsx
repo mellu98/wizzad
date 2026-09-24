@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import PubblicazioneCopy from "@/components/PubblicazioneCopy";
 import { leggiJson } from "@/lib/leggi-json";
+import { etichettaAd } from "@/lib/studio/meta-legame";
 
 // Il tavolo di consegna. Quando le clip sono pronte il lavoro non finisce
 // dentro Jarvis: finisce in CapCut. Qui il materiale sta in ordine di
@@ -28,6 +29,24 @@ type Spesa = {
   speso_immagini: number; speso_clip: number;
   prima_generazione: string | null; ultima_generazione: string | null;
 };
+
+function NomeSuMeta({ etichetta }: { etichetta: string }) {
+  const [fatto, setFatto] = useState(false);
+  return (
+    <div className="fin-meta">
+      <div>
+        <b>Il nome da dare all&apos;inserzione su Meta</b>
+        <code>{etichetta}</code>
+        <span className="tk-muted">
+          Tieni «{etichetta.split(" ·")[0]}» all&apos;inizio del nome, anche nelle copie: quando colleghi Meta, Jarvis riconosce da lì quale inserzione è quest&apos;ad e ti dice cosa migliorare. Un&apos;inserzione senza il tag resta da legare a mano.
+        </span>
+      </div>
+      <button className="tk-btn" type="button" onClick={() => {
+        void navigator.clipboard.writeText(etichetta).then(() => { setFatto(true); setTimeout(() => setFatto(false), 1600); }).catch(() => {});
+      }}>{fatto ? "Copiato" : "⧉ Copia il nome"}</button>
+    </div>
+  );
+}
 
 export default function StudioFinale({
   nome, formato, scene, assets, progettoId, stimaImmagine = 0, stimaVideo = 0, voceUnica = null, spesa = null,
@@ -318,6 +337,10 @@ export default function StudioFinale({
           descrizione, in due varianti. Compare solo a lavoro finito, e quando
           non e' finito dice perche' invece di mostrare un bottone spento. */}
       {progettoId && <PubblicazioneCopy progettoId={progettoId} />}
+
+      {/* Il nome dell'inserzione su Meta: il filo che domani lega l'ad ai suoi
+          numeri (lib/studio/meta-legame.ts). Si tende adesso o non si tende. */}
+      {progettoId && <NomeSuMeta etichetta={etichettaAd(progettoId, nome)} />}
 
       {/* Il copione completo, visibile: tutto il copy dell'ad nell'ordine di
           montaggio. Il bottone lo copiava soltanto — un copione si legge. */}

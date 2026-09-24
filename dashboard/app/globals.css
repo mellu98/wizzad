@@ -17676,3 +17676,21 @@ textarea.sth-campo { padding: 12px 14px; border-radius: 12px; border: 1px solid 
 .fw-angolo { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); font-size: 13.5px; color: var(--ink-secondary); }
 .fw-angolo b { color: var(--ink); }
 @media (max-width: 640px) { .ide-angolo, .ide-ad, .ide-conc { width: 248px; } }
+
+/* ── Telefono: le righe che scorrevano di lato ─────────────────────────────
+   Misurato col giro in produzione a 390px: la riga «fonte» della Bibbia
+   (quattro colonne fisse, 192px oltre lo schermo) e la barra dello
+   Storyboard (85px). Un input in una riga flessibile ha min-width auto: non
+   si stringe sotto la sua larghezza naturale se non glielo si dice. */
+.ban-riga .stm-input { min-width: 0; }
+@media (max-width: 720px) {
+  .bl-fonte { grid-template-columns: 1fr; }
+  .bl-fonte select, .bl-fonte input { min-width: 0; width: 100%; }
+  .sb-right { flex-wrap: wrap; }
+}
+
+/* Il nome dell'inserzione su Meta, in Finale */
+.fin-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 14px 0; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--surface); }
+.fin-meta > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px; }
+.fin-meta code { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.fin-meta .tk-muted { font-size: 12px; line-height: 1.45; }

@@ -17,6 +17,12 @@ export async function scriviSezione(opts: {
   brand: string; path: string; titolo: string; contenuto: string; timbro: string; fonte: string;
   /** chi deposita la proposta sulle sezioni bloccate (per il Centro Approvazioni) */
   agente?: string;
+  /**
+   * true SOLO quando a scrivere è l'approvazione del CEO: il blocco della
+   * sezione esiste per chiedere il suo sì, e quel sì è questa chiamata.
+   * Backup e rilettura valgono lo stesso.
+   */
+  approvata?: boolean;
 }): Promise<{ esito: "scritta" | "proposta" | "errore"; nota?: string }> {
   const supabase = getServerSupabase();
   const corpo = `${opts.contenuto}\n\n${opts.timbro}`;
@@ -33,7 +39,7 @@ export async function scriviSezione(opts: {
     return nuovo.data ? { esito: "scritta" } : { esito: "errore", nota: nuovo.error?.message };
   }
 
-  if (sec.locked) {
+  if (sec.locked && !opts.approvata) {
     const p = await supabase.from("bibbia_proposals").insert({
       brand: opts.brand, section_path: opts.path, section_title: sec.title,
       title: `Aggiunta da ${opts.fonte}`, proposed_content: corpo,

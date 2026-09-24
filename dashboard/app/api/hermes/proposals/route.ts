@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { scriviSezione } from "@/lib/bibbia/scrivi";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 
@@ -37,16 +38,23 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
 
-  // approve → scrive il contenuto nella sezione della Bibbia (append se già presente)
-  const secRes = await supabase.from("bibbia_sections").select("id, content").eq("brand", BRAND).eq("path", p.section_path).maybeSingle();
-  const sec = secRes.data as { id: number; content: string | null } | null;
-  if (sec) {
-    const merged = (sec.content && sec.content.trim())
-      ? `${sec.content.trim()}\n\n---\n### ${p.title}\n${p.proposed_content}`
-      : `### ${p.title}\n${p.proposed_content}`;
-    await supabase.from("bibbia_sections").update({ content: merged }).eq("id", sec.id).eq("brand", BRAND);
+  // approve → scrive DAVVERO nella sezione, dalla stessa porta di ogni altra
+  // scrittura della Bibbia: backup in bibbia_versions prima, append, rilettura.
+  // Prima si scriveva senza backup, gli errori si ignoravano, e una proposta
+  // su una sezione inesistente veniva segnata «approvata» senza scrivere
+  // niente — un sì che non applicava nulla.
+  const w = await scriviSezione({
+    brand: BRAND, path: p.section_path, titolo: p.title,
+    contenuto: `### ${p.title}\n${p.proposed_content}`,
+    timbro: `— approvata il ${new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })}`,
+    fonte: "approvazione", agente: "ceo", approvata: true,
+  });
+  if (w.esito !== "scritta") {
+    return NextResponse.json({ ok: false, error: `Non applicata: ${w.nota ?? "scrittura non riuscita"}. La proposta resta in attesa.` }, { status: 500 });
   }
-  await supabase.from("bibbia_proposals").update({ status: "approved", decided_at: new Date().toISOString() }).eq("id", body.id).eq("brand", BRAND);
-  await supabase.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Proposta approvata in Bibbia: ${p.title}`, body: `Sezione ${p.section_path}${sec ? "" : " (sezione non trovata: contenuto non applicato)"}.` });
-  return NextResponse.json({ ok: true, applied: !!sec });
+  const st = await supabase.from("bibbia_proposals").update({ status: "approved", decided_at: new Date().toISOString() })
+    .eq("id", body.id).eq("brand", BRAND).select("id");
+  if (!st.data?.length) return NextResponse.json({ ok: false, error: "Applicata nella Bibbia, ma lo stato della proposta non si è aggiornato: ricarica." }, { status: 500 });
+  await supabase.from("hermes_events").insert({ brand: BRAND, kind: "improvement", title: `Proposta approvata in Bibbia: ${p.title}`, body: `Sezione ${p.section_path}.` });
+  return NextResponse.json({ ok: true, applied: true });
 }

@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import Markdown from "@/components/Markdown";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Proposal = {
   id: number; section_path: string; section_title: string | null; title: string;
@@ -40,12 +41,15 @@ export default function ApprovalCenter() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: p.id, action }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (j.ok) {
         setItems((it) => it.filter((x) => x.id !== p.id));
         setDone({ title: p.title, action: action === "approve" ? "scritta nella Bibbia" : "scartata" });
-        setTimeout(() => setDone(null), 4000);
+      } else {
+        // Un sì che non si è applicato va detto: la proposta resta qui.
+        setDone({ title: p.title, action: `non applicata — ${j.error ?? "errore"}` });
       }
+      setTimeout(() => setDone(null), 6000);
     } finally { setBusy(null); }
   }
 

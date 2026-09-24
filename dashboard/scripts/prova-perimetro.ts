@@ -7,7 +7,7 @@
 // una che serve, e nessuno dei due errori fa fallire la build.
 
 import { nelPerimetro, restringiModuli, toolConcesso, moduloDiTool, DENTRO, FUORI, MODULI_APERTI } from "../lib/perimetro";
-import { moduliEffettivi, copreModulo, soloStudio } from "../lib/moduli";
+import { moduliEffettivi, copreModulo, soloStudio, moduloDiRotta } from "../lib/moduli";
 import { NAV_STUDIO } from "../lib/studio/nav";
 import { CASISTICHE, DI_SUPPORTO } from "../lib/studio/casistiche";
 import { STRUMENTI, hrefStrumento } from "../lib/studio/strumenti";
@@ -42,7 +42,7 @@ console.log("\nCHIUSO: LO STUDIO E QUELLO CHE GLI SERVE RISPONDONO");
   const dentro = [
     "/studio", "/studio/12", "/studio/crea", "/api/studio/scene", "/bibbia", "/bibbia/01-product", "/api/bibbia/save",
     "/tools", "/tools/copy/advertorial", "/api/tools/run", "/integrazioni", "/integrazioni/kie", "/integrazioni/mcp",
-    "/api/integrations", "/api/hermes/keys", "/api/hermes/notifications", "/api/hermes/proposals",
+    "/api/integrations", "/api/hermes/keys", "/api/hermes/notifications", "/api/hermes/proposals", "/hermes/approvazioni",
     "/impostazioni", "/crediti", "/api/crediti", "/invita", "/assistenza", "/scegli", "/api/brand", "/api/io",
     "/admin", "/admin/crescita", "/admin/pagamenti", "/admin/account/onyx", "/api/admin/studio",
   ];
@@ -100,6 +100,18 @@ console.log("\nGLI STRUMENTI MCP E DELL'ASSISTENTE");
   prova("Bibbia, budget e libreria restano: servono allo Studio",
     ["bibbia_leggi", "bibbia_scrivi", "budget_ai", "libreria_cerca"].every((t) => toolConcesso(t, studio)));
   prova("senza moduli (conto illeggibile) spariscono anche quelli dello Studio", !toolConcesso("studio_genera_video", new Set()));
+}
+
+console.log("\nLA CAMPANELLA E LE APPROVAZIONI NON SONO HERMES");
+{
+  // Un piano solo-Studio scrive nella Bibbia (sezioni bloccate → proposte):
+  // senza queste tre rotte la campanella risponde 403 su ogni pagina e il sì
+  // non ha dove darsi.
+  prova("campanella, proposte e centro approvazioni fuori dal modulo hermes",
+    ["/api/hermes/notifications", "/api/hermes/proposals", "/hermes/approvazioni"].every((p) => moduloDiRotta(p) === null));
+  prova("il resto di Hermes resta sotto il suo modulo",
+    ["/hermes", "/hermes/tasks", "/api/hermes/chat", "/hermes/approvazioni-false"].every((p) => moduloDiRotta(p) === "hermes"));
+  prova("a perimetro chiuso il resto di Hermes resta fuori", !nelPerimetro("/hermes/tasks", true) && !nelPerimetro("/hermes", true));
 }
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);

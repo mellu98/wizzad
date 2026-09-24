@@ -8,6 +8,7 @@ import { useT } from "@/components/LinguaProvider";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { sulSito } from "@/lib/sito/rotte";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Proposal = { id: number; section_path: string; title: string; source_agent: string | null; created_at: string };
 type TaskRow = { id: number; title: string; agent: string | null; updated_at: string };
@@ -152,7 +153,12 @@ export default function Topbar({ title }: { title?: string }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
+      if (!j.ok) {
+        // Un sì che non si è applicato va detto: la proposta resta in attesa.
+        setToasts((cur) => [{ key: `ko-${id}-${Date.now()}`, kind: "error" as const, title: tr("Non applicata"), body: String(j.error ?? "") }, ...cur].slice(0, 4));
+        return;
+      }
       if (j.ok) {
         setN((cur) => ({
           ...cur,
