@@ -1,4 +1,4 @@
-// «Cosa vuoi fare?» — le dieci ads che un e-commerce fa davvero.
+// «Cosa vuoi fare?» — le ads che un e-commerce fa davvero, in quattro gruppi.
 //
 // File PURO — prove in `scripts/prova-casistiche.ts`.
 //
@@ -21,8 +21,23 @@
 
 import type { Collegamento } from "./prontezza-conti";
 
+/**
+ * I gruppi della home e di «Cosa vuoi fare»: si legge una riga, non un
+ * catalogo. Il gruppo risponde alla domanda che viene PRIMA del formato —
+ * «da cosa parto?» — ed è l'ordine in cui la pagina li mostra.
+ */
+export type IdGruppo = "esiste" | "persona" | "prodotto" | "test";
+
+export const GRUPPI: { id: IdGruppo; titolo: string; nota: string }[] = [
+  { id: "esiste", titolo: "Parti da qualcosa che hai", nota: "un'ad che gira, il tuo testo, un video da portare in un'altra lingua" },
+  { id: "persona", titolo: "Una persona che parla", nota: "un volto credibile, sempre lo stesso, dalla clip breve alla VSL" },
+  { id: "prodotto", titolo: "Il prodotto al centro", nota: "si vede la cosa: il pacco, il dettaglio, come funziona dentro" },
+  { id: "test", titolo: "Tanti test, subito", nota: "immagini, native e copy da zero: per trovare il gancio prima di girare" },
+];
+
 export type Casistica = {
   id: string;
+  gruppo: IdGruppo;
   /** il desiderio, in prima persona: è il titolo della card */
   titolo: string;
   icona: string;
@@ -42,7 +57,7 @@ export type Casistica = {
 
 export const CASISTICHE: Casistica[] = [
   {
-    id: "concorrente", titolo: "Rifaccio l'ad di un concorrente per il mio prodotto", icona: "⇆",
+    id: "concorrente", gruppo: "esiste", titolo: "Rifaccio l'ad di un concorrente per il mio prodotto", icona: "⇆",
     quando: "Hai visto un'ad che gira da settimane e vuoi la tua versione, senza copiarla.",
     porti: "Il testo della sua ad, oppure il video",
     esce: "Il copione per il tuo prodotto, poi l'ad",
@@ -52,7 +67,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "5 minuti", costo: "centesimi per il testo, poi le clip",
   },
   {
-    id: "copione", titolo: "Ho già il testo: fammi l'ad", icona: "✦",
+    id: "copione", gruppo: "esiste", titolo: "Ho già il testo: fammi l'ad", icona: "✦",
     quando: "Il copione è scritto e non vuoi rispondere a nessuna domanda.",
     porti: "Il copione, così com'è",
     esce: "Formato, volto e stile scelti per te, e la prima scena da guardare",
@@ -62,7 +77,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "5 minuti", costo: "≈ 9 clip",
   },
   {
-    id: "da-zero", titolo: "Scrivimi l'ad da zero sul mio prodotto", icona: "✎",
+    id: "da-zero", gruppo: "test", titolo: "Scrivimi l'ad da zero sul mio prodotto", icona: "✎",
     quando: "Hai il prodotto e la Bibbia, non ancora il copy.",
     porti: "Niente: il prodotto lo legge dalla Bibbia",
     esce: "Una struttura di vendita provata, con il copy già scritto",
@@ -72,7 +87,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "10 minuti", costo: "centesimi per il copy, poi le clip",
   },
   {
-    id: "ugc", titolo: "Una persona che consiglia il prodotto", icona: "🎥",
+    id: "ugc", gruppo: "persona", titolo: "Una persona che consiglia il prodotto", icona: "🎥",
     quando: "L'ad UGC classica: un volto credibile che racconta perché lo usa.",
     porti: "Un volto (o lo crei lì) e, se vuoi, il copione",
     esce: "Un'ad parlata in verticale, stesso volto in ogni clip",
@@ -82,7 +97,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "10 minuti", costo: "≈ 8 clip",
   },
   {
-    id: "unboxing", titolo: "Apro il pacco e mostro il prodotto", icona: "📦",
+    id: "unboxing", gruppo: "prodotto", titolo: "Apro il pacco e mostro il prodotto", icona: "📦",
     quando: "Il prodotto si vende meglio visto: la confezione, il dettaglio, il gesto.",
     porti: "La foto vera del prodotto (dalla Bibbia o caricata)",
     esce: "Un unboxing in verticale con il tuo prodotto in mano",
@@ -92,7 +107,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "10 minuti", costo: "≈ 6 clip",
   },
   {
-    id: "voce-prodotto", titolo: "Voce fuori campo sulle immagini del prodotto", icona: "🎙",
+    id: "voce-prodotto", gruppo: "prodotto", titolo: "Voce fuori campo sulle immagini del prodotto", icona: "🎙",
     quando: "Il formato più economico: nessuna clip parla, la voce è una sola.",
     porti: "Il copione",
     esce: "Clip mute del prodotto sotto una voce unica, già montabili",
@@ -102,7 +117,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "10 minuti", costo: "le clip mute costano meno",
   },
   {
-    id: "come-funziona", titolo: "Faccio vedere come funziona", icona: "🔬",
+    id: "come-funziona", gruppo: "prodotto", titolo: "Faccio vedere come funziona", icona: "🔬",
     quando: "Il prodotto agisce dove non si vede (dentro il corpo, dentro il materiale).",
     porti: "Niente, o il copione se ce l'hai",
     esce: "Un'animazione in cui la camera entra e il meccanismo si vede",
@@ -112,7 +127,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "10 minuti", costo: "≈ 8 clip",
   },
   {
-    id: "vsl", titolo: "Una VSL lunga letta da un presentatore", icona: "🗣",
+    id: "vsl", gruppo: "persona", titolo: "Una VSL lunga letta da un presentatore", icona: "🗣",
     quando: "Il copione supera il minuto: la voce non deve interrompersi mai.",
     porti: "Il copione lungo",
     esce: "Un video unico con voce e labbra, e i punti dove mettere i b-roll",
@@ -122,7 +137,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "5 minuti + render", costo: "il prezzo al minuto si vede prima di creare",
   },
   {
-    id: "statiche", titolo: "Immagini statiche per Meta", icona: "▦",
+    id: "statiche", gruppo: "test", titolo: "Immagini statiche per Meta", icona: "▦",
     quando: "Vuoi testare tanti ganci in fretta partendo da ads che già funzionano.",
     porti: "Le ads di riferimento (screenshot o dal Brandtracker)",
     esce: "Un lotto di statiche col tuo testo dentro, in più lingue e varianti",
@@ -132,7 +147,7 @@ export const CASISTICHE: Casistica[] = [
     tempo: "5 minuti", costo: "si vede prima di partire",
   },
   {
-    id: "lingua", titolo: "La mia ad in un'altra lingua", icona: "🌍",
+    id: "lingua", gruppo: "esiste", titolo: "La mia ad in un'altra lingua", icona: "🌍",
     quando: "Un'ad che funziona in Italia, da provare su un altro mercato.",
     porti: "Il video dell'ad",
     esce: "Voce e sottotitoli nella lingua nuova, poi l'editor",
@@ -140,6 +155,36 @@ export const CASISTICHE: Casistica[] = [
     href: "/studio/doppia",
     serve: ["elevenlabs"], meglio: ["claude"],
     tempo: "10 minuti", costo: "nell'abbonamento ElevenLabs",
+  },
+  {
+    id: "esperto", gruppo: "persona", titolo: "Un esperto che spiega, con le prove sotto", icona: "🎓",
+    quando: "Il prodotto ha un meccanismo da dimostrare e serve qualcuno di credibile che lo spieghi.",
+    porti: "Un volto e il copione",
+    esce: "Il parlante in primo piano e, sotto ogni affermazione, la prova che compare",
+    passi: ["Scegli o crei il volto", "Incolli il copione: le indicazioni visive diventano inserti", "Guardi la prima scena", "Generi il resto"],
+    href: "/studio/nuovo?ricetta=autority_prove", ricetta: "autority_prove",
+    serve: ["kie", "avatar"], meglio: ["elevenlabs", "claude"],
+    tempo: "10 minuti", costo: "≈ 10 clip",
+  },
+  {
+    id: "podcast", gruppo: "persona", titolo: "Una conversazione, come un podcast", icona: "🎙",
+    quando: "L'argomento regge meglio come domanda e risposta che come monologo.",
+    porti: "Uno o due volti e il copione a due voci",
+    esce: "Un'intervista con set e camere bloccati: stessa stanza, stessi vestiti in ogni clip",
+    passi: ["Scegli chi parla", "Generi il set vuoto e le camere", "Incolli il copione: capisce chi parla", "Generi le clip"],
+    href: "/studio/nuovo/podcast", ricetta: "podcast_due",
+    serve: ["kie", "avatar"], meglio: ["elevenlabs", "claude"],
+    tempo: "15 minuti", costo: "≈ 12-16 clip",
+  },
+  {
+    id: "native", gruppo: "test", titolo: "Una native: foto vera e testo lungo che vende", icona: "✉",
+    quando: "Vuoi scalare senza girare: una lettera in prima persona sotto una foto da rullino.",
+    porti: "Una native che gira, oppure solo l'idea",
+    esce: "La lettera, quattro ganci da testare e la foto senza scritte",
+    passi: ["Incolli una native o descrivi l'idea", "Leggi la lettera e i controlli", "Scegli i ganci da testare", "Generi la foto"],
+    href: "/studio/native",
+    serve: ["claude"], meglio: ["kie"],
+    tempo: "5 minuti", costo: "centesimi per il testo, una foto",
   },
 ];
 
@@ -150,8 +195,11 @@ export const CASISTICHE: Casistica[] = [
 export const DI_SUPPORTO: { titolo: string; nota: string; href: string }[] = [
   { titolo: "Studia i concorrenti", nota: "le ads che girano da più tempo, e il loro angolo", href: "/studio/brandtracker" },
   { titolo: "Trascrivi un video", nota: "il testo di un'ad altrui, con chi parla e i tempi", href: "/studio/strumenti/trascrivi" },
-  { titolo: "Tutti i formati", nota: "podcast, esperto con prove, native, animazioni", href: "/studio/nuovo" },
+  { titolo: "Tutti i formati", nota: "animazioni, plastilina, il cattivo che parla, decido tutto io", href: "/studio/nuovo" },
 ];
+
+/** Le casistiche di un gruppo, nell'ordine del catalogo. */
+export const delGruppo = (g: IdGruppo): Casistica[] => CASISTICHE.filter((c) => c.gruppo === g);
 
 export const casistica = (id: string | null | undefined): Casistica | null =>
   CASISTICHE.find((c) => c.id === id) ?? null;

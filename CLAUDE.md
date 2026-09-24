@@ -699,11 +699,26 @@ Dallo stesso giro: **«da dirigere» è un'azione** — il prossimo passo dello 
 
 ### «Cosa vuoi fare» — l'ingresso per esito
 
-`/studio/crea`, prima voce della nav e porta del banner «Crea un'ad». Le ricette dicono *come* si gira un'ad; qui si parte da *cosa vuole* chi entra, con le sue parole: dieci ads che un **e-commerce su prodotto fisico** fa davvero (rifare l'ad di un concorrente, ho già il testo, scrivimela da zero, una persona che consiglia il prodotto, unboxing, voce fuori campo, come funziona, VSL lunga, statiche, un'altra lingua). Catalogo in `lib/studio/casistiche.ts` (**puro**, prove in `scripts/prova-casistiche.ts`).
+`/studio/crea`, prima voce della nav. Le ricette dicono *come* si gira un'ad; qui si parte da *cosa vuole* chi entra, con le sue parole: tredici ads che un **e-commerce su prodotto fisico** fa davvero (rifare l'ad di un concorrente, ho già il testo, scrivimela da zero, una persona che consiglia il prodotto, un esperto con le prove, un podcast, unboxing, voce fuori campo, come funziona, VSL lunga, statiche, una native, un'altra lingua), divise in **quattro gruppi** (`GRUPPI`: parti da qualcosa che hai · una persona che parla · il prodotto al centro · tanti test). Il gruppo risponde alla domanda che viene prima del formato — «da cosa parto?» — e ogni gruppo è una riga a scorrimento, mai più di cinque card: una riga che si scorre tre volte è un catalogo nascosto. Catalogo in `lib/studio/casistiche.ts` (**puro**, prove in `scripts/prova-casistiche.ts`).
 
 Una casistica **non è un secondo modo di fare un'ad**: è un indice sopra i percorsi che esistono. Porta alla ricetta preselezionata (`/studio/nuovo?ricetta=…`, che apre direttamente il passo giusto) o al percorso guidato. Ogni card dice cosa porti, cosa esce, i passi (al massimo quattro: di più, il percorso è troppo lungo), il tempo, e **se si può partire adesso**: `prontezza()` (`lib/studio/prontezza-conti.ts`, puro) confronta cosa serve con lo stato del brand, letto una volta da `statoCollegamenti()` (`lib/studio/prontezza.ts`). Se manca qualcosa il bottone non porta al percorso: porta a sistemarlo. Scoprirlo al passo due è lo stesso errore detto nel momento peggiore.
 
 Le prove tengono i cataloghi onesti: una ricetta rinominata, una casistica che non dichiara il volto che la sua ricetta esige, un prezzo scritto a mano in una card — nessuno dei tre lo vede il typecheck.
+
+### La home dello Studio — da cosa parti, cosa stavi facendo, cosa si può fare
+
+`/studio`, dall'alto, in quest'ordine e per questa ragione:
+
+1. **il percorso di avvio** (solo finché non è completo: per un account nuovo è la pagina);
+2. **«Da cosa parti?»** (`components/StudioPartenza.tsx`, regole in `lib/studio/partenza.ts`, **puro**, prove in `scripts/prova-partenza.ts`): tre schede per le tre cose che si hanno in mano — un **testo** (tuo → un'ad, o la VSL se supera `SECONDI_VSL` misurati con `durataTesto` del formato lungo; di un altro → solo Riadatta, perché un testo altrui non va in onda così com'è), il **link di un video** (Riadatta o Trascrivi, il link viaggia in `?link=`; un link dell'Ad Library si apre e si segue, non si trascrive), un **concorrente** (apre l'archivio di Meta già filtrato per parola e paese: niente token, niente scraping). Il testo viaggia col passamano. Se il percorso consigliato ha bisogno di un collegamento che manca, lo si dice accanto al bottone, **prima** del clic — e il bottone resta attivo, perché buttare un testo appena incollato per un collegamento da fare dopo è punire chi l'ha incollato;
+3. **gli strumenti rapidi**, una fila di chip (trascrivi, voce, effetti, pulisci, cambia voce, genera un'immagine, libreria): i gesti di un minuto non passano da un catalogo;
+4. **«Riprendi da dove eri»**: le ads a metà, col fotogramma e la barra di avanzamento calcolata da `statoAd`. Le finite non si «riprendono»;
+5. **le quattro righe dei gruppi**, card corte (`CasisticaCard` misura `breve`): la copertina è **disegnata**, non fotografata — un'immagine di stock direbbe «questo è quello che uscirà», e non è vero. Il colore dice il gruppo, lo stato ha i suoi colori semantici;
+6. **tutte le ads**, con le cartelle.
+
+La riga a scorrimento è una sola (`components/Scorrimento.tsx`): scroll-snap che funziona senza JavaScript, frecce che si spengono al bordo e **spariscono** quando non c'è niente da scorrere — due bottoni spenti accanto a un titolo sembrano un comando rotto.
+
+Dalle home di riferimento (ElevenLabs, HeyGen, Trendtrack) è stato preso il gesto, non l'aspetto: il riquadro unico con le schede, la fila degli strumenti fissati, i recenti con l'anteprima, le righe per categoria. È stato **lasciato fuori** quello che su un prodotto da usare tutti i giorni diventa rumore: banner promozionali, bottoni di upgrade fissi, «novità» in testa alla pagina, segnaposto grigi al posto delle anteprime.
 
 ### Gli strumenti singoli — una funzione, una pagina
 

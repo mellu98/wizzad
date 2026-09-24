@@ -13,7 +13,7 @@
 // (puro, provato): i tempi parola per parola ci sono già, e un secondo giro
 // dal server per formattarli sarebbe solo attesa.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { leggiJson } from "@/lib/leggi-json";
 import { caricaFile } from "@/lib/carica-file";
@@ -51,6 +51,12 @@ export default function TrascriviStudio() {
   const [nomi, setNomi] = useState<Record<string, string>>({});
   const [vista, setVista] = useState<"testo" | "tempi" | "sottotitoli">("testo");
   const [perRiga, setPerRiga] = useState(8);
+
+  // Il link incollato nella home arriva nell'indirizzo.
+  useEffect(() => {
+    const l = new URLSearchParams(window.location.search).get("link");
+    if (l && /^https:\/\//i.test(l)) { setLink(l); setFonte("link"); }
+  }, []);
 
   const puoPartire = !fase && (fonte === "file" ? !!file : /^https:\/\/\S+$/i.test(link.trim()));
 

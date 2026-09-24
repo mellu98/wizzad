@@ -8,7 +8,7 @@
 // niente; una casistica che non dichiara il volto lascia partire chi non ce
 // l'ha e lo ferma al passo due.
 
-import { CASISTICHE, DI_SUPPORTO, casistica } from "../lib/studio/casistiche";
+import { CASISTICHE, DI_SUPPORTO, GRUPPI, casistica, delGruppo } from "../lib/studio/casistiche";
 import { STRUMENTI, strumento, hrefStrumento } from "../lib/studio/strumenti";
 import { COLLEGAMENTI, mancaPer, prontezza, type Collegamento } from "../lib/studio/prontezza-conti";
 import { ricettaById } from "../lib/studio/ricette";
@@ -18,9 +18,9 @@ const prova = (n: string, c: boolean) => { c ? (ok++, console.log(`  ✓ ${n}`))
 const sezione = (t: string) => console.log(`\n${t}`);
 const tutti = Object.keys(COLLEGAMENTI) as Collegamento[];
 
-sezione("LE DIECI CASISTICHE");
+sezione("LE CASISTICHE");
 {
-  prova("sono dieci", CASISTICHE.length === 10);
+  prova("sono tredici: le dieci di partenza più esperto, podcast e native", CASISTICHE.length === 13);
   prova("id unici", new Set(CASISTICHE.map((c) => c.id)).size === CASISTICHE.length);
   prova("href unici: due casistiche sullo stesso percorso sono una casistica", new Set(CASISTICHE.map((c) => c.href)).size === CASISTICHE.length);
   prova("ogni href sta nello Studio", CASISTICHE.every((c) => c.href.startsWith("/studio/")));
@@ -37,6 +37,20 @@ sezione("LE DIECI CASISTICHE");
   prova("nessun prezzo scritto a mano: il costo lo dice il listino", CASISTICHE.every((c) => !/\d\s*€|€\s*\d/.test(c.costo)));
   prova("casistica() trova per id", casistica("vsl")?.href === "/studio/nuovo/lungo" && casistica("boh") === null);
   prova("i link di supporto stanno nello Studio", DI_SUPPORTO.every((d) => d.href.startsWith("/studio")));
+}
+
+sezione("I GRUPPI (le righe a scorrimento della home)");
+{
+  prova("quattro gruppi, id unici", GRUPPI.length === 4 && new Set(GRUPPI.map((g) => g.id)).size === 4);
+  prova("ogni casistica sta in un gruppo che esiste", CASISTICHE.every((c) => GRUPPI.some((g) => g.id === c.gruppo)));
+  prova("nessun gruppo vuoto: una riga senza card è un titolo che non porta a niente", GRUPPI.every((g) => delGruppo(g.id).length > 0));
+  prova("nessun gruppo oltre cinque: una riga che si scorre tre volte è un catalogo nascosto",
+    GRUPPI.every((g) => delGruppo(g.id).length <= 5));
+  prova("i gruppi coprono tutto: nessuna casistica resta fuori dalla home",
+    GRUPPI.reduce((n, g) => n + delGruppo(g.id).length, 0) === CASISTICHE.length);
+  prova("ogni gruppo dice cosa c'è dentro in una riga", GRUPPI.every((g) => g.nota.length > 10 && g.nota.length <= 90));
+  prova("il primo gruppo parte da quello che hai già: è il gesto più corto",
+    GRUPPI[0].id === "esiste" && delGruppo("esiste").some((c) => c.id === "concorrente"));
 }
 
 sezione("LE CASISTICHE CHE APRONO UNA RICETTA");

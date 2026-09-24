@@ -4,9 +4,6 @@ import StudioCartelle, { CartellaAzioni } from "@/components/StudioCartelle";
 import StudioProjectDelete from "@/components/StudioProjectDelete";
 import { stileById } from "@/lib/studio/styles";
 import { getServerSupabase } from "@/lib/supabase";
-import { statoProvider } from "@/lib/studio/providers";
-import { diagnosiStudio } from "@/lib/studio/diagnosi";
-import { avvisiStudio } from "@/lib/studio/avvisi";
 import { statoAd, contaScene } from "@/lib/studio/stato-ad";
 import { brandAttivo } from "@/lib/brand";
 import { linguaBrand } from "@/lib/lingua-attiva";
@@ -14,56 +11,54 @@ import { tradutt } from "@/lib/i18n/attiva";
 import Testata from "@/components/Testata";
 import OnboardingPercorso from "@/components/OnboardingPercorso";
 import { percorsoOnboarding } from "@/lib/onboarding";
+import StudioPartenza from "@/components/StudioPartenza";
+import Scorrimento from "@/components/Scorrimento";
+import CasisticaCard from "@/components/CasisticaCard";
+import { GRUPPI, delGruppo } from "@/lib/studio/casistiche";
+import { STRUMENTI } from "@/lib/studio/strumenti";
+import { statoCollegamenti } from "@/lib/studio/prontezza";
 
 export const dynamic = "force-dynamic";
 
-const eur = new Intl.NumberFormat("it-IT", { useGrouping: true, style: "currency", currency: "EUR" });
-
-type Budget = { daily_cap: number; residuo: number; speso: number };
 type Progetto = { id: number; name: string; angle: string | null; status: string; created_at: string; style: string | null; folder_id: number | null; aspect_ratio: string | null; bozza_percorso: string | null; bozza: { passo?: number } | null; tipo?: string | null };
 type Cartella = { id: number; name: string; bibbia_mode: string };
 type Avatar = { id: number; name: string; conFoto: boolean };
-type Job = { id: number; kind: string; status: string; error: string | null; cost_actual: number | null; cost_estimate: number; created_at: string };
 
-// «2 h fa» invece di una data intera: in una lista di avvisi conta la
-// distanza da adesso, non il giorno esatto.
-function quandoBreve(iso: string): string {
-  const min = Math.max(0, Math.round((Date.now() - +new Date(iso)) / 60_000));
-  if (min < 1) return "ora";
-  if (min < 60) return `${min} min fa`;
-  const ore = Math.round(min / 60);
-  if (ore < 24) return `${ore} h fa`;
-  const g = Math.round(ore / 24);
-  return g === 1 ? "ieri" : `${g} g fa`;
-}
+// Dove si apre un progetto. Una bozza di percorso riporta AL PASSO lasciato,
+// non allo Storyboard vuoto: aprirla lì farebbe credere che il percorso non
+// abbia fatto niente, mentre set e inquadrature sono già pagati. Il TIPO dice
+// il resto: una native torna nella sua pagina, una traduzione nell'editor.
+const hrefProgetto = (p: Progetto) =>
+  p.bozza_percorso ? `/studio/nuovo/${p.bozza_percorso}?bozza=${p.id}`
+    : p.tipo === "nativa" ? `/studio/native?p=${p.id}`
+    : p.tipo === "traduzione" ? `/studio/${p.id}/editor`
+    : `/studio/${p.id}`;
 
-// La prima schermata dello Studio: le ads in lavorazione. Budget, avatar e
-// collegamenti hanno la loro pagina — stavano tutti impilati qui e per
-// arrivare ai progetti si scorreva mezzo schermo di impostazioni.
+// Gli strumenti che si usano da soli, fissati sotto il riquadro di partenza:
+// sono i gesti di un minuto (trascrivo, faccio una voce, pulisco un audio) e
+// non devono passare da un catalogo per essere trovati.
+const RAPIDI = [
+  ...STRUMENTI.filter((s) => ["trascrivi", "voce", "effetti", "isola", "cambia-voce"].includes(s.id))
+    .map((s) => ({ href: `/studio/strumenti/${s.id}`, icona: s.icona, nome: s.titolo.replace(/\s*\(.*\)$/, "") })),
+  { href: "/studio/genera", icona: "✦", nome: "Genera un'immagine" },
+  { href: "/studio/libreria", icona: "▤", nome: "La libreria" },
+];
+
+// La home dello Studio, dall'alto: da cosa parti (il gesto di oggi), cosa
+// stavi facendo (le ads a metà), cosa si può fare (quattro righe a
+// scorrimento), e in fondo tutte le ads con le cartelle. Budget, avatar e
+// collegamenti hanno la loro pagina: qui si dice solo cosa manca, sulla card
+// che ne ha bisogno.
 export default async function StudioPage() {
   const t = await tradutt();
   const supabase = getServerSupabase();
   const BRAND = await brandAttivo();
   const percorso = await percorsoOnboarding();
-  // La settimana parte da lunedì: è la settimana di chi lavora, non sette
-  // giorni all'indietro da adesso.
-  const lunedi = new Date();
-  lunedi.setHours(0, 0, 0, 0);
-  lunedi.setDate(lunedi.getDate() - ((lunedi.getDay() + 6) % 7));
-
-  const [budRes, progRes, cartRes, avRes, jobRes, keyRes, prov, angRes, diag, avvisi, sceneRes, copRes, statoRes, assetRes, settRes, linguaDelBrand] = await Promise.all([
-    supabase.from("v_ai_budget_today").select("daily_cap, residuo, speso").eq("brand", BRAND).maybeSingle(),
+  const [progRes, cartRes, avRes, angRes, copRes, statoRes, linguaDelBrand, stato] = await Promise.all([
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio, bozza_percorso, bozza, tipo").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
-    supabase.from("studio_jobs").select("id, kind, status, error, cost_actual, cost_estimate, created_at").eq("brand", BRAND).order("id", { ascending: false }).limit(10),
-    supabase.from("mcp_keys").select("id, revoked").eq("brand", BRAND),
-    statoProvider(),
     supabase.from("bibbia_sections").select("content").eq("brand", BRAND).eq("path", "04-strategia/angle").is("folder_id", null).maybeSingle(),
-    diagnosiStudio(),
-    avvisiStudio(),
-    // I passi veri: c'è del copy scritto? un frame? una clip?
-    supabase.from("studio_scenes").select("id", { count: "exact", head: true }).eq("brand", BRAND).not("speech", "is", null),
     // Il primo frame di ogni progetto: la copertina. Un titolo dice come si
     // chiama un'ad, un fotogramma dice cos'è — e con dieci progetti aperti è
     // la differenza fra riconoscerli e riaprirli uno per uno.
@@ -75,10 +70,8 @@ export default async function StudioPage() {
     // abbandonata alla scena 1 avevano la stessa etichetta.
     supabase.from("studio_scenes").select("project_id, speech, prompt, start_image_url, video_url, status")
       .eq("brand", BRAND),
-    supabase.from("studio_assets").select("kind").eq("brand", BRAND).eq("source", "generated").limit(500),
-    // La settimana vera: le generazioni riuscite, giorno per giorno.
-    supabase.from("studio_jobs").select("created_at, status, kind").eq("brand", BRAND).gte("created_at", lunedi.toISOString()),
     linguaBrand(BRAND),
+    statoCollegamenti(BRAND),
   ]);
 
   // Gli angoli della Bibbia: si sceglie da lì quando non se ne scrive uno nuovo.
@@ -89,7 +82,6 @@ export default async function StudioPage() {
       .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
   )].slice(0, 12);
 
-  const b = (budRes.data as Budget | null) ?? { daily_cap: 0, residuo: 0, speso: 0 };
   const progetti = (progRes.data as Progetto[]) ?? [];
   const cartelle = (cartRes.data as Cartella[]) ?? [];
   // I gruppi: ogni cartella coi suoi progetti, e in coda quelli senza.
@@ -123,117 +115,80 @@ export default async function StudioPage() {
   }
   const avatarRows = (avRes.data as { id: number; name: string; reference_urls: string[] }[]) ?? [];
   const avatars: Avatar[] = avatarRows.map((a) => ({ id: a.id, name: a.name, conFoto: (a.reference_urls?.length ?? 0) > 0 }));
-  const conFoto = avatarRows.filter((a) => (a.reference_urls?.length ?? 0) > 0).length;
-  const jobs = (jobRes.data as Job[]) ?? [];
-  const chiaviAttive = ((keyRes.data as { revoked: boolean }[]) ?? []).filter((k) => !k.revoked).length;
 
-  // ── I passi veri, letti dai fatti ────────────────────────────────────────
-  // Non punti esperienza: la distanza fra dove sei e un'ad montata. Quando
-  // dice «fatto» è successo davvero, perché viene dai dati.
-  const assets = (assetRes.data as { kind: string }[]) ?? [];
-  const conImmagini = assets.filter((a) => a.kind !== "video" && a.kind !== "audio").length;
-  const conClip = assets.filter((a) => a.kind === "video").length;
-  const conCopy = sceneRes.count ?? 0;
-  const passi = [
-    { id: "avatar", label: t("Crea un avatar"), nota: t("Il volto ricorrente: senza foto cambia a ogni clip"), fatto: conFoto > 0, href: "/studio/avatar" },
-    { id: "progetto", label: t("Apri un'ad"), nota: t("Formato, angolo, flow di vendita"), fatto: progetti.length > 0, href: "/studio" },
-    { id: "copy", label: t("Scrivi il copy"), nota: t("Nella Lavagna: da un riferimento, dal tuo testo o da un framework"), fatto: conCopy > 0, href: "/studio/framework" },
-    // Il passo porta DOVE si fa: sull'ad più recente, non su questa stessa
-    // pagina — un link che ricarica la home non è un passo, è un giro a vuoto.
-    { id: "frame", label: t("Genera un frame"), nota: t("È lo start della clip: tiene volto e inquadratura"), fatto: conImmagini > 0, href: progetti[0] ? `/studio/${progetti[0].id}` : "/studio" },
-    { id: "clip", label: t("Genera una clip"), nota: t("Dall'immagine al video, con la voce coerente"), fatto: conClip > 0, href: progetti[0] ? `/studio/${progetti[0].id}` : "/studio/libreria" },
-  ];
-  const fatti = passi.filter((p) => p.fatto).length;
-  const mancano = passi.length - fatti;
-  const daFermare = avvisi.filter((a) => a.gravita === "ferma").length;
-
-  const GIORNI = ["D", "L", "M", "M", "G", "V", "S"];
-  const settJobs = (settRes.data as { created_at: string; status: string; kind: string }[]) ?? [];
-  const settimana = Array.from({ length: 7 }, (_, i) => {
-    const g = new Date(lunedi); g.setDate(lunedi.getDate() + i);
-    const dopo = new Date(g); dopo.setDate(g.getDate() + 1);
-    return {
-      iniziale: GIORNI[g.getDay()],
-      n: settJobs.filter((j) => {
-        const q = new Date(j.created_at);
-        return j.status === "done" && q >= g && q < dopo;
-      }).length,
-      oggi: g.toDateString() === new Date().toDateString(),
-    };
-  });
-  const generateSettimana = settimana.reduce((n, g) => n + g.n, 0);
-  const clipSettimana = settJobs.filter((j) => j.status === "done" && j.kind === "video").length;
+  // Le ads a metà, dalla più recente: è quello che una persona che torna
+  // cerca per primo. Una finita non si «riprende», e una native o una
+  // traduzione non hanno un passo successivo da mostrare qui.
+  const aMeta = progetti.filter((p) => p.bozza_percorso
+    || (p.tipo !== "nativa" && p.tipo !== "traduzione" && statoDi(p.id).peso !== "ok")).slice(0, 8);
 
   return (
     <>
-      <Testata titolo={t("Le tue ads")} aiuto={<><b>{t("Dall'angolo alla clip montata, senza uscire da qui")}</b>{" — "}{t("Ogni ad è un progetto: si sceglie il flow di vendita, si scrive il copy nella Lavagna, si generano i frame e le clip, si fa una voce unica per tutta l'ad e si esce con un progetto di montaggio pronto.")}</>} />
+      <Testata titolo={t("Che ad facciamo oggi?")} aiuto={<><b>{t("Dall'idea alla clip montata, senza uscire da qui")}</b>{" — "}{t("Incolla quello che hai in mano — un testo, il link di un video, il nome di un concorrente — e ti porto nel percorso giusto. Sotto trovi le ads a metà e tutto quello che si può fare, diviso per punto di partenza.")}</>} />
 
       {/* Il sentiero di avvio: si accende dai dati e sparisce da solo a
           percorso completo. Sta sopra tutto perché per un account nuovo È
           la pagina — chi ha già finito il percorso non lo vede mai. */}
       <OnboardingPercorso percorso={percorso} />
 
-      {/* ── I tre ingressi ─────────────────────────────────────────────── */}
-      {/* Il gesto principale, grosso e inequivocabile: come «Crea un
-          progetto» su CapCut. Dentro c'è lo stesso wizard guidato in tre
-          passi — il bottone è grande perché è la porta, non perché urla. */}
-      {/* La porta è UNA pagina, non un modale: dodici ricette che dicono
-          cosa serve e quanto costano, il materiale, la prima scena. Il
-          wizard completo resta sotto «Decido tutto io» e nel ＋ qui sotto. */}
-      {/* La porta grande apre sulla domanda, non sul catalogo: «cosa vuoi
-          fare?», dieci ads e-commerce con cosa serve e cosa costa. Le
-          ricette restano un clic più in là, per chi sa già che formato vuole. */}
-      <Link className="st-banner" href="/studio/crea">
-        <span className="st-banner-ic">＋</span>
-        <span className="st-banner-t">
-          <b>{t("Crea un'ad")}</b>
-          <em>{t("Scegli cosa vuoi ottenere — rifare l'ad di un concorrente, una persona che consiglia il prodotto, una VSL — e vedi subito cosa ti serve")}</em>
-        </span>
-      </Link>
+      {/* Il gesto di oggi: si parte da quello che si ha in mano, non da un
+          catalogo di strumenti. Le regole di dove porta sono pure e provate
+          (`lib/studio/partenza.ts`). */}
+      <StudioPartenza stato={stato} lingua={linguaDelBrand} />
 
-      <div className="clh-ingressi" style={{ marginBottom: 14 }}>
-        {/* Il primo framework GUIDATO: non una struttura da applicare, un
-            percorso che prepara luogo, inquadrature e voci prima del copione
-            — perché in un'intervista è la continuità a rompersi, e si scopre
-            in montaggio dopo aver pagato tutte le clip. */}
-        <Link className="clh-ing clh-ing-acceso" href="/studio/nuovo/podcast">
-          <span className="clh-ing-ic">🎙</span>
-          <span className="clh-ing-t">
-            <b>{t("Conversazione podcast")}</b>
-            <em>{t("Guidata: i due volti, il set, le due camere — poi incolli il copione e capisce chi parla")}</em>
-          </span>
-          <span className="clh-ing-f">›</span>
-        </Link>
-        <Link className="clh-ing clh-ing-acceso" href="/studio/framework">
-          <span className="clh-ing-ic">◫</span>
-          <span className="clh-ing-t">
-            <b>{t("Parti da un framework")}</b>
-            <em>{t("31 ad che hanno funzionato, scomposte sezione per sezione")}</em>
-          </span>
-          <span className="clh-ing-f">›</span>
-        </Link>
-        <Link className="clh-ing clh-ing-chiaro" href="/studio/genera">
-          <span className="clh-ing-ic">✦</span>
-          <span className="clh-ing-t">
-            <b>{t("Genera un'immagine")}</b>
-            <em>{t("Da zero, col prompt e basta: prova un'idea prima di farne un'ad")}</em>
-          </span>
-          <span className="clh-ing-f">›</span>
-        </Link>
-        <Link className="clh-ing clh-ing-chiaro" href="/studio/libreria">
-          <span className="clh-ing-ic">▤</span>
-          <span className="clh-ing-t">
-            <b>{t("La libreria")}</b>
-            <em>{t("Tutto il materiale generato, attraverso i progetti")}</em>
-          </span>
-          <span className="clh-ing-f">›</span>
-        </Link>
-      </div>
+      <nav className="sth-rapidi" aria-label="Strumenti rapidi">
+        {RAPIDI.map((r) => (
+          <Link key={r.href} href={r.href} className="sth-rapido"><span aria-hidden="true">{r.icona}</span>{r.nome}</Link>
+        ))}
+        <Link href="/studio/strumenti" className="sth-rapido sth-tutti">Tutti gli strumenti →</Link>
+      </nav>
 
-      <section style={{ marginTop: 18 }}>
+      {/* Le ads a metà: il fotogramma per riconoscerle, lo stato per sapere
+          cosa manca. La lista completa, con le cartelle, sta in fondo. */}
+      {aMeta.length > 0 && (
+        <Scorrimento titolo={t("Riprendi da dove eri")} etichetta={t("Ads da riprendere")}
+          azione={<a className="sth-link" href="#le-tue-ads">{t("Tutte le ads")} ↓</a>}>
+          {aMeta.map((p) => {
+            const st = stileById(p.style);
+            const sa = statoDi(p.id);
+            return (
+              <Link role="listitem" key={p.id} href={hrefProgetto(p)} className="sth-ripr">
+                <span className="sth-ripr-cop">
+                  {copertine.has(p.id)
+                    // eslint-disable-next-line @next/next/no-img-element
+                    ? <img src={copertine.get(p.id)} alt="" loading="lazy" />
+                    : <span className="sth-ripr-vuoto" aria-hidden="true">{st.icon}</span>}
+                </span>
+                <span className="sth-ripr-corpo">
+                  <b>{p.name}</b>
+                  <span className={`sth-ripr-stato st-${p.bozza_percorso ? "corso" : sa.peso}`}>
+                    {p.bozza_percorso ? `Bozza · passo ${p.bozza?.passo ?? 1}` : `${sa.label}${sa.mancano > 0 ? ` · ${sa.mancano}` : ""}`}
+                  </span>
+                  {!p.bozza_percorso && (
+                    <span className="sth-ripr-barra" role="progressbar" aria-valuenow={sa.avanzamento} aria-valuemin={0} aria-valuemax={100} aria-label={`${sa.avanzamento}% fatto`}>
+                      <i style={{ width: `${sa.avanzamento}%` }} />
+                    </span>
+                  )}
+                </span>
+              </Link>
+            );
+          })}
+        </Scorrimento>
+      )}
+
+      {/* Le parti divise: una riga per punto di partenza. Ogni card dice se
+          si può partire adesso; se manca qualcosa, porta a sistemarlo. */}
+      {GRUPPI.map((g, i) => (
+        <Scorrimento key={g.id} titolo={g.titolo} nota={g.nota} etichetta={g.titolo}
+          azione={i === 0 ? <Link className="sth-link" href="/studio/crea">{t("Tutto, coi dettagli")} →</Link> : undefined}>
+          {delGruppo(g.id).map((c) => <CasisticaCard key={c.id} c={c} stato={stato} misura="breve" />)}
+        </Scorrimento>
+      ))}
+
+      <section id="le-tue-ads" className="sth-tutte">
         <div className="panel">
           <div className="panel-head">
-            <h3>{t("Progetti")}</h3>
+            <h3>{t("Le tue ads")}</h3>
             <span className="crt-head-destra">
               <StudioCartelle />
               <StudioNewProject avatars={avatars} angoli={angoliBibbia} cartelle={cartelle.map((c) => ({ id: c.id, name: c.name }))} recenti={recenti} linguaBrand={linguaDelBrand} />
@@ -274,11 +229,7 @@ export default async function StudioPage() {
                             {/* Il TIPO dice dove si apre: una native torna
                                 nella sua pagina (copy e foto), una traduzione
                                 nell'editor, un'ad nello Storyboard. */}
-                            <Link className={`st-card ${p.bozza_percorso ? "st-bozza" : ""}`}
-                              href={p.bozza_percorso ? `/studio/nuovo/${p.bozza_percorso}?bozza=${p.id}`
-                                : p.tipo === "nativa" ? `/studio/native?p=${p.id}`
-                                : p.tipo === "traduzione" ? `/studio/${p.id}/editor`
-                                : `/studio/${p.id}`}>
+                            <Link className={`st-card ${p.bozza_percorso ? "st-bozza" : ""}`} href={hrefProgetto(p)}>
                               {/* La copertina: il primo frame dell'ad. Senza,
                                   resta il segno dello stile — mai un'immagine
                                   finta al posto di una che non c'è.

@@ -46,8 +46,11 @@ export default function RiadattaTesto() {
   const [esito, setEsito] = useState<Esito | null>(null);
   const [copione, setCopione] = useState("");
 
-  // Il testo passato da «Trascrivi»: arriva già incollato.
+  // Il testo passato da «Trascrivi» o dalla home arriva già incollato; un
+  // link incollato nella home arriva nell'indirizzo (`?link=`).
   useEffect(() => {
+    const l = new URLSearchParams(window.location.search).get("link");
+    if (l && /^https:\/\//i.test(l)) { setLink(l); setFonte("link"); return; }
     const p = prendiCopione();
     if (p) { setTesto(p.testo); setFonte("testo"); }
   }, []);
