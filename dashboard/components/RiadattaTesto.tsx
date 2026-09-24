@@ -19,6 +19,7 @@ import Link from "next/link";
 import { leggiJson } from "@/lib/leggi-json";
 import { caricaFile } from "@/lib/carica-file";
 import { lasciaCopione, prendiCopione } from "@/lib/passamano";
+import { LINGUE, nomeLingua } from "@/lib/lingue";
 import { ORIGINI, FORMATI, controlla, controllaPonti, type Origine, type Formato, type Ponte } from "@/lib/studio/riadatta";
 
 type Esito = {
@@ -43,6 +44,9 @@ export default function RiadattaTesto() {
   const [origine, setOrigine] = useState<Origine>("diretto");
   const [formato, setFormato] = useState<Formato>("vsl");
   const [differenza, setDifferenza] = useState("");
+  // Vuota = la lingua del brand. Si sceglie qui perché un'ad da rifare
+  // spesso è per un mercato diverso da quello di casa.
+  const [linguaScelta, setLinguaScelta] = useState("");
   const [fase, setFase] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [esito, setEsito] = useState<Esito | null>(null);
@@ -73,7 +77,7 @@ export default function RiadattaTesto() {
 
   async function riadatta() {
     setErr(null);
-    let corpo: Record<string, unknown> = { origine, formato, differenza: differenza.trim() || undefined };
+    let corpo: Record<string, unknown> = { origine, formato, differenza: differenza.trim() || undefined, lingua: linguaScelta || undefined };
     if (fonte === "testo") corpo = { ...corpo, testo };
     if (fonte === "link") corpo = { ...corpo, link: link.trim() };
     if (fonte === "video") {
@@ -140,6 +144,12 @@ export default function RiadattaTesto() {
         </div>
         <p className="pgd-nota">{f.aiuto}</p>
 
+        <label className="stm-etichetta" htmlFor="rd-lingua">In che lingua lo scrivo</label>
+        <select id="rd-lingua" className="stm-input" value={linguaScelta} onChange={(e) => setLinguaScelta(e.target.value)}>
+          <option value="">La lingua del brand (impostazioni)</option>
+          {LINGUE.map((l) => <option key={l.id} value={l.id}>{l.bandiera} {l.nome}</option>)}
+        </select>
+
         {origine === "diretto" && (
           <>
             <label className="stm-etichetta" htmlFor="rd-diff">In cosa sei diverso da lui <span className="pgd-nota">(facoltativo, ma decide tutto)</span></label>
@@ -162,6 +172,7 @@ export default function RiadattaTesto() {
             <span className="stm-meta">
               <span>{controllo.parole} parole</span>
               <span>≈ {Math.round(controllo.secondi)} secondi</span>
+              <span>in {nomeLingua(esito.lingua)}</span>
               {esito.trascritto && <span>dal video trascritto</span>}
             </span>
           </div>

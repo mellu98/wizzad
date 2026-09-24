@@ -4,6 +4,7 @@ import { chiamaClaude } from "@/lib/claude";
 import { chiaveClaude, contestoMarca } from "@/lib/studio/statiche";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 import { linguaBrand } from "@/lib/lingua-attiva";
+import { LINGUE } from "@/lib/lingue";
 import { dottrinaPer } from "@/lib/tools/dottrina";
 import { istruzioni, controlla, numeriDi, normalizzaPonti, ISTRUZIONI_PONTI, origine as leggiOrigine, formato as leggiFormato, type Origine, type Formato } from "@/lib/studio/riadatta";
 
@@ -23,6 +24,8 @@ export const maxDuration = 300;
 type Body = {
   testo?: string; url?: string; link?: string;
   origine?: string; formato?: string; differenza?: string;
+  /** la lingua del copione; vuota = quella del brand */
+  lingua?: string;
 };
 
 type Uscita = {
@@ -60,7 +63,11 @@ export async function POST(req: Request) {
 
   const o = leggiOrigine(body.origine).id as Origine;
   const f = leggiFormato(body.formato).id as Formato;
-  const lingua = await linguaBrand(BRAND);
+  // La lingua la sceglie chi riadatta: un brand ha una lingua di casa ma
+  // gira ads in più mercati, e un copy italiano incollato usciva in inglese
+  // solo perché l'account è impostato così — senza che la pagina lo dicesse.
+  const chiesta = String(body.lingua ?? "").trim();
+  const lingua = LINGUE.some((l) => l.id === chiesta) ? chiesta : await linguaBrand(BRAND);
   const marca = await contestoMarca(BRAND).catch(() => "");
   const differenza = String(body.differenza ?? "").trim().slice(0, 400);
 
