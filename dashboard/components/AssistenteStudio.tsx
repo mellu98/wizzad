@@ -112,7 +112,7 @@ export default function AssistenteStudio() {
       <section className="ast-chat">
         {messaggi.length === 0 && (
           <div className="ast-vuoto">
-            <b>Scegli una funzione a sinistra, o scrivi cosa vuoi fare.</b>
+            <b>Scegli una funzione, o scrivi cosa vuoi fare.</b>
             <p>Se manca qualcosa ti faccio una domanda alla volta, con le risposte già pronte da cliccare. Ogni azione ha il suo esito vero, e alla fine c&apos;è il bottone per aprire quello che ho fatto.</p>
           </div>
         )}
