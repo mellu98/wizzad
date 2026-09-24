@@ -82,9 +82,10 @@ export async function getControlRoom(): Promise<ControlRoom> {
       supabase
         .from("widrop_events")
         .select("order_ref")
+        .eq("brand", BRAND)
         .not("order_ref", "is", null)
         .limit(3000),
-      supabase.from("widrop_order_map").select("widrop_id").limit(3000),
+      supabase.from("widrop_order_map").select("widrop_id").eq("brand", BRAND).limit(3000),
       supabase.from("v_monthly_pnl").select("*").eq("brand", BRAND).eq("month", monthStart).maybeSingle(),
       supabase
         .from("orders")
@@ -94,10 +95,11 @@ export async function getControlRoom(): Promise<ControlRoom> {
         .in("cod_status", ["delivered", "returned", "giacenza"]),
       supabase.from("ad_spend_daily").select("date").eq("brand", BRAND).order("date", { ascending: false }).limit(1),
       supabase.from("orders").select("created_at").eq("brand", BRAND).order("created_at", { ascending: false }).limit(1),
-      supabase.from("widrop_events").select("received_at").order("received_at", { ascending: false }).limit(1),
+      supabase.from("widrop_events").select("received_at").eq("brand", BRAND).order("received_at", { ascending: false }).limit(1),
       supabase
         .from("widrop_events")
         .select("matched, received_at")
+        .eq("brand", BRAND)
         .gte("received_at", new Date(Date.now() - 30 * 86_400_000).toISOString()),
       supabase
         .from("orders")

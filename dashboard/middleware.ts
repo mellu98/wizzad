@@ -3,6 +3,41 @@ import type { NextRequest } from "next/server";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
 import { COOKIE_SESSIONE, segretoSessione, verifica } from "@/lib/sessione";
 import { moduloDiRotta, copreModulo } from "@/lib/moduli";
+import { nelPerimetro, perimetroChiuso } from "@/lib/perimetro";
+
+/**
+ * Fuori perimetro non esiste niente: un'API risponde 404 (un 403 direbbe che
+ * la rotta c'è), una pagina rimanda allo Studio. Nessun corpo, nessun indizio
+ * su cosa ci fosse.
+ */
+function nonEsiste(req: NextRequest, path: string): NextResponse {
+  if (path.startsWith("/api/")) {
+    return NextResponse.json({ ok: false, error: "non trovato" }, { status: 404 });
+  }
+  return NextResponse.redirect(new URL("/studio", req.url));
+}
+
+/**
+ * Confronto a tempo costante: con `===` il tempo di risposta dice quanti
+ * caratteri iniziali della password sono giusti. Sull'edge non c'è
+ * `node:crypto`, quindi si scorre tutto sempre, qualunque sia la differenza.
+ */
+function uguali(a: string, b: string): boolean {
+  const n = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < n; i++) diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
+/** Per chi non ha lo Studio (ospite, coach) a perimetro chiuso non c'è una casa. */
+function sospeso(path: string): NextResponse {
+  if (path.startsWith("/api/")) {
+    return NextResponse.json({ ok: false, error: "non trovato" }, { status: 404 });
+  }
+  return new NextResponse("Questa area non è disponibile.", {
+    status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
 
 // Chi entra, e da dove.
 //
@@ -29,9 +64,8 @@ const FIRMATI = ["/api/webhooks/whop"];
 // I cron li chiama lo scheduler di Vercel, che non ha una sessione: senza
 // questa esclusione il gate rispondeva 401 PRIMA del loro controllo, e
 // l'erogazione non sarebbe mai potuta girare nemmeno con CRON_SECRET a posto.
-// Ogni rotta cron fa rispettare da sé la sua politica: l'erogazione rifiuta
-// senza segreto (regala valore), il battito della coda gira comunque (non ha
-// niente da regalare né da leggere).
+// Ogni rotta cron fa rispettare da sé il suo segreto (lib/cron-auth.ts), e
+// senza CRON_SECRET rifiutano tutte: lavorano per conto di tutti i brand.
 const PREFISSI_PUBBLICI = ["/api/mcp", "/api/auth", "/api/studio/callback", "/api/cron", ...PREFISSI_SITO];
 
 // La radice è la vetrina: pubblica per costruzione.
@@ -85,6 +119,12 @@ export async function middleware(req: NextRequest) {
   }
   if (PREFISSI_PUBBLICI.some((p) => path === p || path.startsWith(p + "/"))) return NextResponse.next();
 
+  // 0. Il perimetro (lib/perimetro.ts): prima di sessione, password e ruoli.
+  //    Vale per chiunque — superadmin, password di emergenza, ambiente aperto
+  //    — perché quello che c'è fuori (ordini, clienti, margini, compensi,
+  //    trascrizioni) non deve rispondere a nessuno finché non viene riaperto.
+  if (!nelPerimetro(path)) return nonEsiste(req, path);
+
   // 1. La sessione per utente è la strada normale, e vale sempre — anche
   //    prima che l'interruttore sia acceso, così la puoi provare davvero.
   const sessione = await verifica(req.cookies.get(COOKIE_SESSIONE)?.value, segretoSessione());
@@ -96,6 +136,12 @@ export async function middleware(req: NextRequest) {
     // domani, un link vecchio in una email finiscono comunque di fronte a
     // questa riga. Il permesso sul singolo spazio lo decide poi `lib/kb`;
     // questa è la porta di casa, quello è la porta della stanza.
+    // A perimetro chiuso l'ospite e il coach non hanno stanze: le procedure
+    // e il delivery sono fuori. Non si rimbalza fra due redirect: si chiude.
+    if ((sessione.ruolo === "ospite" || sessione.ruolo === "coach") && perimetroChiuso()) {
+      return sospeso(path);
+    }
+
     if (sessione.ruolo === "ospite" && !OSPITE_PUO.some((p) => path === p || path.startsWith(p + "/"))) {
       if (path.startsWith("/api/")) {
         return NextResponse.json({ ok: false, error: "accesso limitato alle procedure" }, { status: 403 });
@@ -115,7 +161,7 @@ export async function middleware(req: NextRequest) {
 
     // La plancia superadmin è solo del superadmin, anche indovinando l'URL.
     if (path.startsWith("/admin") && sessione.ruolo !== "superadmin") {
-      return NextResponse.redirect(new URL("/panoramica", req.url));
+      return NextResponse.redirect(new URL(perimetroChiuso() ? "/studio" : "/panoramica", req.url));
     }
 
     // Per chi ha solo lo Studio la casa È lo Studio: /panoramica è il salotto
@@ -154,7 +200,7 @@ export async function middleware(req: NextRequest) {
     if (header.startsWith("Basic ")) {
       const decoded = atob(header.slice(6));
       const pwd = decoded.slice(decoded.indexOf(":") + 1);
-      if (pwd === password) return NextResponse.next();
+      if (uguali(pwd, password)) return NextResponse.next();
     }
   }
 

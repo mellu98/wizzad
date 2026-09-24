@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { perimetroChiuso } from "@/lib/perimetro";
 import FormAccesso from "@/components/FormAccesso";
 import { utenteCorrente, accessoNonConfigurato } from "@/lib/auth";
 import { segretoSessione } from "@/lib/sessione";
@@ -15,7 +16,7 @@ export const metadata = { title: "Accedi — Jarvis" };
 // non è ancora configurato la pagina lo dice invece di far finta.
 export default async function Accedi() {
   const utente = await utenteCorrente();
-  if (utente) redirect(utente.ruolo === "superadmin" ? "/admin" : "/panoramica");
+  if (utente) redirect(utente.ruolo === "superadmin" ? "/admin" : perimetroChiuso() ? "/studio" : "/panoramica");
 
   const senzaSegreto = !segretoSessione();
   const aperto = accessoNonConfigurato();

@@ -2,6 +2,22 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { conBrand } from "@/lib/brand";
 import { MCP_TOOLS, eseguiTool } from "./tools";
+import { leggiConto } from "@/lib/account";
+import { toolConcesso } from "@/lib/perimetro";
+
+/**
+ * I moduli dell'account della chiave. Una chiave MCP porta il brand, non il
+ * piano: senza questa lettura `stato_business`, `soglie_cpa`, `ads_verdetti`,
+ * `trackem_dati` e `domande` rispondevano a qualunque chiave — anche di un
+ * piano solo-Studio, e anche a perimetro chiuso. Se il conto non si legge,
+ * nessun modulo: si nega, non si concede.
+ */
+async function moduliChiave(brand: string): Promise<Set<string>> {
+  try {
+    const conto = await leggiConto(brand);
+    return new Set(conto.errore ? [] : conto.moduli ?? []);
+  } catch { return new Set(); }
+}
 import { istruzioneTipo } from "@/lib/tipo-attivita";
 
 // Server MCP (Model Context Protocol) su HTTP.
@@ -74,6 +90,7 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
     const { data: acc } = await getServerSupabase().from("accounts")
       .select("name, tipo_attivita").eq("brand", chiave.brand).maybeSingle();
     const nome = String((acc as { name?: string } | null)?.name ?? chiave.brand);
+    const numeri = toolConcesso("stato_business", await moduliChiave(chiave.brand));
     const rigaTipo = istruzioneTipo((acc as { tipo_attivita?: string | null } | null)?.tipo_attivita);
     return risultato(id, {
       protocolVersion: versione,
@@ -83,8 +100,10 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
         `Jarvis è il sistema operativo del brand «${nome}». Questa chiave lavora SOLO sui dati di questo account: ` +
         (rigaTipo ? `${rigaTipo} ` : "") +
         "cosa vende, a chi e con che posizionamento lo dice la sua Bibbia — leggila con bibbia_leggi prima di produrre qualsiasi cosa. " +
-        "Parti da stato_business per sapere dove sta il brand. Le soglie (soglie_cpa) dicono quanto puoi pagare un ordine: " +
-        "il break-even è il muro, il target è l'obiettivo, e tutto è normalizzato per ordine ACQUISITO perché la resa della consegna è già dentro i numeri. " +
+        (numeri
+          ? "Parti da stato_business per sapere dove sta il brand. Le soglie (soglie_cpa) dicono quanto puoi pagare un ordine: " +
+            "il break-even è il muro, il target è l'obiettivo, e tutto è normalizzato per ordine ACQUISITO perché la resa della consegna è già dentro i numeri. "
+          : "") +
         "Per produrre creatività usa lo Studio: registra o riusa un avatar, crea il progetto, scrivi lo storyboard, poi genera prima le immagini e solo dopo i video. " +
         "L'avatar non va descritto nel prompt: si allega come riferimento, ed è l'unico modo per avere lo stesso volto in tutte le clip. " +
         "Ogni generazione consuma il budget AI giornaliero: controllalo con budget_ai prima di lanciare lavoro. " +
@@ -98,8 +117,10 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
 
   if (method === "tools/list") {
     const soloLettura = !chiave.scopes.includes("write");
+    const moduli = await moduliChiave(chiave.brand);
     const tools = MCP_TOOLS
       .filter((t) => (soloLettura ? !t.scrittura : true))
+      .filter((t) => toolConcesso(t.name, moduli))
       .map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }));
     return risultato(id, { tools });
   }
@@ -111,7 +132,8 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
     const nome = String(params?.name ?? "");
     const args = (params?.arguments as Record<string, unknown>) ?? {};
     const def = MCP_TOOLS.find((t) => t.name === nome);
-    if (!def) return errore(id, -32602, `Strumento sconosciuto: ${nome}`);
+    // Uno strumento fuori piano non esiste: stessa risposta di uno inventato.
+    if (!def || !toolConcesso(nome, await moduliChiave(chiave.brand))) return errore(id, -32602, `Strumento sconosciuto: ${nome}`);
     if (def.scrittura && !chiave.scopes.includes("write")) {
       return risultato(id, {
         content: [{ type: "text", text: `La chiave "${chiave.name}" è in sola lettura: "${nome}" richiede permessi di scrittura.` }],

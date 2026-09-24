@@ -70,8 +70,8 @@ async function buildContext(BRAND: string): Promise<string> {
       .order("date", { ascending: true }),
     supabase.from("orders").select("cod_status").eq("brand", BRAND).eq("channel", "cod"),
     supabase.from("v_cod_collection_rate").select("*").eq("brand", BRAND).maybeSingle(),
-    supabase.from("widrop_events").select("order_ref").not("order_ref", "is", null).limit(3000),
-    supabase.from("widrop_order_map").select("widrop_id").limit(3000),
+    supabase.from("widrop_events").select("order_ref").eq("brand", BRAND).not("order_ref", "is", null).limit(3000),
+    supabase.from("widrop_order_map").select("widrop_id").eq("brand", BRAND).limit(3000),
     supabase
       .from("v_daily_incassato")
       .select("incassato_reale, previsto_pending")

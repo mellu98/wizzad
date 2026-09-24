@@ -170,10 +170,12 @@ export default async function Home({
       supabase
         .from("v_monthly_pnl")
         .select("*")
+        .eq("brand", BRAND)
         .order("month", { ascending: false }),
       supabase
         .from("v_daily_pnl")
         .select("*")
+        .eq("brand", BRAND)
         .gte("date", lower)
         .order("date", { ascending: true }),
       supabase

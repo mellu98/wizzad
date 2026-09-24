@@ -5,6 +5,7 @@ import { utenteCorrente } from "@/lib/auth";
 import { moduliEffettivi } from "@/lib/moduli";
 import { COOKIE_SESSIONE, firma, segretoSessione } from "@/lib/sessione";
 import { registra, ipDi } from "@/lib/audit";
+import { perimetroChiuso } from "@/lib/perimetro";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +39,10 @@ export async function GET() {
     ok: true,
     attivo: corrente?.brand ?? attivo,
     piano: corrente?.plan ?? "pro",
+    // A perimetro chiuso l'interfaccia monta solo la navigazione dello
+    // Studio, qualunque sia il piano: è il middleware a fare il confine, qui
+    // si evita soltanto di disegnare link a stanze che non rispondono.
+    perimetro: perimetroChiuso() ? "studio" : "completo",
     accounts,
   });
 }
@@ -66,7 +71,7 @@ export async function POST(req: Request) {
 
   await registra({ brand, attore: io?.email, ruolo: io?.ruolo, azione: "brand_cambiato", oggetto: brand, ip: ipDi(req) });
 
-  const res = NextResponse.json({ ok: true, attivo: brand, piano: acc.plan });
+  const res = NextResponse.json({ ok: true, attivo: brand, piano: acc.plan, perimetro: perimetroChiuso() ? "studio" : "completo" });
 
   // Il biglietto si rifirma coi moduli del brand in cui stai entrando: da qui
   // in poi il middleware fa rispettare I SUOI confini — anche al superadmin,

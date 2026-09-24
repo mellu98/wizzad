@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronAutorizzato } from "@/lib/cron-auth";
 import { riconciliaTuttiIBrand } from "@/lib/studio/jobs";
 import { avanzaCoda } from "@/lib/studio/coda";
 
@@ -16,24 +17,12 @@ export const maxDuration = 300;
  * i brand (chiude quelli consegnati, rende il budget di quelli scaduti) e poi
  * fa un giro di coda.
  *
- * ## Perché NON rifiuta senza CRON_SECRET, a differenza dell'erogazione
- *
- * L'erogazione REGALA valore: aperta, è un rubinetto nel senso sbagliato. Qui
- * non c'è niente da regalare e niente da leggere: la rotta non accetta input,
- * non restituisce dati di un tenant, e può solo far avanzare lavoro che un
- * utente autenticato ha già accodato e già autorizzato a spendere — con il
- * budget prenotato per generazione come sempre. Chi la chiama a vuoto ottiene
- * un giro idempotente su una coda vuota. Con `CRON_SECRET` configurato il
- * controllo si accende comunque: la rete di riserva non deve diventare la
- * porta di servizio il giorno in cui questa analisi invecchia.
+ * Rifiuta senza `CRON_SECRET`, come gli altri cron (lib/cron-auth.ts): la
+ * rete di riserva lavora per conto di tutti i brand, e una rotta così non si
+ * lascia azionare a chiunque in rete.
  */
 
-function autorizzato(req: Request): boolean {
-  const atteso = process.env.CRON_SECRET ?? "";
-  if (!atteso) return true; // niente da proteggere: vedi sopra
-  const h = req.headers.get("authorization") ?? "";
-  return h === `Bearer ${atteso}`;
-}
+const autorizzato = cronAutorizzato;
 
 async function giro(req: Request) {
   if (!autorizzato(req)) return NextResponse.json({ ok: false }, { status: 401 });

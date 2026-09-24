@@ -34,7 +34,7 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
   const [scRes, jobRes, budRes] = await Promise.all([
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
-    supabase.from("studio_jobs").select("id, scene_id, kind, status, progress, error, cost_estimate, cost_actual").eq("project_id", pid).in("status", ["queued", "running"]),
+    supabase.from("studio_jobs").select("id, scene_id, kind, status, progress, error, cost_estimate, cost_actual").eq("project_id", pid).eq("brand", (await brandAttivo())).in("status", ["queued", "running"]),
     supabase.from("v_pool_settimana").select("weekly_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
   ]);
   return NextResponse.json({

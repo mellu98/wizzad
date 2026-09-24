@@ -177,14 +177,26 @@ for p in FILE:
             #
             # Si segue il primo `(`: da lì la query e' cominciata, e finisce dove
             # le parentesi si richiudono su un `;`.
+            #
+            # E il `;` da solo non bastava a chiuderla: dentro un
+            # `Promise.all([...])` le query finiscono con una virgola, e il
+            # blocco scivolava nella query SUCCESSIVA — prendendone il
+            # `.eq("brand", ...)`. Così `agent_runs` letta senza brand nella
+            # campanella passava per sicura. Una query finisce quando le
+            # parentesi tornano pari E la riga dopo (saltando vuote e
+            # commenti) non continua la catena con un `.`.
             blocco, aperte, visto = "", 0, False
-            for r2 in righe[i:i + 20]:
+            finestra = righe[i:i + 20]
+            for j, r2 in enumerate(finestra):
                 blocco += r2 + "\n"
                 if "(" in r2:
                     visto = True
                 aperte += r2.count("(") - r2.count(")")
-                if visto and aperte <= 0 and ";" in r2:
-                    break
+                if visto and aperte <= 0:
+                    dopo = next((x.strip() for x in finestra[j + 1:]
+                                 if x.strip() and not x.strip().startswith("//")), "")
+                    if ";" in r2 or not dopo.startswith("."):
+                        break
             # Le righe che si scrivono altrove.
             #
             # `insert(righe)` non dice niente da solo: le colonne stanno nella

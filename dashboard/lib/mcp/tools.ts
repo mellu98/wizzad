@@ -1,4 +1,6 @@
 import "server-only";
+import { leggiConto } from "@/lib/account";
+import { toolConcesso } from "@/lib/perimetro";
 import { getServerSupabase } from "@/lib/supabase";
 import { leggiBudget } from "@/lib/studio/budget";
 import { avviaImmagine, avviaVideo, aggiornaJobInCorso } from "@/lib/studio/jobs";
@@ -245,6 +247,13 @@ const pct = (n: number | null | undefined, d = 1) =>
  * dire servire i dati di un tenant a chiunque.
  */
 export async function eseguiTool(name: string, args: Record<string, unknown>, brand: string): Promise<string> {
+  // Seconda rete: chiunque chiami (server MCP, assistente, un chiamante
+  // scritto domani), uno strumento fuori dai moduli del brand non gira.
+  {
+    const conto = await leggiConto(brand).catch(() => null);
+    const moduli = new Set(conto && !conto.errore ? conto.moduli ?? [] : []);
+    if (!toolConcesso(name, moduli)) return `Strumento non disponibile: ${name}`;
+  }
   const BRAND = brand;
   const sb = getServerSupabase();
 

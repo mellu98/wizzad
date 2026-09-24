@@ -256,9 +256,13 @@ export default function Sidebar({ active }: { active?: string }) {
 
   useEffect(() => {
     let vivo = true;
+    // A perimetro chiuso (lib/perimetro.ts) la nav è quella dello Studio per
+    // tutti: si disegna come il piano «solo ads AI». E se la risposta non
+    // arriva si ripiega sullo Studio, non sulla nav completa — un menu pieno
+    // di stanze chiuse racconta che esistono.
     fetch("/api/brand").then((r) => r.json())
-      .then((j) => { if (vivo && j.ok) { setPiano(j.piano); setMarca(String(j.attivo ?? "")); } })
-      .catch(() => { if (vivo) setPiano("pro"); });
+      .then((j) => { if (vivo && j.ok) { setPiano(j.perimetro === "studio" ? "ads_ai" : j.piano); setMarca(String(j.attivo ?? "")); } })
+      .catch(() => { if (vivo) setPiano("ads_ai"); });
     return () => { vivo = false; };
   }, []);
   const nav = piano === null ? [] : navPerPiano(piano);

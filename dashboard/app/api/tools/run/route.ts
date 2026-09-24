@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { brandAttivo } from "@/lib/brand";
 import { findTool } from "@/lib/tools/registry";
+import { categoriaConcessa } from "@/lib/tools/concesso";
 import { runTool } from "@/lib/tools/run";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +19,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "category e tool richiesti" }, { status: 400 });
   }
   const spec = findTool(body.category, body.tool);
-  if (!spec) return NextResponse.json({ ok: false, error: "Tool inesistente" }, { status: 404 });
+  // Fuori piano (o fuori perimetro) un tool non esiste: stessa risposta.
+  if (!spec || !(await categoriaConcessa(body.category, await brandAttivo()))) {
+    return NextResponse.json({ ok: false, error: "Tool inesistente" }, { status: 404 });
+  }
 
   // Un brief incompleto NON ferma il lavoro. I campi vuoti si prendono dal
   // brand o li deduce il modello dichiarando cosa ha dedotto: un tool che si

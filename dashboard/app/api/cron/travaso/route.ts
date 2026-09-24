@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronAutorizzato } from "@/lib/cron-auth";
 import { sweepTravaso } from "@/lib/studio/travaso";
 
 export const dynamic = "force-dynamic";
@@ -13,18 +14,12 @@ export const maxDuration = 300;
  * momentaneamente sordo). Idempotente per costruzione: il percorso nello
  * storage è l'hash dell'URL d'origine.
  *
- * Stessa politica del battito della coda, e per la stessa ragione: non
- * accetta input, non restituisce dati di un tenant, e può solo mettere al
- * sicuro materiale già pagato. Con CRON_SECRET configurato il controllo si
- * accende comunque.
+ * Rifiuta senza `CRON_SECRET`, come gli altri cron (lib/cron-auth.ts): ogni
+ * giro scarica e ricarica file di tutti i brand, e non si lascia azionare a
+ * chiunque in rete.
  */
 
-function autorizzato(req: Request): boolean {
-  const atteso = process.env.CRON_SECRET ?? "";
-  if (!atteso) return true;
-  const h = req.headers.get("authorization") ?? "";
-  return h === `Bearer ${atteso}`;
-}
+const autorizzato = cronAutorizzato;
 
 async function giro(req: Request) {
   if (!autorizzato(req)) return NextResponse.json({ ok: false }, { status: 401 });

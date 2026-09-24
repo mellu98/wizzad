@@ -113,10 +113,12 @@ export default async function Analisi({
       supabase
         .from("recurring_costs")
         .select("*")
+        .eq("brand", BRAND)
         .order("billing_day", { ascending: true }),
       supabase
         .from("manual_costs")
         .select("*")
+        .eq("brand", BRAND)
         .gte("date", start)
         .lt("date", end)
         .order("date", { ascending: true }),

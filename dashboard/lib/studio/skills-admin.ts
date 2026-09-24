@@ -40,11 +40,11 @@ export async function leggiSkills(brand: string | null): Promise<Skills> {
     // Tutto filtrato per brand, anche se la pagina è del superadmin: qui i
     // numeri servono a decidere se cambiare uno stile, e conteggi che sommano
     // i progetti di tutti i tenant sono numeri sbagliati, non «più completi».
-    const perBrand = <T extends { eq: (c: string, v: string) => T; is: (c: string, v: null) => T }>(q: T) =>
-      brand ? q.eq("brand", brand) : q.is("brand", null);
 
     const [propRes, verRes, progRes, jobRes] = await Promise.all([
-      perBrand(supabase.from("studio_style_proposte").select("*").order("id", { ascending: false }).limit(60)),
+      brand
+        ? supabase.from("studio_style_proposte").select("*").eq("brand", brand).order("id", { ascending: false }).limit(60)
+        : supabase.from("studio_style_proposte").select("*").is("brand", null).order("id", { ascending: false }).limit(60),
       supabase.from("studio_style_versions")
         .select("id, style_id, versione, motivo, autore, creato_il")
         .order("versione", { ascending: false }).limit(300),

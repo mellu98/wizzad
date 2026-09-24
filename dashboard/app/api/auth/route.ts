@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { perimetroChiuso } from "@/lib/perimetro";
 import { getServerSupabase } from "@/lib/supabase";
 import { COOKIE_SESSIONE, DURATA_GIORNI, firma, segretoSessione } from "@/lib/sessione";
 import { moduliEffettivi } from "@/lib/moduli";
@@ -97,6 +98,12 @@ export async function POST(req: Request) {
   // che dipende dall'ordine di una query non è un confine.
   const ruolo = ruoloPiuAlto(membri.map((m) => m.role)) ?? "member";
   const superadmin = ruolo === "superadmin";
+  // A perimetro chiuso chi è ospite o coach non ha stanze (procedure e
+  // delivery sono fuori): non si firma un biglietto per una casa che non
+  // risponde. Stessa frase di un account sospeso, nessun dettaglio in più.
+  if ((ruolo === "ospite" || ruolo === "coach") && perimetroChiuso()) {
+    return NextResponse.json({ ok: false, error: "Account sospeso" }, { status: 403 });
+  }
 
   const attivi = membri
     .map((m) => ({ ruolo: m.role, acc: accountDi(m) }))
@@ -148,7 +155,7 @@ export async function POST(req: Request) {
     : ruolo === "ospite" ? "/procedure"
     : ruolo === "coach" ? "/coach"
     : brands.length > 1 ? "/scegli"
-    : "/panoramica";
+    : perimetroChiuso() ? "/studio" : "/panoramica";
   const risposta = NextResponse.json({ ok: true, ruolo, brand: account?.brand ?? null, destinazione });
   risposta.cookies.set(COOKIE_SESSIONE, biglietto, {
     httpOnly: true,

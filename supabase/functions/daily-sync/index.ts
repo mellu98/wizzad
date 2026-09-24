@@ -20,6 +20,10 @@ Deno.serve(async () => {
     .from("integration_settings")
     .select("secrets, config")
     .eq("connector", "meta")
+    // Il brand, sempre: senza, con un secondo tenant collegato a Meta la
+    // `.single()` esplodeva — o, con un solo tenant diverso da ONYX, la sua
+    // spesa veniva scritta come spesa di ONYX.
+    .eq("brand", BRAND)
     .single();
   const token = (st?.secrets as Record<string, string> | null)?.access_token;
   let account = (st?.config as Record<string, string> | null)?.account_id ?? "";

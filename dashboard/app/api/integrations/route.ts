@@ -3,6 +3,8 @@ import { chiamaClaude } from "@/lib/claude";
 import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds, CONNECTORS, SHOPIFY_SCOPES } from "@/lib/integrations";
 import { brandAttivo } from "@/lib/brand";
+import { perimetroChiuso } from "@/lib/perimetro";
+import { CONNETTORI_COMMERCE } from "@/lib/moduli";
 import { ispeziona, allunga } from "@/lib/adlibrary/token";
 import { costruisciQuery, traduciErrore as traduciErroreAdLibrary } from "@/lib/adlibrary/conti";
 
@@ -52,6 +54,11 @@ export async function POST(req: Request) {
 
   const { action, connector } = body;
   if (!connector || !CONNECTORS.some((c) => c.id === connector && c.managed)) {
+    return NextResponse.json({ error: "Connettore non valido" }, { status: 400 });
+  }
+  // A perimetro chiuso i connettori commerce (ordini, spesa ads, consegne)
+  // non si salvano né si verificano: stessa risposta di uno inesistente.
+  if (perimetroChiuso() && CONNETTORI_COMMERCE.has(connector)) {
     return NextResponse.json({ error: "Connettore non valido" }, { status: 400 });
   }
 

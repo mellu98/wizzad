@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import HermesDock from "@/components/HermesDock";
 import Topbar from "@/components/Topbar";
+import { restringiModuli } from "@/lib/perimetro";
 import AvvisoAccesso from "@/components/AvvisoAccesso";
 import { LinguaProvider } from "@/components/LinguaProvider";
 import { accessoNonConfigurato } from "@/lib/auth";
@@ -47,7 +48,8 @@ export default async function RootLayout({
   // I moduli del piano: cosa questa sessione vede. Il superadmin vede tutto —
   // gira dentro gli account degli altri, e un confine che vale anche per lui
   // e' un superadmin che non puo' fare assistenza.
-  let moduli: string[] = [...TUTTI_I_MODULI];
+  // …ma mai oltre il perimetro (lib/perimetro.ts), nemmeno se il conto non si legge.
+  let moduli: string[] = [...restringiModuli(TUTTI_I_MODULI)];
   const io = await utenteCorrente();
   // L'ospite e il coach non sono clienti: sono persone a cui è stata aperta
   // UNA stanza. La loro pagina non porta la barra dell'app, il dock di

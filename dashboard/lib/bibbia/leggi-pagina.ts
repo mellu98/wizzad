@@ -1,4 +1,5 @@
 import "server-only";
+import { fetchPubblico } from "@/lib/url-sicuro";
 
 // Leggere una pagina vera e ricavarne testo utilizzabile.
 //
@@ -83,9 +84,9 @@ export type Lettura =
 export async function leggiPagina(url: string, maxCaratteri = 18_000): Promise<Lettura> {
   let testo = "";
   try {
-    const res = await fetch(url, {
+    // Solo indirizzi pubblici, ricontrollati a ogni redirect (lib/url-sicuro).
+    const res = await fetchPubblico(url, {
       headers: { "user-agent": "Mozilla/5.0 (compatible; JarvisBibbia/1.0)", accept: "text/html" },
-      redirect: "follow",
       signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) return { ok: false, error: `risponde ${res.status}` };
@@ -102,7 +103,7 @@ export async function leggiPagina(url: string, maxCaratteri = 18_000): Promise<L
     // rispondono con un interstitial HTML.
     try {
       const jsUrl = url.split("?")[0].replace(/\/$/, "") + ".js";
-      const r2 = await fetch(jsUrl, {
+      const r2 = await fetchPubblico(jsUrl, {
         headers: { "user-agent": "Mozilla/5.0 (compatible; JarvisBibbia/1.0)", accept: "application/json" },
         signal: AbortSignal.timeout(12_000),
       });

@@ -17,6 +17,22 @@ Comprende:
 
 Supabase è l’unica fonte di verità. Il P&L è calcolato esclusivamente dalle view.
 
+## Il perimetro — oggi Jarvis è lo Studio
+
+Il CEO ha deciso che del sistema serve solo lo Studio, e che il resto va nascosto **pesantemente** perché contiene dati sensibili (ordini, clienti, margini, esiti di consegna, compensi, trascrizioni di call). Non è cancellato: dati, tabelle e codice restano dove sono. È **chiuso**.
+
+`lib/perimetro.ts` (**puro**, edge-safe, prove in `scripts/prova-perimetro.ts`) è la sola fonte, e vale in tre posti:
+
+1. **il middleware, davanti a tutto** — prima di sessione, ruoli, password di emergenza e ambiente aperto: fuori perimetro un'API risponde **404** (un 403 confermerebbe che la rotta esiste) e una pagina rimanda a `/studio`. Vale per qualunque ruolo, **superadmin compreso**;
+2. **i moduli**: `moduliEffettivi` e `copreModulo` li restringono a `MODULI_APERTI` (`studio`), così guscio, sidebar, topbar, dock di Hermes, catalogo `/tools`, MCP e assistente si adeguano da soli. Il Clipping non passa più «per implicazione» dallo Studio;
+3. **gli strumenti che leggono i numeri**: `stato_business`, `domande`, `soglie_cpa`, `ads_verdetti`, `trackem_dati` e `task_crea` spariscono da MCP e assistente anche chiamati per nome (`toolConcesso`, con una seconda rete dentro `eseguiTool`); i tool del catalogo nelle categorie `cod` e `numeri` rispondono «Tool inesistente» (`lib/tools/concesso.ts`).
+
+È un **elenco chiuso** (`DENTRO`) con le stanze escluse dichiarate (`FUORI`): lo Studio e quello senza cui non funziona — Bibbia, `/tools` di copy, integrazioni dei motori (non Shopify, Meta, WiDrop), impostazioni, crediti, inviti, assistenza, la campanella e le proposte per la Bibbia, la plancia superadmin per account e soldi (non delivery, procedure, team, mercato). Una rotta nuova nasce **chiusa**.
+
+Ospiti e coach non hanno stanze a perimetro chiuso: l'accesso risponde «Account sospeso» e il middleware non li fa rimbalzare. Restano funzionanti solo le rotte pubbliche con la propria autenticazione, che non restituiscono dati: vetrina, MCP a token, collettore dello Studio, cron, webhook firmati (Whop, Shopify, WiDrop su Supabase), script e collector di Track'em sul negozio.
+
+**Si riapre solo con `JARVIS_SEZIONI_COMPLETE=1`** fra le variabili d'ambiente del server (mai `NEXT_PUBLIC_`: il browser non deve né sapere né decidere) e un nuovo deploy.
+
 ## Principio operativo
 
 Hermes non è un generatore di piani: è un orchestratore operativo.
@@ -2128,6 +2144,20 @@ where table_schema='public' and column_name='brand';
 Una tabella nuova che non è in elenco non viene mai segnalata, e un audit che tace sembra un audit che passa.
 
 Le esenzioni sono dichiarate e sono tre famiglie: la plancia superadmin (aggrega tutti i tenant di proposito), le rotte di piattaforma (accesso, brand, audit, webhook Whop — che scrive prima di sapere di chi è l'evento) e le due rotte pubbliche di Track'em. Le letture del **cliente** non stanno mai in un file esente: per questo `leggiInvito` vive in `lib/invito.ts` e non in `lib/crescita.ts`.
+
+### L'audit che scivolava nella query dopo
+
+`audit-tenant.py` chiudeva una query al primo `;`. Dentro un `Promise.all([...])` le query finiscono con una **virgola**, e il blocco scivolava nella query successiva prendendone il `.eq("brand", …)`: così **diciannove letture senza confine** sono passate per settimane dietro uno zero — fra cui `v_monthly_pnl` e `v_daily_pnl` letti per tutti i brand nella dashboard, i costi ricorrenti e manuali di tutti nel P&L, gli errori degli agenti di tutti nella campanella in alto. Ora una query finisce quando le parentesi tornano pari **e** la riga dopo non continua la catena con un `.`. Tutte e diciannove sono corrette.
+
+### Le altre regole emerse dal controllo di sicurezza
+
+- **I cron rifiutano senza `CRON_SECRET`, tutti e tre** (`lib/cron-auth.ts`, confronto a tempo costante). Coda e travaso erano azionabili da chiunque in rete, e lavorano per conto di tutti i brand;
+- **gli upload accettano solo immagini, video e audio**, e ogni percorso registrato deve stare in `upload/<brand>/`: il bucket è pubblico, e un `.html` caricato lì è una pagina ospitata sul nostro storage;
+- **il server legge solo indirizzi pubblici** (`lib/url-sicuro.ts`, **puro** nelle regole, prove in `scripts/prova-url-sicuro.ts`): niente localhost, IP privati, metadati del cloud, nomi interni, porte non standard, e il controllo si ripete **a ogni redirect**. Lo usano la lettura delle pagine per la Bibbia e i link studiati da Hermes;
+- **il Markdown fa l'escape anche delle virgolette**: un link con un `"` dentro chiudeva `href` e apriva un `onmouseover`. Il testo lo scrive un modello, e un modello si pilota con quello che legge;
+- **header di sicurezza su ogni risposta** (`next.config.mjs`): niente iframe altrui, nosniff, HSTS, referrer ridotto, microfono solo per noi;
+- **la password di emergenza si confronta a tempo costante**;
+- **`daily-sync` (Edge Function) legge la connessione Meta del SUO brand**: senza filtro, con un secondo tenant collegato la spesa di un altro sarebbe finita nel P&L di ONYX.
 
 ### Le tabelle senza `brand` sono invisibili all'audit
 

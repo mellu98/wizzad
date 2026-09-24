@@ -1,58 +1,10 @@
-"use client";
+import AdminNavVoci from "@/components/AdminNavVoci";
+import { perimetroChiuso } from "@/lib/perimetro";
 
-// La navigazione della plancia. Quattordici stanze, non una sola pagina
-// lunga: i tenant, cosa è rotto, cosa è successo, il mercato, le skill, la
-// crescita, i pagamenti, l'utilizzo, i costi, i creativi, i modelli, le
-// procedure del team e il delivery.
-//
-// La divisione dei soldi è in quattro e non è casuale: **Crescita** è quanto
-// entra (abbonamenti, affiliati, ruota), **Pagamenti** è come entra (Whop,
-// pool, listino), **Utilizzo** è quanto esce per ogni CLIENTE, **Costi** è
-// quanto costa fare una cosa — la domanda per PRODOTTO, da cui si costruisce
-// un listino. Mescolarle produce un cruscotto che nessuno legge.
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useT } from "@/components/LinguaProvider";
-
-const VOCI = [
-  { href: "/admin", label: "Tenant", esatta: true },
-  { href: "/admin/problemi", label: "Problemi" },
-  { href: "/admin/salute", label: "Salute" },
-  { href: "/admin/registro", label: "Registro" },
-  { href: "/admin/mercato", label: "Mercato" },
-  { href: "/admin/skills", label: "Skills" },
-  { href: "/admin/crescita", label: "Crescita" },
-  { href: "/admin/pagamenti", label: "Pagamenti" },
-  { href: "/admin/utilizzo", label: "Utilizzo" },
-  { href: "/admin/costi", label: "Costi" },
-  { href: "/admin/creativi", label: "Creativi" },
-  { href: "/admin/modelli", label: "Modelli" },
-  // Le procedure e il delivery non sono stanze del prodotto: sono la cassetta
-  // degli attrezzi di chi il prodotto lo consegna. Un cliente non le compra e
-  // non le vede.
-  { href: "/admin/procedure", label: "Procedure" },
-  { href: "/admin/delivery", label: "Delivery" },
-  // Le persone che fanno girare il servizio: coach, head coach, editor, DFY.
-  // Il meccanismo che serve loro è lo stesso, quindi stanno in una lista sola.
-  { href: "/admin/team", label: "Team" },
-];
-
+// La navigazione della plancia. Il perimetro si legge QUI, sul server: la
+// variabile che lo apre non arriva mai al browser, e il componente client
+// riceve solo il verdetto. Le stanze fuori perimetro (delivery, procedure,
+// team, mercato) non si disegnano — e il middleware non le fa rispondere.
 export default function AdminNav({ problemi }: { problemi?: number }) {
-  const pathname = usePathname();
-  const t = useT();
-  const attiva = (h: string, esatta?: boolean) =>
-    esatta ? pathname === h : pathname === h || pathname.startsWith(h + "/");
-
-  return (
-    <nav className="adm-nav" aria-label={t("Navigazione superadmin")}>
-      {VOCI.map((v) => (
-        <Link key={v.href} href={v.href} className={attiva(v.href, v.esatta) ? "on" : ""}>
-          {t(v.label)}
-          {v.href === "/admin/problemi" && !!problemi && <span className="adm-nav-badge">{problemi}</span>}
-        </Link>
-      ))}
-      <Link className="adm-nav-esci" href="/panoramica">{t("← Jarvis")}</Link>
-    </nav>
-  );
+  return <AdminNavVoci problemi={problemi} chiuso={perimetroChiuso()} />;
 }

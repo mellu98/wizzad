@@ -6,6 +6,19 @@ import { brandAttivo } from "@/lib/brand";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
+// Il bucket è pubblico: quello che ci entra si scarica da chiunque abbia
+// l'indirizzo. Quindi entrano solo immagini, video e audio — un `.html` o un
+// `.svg` caricato qui sarebbe una pagina ospitata sul nostro storage.
+const ESTENSIONI = new Set([
+  "jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "avif",
+  "mp4", "mov", "m4v", "webm", "mkv", "avi",
+  "mp3", "wav", "m4a", "aac", "ogg", "oga", "opus", "flac", "weba",
+]);
+
+/** Un percorso è di questo brand solo se sta nella sua cartella di upload. */
+const delBrand = (path: string | undefined, brand: string): path is string =>
+  !!path && path.startsWith(`upload/${brand}/`) && !path.includes("..") && /^[\w./-]+$/.test(path);
+
 // Upload verso lo Studio SENZA passare dal server: il browser chiede un URL
 // firmato e carica dritto su Supabase Storage. Le funzioni serverless hanno
 // limiti di body di pochi MB, e un'ad di riferimento li supera sempre.
@@ -22,7 +35,14 @@ export async function POST(req: Request) {
   const supabase = getServerSupabase();
 
   if (body.azione === "firma") {
-    const est = (body.nome ?? "file").split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+    let est = (body.nome ?? "file").split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+    // Un file senza estensione (incollato, registrato) la prende dal tipo
+    // dichiarato — ma solo se è un'immagine, un video o un audio.
+    const daTipo = /^(?:image|video|audio)\/([a-z0-9]+)/i.exec(body.content_type ?? "")?.[1]?.toLowerCase();
+    if (!ESTENSIONI.has(est) && daTipo) est = daTipo === "jpeg" ? "jpg" : daTipo === "quicktime" ? "mov" : daTipo === "mpeg" ? "mp3" : daTipo;
+    if (!ESTENSIONI.has(est)) {
+      return NextResponse.json({ ok: false, error: "Si caricano solo immagini, video e audio." }, { status: 400 });
+    }
     // Il path porta il BRAND della sessione: gli upload di un tenant stanno
     // nella sua cartella — l'attribuzione e la pulizia per-tenant diventano
     // un prefisso, non una caccia. I path vecchi senza brand restano validi.
@@ -36,6 +56,14 @@ export async function POST(req: Request) {
 
   // L'URL pubblico di un file appena caricato: serve ai riferimenti di scena,
   // che salvano l'URL sulla scena invece di registrare un asset.
+  // Da qui in poi ogni azione lavora su un file già caricato: il percorso deve
+  // essere nella cartella del brand della sessione, non uno qualunque del
+  // bucket (quelli di un altro cliente compresi).
+  const BRAND_SESSIONE = await brandAttivo();
+  if (body.path !== undefined && !delBrand(body.path, BRAND_SESSIONE)) {
+    return NextResponse.json({ ok: false, error: "percorso non valido" }, { status: 400 });
+  }
+
   if (body.azione === "url_pubblico") {
     if (!body.path) return NextResponse.json({ ok: false, error: "path mancante" }, { status: 400 });
     return NextResponse.json({ ok: true, url: publicUrl(body.path) });
@@ -129,6 +157,10 @@ export async function POST(req: Request) {
 
   if (body.azione === "registra_frame") {
     if (!body.progetto_id || !body.path) return NextResponse.json({ ok: false, error: "progetto_id e path obbligatori" }, { status: 400 });
+    // Il progetto dev'essere del brand: un frame agganciato al progetto di un
+    // altro cliente non si vedrebbe da nessuna parte, ma resterebbe scritto.
+    const pr = await supabase.from("studio_projects").select("id").eq("id", body.progetto_id).eq("brand", BRAND_SESSIONE).maybeSingle();
+    if (!pr.data) return NextResponse.json({ ok: false, error: "Progetto inesistente" }, { status: 404 });
     const url = publicUrl(body.path);
     const { data, error } = await supabase.from("studio_assets").insert({
       brand: (await brandAttivo()), project_id: body.progetto_id, kind: "frame", url,

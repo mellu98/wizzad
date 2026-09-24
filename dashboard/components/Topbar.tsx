@@ -16,6 +16,8 @@ type RunErr = { id: number; agent: string; error: string | null; started_at: str
 type BloccoStudio = { titolo: string; motivo: string; azione: string; gravita: string; href: string | null };
 type Notif = {
   actionCount: number; totalCount: number; tokensMonth: number;
+  /** false a perimetro chiuso: niente token, task né link a Hermes */
+  hermes?: boolean;
   proposals: Proposal[]; review: TaskRow[]; blocked: TaskRow[]; errors: RunErr[];
   studio?: BloccoStudio[];
 };
@@ -228,7 +230,7 @@ export default function Topbar({ title }: { title?: string }) {
         // amministrarlo da fuori. La casa dipende dal piano: chi ha solo lo
         // Studio atterra sullo Studio, gli altri sulla panoramica.
         const piano = String(j.piano ?? "pro");
-        window.location.href = piano === "ads_ai" || piano === "dev" ? "/studio" : "/panoramica";
+        window.location.href = j.perimetro === "studio" || piano === "ads_ai" || piano === "dev" ? "/studio" : "/panoramica";
       } else setSwitching(false);
     } catch { setSwitching(false); }
   }
@@ -303,12 +305,13 @@ export default function Topbar({ title }: { title?: string }) {
           )}
         </div>
 
-        {/* Crediti token del mese */}
-        <div className="tb-pill tb-credit" title="Token consumati questo mese da Hermes, agenti e tool">
+        {/* Crediti token del mese: sono di Hermes e degli agenti, quindi a
+            perimetro chiuso non si mostrano. */}
+        {n.hermes === true && <div className="tb-pill tb-credit" title="Token consumati questo mese da Hermes, agenti e tool">
           <span className="tb-credit-dot" />
           <span className="tb-credit-n">{n.tokensMonth.toLocaleString("it-IT", { useGrouping: true })}</span>
           <span className="tb-credit-lbl">TOKEN</span>
-        </div>
+        </div>}
 
         {/* Notifiche */}
         <div className="tb-wrap">
@@ -349,9 +352,11 @@ export default function Topbar({ title }: { title?: string }) {
                       </button>
                       {expanded === p.id && (
                         <div className="tb-work-body">
-                          <Link className="tb-work-open" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
-                            {tr("Apri per leggere tutto il contenuto →")}
-                          </Link>
+                          {n.hermes === true && (
+                            <Link className="tb-work-open" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
+                              {tr("Apri per leggere tutto il contenuto →")}
+                            </Link>
+                          )}
                         </div>
                       )}
                       <div className="tb-work-act">
@@ -401,7 +406,7 @@ export default function Topbar({ title }: { title?: string }) {
                 </>
               )}
 
-              {n.actionCount > 0 && (
+              {n.actionCount > 0 && n.hermes === true && (
                 <Link className="tb-pop-cta" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
                   {tr("Apri il centro approvazioni →")}
                 </Link>
@@ -500,16 +505,20 @@ export default function Topbar({ title }: { title?: string }) {
                 <Link className="tb-acc-row" href="/integrazioni" onClick={() => setOpenPanel(null)}>
                   <span className="tb-acc-ic">⇄</span> {tr("Integrazioni e chiavi")}
                 </Link>
-                <Link className="tb-acc-row" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">✓</span> {tr("Approvazioni")}
-                  {n.actionCount > 0 && <span className="tb-acc-badge">{n.actionCount}</span>}
-                </Link>
-                <Link className="tb-acc-row" href="/hermes/agenti" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">✧</span> {tr("Agenti")}
-                </Link>
-                <Link className="tb-acc-row" href="/hermes/runs" onClick={() => setOpenPanel(null)}>
-                  <span className="tb-acc-ic">▦</span> {tr("Consumi ed esecuzioni")}
-                </Link>
+                {n.hermes === true && (
+                  <>
+                    <Link className="tb-acc-row" href="/hermes/approvazioni" onClick={() => setOpenPanel(null)}>
+                      <span className="tb-acc-ic">✓</span> {tr("Approvazioni")}
+                      {n.actionCount > 0 && <span className="tb-acc-badge">{n.actionCount}</span>}
+                    </Link>
+                    <Link className="tb-acc-row" href="/hermes/agenti" onClick={() => setOpenPanel(null)}>
+                      <span className="tb-acc-ic">✧</span> {tr("Agenti")}
+                    </Link>
+                    <Link className="tb-acc-row" href="/hermes/runs" onClick={() => setOpenPanel(null)}>
+                      <span className="tb-acc-ic">▦</span> {tr("Consumi ed esecuzioni")}
+                    </Link>
+                  </>
+                )}
                 {io ? (
                   <button type="button" className="tb-acc-row tb-pop-btn" onClick={async () => {
                     await fetch("/api/auth", { method: "DELETE" });

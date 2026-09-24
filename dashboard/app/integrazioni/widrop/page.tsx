@@ -40,10 +40,10 @@ export default async function WidropPage() {
       supabase.from("orders").select("cod_status, gross_total").eq("brand", BRAND).eq("channel", "cod"),
       supabase.from("v_cod_collection_rate").select("rate").eq("brand", BRAND).maybeSingle(),
       supabase.from("v_monthly_pnl").select("giacenze_cost").eq("brand", BRAND),
-      supabase.from("widrop_events").select("*", { count: "exact", head: true }),
-      supabase.from("widrop_events").select("*", { count: "exact", head: true }).eq("matched", true),
-      supabase.from("widrop_events").select("received_at").order("received_at", { ascending: false }).limit(1),
-      supabase.from("widrop_events").select("order_ref, raw_status, received_at").not("order_ref", "is", null).order("received_at", { ascending: false }).limit(3000),
+      supabase.from("widrop_events").select("*", { count: "exact", head: true }).eq("brand", BRAND),
+      supabase.from("widrop_events").select("*", { count: "exact", head: true }).eq("brand", BRAND).eq("matched", true),
+      supabase.from("widrop_events").select("received_at").eq("brand", BRAND).order("received_at", { ascending: false }).limit(1),
+      supabase.from("widrop_events").select("order_ref, raw_status, received_at").eq("brand", BRAND).not("order_ref", "is", null).order("received_at", { ascending: false }).limit(3000),
       supabase.from("widrop_order_map").select("widrop_id").eq("brand", BRAND),
     ]);
     if (c.error) throw c.error;

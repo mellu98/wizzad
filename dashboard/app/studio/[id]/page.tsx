@@ -43,7 +43,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     supabase.from("studio_scenes").select("*").eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
     supabase.from("studio_assets")
       .select("id, kind, url, prompt, created_at, scene_id, meta, idx, style, op, parent_id, chosen_id")
-      .eq("project_id", pid).order("id", { ascending: false }).limit(200),
+      .eq("project_id", pid).eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(200),
     supabase.from("v_pool_settimana").select("weekly_cap, residuo, speso").eq("brand", (await brandAttivo())).maybeSingle(),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", (await brandAttivo())).order("id"),
     kieConfig(),

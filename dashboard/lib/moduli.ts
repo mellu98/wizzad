@@ -6,6 +6,8 @@
 // Studio non deve vederli — non «vederli spenti», proprio non vederli: una
 // stanza chiusa a chiave in casa d'altri fa venire domande, una parete no.
 
+import { restringiModuli } from "@/lib/perimetro";
+
 export const TUTTI_I_MODULI = ["studio", "clipping", "numeri", "hermes", "commerce"] as const;
 export type Modulo = (typeof TUTTI_I_MODULI)[number];
 
@@ -65,9 +67,11 @@ export function moduliEffettivi(
   daCatalogo?: string[] | null,
   perAccount?: string[] | null,
 ): Set<string> {
+  // Il perimetro vale sopra piano e sblocchi: finché è chiuso, nessun
+  // account ha più dello Studio (vedi lib/perimetro.ts).
   const suoi = (perAccount ?? []).filter((m) => (TUTTI_I_MODULI as readonly string[]).includes(m));
-  if (suoi.length) return new Set(suoi);
-  return moduliDiPiano(slug, daCatalogo);
+  if (suoi.length) return restringiModuli(suoi);
+  return restringiModuli(moduliDiPiano(slug, daCatalogo));
 }
 
 /**
@@ -89,9 +93,13 @@ const IMPLICA: Partial<Record<Modulo, Modulo[]>> = {
 
 /** Vero se questi moduli coprono la rotta, implicazioni comprese. */
 export function copreModulo(moduli: string[] | undefined, modulo: Modulo): boolean {
-  if (!Array.isArray(moduli)) return true; // biglietto vecchio senza il campo: passa
+  // Biglietto vecchio senza il campo: passa — ma mai oltre il perimetro.
+  if (!Array.isArray(moduli)) return restringiModuli(TUTTI_I_MODULI).has(modulo);
+  moduli = [...restringiModuli(moduli)];
   if (moduli.includes(modulo)) return true;
-  return moduli.some((m) => (IMPLICA[m as Modulo] ?? []).includes(modulo));
+  // Anche un modulo portato da un altro resta dentro il perimetro.
+  return restringiModuli([modulo]).size > 0
+    && moduli.some((m) => (IMPLICA[m as Modulo] ?? []).includes(modulo));
 }
 
 /** I connettori della pagina Integrazioni che appartengono al modulo commerce. */

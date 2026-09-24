@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { callTool } from "@/lib/agents";
 import { findTool } from "@/lib/tools/registry";
+import { categoriaConcessa } from "@/lib/tools/concesso";
 import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,10 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
   if (!body.category || !body.tool) return NextResponse.json({ ok: false, error: "category e tool richiesti" }, { status: 400 });
   const spec = findTool(body.category, body.tool);
-  if (!spec) return NextResponse.json({ ok: false, error: "Tool inesistente" }, { status: 404 });
+  // Fuori piano (o fuori perimetro) un tool non esiste: stessa risposta.
+  if (!spec || !(await categoriaConcessa(body.category, BRAND))) {
+    return NextResponse.json({ ok: false, error: "Tool inesistente" }, { status: 404 });
+  }
 
   const supabase = getServerSupabase();
   const { data } = await supabase

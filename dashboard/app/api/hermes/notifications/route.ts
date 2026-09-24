@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { diagnosiStudio } from "@/lib/studio/diagnosi";
+import { perimetroChiuso } from "@/lib/perimetro";
 
 export const dynamic = "force-dynamic";
 
@@ -18,21 +19,25 @@ export async function GET() {
   monthStart.setHours(0, 0, 0, 0);
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
+  // A perimetro chiuso Hermes non esiste: task, esecuzioni e token degli
+  // agenti non si leggono nemmeno (lib/perimetro.ts).
+  const hermes = !perimetroChiuso();
+  const vuoto = Promise.resolve({ data: [] as unknown[] });
   const [proposalsRes, reviewRes, blockedRes, errorsRes, hermesTokRes, agentTokRes, toolTokRes] = await Promise.all([
     supabase.from("bibbia_proposals")
       .select("id, section_path, title, source_agent, created_at")
       .eq("brand", BRAND).eq("status", "pending").order("created_at", { ascending: false }).limit(20),
-    supabase.from("hermes_tasks")
+    !hermes ? vuoto : supabase.from("hermes_tasks")
       .select("id, title, agent, updated_at")
       .eq("brand", BRAND).is("archived_at", null).eq("status", "review").order("updated_at", { ascending: false }).limit(10),
-    supabase.from("hermes_tasks")
+    !hermes ? vuoto : supabase.from("hermes_tasks")
       .select("id, title, agent, updated_at")
       .eq("brand", BRAND).is("archived_at", null).eq("status", "blocked").order("updated_at", { ascending: false }).limit(10),
-    supabase.from("agent_runs")
+    !hermes ? vuoto : supabase.from("agent_runs")
       .select("id, agent, error, started_at")
-      .eq("status", "error").gte("started_at", since).order("started_at", { ascending: false }).limit(5),
-    supabase.from("hermes_runs").select("total_tokens").eq("brand", BRAND).gte("started_at", monthStart.toISOString()),
-    supabase.from("agent_runs").select("tokens").gte("started_at", monthStart.toISOString()),
+      .eq("brand", BRAND).eq("status", "error").gte("started_at", since).order("started_at", { ascending: false }).limit(5),
+    !hermes ? vuoto : supabase.from("hermes_runs").select("total_tokens").eq("brand", BRAND).gte("started_at", monthStart.toISOString()),
+    !hermes ? vuoto : supabase.from("agent_runs").select("tokens").eq("brand", BRAND).gte("started_at", monthStart.toISOString()),
     supabase.from("tool_runs").select("input_tokens, output_tokens").eq("brand", BRAND).gte("started_at", monthStart.toISOString()),
   ]);
 
@@ -68,6 +73,7 @@ export async function GET() {
     totalCount: actionCount + blocked.length + errors.length + studio.filter((x) => x.gravita !== "ferma").length,
     studio,
     tokensMonth: tokens,
+    hermes,
     proposals,
     review,
     blocked,

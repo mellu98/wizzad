@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronAutorizzato } from "@/lib/cron-auth";
 import { eroga, oggiRoma } from "@/lib/erogazione";
 import { registra } from "@/lib/audit";
 
@@ -28,12 +29,7 @@ export const maxDuration = 60;
  * rubinetto nel senso sbagliato.
  */
 
-function autorizzato(req: Request): boolean {
-  const atteso = process.env.CRON_SECRET ?? "";
-  if (!atteso) return false;
-  const h = req.headers.get("authorization") ?? "";
-  return h === `Bearer ${atteso}`;
-}
+const autorizzato = cronAutorizzato;
 
 async function giro(req: Request) {
   if (!autorizzato(req)) {

@@ -3,6 +3,7 @@ import { brandAttivo } from "@/lib/brand";
 import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
 import { MCP_TOOLS, eseguiTool } from "@/lib/mcp/tools";
+import { toolConcesso, moduloDiTool } from "@/lib/perimetro";
 import { leggiConto } from "@/lib/account";
 import { getServerSupabase } from "@/lib/supabase";
 import { montaContesto, PERCORSI as PERCORSI_BIBBIA } from "@/lib/studio/contesto-bibbia";
@@ -49,12 +50,6 @@ export const maxDuration = 120;
 type Msg = { role: "user" | "assistant"; content: unknown };
 type Block = { type: string; id?: string; name?: string; input?: Record<string, unknown>; text?: string };
 
-const MODULO_PER_TOOL: Record<string, string> = {
-  stato_business: "numeri", domande: "numeri", soglie_cpa: "numeri", ads_verdetti: "numeri", trackem_dati: "numeri",
-  task_crea: "hermes",
-};
-const moduloDi = (nome: string) => MODULO_PER_TOOL[nome] ?? (nome.startsWith("studio_") ? "studio" : null);
-
 const SYSTEM = [
   "Sei l'assistente dello Studio di Jarvis: aiuti chi fa ads con l'AI a fare le cose, dentro lo Studio, con gli strumenti che hai.",
   "Regole ferme: non simulare mai un'azione — se serve creare, generare, scrivere, usa il tool e riporta l'esito vero; se un tool non c'è, dillo. Ogni generazione costa: prima di generare più di una cosa, di' quanto e chiedi conferma in una riga.",
@@ -78,7 +73,9 @@ export async function POST(req: Request) {
   const model = config.model || "claude-sonnet-5";
 
   const moduli = await moduliDelBrand(BRAND);
-  const disponibili = MCP_TOOLS.filter((t) => { const m = moduloDi(t.name); return !m || moduli.has(m); });
+  // Il modulo di ogni strumento sta in lib/perimetro.ts, lo stesso elenco che
+  // legge il server MCP: due copie divergerebbero al primo tool nuovo.
+  const disponibili = MCP_TOOLS.filter((t) => toolConcesso(t.name, moduli));
   const tools = disponibili.map((t) => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
   const nomi = new Set(disponibili.map((t) => t.name));
 
@@ -138,9 +135,11 @@ export async function POST(req: Request) {
 export async function GET() {
   const BRAND = await brandAttivo();
   const moduli = await moduliDelBrand(BRAND);
-  const strumenti = MCP_TOOLS.map((t) => {
-    const m = moduloDi(t.name);
-    return { nome: t.name, descrizione: t.description.split(".")[0], scrittura: !!t.scrittura, modulo: m, attivo: !m || moduli.has(m) };
-  });
+  // Gli strumenti fuori piano non si elencano nemmeno «spenti»: un elenco di
+  // cose che non puoi usare racconta che esistono.
+  const strumenti = MCP_TOOLS.filter((t) => toolConcesso(t.name, moduli)).map((t) => ({
+    nome: t.name, descrizione: t.description.split(".")[0], scrittura: !!t.scrittura,
+    modulo: moduloDiTool(t.name), attivo: true,
+  }));
   return NextResponse.json({ ok: true, strumenti, moduli: [...moduli] });
 }

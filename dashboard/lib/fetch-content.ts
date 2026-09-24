@@ -3,6 +3,8 @@
 // - pagina   -> testo ripulito dall'HTML
 // Best-effort: in caso di errore ritorna null, il chiamante prosegue col testo che ha.
 
+import { fetchPubblico } from "@/lib/url-sicuro";
+
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36";
 
@@ -34,7 +36,8 @@ async function timedFetch(url: string, ms = 20_000): Promise<Response> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    return await fetch(url, { headers: { "user-agent": UA, "accept-language": "it,en" }, signal: ctrl.signal });
+    // Solo indirizzi pubblici, ricontrollati a ogni redirect (lib/url-sicuro).
+    return await fetchPubblico(url, { headers: { "user-agent": UA, "accept-language": "it,en" }, signal: ctrl.signal });
   } finally {
     clearTimeout(t);
   }
