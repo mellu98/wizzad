@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { LINGUE } from "@/lib/lingue";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Rif = { id: number; url: string; op: string | null; source: string };
 /** Come il sistema legge un'ad di partenza: la stessa forma che poi riusa. */
@@ -91,7 +92,7 @@ export default function StaticheBlocco({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "giudica", ids, esito }),
     });
-    const j = await r.json();
+    const j = await leggiJson(r);
     if (!j.ok) { setErrore(j.error ?? "Il verdetto non è stato scritto"); router.refresh(); }
   }
 
@@ -104,7 +105,7 @@ export default function StaticheBlocco({
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "rigenera_scartate", id }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErrore(j.error ?? "Non è ripartito"); return; }
       setRevisione(j.create ? `${j.create} da rifare: premi «Riprendi il lotto».` : (j.nota ?? null));
       router.refresh();
@@ -171,7 +172,7 @@ export default function StaticheBlocco({
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "avanza", id }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErrore(j.error ?? "Il lotto si è fermato"); break; }
       router.refresh();
       if (j.finito) break;
@@ -189,7 +190,7 @@ export default function StaticheBlocco({
       const j = await fetch("/api/studio/statiche", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "struttura", url }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) throw new Error(j.error);
       setLetto({ url, struttura: j.struttura, riusata: !!j.riusata });
     } catch (e) {
@@ -207,17 +208,17 @@ export default function StaticheBlocco({
   async function caricaRif(file: File) {
     setCarico(true); setErrore(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name || "ad.png", content_type: file.type }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/png" }, body: file });
       if (!put.ok) throw new Error(`caricamento fallito (${put.status})`);
-      const reg = await (await fetch("/api/studio/upload", {
+      const reg = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "registra_libreria", path: firma.path }),
-      })).json();
+      }));
       if (!reg.ok) throw new Error(reg.error);
       setEsterni((x) => [...new Set([...x, String(reg.url)])]);
       router.refresh();
@@ -242,7 +243,7 @@ export default function StaticheBlocco({
           avatar_id: null, angolo: "", brief: "", prodotto: true,
         }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErrore(j.error ?? "Lotto non creato"); return; }
       setRapido(false); setRifRapido(null);
       setAperto(j.id);
@@ -268,7 +269,7 @@ export default function StaticheBlocco({
           avatar_id: avatar || null, angolo, brief, prodotto,
         }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErrore(j.error ?? "Lotto non creato"); return; }
       setScelti([]); setNome("");
       setAperto(j.id);

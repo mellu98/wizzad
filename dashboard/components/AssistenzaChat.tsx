@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import TestoRicco from "@/components/TestoRicco";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Azione = { tipo: "vai"; label: string; href: string } | { tipo: "chiedi"; label: string; testo: string };
 type Msg = {
@@ -54,14 +55,14 @@ export default function AssistenzaChat({ iniziali }: { iniziali: Msg[] }) {
         const firma = await fetch("/api/studio/upload", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "firma", nome: f.name }),
-        }).then((r) => r.json());
+        }).then(leggiJson);
         if (!firma.ok) { setErr(firma.error ?? "caricamento non riuscito"); continue; }
         const su = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": f.type }, body: f });
         if (!su.ok) { setErr("caricamento non riuscito"); continue; }
         const pub = await fetch("/api/studio/upload", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-        }).then((r) => r.json());
+        }).then(leggiJson);
         if (pub.ok) setAllegati((a) => [...a, pub.url]);
       }
     } catch (e) { setErr((e as Error).message); }
@@ -79,7 +80,7 @@ export default function AssistenzaChat({ iniziali }: { iniziali: Msg[] }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ testo: msg, immagini: foto }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErr(j.error ?? "errore"); return; }
       setMessaggi((m) => [...m, { role: "assistant", content: j.risposta, meta: { azioni: j.azioni ?? [], chiedi_foto: j.chiedi_foto ?? null } }]);
     } catch (e) {
@@ -95,7 +96,7 @@ export default function AssistenzaChat({ iniziali }: { iniziali: Msg[] }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "umano" }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErr(j.error ?? "errore"); return; }
       setMessaggi((m) => [...m, { role: "assistant", content: j.risposta }]);
     } finally { setBusy(false); }

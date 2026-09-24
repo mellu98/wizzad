@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Il tetto SETTIMANALE del lavoro AI. Zero significa fermo, ed è il default:
 // un sistema che può spendere da solo non deve poterlo fare per distrazione.
@@ -34,7 +35,7 @@ export default function BudgetAI({
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ weekly_cap: valore, autonomous: auto }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) throw new Error(j.error ?? "errore");
       setMsg(`Salvato: tetto ${eur(valore)}/settimana`);
       router.refresh();

@@ -190,7 +190,10 @@ export async function POST(req: Request) {
       .eq("project_id", Number(s.project_id)).eq("brand", brandCorrente)
       .gt("idx", dopo).order("idx", { ascending: false });
     for (const r of ((sotto as { id: number; idx: number }[]) ?? [])) {
-      await supabase.from("studio_scenes").update({ idx: r.idx + 1 }).eq("id", r.id);
+      const up = await supabase.from("studio_scenes").update({ idx: r.idx + 1 }).eq("id", r.id).eq("brand", brandCorrente);
+      // Fermarsi qui lascia un buco, non un doppione: meglio dirlo che
+      // proseguire e far fallire l'inserimento con un errore di indice.
+      if (up.error) return NextResponse.json({ ok: false, error: `Non riesco a fare spazio: ${up.error.message}` }, { status: 500 });
     }
 
     // La copia porta con sé TUTTO ciò che descrive la scena — avatar, stato
@@ -210,25 +213,49 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, id: (data as { id: number }).id, idx: dopo + 1 });
   }
 
-  // Su o giù di un posto: scambio di idx col vicino. Il parcheggio a 0 serve
-  // alla unique (project_id, idx) — senza, lo scambio diretto collide.
+  // Su o giù di un posto: scambio di idx col vicino.
+  //
+  // Tre cose che la prima versione sbagliava in silenzio:
+  // - gli inserti (scene figlie) hanno lo STESSO idx della madre: cercando il
+  //   vicino per idx tornavano due righe, `maybeSingle` falliva e la risposta
+  //   era «già al bordo» — la scena non si spostava e nessuno lo diceva;
+  // - il parcheggio era a idx 0, che i podcast usano per la prima battuta:
+  //   lì lo scambio collideva sempre. Si parcheggia a un idx negativo, che
+  //   nessuna scena usa;
+  // - gli inserti restavano indietro: si spostano con la loro madre.
   if (body.azione === "sposta") {
     if (!body.scena_id) return NextResponse.json({ ok: false, error: "scena_id mancante" }, { status: 400 });
     const brandCorrente = await brandAttivo();
-    const cur = await supabase.from("studio_scenes").select("id, project_id, idx")
+    const cur = await supabase.from("studio_scenes").select("id, project_id, idx, parent_scene_id")
       .eq("id", body.scena_id).eq("brand", brandCorrente).maybeSingle();
-    const s = cur.data as { id: number; project_id: number; idx: number } | null;
+    const s = cur.data as { id: number; project_id: number; idx: number; parent_scene_id: number | null } | null;
     if (!s) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
+    if (s.parent_scene_id) {
+      return NextResponse.json({ ok: false, error: "Un inserto segue la sua battuta: sposta la scena a cui è appeso." }, { status: 400 });
+    }
     const delta = body.direzione === "su" ? -1 : 1;
+    // Il vicino è la madre più vicina in quella direzione, non «idx ± 1»:
+    // dopo un'eliminazione gli idx hanno buchi, e un buco non è un bordo.
     const vic = await supabase.from("studio_scenes").select("id, idx")
-      .eq("project_id", s.project_id).eq("brand", brandCorrente).eq("idx", s.idx + delta).maybeSingle();
+      .eq("project_id", s.project_id).eq("brand", brandCorrente).is("parent_scene_id", null)
+      [delta < 0 ? "lt" : "gt"]("idx", s.idx)
+      .order("idx", { ascending: delta > 0 }).limit(1).maybeSingle();
+    if (vic.error) return NextResponse.json({ ok: false, error: vic.error.message }, { status: 500 });
     const vicino = vic.data as { id: number; idx: number } | null;
     if (!vicino) return NextResponse.json({ ok: true, nota: "già al bordo" });
 
-    await supabase.from("studio_scenes").update({ idx: 0 }).eq("id", s.id);
-    await supabase.from("studio_scenes").update({ idx: s.idx }).eq("id", vicino.id);
-    const fin = await supabase.from("studio_scenes").update({ idx: vicino.idx }).eq("id", s.id);
-    if (fin.error) return NextResponse.json({ ok: false, error: fin.error.message }, { status: 500 });
+    const passi: Array<[number, number]> = [[s.id, -s.id], [vicino.id, s.idx], [s.id, vicino.idx]];
+    for (const [id, idx] of passi) {
+      const up = await supabase.from("studio_scenes").update({ idx }).eq("id", id).eq("brand", brandCorrente);
+      if (up.error) return NextResponse.json({ ok: false, error: `Spostamento interrotto: ${up.error.message}` }, { status: 500 });
+    }
+    // Gli inserti seguono la loro madre (l'indice unico non li riguarda).
+    const f1 = await supabase.from("studio_scenes").update({ idx: vicino.idx })
+      .eq("parent_scene_id", s.id).eq("brand", brandCorrente);
+    const f2 = await supabase.from("studio_scenes").update({ idx: s.idx })
+      .eq("parent_scene_id", vicino.id).eq("brand", brandCorrente);
+    const errF = f1.error ?? f2.error;
+    if (errF) return NextResponse.json({ ok: false, error: `Scena spostata, ma gli inserti no: ${errF.message}` }, { status: 500 });
     return NextResponse.json({ ok: true });
   }
 

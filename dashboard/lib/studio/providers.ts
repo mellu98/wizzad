@@ -196,6 +196,17 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
 // L'autenticazione è `Key <api_key>:<api_secret>` in Authorization.
 // ─────────────────────────────────────────────────────────────
 
+/**
+ * L'errore di Higgsfield può essere un oggetto (validazione campo per campo):
+ * `String()` lo rendeva «[object Object]» — è successo al job 943 — e un
+ * errore che non si legge è un errore che non si corregge. Vale per la
+ * creazione e per lo stato: il secondo era rimasto indietro.
+ */
+function hfErrore(e: unknown, ripiego: string): string {
+  if (e == null || e === "") return ripiego;
+  return typeof e === "string" ? e : JSON.stringify(e).slice(0, 400);
+}
+
 async function hfCreateTask(model: string, input: Record<string, unknown>): Promise<CreaTask> {
   const cfg = await higgsfieldConfig();
   if (!cfg) return { ok: false, error: "Higgsfield non configurato: mancano API key e secret in Integrazioni → Higgsfield" };
@@ -210,9 +221,7 @@ async function hfCreateTask(model: string, input: Record<string, unknown>): Prom
     // campo): `String()` lo rendeva «[object Object]», e un errore che non
     // si legge è un errore che non si corregge.
     if (!res.ok) {
-      const e = json.error ?? json.detail ?? json.message;
-      const testo = e == null ? `Higgsfield HTTP ${res.status}` : typeof e === "string" ? e : JSON.stringify(e).slice(0, 400);
-      return { ok: false, error: testo };
+      return { ok: false, error: hfErrore(json.error ?? json.detail ?? json.message, `Higgsfield HTTP ${res.status}`) };
     }
     // Il campo dell'id non è documentato in modo stabile: si accettano le
     // forme note e, se non c'è, si dice quali chiavi sono tornate invece di
@@ -233,11 +242,13 @@ export async function hfStato(requestId: string): Promise<StatoTask> {
       headers: { authorization: `Key ${cfg.key}:${cfg.secret}` },
     });
     const json = await res.json().catch(() => ({})) as Record<string, unknown>;
-    if (!res.ok) return { ok: false, stato: "fallito", error: String(json.error ?? `Higgsfield HTTP ${res.status}`) };
+    if (!res.ok) {
+      return { ok: false, stato: "fallito", error: hfErrore(json.error ?? json.detail ?? json.message, `Higgsfield HTTP ${res.status}`) };
+    }
 
     const stato = String(json.status ?? json.state ?? "").toLowerCase();
     if (stato === "failed" || stato === "nsfw") {
-      return { ok: false, stato: "fallito", error: String(json.error ?? json.reason ?? stato) };
+      return { ok: false, stato: "fallito", error: hfErrore(json.error ?? json.reason, stato) };
     }
     if (stato !== "completed" && stato !== "success" && stato !== "succeeded") {
       return { ok: true, stato: "in_corso", progresso: Number(json.progress ?? 0) };

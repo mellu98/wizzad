@@ -9,6 +9,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 export default function StudioRinomina({ id, nome }: { id: number; nome: string }) {
   const router = useRouter();
@@ -25,7 +26,7 @@ export default function StudioRinomina({ id, nome }: { id: number; nome: string 
       const j = await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "rinomina", id, nome: nuovo }),
-      }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+      }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
       if (!j.ok) { setErr(j.error ?? "non rinominata"); return; }
       setModifica(false);
       router.refresh();

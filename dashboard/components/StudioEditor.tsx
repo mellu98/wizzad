@@ -26,6 +26,7 @@ import {
 } from "@/lib/studio/montaggio";
 import { applicaStrette, type Pezzo } from "@/lib/studio/silenzi";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -598,7 +599,7 @@ export default function StudioEditor({
   /**
    * Una POST alla rotta: la stessa porta per tutte le azioni, e l'unica.
    *
-   * Ogni chiamata qui dentro passava da un `fetch().then(r => r.json())` nudo.
+   * Ogni chiamata qui dentro passava da un `fetch().then(leggiJson)` nudo.
    * Con la linea che cade, o con un 500 che risponde una pagina HTML invece
    * di JSON, quella catena RIGETTA: il `finally` spegne il bottone e non
    * compare nessun messaggio. Da fuori il gesto sembra non essere mai

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Aspettare un'immagine che sta arrivando — una volta sola, per tutti.
 //
@@ -63,7 +64,7 @@ export function useAttesaImmagine(opts: {
       }).catch(() => null);
 
       const j = await fetch(`/api/studio/libera?op=${encodeURIComponent(op)}`)
-        .then((r) => r.json()).catch(() => null);
+        .then(leggiJson).catch(() => null);
       if (!vivo) return;
 
       const trovata = ((j?.feed ?? []) as Asset[]).find(
@@ -95,7 +96,7 @@ export function useAttesaImmagine(opts: {
 
 /** L'id più alto del feed adesso: quello che separa il nuovo dal vecchio. */
 export async function ultimoIdFeed(): Promise<number> {
-  const j = await fetch("/api/studio/libera").then((r) => r.json()).catch(() => null);
+  const j = await fetch("/api/studio/libera").then(leggiJson).catch(() => null);
   return ((j?.feed ?? []) as { id: number }[]).reduce((m, a) => Math.max(m, a.id), 0);
 }
 
@@ -137,8 +138,8 @@ export function useAttesaRitratto(opts: {
       }).catch(() => null);
 
       const [av, lib] = await Promise.all([
-        fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null),
-        fetch(`/api/studio/libera?op=${encodeURIComponent(`ritratto-${avatarId}`)}`).then((r) => r.json()).catch(() => null),
+        fetch("/api/studio/avatar").then(leggiJson).catch(() => null),
+        fetch(`/api/studio/libera?op=${encodeURIComponent(`ritratto-${avatarId}`)}`).then(leggiJson).catch(() => null),
       ]);
       if (!vivo) return;
 

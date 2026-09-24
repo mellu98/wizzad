@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
 import type { BloccanteAzione } from "@/lib/studio/completa-direzione";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Diagnosi = {
   totale: number; senzaVolto: number; senzaLuogo: number; senzaMani: number;
@@ -51,7 +52,7 @@ export default function DirezioneDiagnosi({ progettoId, onFatto, onNavigaBloccan
   const [msg, setMsg] = useState<string | null>(null);
 
   const carica = useCallback(async () => {
-    const j = await fetch(`/api/studio/direzione?progetto=${progettoId}`).then((r) => r.json()).catch(() => null);
+    const j = await fetch(`/api/studio/direzione?progetto=${progettoId}`).then(leggiJson).catch(() => null);
     if (j?.ok) setD(j as Diagnosi);
   }, [progettoId]);
   useEffect(() => { void carica(); }, [carica]);
@@ -62,7 +63,7 @@ export default function DirezioneDiagnosi({ progettoId, onFatto, onNavigaBloccan
       const j = await fetch("/api/studio/direzione", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "completa", progetto_id: progettoId }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       setMsg(j.ok
         ? `${j.scritte} ${t("scene completate")}${j.resta ? ` · ${j.resta} ${t("restano da decidere a mano")}` : ""}.`
         : (j.error ?? t("Non completato")));

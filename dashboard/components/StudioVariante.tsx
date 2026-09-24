@@ -14,6 +14,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Riga = {
   tipo: "uguale" | "ritocco" | "cambiata" | "aggiunta" | "fuori";
@@ -68,7 +69,7 @@ export default function StudioVariante({ progettoId, nome }: { progettoId: numbe
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione, progetto_id: progettoId, copy, taglia, nome: nomeNuovo || undefined }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErr(j.error ?? "Non riuscito"); return; }
       if (azione === "confronta") {
         setPiano(j as Piano);

@@ -7,6 +7,7 @@ import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/p
 import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
+import { sostituisciScene } from "@/lib/studio/sostituisci-scene";
 import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
 import { componiRegia, type LayoutScena } from "@/lib/studio/composizione";
@@ -428,8 +429,7 @@ export async function POST(req: Request) {
     const brandCorrenteI = await brandAttivo();
     const avResI = await supabase.from("studio_avatars").select("id, name").eq("brand", brandCorrenteI);
     const avatarsI = (avResI.data as { id: number; name: string }[]) ?? [];
-    await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrenteI);
-    const insI = await supabase.from("studio_scenes").insert(sceneI.map((s, i) => {
+    const insI = await sostituisciScene(pid, brandCorrenteI, sceneI.map((s, i) => {
       // Lo split riconosciuto nello script: la scena nasce già composta.
       const conSplit = s.split?.sinistra && s.split?.destra ? layoutDaSplit(s.split, avatarsI) : null;
       return {
@@ -442,7 +442,7 @@ export async function POST(req: Request) {
         status: "draft",
       };
     }));
-    if (insI.error) return NextResponse.json({ ok: false, error: insI.error.message }, { status: 500 });
+    if (!insI.ok) return NextResponse.json({ ok: false, error: insI.error }, { status: 500 });
     await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() })
       .eq("id", pid).eq("brand", brandCorrenteI);
 
@@ -543,8 +543,7 @@ export async function POST(req: Request) {
   const brandCorrente = await brandAttivo();
   const avResA = await supabase.from("studio_avatars").select("id, name").eq("brand", brandCorrente);
   const avatarsA = (avResA.data as { id: number; name: string }[]) ?? [];
-  await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrente);
-  const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => {
+  const ins = await sostituisciScene(pid, brandCorrente, scene.map((s, i) => {
     const conSplit = s.split?.sinistra && s.split?.destra ? layoutDaSplit(s.split, avatarsA) : null;
     return {
       brand: brandCorrente, project_id: pid, idx: i + 1,
@@ -556,8 +555,8 @@ export async function POST(req: Request) {
       status: "draft",
     };
   }));
-  if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
-  await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid);
+  if (!ins.ok) return NextResponse.json({ ok: false, error: ins.error }, { status: 500 });
+  await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", brandCorrente);
 
   const tokens = (json.usage?.input_tokens ?? 0) + (json.usage?.output_tokens ?? 0);
 

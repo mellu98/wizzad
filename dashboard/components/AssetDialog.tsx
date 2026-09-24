@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { STILI_AD } from "@/lib/studio/styles";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Il banco di lavoro di una singola immagine.
 //
@@ -125,7 +126,7 @@ export default function AssetDialog({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "salva", scena_id: scenaId, start_image_url: mostrata.url }),
     });
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     setMsg(j.ok ? "Impostata come start frame della scena." : "Non impostata.");
     if (j.ok) onCambiato(false);
     setBusy(null);

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Collegare Claude in tre passi, senza sostituire niente a mano.
 //
@@ -35,7 +36,7 @@ export default function McpConnect({ chiavi, base }: { chiavi: Key[]; base: stri
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome, scrittura }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) throw new Error(j.error ?? "errore");
       setToken(j.token);
       setMsg({ ok: true, testo: "Chiave creata. La configurazione qui sotto è già completa: copiala." });
@@ -53,7 +54,7 @@ export default function McpConnect({ chiavi, base }: { chiavi: Key[]; base: stri
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token: token.trim() }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       setMsg({ ok: !!j.ok, testo: j.ok ? j.messaggio : j.error });
     } catch (e) {
       setMsg({ ok: false, testo: e instanceof Error ? e.message : String(e) });

@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Scheda = {
   asset: {
@@ -37,7 +38,7 @@ export default function SchedaGenerazione({ assetId, onChiudi }: { assetId: numb
 
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/studio/assets?scheda=${assetId}`).then((r) => r.json())
+    fetch(`/api/studio/assets?scheda=${assetId}`).then(leggiJson)
       .then((j) => {
         if (!vivo) return;
         if (j.ok) setScheda(j as Scheda); else setErrore(j.error ?? "Scheda non disponibile");

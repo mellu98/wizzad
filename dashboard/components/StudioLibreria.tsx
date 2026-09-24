@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { VideoShade, ImgShade } from "@/components/Shade";
+import { leggiJson } from "@/lib/leggi-json";
 
 // La libreria di tutto lo Studio.
 //
@@ -208,7 +209,7 @@ export default function StudioLibreria({
     const j = await fetch("/api/studio/libreria", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "aggiorna", id, ...patch }),
-    }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+    }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
     if (!j.ok) { setMsg(j.error ?? "non salvato"); return; }
     setScheda((p) => ({ ...p, [id]: { ...(p[id] ?? {}), ...j.media } }));
     setMsg(null);
@@ -292,7 +293,7 @@ export default function StudioLibreria({
         const j = await fetch("/api/studio/libreria", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "misura", id: a.id, durata_s: m.durata, larghezza: m.w, altezza: m.h }),
-        }).then((r) => r.json()).catch(() => ({ ok: false }));
+        }).then(leggiJson).catch(() => ({ ok: false }));
         if (j.ok) {
           setMisure((p) => ({ ...p, [a.id]: { durata_s: m.durata, larghezza: m.w, altezza: m.h } }));
         }
@@ -354,7 +355,7 @@ export default function StudioLibreria({
                 const firma = await fetch("/api/studio/upload", {
                   method: "POST", headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ azione: "firma", nome: f.name, content_type: f.type }),
-                }).then((r) => r.json());
+                }).then(leggiJson);
                 if (!firma.ok) throw new Error(firma.error ?? "firma non riuscita");
                 const put = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": f.type || "image/jpeg" }, body: f });
                 if (!put.ok) throw new Error(`upload fallito (HTTP ${put.status})`);
@@ -370,7 +371,7 @@ export default function StudioLibreria({
                   const pub = await fetch("/api/studio/upload", {
                     method: "POST", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-                  }).then((r) => r.json());
+                  }).then(leggiJson);
                   if (!pub.ok) throw new Error(pub.error ?? "URL non disponibile");
                   const parlante = ["talking_head", "testimonianza"].includes(tipoUpload);
                   const regV = await fetch("/api/studio/libreria", {
@@ -385,7 +386,7 @@ export default function StudioLibreria({
                       // memoria è un'altra battuta.
                       trascrivi: parlante,
                     }),
-                  }).then((r) => r.json());
+                  }).then(leggiJson);
                   if (!regV.ok) throw new Error(regV.error ?? "registrazione non riuscita");
                   if (regV.avviso) setMsg(String(regV.avviso));
                   fatte += 1;
@@ -394,7 +395,7 @@ export default function StudioLibreria({
                 const reg = await fetch("/api/studio/upload", {
                   method: "POST", headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ azione: "registra_libreria", path: firma.path }),
-                }).then((r) => r.json());
+                }).then(leggiJson);
                 if (!reg.ok) throw new Error(reg.error ?? "registrazione non riuscita");
                 fatte += 1;
               }
@@ -429,7 +430,7 @@ export default function StudioLibreria({
             const j = await fetch("/api/studio/libreria", {
               method: "POST", headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ azione: "scheda_auto" }),
-            }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+            }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
             setCaricando(false);
             if (!j.ok) { setMsg(j.error ?? "schedatura non riuscita"); return; }
             setMsg(j.scritte === 0
@@ -456,7 +457,7 @@ export default function StudioLibreria({
                   method: "POST", headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ azione: "da_libreria", asset_ids: scelti }),
                 });
-                const j = await r.json();
+                const j = await leggiJson(r);
                 if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
                 router.push(`/studio/${j.id}`);
               } catch (e) { setMsg((e as Error).message); }

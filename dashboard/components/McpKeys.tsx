@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Key = { id: number; name: string; scopes: string[]; last_used_at: string | null; uses: number; revoked: boolean };
 
@@ -23,7 +24,7 @@ export default function McpKeys({ chiavi, base }: { chiavi: Key[]; base: string 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome, scrittura }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) throw new Error(j.error ?? "errore");
       setNuovo(j.token);
       router.refresh();

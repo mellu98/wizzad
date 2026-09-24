@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
 import LuogoStudio from "@/components/LuogoStudio";
 import { STUDI_PODCAST } from "@/lib/studio/luoghi-preset";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Luogo = { id: number; name: string; description: string | null; reference_urls: string[]; angolazioni?: { angolo: string; url: string }[] | null; preset?: string | null };
 
@@ -31,7 +32,7 @@ export default function LuoghiLibreria({ avatars, stimaImmagine }: {
   const [err, setErr] = useState<string | null>(null);
 
   const carica = useCallback(async () => {
-    const j = await fetch("/api/studio/luoghi").then((r) => r.json()).catch(() => null);
+    const j = await fetch("/api/studio/luoghi").then(leggiJson).catch(() => null);
     if (j?.ok) setLuoghi((j.luoghi as Luogo[]) ?? []);
   }, []);
   useEffect(() => { void carica(); }, [carica]);
@@ -41,7 +42,7 @@ export default function LuoghiLibreria({ avatars, stimaImmagine }: {
     const j = await fetch("/api/studio/luoghi", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "da_preset", preset: id }),
-    }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+    }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
     setBusy(null);
     if (!j.ok) { setErr(String(j.error)); return; }
     setCatalogo(false);

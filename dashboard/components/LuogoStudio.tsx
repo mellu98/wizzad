@@ -27,6 +27,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
 import { ANGOLI } from "@/lib/studio/luoghi-preset";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Angolazione = { angolo: string; url: string; scelta_il: string };
 type Luogo = {
@@ -71,12 +72,12 @@ export default function LuogoStudio({
 
   async function post(body: unknown) {
     const r = await fetch("/api/studio/luoghi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    try { return await r.json(); } catch { return { ok: false, error: "Risposta non valida" }; }
+    try { return await leggiJson(r); } catch { return { ok: false, error: "Risposta non valida" }; }
   }
 
   const carica = useCallback(async (luogoId: number | null): Promise<number> => {
     const r = await fetch(`/api/studio/luoghi${luogoId ? `?luogo=${luogoId}` : ""}`);
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     if (!j.ok) return 0;
     setLuoghi((j.luoghi as Luogo[]) ?? []);
     if (luogoId) {
@@ -161,17 +162,17 @@ export default function LuogoStudio({
     if (!luogo) return;
     setBusy("foto"); setMsg(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
       if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
       const j = await post({ azione: "scegli", id: luogo.id, url: pub.url });
       if (!j.ok) throw new Error(j.error);

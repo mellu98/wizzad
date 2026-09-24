@@ -9,6 +9,7 @@
 // il progetto e si apre l'editor. Ogni passo mostra cosa ha capito.
 
 import { useEffect, useState } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Blocco = { da: number; a: number; testo: string; silenzioDopo: number };
 type Tenuta = { parole: number; capienza: number; sforo: number; secondiMancanti: number; rimedio: string; accelerazione: number };
@@ -18,14 +19,14 @@ type Lingua = { id: string; nome: string; bandiera: string };
 type VoceEL = { voice_id: string; name: string };
 
 async function post(body: unknown) {
-  return (await fetch("/api/studio/doppia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  return leggiJson(await fetch("/api/studio/doppia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 }
 async function carica(file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
-  const firma = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) })).json();
+  const firma = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) }));
   if (!firma.ok) return { ok: false, error: firma.error ?? "caricamento non riuscito" };
   const su = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": file.type || "video/mp4" }, body: file });
   if (!su.ok) return { ok: false, error: `Storage HTTP ${su.status}` };
-  const pub = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "url_pubblico", path: firma.path }) })).json();
+  const pub = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "url_pubblico", path: firma.path }) }));
   return pub.ok ? { ok: true, url: pub.url } : { ok: false, error: pub.error ?? "URL non disponibile" };
 }
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

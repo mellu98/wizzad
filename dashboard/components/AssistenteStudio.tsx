@@ -7,6 +7,7 @@
 // mostra il record. La storia la tiene il browser, la spesa il registro.
 
 import { useEffect, useRef, useState } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Azione = { tool: string; input: Record<string, unknown>; esito: string; ok: boolean };
 type Msg = { role: "user" | "assistant"; testo: string; azioni?: Azione[]; errore?: boolean };
@@ -30,7 +31,7 @@ export default function AssistenteStudio() {
   useEffect(() => {
     void (async () => {
       try {
-        const r = await (await fetch("/api/studio/assistente")).json();
+        const r = await leggiJson(await fetch("/api/studio/assistente"));
         if (r.ok) setStrumenti(r.strumenti ?? []);
       } catch { /* la lista è una comodità: senza, la chat funziona lo stesso */ }
     })();
@@ -43,10 +44,10 @@ export default function AssistenteStudio() {
     const storia = [...messaggi, { role: "user" as const, testo: msg }];
     setMessaggi(storia); setTesto(""); setBusy(true);
     try {
-      const r = await (await fetch("/api/studio/assistente", {
+      const r = await leggiJson(await fetch("/api/studio/assistente", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messaggi: storia.map((m) => ({ role: m.role, content: m.testo })) }),
-      })).json();
+      }));
       if (!r.ok) setMessaggi((c) => [...c, { role: "assistant", testo: r.error ?? "Errore", azioni: r.azioni, errore: true }]);
       else setMessaggi((c) => [...c, { role: "assistant", testo: r.risposta, azioni: r.azioni }]);
     } catch (e) {

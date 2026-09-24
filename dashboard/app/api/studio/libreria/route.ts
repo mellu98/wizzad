@@ -6,6 +6,11 @@ import { schedaClip } from "@/lib/studio/scheda-ai";
 import { codiceClip, parlaDaTipologia, TIPOLOGIE } from "@/lib/studio/libreria";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 
+// La scheda automatica legge decine di clip con Claude, e l'upload trascrive
+// con Scribe: senza un tempo dichiarato la piattaforma taglia la richiesta a
+// metà e il browser riceve una pagina di timeout invece di una risposta.
+export const maxDuration = 300;
+
 export const dynamic = "force-dynamic";
 
 // La libreria b-roll: il magazzino del girato, non un secondo posto dove

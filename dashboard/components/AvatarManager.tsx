@@ -8,6 +8,7 @@ import { STILI_AD } from "@/lib/studio/styles";
 import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 import SchedaGenerazione from "@/components/SchedaGenerazione";
 import { VideoShade, ImgShade } from "@/components/Shade";
+import { leggiJson } from "@/lib/leggi-json";
 
 // La directory dei personaggi. Un avatar è due cose insieme:
 //
@@ -57,7 +58,7 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   const [vociEleven, setVociEleven] = useState<VoceEleven[]>([]);
   useEffect(() => {
     let vivo = true;
-    fetch("/api/studio/voci").then((r) => r.json())
+    fetch("/api/studio/voci").then(leggiJson)
       .then((j) => { if (vivo && j.ok) setVociEleven(j.voci as VoceEleven[]); })
       .catch(() => {});
     return () => { vivo = false; };
@@ -119,7 +120,7 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   }
   async function ricarica() {
     const r = await fetch("/api/studio/avatar");
-    const j = await r.json();
+    const j = await leggiJson(r);
     if (j.ok) {
       setAvatars(j.avatars); setClip(j.clip ?? []); setInGen(j.in_generazione ?? []);
       return (j.in_generazione ?? []).length;
@@ -200,11 +201,11 @@ export default function AvatarManager({ avatars: iniziali, clip: clipIniziali = 
   async function caricaFotoId(avatarId: number, file: File) {
     setBusy(`up-${avatarId}`); setMsg(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) })).json();
+      const firma = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) }));
       if (!firma.ok) throw new Error(firma.error);
       const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/jpeg" }, body: file });
       if (!put.ok) throw new Error(`Upload fallito (${put.status})`);
-      const reg = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "registra_avatar", avatar_id: avatarId, path: firma.path }) })).json();
+      const reg = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "registra_avatar", avatar_id: avatarId, path: firma.path }) }));
       if (!reg.ok) throw new Error(reg.error);
       await ricarica();
     } catch (e) {

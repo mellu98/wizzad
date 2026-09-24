@@ -16,6 +16,7 @@ import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_AD } from "@/lib/studio/styles";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
 type Scelte = {
@@ -60,7 +61,7 @@ export default function AutoGuidato({ avatars, costoImg, costoClip, linguaBrand 
       const j = await fetch("/api/studio/auto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "leggi", copy, lingua: lingua || undefined }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) throw new Error(j.error ?? "non letto");
       // Lo stile degli inserti non lo decide il modello (non è nel tool
       // schema): un default parte solo quando il ramo è autority, dove serve.
@@ -95,7 +96,7 @@ export default function AutoGuidato({ avatars, costoImg, costoClip, linguaBrand 
         nome: scelte?.nome?.trim() || undefined, stato: statoBozza(),
         ...(lingua ? { lingua } : {}),
       }),
-    }).then((x) => x.json()).catch(() => ({ ok: false, error: "rete" }));
+    }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
     if (!r.ok) { setBozzaNota(`Non salvata: ${r.error}`); return null; }
     setBozzaId(Number(r.id));
     if (!finalizza) setBozzaNota("Bozza salvata: la ritrovi sotto «Le tue ads».");
@@ -108,7 +109,7 @@ export default function AutoGuidato({ avatars, costoImg, costoClip, linguaBrand 
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "bozza_leggi", progetto_id: id }),
-      }).then((x) => x.json()).catch(() => null);
+      }).then(leggiJson).catch(() => null);
       if (!r?.ok) { setErr(r?.error ?? "Bozza non trovata."); return; }
       const st = r.stato as Partial<ReturnType<typeof statoBozza>>;
       setBozzaId(id);
@@ -132,7 +133,7 @@ export default function AutoGuidato({ avatars, costoImg, costoClip, linguaBrand 
           azione: "crea", copy, scelte, lingua: lingua || undefined,
           progetto_id: bozzaId ?? undefined,
         }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) {
         // Il progetto può esistere anche quando le scene non sono partite: si
         // dice, e si lascia la porta aperta invece di navigare via.

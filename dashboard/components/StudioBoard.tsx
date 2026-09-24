@@ -29,6 +29,7 @@ import LuogoStudio from "@/components/LuogoStudio";
 import AmbienteStudio from "@/components/AmbienteStudio";
 import type { LayoutScena } from "@/lib/studio/composizione";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
 // speech, regia e i tre bottoni di generazione — immagine, clip, voce — col
@@ -214,7 +215,7 @@ export default function StudioBoard({
     (async () => {
       try {
         const r = await fetch("/api/studio/voci");
-        const j = await r.json();
+        const j = await leggiJson(r);
         if (vivo && j.ok) setVoci(j.voci as Voce[]);
       } catch { /* senza chiave il selettore resta vuoto, con l'avviso */ }
     })();
@@ -243,10 +244,10 @@ export default function StudioBoard({
   const caricaLuoghi = useCallback(async () => {
     try {
       const ra = await fetch("/api/studio/ambienti");
-      const ja = await ra.json();
+      const ja = await leggiJson(ra);
       if (ja.ok) setAmbienti(((ja.ambienti as { id: number; name: string }[]) ?? []).map((a) => ({ id: a.id, name: a.name })));
       const r = await fetch("/api/studio/luoghi");
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (j.ok) setLuoghi(((j.luoghi as { id: number; name: string }[]) ?? []).map((l) => ({ id: l.id, name: l.name })));
     } catch { /* senza luoghi il selettore resta vuoto */ }
   }, []);
@@ -640,7 +641,7 @@ export default function StudioBoard({
     if (fotoProd !== null) return;
     try {
       const r = await fetch("/api/studio/prodotto");
-      const j = await r.json();
+      const j = await leggiJson(r);
       setFotoProd(j.ok ? (j.foto as { id: number; url: string; shot_id: string }[]) : []);
     } catch { setFotoProd([]); }
   }

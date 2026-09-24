@@ -6,6 +6,7 @@ import { useT } from "@/components/LinguaProvider";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { FLOWS, durataFlow, battuteFlow } from "@/lib/studio/flows";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Nuova ad GUIDATA, in tre passi: stile → informazioni → struttura. Prima era
 // un modulo unico con i dettagli richiusi, e i dettagli richiusi restavano
@@ -113,7 +114,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
         const cf = await fetch("/api/studio/flow", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "consiglia_flow", ...(angolo.trim() ? { angolo: angolo.trim() } : {}) }),
-        }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+        }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
         if (!cf.ok) throw new Error(cf.error ?? t("L'AI non ha scelto: prendi un flow dal selettore."));
         flowScelto = String(cf.flow);
         setFase(`${t("Struttura")}: ${cf.nome}${cf.perche ? ` — ${cf.perche}` : ""}`);
@@ -122,7 +123,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome, angolo, stile, avatar_id: avatarId ? Number(avatarId) : undefined, formato, scheletro: flowScelto === "", folder_id: cartella ? Number(cartella) : undefined, ...(linguaAd ? { lingua: linguaAd } : {}), ...(mercato ? { mercato } : {}) }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) throw new Error(j.error ?? "errore");
       // Con un flow scelto, le scene sono le sue sezioni: ognuna sa già cosa
       // deve ottenere, e l'AI non riceve "scrivi la scena 4".
@@ -140,7 +141,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
         const imp = await fetch("/api/studio/importa", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ progetto_id: j.id, testo: copyMio, sostituisci: true }),
-        }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+        }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
         if (!imp.ok) setErr(`${t("Ad creata; il copy incollato non è stato applicato:")} ${imp.error ?? ""}`);
         router.push(`/studio/${j.id}`);
         return;
@@ -154,7 +155,7 @@ export default function StudioNewProject({ avatars, angoli = [], cartelle = [], 
         const c = await fetch("/api/studio/flow", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "scrivi", progetto_id: j.id, ...(angolo.trim() ? { angolo: angolo.trim() } : {}) }),
-        }).then((r) => r.json()).catch(() => ({ ok: false, error: "rete" }));
+        }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
         // Il copy che non parte non porta via il progetto: si arriva comunque
         // sull'ad, con l'errore vero in mano invece che con una pagina bianca.
         if (!c.ok) setErr(`${t("Ad creata; il copy non è partito:")} ${c.error ?? ""}`);

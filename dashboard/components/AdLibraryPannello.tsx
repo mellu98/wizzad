@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 // L'Ad Library dentro il Brandtracker.
 //
@@ -40,7 +41,7 @@ export default function AdLibraryPannello() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(corpo),
     });
-    return r.json();
+    return leggiJson(r);
   }, []);
 
   const carica = useCallback(async () => {

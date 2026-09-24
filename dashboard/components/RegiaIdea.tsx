@@ -15,6 +15,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 const ESEMPI = [
   "il pelato resta impassibile mentre intorno esplodono coriandoli di festa",
@@ -50,7 +51,7 @@ export default function RegiaIdea({
           forza: true, idea: testo,
         }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErr(j.error ?? "Non riuscito"); return; }
       if (!j.n) { setErr("Il modello non ha riscritto la regia: riprova, o riformula l'idea."); return; }
       setAperto(false); setIdea("");

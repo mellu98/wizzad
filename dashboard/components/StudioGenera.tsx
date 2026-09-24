@@ -17,6 +17,7 @@ import { scintilla, puntoCaldo, puoRiaccendere } from "@/lib/studio/scintilla";
 import AnimaScena, { type AnimaParametri } from "@/components/AnimaScena";
 import { useT } from "@/components/LinguaProvider";
 import { VideoShade, ImgShade } from "@/components/Shade";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Voce = { id: number; kind: string; url: string; prompt: string | null; model: string | null; op: string | null; parent_id: number | null; created_at: string };
 type Job = { id: number; kind: string; status: string; progress: number };
@@ -122,7 +123,7 @@ export default function StudioGenera({
 
   const ricarica = useCallback(async () => {
     try {
-      const j = await fetch("/api/studio/libera").then((r) => r.json());
+      const j = await fetch("/api/studio/libera").then(leggiJson);
       if (!j.ok) return 0;
       setFeed(j.feed); setJobs(j.jobs); setResto(j.residuo);
       return (j.jobs as Job[]).length;
@@ -153,7 +154,7 @@ export default function StudioGenera({
       const j = await fetch("/api/studio/libera", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt, modello: modello || null, formato, quante, stile: stile || null, riferimenti: refs.map((r) => r.url) }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
       const righe = [
         j.avviate === j.chieste ? `${j.avviate === 1 ? t("Immagine avviata") : `${j.avviate} ${t("immagini avviate")}`} (${eur(j.stima)}).` : `${j.avviate} ${t("su")} ${j.chieste} ${t("avviate")} (${eur(j.stima)}).`,
@@ -173,14 +174,14 @@ export default function StudioGenera({
         const firma = await fetch("/api/studio/upload", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "firma", nome: f.name, content_type: f.type }),
-        }).then((r) => r.json());
+        }).then(leggiJson);
         if (!firma.ok) throw new Error(firma.error ?? "firma non riuscita");
         const put = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": f.type || "image/jpeg" }, body: f });
         if (!put.ok) throw new Error(`upload fallito (HTTP ${put.status})`);
         const pub = await fetch("/api/studio/upload", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-        }).then((r) => r.json());
+        }).then(leggiJson);
         if (!pub.ok) throw new Error(pub.error ?? "URL non ottenuto");
         setRefs((r) => [...r, { url: pub.url, eti: f.name.slice(0, 18) }].slice(0, 8));
       }
@@ -193,7 +194,7 @@ export default function StudioGenera({
     const j = await fetch("/api/studio/assets", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "elimina", id: a.id }),
-    }).then((r) => r.json());
+    }).then(leggiJson);
     if (j.ok) { setFeed((f) => f.filter((x) => x.id !== a.id)); setGrande(null); }
     else setMsg(j.error ?? "Non eliminata");
   }
@@ -225,7 +226,7 @@ export default function StudioGenera({
           ...(p.riferimenti.length ? { riferimenti: p.riferimenti } : {}),
           ...(p.muta ? { muta: true } : {}),
         }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       setMsg(j.ok ? `${t("Clip avviata")} (${eur(j.stima)}): ${t("compare nel feed da sola.")}` : `${t("Non parte:")} ${j.error}`);
       if (j.ok) { setDaAnimare(null); avviaPolling(); }
     } finally { setBusyAnima(false); }

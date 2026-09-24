@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Il catalogo dei motori. Due colonne — immagini e video — e per ognuna la
 // lista di ciò che lo Studio può usare, con il predefinito in evidenza.
@@ -41,7 +42,7 @@ export default function ModelliCatalogo(
   }
   async function ricarica() {
     const r = await fetch("/api/studio/modelli");
-    const j = await r.json();
+    const j = await leggiJson(r);
     if (j.ok) setModelli(j.modelli);
     router.refresh();
   }

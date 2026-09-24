@@ -23,6 +23,7 @@ import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
 type Battuta = { speech: string; durata: number; prova: string | null };
@@ -74,7 +75,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBr
   // il percorso non deve mai chiedere di uscire e tornare.
   const [lista, setLista] = useState<Avatar[]>(avatars);
   async function ricaricaAvatar() {
-    const j = await fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null);
+    const j = await fetch("/api/studio/avatar").then(leggiJson).catch(() => null);
     if (j?.ok && Array.isArray(j.avatars)) setLista(j.avatars as Avatar[]);
   }
   const av = lista.find((a) => String(a.id) === idAvatar) ?? null;
@@ -111,7 +112,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBr
         nome: nome.trim() || undefined, stato: statoBozza(),
         ...(lingua ? { lingua } : {}),
       }),
-    }).then((x) => x.json()).catch(() => ({ ok: false, error: "rete" }));
+    }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
     if (!r.ok) { setBozzaNota(`Non salvata: ${r.error}`); return null; }
     setBozzaId(Number(r.id));
     if (!finalizza) setBozzaNota("Bozza salvata: la ritrovi sotto «Le tue ads», e riparte da questo passo.");
@@ -124,7 +125,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBr
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "bozza_leggi", progetto_id: id }),
-      }).then((x) => x.json()).catch(() => null);
+      }).then(leggiJson).catch(() => null);
       if (!r?.ok) { setErr(r?.error ?? "Bozza non trovata."); return; }
       const st = r.stato as Partial<ReturnType<typeof statoBozza>> & { passo?: number };
       setBozzaId(id);
@@ -145,7 +146,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBr
       const j = await fetch("/api/studio/autority", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "genera_parlante", modo, formato, avatar_id: Number(idAvatar) || undefined, descrizione: aspetto, luogo: modo === "ambiente" ? luogo : undefined }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) throw new Error(j.error ?? "non partita");
       setFase("Genero la posa… (un minuto)"); setAttesa(true);
     } catch (e) {
@@ -159,7 +160,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBr
       const j = await fetch("/api/studio/autority", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "leggi", testo }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) throw new Error(j.error ?? "non letto");
       setBattute((j.scene ?? []).map((s: { speech: string; durata: number; inserto: string | null }) =>
         ({ speech: s.speech, durata: s.durata, prova: s.inserto })));
@@ -182,7 +183,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBr
           avatar_id: Number(idAvatar) || undefined,
           ...(lingua ? { lingua } : {}),
         }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!p.ok) throw new Error(p.error ?? "progetto non creato");
 
       setFase("Scrivo scene, inserti e regie…");
@@ -192,7 +193,7 @@ export default function AutorityGuidato({ avatars, costoImg, costoClip, linguaBr
           azione: "applica", progetto_id: p.id, battute, frame,
           avatar_id: Number(idAvatar) || undefined, stile_broll: stileBroll || undefined,
         }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       // L'ad è creata comunque: il progetto esiste e il lavoro fatto non si
       // butta. Ma se le scene non sono partite NON si naviga via — il
       // messaggio sparirebbe con la pagina, e da dentro lo Storyboard vuoto

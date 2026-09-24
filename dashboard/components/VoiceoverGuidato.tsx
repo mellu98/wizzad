@@ -18,6 +18,7 @@ import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
@@ -63,7 +64,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
   // La lista viva: un avatar creato dal picker deve comparire subito qui.
   const [lista, setLista] = useState<Avatar[]>(avatars);
   async function ricaricaAvatar() {
-    const j = await fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null);
+    const j = await fetch("/api/studio/avatar").then(leggiJson).catch(() => null);
     if (j?.ok && Array.isArray(j.avatars)) setLista(j.avatars as Avatar[]);
   }
   const [ogniQuante, setOgniQuante] = useState(2);
@@ -104,7 +105,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
           azione: "piano", modo, testo, lingua: lingua || undefined, ogni_quante: ogniQuante,
           formato, stile: stile || undefined,
         }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) throw new Error(j.error ?? "piano non calcolato");
       setScene(j.scene ?? []); setSecondi(j.secondi ?? 0); setAvvisi(j.avvisi ?? []);
       setLibreria(j.libreria ?? null);
@@ -130,7 +131,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
         nome: nome.trim() || undefined, stato: statoBozza(),
         ...(lingua ? { lingua } : {}),
       }),
-    }).then((x) => x.json()).catch(() => ({ ok: false, error: "rete" }));
+    }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
     if (!r.ok) { setBozzaNota(`Non salvata: ${r.error}`); return null; }
     setBozzaId(Number(r.id));
     if (!finalizza) setBozzaNota("Bozza salvata: la ritrovi sotto «Le tue ads», e riparte da questo passo.");
@@ -143,7 +144,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "bozza_leggi", progetto_id: id }),
-      }).then((x) => x.json()).catch(() => null);
+      }).then(leggiJson).catch(() => null);
       if (!r?.ok) { setErr(r?.error ?? "Bozza non trovata."); return; }
       const st = r.stato as Partial<ReturnType<typeof statoBozza>> & { passo?: number };
       setBozzaId(id);
@@ -170,7 +171,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
           avatar_id: modo === "racconto" ? Number(idAvatar) || undefined : undefined,
           ...(lingua ? { lingua } : {}),
         }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!p.ok) throw new Error(p.error ?? "progetto non creato");
 
       setFase("Scrivo le scene e le regie…");
@@ -183,7 +184,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
           avatar_id: modo === "racconto" ? Number(idAvatar) || undefined : undefined,
           luogo: luogo.trim() || undefined,
         }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       // L'ad è creata comunque: il progetto esiste e il lavoro fatto non si
       // butta. Ma se le scene non sono partite NON si naviga via — il
       // messaggio sparirebbe con la pagina, e da dentro lo Storyboard vuoto

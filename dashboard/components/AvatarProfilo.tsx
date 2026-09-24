@@ -23,6 +23,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/components/LinguaProvider";
 import { STILI_AD, STILE_DEFAULT } from "@/lib/studio/styles";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Avatar = {
   id: number; name: string; description: string | null;
@@ -58,7 +59,7 @@ export default function AvatarProfilo({ avatar: iniziale, assets: assetsIniziali
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   const ricarica = useCallback(async () => {
-    const j = await fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null);
+    const j = await fetch("/api/studio/avatar").then(leggiJson).catch(() => null);
     if (!j?.ok) return;
     const mio = (j.avatars as Avatar[]).find((a) => a.id === av.id);
     if (mio) setAv(mio);
@@ -69,7 +70,7 @@ export default function AvatarProfilo({ avatar: iniziale, assets: assetsIniziali
   }, [av.id]);
 
   useEffect(() => {
-    void fetch("/api/studio/voci").then((r) => r.json())
+    void fetch("/api/studio/voci").then(leggiJson)
       .then((j) => { if (j?.ok) setVoci(j.voci ?? []); }).catch(() => null);
   }, []);
 
@@ -99,7 +100,7 @@ export default function AvatarProfilo({ avatar: iniziale, assets: assetsIniziali
         const r = await fetch("/api/studio/avatar", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione, id: av.id, prompt: prompt.trim() || undefined, stile, formato }),
-        }).then((x) => x.json());
+        }).then(leggiJson);
         if (!r.ok) { ultimo = r.error ?? "errore"; break; }
         fatte++; stima += Number(r.stima ?? 0);
       }
@@ -118,7 +119,7 @@ export default function AvatarProfilo({ avatar: iniziale, assets: assetsIniziali
     if (campo === "descrizione") body.descrizione = valore;
     const r = await fetch("/api/studio/avatar", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    }).then((x) => x.json());
+    }).then(leggiJson);
     if (!r.ok) { setErr(r.error ?? "non salvato"); return; }
     await ricarica();
   }
@@ -128,17 +129,17 @@ export default function AvatarProfilo({ avatar: iniziale, assets: assetsIniziali
   async function caricaFoto(file: File) {
     setBusy(true); setErr(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
       if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-      const reg = await (await fetch("/api/studio/upload", {
+      const reg = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "registra_avatar", avatar_id: av.id, path: firma.path }),
-      })).json();
+      }));
       if (!reg.ok) throw new Error(reg.error);
       await ricarica();
       setMsg(t("Foto aggiunta ai riferimenti: da adesso entra in ogni generazione."));

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Il cestino del progetto. Sta fuori dal Link della card, altrimenti un click
 // per eliminare aprirebbe il progetto.
@@ -17,7 +18,7 @@ export default function StudioProjectDelete({ id, nome }: { id: number; nome: st
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "elimina", id }),
     });
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     setBusy(false);
     if (j.ok) router.refresh();
     else alert(`Non eliminato: ${j.error ?? "errore"}`);

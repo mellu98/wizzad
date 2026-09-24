@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 // La barra delle cartelle: si crea, si rinomina, si butta. La scelta della
 // Bibbia si fa alla nascita (o si attiva dopo): «del brand» condivide la
@@ -26,7 +27,7 @@ export default function StudioCartelle() {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "crea", nome: nome.trim(), bibbia }),
       });
-      const j = await r.json().catch(() => ({ ok: false, error: "Risposta non valida" }));
+      const j = await leggiJson(r).catch(() => ({ ok: false, error: "Risposta non valida" }));
       if (j.ok) {
         setMsg(bibbia === "propria"
           ? "Cartella creata con la sua Bibbia (stessa struttura, contenuto da scrivere)."
@@ -70,7 +71,7 @@ export function CartellaAzioni({ id, nome, bibbiaPropria }: { id: number; nome: 
     const r = await fetch("/api/studio/cartelle", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
-    return r.json().catch(() => ({ ok: false }));
+    return leggiJson(r).catch(() => ({ ok: false }));
   }
 
   async function rinomina() {

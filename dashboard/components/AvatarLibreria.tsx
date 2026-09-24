@@ -13,6 +13,7 @@ import SchedaGenerazione from "@/components/SchedaGenerazione";
 import { STILI_AD } from "@/lib/studio/styles";
 import { useT } from "@/components/LinguaProvider";
 import { VideoShade, ImgShade } from "@/components/Shade";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Clip = { id: number; avatar_id: number; kind: string; url: string; prompt: string | null; style: string | null; created_at: string };
 
@@ -47,7 +48,7 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
   async function ricarica(): Promise<number> {
     try {
       const r = await fetch("/api/studio/avatar");
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) return 0;
       setClip(((j.clip as Clip[]) ?? []).filter((c) => c.avatar_id === avatarId));
       const attivi = ((j.in_generazione as number[]) ?? []).filter((x) => x === avatarId).length;
@@ -77,7 +78,7 @@ export default function AvatarLibreria({ avatarId, clip: iniziali, lingua }: { a
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: modoGen === "scena" ? "genera_scena" : "genera_immagine", id: avatarId, prompt, stile: stileScelto }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (j.ok) {
         setMsg(`${modoGen === "scena" ? t("Scena in generazione") : t("Immagine in generazione")} (${eur(j.stima)}): ${t("compare qui da sola.")}`);
         setIdea(""); avviaPolling();

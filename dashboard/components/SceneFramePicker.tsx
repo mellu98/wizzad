@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { STILI_AD } from "@/lib/studio/styles";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Da dove viene il frame di una scena.
 //
@@ -43,7 +44,7 @@ export default function SceneFramePicker({
   useEffect(() => {
     let vivo = true;
     fetch(`/api/studio/assets?progetto_id=${progettoId}`)
-      .then((r) => r.json())
+      .then(leggiJson)
       .then((j) => { if (vivo && j.ok) { setProgetto(j.progetto ?? []); setAltri(j.altri ?? []); } })
       .catch(() => {})
       .finally(() => { if (vivo) setCaricando(false); });

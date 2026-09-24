@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AssetLite } from "@/components/AssetDialog";
 import { STILI_AD } from "@/lib/studio/styles";
 import { EMOZIONI } from "@/lib/studio/emozioni";
+import { leggiJson } from "@/lib/leggi-json";
 
 type VoceEleven = { voice_id: string; name: string; labels?: Record<string, string>; preview_url?: string | null };
 
@@ -63,7 +64,7 @@ export default function StudioPresentatore({
   const provinoRef = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     let vivo = true;
-    fetch("/api/studio/voci").then((r) => r.json())
+    fetch("/api/studio/voci").then(leggiJson)
       .then((j) => { if (vivo && j.ok) setVoci((j.voci ?? []) as VoceEleven[]); })
       .catch(() => {});
     return () => { vivo = false; };
@@ -78,17 +79,17 @@ export default function StudioPresentatore({
   async function caricaSfondo(file: File) {
     setCaricandoSfondo(true); setMsg(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name, content_type: file.type }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/jpeg" }, body: file });
       if (!put.ok) throw new Error(`Upload fallito (${put.status})`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
       setSfondoUrl(String(pub.url));
     } catch (e) {
@@ -144,7 +145,7 @@ export default function StudioPresentatore({
           } : {}),
         }),
       });
-      const j = await r.json().catch(() => ({ ok: false, error: "Risposta non valida" }));
+      const j = await leggiJson(r).catch(() => ({ ok: false, error: "Risposta non valida" }));
       setMsg(j.ok ? fatto(j) : `Non parte: ${j.error}`);
       if (j.ok) onGenerazione();
     } finally { setBusy(null); }

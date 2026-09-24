@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Scena = { start_image_url: string | null; video_url: string | null; status: string | null; error: string | null };
 
@@ -36,7 +37,7 @@ export default function StudioBenvenuto() {
     void fetch("/api/studio/benvenuto", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "stato" }),
-    }).then((r) => r.json()).then((j) => {
+    }).then(leggiJson).then((j) => {
       if (!j?.ok) return;
       if (j.usato) { setProgettoId(j.progetto_id); setPasso(3); }
       if (j.motore === false) setSenzaMotore(true);
@@ -49,7 +50,7 @@ export default function StudioBenvenuto() {
       const firma = await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name, content_type: file.type }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!firma.ok) { setMsg(firma.error ?? t("upload non firmato")); return; }
       const put = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": file.type || "image/jpeg", "x-upsert": "true" }, body: file });
       if (!put.ok) { setMsg(`${t("caricamento fallito")} (HTTP ${put.status})`); return; }
@@ -65,7 +66,7 @@ export default function StudioBenvenuto() {
       const j = await fetch("/api/studio/benvenuto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "crea", path: foto.path, nome: nome.trim() || undefined, consenso }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (!j.ok) { setMsg(j.error ?? t("non riuscito")); if (j.progetto_id) { setProgettoId(j.progetto_id); setPasso(3); } return; }
       setProgettoId(j.progetto_id); setPasso(3);
     } finally { setBusy(false); }
@@ -80,7 +81,7 @@ export default function StudioBenvenuto() {
       const j = await fetch("/api/studio/benvenuto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "anteprima" }),
-      }).then((r) => r.json()).catch(() => null);
+      }).then(leggiJson).catch(() => null);
       if (!vivo.current || fermo) return;
       if (j?.ok && j.scena) {
         setScena(j.scena as Scena);

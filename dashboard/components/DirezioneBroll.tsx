@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 export default function DirezioneBroll({ progettoId, onAggiorna }: {
   progettoId: number; onAggiorna?: () => void;
@@ -31,7 +32,7 @@ export default function DirezioneBroll({ progettoId, onAggiorna }: {
   const [stile, setStile] = useState("");
 
   const carica = useCallback(async () => {
-    const j = await fetch(`/api/studio/cast?progetto=${progettoId}`).then((r) => r.json()).catch(() => null);
+    const j = await fetch(`/api/studio/cast?progetto=${progettoId}`).then(leggiJson).catch(() => null);
     if (j?.ok) setStile(j.stileBroll ?? "");
   }, [progettoId]);
   useEffect(() => { void carica(); }, [carica]);
@@ -53,7 +54,7 @@ export default function DirezioneBroll({ progettoId, onAggiorna }: {
       const j = await fetch("/api/studio/broll", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "proponi", progetto_id: progettoId, quanti }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       setMsg(j.ok
         ? j.creati > 0
           ? `${j.creati} ${t("inserti aggiunti sotto le loro battute, nello Storyboard.")}${j.nota ? ` ${j.nota}` : ""}`

@@ -195,7 +195,15 @@ export async function POST(req: Request) {
         }))
       : [];
     const montaggio: Montaggio = { versione: 1, segmenti, overlay, sottotitoli: !copri, sottotitoli_stile: null, musica: null };
-    await supabase.from("studio_projects").update({ montaggio, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", BRAND);
+    // Le voci sono già incise: se il montaggio non si scrive, l'editor si
+    // aprirebbe vuoto su un progetto che la risposta dichiara pronto.
+    const mont = await supabase.from("studio_projects").update({ montaggio, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", BRAND);
+    if (mont.error) {
+      return NextResponse.json({
+        ok: false, id: pid,
+        error: `Voci incise e scene create, ma il montaggio non si è salvato: ${mont.error.message}. Il progetto c'è: rifai «crea» o monta dall'editor.`,
+      }, { status: 500 });
+    }
 
     return NextResponse.json({
       ok: true, id: pid, scene: pezzi.length, voci: pezzi.filter((p) => p.blocco).length, falliti,

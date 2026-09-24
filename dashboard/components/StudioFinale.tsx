@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PubblicazioneCopy from "@/components/PubblicazioneCopy";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Il tavolo di consegna. Quando le clip sono pronte il lavoro non finisce
 // dentro Jarvis: finisce in CapCut. Qui il materiale sta in ordine di
@@ -56,7 +57,7 @@ export default function StudioFinale({
     fetch("/api/studio/render", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "stato", progetto_id: progettoId }),
-    }).then((x) => x.json()).then((st) => {
+    }).then(leggiJson).then((st) => {
       if (st?.ok && st.job) setRenderJob(st.job as RenderJob);
     }).catch(() => {});
   }, [progettoId]);
@@ -71,7 +72,7 @@ export default function StudioFinale({
       const r = await fetch("/api/studio/render", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "crea", progetto_id: progettoId }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!r.ok) { setMsg(r.error ?? "render non accodato"); return; }
       setRenderJob(r.job as RenderJob);
       if (r.sveglia) setSveglia(r.sveglia as { ok: boolean; via: string; motivo?: string });
@@ -80,7 +81,7 @@ export default function StudioFinale({
         const st = await fetch("/api/studio/render", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "stato", progetto_id: progettoId }),
-        }).then((x) => x.json()).catch(() => null);
+        }).then(leggiJson).catch(() => null);
         if (st?.ok && st.job) {
           setRenderJob(st.job as RenderJob);
           if (st.job.stato === "fatto" || st.job.stato === "errore") break;
@@ -103,7 +104,7 @@ export default function StudioFinale({
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ progetto_id: progettoId }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) throw new Error(j.error);
       setVoce({ url: j.url as string, durata: Number(j.durata) });
       setMsg(j.messaggio as string);
@@ -161,7 +162,7 @@ export default function StudioFinale({
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ progetto_id: progettoId }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) throw new Error(j.error);
       setPacchetto(j.files as Record<string, string>);
       setMsg(

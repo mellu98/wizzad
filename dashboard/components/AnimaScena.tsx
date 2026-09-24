@@ -14,6 +14,7 @@ import { MANI_OPZIONI, verificaSpeech, durataPerSpeech } from "@/lib/studio/prom
 import { EMOZIONI } from "@/lib/studio/emozioni";
 import { LINGUE, LINGUA_DEFAULT } from "@/lib/lingue";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 export type AnimaParametri = {
   speech: string; regia: string; durata: number;
@@ -65,7 +66,7 @@ export default function AnimaScena({
   // vuota e il selettore lo dice, invece di sparire.
   useEffect(() => {
     let vivo = true;
-    fetch("/api/studio/voci").then((r) => r.json())
+    fetch("/api/studio/voci").then(leggiJson)
       .then((j) => { if (vivo && j.ok) setVoci(j.voci as Voce[]); })
       .catch(() => {});
     return () => { vivo = false; };
@@ -87,7 +88,7 @@ export default function AnimaScena({
     if (fotoProd !== null) return;
     try {
       const r = await fetch("/api/studio/prodotto");
-      const j = await r.json();
+      const j = await leggiJson(r);
       setFotoProd(j.ok ? (j.foto as { id: number; url: string }[]) : []);
     } catch { setFotoProd([]); }
   }
@@ -97,9 +98,9 @@ export default function AnimaScena({
   async function carica(file: File) {
     setCaricando(true); setErrRif(null);
     try {
-      const post = async (b: unknown) => (await fetch("/api/studio/upload", {
+      const post = async (b: unknown) => leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b),
-      })).json();
+      }));
       const firma = await post({ azione: "firma", nome: file.name });
       if (!firma.ok) throw new Error(firma.error);
       const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "image/png" }, body: file });

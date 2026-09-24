@@ -21,6 +21,7 @@ import AvatarPicker from "@/components/AvatarPicker";
 import ProvaPilota from "@/components/ProvaPilota";
 import { useAttesaImmagine, ultimoIdFeed } from "@/components/useAttesaImmagine";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null; voice_id: string | null };
 type Battuta = { ruolo: "conduce" | "ospite"; speech: string; durata: number; indicazione: string | null; spezzata?: boolean };
@@ -144,14 +145,14 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   const daId = useRef(0);
 
   useEffect(() => {
-    void fetch("/api/studio/voci").then((r) => r.json())
+    void fetch("/api/studio/voci").then(leggiJson)
       .then((j) => { if (j?.ok) setVoci(j.voci ?? []); }).catch(() => null);
   }, []);
 
   // La lista degli avatar si ricarica dopo aver creato o cambiato qualcosa:
   // il percorso non deve mai chiedere di uscire e tornare.
   async function ricaricaAvatar() {
-    const j = await fetch("/api/studio/avatar").then((r) => r.json()).catch(() => null);
+    const j = await fetch("/api/studio/avatar").then(leggiJson).catch(() => null);
     if (j?.ok && Array.isArray(j.avatars)) setLista(j.avatars as Avatar[]);
   }
 
@@ -164,17 +165,17 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   async function caricaLook(ruolo: "conduce" | "ospite", file: File) {
     setBusy(true); setErr(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
       if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
       if (ruolo === "conduce") setLookConduce(pub.url); else setLookOspite(pub.url);
       setProve((pv) => ({ ...pv, [`look-${ruolo}`]: [pub.url, ...(pv[`look-${ruolo}`] ?? [])].slice(0, 6) }));
@@ -232,7 +233,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
         nome: nome.trim() || `Podcast — ${nomeDi(idOspite) || "intervista"}`, stato: statoBozza(),
         ...(linguaAd ? { lingua: linguaAd } : {}), ...(mercato ? { mercato } : {}),
       }),
-    }).then((x) => x.json()).catch(() => ({ ok: false, error: "rete" }));
+    }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
     if (!r.ok) { setBozzaNota(`Non salvata: ${r.error}`); return null; }
     setBozzaId(Number(r.id));
     if (!finalizza) setBozzaNota("Bozza salvata: la ritrovi sotto «Le tue ads», e riparte da questo passo.");
@@ -247,7 +248,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "bozza_leggi", progetto_id: id }),
-      }).then((x) => x.json()).catch(() => null);
+      }).then(leggiJson).catch(() => null);
       if (!r?.ok) { setErr(r?.error ?? "Bozza non trovata."); return; }
       const st = r.stato as ReturnType<typeof statoBozza> & { passo?: number };
       if (st.modo) setModo(st.modo); if (st.formato) setFormato(st.formato);
@@ -272,17 +273,17 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
   async function caricaRiferimento(file: File) {
     setBusy(true); setErr(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "video/mp4" } });
       if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
       setRifUrl(pub.url);
     } catch (e) {
@@ -297,7 +298,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "riferimento", url: rifUrl, conduce: nomeConduce(), ospite: nomeDi(idOspite), modo, lingua: linguaAd || undefined }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!r.ok) throw new Error(r.error ?? "non riproposta");
       setTesto(r.dialogo); setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
       setStruttura(r.struttura ?? []);
@@ -312,7 +313,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "interpreta_raw", testo, conduce: nomeConduce(), ospite: nomeDi(idOspite), modo, lingua: linguaAd || undefined }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!r.ok) throw new Error(r.error ?? "non letto");
       setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
     } catch (e) {
@@ -328,7 +329,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       const r = await fetch("/api/studio/avatar", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "salva", id: avatarId, voce: voiceId }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!r.ok) throw new Error(r.error ?? "voce non salvata");
       await ricaricaAvatar();
     } catch (e) {
@@ -347,21 +348,21 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       const c = await fetch("/api/studio/avatar", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "crea", nome: nuovoNome.trim(), descrizione: nuovaDesc.trim() }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!c.ok) throw new Error(c.error ?? "avatar non creato");
 
       if (con === "foto" && file) {
-        const firma = await (await fetch("/api/studio/upload", {
+        const firma = await leggiJson(await fetch("/api/studio/upload", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "firma", nome: file.name }),
-        })).json();
+        }));
         if (!firma.ok) throw new Error(firma.error);
         const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
         if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-        const reg = await (await fetch("/api/studio/upload", {
+        const reg = await leggiJson(await fetch("/api/studio/upload", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "registra_avatar", avatar_id: c.id, path: firma.path }),
-        })).json();
+        }));
         if (!reg.ok) throw new Error(reg.error);
       } else {
         // Il ritratto diventa un riferimento BLOCCATO dell'avatar: è la foto
@@ -369,7 +370,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
         const g = await fetch("/api/studio/avatar", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ azione: "genera_ritratto", id: c.id }),
-        }).then((x) => x.json());
+        }).then(leggiJson);
         if (!g.ok) throw new Error(g.error ?? "ritratto non partito");
         setFase("Genero il ritratto… (un minuto). Poi scegli il look.");
       }
@@ -405,7 +406,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
           };
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!r.ok) throw new Error(r.error ?? "non partita");
       setFase(cosa === "luogo" ? "Genero il set… (un minuto)"
         : cosa.startsWith("look-") ? "Genero il look… (un minuto)"
@@ -422,7 +423,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
       const r = await fetch("/api/studio/podcast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "interpreta", testo, conduce: nomeConduce(), ospite: nomeDi(idOspite), modo }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!r.ok) throw new Error(r.error ?? "non interpretato");
       setBattute(r.battute); setAvvisi(r.avvisi ?? []); setVia(r.via);
     } catch (e) {
@@ -458,7 +459,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
           ...(linguaAd ? { lingua: linguaAd } : {}),
           ...(mercato ? { mercato } : {}),
         }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!p.ok) throw new Error(p.error ?? "progetto non creato");
 
       // Il set sul progetto: da qui in poi entra in ogni immagine dell'ad,
@@ -481,7 +482,7 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
           frame_conduce: frameConduce, frame_ospite: frameOspite,
           luogo_id: luogoId ?? undefined,
         }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       // L'ad esiste comunque — il progetto è creato e il set è salvato — ma se
       // le scene non sono partite NON si naviga via: il messaggio sparirebbe
       // con la pagina, e da dentro uno Storyboard vuoto sembrerebbe che il
@@ -739,17 +740,17 @@ export default function PodcastGuidato({ avatars, luoghi = [], costoImg = 0, cos
                             if (!f) return;
                             setBusy(true); setErr(null);
                             try {
-                              const firma = await (await fetch("/api/studio/upload", {
+                              const firma = await leggiJson(await fetch("/api/studio/upload", {
                                 method: "POST", headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({ azione: "firma", nome: f.name }),
-                              })).json();
+                              }));
                               if (!firma.ok) throw new Error(firma.error);
                               const up = await fetch(firma.url, { method: "PUT", body: f, headers: { "Content-Type": f.type || "image/jpeg" } });
                               if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-                              const pub = await (await fetch("/api/studio/upload", {
+                              const pub = await leggiJson(await fetch("/api/studio/upload", {
                                 method: "POST", headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-                              })).json();
+                              }));
                               if (!pub.ok) throw new Error(pub.error);
                               setFoto((x) => ({ ...x, [ruolo]: [...(x[ruolo] ?? []), pub.url].slice(-2) }));
                             } catch (e2) {

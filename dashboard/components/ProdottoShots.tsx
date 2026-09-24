@@ -14,6 +14,7 @@
 
 import { useState } from "react";
 import { shotPerTipo, ordinePriorita, VARIANTI_PRODOTTO, type ShotProdotto } from "@/lib/studio/prodotto";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Foto = { id: number; shot_id: string; url: string; note: string | null };
 
@@ -29,16 +30,16 @@ export default function ProdottoShots({ iniziali, tipo = null }: { iniziali: Fot
     const r = await fetch("/api/studio/prodotto", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
-    try { return await r.json(); } catch { return { ok: false, error: `HTTP ${r.status}` }; }
+    try { return await leggiJson(r); } catch { return { ok: false, error: `HTTP ${r.status}` }; }
   }
 
   async function carica(shot: ShotProdotto, file: File) {
     setBusy(shot.id); setMsg(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
       if (!up.ok) throw new Error(`upload HTTP ${up.status}`);

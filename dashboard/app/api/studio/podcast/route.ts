@@ -377,9 +377,8 @@ export async function POST(req: Request) {
     if (gia.some((s) => (s.speech ?? "").trim()) && body.sostituisci !== true) {
       return NextResponse.json({ ok: false, serve_conferma: true, error: "L'ad ha già un copione: confermi la sostituzione?" }, { status: 409 });
     }
-    if (gia.length > 0) {
-      await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
-    }
+    // Le scene vecchie le toglie `creaScenePodcast`, e solo dopo aver scritto
+    // le nuove: cancellarle qui lasciava l'ad vuota se la scrittura falliva.
 
     const avatarConduce = Number(body.avatar_conduce) || prog.host_avatar_id;
     const avatarOspite = Number(body.avatar_ospite) || prog.avatar_id;

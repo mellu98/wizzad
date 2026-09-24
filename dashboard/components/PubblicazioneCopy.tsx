@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Il copy di pubblicazione, alla fine del tavolo di consegna.
 //
@@ -37,7 +38,7 @@ export default function PubblicazioneCopy({ progettoId }: { progettoId: number }
     fetch("/api/studio/pubblicazione", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "stato", progetto_id: progettoId }),
-    }).then((r) => r.json()).then((j) => {
+    }).then(leggiJson).then((j) => {
       if (!vivo || !j?.ok) return;
       setPronta(Boolean(j.pronta));
       setPerche(j.perche ?? null);
@@ -54,7 +55,7 @@ export default function PubblicazioneCopy({ progettoId }: { progettoId: number }
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "scrivi", progetto_id: progettoId, nota: nota.trim() || undefined }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setMsg(j.error ?? "non riuscito"); return; }
       setVarianti(j.varianti as Variante[]);
       setRilievi((j.rilievi as Rilievo[]) ?? []);

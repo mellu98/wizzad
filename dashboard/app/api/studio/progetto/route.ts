@@ -172,13 +172,19 @@ export async function POST(req: Request) {
   if (preset.audio_modo) daPreset.audio_modo = preset.audio_modo;
   if (preset.voce_preset) daPreset.voce_preset = preset.voce_preset;
   if (preset.kie_voice_id) daPreset.kie_voice_id = preset.kie_voice_id;
+  // Un'ereditarietà che fallisce si dichiara: la risposta diceva «dal
+  // preset: set e motori» anche quando la scrittura non era avvenuta.
+  const avvisi: string[] = [];
+  let presetScritto = false;
   if (Object.keys(daPreset).length > 0) {
-    await supabase.from("studio_projects").update(daPreset).eq("id", id).eq("brand", (await brandAttivo()));
+    const up = await supabase.from("studio_projects").update(daPreset).eq("id", id).eq("brand", (await brandAttivo()));
+    if (up.error) avvisi.push(`Set e motori del preset non applicati: ${up.error.message}`);
+    else presetScritto = true;
   }
 
   if (body.scheletro !== false) {
     const brandCorrente = await brandAttivo();
-    await supabase.from("studio_scenes").insert(BEAT_DEFAULT.map((beat, i) => ({
+    const sc = await supabase.from("studio_scenes").insert(BEAT_DEFAULT.map((beat, i) => ({
       brand: brandCorrente, project_id: id, idx: i + 1, beat,
       // La durata delle clip è una preferenza di brand: chi gira ads da 5
       // secondi non vuole riscriverlo su ogni scena di ogni ad.
@@ -192,10 +198,13 @@ export async function POST(req: Request) {
       avatar_id: Number(b.avatar_id) || null,
       luogo_id: preset.luogo_id ?? null,
     })));
+    // L'ad esiste lo stesso: le scene si aggiungono dallo Storyboard. Ma
+    // un'ad «creata» che si apre vuota senza un perché sembra un blocco.
+    if (sc.error) avvisi.push(`L'ad è creata, ma le scene di partenza no: ${sc.error.message}`);
   }
   // Cosa è stato ereditato si DICE: ereditare in silenzio è lo stesso
   // problema di non ereditare — non sai cosa hai in mano.
-  return NextResponse.json({ ok: true, id, dal_preset: [...ereditati, ...Object.keys(daPreset).length ? ["set e motori"] : []] });
+  return NextResponse.json({ ok: true, id, dal_preset: [...ereditati, ...presetScritto ? ["set e motori"] : []], avvisi });
 }
 
 /**

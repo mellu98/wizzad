@@ -20,6 +20,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { giudica, MINIMO_SEC, CONSIGLIATO_SEC, SCRIPT_GUIDATO, type Verdetto } from "@/lib/voce/qualita";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Clone = {
   id: number; nome: string; status: string; errore: string | null;
@@ -88,17 +89,17 @@ export default function VoceClone({ iniziali }: { iniziali: Clone[] }) {
     setBusy("carico"); setErr(null);
     try {
       const m = await misura(f);
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: nomeFile }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const up = await fetch(firma.url, { method: "PUT", body: f, headers: { "Content-Type": f.type || "audio/mpeg" } });
       if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
       setPezzi((p) => [...p, { nome: nomeFile, url: pub.url, durata: m.durata, rumoreDb: m.rumoreDb, clipPct: m.clipPct }]);
     } catch (e) {
@@ -137,14 +138,14 @@ export default function VoceClone({ iniziali }: { iniziali: Clone[] }) {
     if (!verdetto.ok || !consenso || busy) return;
     setBusy("clono"); setErr(null); setMsg(null);
     try {
-      const r = await (await fetch("/api/studio/voce/clone", {
+      const r = await leggiJson(await fetch("/api/studio/voce/clone", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ nome, file: pezzi.map((p) => p.url), durata: Math.round(totale), consenso: true }),
-      })).json();
+      }));
       if (!r.ok) { setErr(r.error ?? "Clonazione non riuscita"); return; }
       setMsg("Voce clonata: da adesso le scene la usano in automatico.");
       setPezzi([]); setConsenso(false);
-      const g = await (await fetch("/api/studio/voce/clone")).json();
+      const g = await leggiJson(await fetch("/api/studio/voce/clone"));
       if (g.ok) setCloni(g.cloni);
     } finally { setBusy(null); }
   }
@@ -152,10 +153,10 @@ export default function VoceClone({ iniziali }: { iniziali: Clone[] }) {
   async function elimina(c: Clone) {
     if (!confirm(`Eliminare «${c.nome}»? La voce viene cancellata anche dal fornitore, e le ad che la usavano non potranno più rigenerare il parlato.`)) return;
     setBusy(`del-${c.id}`);
-    const r = await (await fetch("/api/studio/voce/clone", {
+    const r = await leggiJson(await fetch("/api/studio/voce/clone", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "elimina", id: c.id }),
-    })).json();
+    }));
     setBusy(null);
     if (r.ok) setCloni((cur) => cur.filter((x) => x.id !== c.id));
     else setErr(r.error ?? "Non eliminata");

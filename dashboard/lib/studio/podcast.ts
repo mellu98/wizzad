@@ -25,6 +25,7 @@ import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { leggiDialogo, type EsitoDialogo } from "@/lib/studio/copione-dialogo";
+import { sostituisciScene } from "@/lib/studio/sostituisci-scene";
 
 // I prompt e i lati delle camere stanno in `podcast-prompt.ts`, che e' PURO:
 // e' la funzione che decide da che parte guarda ognuno, e va provata senza
@@ -244,7 +245,9 @@ export async function creaScenePodcast(opts: {
   // Un batch, colonne uguali per tutte le righe: PostgREST costruisce un solo
   // INSERT con l'unione delle colonne, e una riga che non dichiara una chiave
   // riceve NULL invece del default della tabella.
-  const { error } = await supabase.from("studio_scenes").insert(righe);
-  if (error) return { ok: false, scene: 0, error: error.message };
+  // Sostituisce il copione che c'era, se c'era: le vecchie si tolgono solo
+  // dopo che le nuove sono scritte.
+  const sost = await sostituisciScene(opts.progettoId, BRAND, righe);
+  if (!sost.ok) return { ok: false, scene: 0, error: sost.error };
   return { ok: true, scene: righe.length };
 }

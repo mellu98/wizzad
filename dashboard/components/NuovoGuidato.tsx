@@ -32,6 +32,7 @@ import {
 } from "@/lib/studio/ricette";
 import { stileById } from "@/lib/studio/styles";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Avatar = { id: number; name: string; reference_urls: string[] | null };
 
@@ -45,7 +46,7 @@ const PASSI = [
 
 async function post(url: string, body: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
+  return leggiJson(r).catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
 }
 
 export default function NuovoGuidato({ avatars: avatarsIniziali, stato: statoIniziale, costoImg, costoClip, linguaBrand, angoli, cartelle, recenti }: {

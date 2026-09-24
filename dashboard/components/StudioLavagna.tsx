@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FLOWS, SEZIONI, flowById, sezioneById, sezioneDiScena, durataFlow, battuteFlow } from "@/lib/studio/flows";
 import { verificaSpeech, parolePerDurata, durataPerSpeech } from "@/lib/studio/prompting";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 // La lavagna dell'ad.
 //
@@ -50,7 +51,7 @@ export default function StudioLavagna({
 
   async function postJson(url: string, body: Record<string, unknown>) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    try { return await r.json(); } catch { return { ok: false, error: "Risposta non valida" }; }
+    try { return await leggiJson(r); } catch { return { ok: false, error: "Risposta non valida" }; }
   }
 
   // Il copy completo rifatto dal transcript del riferimento: arriva nella
@@ -205,7 +206,7 @@ export default function StudioLavagna({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "salva", scena_id: s.id, section: sezione, beat: sez?.label ?? null }),
     });
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     if (j.ok) router.refresh(); else setMsg("Sezione non salvata.");
     setBusy(null);
   };
@@ -220,7 +221,7 @@ export default function StudioLavagna({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "salva", scena_id: s.id, durata: d }),
     });
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     if (j.ok) { setMsg(`Durata portata a ${d}s: è quella che questo copy richiede.`); router.refresh(); }
     setBusy(null);
   };
@@ -233,7 +234,7 @@ export default function StudioLavagna({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "elimina", scena_id: s.id }),
     });
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     if (j.ok) router.refresh(); else setMsg("Non eliminata.");
     setBusy(null);
   };
@@ -245,7 +246,7 @@ export default function StudioLavagna({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "sposta", scena_id: s.id, direzione }),
     });
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     if (j.ok) router.refresh(); else setMsg("Non spostata.");
     setBusy(null);
   };

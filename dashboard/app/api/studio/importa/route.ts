@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { sostituisciScene } from "@/lib/studio/sostituisci-scene";
 import { importaCopione } from "@/lib/studio/importa-copione";
 import { scriviRegie } from "@/lib/studio/regia-ai";
 import { linguaProgetto } from "@/lib/lingua-attiva";
@@ -50,9 +51,9 @@ export async function POST(req: Request) {
   if (gia.some((s) => (s.speech ?? "").trim()) && body.sostituisci !== true) {
     return NextResponse.json({ ok: false, serve_conferma: true, error: "Il progetto ha già un copione: confermando, viene sostituito da quello incollato." }, { status: 409 });
   }
-  if (gia.length > 0) {
-    await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", BRAND);
-  }
+  // Le scene vecchie NON si tolgono qui: si tolgono solo quando le nuove
+  // sono scritte (`sostituisciScene`). Prima si cancellavano e poi si
+  // chiamava l'AI — un timeout lasciava l'ad senza copione.
 
   // La lettura vera del copione: l'AI legge TUTTO ciò che c'è scritto —
   // «(mostra il bite in mano)», «tono stanco», «in cucina», «B-ROLL: la
@@ -127,9 +128,9 @@ export async function POST(req: Request) {
       status: "draft",
     }));
 
-  const { data: nuove, error: eIns } = await supabase.from("studio_scenes").insert(righe).select("id, idx");
-  if (eIns) return NextResponse.json({ ok: false, error: eIns.message }, { status: 500 });
-  const create = (nuove as { id: number; idx: number }[]) ?? [];
+  const sost = await sostituisciScene(pid, BRAND, righe);
+  if (!sost.ok) return NextResponse.json({ ok: false, error: sost.error }, { status: 500 });
+  const create = sost.scene;
 
   // La direzione si completa da sola, subito: volto, luogo, mani e voce
   // scendono sulle scene appena nate. È il momento in cui servono — un'ad

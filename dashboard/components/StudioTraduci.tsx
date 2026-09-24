@@ -11,6 +11,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { LINGUE } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 export default function StudioTraduci({ progettoId, linguaAttuale }: {
   progettoId: number;
@@ -31,7 +32,7 @@ export default function StudioTraduci({ progettoId, linguaAttuale }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ progetto_id: progettoId, lingua }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErr(j.error ?? t("Non riuscito")); return; }
       router.push(`/studio/${j.id}`);
     } catch (e) { setErr((e as Error).message); }

@@ -18,6 +18,7 @@ import {
   segnale, daFotografare, angoliOrdinati, arenaOrdinata, RELAZIONI, nomeRelazione,
   GIORNI_STANTIO, type Relazione,
 } from "@/lib/studio/reftracker-conti";
+import { leggiJson } from "@/lib/leggi-json";
 
 type BrandStato = {
   id: number; nome: string; sito: string | null; mercato: string | null;
@@ -73,19 +74,19 @@ export default function Brandtracker({
   async function caricaImmagine(file: File) {
     setCarico(true); setErrore(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name || "ad.png", content_type: file.type }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const put = await fetch(firma.url, {
         method: "PUT", headers: { "content-type": file.type || "image/png" }, body: file,
       });
       if (!put.ok) throw new Error(`caricamento fallito (${put.status})`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
       setAdForm((f) => ({ ...f, url: String(pub.url) }));
       setMsg("Immagine caricata: dai un nome all'ad e aggiungila.");
@@ -111,7 +112,7 @@ export default function Brandtracker({
       const r = await fetch("/api/studio/brandtracker", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErrore(j.error ?? "Non è andata"); return null; }
       router.refresh();
       return j as Record<string, unknown>;

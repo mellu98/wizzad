@@ -12,6 +12,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
 import { LINGUE, nomeLingua } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Framework = {
   id: string; nome: string; fonte: string; quando: string; durata: number;
@@ -42,7 +43,7 @@ export default function FrameworkGallery({ framework, linguaBrand }: {
 
   async function post(url: string, body: Record<string, unknown>) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    try { return await r.json(); } catch { return { ok: false, error: "Risposta non valida" }; }
+    try { return await leggiJson(r); } catch { return { ok: false, error: "Risposta non valida" }; }
   }
 
   // Da un framework a un COPIONE, in un gesto: progetto, flow applicato e — di

@@ -1084,6 +1084,12 @@ Undici ads su trentasei avevano tutte le clip e restavano `draft`: nessun punto 
 
 Sei azioni finivano in `if (ok) refresh()` senza ramo di errore — salva, duplica/elimina, sposta, aggiungi, riferimenti, inserto. «Il bottone non fa niente» è la frase con cui l'utente descrive un errore che non gli è stato mostrato. Ora ogni fallimento arriva in `msg`, e il testo scritto **non torna al server finché non è salvato**: prima `inScrittura` veniva liberato prima della risposta, e il polling sovrascriveva con il valore vecchio quello appena scritto.
 
+**Una risposta che non è JSON è un errore, non un'eccezione.** Quando Vercel taglia una rotta per timeout, o un upload supera il limite, la risposta è una pagina di testo: `response.json()` esplodeva, lo spinner si spegneva nel `finally` e nessun messaggio compariva. Ogni componente dello Studio legge le risposte con `leggiJson()` (`lib/leggi-json.ts`, prove in `scripts/prova-leggi-json.ts`), che restituisce `{ ok: false, error }` con il motivo — timeout, file troppo grande, sessione scaduta — nella stessa forma delle rotte, così il ramo d'errore già scritto funziona anche quando a rispondere è la piattaforma. Non si scrive più `r.json()` in un componente.
+
+**Sostituire il copione non passa mai da un'ad vuota.** Import, «Dividi», «Script», podcast e applica flow cancellavano le scene e poi scrivevano le nuove — in import e podcast con una chiamata all'AI in mezzo: un timeout lasciava l'ad senza copione. `sostituisciScene()` (`lib/studio/sostituisci-scene.ts`, conto in `sostituisci-conti.ts` con prove in `scripts/prova-sostituisci.ts`) rovescia l'ordine: le nuove nascono fuori dal campo dell'indice unico, le vecchie si tolgono solo se le nuove esistono, poi le nuove tornano al loro posto.
+
+**Gli inserti hanno l'idx della madre**, quindi ogni ricerca di «la scena prima/dopo» filtra `parent_scene_id is null`: senza, tornano due righe e lo spostamento rispondeva «già al bordo» senza muovere niente. Lo scambio parcheggia a un idx **negativo** (lo 0 lo usano i podcast) e gli inserti seguono la madre.
+
 Rigenerare il frame di una scena che ha la clip **chiede conferma** e dice quanto costa: un frame nuovo rende la clip vecchia sbagliata, e sessanta centesimi si perdevano senza saperlo.
 
 Il **budget** che la pagina mostra è quello che la prenotazione controlla — la settimana (`v_pool_settimana`) — non «oggi»: il badge diceva «Budget a zero» mentre le clip uscivano. A budget finito i bottoni di generazione si spengono con la guida scritta accanto.

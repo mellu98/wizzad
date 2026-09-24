@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Con quale motore lavora QUESTA ad. Vuoto = quello predefinito del catalogo:
 // così cambiare idea su un progetto non trascina gli altri.
@@ -43,7 +44,7 @@ export default function StudioModelli({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ azione: "per_progetto", progetto_id: progettoId, [campo]: corpo }),
     });
-    const j = await r.json().catch(() => ({ ok: false }));
+    const j = await leggiJson(r).catch(() => ({ ok: false }));
     setMsg(j.ok ? "Motore aggiornato per questa ad." : `Non salvato: ${j.error ?? "errore"}`);
     if (j.ok) router.refresh();
   }

@@ -19,6 +19,7 @@ import { FLOWS } from "@/lib/studio/flows";
 import { STILI_BROLL } from "@/lib/studio/stili-broll";
 import { LINGUE } from "@/lib/lingue";
 import { PRESET_VOCE } from "@/lib/voce/preset";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Preset = Record<string, string | number | boolean | null>;
 type Stato = { compilati: number; totali: number; mancanti: string[] };
@@ -38,12 +39,12 @@ export default function PresetBrand({
   const [busy, setBusy] = useState(false);
 
   const carica = useCallback(async () => {
-    const j = await fetch("/api/studio/preset").then((r) => r.json()).catch(() => null);
+    const j = await fetch("/api/studio/preset").then(leggiJson).catch(() => null);
     if (j?.ok) { setP(j.preset ?? {}); setStato(j.stato ?? null); }
   }, []);
   useEffect(() => { void carica(); }, [carica]);
   useEffect(() => {
-    void fetch("/api/studio/voci").then((r) => r.json())
+    void fetch("/api/studio/voci").then(leggiJson)
       .then((j) => { if (j?.ok) setVoci(j.voci ?? []); }).catch(() => null);
   }, []);
 
@@ -54,7 +55,7 @@ export default function PresetBrand({
       const j = await fetch("/api/studio/preset", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [campo]: valore }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       if (j.ok) { setP(j.preset); setStato(j.stato); setMsg(t("Salvato: vale dalla prossima ad.")); }
       else setMsg(j.error ?? t("Non salvato"));
     } finally { setBusy(false); }

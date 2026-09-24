@@ -7,22 +7,23 @@
 // dichiarato prima di premere, e il risultato scaricabile.
 
 import { useEffect, useState } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Voce = { voice_id: string; name: string };
 const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;
 
 async function carica(file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
-  const firma = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) })).json();
+  const firma = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) }));
   if (!firma.ok) return { ok: false, error: firma.error ?? "caricamento non riuscito" };
   const su = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
   if (!su.ok) return { ok: false, error: `Storage HTTP ${su.status}` };
-  const pub = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "url_pubblico", path: firma.path }) })).json();
+  const pub = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "url_pubblico", path: firma.path }) }));
   if (!pub.ok) return { ok: false, error: pub.error ?? "URL non disponibile" };
   return { ok: true, url: pub.url };
 }
 
 async function post(url: string, body: unknown) {
-  return (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  return leggiJson(await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 }
 
 export default function StrumentiStudio({ progetti }: { progetti: { id: number; name: string }[] }) {
@@ -32,7 +33,7 @@ export default function StrumentiStudio({ progetti }: { progetti: { id: number; 
 
   useEffect(() => {
     void (async () => {
-      try { const r = await (await fetch("/api/studio/voci")).json(); if (r.ok) setVoci(r.voci ?? []); } catch { /* senza voci si usa la predefinita */ }
+      try { const r = await leggiJson(await fetch("/api/studio/voci")); if (r.ok) setVoci(r.voci ?? []); } catch { /* senza voci si usa la predefinita */ }
       try { const r = await post("/api/studio/strumenti", { azione: "stima" }); if (r.ok) setStima(r); } catch { /* la stima è un'informazione, non un blocco */ }
     })();
   }, []);

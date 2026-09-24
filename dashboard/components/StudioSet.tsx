@@ -13,6 +13,7 @@
 // tutto il resto: vestiti, capelli, luce, posizione della camera.
 
 import { useRef, useState } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 export default function StudioSet({
   progettoId, setUrl, setNota, frames, onAggiorna,
@@ -37,7 +38,7 @@ export default function StudioSet({
       const r = await fetch("/api/studio/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "set", id: progettoId, url: nuovo, nota: notaNuova }),
-      }).then((x) => x.json());
+      }).then(leggiJson);
       if (!r.ok) { setMsg(r.error ?? "Non salvato"); return; }
       setUrlLocale(nuovo); setScegli(false);
       setMsg(nuovo ? "Set impostato: da adesso entra in ogni immagine di questa ad." : "Set tolto.");
@@ -48,17 +49,17 @@ export default function StudioSet({
   async function carica(file: File) {
     setBusy(true); setMsg(null);
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const up = await fetch(firma.url, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
       if (!up.ok) throw new Error(`upload HTTP ${up.status}`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
       await salva(pub.url);
     } catch (e) {

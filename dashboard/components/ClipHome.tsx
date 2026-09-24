@@ -17,6 +17,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Progetto = { id: number; name: string; durata_s: number | null; status: string; clip: number; approvate: number };
 type Check = { label: string; ok: boolean; href: string; nota: string };
@@ -59,22 +60,22 @@ export default function ClipHome({
     if (busy) return;
     setBusy(true); setMsg(t("Carico la sorgente…"));
     try {
-      const firma = await (await fetch("/api/studio/upload", {
+      const firma = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "firma", nome: file.name, content_type: file.type }),
-      })).json();
+      }));
       if (!firma.ok) throw new Error(firma.error);
       const put = await fetch(firma.url, { method: "PUT", headers: { "content-type": file.type || "video/mp4" }, body: file });
       if (!put.ok) throw new Error(`Upload fallito (${put.status})`);
-      const pub = await (await fetch("/api/studio/upload", {
+      const pub = await leggiJson(await fetch("/api/studio/upload", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
-      })).json();
+      }));
       if (!pub.ok) throw new Error(pub.error);
-      const j = await (await fetch("/api/clip/progetto", {
+      const j = await leggiJson(await fetch("/api/clip/progetto", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "crea", nome: file.name.replace(/\.[^.]+$/, ""), url: pub.url, kind: "upload" }),
-      })).json();
+      }));
       if (!j.ok) throw new Error(j.error);
       router.push(`/clipping/${j.id}`);
     } catch (e) {

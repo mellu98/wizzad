@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAttesaRitratto } from "./useAttesaImmagine";
+import { leggiJson } from "@/lib/leggi-json";
 
 // Scegliere un volto guardandolo, non leggendo un nome.
 //
@@ -75,7 +76,7 @@ export default function AvatarPicker({
 
   async function chiama(url: string, corpo: Record<string, unknown>) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
-    return r.json();
+    return leggiJson(r);
   }
 
   async function crea(con: "descrizione" | "foto", file?: File) {

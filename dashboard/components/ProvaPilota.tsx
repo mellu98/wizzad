@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Stato = { url: string | null; errore: string | null; stato: string };
 
@@ -41,7 +42,7 @@ export default function ProvaPilota({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ progetto_id: progettoId, ...payload }),
     });
-    return r.json();
+    return leggiJson(r);
   }, [progettoId]);
 
   /** Il ciclo dell'attesa: fitto all'inizio, poi rallenta. Finisce sempre —

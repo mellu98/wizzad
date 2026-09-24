@@ -12,6 +12,7 @@ import { parolePerDurata, verificaSpeech, durataPerSpeech } from "@/lib/studio/p
 import { istruzioneLingua, nomeLingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { brandAttivo } from "@/lib/brand";
+import { sostituisciScene } from "@/lib/studio/sostituisci-scene";
 import { istruzioneTipo } from "@/lib/tipo-attivita";
 import { EMOZIONI } from "@/lib/studio/emozioni";
 import { bibbiaFolderDiProgetto } from "@/lib/studio/bibbia-scope";
@@ -112,9 +113,9 @@ export async function POST(req: Request) {
     if (!pid || !flow) return NextResponse.json({ ok: false, error: "progetto_id e flow obbligatori" }, { status: 400 });
     const sezioni = sezioniDelFlow(flow.id);
 
-    if (body.sostituisci !== false) {
-      await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", (await brandAttivo()));
-    }
+    // Sostituire non cancella più prima di scrivere: le scene vecchie si
+    // tolgono solo quando le nuove esistono (`sostituisciScene`).
+    const sostituisci = body.sostituisci !== false;
     const base = body.sostituisci === false
       ? ((await supabase.from("studio_scenes").select("idx").eq("brand", BRAND).eq("project_id", pid).order("idx", { ascending: false }).limit(1).maybeSingle()).data as { idx: number } | null)?.idx ?? 0
       : 0;
@@ -138,8 +139,13 @@ export async function POST(req: Request) {
         duration_s: s.durata, status: "draft",
       }));
     });
-    const ins = await supabase.from("studio_scenes").insert(righe);
-    if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+    if (sostituisci) {
+      const sost = await sostituisciScene(pid, brandCorrente, righe);
+      if (!sost.ok) return NextResponse.json({ ok: false, error: sost.error }, { status: 500 });
+    } else {
+      const ins = await supabase.from("studio_scenes").insert(righe);
+      if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+    }
     await supabase.from("studio_projects").update({ flow: flow.id, updated_at: new Date().toISOString() }).eq("id", pid).eq("brand", (await brandAttivo()));
     // Le scene di un flow nascono vuote per costruzione: la direzione le
     // riempie subito con quello che il progetto già sa.
@@ -163,7 +169,8 @@ export async function POST(req: Request) {
     const { data } = await supabase.from("studio_scenes").select("id, idx")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).gt("idx", dopo).order("idx", { ascending: false });
     for (const r of ((data as { id: number; idx: number }[]) ?? [])) {
-      await supabase.from("studio_scenes").update({ idx: r.idx + n }).eq("id", r.id);
+      const up = await supabase.from("studio_scenes").update({ idx: r.idx + n }).eq("id", r.id).eq("brand", BRAND);
+      if (up.error) return NextResponse.json({ ok: false, error: `Non riesco a fare spazio: ${up.error.message}` }, { status: 500 });
     }
     const brandQui = await brandAttivo();
     const ins = await supabase.from("studio_scenes").insert(

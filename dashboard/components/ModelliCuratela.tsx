@@ -10,6 +10,7 @@
 
 import { useState } from "react";
 import type { Modello } from "@/lib/studio/modelli";
+import { leggiJson } from "@/lib/leggi-json";
 
 const VUOTO = {
   tipo: "organico" as "organico" | "ads",
@@ -29,7 +30,7 @@ export default function ModelliCuratela({ iniziali, flows }: {
 
   async function ricarica() {
     const r = await fetch("/api/studio/modelli?tutto=1");
-    const j = await r.json();
+    const j = await leggiJson(r);
     if (j.ok) setLista(j.modelli as Modello[]);
   }
 
@@ -59,7 +60,7 @@ export default function ModelliCuratela({ iniziali, flows }: {
         tag: form.tag.split(",").map((s) => s.trim()).filter(Boolean),
       }),
     });
-    const j = await r.json();
+    const j = await leggiJson(r);
     setBusy(false);
     if (!j.ok) { setErrore(j.error ?? "Non salvato"); return; }
     if (form.attivo && !j.pubblicata) setErrore("Salvata come bozza: senza video di riferimento non esce ai clienti.");

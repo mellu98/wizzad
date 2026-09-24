@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 const ESEMPIO = `**[00:00 – 00:02]** *[ON SCREEN: mostra uno store anonimo]*
 Questo è un cimitero di soldi.
@@ -38,7 +39,7 @@ export default function StudioImporta({ progettoId }: { progettoId: number }) {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ progetto_id: progettoId, testo, ...(sostituisci ? { sostituisci: true } : {}) }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) {
         if (j.serve_conferma) { setConferma(true); setErr(j.error); return; }
         setErr(j.error ?? t("Non riuscito")); return;

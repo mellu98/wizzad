@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useCallback } from "react";
+import { leggiJson } from "@/lib/leggi-json";
 
 /**
  * Gli ambienti: come si gira questa serie.
@@ -50,7 +51,7 @@ export default function AmbienteStudio({ attivo, conSet, luoghi, onScegli, onChi
     setCaricando(true);
     try {
       const r = await fetch("/api/studio/ambienti");
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (j.ok) setLista((j.ambienti as Ambiente[]) ?? []);
       else setErrore(j.error ?? "Non sono riuscito a leggere gli ambienti");
     } catch {
@@ -86,7 +87,7 @@ export default function AmbienteStudio({ attivo, conSet, luoghi, onScegli, onChi
           reference_urls: form.reference_urls.split("\n").map((s) => s.trim()).filter(Boolean),
         }),
       });
-      const j = await r.json();
+      const j = await leggiJson(r);
       if (!j.ok) { setErrore(j.error ?? "Non è stato salvato"); setSalvando(false); return; }
       setModifica(null); setForm({ ...VUOTO });
       await carica();

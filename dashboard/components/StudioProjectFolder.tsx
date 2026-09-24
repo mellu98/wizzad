@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { leggiJson } from "@/lib/leggi-json";
 
 // La cartella del progetto, cambiabile dalla sua pagina: è il gesto con cui
 // si organizza l'archivio dopo, senza rifare niente.
@@ -24,7 +25,7 @@ export default function StudioProjectFolder({
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "assegna", progetto_id: progettoId, folder_id: v ? Number(v) : null }),
       });
-      const j = await r.json().catch(() => ({ ok: false }));
+      const j = await leggiJson(r).catch(() => ({ ok: false }));
       if (j.ok) router.refresh();
     } finally { setBusy(false); }
   }

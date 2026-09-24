@@ -13,6 +13,7 @@
 
 import { useRef, useState } from "react";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Azione = { tool: string; input: Record<string, unknown>; esito: string; ok: boolean };
 type Msg = { role: "user" | "assistant"; testo: string; azioni?: Azione[]; errore?: boolean };
@@ -52,10 +53,10 @@ export default function DirezioneChat({ progettoId, onAggiorna }: {
     const storia = [...messaggi, { role: "user" as const, testo: msg }];
     setMessaggi(storia); setTesto(""); setBusy(true);
     try {
-      const r = await (await fetch("/api/studio/direzione-chat", {
+      const r = await leggiJson(await fetch("/api/studio/direzione-chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ progetto_id: progettoId, messaggi: storia.map((m) => ({ role: m.role, content: m.testo })) }),
-      })).json();
+      }));
       setMessaggi((c) => [...c, r.ok
         ? { role: "assistant", testo: r.risposta, azioni: r.azioni }
         : { role: "assistant", testo: r.error ?? "Errore", azioni: r.azioni, errore: true }]);

@@ -9,20 +9,21 @@
 
 import { useEffect, useState } from "react";
 import { LINGUE } from "@/lib/lingue";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Spec = Record<string, unknown> & { parole?: number; foto?: string; alternative_screditate?: string[] };
 type Rilievo = { gravita: "ferma" | "avvisa"; testo: string };
 type Scritto = { copy: string; hook_varianti: string[]; narratori: string[]; titolo: string | null; nota: string | null; rilievi: Rilievo[]; hook_rilievi: string[]; parole: number };
 
 async function post(body: unknown) {
-  return (await fetch("/api/studio/native", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  return leggiJson(await fetch("/api/studio/native", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
 }
 async function carica(file: File): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
-  const firma = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) })).json();
+  const firma = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "firma", nome: file.name }) }));
   if (!firma.ok) return { ok: false, error: firma.error ?? "caricamento non riuscito" };
   const su = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
   if (!su.ok) return { ok: false, error: `Storage HTTP ${su.status}` };
-  const pub = await (await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "url_pubblico", path: firma.path }) })).json();
+  const pub = await leggiJson(await fetch("/api/studio/upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ azione: "url_pubblico", path: firma.path }) }));
   return pub.ok ? { ok: true, url: pub.url } : { ok: false, error: pub.error ?? "URL non disponibile" };
 }
 const eur = (n: number) => `${n.toFixed(2).replace(".", ",")} €`;

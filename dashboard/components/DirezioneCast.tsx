@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/components/LinguaProvider";
+import { leggiJson } from "@/lib/leggi-json";
 
 type Membro = {
   id: number; nome: string; foto: string[]; voce: string | null;
@@ -34,12 +35,12 @@ export default function DirezioneCast({ progettoId, onAggiorna }: {
   const [apri, setApri] = useState<number | null>(null);
 
   const carica = useCallback(async () => {
-    const j = await fetch(`/api/studio/cast?progetto=${progettoId}`).then((r) => r.json()).catch(() => null);
+    const j = await fetch(`/api/studio/cast?progetto=${progettoId}`).then(leggiJson).catch(() => null);
     if (j?.ok) setCast(j.cast ?? []);
   }, [progettoId]);
   useEffect(() => { void carica(); }, [carica]);
   useEffect(() => {
-    void fetch("/api/studio/voci").then((r) => r.json())
+    void fetch("/api/studio/voci").then(leggiJson)
       .then((j) => { if (j?.ok) setVoci(j.voci ?? []); }).catch(() => null);
   }, []);
 
@@ -49,7 +50,7 @@ export default function DirezioneCast({ progettoId, onAggiorna }: {
       const j = await fetch("/api/studio/cast", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ azione: "camera", progetto_id: progettoId, avatar_id: avatarId, url }),
-      }).then((r) => r.json());
+      }).then(leggiJson);
       setMsg(j.ok
         ? url
           ? `${t("Inquadratura fissata")}${j.applicate ? ` · ${j.applicate} ${t("scene senza frame partono da qui")}` : ""}.`
