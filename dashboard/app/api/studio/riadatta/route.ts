@@ -5,7 +5,7 @@ import { chiaveClaude, contestoMarca } from "@/lib/studio/statiche";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 import { linguaBrand } from "@/lib/lingua-attiva";
 import { dottrinaPer } from "@/lib/tools/dottrina";
-import { istruzioni, controlla, numeriDi, origine as leggiOrigine, formato as leggiFormato, type Origine, type Formato } from "@/lib/studio/riadatta";
+import { istruzioni, controlla, numeriDi, normalizzaPonti, ISTRUZIONI_PONTI, origine as leggiOrigine, formato as leggiFormato, type Origine, type Formato } from "@/lib/studio/riadatta";
 
 export const dynamic = "force-dynamic";
 // Trascrivere un video e riscriverlo sono due attese in fila: senza un tempo
@@ -27,7 +27,7 @@ type Body = {
 
 type Uscita = {
   content?: { type: string; name?: string; input?: {
-    lettura?: Record<string, string>; copione?: string; cambiato?: string[];
+    lettura?: Record<string, string>; ponti?: unknown; copione?: string; cambiato?: string[];
   } }[];
   error?: { message?: string };
 };
@@ -80,10 +80,27 @@ export async function POST(req: Request) {
             obiezioni: { type: "string", description: "Quali obiezioni chiude" },
           },
         },
+        // Prima dei ponti, poi il copione: l'ordine dei campi è l'ordine in cui
+        // il modello li scrive, e il copione deve nascere DAI ponti.
+        ponti: {
+          type: "array",
+          description: "I passaggi dell'originale e il loro corrispettivo nel nostro prodotto, in ordine. In italiano.",
+          items: {
+            type: "object",
+            properties: {
+              originale: { type: "string", description: "Cosa dice l'originale in questo passaggio, in breve" },
+              ruolo: { type: "string", description: "Il lavoro che fa nella vendita: gancio, problema, causa, meccanismo, prova, obiezione, offerta, invito…" },
+              nostro: { type: "string", description: "Il corrispettivo nel nostro prodotto, dal contesto brand. Vuoto se scartato." },
+              perche: { type: "string", description: "Perché regge: la ragione comune (stesso problema, desiderio, causa o obiezione), in una frase" },
+              esito: { type: "string", enum: ["regge", "adattato", "scartato"] },
+            },
+            required: ["originale", "ruolo", "nostro", "perche", "esito"],
+          },
+        },
         copione: { type: "string", description: "Il copione per il NOSTRO prodotto: una battuta per riga, solo il parlato; indicazioni visive fra parentesi tonde su una riga a parte." },
         cambiato: { type: "array", items: { type: "string" }, description: "Cosa hai dovuto cambiare rispetto all'originale, e perché — una riga ciascuno." },
       },
-      required: ["lettura", "copione", "cambiato"],
+      required: o === "mio" ? ["lettura", "copione", "cambiato"] : ["lettura", "ponti", "copione", "cambiato"],
     },
   };
 
@@ -91,6 +108,9 @@ export async function POST(req: Request) {
     "Sei un copywriter di direct response per un e-commerce. Ricevi un testo che esiste e lo riadatti al NOSTRO prodotto.",
     "Studiare come funziona un'ad che gira e ricostruirla per un altro prodotto è il lavoro normale di chi fa pubblicità: consegna sempre il copione.",
     istruzioni(o, f),
+    // Il testo di un altro si STUDIA prima di riscriverlo: ogni passaggio
+    // trova il suo corrispettivo logico nel nostro prodotto, o resta fuori.
+    o === "mio" ? "" : `\n## IL PONTE CON IL NOSTRO PRODOTTO\n${ISTRUZIONI_PONTI}`,
     dottrinaPer(o === "mio" ? ["consapevolezza"] : ["arena", "consapevolezza"]),
     marca ? `\n## CONTESTO BRAND (dalla Bibbia — usalo come verità)\n${marca}` : "\nLa Bibbia del brand è vuota: dove serve un dato del prodotto scrivi [MANCA: …].",
     differenza ? `\nIn cosa siamo diversi, detto dal CEO: ${differenza}` : "",
@@ -119,13 +139,14 @@ export async function POST(req: Request) {
   if (!copione) return NextResponse.json({ ok: false, error: "La risposta è arrivata senza copione: riprova." }, { status: 502 });
 
   const numeriNostri = numeriDi(marca);
-  const controllo = controlla({ originale, copione, origine: o, formato: f, numeriNostri, lingua });
+  const ponti = o === "mio" ? null : normalizzaPonti(out?.ponti);
+  const controllo = controlla({ originale, copione, origine: o, formato: f, numeriNostri, lingua, ponti });
   return NextResponse.json({
     // I numeri della Bibbia tornano alla pagina perché il controllo si
     // ricalcola lì mentre il copione si corregge: senza, un numero nostro
     // risulterebbe «suo» alla prima modifica.
     ok: true, originale, trascritto, copione, numeri_nostri: numeriNostri, lingua,
-    lettura: out?.lettura ?? {}, cambiato: (out?.cambiato ?? []).slice(0, 12),
+    lettura: out?.lettura ?? {}, cambiato: (out?.cambiato ?? []).slice(0, 12), ponti,
     controllo, origine: o, formato: f, bibbia_vuota: !marca,
   });
 }

@@ -6,6 +6,7 @@ import { isolaVoce, effettoSonoro, cambiaVoce } from "@/lib/studio/elevenlabs-au
 import { avviaLipSync, aggiornaJobInCorso } from "@/lib/studio/jobs";
 import { risolviModello } from "@/lib/studio/models";
 import { linguaBrand } from "@/lib/lingua-attiva";
+import { MODELLO_LIPSYNC } from "@/lib/studio/modelli-input";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -105,7 +106,7 @@ export async function POST(req: Request) {
 
   // ── Quanto costa un lip-sync, prima di premere ─────────────────────────
   if (body.azione === "stima") {
-    const m = await risolviModello({ kind: "video", richiesto: "volcengine/video-to-video-lip-sync" });
+    const m = await risolviModello({ kind: "video", richiesto: MODELLO_LIPSYNC });
     const eleven = !!(await elevenConfig().catch(() => null));
     return NextResponse.json({ ok: true, stima: m.ok ? m.modello.stima : null, modello: m.ok ? m.modello.model_id : null, elevenlabs: eleven });
   }

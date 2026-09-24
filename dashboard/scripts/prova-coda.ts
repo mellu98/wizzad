@@ -161,6 +161,10 @@ prova("la scena senza regia si salta, come nel batch",
 prova("la scena in ritocco accoda il ridoppio, non una clip nuova",
   piano.some((v) => v.scene_id === 5 && v.tipo === "lipsync") &&
   !piano.some((v) => v.scene_id === 5 && v.tipo === "video"));
+// Col ridoppio in volo la scena resta in `ritocco` (stato-scena.ts): è il
+// volo a dire che non si riaccoda, o un secondo «Genera tutto» ne paga due.
+prova("ridoppio già in volo: non se ne accoda un secondo",
+  !pianoAccodamento(SCENE, { video: new Set([5]) }).some((v) => v.scene_id === 5));
 // ─────────────────────────────────────────────────────────────
 // LA REGIA DI UN INSERTO
 //

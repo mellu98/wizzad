@@ -9,6 +9,7 @@ import {
 import { capienzaFornitore } from "@/lib/studio/saldo";
 import { brandConFunzione } from "@/lib/funzioni";
 import { generaImmagineScena, generaVideoScena, generaLipSyncScena } from "@/lib/studio/genera-scena";
+import { dopoFallimento } from "@/lib/studio/stato-scena";
 
 /**
  * L'esecutore della coda: accoda, avanza, risponde.
@@ -302,7 +303,7 @@ export async function avanzaCoda(limite = 6): Promise<EsitoAvanzamento> {
     try {
       await eseguiVoce(voce, esito);
     } catch (e) {
-      await chiudi(voce.id, "fallita", e instanceof Error ? e.message : String(e), voce.scene_id);
+      await chiudi(voce.id, "fallita", e instanceof Error ? e.message : String(e), { id: voce.scene_id, brand: voce.brand, tipo: voce.tipo });
       esito.fallite += 1;
     }
   }
@@ -342,7 +343,7 @@ async function eseguiVoce(voce: RigaCoda, esito: EsitoAvanzamento): Promise<void
 
   if (pronta.esito === "aspetta") {
     if (attesaScaduta(voce.creato_il, ADESSO())) {
-      await chiudi(voce.id, "fallita", `${pronta.motivo} — e dopo 40 minuti non sta arrivando: la sua generazione è fallita o non è mai partita`, voce.scene_id);
+      await chiudi(voce.id, "fallita", `${pronta.motivo} — e dopo 40 minuti non sta arrivando: la sua generazione è fallita o non è mai partita`, { id: voce.scene_id, brand: voce.brand, tipo: voce.tipo });
       esito.fallite += 1;
       return;
     }
@@ -378,7 +379,7 @@ async function eseguiVoce(voce: RigaCoda, esito: EsitoAvanzamento): Promise<void
   const decisione = riprova(r.error, voce.tentativi);
 
   if (decisione.azione === "arrenditi") {
-    await chiudi(voce.id, "fallita", `${r.error} (${decisione.motivo})`, voce.scene_id);
+    await chiudi(voce.id, "fallita", `${r.error} (${decisione.motivo})`, { id: voce.scene_id, brand: voce.brand, tipo: voce.tipo });
     esito.fallite += 1;
     return;
   }
@@ -406,7 +407,10 @@ async function eseguiVoce(voce: RigaCoda, esito: EsitoAvanzamento): Promise<void
   }).eq("id", voce.id);
 }
 
-async function chiudi(id: number, stato: "fatta" | "fallita", motivo: string, sceneId?: number | null): Promise<void> {
+async function chiudi(
+  id: number, stato: "fatta" | "fallita", motivo: string,
+  scena?: { id: number; brand: string; tipo: TipoVoce } | null,
+): Promise<void> {
   const sb = getServerSupabase();
   await sb.from("studio_coda")
     .update({ stato, errore: motivo, aggiornato_il: ADESSO() }).eq("id", id);
@@ -414,9 +418,18 @@ async function chiudi(id: number, stato: "fatta" | "fallita", motivo: string, sc
   // solo il log del lotto in corso, e al reload spariva. La scena è l'unico
   // posto che la pagina rilegge sempre — e senza, «Genera tutto» sembrava
   // aver saltato la scena senza una ragione.
-  if (stato === "fallita" && sceneId) {
-    await sb.from("studio_scenes").update({ status: "error", error: motivo.slice(0, 1000) })
-      .eq("id", sceneId).in("status", ["draft", "generating", "error"]);
+  //
+  // Con le regole di `dopoFallimento`: prima l'errore si scriveva solo sulle
+  // scene in bozza, generazione o errore, quindi un ridoppio arreso su una
+  // scena in `ritocco` non lasciava nessun motivo leggibile.
+  if (stato === "fallita" && scena) {
+    const { data } = await sb.from("studio_scenes").select("id, status, start_image_url, video_url")
+      .eq("id", scena.id).eq("brand", scena.brand).maybeSingle();
+    const sc = data as { id: number; status: string | null; start_image_url: string | null; video_url: string | null } | null;
+    if (!sc) return;
+    const lavoro = { kind: scena.tipo === "immagine" ? "image" as const : "video" as const, op: scena.tipo === "lipsync" ? "lipsync" : null };
+    await sb.from("studio_scenes").update(dopoFallimento(sc, lavoro, motivo))
+      .eq("id", sc.id).eq("brand", scena.brand);
   }
 }
 

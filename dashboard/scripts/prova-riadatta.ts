@@ -6,6 +6,7 @@
 import {
   ORIGINI, FORMATI, istruzioni, numeriDi, somiglianza, SOGLIA_COPIA, battute, mancanze,
   controlla, secondiParlato, origine, formato,
+  normalizzaPonti, controllaPonti, ISTRUZIONI_PONTI, type Ponte,
 } from "../lib/studio/riadatta";
 import { durataTesto } from "../lib/studio/lungo";
 
@@ -86,6 +87,50 @@ sezione("LA DURATA");
   prova("la stessa stima del formato lungo, non una seconda", secondiParlato(cento) === durataTesto(cento, "it"));
   prova("il doppio delle parole, circa il doppio del tempo",
     Math.abs(secondiParlato(`${cento} ${cento}`) - 2 * secondiParlato(cento)) <= 0.2);
+}
+
+sezione("IL PONTE: OGNI PASSAGGIO TROVA IL SUO CORRISPETTIVO LOGICO, O RESTA FUORI");
+{
+  // Un'ad di cerotti nasali riadattata per un bite: la causa si trasporta
+  // solo dove è vera per noi, il resto non si forza.
+  const grezzi = [
+    { originale: "Russi perché il naso si chiude di notte", ruolo: "causa", nostro: "Russi perché la mandibola scivola indietro e chiude la gola", perche: "Stesso problema vissuto (il russare), causa diversa: la nostra è quella che il bite corregge", esito: "adattato" },
+    { originale: "Tua moglie dorme sul divano", ruolo: "problema", nostro: "Il partner che si sposta in un'altra stanza", perche: "Stesso costo sociale del russare, vale per chiunque russi", esito: "regge" },
+    { originale: "Il cerotto apre le narici in 2 secondi", ruolo: "meccanismo", nostro: "", perche: "Il bite non agisce sul naso: portarlo sarebbe una promessa falsa", esito: "scartato" },
+    { originale: "", ruolo: "gancio", nostro: "x", perche: "y", esito: "regge" },
+    { originale: "Garanzia", ruolo: "offerta", nostro: "la nostra garanzia", perche: "", esito: "boh" },
+  ];
+  const ponti = normalizzaPonti(grezzi);
+  prova("un ponte senza il testo dell'originale non è un ponte", ponti.length === 4);
+  prova("un esito inventato diventa «adattato», non «regge»", ponti[3].esito === "adattato");
+  prova("uno scartato non porta un corrispettivo", ponti[2].esito === "scartato" && ponti[2].nostro === "");
+  prova("un input che non è una lista dà zero ponti", normalizzaPonti("testo").length === 0 && normalizzaPonti(null).length === 0);
+  const cp = controllaPonti(ponti);
+  prova("si contano: 1 regge, 2 adattati, 1 scartato", cp.reggono === 1 && cp.adattati === 2 && cp.scartati === 1);
+  prova("un ponte usato senza «perché» è segnalato: potrebbe essere solo il nome cambiato",
+    cp.senzaPerche === 1 && cp.avvisi.some((a) => /senza dire perché/.test(a)));
+  prova("con metà dei passaggi che reggono non blocca", cp.blocchi.length === 0);
+
+  const tuttiFuori: Ponte[] = [1, 2, 3].map((i) => ({ originale: `passaggio ${i}`, ruolo: "x", nostro: "", perche: "non c'entra", esito: "scartato" }));
+  prova("nessun passaggio che regge: blocco — sarebbe un'ad inventata con la forma di un'altra",
+    controllaPonti(tuttiFuori).blocchi.length === 1);
+  const lontana: Ponte[] = [
+    ...[1, 2, 3].map((i) => ({ originale: `p${i}`, ruolo: "x", nostro: "", perche: "no", esito: "scartato" as const })),
+    { originale: "p4", ruolo: "problema", nostro: "il nostro", perche: "stesso problema", esito: "regge" },
+  ];
+  prova("più di metà scartati: avvisa che l'ad di partenza è lontana",
+    controllaPonti(lontana).avvisi.some((a) => /3 passaggi su 4/.test(a)));
+  prova("nessun ponte scritto: lo dice", controllaPonti([]).avvisi.length === 1);
+
+  const nostro = "Russi e il tuo partner dorme in un'altra stanza. La mandibola scivola indietro. Il bite la tiene avanti.";
+  const conPonti = controlla({ originale: loro, copione: nostro, origine: "indiretto", formato: "breve", ponti: tuttiFuori });
+  prova("controlla() somma i blocchi del ponte", conPonti.blocchi.some((b) => /corrispettivo logico/.test(b)));
+  prova("un testo nostro non si controlla col ponte",
+    controlla({ originale: loro, copione: nostro, origine: "mio", formato: "breve", ponti: tuttiFuori }).blocchi.length === 0);
+  prova("senza ponti passati (vecchia risposta) non si inventa un blocco",
+    controlla({ originale: loro, copione: nostro, origine: "indiretto", formato: "breve" }).blocchi.length === 0);
+  prova("le istruzioni chiedono la stessa ragione, non la parola simile",
+    /STESSA RAGIONE/.test(ISTRUZIONI_PONTI) && /NON forzarlo/.test(ISTRUZIONI_PONTI));
 }
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);

@@ -5,9 +5,11 @@ import { capienzaFornitore, segnaFornitoreASecco, SENZA_CREDITI } from "./saldo"
 import { urlCallback } from "./callback";
 import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
+import { MODELLO_LIPSYNC } from "./modelli-input";
 import { brandAttivo, conBrand } from "@/lib/brand";
 import { costoReale } from "@/lib/costi-listino";
 import { travasa } from "./travaso";
+import { dopoAvvio, dopoFallimento, dopoConsegna, type Lavoro, type Materiale } from "./stato-scena";
 
 // La coda. Ogni generazione è un job: si prenota il budget, si crea il task
 // dal provider, e l'attesa avviene fuori dalla richiesta HTTP.
@@ -38,6 +40,68 @@ export type AvvioJob =
   | { ok: true; job_id: number; external_id: string; stima: number; residuo: number; modello: string; provider: string }
   | { ok: false; error: string };
 
+// ─────────────────────────────────────────────────────────────
+// La scena, prima e dopo: le regole stanno in stato-scena.ts (pure)
+// ─────────────────────────────────────────────────────────────
+
+type ScenaStato = Materiale & { id: number };
+
+async function leggiScena(sceneId: number | null | undefined, brand: string): Promise<ScenaStato | null> {
+  if (!sceneId) return null;
+  const { data } = await getServerSupabase().from("studio_scenes")
+    .select("id, status, start_image_url, video_url").eq("id", sceneId).eq("brand", brand).maybeSingle();
+  return (data as ScenaStato | null) ?? null;
+}
+
+/**
+ * Una generazione per (scena, tipo) alla volta, decisa dal SERVER.
+ *
+ * La coda ha la sua presa atomica; il bottone singolo aveva solo `busy` nel
+ * browser — che due schede aperte sullo stesso progetto non condividono. Il
+ * risultato era una seconda clip pagata per la stessa scena, e vinceva
+ * l'ultimo job a scrivere l'URL. Vale per OGNI strada che scrive sulla scena
+ * — clip, frame, ridoppio, presa parlata — non solo per la principale: il
+ * ridoppio non aveva nessuna guardia, e due clic erano due lip-sync pagati.
+ */
+async function giaInVolo(sceneId: number | null | undefined, kind: "image" | "video", brand: string): Promise<string | null> {
+  if (!sceneId) return null;
+  const { data: inVolo } = await getServerSupabase().from("studio_jobs")
+    .select("id, created_at, input").eq("brand", brand).eq("scene_id", sceneId).eq("kind", kind)
+    .in("status", ["queued", "running"]).order("id", { ascending: false }).limit(1).maybeSingle();
+  const j = inVolo as { id: number; created_at: string; input: { op?: string } | null } | null;
+  if (!j) return null;
+  const min = Math.round((Date.now() - new Date(j.created_at).getTime()) / 60_000);
+  const cosa = kind === "image" ? "un frame" : j.input?.op === "lipsync" ? "un ridoppio" : "una clip";
+  return `Questa scena ha già ${cosa} in generazione da ${min} min (job ${j.id}): aspetta che arrivi invece di pagarne un secondo.`;
+}
+
+/**
+ * Scrive sulla scena l'esito di un fallimento, con la regola di
+ * `dopoFallimento`: un fallimento non toglie materiale, quindi non spegne una
+ * scena che ha ancora quello che aveva, e non cancella un «da ridoppiare».
+ */
+async function scenaFallita(sceneId: number | null | undefined, brand: string, lavoro: Lavoro, errore: string, prima?: string | null): Promise<void> {
+  const sc = await leggiScena(sceneId, brand);
+  if (!sc) return;
+  await getServerSupabase().from("studio_scenes")
+    .update({ ...dopoFallimento(sc, lavoro, errore, prima), updated_at: new Date().toISOString() })
+    .eq("id", sc.id).eq("brand", brand);
+}
+
+/** La scena all'avvio di un lavoro: `dopoAvvio` (in generazione, errore vecchio via). */
+async function scenaAvviata(sc: ScenaStato | null, brand: string, lavoro: Lavoro): Promise<void> {
+  if (!sc) return;
+  const patch = dopoAvvio(sc, lavoro);
+  await getServerSupabase().from("studio_scenes")
+    .update({ ...patch, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("brand", brand);
+}
+
+/** Il lavoro di un job già scritto, come lo leggono le regole della scena. */
+function lavoroDelJob(kind: string, input: Record<string, unknown> | { op?: string } | null): Lavoro {
+  const i = (input ?? {}) as Record<string, unknown>;
+  return { kind: kind === "video" ? "video" : "image", op: (i.op as string | null) ?? null, slot: (i.slot as string | null) ?? null };
+}
+
 async function avvia(
   kind: "image" | "video",
   input: Record<string, unknown>,
@@ -53,25 +117,15 @@ async function avvia(
 ): Promise<AvvioJob> {
   const supabase = getServerSupabase();
 
-  // Una generazione per (scena, tipo) alla volta, decisa dal SERVER.
-  //
-  // La coda ha la sua presa atomica; il bottone singolo aveva solo `busy`
-  // nel browser — che due schede aperte sullo stesso progetto non condividono.
-  // Il risultato era una seconda clip pagata per la stessa scena, e vinceva
-  // l'ultimo job a scrivere l'URL. Qui si guarda cosa c'è davvero in volo.
-  if (ctx.sceneId) {
-    const { data: inVolo } = await supabase.from("studio_jobs")
-      .select("id, created_at").eq("brand", (await brandAttivo())).eq("scene_id", ctx.sceneId).eq("kind", kind)
-      .in("status", ["queued", "running"]).order("id", { ascending: false }).limit(1).maybeSingle();
-    const j = inVolo as { id: number; created_at: string } | null;
-    if (j) {
-      const min = Math.round((Date.now() - new Date(j.created_at).getTime()) / 60_000);
-      return {
-        ok: false,
-        error: `Questa scena ha già ${kind === "video" ? "una clip" : "un frame"} in generazione da ${min} min (job ${j.id}): aspetta che arrivi invece di pagarne un secondo.`,
-      };
-    }
-  }
+  const brand = await brandAttivo();
+  const inVolo = await giaInVolo(ctx.sceneId, kind, brand);
+  if (inVolo) return { ok: false, error: inVolo };
+  // Lo stato della scena PRIMA del lavoro, scritto sul job: una clip mette la
+  // scena «in generazione», e senza questo ricordo un fallimento non saprebbe
+  // più se era una scena pronta o una da ridoppiare.
+  const scena = await leggiScena(ctx.sceneId, brand);
+  const lavoro: Lavoro = { kind, op: (input.op as string | null) ?? null };
+  input = { ...input, stato_prima: scena?.status ?? null };
 
   // Il modello si risolve PRIMA di toccare il budget: la stima da prenotare è
   // la sua, e un modello caro deve dichiararsi caro prima di partire.
@@ -140,11 +194,7 @@ async function avvia(
     // nessuno legge la risposta di questa funzione, e un rifiuto del provider
     // — «flagged», «credits insufficient» — spariva al primo reload. La scena
     // è l'unico posto che la pagina rilegge sempre.
-    if (ctx.sceneId) {
-      await supabase.from("studio_scenes")
-        .update({ status: "error", error: task.error.slice(0, 1000) })
-        .eq("id", ctx.sceneId).eq("brand", (await brandAttivo()));
-    }
+    await scenaFallita(ctx.sceneId, brand, lavoro, task.error, scena?.status);
     return { ok: false, error: task.error };
   }
 
@@ -174,6 +224,7 @@ async function avvia(
   }
 
   await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
+  await scenaAvviata(scena, brand, lavoro);
 
   return {
     ok: true, job_id: (data as { id: number }).id, external_id: task.externalId,
@@ -283,6 +334,11 @@ export async function avviaVideoParlante(opts: {
   sceneId?: number | null;
 }): Promise<AvvioJob> {
   const supabase = getServerSupabase();
+  const brand = await brandAttivo();
+  const inVolo = await giaInVolo(opts.sceneId, "video", brand);
+  if (inVolo) return { ok: false, error: inVolo };
+  const scena = await leggiScena(opts.sceneId, brand);
+  const lavoro: Lavoro = { kind: "video", op: opts.op ?? "presentatore_lungo" };
   const scelta = await risolviModello({ kind: "video", richiesto: "infinitalk/from-audio" });
   if (!scelta.ok) return { ok: false, error: scelta.error };
   const m = scelta.modello;
@@ -303,14 +359,22 @@ export async function avviaVideoParlante(opts: {
     imageUrl: opts.imageUrl, audioUrl: opts.audioUrl, prompt: opts.prompt,
     callbackUrl: (await urlCallback()) ?? undefined,
   });
+  const inputP = {
+    image_url: opts.imageUrl, audio_url: opts.audioUrl, prompt: opts.prompt,
+    durata: Math.round(opts.durataSecondi), style: opts.stile ?? null,
+    parent_id: opts.parentId ?? null, op: lavoro.op, stato_prima: scena?.status ?? null,
+  };
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
-    if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(await brandAttivo());
+    if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(brand);
+    // Come ogni altro avvio: il rifiuto lascia una riga e si legge sulla scena.
+    await rigaRifiuto({ brand, opts, m, input: inputP, errore: task.error, stima, spendId: p.spendId });
+    await scenaFallita(opts.sceneId, brand, lavoro, task.error, scena?.status);
     return { ok: false, error: task.error };
   }
 
   const { data, error } = await supabase.from("studio_jobs").insert({
-    brand: (await brandAttivo()),
+    brand,
     project_id: opts.projectId ?? null,
     scene_id: opts.sceneId ?? null,
     avatar_id: opts.avatarId ?? null,
@@ -318,11 +382,7 @@ export async function avviaVideoParlante(opts: {
     model_ref: m.id,
     kind: "video",
     model: task.model,
-    input: {
-      image_url: opts.imageUrl, audio_url: opts.audioUrl, prompt: opts.prompt,
-      durata: Math.round(opts.durataSecondi), style: opts.stile ?? null,
-      parent_id: opts.parentId ?? null, op: opts.op ?? "presentatore_lungo",
-    },
+    input: inputP,
     external_id: task.externalId,
     status: "running",
     cost_estimate: stima,
@@ -336,10 +396,34 @@ export async function avviaVideoParlante(opts: {
     return { ok: false, error: error.message };
   }
   await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
+  await scenaAvviata(scena, brand, lavoro);
   return {
     ok: true, job_id: (data as { id: number }).id, external_id: task.externalId,
     stima, residuo: p.residuoDopo, modello: m.label, provider: m.provider,
   };
+}
+
+/**
+ * La riga di un avvio rifiutato dal fornitore, per le strade che non passano
+ * da `avvia()` (presa parlata, ridoppio). Senza, il rifiuto non lasciava
+ * traccia in `studio_jobs`: niente nel pannello del progetto, niente nella
+ * diagnosi — e da fuori sembrava un blocco del sistema.
+ */
+async function rigaRifiuto(a: {
+  brand: string;
+  opts: { projectId?: number | null; sceneId?: number | null; avatarId?: number | null };
+  m: { provider: string; id: number; model_id: string };
+  input: Record<string, unknown>; errore: string; stima: number; spendId: number;
+}): Promise<void> {
+  const ora = new Date().toISOString();
+  await getServerSupabase().from("studio_jobs").insert({
+    brand: a.brand,
+    project_id: a.opts.projectId ?? null, scene_id: a.opts.sceneId ?? null, avatar_id: a.opts.avatarId ?? null,
+    provider: a.m.provider, model_ref: a.m.id, kind: "video", model: a.m.model_id,
+    input: a.input, status: "error", error: a.errore,
+    cost_estimate: a.stima, cost_actual: 0, spend_id: a.spendId,
+    started_at: ora, finished_at: ora,
+  });
 }
 
 /**
@@ -354,7 +438,12 @@ export async function avviaLipSync(opts: {
   stile?: string | null;
 }): Promise<AvvioJob> {
   const supabase = getServerSupabase();
-  const scelta = await risolviModello({ kind: "video", richiesto: "volcengine/video-to-video-lip-sync" });
+  const brand = await brandAttivo();
+  const inVolo = await giaInVolo(opts.sceneId, "video", brand);
+  if (inVolo) return { ok: false, error: inVolo };
+  const scena = await leggiScena(opts.sceneId, brand);
+  const lavoro: Lavoro = { kind: "video", op: "lipsync" };
+  const scelta = await risolviModello({ kind: "video", richiesto: MODELLO_LIPSYNC });
   if (!scelta.ok) return { ok: false, error: scelta.error };
   const m = scelta.modello;
   const stima = m.stima;
@@ -373,14 +462,21 @@ export async function avviaLipSync(opts: {
     linguaVoce: opts.linguaVoce, audioUrl: opts.audioUrl,
     callbackUrl: (await urlCallback()) ?? undefined,
   });
+  const inputL = {
+    video_url: opts.videoUrl, prompt: (opts.testo ?? "").slice(0, 500),
+    voice_id: opts.voiceId ?? null, audio_url: opts.audioUrl ?? null,
+    style: opts.stile ?? null, op: "lipsync", stato_prima: scena?.status ?? null,
+  };
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
-    if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(await brandAttivo());
+    if (SENZA_CREDITI.test(task.error)) segnaFornitoreASecco(brand);
+    await rigaRifiuto({ brand, opts, m, input: inputL, errore: task.error, stima, spendId: p.spendId });
+    await scenaFallita(opts.sceneId, brand, lavoro, task.error, scena?.status);
     return { ok: false, error: task.error };
   }
 
   const { data, error } = await supabase.from("studio_jobs").insert({
-    brand: (await brandAttivo()),
+    brand,
     project_id: opts.projectId ?? null,
     scene_id: opts.sceneId ?? null,
     avatar_id: opts.avatarId ?? null,
@@ -388,11 +484,7 @@ export async function avviaLipSync(opts: {
     model_ref: m.id,
     kind: "video",
     model: task.model,
-    input: {
-      video_url: opts.videoUrl, prompt: (opts.testo ?? "").slice(0, 500),
-      voice_id: opts.voiceId ?? null, audio_url: opts.audioUrl ?? null,
-      style: opts.stile ?? null, op: "lipsync",
-    },
+    input: inputL,
     external_id: task.externalId,
     status: "running",
     cost_estimate: stima,
@@ -404,6 +496,7 @@ export async function avviaLipSync(opts: {
     return { ok: false, error: error.message };
   }
   await supabase.from("ai_spend").update({ ref: String(task.externalId) }).eq("id", p.spendId);
+  await scenaAvviata(scena, brand, lavoro);
   return {
     ok: true, job_id: (data as { id: number }).id, external_id: task.externalId,
     stima, residuo: p.residuoDopo, modello: m.label, provider: m.provider,
@@ -447,15 +540,15 @@ export async function chiudiJobScaduti(brand?: string): Promise<number> {
   const limite = new Date(Date.now() - SCADENZA_MIN * 60_000).toISOString();
   const limiteLungo = new Date(Date.now() - SCADENZA_LUNGA_MIN * 60_000).toISOString();
   let q = supabase.from("studio_jobs")
-    .select("id, brand, scene_id, spend_id, created_at, input, external_id, provider")
+    .select("id, brand, scene_id, spend_id, created_at, input, external_id, provider, kind")
     .in("status", ["queued", "running"])
     .lt("created_at", limite).limit(50);
   if (brand) q = q.eq("brand", brand);
   const { data } = await q;
 
   type Scaduto = {
-    id: number; brand: string; scene_id: number | null; spend_id: number | null;
-    created_at: string; input: { op?: string } | null; external_id: string | null; provider: string | null;
+    id: number; brand: string; scene_id: number | null; spend_id: number | null; kind: string;
+    created_at: string; input: { op?: string; stato_prima?: string | null } | null; external_id: string | null; provider: string | null;
   };
   const candidati = (data as Scaduto[] | null) ?? [];
   const scaduti = candidati.filter((j) =>
@@ -480,9 +573,7 @@ export async function chiudiJobScaduti(brand?: string): Promise<number> {
     await supabase.from("studio_jobs").update({
       status: "error", error: motivo, cost_actual: 0, finished_at: new Date().toISOString(),
     }).eq("id", j.id);
-    if (j.scene_id) {
-      await supabase.from("studio_scenes").update({ status: "error", error: motivo }).eq("id", j.scene_id);
-    }
+    await scenaFallita(j.scene_id, j.brand, lavoroDelJob(j.kind, j.input), motivo, j.input?.stato_prima);
     chiusi += 1;
   }
   return chiusi;
@@ -553,14 +644,26 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
     await supabase.from("studio_jobs").update({
       status: "error", error: st.error ?? "fallito", finished_at: new Date().toISOString(), cost_actual: 0,
     }).eq("id", job.id);
-    if (job.scene_id) {
-      await supabase.from("studio_scenes").update({ status: "error", error: st.error ?? "fallito" }).eq("id", job.scene_id);
-    }
+    await scenaFallita(job.scene_id, job.brand, lavoroDelJob(job.kind, job.input), st.error ?? "fallito", job.input?.stato_prima as string | null);
     if (st.error && SENZA_CREDITI.test(st.error)) segnaFornitoreASecco(job.brand);
     return "fallito";
   }
 
   const urls = st.urls ?? [];
+  // «Completato» senza un file non è una consegna. Chiuderlo come fatto
+  // lasciava la scena «in generazione» per sempre — nessuno scrive più
+  // niente su di lei — e il job diceva `done` su un risultato che non esiste.
+  if (!urls[0]) {
+    const motivo = "il fornitore ha chiuso la generazione senza consegnare un file";
+    if (job.spend_id) await rilascia(job.spend_id, motivo);
+    const { data: chiuso } = await supabase.from("studio_jobs").update({
+      status: "error", error: motivo, finished_at: new Date().toISOString(), cost_actual: 0,
+    }).eq("id", job.id).in("status", ["queued", "running"]).select("id");
+    if (chiuso?.length) {
+      await scenaFallita(job.scene_id, job.brand, lavoroDelJob(job.kind, job.input), motivo, job.input?.stato_prima as string | null);
+    }
+    return "fallito";
+  }
 
   // Il TRAVASO alla consegna: il file appena arrivato passa subito nel nostro
   // storage, così libreria, scena e riferimenti nascono già con un URL che
@@ -643,7 +746,8 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
       model: job.model ?? null, meta: { job_id: job.id, urls },
     });
 
-    if (job.scene_id) {
+    const sc = await leggiScena(job.scene_id, job.brand);
+    if (sc) {
       const slot = String(input.slot ?? "start");
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
       // Una clip nata per essere doppiata (`op: clip_doppiata`, vedi
@@ -651,12 +755,16 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
       // scena resta «da ridoppiare» finché il lip-sync con la voce del brand
       // non arriva. Il ridoppio si accoda qui, e il giro di coda che segue
       // ogni callback lo avvia. Il lip-sync stesso (`op: lipsync`) chiude.
+      // Lo stato e l'errore li decide `dopoConsegna`: il successo pulisce
+      // l'errore del tentativo prima, che restava scritto su scene pronte.
+      const lavoro = lavoroDelJob(job.kind, input);
       const daDoppiare = job.kind === "video" && input.op === "clip_doppiata";
-      if (job.kind === "video") { patch.video_url = urls[0]; patch.status = daDoppiare ? "ritocco" : "done"; }
+      if (job.kind === "video") patch.video_url = urls[0];
       else if (slot === "end") patch.end_image_url = urls[0];
       else patch.start_image_url = urls[0];
-      await supabase.from("studio_scenes").update(patch).eq("id", job.scene_id).eq("brand", job.brand);
-      if (daDoppiare) await accodaRidoppio(job.brand, job.project_id, job.scene_id);
+      Object.assign(patch, dopoConsegna({ ...sc, ...patch } as Materiale, lavoro));
+      await supabase.from("studio_scenes").update(patch).eq("id", sc.id).eq("brand", job.brand);
+      if (daDoppiare) await accodaRidoppio(job.brand, job.project_id, sc.id);
     }
   }
   return "completato";

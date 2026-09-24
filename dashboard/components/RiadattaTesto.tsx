@@ -19,12 +19,14 @@ import Link from "next/link";
 import { leggiJson } from "@/lib/leggi-json";
 import { caricaFile } from "@/lib/carica-file";
 import { lasciaCopione, prendiCopione } from "@/lib/passamano";
-import { ORIGINI, FORMATI, controlla, type Origine, type Formato } from "@/lib/studio/riadatta";
+import { ORIGINI, FORMATI, controlla, controllaPonti, type Origine, type Formato, type Ponte } from "@/lib/studio/riadatta";
 
 type Esito = {
   originale: string; copione: string; trascritto: boolean;
   lettura: Record<string, string>; cambiato: string[];
   numeri_nostri: string[]; lingua: string; bibbia_vuota: boolean;
+  /** null per un testo nostro: non c'è niente da trasportare */
+  ponti: Ponte[] | null;
 };
 
 const VOCI_LETTURA: [string, string][] = [
@@ -61,8 +63,9 @@ export default function RiadattaTesto() {
 
   const controllo = useMemo(() => esito ? controlla({
     originale: esito.originale, copione, origine, formato,
-    numeriNostri: esito.numeri_nostri, lingua: esito.lingua,
+    numeriNostri: esito.numeri_nostri, lingua: esito.lingua, ponti: esito.ponti,
   }) : null, [esito, copione, origine, formato]);
+  const contoPonti = useMemo(() => esito?.ponti ? controllaPonti(esito.ponti) : null, [esito]);
 
   const pronto = !fase && (
     fonte === "testo" ? testo.trim().length > 20 : fonte === "video" ? !!file : /^https:\/\/\S+$/i.test(link.trim())
@@ -167,6 +170,34 @@ export default function RiadattaTesto() {
           )}
           {controllo.blocchi.map((b) => <p key={b} className="stm-blocco" role="alert">{b}</p>)}
           {controllo.avvisi.map((a) => <p key={a} className="stm-avviso">{a}</p>)}
+
+          {/* Il ponte si MOSTRA, aperto: è la risposta a «perché questa frase
+              vale per il mio prodotto?», e una riga falsa si vede qui prima
+              di vederla girata. */}
+          {esito.ponti && esito.ponti.length > 0 && contoPonti && (
+            <details className="stm-ponti" open>
+              <summary>
+                Come l&apos;ho portato sul tuo prodotto
+                <span className="stm-meta">
+                  <span>{contoPonti.reggono} reggono</span>
+                  {contoPonti.adattati > 0 && <span>{contoPonti.adattati} adattati</span>}
+                  {contoPonti.scartati > 0 && <span>{contoPonti.scartati} scartati</span>}
+                </span>
+              </summary>
+              <ol className="stm-ponti-lista">
+                {esito.ponti.map((p, i) => (
+                  <li key={i} className={`stm-ponte ${p.esito}`}>
+                    <span className="stm-ponte-ruolo">{p.ruolo || "passaggio"} · <em>{p.esito}</em></span>
+                    <span className="stm-ponte-da"><b>L&apos;originale dice</b> {p.originale}</span>
+                    {p.esito !== "scartato"
+                      ? <span className="stm-ponte-a"><b>Per te diventa</b> {p.nostro || "—"}</span>
+                      : null}
+                    {p.perche && <span className="stm-ponte-perche"><b>{p.esito === "scartato" ? "Perché resta fuori" : "Perché regge"}</b> {p.perche}</span>}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
 
           <textarea rows={16} value={copione} onChange={(e) => setCopione(e.target.value)} aria-label="Copione riadattato" />
           <p className="pgd-nota">Correggi qui: i controlli si rifanno mentre scrivi. Una battuta per riga; le indicazioni visive fra parentesi.</p>

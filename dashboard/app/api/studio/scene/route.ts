@@ -3,6 +3,8 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { deduciMani } from "@/lib/studio/mani";
 import { contaParole, parolePerDurata, durataPerSpeech } from "@/lib/studio/prompting";
+import { effettoBattuta, type ScenaBattuta } from "@/lib/studio/stato-scena";
+import { sostituisciScene } from "@/lib/studio/sostituisci-scene";
 
 export const dynamic = "force-dynamic";
 
@@ -63,13 +65,14 @@ export async function POST(req: Request) {
     }));
 
     const brandCorrente = await brandAttivo();
-    const del = await supabase.from("studio_scenes").delete().eq("project_id", pid).eq("brand", brandCorrente);
-    if (del.error) return NextResponse.json({ ok: false, error: `Cancellazione scene fallita: ${del.error.message}` }, { status: 500 });
-    const ins = await supabase.from("studio_scenes").insert(scene.map((s, i) => ({
-      brand: brandCorrente, project_id: pid, idx: i + 1,
-      speech: s.speech, duration_s: s.durata, status: "draft",
+    // Mai passando da un'ad vuota: si cancellava prima e si scriveva dopo, e
+    // un errore in mezzo lasciava il progetto senza copione. `sostituisciScene`
+    // scrive le nuove fuori dall'indice, toglie le vecchie solo se le nuove
+    // esistono, e poi le rimette al loro posto.
+    const sost = await sostituisciScene(pid, brandCorrente, scene.map((s, i) => ({
+      idx: i + 1, speech: s.speech, duration_s: s.durata, status: "draft",
     })));
-    if (ins.error) return NextResponse.json({ ok: false, error: ins.error.message }, { status: 500 });
+    if (!sost.ok) return NextResponse.json({ ok: false, error: sost.error }, { status: 500 });
     await supabase.from("studio_projects").update({ status: "producing", updated_at: new Date().toISOString() })
       .eq("id", pid).eq("brand", brandCorrente);
 
@@ -117,6 +120,22 @@ export async function POST(req: Request) {
       }
     }
 
+    // La battuta cambiata su una scena già girata: la clip dice ancora quella
+    // di prima (→ «da ridoppiare») e la voce generata sul testo vecchio si
+    // stacca, o il montaggio la suonerebbe al posto della clip. Le regole
+    // stanno in stato-scena.ts (`effettoBattuta`, puro e provato).
+    let avviso: string | null = null;
+    if (body.speech !== undefined) {
+      const cur = await supabase.from("studio_scenes")
+        .select("speech, status, video_url, audio_url, audio_mode, parent_scene_id")
+        .eq("id", body.scena_id).eq("brand", BRAND).maybeSingle();
+      if (cur.data) {
+        const eff = effettoBattuta(cur.data as ScenaBattuta, body.speech || null);
+        Object.assign(patch, eff.patch);
+        avviso = eff.avviso;
+      }
+    }
+
     if (body.beat !== undefined) patch.beat = body.beat || null;
     if (body.section !== undefined) patch.section = body.section || null;
     if (body.shot !== undefined) patch.shot = body.shot === "non_specificato" ? null : body.shot || null;
@@ -157,9 +176,15 @@ export async function POST(req: Request) {
     if (body.layout !== undefined) {
       patch.layout = body.layout && ["split", "profondita"].includes(String(body.layout.tipo)) ? body.layout : null;
     }
-    const { error } = await supabase.from("studio_scenes").update(patch).eq("id", body.scena_id).eq("brand", (await brandAttivo()));
+    // Rilettura: un update che non tocca nessuna riga (scena di un altro
+    // brand, id sbagliato) non è un errore per il database — lo è per chi ha
+    // appena scritto e vede il campo «salvato».
+    const { data: scritta, error } = await supabase.from("studio_scenes").update(patch)
+      .eq("id", body.scena_id).eq("brand", BRAND).select("id, status, audio_url");
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true });
+    if (!scritta?.length) return NextResponse.json({ ok: false, error: "Scena inesistente: niente è stato salvato" }, { status: 404 });
+    const r = scritta[0] as { status: string | null; audio_url: string | null };
+    return NextResponse.json({ ok: true, status: r.status, audio_url: r.audio_url, avviso });
   }
 
   if (body.azione === "aggiungi") {
@@ -268,12 +293,21 @@ export async function POST(req: Request) {
 
     // I numeri non devono restare bucati: finiscono nei nomi dei file che
     // scarichi per il montaggio, e una scaletta 1,2,4,5 si monta male.
+    //
+    // Si rinumerano SOLO le battute: un inserto porta l'idx della sua madre, e
+    // contarlo come una scena gli dava un numero suo — la madre dopo di lui
+    // slittava di uno, e ogni inserto finiva appeso al numero sbagliato.
+    // L'inserto segue la madre, dopo.
     if (pid) {
       const { data } = await supabase.from("studio_scenes").select("id, idx")
-        .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
+        .eq("project_id", pid).eq("brand", BRAND).is("parent_scene_id", null).order("idx");
       const righe = (data as { id: number; idx: number }[]) ?? [];
       for (let i = 0; i < righe.length; i++) {
-        if (righe[i].idx !== i + 1) await supabase.from("studio_scenes").update({ idx: i + 1 }).eq("id", righe[i].id);
+        if (righe[i].idx === i + 1) continue;
+        const up = await supabase.from("studio_scenes").update({ idx: i + 1 }).eq("id", righe[i].id).eq("brand", BRAND);
+        if (up.error) return NextResponse.json({ ok: false, error: `Scena eliminata, ma la numerazione si è fermata: ${up.error.message}` }, { status: 500 });
+        const fi = await supabase.from("studio_scenes").update({ idx: i + 1 }).eq("parent_scene_id", righe[i].id).eq("brand", BRAND);
+        if (fi.error) return NextResponse.json({ ok: false, error: `Scena eliminata, ma gli inserti non hanno seguito: ${fi.error.message}` }, { status: 500 });
       }
     }
     return NextResponse.json({ ok: true });

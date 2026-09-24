@@ -95,6 +95,102 @@ export function istruzioni(o: Origine, f: Formato): string {
   ].filter(Boolean).join("\n");
 }
 
+// ─────────────────────────────────────────────────────────────
+// Il ponte: cosa dice l'originale, e cosa corrisponde nel NOSTRO prodotto
+// ─────────────────────────────────────────────────────────────
+//
+// Riadattare non è sostituire il nome del prodotto. La prima versione chiedeva
+// il copione direttamente, e il modello faceva la cosa più corta: stessa
+// sequenza, parole del nostro brand dentro — un'ad in cui «il cerotto che ti
+// apre il naso» diventava «il bite che ti apre il naso». Grammaticalmente
+// giusta, logicamente falsa: un claim che il prodotto non può mantenere.
+//
+// Adesso il lavoro ha un passo prima, dichiarato e visibile: l'originale si
+// smonta nei suoi PASSAGGI (cosa dice e che lavoro fa nella vendita), e per
+// ognuno si cerca il corrispettivo nel nostro prodotto che regge per la
+// stessa ragione — stesso problema, stesso desiderio, stessa causa, stessa
+// obiezione. Il copione si scrive da lì. Un passaggio senza corrispettivo non
+// si forza: si scarta e si dice perché.
+
+export type EsitoPonte = "regge" | "adattato" | "scartato";
+
+export type Ponte = {
+  /** cosa dice l'originale in quel passaggio, in breve */
+  originale: string;
+  /** il lavoro che quel passaggio fa nella vendita (gancio, problema, causa, meccanismo, prova, obiezione, offerta…) */
+  ruolo: string;
+  /** cosa corrisponde nel nostro prodotto, dal contesto brand ("" se scartato) */
+  nostro: string;
+  /** perché il corrispettivo regge: la ragione comune, non una somiglianza di parole */
+  perche: string;
+  esito: EsitoPonte;
+};
+
+export const ESITI_PONTE: { id: EsitoPonte; nome: string }[] = [
+  { id: "regge", nome: "regge" },
+  { id: "adattato", nome: "adattato" },
+  { id: "scartato", nome: "scartato" },
+];
+
+/** Le istruzioni del ponte: stanno qui perché `controllaPonti` verifica le stesse cose. */
+export const ISTRUZIONI_PONTI = [
+  "PRIMA DI SCRIVERE UNA BATTUTA, STUDIA L'ORIGINALE E COSTRUISCI I PONTI (campo `ponti`).",
+  "1. Smonta l'originale nei suoi passaggi, in ordine: per ognuno cosa DICE e che LAVORO fa nella vendita (gancio, problema vissuto, causa, nemico, meccanismo, soluzioni fallite, prova, obiezione, offerta, invito).",
+  "2. Per ogni passaggio cerca il corrispettivo nel NOSTRO prodotto che funziona per la STESSA RAGIONE: stesso problema del cliente, stesso desiderio, stessa causa, stessa obiezione. Non una parola simile: una logica uguale. Se l'originale dice che il suo prodotto agisce su una causa, il nostro corrispettivo deve agire davvero su quella causa (o su quella che la Bibbia dichiara) — altrimenti la frase è falsa.",
+  "3. Dai un esito: `regge` (il corrispettivo esiste ed è vero per noi), `adattato` (serve un'altra forma, ma il lavoro del passaggio si può fare con i nostri fatti — spiega come), `scartato` (nel nostro prodotto non c'è niente che lo sostenga: NON forzarlo, lascialo fuori e scrivi perché).",
+  "4. In `perche` scrivi la ragione comune in una frase, come la spiegheresti a un collega scettico. Se per scriverla ti serve un dato che la Bibbia non ha, `nostro` contiene [MANCA: …].",
+  "5. Il copione si scrive SOLO dai ponti `regge` e `adattato`, nell'ordine che il formato chiede.",
+].join("\n");
+
+const RIGA_MAX = 400;
+
+/** I ponti come arrivano dal modello, ripuliti: senza testo non sono ponti, un esito inventato diventa «adattato». */
+export function normalizzaPonti(raw: unknown): Ponte[] {
+  if (!Array.isArray(raw)) return [];
+  const esiti = new Set<string>(ESITI_PONTE.map((e) => e.id));
+  return raw.slice(0, 24).flatMap((r) => {
+    const x = (r ?? {}) as Record<string, unknown>;
+    const t = (k: string) => String(x[k] ?? "").trim().slice(0, RIGA_MAX);
+    const originale = t("originale");
+    if (!originale) return [];
+    const esito = esiti.has(String(x.esito)) ? (x.esito as EsitoPonte) : "adattato";
+    return [{ originale, ruolo: t("ruolo"), nostro: esito === "scartato" ? "" : t("nostro"), perche: t("perche"), esito }];
+  });
+}
+
+export type ControlloPonti = {
+  reggono: number; adattati: number; scartati: number;
+  /** ponti usati nel copione senza una ragione scritta: una somiglianza di parole, non una logica */
+  senzaPerche: number;
+  blocchi: string[];
+  avvisi: string[];
+};
+
+/**
+ * Quello che dei ponti si CONTA. Se la logica di un ponte è buona lo giudica
+ * chi legge — per questo i ponti si mostrano, non si nascondono.
+ */
+export function controllaPonti(ponti: Ponte[]): ControlloPonti {
+  const usati = ponti.filter((p) => p.esito !== "scartato");
+  const reggono = ponti.filter((p) => p.esito === "regge").length;
+  const adattati = ponti.filter((p) => p.esito === "adattato").length;
+  const scartati = ponti.length - usati.length;
+  const senzaPerche = usati.filter((p) => !p.perche || !p.nostro).length;
+  const blocchi: string[] = [];
+  const avvisi: string[] = [];
+  if (ponti.length === 0) {
+    avvisi.push("La riscrittura non dice come ha letto l'originale: rifalla, o controlla riga per riga che ogni frase sia vera per il tuo prodotto.");
+  } else if (usati.length === 0) {
+    blocchi.push("Nessun passaggio dell'originale ha un corrispettivo logico nel tuo prodotto: il copione sarebbe un'ad inventata con la forma di un'altra. Parti da un'ad più vicina al tuo problema.");
+  } else if (ponti.length >= 4 && scartati / ponti.length > 0.5) {
+    avvisi.push(`${scartati} passaggi su ${ponti.length} dell'originale non reggono per il tuo prodotto: l'ad di partenza è lontana, e il copione ne tiene poco. Valuta un riferimento più vicino.`);
+  }
+  if (senzaPerche > 0) {
+    avvisi.push(`${senzaPerche} ${senzaPerche === 1 ? "passaggio è stato portato" : "passaggi sono stati portati"} senza dire perché regge: controlla che non sia solo il nome del prodotto cambiato.`);
+  }
+  return { reggono, adattati, scartati, senzaPerche, blocchi, avvisi };
+}
+
 /**
  * I numeri di un testo, nella forma in cui si riconoscono ripetuti:
  * «87%», «30 giorni», «10.000», «49,90 €». Si normalizzano spazi e
@@ -156,6 +252,8 @@ export function controlla(i: {
   originale: string; copione: string; origine: Origine; formato: Formato;
   /** numeri che compaiono nel contesto brand: se sono anche nostri, non sono «suoi» */
   numeriNostri?: string[]; lingua?: string;
+  /** i ponti fra l'originale e il nostro prodotto; assenti = non controllati (testi nostri) */
+  ponti?: Ponte[] | null;
 }): Controllo {
   const blocchi: string[] = [];
   const avvisi: string[] = [];
@@ -189,6 +287,12 @@ export function controlla(i: {
   }
   if (manca.length > 0) {
     avvisi.push(`${manca.length} ${manca.length === 1 ? "dato manca" : "dati mancano"} alla Bibbia perché il copione regga: riempili prima di girare.`);
+  }
+  // Il ponte vale per un testo ALTRUI: il nostro non ha niente da trasportare.
+  if (i.origine !== "mio" && i.ponti != null) {
+    const cp = controllaPonti(i.ponti);
+    blocchi.push(...cp.blocchi);
+    avvisi.push(...cp.avvisi);
   }
   return { blocchi, avvisi, secondi, parole, somiglianza: sim, numeriPassati, mancanze: manca };
 }

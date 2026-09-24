@@ -30,6 +30,8 @@ import AmbienteStudio from "@/components/AmbienteStudio";
 import type { LayoutScena } from "@/lib/studio/composizione";
 import { useT } from "@/components/LinguaProvider";
 import { leggiJson } from "@/lib/leggi-json";
+import { MODELLO_LIPSYNC } from "@/lib/studio/modelli-input";
+import { regiaScena } from "@/lib/studio/coda-conti";
 
 // Lo storyboard, sul modello MaxFusion: una card per scena con start frame,
 // speech, regia e i tre bottoni di generazione — immagine, clip, voce — col
@@ -257,6 +259,29 @@ export default function StudioBoard({
     setScene((cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   }
 
+  // Una scelta sulla scena (mani, voce, volto, luogo, emozione…) si mostra
+  // subito e si salva davvero: quindici select mandavano la POST e non
+  // guardavano la risposta. Se il server diceva no, la tendina restava sulla
+  // scelta nuova, la generazione partiva con quella vecchia, e al primo
+  // refresh la scelta «tornava indietro da sola». Ora si ritira, e il motivo
+  // si legge sulla card — non in cima alla pagina, fuori campo.
+  async function salvaScelta(id: number | null, campi: Partial<Scena>) {
+    if (id == null) return;
+    // Il valore di prima si legge DENTRO l'aggiornamento: dopo l'attesa della
+    // risposta la pagina ha già ridisegnato, quindi è stato raccolto.
+    const prima: Record<string, unknown> = {};
+    setScene((cur) => cur.map((x) => {
+      if (x.id !== id) return x;
+      for (const k of Object.keys(campi)) prima[k] = (x as Record<string, unknown>)[k];
+      return { ...x, ...campi };
+    }));
+    const j = await post("/api/studio/scene", { azione: "salva", scena_id: id, ...campi });
+    if (!j.ok) {
+      patchScena(id, { ...(prima as Partial<Scena>), error: `${t("Scelta non salvata")}: ${j.error ?? "?"}` });
+      setMsg(`${t("Scelta non salvata")}: ${j.error ?? "?"}`);
+    }
+  }
+
   // I tipi di blocco offerti nel selettore: i sette beat standard più quelli
   // che il progetto usa già (i flow portano etichette loro, tipo «risultato»).
   const beatOpzioni = [...new Set([
@@ -318,6 +343,13 @@ export default function StudioBoard({
     }
     // Il campo torna al server: da qui il polling può di nuovo sovrascriverlo.
     if (campo === "speech" || campo === "prompt" || campo === "direttive") delete inScrittura.current[`${id}:${campo}`];
+    // La battuta riscritta su una scena già girata: il server l'ha messa «da
+    // ridoppiare» e ha staccato la voce vecchia — la card lo mostra subito,
+    // e il perché si legge.
+    if (campo === "speech" && j.avviso) {
+      patchScena(id, { status: j.status ?? undefined, audio_url: j.audio_url ?? null });
+      setMsg(String(j.avviso));
+    }
   }
 
   async function genera(s: Scena, tipo: "immagine" | "video" | "voce" | "lipsync") {
@@ -350,7 +382,11 @@ export default function StudioBoard({
         return;
       }
       {
-        patchScena(s.id, { status: "generating", error: null });
+        // Lo stesso stato che scrive il server (stato-scena.ts): un frame non
+        // mette la scena «in generazione», e un ridoppio non le toglie il
+        // «da ridoppiare» finché non torna.
+        patchScena(s.id, tipo === "video" || (tipo === "lipsync" && s.status !== "ritocco")
+          ? { status: "generating", error: null } : { error: null });
         // Gli avvisi della generazione (mani dedotte, ridoppio in arrivo,
         // prompt accorciato) si leggono QUI, non in un log: sono le cose che
         // decidono se la clip è quella che volevi.
@@ -684,7 +720,11 @@ export default function StudioBoard({
     // un log di scene saltate: riceve la strada. Prima le parole, poi la
     // regia, poi le immagini — è l'ordine del mestiere, e il bottone lo dice.
     const conParole = scene.filter((x) => (x.speech ?? "").trim()).length;
-    const conPrompt = scene.filter((x) => (x.prompt ?? "").trim()).length;
+    // La regia come la legge la coda (`regiaScena`): su un inserto è anche il
+    // testo del riquadro B-ROLL. Contare solo `prompt` dava un conto diverso
+    // da quello che il server accodava, e annunciava «saltate» scene che
+    // partivano lo stesso.
+    const conPrompt = scene.filter((x) => regiaScena(x)).length;
     if (scene.length === 0 || conParole === 0) {
       alert(t("Prima serve il copione: senza battute non c'è niente da girare. Ti porto alla Lavagna — scegli una strada e l'AI scrive le scene."));
       setTab("lavagna");
@@ -702,8 +742,8 @@ export default function StudioBoard({
     // quanto costa, e ha ragione: la fiducia si costruisce dichiarando la
     // spesa, non nascondendola nel log a lavori partiti.
     {
-      const daImg = scene.filter((x) => !x.start_image_url && (x.prompt ?? "").trim()).length;
-      const daClip = scene.filter((x) => !x.video_url && (x.prompt ?? "").trim()).length;
+      const daImg = scene.filter((x) => !x.start_image_url && regiaScena(x) && x.status !== "ritocco").length;
+      const daClip = scene.filter((x) => !x.video_url && regiaScena(x) && x.status !== "ritocco").length;
       const daRid = scene.filter((x) => x.status === "ritocco").length;
       if (daImg + daClip + daRid === 0 && scene.length > 0) {
         alert(t("Non c'è niente da generare: le scene hanno già immagini e clip. Se vuoi rifarne una, usa i bottoni sulla sua card."));
@@ -727,13 +767,13 @@ export default function StudioBoard({
     const log: string[] = [];
     const scrivi = (r: string) => { log.push(r); setTuttoLog(log.join("\n")); };
     try {
-      const senzaPrompt = scene.filter((s) => !(s.prompt ?? "").trim());
+      const senzaPrompt = scene.filter((s) => !regiaScena(s));
       if (senzaPrompt.length) scrivi(`⚠ ${senzaPrompt.length} scene senza regia: le salto (scrivi il prompt).`);
 
       // Il conto del FORNITORE, prima di partire. Il tetto di Jarvis limita la
       // velocità di spesa; questo dice se ne uscirà qualcosa.
-      const senzaImmagine = scene.filter((s) => !s.start_image_url && (s.prompt ?? "").trim());
-      const daFare = Math.max(senzaImmagine.length, scene.filter((s) => !s.video_url && (s.prompt ?? "").trim()).length);
+      const senzaImmagine = scene.filter((s) => !s.start_image_url && regiaScena(s));
+      const daFare = Math.max(senzaImmagine.length, scene.filter((s) => !s.video_url && regiaScena(s)).length);
       if (daFare > 0) {
         const c = await post("/api/studio/genera", {
           tipo: "capienza", per: senzaImmagine.length ? "immagine" : "video",
@@ -1168,8 +1208,7 @@ export default function StudioBoard({
                   title={t("Che tipo di blocco è questa scena nell'ad: cambialo e la scena resta, cambia solo il ruolo")}
                   onChange={(e) => {
                     const v = e.target.value || null;
-                    patchScena(s.id, { beat: v });
-                    post("/api/studio/scene", { azione: "salva", scena_id: s.id, beat: v ?? "" });
+                    void salvaScelta(s.id, { beat: v });
                   }}>
                   <option value="">— {t("blocco")}</option>
                   {beatOpzioni.map((b) => <option key={b} value={b}>{b.toUpperCase()}</option>)}
@@ -1190,7 +1229,11 @@ export default function StudioBoard({
                   {s.status === "generating" ? t("in generazione…")
                     : s.status === "done" ? t("clip pronta")
                       : s.status === "error" ? t("errore")
-                        : s.status === "ritocco" ? t("da ridoppiare")
+                        : s.status === "ritocco"
+                          // Il ridoppio in volo lascia la scena in `ritocco`
+                          // (sembrerebbe pronta a metà lavoro): il volo si
+                          // legge dal job, non dallo stato.
+                          ? (jobAttivi.some((j) => j.scene_id === s.id && j.kind === "video") ? t("ridoppio in corso…") : t("da ridoppiare"))
                           : t("bozza")}
                 </span>
               </div>
@@ -1210,7 +1253,7 @@ export default function StudioBoard({
                       corrisponde a un problema insegna a ignorare gli avvisi. */}
                   <select className="sb-mani"
                     value={s.shot ?? "non_specificato"} title={t("Cosa fanno le mani nella clip")}
-                    onChange={(e) => { patchScena(s.id, { shot: e.target.value }); post("/api/studio/scene", { azione: "salva", scena_id: s.id, shot: e.target.value }); }}>
+                    onChange={(e) => { void salvaScelta(s.id, { shot: e.target.value }); }}>
                     {MANI_OPZIONI.map((m) => <option key={m.id} value={m.id} title={m.nota}>{t(m.label)}</option>)}
                   </select>
                 </label>
@@ -1259,8 +1302,7 @@ export default function StudioBoard({
                     title={t("La voce di questa scena (ElevenLabs): vuoto = la voce del progetto")}
                     onChange={(e) => {
                       const v = e.target.value || null;
-                      patchScena(s.id, { voice_id: v });
-                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, voice_id: v });
+                      void salvaScelta(s.id, { voice_id: v });
                       if (v) provaVoce(v);
                     }}>
                     {/* Vuoto = la catena di coerenza: avatar della scena,
@@ -1279,8 +1321,7 @@ export default function StudioBoard({
                     title={t("La clip segue lo speech (lip-sync) oppure nasce muta, con la voce sopra in montaggio")}
                     onChange={(e) => {
                       const v = e.target.value;
-                      patchScena(s.id, { audio_mode: v });
-                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, audio_mode: v });
+                      void salvaScelta(s.id, { audio_mode: v });
                     }}>
                     <option value="auto">🔊 {t("auto · dice lo speech")}</option>
                     <option value="parlata">🗣 {t("parlata · lip-sync")}</option>
@@ -1299,8 +1340,7 @@ export default function StudioBoard({
                   <select className="sb-mani" value={s.mood ?? ""} title={t("Lo stato emotivo della scena: entra nella generazione come espressione e corpo")}
                     onChange={(e) => {
                       const v = e.target.value || null;
-                      patchScena(s.id, { mood: v });
-                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, mood: v });
+                      void salvaScelta(s.id, { mood: v });
                     }}>
                     <option value="">😐 {t("neutro")}</option>
                     <optgroup label={t("Il problema addosso")}>
@@ -1319,8 +1359,7 @@ export default function StudioBoard({
                     <select className="sb-mani" value={s.avatar_id ?? ""} title={t("Chi compare in questa scena (le sue foto entrano nella generazione)")}
                       onChange={(e) => {
                         const v = e.target.value ? Number(e.target.value) : null;
-                        patchScena(s.id, { avatar_id: v });
-                        post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
+                        void salvaScelta(s.id, { avatar_id: v });
                       }}>
                       <option value="">👤 {t("avatar del progetto")}</option>
                       {avatars.map((a) => (
@@ -1347,8 +1386,7 @@ export default function StudioBoard({
                     title={t("Il posto ricorrente della scena: le sue immagini entrano nella generazione, e il suo avatar di casa porta il volto se la scena non ne ha uno")}
                     onChange={(e) => {
                       const v = e.target.value ? Number(e.target.value) : null;
-                      patchScena(s.id, { luogo_id: v });
-                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, luogo_id: v });
+                      void salvaScelta(s.id, { luogo_id: v });
                     }}>
                     <option value="">📍 {t("nessun luogo")}</option>
                     {luoghi.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
@@ -1363,8 +1401,7 @@ export default function StudioBoard({
                     title={t("Vestiti, luogo, luce e inquadratura di questa scena. Vuoto = quello della serie")}
                     onChange={(e) => {
                       const v = e.target.value ? Number(e.target.value) : null;
-                      patchScena(s.id, { ambiente_id: v });
-                      post("/api/studio/scene", { azione: "salva", scena_id: s.id, ambiente_id: v });
+                      void salvaScelta(s.id, { ambiente_id: v });
                     }}>
                     <option value="">👕 {t("come la serie")}</option>
                     {ambienti.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -1699,12 +1736,12 @@ export default function StudioBoard({
                     sulla traccia della scena. */}
                 {s.video_url && (
                   <button className="sb-btn" type="button"
-                    disabled={busy[`${s.id}-lipsync`] || s.status === "generating"}
-                    title={voceKie
-                      ? t("Ridoppia la clip con la voce KIE del progetto: labbra rifatte sull'audio nuovo")
-                      : t("Ridoppia la clip: imposta la voce KIE nella barra Motori, o genera prima la voce (♪) per sincronizzare su quella")}
+                    disabled={busy[`${s.id}-lipsync`] || s.status === "generating" || jobAttivi.some((j) => j.scene_id === s.id && j.kind === "video")}
+                    title={s.audio_url
+                      ? t("Ridoppia la clip sulla voce di questa scena: labbra rifatte sull'audio, voce sostituita")
+                      : t("Ridoppia la clip: ElevenLabs legge la battuta con la voce della scena e le labbra si rifanno su quella")}
                     onClick={() => genera(s, "lipsync")}>
-                    💋 {t("Adatta lip-sync")} · {eur(modelli.find((m) => m.model_id === "kling/lip-sync")?.stima ?? 0.1)}
+                    💋 {t("Adatta lip-sync")} · {eur(modelli.find((m) => m.model_id === MODELLO_LIPSYNC)?.stima ?? 0.1)}
                   </button>
                 )}
                 {/* Il perché di un bottone spento, scritto invece che nascosto
@@ -1848,8 +1885,7 @@ export default function StudioBoard({
                       <select className="sb-broll-sel" value={b.shot ?? "libere"}
                         title={t("Se l'inserto mostra il prodotto, le sue foto vere entrano come riferimenti; con le mani libere il modello non mette niente in mano")}
                         onChange={(e) => {
-                          patchScena(b.id, { shot: e.target.value });
-                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, shot: e.target.value });
+                          void salvaScelta(b.id, { shot: e.target.value });
                         }}>
                         <option value="libere">🖐 {t("mani libere")}</option>
                         <option value="prodotto">📦 {t("mostra il prodotto")}</option>
@@ -1863,8 +1899,7 @@ export default function StudioBoard({
                         title={t("Chi si vede nell'inserto. Vuoto = nessuno in campo")}
                         onChange={(e) => {
                           const v = e.target.value ? Number(e.target.value) : null;
-                          patchScena(b.id, { avatar_id: v });
-                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, avatar_id: v });
+                          void salvaScelta(b.id, { avatar_id: v });
                         }}>
                         <option value="">👤 {t("nessuno in campo")}</option>
                         {avatars.map((a) => (
@@ -1875,8 +1910,7 @@ export default function StudioBoard({
                         title={t("Il posto: le sue immagini entrano nella generazione")}
                         onChange={(e) => {
                           const v = e.target.value ? Number(e.target.value) : null;
-                          patchScena(b.id, { luogo_id: v });
-                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, luogo_id: v });
+                          void salvaScelta(b.id, { luogo_id: v });
                         }}>
                         <option value="">📍 {t("nessun luogo")}</option>
                         {luoghi.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
@@ -1885,8 +1919,7 @@ export default function StudioBoard({
                         title={t("Vestiti, luogo, luce e inquadratura. Vuoto = come la serie")}
                         onChange={(e) => {
                           const v = e.target.value ? Number(e.target.value) : null;
-                          patchScena(b.id, { ambiente_id: v });
-                          void post("/api/studio/scene", { azione: "salva", scena_id: b.id, ambiente_id: v });
+                          void salvaScelta(b.id, { ambiente_id: v });
                         }}>
                         <option value="">👕 {t("come la serie")}</option>
                         {ambienti.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
@@ -2057,8 +2090,7 @@ export default function StudioBoard({
         const s = scene.find((x) => x.id === voltoPicker);
         if (!s) return null;
         const scegli = (v: number | null) => {
-          patchScena(s.id, { avatar_id: v });
-          void post("/api/studio/scene", { azione: "salva", scena_id: s.id, avatar_id: v });
+          void salvaScelta(s.id, { avatar_id: v });
           setVoltoPicker(null);
         };
         const progAv = avatars.find((a) => a.id === avatarId);
@@ -2110,8 +2142,7 @@ export default function StudioBoard({
               setAmbienteProgetto(aid);
               void post("/api/studio/progetto", { azione: "ambiente", id: progettoId, ambiente_id: aid });
             } else if (typeof ambientePopup === "number") {
-              patchScena(ambientePopup, { ambiente_id: aid });
-              void post("/api/studio/scene", { azione: "salva", scena_id: ambientePopup, ambiente_id: aid });
+              void salvaScelta(ambientePopup, { ambiente_id: aid });
             }
           }}
           onChiudi={() => { setAmbientePopup(null); void caricaLuoghi(); }}
@@ -2127,8 +2158,7 @@ export default function StudioBoard({
           luogoAttivo={scene.find((x) => x.id === luogoPopup)?.luogo_id ?? null}
           stimaImmagine={stimaImmagine}
           onAssegna={(lid) => {
-            patchScena(luogoPopup, { luogo_id: lid });
-            void post("/api/studio/scene", { azione: "salva", scena_id: luogoPopup, luogo_id: lid });
+            void salvaScelta(luogoPopup, { luogo_id: lid });
             setLuogoPopup(null);
             void caricaLuoghi();
           }}

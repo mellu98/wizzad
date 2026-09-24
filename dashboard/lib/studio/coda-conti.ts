@@ -277,7 +277,10 @@ export function pianoAccodamento(
     const conRegia = regiaScena(s) !== "";
     if (s.status === "ritocco") {
       // La scena di una variante: la clip c'è e dice le parole di prima.
-      voci.push({ scene_id: s.id, tipo: "lipsync", ordine: 2000 + s.idx });
+      // Col ridoppio già in volo la scena RESTA in `ritocco` (vedi
+      // stato-scena.ts: sembrarebbe pronta a metà lavoro), quindi è il volo a
+      // dire che non va riaccodato — o se ne pagherebbe un secondo.
+      if (!clipInVolo.has(s.id)) voci.push({ scene_id: s.id, tipo: "lipsync", ordine: 2000 + s.idx });
       continue;
     }
     if (!conRegia) continue; // senza regia non c'è niente da girare: si salta, come nel batch

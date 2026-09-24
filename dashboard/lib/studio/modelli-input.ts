@@ -7,6 +7,16 @@
 // (`scripts/prova-modelli-input.ts`), non guardando i job falliti.
 
 /** La parte della riga di catalogo che serve a costruire l'input. */
+/**
+ * Il motore del ridoppio (lip-sync su una clip esistente), in un posto solo.
+ *
+ * Era scritto a mano in cinque file, e in due era ancora quello vecchio
+ * («kling/lip-sync», rifiutato dal fornitore e non più in catalogo): la stima
+ * del ridoppio nel piano della variante e sul bottone dello Storyboard
+ * cadeva così sempre sul numero di ripiego, senza che nessuno lo vedesse.
+ */
+export const MODELLO_LIPSYNC = "volcengine/video-to-video-lip-sync";
+
 export type ModelloInput = {
   ref_field: string | null;
   ref_max: number;

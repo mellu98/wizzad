@@ -6,6 +6,7 @@ import { durataPerSpeech } from "@/lib/studio/prompting";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { allinea, battute, stima, type Passo } from "@/lib/studio/variante";
 import { scriviRegie, type Richiesta } from "@/lib/studio/regia-ai";
+import { MODELLO_LIPSYNC } from "@/lib/studio/modelli-input";
 
 export const dynamic = "force-dynamic";
 // La regia delle scene nuove è una chiamata di testo: costa millesimi ma non è
@@ -92,7 +93,7 @@ export async function POST(req: Request) {
   const stimaClip = mVid.ok ? mVid.modello.stima : 0.5;
   // Il prezzo del ridoppio è quello del lip-sync vero, non una media: è il
   // numero che rende il ritocco conveniente e va preso dal catalogo.
-  const mLip = await risolviModello({ kind: "video", richiesto: "kling/lip-sync" });
+  const mLip = await risolviModello({ kind: "video", richiesto: MODELLO_LIPSYNC });
   const stimaRidoppio = mLip.ok ? mLip.modello.stima : 0.1;
   const conti = stima(
     piano.passi,

@@ -1,6 +1,7 @@
 import "server-only";
 import { resolveCreds } from "@/lib/integrations";
 import { costruisciInput, risolviModello, type Modello } from "./models";
+import { MODELLO_LIPSYNC } from "./modelli-input";
 
 // Le mani dello Studio: KIE e Higgsfield.
 //
@@ -390,7 +391,7 @@ export async function generaLipSync(opts: {
   audioUrl?: string | null;
   callbackUrl?: string;
 }): Promise<Generazione> {
-  const r = await risolviModello({ kind: "video", richiesto: "volcengine/video-to-video-lip-sync" });
+  const r = await risolviModello({ kind: "video", richiesto: MODELLO_LIPSYNC });
   if (!r.ok) return { ok: false, error: r.error };
   const m = r.modello;
 

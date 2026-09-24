@@ -63,7 +63,7 @@ export async function POST(req: Request) {
     const stile = await stileEffettivo(prog.style, BRAND);
     let avatarRefs: string[] = [];
     if (prog.avatar_id) {
-      const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", prog.avatar_id).maybeSingle();
+      const av = await supabase.from("studio_avatars").select("reference_urls").eq("id", prog.avatar_id).eq("brand", BRAND).maybeSingle();
       avatarRefs = ((av.data as { reference_urls: string[] } | null)?.reference_urls) ?? [];
     }
     const scena = (body.prompt?.trim()) ||

@@ -145,7 +145,7 @@ export async function generaVoceScena(sid: number): Promise<EsitoScena> {
 export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
   const ctx = await contestoScena(sid);
   if ("ok" in ctx) return ctx;
-  const { sc, stile, BRAND, supabase, vociAvatar } = ctx;
+  const { sc, stile, BRAND, vociAvatar } = ctx;
 
   // L'oggetto parlante non si ridoppia: Kling aggancia le labbra di un
   // VOLTO UMANO, e sulla bocca di un oggetto fallisce o inventa una faccia.
@@ -186,8 +186,10 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
     avatarId: (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null,
     stile: stile.id,
   });
+  // Lo stato della scena lo scrive `avviaLipSync` con le regole di
+  // stato-scena.ts: una scena in `ritocco` resta tale finché il ridoppio non
+  // torna, o sembrerebbe pronta a metà lavoro.
   if (!rl.ok) return { ok: false, error: rl.error, status: 400 };
-  await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
   return {
     ok: true, job_id: rl.job_id, stima: rl.stima, residuo: rl.residuo,
     modello: rl.modello, modo: "audio_scena",
@@ -297,7 +299,7 @@ export async function generaImmagineScena(
       : [["LEFT half", layout!.sinistra?.avatar_id], ["RIGHT half", layout!.destra?.avatar_id]];
     for (const [latoNome, latoAv] of nomiLati) {
       if (!latoAv) continue;
-      const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", latoAv).maybeSingle();
+      const av = await supabase.from("studio_avatars").select("reference_urls, name, description").eq("id", latoAv).eq("brand", BRAND).maybeSingle();
       const a = av.data as { reference_urls: string[]; name: string; description: string | null } | null;
       const foto = (a?.reference_urls ?? []).slice(0, 2);
       riferimenti = [...riferimenti, ...foto];
@@ -306,7 +308,7 @@ export async function generaImmagineScena(
       }))];
     }
   } else if (avatarId && !stile.prodottoComeVolto) {
-    const av = await supabase.from("studio_avatars").select("reference_urls, name, description, carta, seed, vestiario").eq("id", avatarId).maybeSingle();
+    const av = await supabase.from("studio_avatars").select("reference_urls, name, description, carta, seed, vestiario").eq("id", avatarId).eq("brand", BRAND).maybeSingle();
     const a = av.data as { reference_urls: string[]; name: string; description: string | null; carta: CartaIdentita | null; seed: string | null; vestiario: string | null } | null;
     seedAvatar = a?.seed ?? null;
     riferimenti = a?.reference_urls ?? [];
@@ -393,7 +395,10 @@ export async function generaImmagineScena(
   // slot buttati, cioè esattamente lo spazio di vestiti, luogo e luce.
   // L'allocatore è deterministico — stessi ingressi, stessa lista, stesso
   // ordine — ed è quella proprietà a far somigliare venti clip fra loro.
-  const cap = await slotRiferimenti({ kind: "image", progettoId: Number(sc.project_id) });
+  // Il modello è quello che verrà USATO: se la chiamata ne chiede uno, è il
+  // suo; contare gli slot del predefinito del progetto allegava 14 immagini a
+  // un motore che ne accetta 8, e le ultime — il prodotto, il logo — cadevano.
+  const cap = await slotRiferimenti({ kind: "image", richiesto: opts.modello ?? null, progettoId: Number(sc.project_id) });
   // Un modello che non accetta riferimenti fa uscire una lista vuota anche
   // con sei foto dell'avatar in mano: senza questo controllo la generazione
   // partirebbe con un'altra faccia, e lo scopriresti a clip pagate.
@@ -500,7 +505,7 @@ export async function generaVideoScena(
     ? (sc.avatar_id as number | null) ?? null
     : (sc.avatar_id as number | null) ?? sc.studio_projects?.avatar_id ?? null;
   if (avId) {
-    const av = await supabase.from("studio_avatars").select("name, description, voce_descrizione, vestiario").eq("id", avId).maybeSingle();
+    const av = await supabase.from("studio_avatars").select("name, description, voce_descrizione, vestiario").eq("id", avId).eq("brand", BRAND).maybeSingle();
     const a = av.data as { name: string; description: string | null; voce_descrizione: string | null; vestiario: string | null } | null;
     // «frame» e non «foto»: in image-to-video l'unica immagine allegata è il
     // fotogramma di partenza. Chiedere continuità con foto che non sono
@@ -514,19 +519,39 @@ export async function generaVideoScena(
     }
   }
 
-  // Il limite del prompt è del MODELLO, e va conosciuto prima di montarlo:
-  // KIE rifiuta oltre 2500 caratteri, e il rifiuto arriva senza job e senza
-  // niente da guardare. Meglio comprimere in modo dichiarato che farsi dire
-  // no dal provider.
-  const mVid = await risolviModello({ kind: "video", progettoId: Number(sc.project_id) });
-  const maxPrompt = mVid.ok ? mVid.modello.prompt_max : null;
-
   const emozioneV = promptEmozione(sc.mood as string | null);
   // Parla o è muta: due protocolli diversi. Muta significa che la battuta
   // NON entra nel prompt (niente lip-sync) e va detto esplicitamente, o il
   // modello ci mette comunque una bocca che si muove.
   const modoAudio = String(sc.audio_mode ?? "auto");
   const muta = modoAudio === "muta";
+
+  // Il motore silenzioso dove l'audio del motore si butta comunque (muta,
+  // inserto, voce fuori campo): la regola è pura (`motoreSilenzioso`), il
+  // candidato lo dice il catalogo (`extra.ruolo`), e la scelta si dichiara
+  // nell'avviso — un motore scelto in silenzio è un motore che non si può
+  // correggere. Un modello impostato sull'ad vince sempre.
+  const silenzioso = motoreSilenzioso({
+    parla: !muta && !!speech, inserto: !!sc.parent_scene_id,
+    scelto: !!opts.modello || !!sc.studio_projects?.video_model_id,
+    // Un personaggio dichiarato è un volto che deve restare lo stesso: il
+    // motore da un quinto non lo tiene, e la deriva si vede in montaggio.
+    identita: !!chiE,
+    candidati: await listaModelli("video"),
+  });
+  // Un motore chiesto esplicitamente vince sulla scelta automatica: il
+  // silenzioso è un default, non un'imposizione.
+  const modelloUsato = opts.modello ?? (silenzioso.usa ? silenzioso.modello.id : null);
+
+  // Il limite del prompt è del modello CHE VERRÀ USATO, e va conosciuto prima
+  // di montarlo. Si leggeva quello del predefinito del progetto (Kling, 2500)
+  // anche quando la clip andava sul motore silenzioso (Wan, 1500): il prompt
+  // si comprimeva a 2500 e il fornitore lo tagliava in CODA a 1500 — cioè
+  // proprio dove stanno la bocca chiusa e l'anti-deriva, che il compressore
+  // tiene per ultimi apposta. Misurato: su 49 clip Wan, 34 tagliate, la bocca
+  // chiusa persa in 9 su 10 e l'anti-deriva in 28.
+  const mVid = await risolviModello({ kind: "video", richiesto: modelloUsato, progettoId: Number(sc.project_id) });
+  const maxPrompt = mVid.ok ? mVid.modello.prompt_max : null;
   // Da dove viene la voce: la regola sta in `strada-audio.ts` (pura). In
   // italiano la clip nasce nativa e viene ridoppiata con la voce del brand —
   // la lingua è forzata dall'audio, non dal prompt.
@@ -626,7 +651,6 @@ export async function generaVideoScena(
       stile: stile.id, op: "clip_voce",
     });
     if (!rv.ok) return { ok: false, error: rv.error, status: 400 };
-    await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
     return { ok: true, job_id: rv.job_id, stima: rv.stima, residuo: rv.residuo, modello: rv.modello, voce: true };
   }
 
@@ -634,27 +658,11 @@ export async function generaVideoScena(
   // parlato o taglia la frase. Meglio saperlo prima di pagare la clip.
   const parole = verificaSpeech(speech, durata);
 
-  // Il motore silenzioso dove l'audio del motore si butta comunque (muta,
-  // inserto, voce fuori campo): la regola è pura (`motoreSilenzioso`), il
-  // candidato lo dice il catalogo (`extra.ruolo`), e la scelta si dichiara
-  // nell'avviso — un motore scelto in silenzio è un motore che non si può
-  // correggere. Un modello impostato sull'ad vince sempre.
-  const silenzioso = motoreSilenzioso({
-    parla: !muta && !!speech, inserto: !!sc.parent_scene_id,
-    scelto: !!opts.modello || !!sc.studio_projects?.video_model_id,
-    // Un personaggio dichiarato è un volto che deve restare lo stesso: il
-    // motore da un quinto non lo tiene, e la deriva si vede in montaggio.
-    identita: !!chiE,
-    candidati: await listaModelli("video"),
-  });
-
   const r = await avviaVideo({
     prompt: testo, immagineIniziale: String(sc.start_image_url),
     aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
     durata: Number(sc.duration_s) || 8,
-    // Un motore chiesto esplicitamente vince sulla scelta automatica: il
-    // silenzioso è un default, non un'imposizione.
-    modello: opts.modello ?? (silenzioso.usa ? silenzioso.modello.id : undefined),
+    modello: modelloUsato ?? undefined,
     // `parla` serve a due cose diverse: dire al prompt che la bocca si
     // muove, e scegliere fra le durate ammesse dal motore.
     parla: !muta && !!speech,
@@ -669,7 +677,6 @@ export async function generaVideoScena(
     op: strada.strada === "doppiata" ? "clip_doppiata" : undefined,
   });
   if (!r.ok) return { ok: false, error: r.error, status: 400 };
-  await supabase.from("studio_scenes").update({ status: "generating" }).eq("id", sid);
   return {
     ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo,
     modello: r.modello, parole: parole.parole, max_parole: parole.max,
