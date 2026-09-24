@@ -1,7 +1,7 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
 import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
-  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay, riportaSfondi} from "../lib/studio/montaggio";
+  diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay, riportaSfondi, riportaSegmenti, coperturePossibili, dividiSegmento, type Segmento } from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -366,6 +366,68 @@ ok(riordinato[0].sfondo === undefined && riordinato[1].sfondo === "banda",
   // La copertura non cambia quanto dura il pezzo: la voce sotto non si tocca.
   ok(Math.abs(durataSegmento(buona.montaggio.segmenti[0], scene[0]) - 8) < 0.01,
      "coprire non accorcia il segmento");
+}
+
+// ── Gli inserti nel montaggio di partenza ────────────────────────────────
+{
+  const conFigli: ScenaPerMontaggio[] = [
+    { id: 10, idx: 1, beat: "hook", speech: "Ti svegli col mal di testa.", duration_s: 6, video_url: "v10", start_image_url: null, audio_url: null },
+    { id: 11, idx: 2, beat: "meccanismo", speech: "Il bite distribuisce la forza.", duration_s: 8, video_url: "v11", start_image_url: null, audio_url: null },
+    { id: 12, idx: 2, beat: null, speech: "", duration_s: 5, video_url: "b12", start_image_url: null, audio_url: null, parent_scene_id: 11 },
+    { id: 13, idx: 2, beat: null, speech: "", duration_s: 5, video_url: "b13", start_image_url: null, audio_url: null, parent_scene_id: 11 },
+    { id: 14, idx: 3, beat: null, speech: "", duration_s: 5, video_url: "v14", start_image_url: null, audio_url: null },
+    { id: 15, idx: 3, beat: null, speech: "", duration_s: 5, video_url: "b15", start_image_url: null, audio_url: null, parent_scene_id: 14 },
+    { id: 16, idx: 3, beat: null, speech: "", duration_s: 5, video_url: null, start_image_url: null, audio_url: null, parent_scene_id: 14 },
+    { id: 17, idx: 4, beat: null, speech: "", duration_s: 4, video_url: "b17", start_image_url: null, audio_url: null, parent_scene_id: 999 },
+  ];
+  const m = montaggioDaScene(conFigli);
+  const ids = m.segmenti.map((s) => s.tipo === "scena" ? s.scena_id : 0);
+  ok(!ids.includes(12) && !ids.includes(13), "un inserto di una battuta parlata non entra in fila");
+  const sul11 = m.segmenti.find((s) => s.tipo === "scena" && s.scena_id === 11);
+  ok(sul11?.tipo === "scena" && sul11.copertura?.scena_id === 12 && sul11.copertura.dura === 5,
+     "l'inserto copre la sua battuta per la durata dell'inserto (poi torna il volto)");
+  ok(ids.join() === "10,11,14,15,17", `sotto una madre muta l'inserto va in fila, senza materiale non entra, l'orfano resta: ${ids.join()}`);
+  const s15 = m.segmenti.find((s) => s.tipo === "scena" && s.scena_id === 15);
+  ok(s15?.tipo === "scena" && s15.muta === true, "un inserto in fila va muto");
+  const durata = m.segmenti.reduce((t, s) => t + durataSegmento(s, conFigli.find((x) => s.tipo === "scena" && x.id === s.scena_id) ?? null), 0);
+  ok(Math.abs(durata - (6 + 8 + 5 + 5 + 4)) < 0.01, `coprire non allunga l'ad: ${durata}s`);
+  ok(coperturePossibili(conFigli, 11)[0].id === 12, "fra le coperture possibili vengono prima gli inserti di quella battuta");
+  ok(!coperturePossibili(conFigli, 11).some((s) => s.id === 11 || s.id === 16), "mai sé stessa, mai una scena senza materiale");
+}
+
+// ── Il montatore AI non perde i pezzi già stretti ────────────────────────
+{
+  const prima: Segmento[] = [
+    { tipo: "scena", scena_id: 1, da: 0.4, a: 3.1, parlato: "Prima metà" },
+    { tipo: "scena", scena_id: 1, da: 3.9, a: 7.2, parlato: "seconda metà.", stacco: "morbido" },
+    { tipo: "scena", scena_id: 2, copertura: { scena_id: 1, dura: 2 } },
+  ];
+  const proposta: Segmento[] = [
+    { tipo: "scena", scena_id: 2 },
+    { tipo: "scena", scena_id: 1, da: 3.9, a: 7.2 },
+    { tipo: "scena", scena_id: 1, da: 0.4, a: 7.2 },
+  ];
+  const r = riportaSegmenti(proposta, prima);
+  ok(r[0].tipo === "scena" && r[0].copertura?.scena_id === 1, "la copertura torna sul pezzo che il modello ha solo spostato");
+  ok(r[1].tipo === "scena" && r[1].parlato === "seconda metà." && r[1].stacco === "morbido", "il frammento spostato riprende il suo parlato e il suo stacco");
+  ok(r[2].tipo === "scena" && r[2].parlato === "Prima metà seconda metà.", "un pezzo che ne unisce due unisce anche il loro parlato");
+  const intera = riportaSegmenti([{ tipo: "scena", scena_id: 2, da: 1 }], [{ tipo: "scena", scena_id: 2 }]);
+  ok(intera[0].tipo === "scena" && !intera[0].parlato, "se prima la scena era intera non si inventa un parlato");
+  ok(riportaSegmenti([{ tipo: "testo", testo: "x", durata: 2 }], prima)[0].tipo === "testo", "le card passano come sono");
+}
+
+// ── Taglia qui: due metà, non due copie ──────────────────────────────────
+{
+  const sc: ScenaPerMontaggio = { id: 1, idx: 1, beat: null, speech: "uno due tre quattro cinque sei sette otto", duration_s: 8, video_url: "v", start_image_url: null, audio_url: null };
+  const [a, b] = dividiSegmento({ tipo: "scena", scena_id: 1, copertura: { scena_id: 2, dura: 6 }, stacco: "morbido" }, 2, sc);
+  ok(a.a === 2 && b.da === 2, "il taglio cade dove è il cursore");
+  ok(a.parlato === "uno due" && b.parlato === "tre quattro cinque sei sette otto", `le parole si dividono in proporzione: «${a.parlato}» / «${b.parlato}»`);
+  ok(a.copertura?.dura === 2 && b.copertura?.da === 2 && b.copertura?.dura === 4, "la copertura continua sulla seconda metà dal punto giusto");
+  ok(a.stacco === "morbido" && !b.stacco, "lo stacco morbido resta all'ingresso");
+  const [c, d] = dividiSegmento({ tipo: "scena", scena_id: 1, copertura: { scena_id: 2, dura: 1.5 } }, 4, sc);
+  ok(c.copertura?.dura === 1.5 && !d.copertura, "una copertura che finisce prima del taglio non passa alla seconda metà");
+  const [e, f] = dividiSegmento({ tipo: "scena", scena_id: 1, da: 1, a: 5, parlato: "alfa beta gamma delta" }, 3, sc);
+  ok(e.parlato === "alfa beta" && f.parlato === "gamma delta" && e.da === 1 && f.a === 5, "su un pezzo già tagliato si divide il suo parlato, non la battuta");
 }
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);

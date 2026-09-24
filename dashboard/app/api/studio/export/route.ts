@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { costruisciPacchetto, type ScenaExport } from "@/lib/studio/remotion";
-import { normalizzaMontaggio, type ScenaPerMontaggio } from "@/lib/studio/montaggio";
+import { montaggioPerRender, type ScenaPerMontaggio } from "@/lib/studio/montaggio";
 import { brandAttivo } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   const [pRes, sRes] = await Promise.all([
     supabase.from("studio_projects").select("name, aspect_ratio, vo_url, vo_duration, montaggio").eq("id", pid).eq("brand", (await brandAttivo())).maybeSingle(),
     supabase.from("studio_scenes")
-      .select("id, idx, beat, speech, duration_s, start_image_url, video_url, audio_url, vo_start, vo_end, vo_words")
+      .select("id, idx, beat, speech, duration_s, start_image_url, video_url, audio_url, vo_start, vo_end, vo_words, parent_scene_id")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx"),
   ]);
 
@@ -33,9 +33,7 @@ export async function POST(req: Request) {
   // Il montaggio dell'editor, se salvato: si normalizza contro le scene VERE
   // di adesso — un segmento su una scena eliminata si scarta, non rompe il
   // render fra tre giorni.
-  const montaggio = prog.montaggio
-    ? normalizzaMontaggio(prog.montaggio, scene as unknown as ScenaPerMontaggio[]).montaggio
-    : null;
+  const montaggio = montaggioPerRender(prog.montaggio, scene as unknown as ScenaPerMontaggio[], !!prog.vo_url);
 
   const p = costruisciPacchetto({
     nome: prog.name, formato: prog.aspect_ratio || "9:16", scene,

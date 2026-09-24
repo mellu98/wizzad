@@ -2,7 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { costruisciPacchetto, type ScenaExport } from "@/lib/studio/remotion";
-import { normalizzaMontaggio, type ScenaPerMontaggio } from "@/lib/studio/montaggio";
+import { montaggioPerRender, type ScenaPerMontaggio } from "@/lib/studio/montaggio";
 
 /**
  * La coda di render: l'ultimo miglio dell'autoediting.
@@ -180,7 +180,7 @@ async function pacchettoDiProgetto(pid: number, brand: string): Promise<
     supabase.from("studio_projects").select("name, aspect_ratio, vo_url, vo_duration, montaggio")
       .eq("id", pid).eq("brand", brand).maybeSingle(),
     supabase.from("studio_scenes")
-      .select("id, idx, beat, speech, duration_s, start_image_url, video_url, audio_url, vo_start, vo_end, vo_words")
+      .select("id, idx, beat, speech, duration_s, start_image_url, video_url, audio_url, vo_start, vo_end, vo_words, parent_scene_id")
       .eq("project_id", pid).eq("brand", brand).order("idx"),
   ]);
   const prog = pRes.data as { name: string; aspect_ratio: string; vo_url: string | null; vo_duration: number | null; montaggio: unknown } | null;
@@ -188,9 +188,7 @@ async function pacchettoDiProgetto(pid: number, brand: string): Promise<
   const scene = (sRes.data as ScenaExport[]) ?? [];
   if (scene.length === 0) return { ok: false, error: "nessuna scena da montare" };
 
-  const montaggio = prog.montaggio
-    ? normalizzaMontaggio(prog.montaggio, scene as unknown as ScenaPerMontaggio[]).montaggio
-    : null;
+  const montaggio = montaggioPerRender(prog.montaggio, scene as unknown as ScenaPerMontaggio[], !!prog.vo_url);
 
   const p = costruisciPacchetto({
     nome: prog.name, formato: prog.aspect_ratio || "9:16", scene,

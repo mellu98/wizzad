@@ -263,19 +263,175 @@ export type ScenaPerMontaggio = {
   /** i tempi VERI della voce unica, quando c'è: inizio e fine del parlato in secondi */
   vo_start?: number | null;
   vo_end?: number | null;
+  /** la battuta a cui un inserto b-roll appartiene: null/assente = scena madre */
+  parent_scene_id?: number | null;
 };
 
-/** Il montaggio di partenza: tutte le scene, in ordine, intere. */
+const haMateriale = (s: ScenaPerMontaggio) => !!((s.speech ?? "").trim() || s.video_url || s.start_image_url);
+
+/**
+ * Il montaggio di partenza: le scene madri in ordine, intere, e gli inserti
+ * **sopra** la battuta a cui appartengono.
+ *
+ * Un inserto b-roll non è la scena dopo: è girato a parte e va sopra il
+ * parlato («si vede lui, si sente questo»). Messo in fila come una scena sua
+ * allungava l'ad della sua durata e ci metteva dentro un buco di voce — il
+ * difetto che si sente al primo ascolto. Le regole:
+ *
+ *  - un inserto con materiale COPRE la madre, se la madre parla: la voce non
+ *    si interrompe, e la copertura dura quanto l'inserto (poi torna il volto);
+ *  - sulla stessa madre copre solo il primo: due coperture di fila sulla
+ *    stessa battuta sono un montaggio che nasconde chi parla;
+ *  - se la madre non parla (o non c'è), l'inserto va in fila al suo posto:
+ *    senza voce sotto, coprire non ha niente da tenere insieme;
+ *  - gli inserti senza materiale non entrano: non c'è niente da vedere.
+ */
 export function montaggioDaScene(scene: ScenaPerMontaggio[]): Montaggio {
-  return {
-    versione: 1,
-    segmenti: scene
-      .filter((s) => (s.speech ?? "").trim() || s.video_url || s.start_image_url)
-      .sort((a, b) => a.idx - b.idx)
-      .map((s) => ({ tipo: "scena", scena_id: s.id })),
-    overlay: [],
-    sottotitoli: true,
-  };
+  const ordine = (a: ScenaPerMontaggio, b: ScenaPerMontaggio) => a.idx - b.idx || a.id - b.id;
+  const perId = new Map(scene.map((s) => [s.id, s]));
+  const figliDi = new Map<number, ScenaPerMontaggio[]>();
+  for (const s of scene) {
+    if (s.parent_scene_id == null || !(s.video_url || s.start_image_url)) continue;
+    const arr = figliDi.get(s.parent_scene_id) ?? [];
+    arr.push(s);
+    figliDi.set(s.parent_scene_id, arr);
+  }
+  // Una «figlia» la cui madre non esiste più si comporta da madre: sparire
+  // dal montaggio sarebbe perdere una clip pagata senza dirlo.
+  const madri = scene.filter((s) => (s.parent_scene_id == null || !perId.has(s.parent_scene_id)) && haMateriale(s)).sort(ordine);
+
+  const segmenti: Segmento[] = [];
+  for (const m of madri) {
+    const figli = (figliDi.get(m.id) ?? []).sort(ordine);
+    const parla = !!(m.speech ?? "").trim();
+    if (figli.length && parla && m.parent_scene_id == null) {
+      // Gli altri inserti della stessa battuta restano nella scena: si
+      // mettono dall'editor, dove servono.
+      const primo = figli[0];
+      const durMadre = Math.max(1, m.duration_s || 8);
+      const durFiglio = Math.max(1, primo.duration_s || 5);
+      segmenti.push({
+        tipo: "scena", scena_id: m.id,
+        copertura: { scena_id: primo.id, ...(durFiglio < durMadre ? { dura: durFiglio } : {}) },
+      });
+      continue;
+    }
+    segmenti.push({ tipo: "scena", scena_id: m.id });
+    if (m.parent_scene_id == null) for (const f of figli) segmenti.push({ tipo: "scena", scena_id: f.id, muta: true });
+  }
+  return { versione: 1, segmenti, overlay: [], sottotitoli: true };
+}
+
+/**
+ * Riporta sulla proposta del montatore AI quello che il modello non sa di
+ * dover tenere.
+ *
+ * Il modello riceve il montaggio attuale, ma restituisce solo i campi del suo
+ * schema: una clip già stretta sui silenzi (N pezzi, ognuno col suo
+ * `parlato`) tornava senza parlato, e ogni frammento sottotitolava la battuta
+ * INTERA — la stessa frase scritta venti volte. Qui, per ogni pezzo proposto
+ * della stessa scena:
+ *
+ *  - il `parlato` è quello dei pezzi di prima che cadono DENTRO il suo taglio
+ *    (tolleranza 0,15 s), uniti nell'ordine — se prima la scena era intera,
+ *    non c'è niente da riportare e vale la battuta;
+ *  - la `copertura` e lo `stacco` tornano se il modello non ne ha messi e il
+ *    pezzo è lo stesso di prima (stesso inizio).
+ */
+export function riportaSegmenti(proposta: Segmento[], prima: Segmento[]): Segmento[] {
+  const TOLL = 0.15;
+  const scenaPrima = prima.filter((s): s is Extract<Segmento, { tipo: "scena" }> => s.tipo === "scena");
+  return proposta.map((seg) => {
+    if (seg.tipo !== "scena") return seg;
+    const stessi = scenaPrima.filter((p) => p.scena_id === seg.scena_id);
+    if (stessi.length === 0) return seg;
+    const da = seg.da ?? 0;
+    const a = seg.a ?? Infinity;
+    let out: Segmento = seg;
+    if (!seg.parlato && stessi.some((p) => p.parlato)) {
+      const dentro = stessi
+        .filter((p) => (p.da ?? 0) >= da - TOLL && (p.a ?? Infinity) <= a + TOLL && p.parlato)
+        .sort((x, y) => (x.da ?? 0) - (y.da ?? 0));
+      const parlato = dentro.map((p) => p.parlato!.trim()).join(" ").trim();
+      if (parlato) out = { ...out, parlato };
+    }
+    const gemello = stessi.find((p) => Math.abs((p.da ?? 0) - da) <= TOLL);
+    if (gemello) {
+      if (!seg.copertura && gemello.copertura) out = { ...out, copertura: gemello.copertura };
+      if (!seg.stacco && gemello.stacco) out = { ...out, stacco: gemello.stacco };
+    }
+    return out;
+  });
+}
+
+/** Le scene che possono coprire un segmento: tutte le altre con materiale, prima gli inserti di quella battuta. */
+export function coperturePossibili(scene: ScenaPerMontaggio[], scenaId: number): ScenaPerMontaggio[] {
+  return scene
+    .filter((s) => s.id !== scenaId && (s.video_url || s.start_image_url))
+    .sort((a, b) => Number(b.parent_scene_id === scenaId) - Number(a.parent_scene_id === scenaId)
+      || Number(b.parent_scene_id != null) - Number(a.parent_scene_id != null)
+      || a.idx - b.idx || a.id - b.id);
+}
+
+/**
+ * Il montaggio che il render usa: quello salvato (normalizzato contro le scene
+ * di adesso), oppure — se nessuno ha mai aperto l'editor ma l'ad ha degli
+ * inserti — quello di partenza, che li mette SOPRA la loro battuta. Senza,
+ * il render li montava in fila come scene: un'ad più lunga, con dei buchi di
+ * voce. `null` = tutte le scene in ordine (e con la voce unica i sottotitoli
+ * restano quelli esatti della presa).
+ */
+export function montaggioPerRender(
+  salvato: unknown,
+  scene: ScenaPerMontaggio[],
+  voceUnica: boolean,
+): Montaggio | null {
+  if (salvato) return normalizzaMontaggio(salvato, scene).montaggio;
+  if (voceUnica) return null;
+  const conInserti = scene.some((s) => s.parent_scene_id != null && (s.video_url || s.start_image_url));
+  return conInserti ? montaggioDaScene(scene) : null;
+}
+
+/**
+ * Divide un pezzo di clip in due al secondo `punto` (sul tempo della CLIP).
+ *
+ * Copiare il pezzo in due metà uguali faceva due errori che il render non
+ * segnala: la battuta INTERA sottotitolata su entrambe le metà, e la
+ * copertura raddoppiata. Qui:
+ *  - le parole si dividono in proporzione al tempo (è una stima, e lo è come
+ *    la durata del parlato: il taglio sulle parole vere lo fa «Togli i buchi»);
+ *  - la copertura resta sulla prima metà per quanto ci sta, e il resto passa
+ *    alla seconda con la clip che copre fatta avanzare dello stesso tempo;
+ *  - lo stacco morbido è un ingresso: resta sulla prima.
+ */
+export function dividiSegmento(
+  seg: Extract<Segmento, { tipo: "scena" }>,
+  punto: number,
+  scena: ScenaPerMontaggio | null,
+): [Extract<Segmento, { tipo: "scena" }>, Extract<Segmento, { tipo: "scena" }>] {
+  const da = seg.da ?? 0;
+  const durata = durataSegmento(seg, scena);
+  const offset = Math.min(durata - 0.2, Math.max(0.2, punto - da));
+  const testo = (seg.parlato ?? scena?.speech ?? "").trim();
+  const parole = testo.split(/\s+/).filter(Boolean);
+  const k = Math.round(parole.length * (offset / durata));
+  const p1 = parole.slice(0, k).join(" ");
+  const p2 = parole.slice(k).join(" ");
+
+  const { copertura, stacco, parlato: _p, ...resto } = seg;
+  void _p;
+  const primo: Extract<Segmento, { tipo: "scena" }> = { ...resto, a: da + offset, ...(stacco ? { stacco } : {}) };
+  const secondo: Extract<Segmento, { tipo: "scena" }> = { ...resto, da: da + offset };
+  if (parole.length) { primo.parlato = p1 || undefined; secondo.parlato = p2 || undefined; }
+  if (!primo.parlato) delete primo.parlato;
+  if (!secondo.parlato) delete secondo.parlato;
+  if (copertura) {
+    const copDura = copertura.dura ?? durata;
+    primo.copertura = { ...copertura, dura: Math.round(Math.min(copDura, offset) * 100) / 100 };
+    const avanza = copDura - offset;
+    if (avanza > 0.2) secondo.copertura = { scena_id: copertura.scena_id, da: Math.round(((copertura.da ?? 0) + offset) * 100) / 100, dura: Math.round(avanza * 100) / 100 };
+  }
+  return [primo, secondo];
 }
 
 /** Quanto dura un segmento, in secondi. La verità sui tagli sta qui, una volta. */

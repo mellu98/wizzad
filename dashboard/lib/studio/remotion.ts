@@ -41,6 +41,8 @@ export type ScenaExport = {
   vo_start?: number | null;
   vo_end?: number | null;
   vo_words?: { testo: string; da: number; a: number }[] | null;
+  /** un inserto b-roll: senza montaggio non entra in fila (vedi sotto) */
+  parent_scene_id?: number | null;
 };
 
 const FPS = 30;
@@ -109,6 +111,13 @@ export function costruisciPacchetto(opts: {
   const scene = opts.scene
     .filter((s) => (s.speech ?? "").trim() || s.video_url || s.start_image_url)
     .sort((a, b) => a.idx - b.idx);
+  // Senza montaggio le scene vanno in fila: un inserto lì dentro sarebbe un
+  // buco di voce (e con la voce unica sfaserebbe la presa). Gli inserti
+  // entrano dal montaggio, sopra la loro battuta — `montaggioPerRender`.
+  const inFila = scene.filter((s) => s.parent_scene_id == null);
+  if (!opts.montaggio && inFila.length < scene.length) {
+    avvisi.push(`${scene.length - inFila.length} inserti b-roll non montati: senza montaggio non hanno dove stare. Aprili nell'editor e mettili come copertura sulla loro battuta.`);
+  }
 
   if (scene.length === 0) avvisi.push("Nessuna scena con contenuto: il montaggio sarebbe vuoto.");
 
@@ -194,7 +203,7 @@ export function costruisciPacchetto(opts: {
         return sf ? { sfondo: { colore: sf.sfondo, padX: sf.padX, padY: sf.padY, raggio: sf.raggio, testo: sf.colore, banda: sf.banda } } : {};
       })(),
     })),
-    scene: sceneMontate ?? scene.map((s) => {
+    scene: sceneMontate ?? inFila.map((s) => {
       const durataFrame = Math.max(FPS, Math.round((s.duration_s || 8) * FPS));
       const tipo = s.video_url ? "video" : s.start_image_url ? "immagine" : "testo";
       if (tipo === "testo") {

@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio, riportaDentro,
+  durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio, riportaDentro, coperturePossibili, dividiSegmento,
   FONT_SOTTOTITOLI, fontStack, stileSfondo, SFONDO_DEFAULT,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
@@ -519,14 +519,12 @@ export default function StudioEditor({
       return;
     }
     const segScena = s.seg;
-    const da = segScena.da ?? 0;
-    const punto = da + offset;
+    const punto = (segScena.da ?? 0) + offset;
     cambia((m) => {
       const segs = [...m.segmenti];
-      segs.splice(i, 1,
-        { ...segScena, a: punto },
-        { ...segScena, da: punto },
-      );
+      // Parole e copertura si dividono, non si copiano: due metà identiche
+      // sottotitolerebbero la battuta intera due volte.
+      segs.splice(i, 1, ...dividiSegmento(segScena, punto, s.scena ?? null));
       return { ...m, segmenti: segs };
     });
     setSel(i + 1);
@@ -575,24 +573,51 @@ export default function StudioEditor({
   }
 
   /**
-   * «Monta da solo»: la proposta del montatore, applicata e salvata, e il
-   * render accodato — un gesto solo, per chi non vuole nemmeno aprire i
-   * blocchi. Ogni passo dichiara il suo esito: se il piano non include
-   * l'autoediting è la rotta a dirlo, non un bottone sparito.
+   * «Monta da solo»: la catena intera, in un gesto, e ogni passo dichiara il
+   * suo esito.
+   *
+   *  1. **via i buchi di voce** (parola per parola, dai tempi veri) — non con
+   *     la voce unica, che si sfaserebbe;
+   *  2. **il montatore AI** sistema struttura, coperture e scritte partendo
+   *     dal montaggio già stretto. Se il piano non ha l'autoediting o Claude
+   *     non risponde, si va avanti con quello che c'è: il passo 1 da solo è
+   *     già un montaggio migliore di quello di partenza;
+   *  3. **sottotitoli accesi** (il feed gira senza audio), **salvataggio**
+   *     riletto e **render in coda**.
+   *
+   * «Torna a com'era» riporta a prima del gesto.
    */
   async function montaDaSolo() {
     setBusy("solo"); setMsg(null);
+    const partenza = mont;
+    const passi: string[] = [];
     try {
-      const ai = await post("/api/studio/montaggio", { azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: mont });
-      if (!ai.ok) { setMsg(ai.error ?? t("il montatore non ha proposto")); return; }
-      setPrimaAI(mont); setNotaAI((ai.nota as string) || null);
-      const sv = await post("/api/studio/montaggio", { azione: "salva", progetto_id: progettoId, montaggio: ai.montaggio });
-      if (!sv.ok) { setMsg(sv.error ?? t("proposta non salvata")); return; }
+      let lavoro = mont;
+      if (!voceUnica) {
+        const b = await post("/api/studio/montaggio", { azione: "buchi", progetto_id: progettoId, montaggio: lavoro });
+        const pezzi = (b.pezzi ?? {}) as Record<number, Pezzo[]>;
+        if (b.ok && Object.keys(pezzi).length) {
+          lavoro = applicaStrette(lavoro, pezzi, scene).montaggio;
+          passi.push(`✂ ${Number(b.tolti ?? 0)}s ${t("di silenzio tolti")}`);
+        } else if (b.ok) passi.push(t("parlato già stretto"));
+        else passi.push(`${t("buchi non letti")} (${b.error ?? "?"})`);
+      }
+      const ai = await post("/api/studio/montaggio", { azione: "ai", progetto_id: progettoId, istruzione: istruzioneMirata(), montaggio: lavoro });
+      if (ai.ok) {
+        lavoro = ai.montaggio as Montaggio;
+        setNotaAI((ai.nota as string) || null);
+        passi.push(`✦ ${t("struttura dal montatore AI")}`);
+      } else passi.push(`${t("montatore AI saltato")}: ${ai.error ?? "?"}`);
+      if (!lavoro.sottotitoli) { lavoro = { ...lavoro, sottotitoli: true }; passi.push(t("sottotitoli accesi")); }
+
+      const sv = await post("/api/studio/montaggio", { azione: "salva", progetto_id: progettoId, montaggio: lavoro });
+      if (!sv.ok) { setMsg(`${passi.join(" · ")} — ${t("non salvato")}: ${sv.error ?? ""}`); return; }
+      setPrimaAI(partenza);
       metti(sv.montaggio as Montaggio); setSporco(false); setPlayhead(0); setSel(0);
+      passi.push(t("salvato"));
       const rd = await post("/api/studio/render", { azione: "crea", progetto_id: progettoId });
-      setMsg(rd.ok
-        ? t("Montato, salvato e in coda di render: l'MP4 arriva nella tab Finale. La bozza resta qui — «Torna a com'era» annulla.")
-        : `${t("Montato e salvato.")} ${rd.error ?? ""}`);
+      passi.push(rd.ok ? t("in coda di render: l'MP4 arriva nella tab Finale") : `${t("render non accodato")}: ${rd.error ?? ""}`);
+      setMsg(`${passi.join(" · ")}. ${t("«Torna a com'era» annulla tutto il gesto.")}`);
     } finally { setBusy(null); }
   }
 
@@ -1120,7 +1145,7 @@ export default function StudioEditor({
               {busy === "ai" ? t("Il montatore lavora…") : `✦ ${t("Proponi un montaggio")}`}
             </button>
             <button className="skl-ghost" type="button" disabled={busy !== null} onClick={() => void montaDaSolo()}
-              title={t("Proposta AI + salvataggio + render in coda, in un gesto (piani con l'autoediting)")}>
+              title={t("Toglie i buchi di voce, fa sistemare struttura e inserti al montatore AI (piani con l'autoediting), accende i sottotitoli, salva e accoda il render — in un gesto")}>
               {busy === "solo" ? t("Monto…") : `⚙ ${t("Monta da solo (MP4)")}`}
             </button>
             <button className="skl-ghost" type="button"
@@ -1192,6 +1217,35 @@ export default function StudioEditor({
                             onChange={(e) => aggiornaSeg(corrente.i, { stacco: e.target.checked ? "morbido" : undefined } as Partial<Segmento>)} />
                           <span>{t("Stacco morbido: si entra con una dissolvenza da nero")}</span>
                         </label>
+                        {/* La copertura: un inserto che si vede SOPRA questo pezzo
+                            mentre sotto continua la sua voce. Prima gli inserti
+                            di questa battuta, poi il resto del girato dell'ad. */}
+                        <label className="ve-riga">
+                          <span>{t("Coperto da")}</span>
+                          <select value={seg.copertura?.scena_id ?? ""}
+                            onChange={(e) => {
+                              const id = Number(e.target.value);
+                              aggiornaSeg(corrente.i, { copertura: id ? { scena_id: id } : undefined } as Partial<Segmento>);
+                            }}>
+                            <option value="">{t("nessuno — si vede la clip")}</option>
+                            {coperturePossibili(scene, seg.scena_id).map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.parent_scene_id === seg.scena_id ? `▸ ${t("inserto di questa battuta")}` : c.parent_scene_id ? t("inserto") : `${t("scena")} ${c.idx}`}
+                                {" · "}{(c.speech ?? "").trim().slice(0, 30) || `#${c.id}`}{c.video_url ? "" : ` (${t("solo frame")})`}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        {seg.copertura && (
+                          <label className="ve-riga">
+                            <span>{t("copre per")} {(seg.copertura.dura ?? attivo.durata).toFixed(1)}s</span>
+                            <input type="range" min={0.5} max={Math.max(0.6, attivo.durata)} step={0.1} value={seg.copertura.dura ?? attivo.durata}
+                              onChange={(e) => {
+                                const v = Number(e.target.value);
+                                aggiornaSeg(corrente.i, { copertura: { ...seg.copertura!, dura: v >= attivo.durata - 0.05 ? undefined : v } } as Partial<Segmento>, `cop-${corrente.i}`);
+                              }} />
+                          </label>
+                        )}
                       </>
                     );
                   })()}
