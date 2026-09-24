@@ -1,25 +1,45 @@
 "use client";
 
-// La chat dello Studio: una conversazione che agisce.
+// La chat dello Studio: una conversazione che agisce, chiede e porta dove si
+// lavora.
 //
-// Ogni risposta porta l'elenco delle AZIONI fatte (tool, esito): è la
-// differenza fra un assistente che dice «ho creato l'avatar» e uno che
-// mostra il record. La storia la tiene il browser, la spesa il registro.
+// Tre cose oltre al testo, e tutte vengono dal server già validate
+// (`lib/studio/assistente-conti.ts`):
+//   - le AZIONI fatte (tool, esito): la differenza fra «ho creato l'avatar» e
+//     il record che lo prova;
+//   - la DOMANDA con le opzioni: quando manca un'informazione che decide il
+//     risultato, l'assistente chiede invece di indovinare, e si risponde con
+//     un clic;
+//   - i BOTTONI: la pagina dove guardare o agire, scelta da un catalogo.
+//
+// A sinistra, un bottone per ogni funzione: chi non sa da dove partire non
+// deve scrivere niente. La storia resta nel browser (una comodità: senza, la
+// chat riparte vuota) e la spesa nel registro.
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { leggiJson } from "@/lib/leggi-json";
+import { FUNZIONI, testoPerStoria, type Bottone, type Domanda } from "@/lib/studio/assistente-conti";
 
 type Azione = { tool: string; input: Record<string, unknown>; esito: string; ok: boolean };
-type Msg = { role: "user" | "assistant"; testo: string; azioni?: Azione[]; errore?: boolean };
+type Msg = { role: "user" | "assistant"; testo: string; azioni?: Azione[]; errore?: boolean; domanda?: Domanda | null; bottoni?: Bottone[] };
 type Strumento = { nome: string; descrizione: string; scrittura: boolean; modulo: string | null; attivo: boolean };
 
-const SUGGERIMENTI = [
-  "A che punto sono con le mie ads? Cosa manca per finirne una?",
-  "Crea un avatar «Anna, 38 anni, dottoressa» e generane il ritratto",
-  "Quali motori video ho a disposizione e quanto costano?",
-  "Scrivi lo storyboard di un'ad UGC da 5 scene sul problema principale del brand",
-  "Quanto budget AI mi resta oggi?",
-];
+const CHIAVE = "jarvis:assistente";
+const leggiStoria = (): Msg[] => {
+  try { const v = localStorage.getItem(CHIAVE); return v ? (JSON.parse(v) as Msg[]).slice(-40) : []; } catch { return []; }
+};
+const scriviStoria = (m: Msg[]) => { try { localStorage.setItem(CHIAVE, JSON.stringify(m.slice(-40))); } catch { /* comodità */ } };
+
+// Il nome di un tool detto come lo direbbe una persona.
+const NOMI_AZIONE: Record<string, string> = {
+  studio_stato: "Letto lo stato delle ads", studio_progetto_crea: "Creata l'ad", studio_storyboard_scrivi: "Scritto lo storyboard",
+  studio_genera_immagine: "Avviato un frame", studio_genera_video: "Avviata una clip", studio_genera_voce: "Generata una voce",
+  studio_avatar_crea: "Creato un avatar", studio_avatar_lista: "Letti gli avatar", bibbia_leggi: "Letta la Bibbia",
+  bibbia_scrivi: "Scritto nella Bibbia", budget_ai: "Letto il budget", studio_modelli: "Letti i motori",
+  studio_modello_imposta: "Cambiato il motore", studio_voci_lista: "Lette le voci", studio_genera_libera: "Generata un'immagine",
+  studio_libreria: "Letta la libreria", libreria_cerca: "Cercato nel girato", libreria_scheda: "Schedate delle clip",
+};
 
 export default function AssistenteStudio() {
   const [messaggi, setMessaggi] = useState<Msg[]>([]);
@@ -27,8 +47,10 @@ export default function AssistenteStudio() {
   const [busy, setBusy] = useState(false);
   const [strumenti, setStrumenti] = useState<Strumento[]>([]);
   const fondo = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    setMessaggi(leggiStoria());
     void (async () => {
       try {
         const r = await leggiJson(await fetch("/api/studio/assistente"));
@@ -36,62 +58,92 @@ export default function AssistenteStudio() {
       } catch { /* la lista è una comodità: senza, la chat funziona lo stesso */ }
     })();
   }, []);
-  useEffect(() => { fondo.current?.scrollIntoView({ behavior: "smooth" }); }, [messaggi, busy]);
+  useEffect(() => { fondo.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [messaggi, busy]);
+
+  function aggiorna(m: Msg[]) { setMessaggi(m); scriviStoria(m); }
 
   async function manda(t?: string) {
     const msg = (t ?? testo).trim();
     if (!msg || busy) return;
     const storia = [...messaggi, { role: "user" as const, testo: msg }];
-    setMessaggi(storia); setTesto(""); setBusy(true);
+    aggiorna(storia); setTesto(""); setBusy(true);
     try {
       const r = await leggiJson(await fetch("/api/studio/assistente", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messaggi: storia.map((m) => ({ role: m.role, content: m.testo })) }),
+        body: JSON.stringify({ messaggi: storia.filter((m) => !m.errore).map((m) => ({ role: m.role, content: m.role === "assistant" ? testoPerStoria(m.testo, m.domanda ?? null) : m.testo })) }),
       }));
-      if (!r.ok) setMessaggi((c) => [...c, { role: "assistant", testo: r.error ?? "Errore", azioni: r.azioni, errore: true }]);
-      else setMessaggi((c) => [...c, { role: "assistant", testo: r.risposta, azioni: r.azioni }]);
+      const risposta: Msg = r.ok
+        ? { role: "assistant", testo: r.risposta ?? "", azioni: r.azioni, domanda: r.domanda ?? null, bottoni: r.bottoni ?? [] }
+        : { role: "assistant", testo: r.error ?? "Errore", azioni: r.azioni, errore: true };
+      aggiorna([...storia, risposta]);
     } catch (e) {
-      setMessaggi((c) => [...c, { role: "assistant", testo: e instanceof Error ? e.message : String(e), errore: true }]);
+      aggiorna([...storia, { role: "assistant", testo: e instanceof Error ? e.message : String(e), errore: true }]);
     } finally { setBusy(false); }
   }
 
-  const attivi = strumenti.filter((s) => s.attivo);
-  const spenti = strumenti.filter((s) => !s.attivo);
+  const ultimo = messaggi[messaggi.length - 1];
+  const domandaAperta = !busy && ultimo?.role === "assistant" ? ultimo.domanda : null;
 
   return (
     <div className="ast">
-      <aside className="ast-lato">
-        <b>Cosa sa fare qui</b>
-        <ul>
-          {attivi.map((s) => <li key={s.nome} title={s.descrizione}><code>{s.nome}</code>{s.scrittura ? <em> · scrive</em> : null}</li>)}
-        </ul>
-        {spenti.length > 0 && (
-          <>
-            <b className="ast-spenti">Non nel tuo piano</b>
-            <ul className="ast-spenti-lista">
-              {spenti.map((s) => <li key={s.nome} title={s.descrizione}><code>{s.nome}</code><em> · modulo {s.modulo}</em></li>)}
+      <aside className="ast-lato" aria-label="Funzioni dell'assistente">
+        <b className="ast-lato-tit">Cosa facciamo?</b>
+        <div className="ast-funzioni">
+          {FUNZIONI.map((f) => (
+            <button key={f.id} type="button" className="ast-funz" disabled={busy} onClick={() => void manda(f.messaggio)}>
+              <span className="ast-funz-ic" aria-hidden="true">{f.icona}</span>
+              <span><b>{f.titolo}</b><small>{f.descrizione}</small></span>
+            </button>
+          ))}
+        </div>
+        {strumenti.length > 0 && (
+          <details className="ast-tecnici">
+            <summary>Gli strumenti che usa ({strumenti.length})</summary>
+            <ul>
+              {strumenti.map((s) => <li key={s.nome} title={s.descrizione}><code>{s.nome}</code>{s.scrittura ? <em> · scrive</em> : null}</li>)}
             </ul>
-            <p className="pgd-nota">Si sbloccano con un piano che include quel modulo: <a href="/impostazioni">Impostazioni → piano</a>.</p>
-          </>
+          </details>
+        )}
+        {messaggi.length > 0 && (
+          <button type="button" className="btn ghost ast-nuova" disabled={busy} onClick={() => aggiorna([])}>Nuova conversazione</button>
         )}
       </aside>
 
       <section className="ast-chat">
         {messaggi.length === 0 && (
           <div className="ast-vuoto">
-            <p>Chiedi una cosa da fare, non da spiegare. L&apos;assistente usa gli stessi strumenti del tuo Claude via MCP, dentro il tuo brand, e ti mostra ogni azione con il suo esito.</p>
-            <div className="ast-sugg">
-              {SUGGERIMENTI.map((s) => <button key={s} type="button" className="btn ghost" onClick={() => void manda(s)}>{s}</button>)}
-            </div>
+            <b>Scegli una funzione a sinistra, o scrivi cosa vuoi fare.</b>
+            <p>Se manca qualcosa ti faccio una domanda alla volta, con le risposte già pronte da cliccare. Ogni azione ha il suo esito vero, e alla fine c&apos;è il bottone per aprire quello che ho fatto.</p>
           </div>
         )}
-        <div className="ast-msgs">
+        <div className="ast-msgs" aria-live="polite">
           {messaggi.map((m, i) => (
             <div key={i} className={`ast-msg ${m.role} ${m.errore ? "err" : ""}`}>
-              <div className="ast-testo">{m.testo}</div>
+              {m.testo && <div className="ast-testo">{m.testo}</div>}
+              {m.domanda && (
+                <div className="ast-domanda">
+                  <b>{m.domanda.domanda}</b>
+                  {m.domanda.opzioni.length > 0 && (
+                    <div className="ast-opzioni">
+                      {m.domanda.opzioni.map((o) => (
+                        <button key={o} type="button" className="btn" disabled={busy || m !== ultimo} onClick={() => void manda(o)}>{o}</button>
+                      ))}
+                    </div>
+                  )}
+                  {m === ultimo && m.domanda.libera && <span className="ast-nota">…oppure scrivi la tua risposta qui sotto.</span>}
+                </div>
+              )}
+              {m.bottoni && m.bottoni.length > 0 && (
+                <div className="ast-bottoni">
+                  {m.bottoni.map((b, k) => <Link key={b.href} href={b.href} className={`btn ${k === 0 ? "primary" : ""}`}>{b.etichetta} →</Link>)}
+                </div>
+              )}
               {m.azioni && m.azioni.length > 0 && (
                 <details className="ast-azioni" open={m.azioni.some((a) => !a.ok)}>
-                  <summary>{m.azioni.length} {m.azioni.length === 1 ? "azione" : "azioni"} · {m.azioni.filter((a) => a.ok).length} ok</summary>
+                  <summary>
+                    {m.azioni.map((a) => NOMI_AZIONE[a.tool] ?? a.tool).filter((v, k, arr) => arr.indexOf(v) === k).slice(0, 3).join(" · ")}
+                    {" — "}{m.azioni.filter((a) => a.ok).length}/{m.azioni.length} riuscite
+                  </summary>
                   {m.azioni.map((a, k) => (
                     <div key={k} className={`ast-azione ${a.ok ? "ok" : "ko"}`}>
                       <code>{a.tool}</code>
@@ -103,11 +155,13 @@ export default function AssistenteStudio() {
               )}
             </div>
           ))}
-          {busy && <div className="ast-msg assistant attesa">Sto lavorando…</div>}
+          {busy && <div className="ast-msg assistant attesa">Sto lavorando… (leggo, poi agisco: può volerci un minuto)</div>}
           <div ref={fondo} />
         </div>
         <form className="ast-form" onSubmit={(e) => { e.preventDefault(); void manda(); }}>
-          <textarea rows={2} value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Es. «crea un progetto podcast su Anna e scrivi 6 scene»"
+          <textarea ref={campo} rows={2} value={testo} onChange={(e) => setTesto(e.target.value)}
+            aria-label="Messaggio all'assistente"
+            placeholder={domandaAperta ? "Scrivi la tua risposta…" : "Es. «fammi un'ad sull'angolo del dentista, statica»"}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void manda(); } }} />
           <button className="btn primary" type="submit" disabled={busy || !testo.trim()}>Manda</button>
         </form>
