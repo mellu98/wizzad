@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import BibbiaDaLanding from "@/components/BibbiaDaLanding";
+import BibbiaAngoli from "@/components/BibbiaAngoli";
+import { FAMIGLIE, copertura as coperturaAngoli } from "@/lib/bibbia/angoli-conti";
 import TipoAttivitaPicker from "@/components/TipoAttivitaPicker";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
@@ -68,13 +70,16 @@ export default async function BibbiaPage() {
              locked: s.some((r) => r.locked) };
   };
 
+  // Il banco angoli: quante famiglie copre, dai tag (lib/bibbia/angoli-conti).
+  const banco = coperturaAngoli(rows.find((r) => r.path === "04-strategia/angle")?.content ?? "");
+
   return (
     <div className="shell">
       <Sidebar active="Bibbia" />
       <main className="main">
         <div className="topbar">
           <div className="breadcrumb">
-            <span>⌂</span><span>Hermes</span><span>/</span>
+            <span>⌂</span><span>Studio</span><span>/</span>
             <span className="cur">Bibbia · {(await brandAttivo()).toUpperCase()}</span>
           </div>
         </div>
@@ -84,9 +89,8 @@ export default async function BibbiaPage() {
         ) : (
           <section>
             <p className="sim-note" style={{ marginTop: 0 }}>
-              La Bibbia è la fonte di verità del brand: gli agenti Hermes la leggono,
-              non la scrivono mai. Le sezioni 🔒 lock si modificano solo qui (approvazione umana).
-              Compila le sezioni cliccando sul gruppo.
+              La Bibbia è la fonte di verità del brand: ogni copy, regia e angolo dello Studio parte da qui.
+              Le sezioni 🔒 si modificano solo con la tua approvazione. Compila le sezioni cliccando sul gruppo.
             </p>
 
             {/* Che cosa sei: la risposta adatta il contesto di tutta l'AI. */}
@@ -94,6 +98,10 @@ export default async function BibbiaPage() {
 
             {/* La strada corta: la landing del prodotto compila le sezioni. */}
             <BibbiaDaLanding />
+
+            {/* Gli angoli non escono dalla landing: si cercano. */}
+            <BibbiaAngoli coperte={banco.presenti.length} totali={FAMIGLIE.length}
+              mancanti={banco.mancanti.map((id) => FAMIGLIE.find((f) => f.id === id)?.nome ?? id)} />
 
             <div className="kpis">
               {GROUPS.map((g0) => {

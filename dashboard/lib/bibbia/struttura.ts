@@ -17,6 +17,8 @@
 //
 // Solo dati: questo file attraversa il confine client/server.
 
+import { FAMIGLIE } from "@/lib/bibbia/angoli-conti";
+
 export type SezioneBibbia = {
   /** gruppo/slug, la chiave naturale della riga in bibbia_sections */
   path: string;
@@ -74,7 +76,7 @@ const TRONCO: SezioneBibbia[] = [
   {
     path: "04-strategia/angle", titolo: "Angle", chiave: "angle",
     hint: "Le leve con cui attacchi, una per riga.",
-    descrizione: "Gli angoli di comunicazione usati, come elenco puntato: ogni leva distinta con cui si attacca (una per riga, con -).",
+    descrizione: `Gli angoli di comunicazione usati, come elenco puntato: ogni leva distinta con cui si attacca (una per riga, con -), ognuna col tag della sua famiglia [famiglia: id] scelto fra: ${FAMIGLIE.map((f) => f.id).join(", ")}. Un confronto di prezzo porta entrambe le cifre sulla stessa riga.`,
   },
   {
     path: "04-strategia/landing", titolo: "Landing", chiave: "landing",

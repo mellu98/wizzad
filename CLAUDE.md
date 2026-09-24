@@ -1385,6 +1385,15 @@ Tre passi, e il caro è l'ultimo: `analizza` trascrive (Scribe) e taglia **sul s
 
 Terzo bottone in «Compila dalle tue fonti»: **Trova cosa manca e riempila** (`azione: "buchi"` in `app/api/bibbia/compila/route.ts`). La diagnosi è **deterministica**: le sezioni previste dal tipo di business (fonti + ricerca profonda) con meno di 200 caratteri sono buchi, e si contano prima di chiedere niente a un modello — un modello a cui si chiede «cosa manca?» risponde sempre qualcosa. Poi una ricerca sola (Bibbia già scritta, pagine indicate se ci sono, web) riempie fino a dieci buchi per giro con lo stesso `scriviSezione` di sempre: backup, append, proposta sulle sezioni bloccate. Un campo che non regge si omette; quanti buchi restano si dichiara alla fine, e si rilancia.
 
+## La caccia agli angoli, e le idee in home
+
+Un angolo forte che la Bibbia non ha è un'ad che non si scrive. Il caso da cui è nato: per il bruxismo «il bite del dentista 450 € e tre settimane, questo 44,90 €» c'era, sepolto e col prezzo vecchio — il rapporto diceva «dieci volte» su numeri che facevano 7,3.
+
+- **Le famiglie** (`lib/bibbia/angoli-conti.ts`, **puro**, prove in `scripts/prova-angoli-conti.ts`): quattordici domande diverse a cui un angolo risponde (prezzo contro il professionista, prova prima, tempo, costo del non fare, nemico, identità…). Ogni angolo nel banco porta `[famiglia: id]`, e la copertura si **conta dai tag**, non si chiede a un modello — un modello a cui si chiede «cosa manca?» risponde sempre qualcosa.
+- **I rapporti si ricontano a codice**: `controllaRapporti()` legge ogni «N volte meno/più» e verifica i due importi sulla stessa riga (tolleranza 15%). Un rapporto senza i due numeri accanto o che non torna finisce in «⚠ DA VERIFICARE»: un claim di prezzo sbagliato è l'ad che viene bloccata, o peggio quella che passa.
+- **«Trova nuovi angoli»** in `/bibbia` (`/api/bibbia/angoli`): Bibbia intera + concorrenti del Brandtracker + web, parte dalle famiglie che mancano, scrive in coda a `04-strategia/angle` con `scriviSezione()` (`lib/bibbia/scrivi.ts`: backup in `bibbia_versions` prima, sezione bloccata → proposta, rilettura dopo). Gli scartati si scrivono col perché.
+- **Le idee in home** (`lib/studio/idee.ts`, **puro**, prove in `scripts/prova-idee.ts`; `components/IdeeProssimaAd.tsx`): gli angoli con la stella e famiglie diverse («Scrivi l'ad →» apre i framework con l'angolo già scelto), e le ads dei concorrenti in ordine di quanto sono **provate** — attive da più giorni prima, poi i test in corso, le spente solo se hanno girato a lungo. «Riadattala» porta il copy a Riadatta con l'origine che segue la relazione: del diretto il formato, dell'indiretto l'argomento. Senza ads nel tracker la riga diventa «Concorrenti da guardare», col link alle loro ads attive: la home non mostra mai una riga vuota.
+
 ## Statiche in blocco
 
 `/studio/statiche` produce ad statiche partendo da ad che già funzionano: riferimenti × lingue × varianti.

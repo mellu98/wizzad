@@ -23,7 +23,9 @@ export const metadata = { title: "Framework — Studio" };
 // La pagina non calcola niente: il catalogo sta in lib/studio/flows.ts, qui
 // si risolve ogni flow nelle sue sezioni e si passa tutto alla galleria.
 
-export default async function FrameworkPage() {
+export default async function FrameworkPage({ searchParams }: { searchParams: Promise<{ angolo?: string }> }) {
+  // L'angolo scelto in home («Scrivi l'ad →») arriva nell'indirizzo e riempie il campo.
+  const angoloIniziale = String((await searchParams).angolo ?? "").slice(0, 400);
   const t = await tradutt();
   const supabase = getServerSupabase();
   const BRAND = await brandAttivo();
@@ -189,7 +191,7 @@ export default async function FrameworkPage() {
         <h2>{t("Oppure parti da una struttura")}</h2>
         <p>{t("Senza un video davanti: l'ordine in cui le informazioni devono arrivare, e basta.")}</p>
       </div>
-      <FrameworkGallery framework={framework} linguaBrand={linguaDelBrand} />
+      <FrameworkGallery angoloIniziale={angoloIniziale} framework={framework} linguaBrand={linguaDelBrand} />
     </>
   );
 }

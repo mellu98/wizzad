@@ -49,7 +49,11 @@ export default function RiadattaTesto() {
   // Il testo passato da «Trascrivi» o dalla home arriva già incollato; un
   // link incollato nella home arriva nell'indirizzo (`?link=`).
   useEffect(() => {
-    const l = new URLSearchParams(window.location.search).get("link");
+    const q = new URLSearchParams(window.location.search);
+    // Dalla home (un'ad del Brandtracker): la relazione decide cosa si porta via.
+    const o = q.get("origine");
+    if (o && ORIGINI.some((x) => x.id === o)) setOrigine(o as Origine);
+    const l = q.get("link");
     if (l && /^https:\/\//i.test(l)) { setLink(l); setFonte("link"); return; }
     const p = prendiCopione();
     if (p) { setTesto(p.testo); setFonte("testo"); }

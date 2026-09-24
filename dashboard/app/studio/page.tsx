@@ -17,6 +17,9 @@ import CasisticaCard from "@/components/CasisticaCard";
 import { GRUPPI, delGruppo } from "@/lib/studio/casistiche";
 import { STRUMENTI } from "@/lib/studio/strumenti";
 import { statoCollegamenti } from "@/lib/studio/prontezza";
+import IdeeProssimaAd, { type AdHome, type ConcorrenteHome } from "@/components/IdeeProssimaAd";
+import { angoliDalBanco } from "@/lib/studio/idee";
+import { durata } from "@/lib/adlibrary/conti";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +57,7 @@ export default async function StudioPage() {
   const supabase = getServerSupabase();
   const BRAND = await brandAttivo();
   const percorso = await percorsoOnboarding();
-  const [progRes, cartRes, avRes, angRes, copRes, statoRes, linguaDelBrand, stato] = await Promise.all([
+  const [progRes, cartRes, avRes, angRes, copRes, statoRes, linguaDelBrand, stato, refAdsRes, refBrandsRes] = await Promise.all([
     supabase.from("studio_projects").select("id, name, angle, status, created_at, style, folder_id, aspect_ratio, bozza_percorso, bozza, tipo").eq("brand", BRAND).order("id", { ascending: false }).limit(48),
     supabase.from("studio_folders").select("id, name, bibbia_mode").eq("brand", BRAND).order("created_at"),
     supabase.from("studio_avatars").select("id, name, reference_urls").eq("brand", BRAND).order("id"),
@@ -72,15 +75,39 @@ export default async function StudioPage() {
       .eq("brand", BRAND),
     linguaBrand(BRAND),
     statoCollegamenti(BRAND),
+    // Le ads dei concorrenti seguiti nel Brandtracker: la home propone quelle
+    // da ricreare, in ordine di quanto sono provate.
+    supabase.from("ref_ads").select("id, ref_brand_id, url, corpo, titolo, attiva, inizio_reale, fine_reale, prima_vista, ultima_vista, page_name, note")
+      .eq("brand", BRAND).order("id", { ascending: false }).limit(120),
+    supabase.from("ref_brands").select("id, nome, relazione, categoria, library_url, attivo").eq("brand", BRAND),
   ]);
 
   // Gli angoli della Bibbia: si sceglie da lì quando non se ne scrive uno nuovo.
-  const angoliBibbia = [...new Set(
-    (((angRes.data as { content: string | null } | null)?.content ?? "")
-      .split("\n")
+  // Dal banco si prendono le FRASI già scritte da ad (è quello che il campo
+  // «angolo» vuole); una Bibbia scritta a righe libere ricade sulle righe.
+  const banco = (angRes.data as { content: string | null } | null)?.content ?? "";
+  const dalBanco = angoliDalBanco(banco).map((a) => a.frase ?? a.nome).filter((x) => x.length > 12 && x.length < 220);
+  const angoliBibbia = [...new Set(dalBanco.length > 0 ? dalBanco :
+    banco.split("\n")
       .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
       .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
-  )].slice(0, 12);
+  ].slice(0, 12);
+
+  // Le idee per la prossima ad: concorrenti e loro ads, con la durata vera
+  // (data di Meta quando c'è, avvistamenti altrimenti — e lo si dice).
+  const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+  const refBrands = ((refBrandsRes.data as (ConcorrenteHome & { attivo: boolean | null })[]) ?? []).filter((b) => b.attivo !== false);
+  const perRef = new Map(refBrands.map((b) => [b.id, b]));
+  type RigaRefAd = { id: number; ref_brand_id: number | null; url: string | null; corpo: string | null; titolo: string | null; attiva: boolean | null;
+    inizio_reale: string | null; fine_reale: string | null; prima_vista: string | null; ultima_vista: string | null; page_name: string | null; note: string | null };
+  const adsHome: AdHome[] = ((refAdsRes.data as RigaRefAd[]) ?? []).map((a) => {
+    const b = a.ref_brand_id ? perRef.get(a.ref_brand_id) : undefined;
+    const d = durata({ ...a, attiva: a.attiva !== false }, oggi);
+    return {
+      id: a.id, relazione: b?.relazione ?? null, giorni: d.giorni, certa: d.certa, attiva: a.attiva !== false,
+      corpo: a.corpo, url: a.url, marca: b?.nome ?? a.page_name ?? "Concorrente", titolo: a.titolo, nota: d.nota,
+    };
+  }).filter((a) => a.relazione !== null);
 
   const progetti = (progRes.data as Progetto[]) ?? [];
   const cartelle = (cartRes.data as Cartella[]) ?? [];
@@ -175,6 +202,11 @@ export default async function StudioPage() {
           })}
         </Scorrimento>
       )}
+
+      {/* Le idee: gli angoli più forti della Bibbia e le ads dei concorrenti
+          che reggono da più tempo, ognuna col gesto che la trasforma nella
+          nostra. Le regole di scelta sono pure (`lib/studio/idee.ts`). */}
+      <IdeeProssimaAd banco={banco} ads={adsHome} concorrenti={refBrands} />
 
       {/* Le parti divise: una riga per punto di partenza. Ogni card dice se
           si può partire adesso; se manca qualcosa, porta a sistemarlo. */}

@@ -19,8 +19,10 @@ type Framework = {
   sezioni: { label: string; obiettivo: string; durata: number; battute?: number }[];
 };
 
-export default function FrameworkGallery({ framework, linguaBrand }: {
+export default function FrameworkGallery({ framework, linguaBrand, angoloIniziale }: {
   framework: Framework[];
+  /** l'angolo scelto in home: riempie il campo, e si vede in testa alla pagina */
+  angoloIniziale?: string;
   /** la lingua di casa del brand: dice cosa eredita l'opzione vuota */
   linguaBrand?: string;
 }) {
@@ -28,7 +30,7 @@ export default function FrameworkGallery({ framework, linguaBrand }: {
   const t = useT();
   const [aperto, setAperto] = useState<string | null>(null);
   const [nome, setNome] = useState("");
-  const [angolo, setAngolo] = useState("");
+  const [angolo, setAngolo] = useState(angoloIniziale ?? "");
   // In che lingua nasce il progetto: vuoto eredita quella del brand, come
   // ovunque nello Studio. Senza questo campo ogni ad partita da qui usciva
   // sempre nella lingua di casa, anche quando non era quella giusta.
@@ -83,6 +85,9 @@ export default function FrameworkGallery({ framework, linguaBrand }: {
   return (
     <div className="fw">
       {errore && <div className="mk-errore">{errore}</div>}
+      {angoloIniziale && (
+        <p className="fw-angolo">Angolo scelto: <b>«{angoloIniziale}»</b> — apri una struttura e il copy si scrive su questo angolo.</p>
+      )}
 
       <div className="fw-grid">
         {framework.map((f) => {
