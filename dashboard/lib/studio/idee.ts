@@ -130,3 +130,61 @@ export function origineRiadatta(relazione: string | null): "diretto" | "indirett
   if (relazione === "indiretto") return "indiretto";
   return "altro_settore";
 }
+
+/**
+ * Il banco angoli in forma da prompt: quello che serve a chi scrive, non il
+ * documento intero.
+ *
+ * Il banco è lungo (perché regge, consapevolezza, formato, fonti…) e il
+ * contesto di scrittura ne prendeva i primi 800 caratteri: il copy vedeva un
+ * angolo solo e nessuna delle regole che lo rendono dicibile — «mai
+ * risparmio annuo su un consumabile», «il barrato solo se è vero». Qui:
+ * gli angoli (prima i forti) con la loro frase, cosa NON dire col motivo, e
+ * le regole. `null` quando il banco non ha struttura: vale il testo grezzo.
+ */
+export function bancoCompatto(testo: string, max = 1500): string | null {
+  const angoli = angoliDaProporre(angoliDalBanco(testo), 10);
+  if (angoli.length === 0) return null;
+  const righe = (testo ?? "").split("\n").map((r) => r.trim());
+  const sotto = (testa: RegExp) => {
+    const i = righe.findIndex((r) => testa.test(r));
+    if (i < 0) return [] as string[];
+    const out: string[] = [];
+    for (const r of righe.slice(i + 1)) {
+      if (!r) { if (out.length) break; continue; }
+      if (!r.startsWith("-")) break;
+      out.push(r);
+    }
+    return out;
+  };
+  const scartati = sotto(/^(ANGOLI SCARTATI|SCARTATI E PERCHÉ)/i)
+    .map((r) => r.replace(/^-\s*/, "").slice(0, 170));
+  const regole = sotto(/^REGOLE CHE VALGONO/i).map((r) => r.replace(/^-\s*/, "").slice(0, 150));
+
+  const blocco = [
+    "ANGOLI (★ = i più forti; la frase è già scritta da ad):",
+    ...angoli.map((a) => `${a.forte ? "★ " : "- "}${a.nome}${a.famiglia ? ` [${a.famiglia}]` : ""} — «${(a.frase ?? "").slice(0, 170)}»`),
+    ...(scartati.length ? ["NON DIRE (scartati, col motivo):", ...scartati.map((x) => `✗ ${x}`)] : []),
+    ...(regole.length ? ["REGOLE:", ...regole.map((x) => `• ${x}`)] : []),
+  ].join("\n");
+  return blocco.length > max ? `${blocco.slice(0, max - 1)}…` : blocco;
+}
+
+/**
+ * Gli angoli da offrire come «angolo» di un'ad: le frasi del banco (prima i
+ * forti), oppure — se il banco è scritto a righe libere — le righe.
+ *
+ * Una lettura sola per tutti quelli che scelgono un angolo (la nuova ad, il
+ * motore del copy): prima ognuno prendeva «la prima riga lunga», e col banco
+ * strutturato la prima riga lunga è l'intestazione del documento — il copy
+ * veniva scritto sull'angolo «BANCO ANGOLI — ordinato per forza».
+ */
+export function angoliScrivibili(testo: string, quanti = 12): string[] {
+  const dalBanco = angoliDaProporre(angoliDalBanco(testo), quanti)
+    .map((a) => (a.frase ?? a.nome).trim())
+    .filter((x) => x.length > 12 && x.length < 400);
+  if (dalBanco.length) return [...new Set(dalBanco)].slice(0, quanti);
+  return [...new Set((testo ?? "").split("\n")
+    .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
+    .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))].slice(0, quanti);
+}

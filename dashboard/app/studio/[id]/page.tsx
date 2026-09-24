@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { angoliScrivibili } from "@/lib/studio/idee";
 import { notFound } from "next/navigation";
 import StudioBoard from "@/components/StudioBoard";
 import StudioProjectFolder from "@/components/StudioProjectFolder";
@@ -56,12 +57,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
 
   // Gli angoli già scritti nella Bibbia: se non ne indichi uno, l'AI parte da qui
   // invece di inventarne uno nuovo a ogni ad.
-  const angoliBibbia = [...new Set(
-    (((angRes.data as { content: string | null } | null)?.content ?? "")
-      .split("\n")
-      .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
-      .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
-  )].slice(0, 12);
+  const angoliBibbia = angoliScrivibili(((angRes.data as { content: string | null } | null)?.content ?? ""), 12);
   const progetto = pRes.data as Progetto | null;
   if (!progetto) notFound();
 
@@ -74,12 +70,7 @@ export default async function StudioProgettoPage({ params }: { params: Promise<{
     const angF = await supabase.from("bibbia_sections").select("content")
       .eq("brand", (await brandAttivo())).eq("path", "04-strategia/angle")
       .eq("folder_id", cartellaDelProgetto.id).maybeSingle();
-    angoli = [...new Set(
-      (((angF.data as { content: string | null } | null)?.content ?? "")
-        .split("\n")
-        .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
-        .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
-    )].slice(0, 12);
+    angoli = angoliScrivibili(((angF.data as { content: string | null } | null)?.content ?? ""), 12);
   }
 
   let avatarPronto = false;

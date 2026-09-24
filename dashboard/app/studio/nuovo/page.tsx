@@ -1,4 +1,5 @@
 import NuovoGuidato from "@/components/NuovoGuidato";
+import { angoliScrivibili } from "@/lib/studio/idee";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { kieConfig, stimaCosto } from "@/lib/studio/providers";
@@ -36,12 +37,7 @@ export default async function NuovoPage({ searchParams }: { searchParams: Promis
 
   // Gli angoli e le cartelle servono solo al wizard completo («Decido tutto
   // io»): sono gli stessi della home.
-  const angoli = [...new Set(
-    (((angRes.data as { content: string | null } | null)?.content ?? "")
-      .split("\n")
-      .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
-      .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
-  )].slice(0, 12);
+  const angoli = angoliScrivibili(((angRes.data as { content: string | null } | null)?.content ?? ""), 12);
   const recenti: Record<string, number> = {};
   for (const p of ((recentiRes.data as { style: string | null }[]) ?? [])) {
     if (p.style) recenti[p.style] = (recenti[p.style] ?? 0) + 1;

@@ -37,6 +37,8 @@
 // Tutto puro: nessuna query. Le righe arrivano da chi legge il database.
 // Prove in `scripts/prova-contesto.ts`.
 
+import { bancoCompatto } from "./idee";
+
 export type Peso = 1 | 2 | 3;
 
 export type Voce = {
@@ -69,6 +71,7 @@ export const CONTESTO: Voce[] = [
   { path: "06-base-dati/dati-canonici", peso: 1, perche: "i numeri veri: senza, «non inventare numeri» diventa «non dire numeri»" },
   { path: "05-art-direction/cosa-non-fare", peso: 1, perche: "i divieti del brand" },
   { path: "05-art-direction/compliance", peso: 1, perche: "cosa non si può affermare senza farsi bloccare" },
+  { path: "04-strategia/angle", peso: 1, perche: "gli angoli da cui si scrive, cosa non dire e perché: un'ad senza angolo è un elenco di benefici" },
 
   // ── Peso 2: alzano molto il risultato ───────────────────────────────────
   { path: "02-avatar/gap-emotivo", peso: 2, perche: "la distanza fra dove è e dove vuole essere" },
@@ -78,7 +81,7 @@ export const CONTESTO: Voce[] = [
   { path: "01-product/metodo", peso: 2, perche: "il meccanismo: «funziona meglio» non è un argomento" },
   { path: "01-product/caratteristiche", peso: 2, perche: "cosa c'è dentro davvero" },
   { path: "01-product/autorita", peso: 2, perche: "perché credergli" },
-  { path: "04-strategia/angle", peso: 2, perche: "l'angolo del brand" },
+
   { path: "00-brand-core/storia", peso: 2, perche: "da dove viene: è la sezione che regge il racconto in prima persona" },
 
   // ── Peso 3: contorno ────────────────────────────────────────────────────
@@ -171,7 +174,12 @@ export function montaContesto(righe: Riga[], o: Opzioni = {}): Contesto {
   for (const v of volute) {
     const c = contenuto.get(v.path);
     if (c == null) { vuote.push(v.path); continue; }
-    const pezzo = `## ${v.path} — ${v.perche}\n${c.slice(0, perSezione)}`;
+    // Il banco angoli si compatta invece di tagliarsi: i primi 800 caratteri
+    // grezzi erano un angolo solo e nessuna regola.
+    const corpo = v.path === "04-strategia/angle"
+      ? (bancoCompatto(c, Math.max(perSezione, 1500)) ?? c.slice(0, perSezione))
+      : c.slice(0, perSezione);
+    const pezzo = `## ${v.path} — ${v.perche}\n${corpo}`;
     if (speso + pezzo.length > budget) {
       // Un indispensabile entra comunque: se non ci sta, il numero sbagliato
       // e' il budget, non la sezione. Lo sforo si dichiara.

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { angoliScrivibili } from "@/lib/studio/idee";
 import { completaProgetto } from "@/lib/studio/direzione";
 import { leggiPreset } from "@/lib/studio/preset";
 import { proponiBroll } from "@/lib/studio/broll";
@@ -40,11 +41,8 @@ async function angoliDallaBibbia(folderId: number | null): Promise<string[]> {
   const { data } = await q.maybeSingle();
   const testo = ((data as { content: string | null } | null)?.content ?? "").trim();
   if (!testo) return [];
-  // Gli angoli stanno come elenco: righe che iniziano con -, *, • o un numero.
-  const righe = testo.split("\n")
-    .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
-    .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#"));
-  return [...new Set(righe)].slice(0, 12);
+  // Il banco strutturato dà le frasi (prima i forti); uno a righe libere, le righe.
+  return angoliScrivibili(testo, 12);
 }
 
 export async function GET() {

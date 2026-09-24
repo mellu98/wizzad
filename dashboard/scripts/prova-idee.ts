@@ -2,7 +2,8 @@
 //
 // `npx tsx scripts/prova-idee.ts` dalla cartella dashboard.
 
-import { angoliDalBanco, angoliDaProporre, adsDaRicreare, cosaPortareVia, origineRiadatta } from "../lib/studio/idee";
+import { angoliDalBanco, angoliDaProporre, adsDaRicreare, cosaPortareVia, origineRiadatta, bancoCompatto, angoliScrivibili } from "../lib/studio/idee";
+import { montaContesto } from "../lib/studio/contesto-bibbia";
 
 let ok = 0, ko = 0;
 const prova = (n: string, c: boolean) => { c ? (ok++, console.log(`  ✓ ${n}`)) : (ko++, console.log(`  ✗ ${n}`)); };
@@ -27,6 +28,10 @@ const BANCO = `BANCO ANGOLI — ordinato per forza.
 ANGOLI SCARTATI E PERCHÉ
 - «Morbido rilassa la mascella»: falso.
 - 99. NON È UN ANGOLO [famiglia: nemico]
+
+REGOLE CHE VALGONO PER TUTTI
+- mai attributi personali
+- i costi delle cure sono sempre «indicativi»
 
 AGGIUNTE DEL 24/09/2026
 13. «È LO STRESS, PASSERÀ» [famiglia: nemico]
@@ -86,6 +91,29 @@ console.log("\nCOSA SI PORTA VIA");
   prova("diretto: il formato, mai l'argomento", cosaPortareVia("diretto").includes("mai l'argomento"));
   prova("indiretto: l'argomento", cosaPortareVia("indiretto").includes("argomento"));
   prova("l'origine per Riadatta segue la relazione", origineRiadatta("diretto") === "diretto" && origineRiadatta("riferimento") === "altro_settore");
+}
+
+console.log("\nIL BANCO NEL PROMPT");
+{
+  const b = bancoCompatto(BANCO) ?? "";
+  prova("gli angoli forti vengono per primi, con la loro frase", b.indexOf("★ DIECI VOLTE MENO DEL DENTISTA") < b.indexOf("- IL CERCHIO") && b.includes("«Il bite del dentista: 450 €"));
+  prova("gli scartati arrivano come cosa NON dire, col motivo", b.includes("✗ «Morbido rilassa la mascella»: falso."));
+  prova("le regole arrivano", b.includes("• i costi delle cure sono sempre «indicativi»"));
+  prova("un banco senza struttura non si compatta", bancoCompatto("solo testo libero") === null);
+  prova("non supera il tetto", (bancoCompatto(BANCO, 200) ?? "").length <= 200);
+  const lungo = BANCO + "\n" + "riempitivo ".repeat(900);
+  const c = montaContesto([{ path: "04-strategia/angle", content: lungo }], { perSezione: 800 });
+  prova("nel contesto di scrittura il banco entra compatto, con le regole", c.testo.includes("REGOLE:") && !c.testo.includes("riempitivo"));
+  prova("il banco è fra gli indispensabili: non si taglia per budget", montaContesto([{ path: "04-strategia/angle", content: BANCO }], { budget: 10 }).usate.includes("04-strategia/angle"));
+}
+
+console.log("\nGLI ANGOLI DA SCEGLIERE");
+{
+  const a = angoliScrivibili(BANCO);
+  prova("dal banco escono le frasi, prima i forti", a[0].startsWith("Il bite del dentista: 450 €"));
+  prova("mai l'intestazione del documento", !a.some((x) => x.startsWith("BANCO ANGOLI")));
+  const libero = angoliScrivibili("# Angoli\n- Dormi male da anni e nessuno te l'ha detto\n- corta\n- Dormi male da anni e nessuno te l'ha detto");
+  prova("un banco a righe libere dà le righe, senza doppioni", libero.length === 1 && libero[0].startsWith("Dormi male"));
 }
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);

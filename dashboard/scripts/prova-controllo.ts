@@ -72,11 +72,12 @@ const righe: Riga[] = [
   { path: "06-base-dati/dati-canonici", content: "60 notti di prova, 129 euro." },
   { path: "05-art-direction/cosa-non-fare", content: "Mai promettere la guarigione." },
   { path: "05-art-direction/compliance", content: "Niente claim medici." },
+  { path: "04-strategia/angle", content: "Il sonno che ti rubano le 3 di notte." },
   { path: "02-avatar/credenze", content: "Contorno." },
   { path: "04-strategia/landing", content: "   " },
 ];
 const c = montaContesto(righe);
-eq("otto sezioni indispensabili entrano", c.usate.filter((p) => INDISPENSABILI.includes(p)).length, 8);
+eq("le nove sezioni indispensabili entrano", c.usate.filter((p) => INDISPENSABILI.includes(p)).length, 9);
 eq("il contorno pieno entra",             c.usate.includes("02-avatar/credenze"), true);
 eq("una sezione con soli spazi conta come vuota", c.vuote.includes("04-strategia/landing"), true);
 eq("i dati canonici sono nel testo",      c.testo.includes("129 euro"), true);
@@ -115,7 +116,7 @@ eq("una Bibbia completa non produce nessuna riga",
    dichiaraBuchi(montaContesto(CONTESTO.map((v) => ({ path: v.path, content: "pieno" })))), "");
 
 titolo("la copertura dell'essenziale");
-eq("otto su otto",  copertura(righe).piene, INDISPENSABILI.length);
+eq("nove su nove",  copertura(righe).piene, INDISPENSABILI.length);
 eq("quota piena",   copertura(righe).quota, 1);
 eq("una Bibbia vuota è a zero", copertura([]).quota, 0);
 eq("e dice cosa manca",         copertura([]).mancanti.length, INDISPENSABILI.length);

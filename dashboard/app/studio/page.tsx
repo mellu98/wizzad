@@ -18,7 +18,7 @@ import { GRUPPI, delGruppo } from "@/lib/studio/casistiche";
 import { STRUMENTI } from "@/lib/studio/strumenti";
 import { statoCollegamenti } from "@/lib/studio/prontezza";
 import IdeeProssimaAd, { type AdHome, type ConcorrenteHome } from "@/components/IdeeProssimaAd";
-import { angoliDalBanco } from "@/lib/studio/idee";
+import { angoliScrivibili } from "@/lib/studio/idee";
 import { durata } from "@/lib/adlibrary/conti";
 
 export const dynamic = "force-dynamic";
@@ -86,12 +86,7 @@ export default async function StudioPage() {
   // Dal banco si prendono le FRASI già scritte da ad (è quello che il campo
   // «angolo» vuole); una Bibbia scritta a righe libere ricade sulle righe.
   const banco = (angRes.data as { content: string | null } | null)?.content ?? "";
-  const dalBanco = angoliDalBanco(banco).map((a) => a.frase ?? a.nome).filter((x) => x.length > 12 && x.length < 220);
-  const angoliBibbia = [...new Set(dalBanco.length > 0 ? dalBanco :
-    banco.split("\n")
-      .map((r) => r.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "").trim())
-      .filter((r) => r.length > 12 && r.length < 220 && !r.startsWith("#")))
-  ].slice(0, 12);
+  const angoliBibbia = angoliScrivibili(banco, 12);
 
   // Le idee per la prossima ad: concorrenti e loro ads, con la durata vera
   // (data di Meta quando c'è, avvistamenti altrimenti — e lo si dice).
