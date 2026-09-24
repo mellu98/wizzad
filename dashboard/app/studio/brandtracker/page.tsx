@@ -64,10 +64,11 @@ export default async function BrandtrackerPage() {
 
   return (
     <>
-      {/* L'archivio ufficiale, sopra il tracker: e' la fonte che rende la
-          durata un fatto invece di un'inferenza sugli avvistamenti. */}
-      {abilitato && <AdLibraryPannello />}
+      {/* L'archivio ufficiale, subito sotto il titolo: e' la fonte che rende
+          la durata un fatto invece di un'inferenza sugli avvistamenti. Sopra
+          il titolo, la pagina si apriva su un pannello di configurazione. */}
       <Brandtracker
+      archivio={abilitato ? <AdLibraryPannello /> : null}
       brands={((brandsRes.data as BrandStato[]) ?? [])}
       ads={((adsRes.data as AdRiga[]) ?? [])}
       angoli={((angoliRes.data as AngoloRiga[]) ?? [])}

@@ -8571,7 +8571,7 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 /* Prossimo passo: una riga, un bottone */
 .sb-next {
   display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  margin: 10px 0 2px; padding: 10px 14px;
+  margin: 10px 0 14px; padding: 10px 14px;
   border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft);
 }
 .sb-next.coda { border-color: var(--border-strong); background: var(--surface); }

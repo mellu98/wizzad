@@ -46,10 +46,12 @@ const ETICHETTA: Record<string, string> = {
 };
 
 export default function Brandtracker({
-  brands, ads, angoli, arena, letture, oggi, abilitato,
+  brands, ads, angoli, arena, letture, oggi, abilitato, archivio,
 }: {
   brands: BrandStato[]; ads: AdRiga[]; angoli: AngoloRiga[]; arena: ArenaRiga[];
   letture: Record<number, Lettura>; oggi: string; abilitato: boolean;
+  /** il pannello dell'archivio Meta: sta sotto il titolo, non sopra */
+  archivio?: React.ReactNode;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(brands[0]?.id ?? null);
@@ -133,6 +135,8 @@ export default function Brandtracker({
           ogni fotografia è una riga, e la storia è ciò che rende il numero credibile.
         </p>
       </div>
+
+      {archivio}
 
       {!abilitato && (
         <div className="bt-piano">
