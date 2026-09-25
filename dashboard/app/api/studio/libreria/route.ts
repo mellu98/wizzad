@@ -5,6 +5,7 @@ import { cerca, cosaManca, orientamento, tagDedotti, type Media } from "@/lib/st
 import { schedaClip } from "@/lib/studio/scheda-ai";
 import { codiceClip, parlaDaTipologia, TIPOLOGIE } from "@/lib/studio/libreria";
 import { trascrivi } from "@/lib/studio/elevenlabs";
+import { classificaClip } from "@/lib/studio/classifica-ai";
 
 // La scheda automatica legge decine di clip con Claude, e l'upload trascrive
 // con Scribe: senza un tempo dichiarato la piattaforma taglia la richiesta a
@@ -126,7 +127,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   let body: {
-    azione?: "aggiorna" | "misura" | "registra_video" | "archivia" | "tag_dedotti" | "scheda_auto";
+    azione?: "aggiorna" | "misura" | "registra_video" | "archivia" | "tag_dedotti" | "scheda_auto" | "classifica";
+    /** classifica: i fotogrammi estratti nel browser, JPEG in base64 */
+    fotogrammi?: string[];
+    /** registra_video: il titolo è il nome del file, non una scelta */
+    titolo_da_file?: boolean;
     max?: number;
     id?: number; ids?: number[];
     titolo?: string; tag?: string[]; note?: string;
@@ -174,7 +179,12 @@ export async function POST(req: Request) {
       copione: (body.copione ?? "").trim() || null,
       qualita: body.qualita ?? "grezza",
       stato: body.stato ?? "da_usare",
-      meta: { origine: "caricato dal computer", durata_fonte: body.durata_s != null ? "misurata" : null },
+      meta: {
+        origine: "caricato dal computer", durata_fonte: body.durata_s != null ? "misurata" : null,
+        // «IMG_4412» non è un titolo che qualcuno ha scelto: la
+        // classificazione lo può sostituire, un titolo scritto a mano no.
+        titolo_da_file: body.titolo_da_file === true,
+      },
     };
     const { data, error } = await supabase.from("studio_assets").insert(riga).select(COLONNE).single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
@@ -309,6 +319,19 @@ export async function POST(req: Request) {
   // schedate solo dal loro prompt inglese riusa ZERO clip; le stesse, con un
   // titolo in italiano, le riusa tutte. Costa millesimi ed è testo, e si paga
   // una volta per clip.
+  // ── Una clip caricata si classifica da sola ─────────────────────────────
+  //
+  // I fotogrammi li guarda un modello (titolo, tag, tipo, chi, dove), se
+  // qualcuno parla lo dice la trascrizione del file. Solo i buchi: quello
+  // che una persona ha scritto resta. Regole in `classifica-clip.ts`.
+  if (body.azione === "classifica") {
+    if (!body.id) return NextResponse.json({ ok: false, error: "id mancante" }, { status: 400 });
+    const r = await classificaClip(Number(body.id), body.fotogrammi ?? []);
+    if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: r.status });
+    const { data } = await supabase.from("studio_assets").select(COLONNE).eq("id", body.id).eq("brand", brand).single();
+    return NextResponse.json({ ok: true, scritti: r.scritti, trascritta: r.trascritta, avviso: r.avviso, media: data ? scheda(data as unknown as Riga, 0) : null });
+  }
+
   if (body.azione === "scheda_auto") {
     const r = await schedaClip({ ids: body.ids, max: body.max });
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: 400 });

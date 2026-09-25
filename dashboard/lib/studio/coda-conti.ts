@@ -289,7 +289,11 @@ export function pianoAccodamento(
     // lei. Mezzo posto dopo: se i crediti finiscono a metà batch è meglio
     // avere il parlato senza inserti che gli inserti senza parlato.
     const pos = s.idx + (s.parent_scene_id ? 0.5 : 0);
-    if (!s.start_image_url && !frameInVolo.has(s.id)) voci.push({ scene_id: s.id, tipo: "immagine", ordine: pos });
+    // Una scena che ha già la clip non ha bisogno del frame: il frame serve
+    // solo a far PARTIRE una clip. Le scene riprese dalla libreria (voce fuori
+    // campo, inserti) arrivano con la clip e senza frame, e «Genera tutto»
+    // pagava un'immagine che nessuno avrebbe usato.
+    if (!s.start_image_url && !s.video_url && !frameInVolo.has(s.id)) voci.push({ scene_id: s.id, tipo: "immagine", ordine: pos });
     if (!s.video_url && !clipInVolo.has(s.id)) voci.push({ scene_id: s.id, tipo: "video", ordine: 1000 + pos });
   }
   return voci;
@@ -313,9 +317,9 @@ export type Pronta =
  */
 export function prontaPerAvvio(tipo: TipoVoce, s: Pick<ScenaCoda, "start_image_url" | "video_url" | "status">): Pronta {
   if (tipo === "immagine") {
-    return s.start_image_url
-      ? { esito: "inutile", motivo: "il frame c'è già" }
-      : { esito: "avvia" };
+    if (s.start_image_url) return { esito: "inutile", motivo: "il frame c'è già" };
+    if (s.video_url) return { esito: "inutile", motivo: "la clip c'è già: il frame non serve" };
+    return { esito: "avvia" };
   }
   if (tipo === "video") {
     if (s.video_url) return { esito: "inutile", motivo: "la clip c'è già" };

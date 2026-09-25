@@ -7,6 +7,7 @@ import { useT } from "@/components/LinguaProvider";
 import { verificaSpeech } from "@/lib/studio/prompting";
 import { VideoShade, ImgShade } from "@/components/Shade";
 import { leggiJson } from "@/lib/leggi-json";
+import { istantiFotogrammi } from "@/lib/studio/classifica-clip";
 
 // La libreria di tutto lo Studio.
 //
@@ -125,6 +126,42 @@ function misuraVideo(url: string): Promise<{ durata: number; w: number; h: numbe
   });
 }
 
+/**
+ * I fotogrammi da far guardare al modello, estratti QUI: il file è già nel
+ * browser (o raggiungibile dallo storage, che risponde con CORS aperto), e il
+ * server non esegue ffmpeg. JPEG a 512 px: bastano per dire cosa si vede e
+ * pesano poche decine di KB ciascuno. Un fotogramma che non si legge si salta;
+ * nessun fotogramma è un errore che si dice, non una scheda inventata.
+ */
+function fotogrammiDa(src: string, istanti: number[], remoto: boolean): Promise<string[]> {
+  return new Promise((risolvi) => {
+    const v = document.createElement("video");
+    v.muted = true; v.preload = "auto"; v.playsInline = true;
+    if (remoto) v.crossOrigin = "anonymous";
+    const out: string[] = [];
+    let i = 0;
+    const fine = () => { clearTimeout(timer); v.removeAttribute("src"); v.load(); risolvi(out); };
+    const timer = setTimeout(fine, 25_000);
+    const prossimo = () => {
+      if (i >= istanti.length) { fine(); return; }
+      v.currentTime = Math.min(istanti[i], Math.max(0, (v.duration || istanti[i]) - 0.05));
+    };
+    v.onseeked = () => {
+      try {
+        const w = 512, h = Math.round((v.videoHeight / Math.max(1, v.videoWidth)) * 512) || 512;
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d")?.drawImage(v, 0, 0, w, h);
+        out.push(c.toDataURL("image/jpeg", 0.72));
+      } catch { /* un fotogramma che non si legge (CORS, codec) si salta */ }
+      i += 1; prossimo();
+    };
+    v.onloadeddata = () => prossimo();
+    v.onerror = fine;
+    v.src = src;
+  });
+}
+
 /** Il formato dalle misure: una lettura, non una colonna. */
 function formatoDa(w?: number | null, h?: number | null): string | null {
   if (!w || !h) return null;
@@ -196,7 +233,20 @@ export default function StudioLibreria({
   const [schedaAperta, setSchedaAperta] = useState<number | null>(null);
   // Cosa sto caricando. Sta accanto al bottone e non dentro un pannello
   // perché decide due cose subito: se la clip parla, e se va trascritta.
-  const [tipoUpload, setTipoUpload] = useState("talking_head");
+  // «auto» di default: il tipo, il titolo e se qualcuno parla li riconosce
+  // la classificazione. Sceglierlo a mano resta possibile e vince.
+  const [tipoUpload, setTipoUpload] = useState("auto");
+
+  /** Classifica una clip: fotogrammi dal browser, il resto lo fa il server. */
+  async function classifica(id: number, src: string, durata: number | null, remoto: boolean): Promise<{ ok: boolean; avviso?: string | null; error?: string }> {
+    const foto = await fotogrammiDa(src, istantiFotogrammi(durata), remoto);
+    if (foto.length === 0) return { ok: false, error: "il browser non è riuscito a leggere il video per estrarre i fotogrammi" };
+    const j = await fetch("/api/studio/libreria", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ azione: "classifica", id, fotogrammi: foto }),
+    }).then(leggiJson).catch((e: unknown) => ({ ok: false, error: (e as Error).message }));
+    return j.ok ? { ok: true, avviso: j.avviso ?? null } : { ok: false, error: j.error ?? "classificazione non riuscita" };
+  }
   // Le misure scritte in questa sessione: la pagina è server-rendered e non
   // si ricarica a ogni misura, quindi la card legge da qui.
   const [misure, setMisure] = useState<Record<number, { durata_s: number; larghezza: number; altezza: number }>>({});
@@ -349,7 +399,8 @@ export default function StudioLibreria({
             const files = [...(e.target.files ?? [])];
             if (!files.length) return;
             setCaricando(true); setMsg(null);
-            let fatte = 0;
+            let fatte = 0, classificate = 0;
+            const nonClassificate: string[] = [];
             try {
               for (const f of files.slice(0, 12)) {
                 const firma = await fetch("/api/studio/upload", {
@@ -373,14 +424,15 @@ export default function StudioLibreria({
                     body: JSON.stringify({ azione: "url_pubblico", path: firma.path }),
                   }).then(leggiJson);
                   if (!pub.ok) throw new Error(pub.error ?? "URL non disponibile");
+                  const auto = tipoUpload === "auto";
                   const parlante = ["talking_head", "testimonianza"].includes(tipoUpload);
                   const regV = await fetch("/api/studio/libreria", {
                     method: "POST", headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                       azione: "registra_video", url: pub.url,
-                      titolo: f.name.replace(/\.[^.]+$/, ""), tag: ["girata"],
+                      titolo: f.name.replace(/\.[^.]+$/, ""), titolo_da_file: true, tag: ["girata"],
                       durata_s: m?.durata ?? null, larghezza: m?.w ?? null, altezza: m?.h ?? null,
-                      tipologia: tipoUpload,
+                      tipologia: auto ? undefined : tipoUpload,
                       // Su un parlato il copione si TRASCRIVE dal file: è il
                       // campo con cui lo ritrovi, e una battuta ricordata a
                       // memoria è un'altra battuta.
@@ -390,6 +442,18 @@ export default function StudioLibreria({
                   if (!regV.ok) throw new Error(regV.error ?? "registrazione non riuscita");
                   if (regV.avviso) setMsg(String(regV.avviso));
                   fatte += 1;
+                  // La classificazione: titolo, tag, tipo, chi e dove dai
+                  // fotogrammi, se parla dalla trascrizione. Se non riesce la
+                  // clip resta caricata, col motivo scritto.
+                  const idNuovo = Number((regV.media as { id?: number } | undefined)?.id);
+                  if (idNuovo) {
+                    const locale2 = URL.createObjectURL(f);
+                    const cl = await classifica(idNuovo, locale2, m?.durata ?? null, false);
+                    URL.revokeObjectURL(locale2);
+                    if (cl.ok) classificate += 1;
+                    else nonClassificate.push(`${f.name}: ${cl.error}`);
+                    if (cl.avviso) nonClassificate.push(`${f.name}: ${cl.avviso}`);
+                  }
                   continue;
                 }
                 const reg = await fetch("/api/studio/upload", {
@@ -399,9 +463,11 @@ export default function StudioLibreria({
                 if (!reg.ok) throw new Error(reg.error ?? "registrazione non riuscita");
                 fatte += 1;
               }
-              setMsg(fatte === 1
-                ? "Caricata. Apri «Scheda» per chi appare, angolo e data: sono i campi con cui la ritroverai."
-                : `${fatte} file caricati.`);
+              setMsg([
+                fatte === 1 ? "Caricata." : `${fatte} file caricati.`,
+                classificate ? `${classificate} ${classificate === 1 ? "clip classificata" : "clip classificate"} da sola: titolo, tag, tipo e se qualcuno parla. Controlla la «Scheda» e correggi quello che non torna.` : "",
+                nonClassificate.length ? `Da guardare: ${nonClassificate.join(" · ")}` : "",
+              ].filter(Boolean).join(" "));
               router.refresh();
             } catch (err) {
               setMsg(`${fatte ? `${fatte} caricate, poi ` : ""}errore: ${(err as Error).message}`);
@@ -412,6 +478,7 @@ export default function StudioLibreria({
           }} />
         <select className="lib-tipo-up" value={tipoUpload} onChange={(e) => setTipoUpload(e.target.value)}
           title="Cosa stai caricando: decide se la clip parla e se va trascritta">
+          <option value="auto">✦ Riconoscila da sola</option>
           {TIPOLOGIE.map((tp) => <option key={tp.id} value={tp.id}>{tp.label}</option>)}
         </select>
         <button type="button" className="lib-carica" disabled={caricando}
@@ -439,6 +506,30 @@ export default function StudioLibreria({
             router.refresh();
           }}>
           {t("Dai un nome alle clip")}
+        </button>
+        {/* Le clip caricate prima che esistesse la classificazione: si
+            guardano una per una (fotogrammi + trascrizione), dieci per giro. */}
+        <button type="button" className="lib-carica" disabled={caricando}
+          title="Guarda le clip che hai caricato e scrive titolo, tag, tipo e se qualcuno parla: così le nuove ads le ritrovano"
+          onClick={async () => {
+            setCaricando(true); setMsg(null);
+            try {
+              const l = await fetch("/api/studio/libreria?tipo=video").then(leggiJson);
+              if (!l.ok) { setMsg(l.error ?? "libreria non letta"); return; }
+              type M = { id: number; url: string; source: string | null; durata_s: number | null; meta: Record<string, unknown> | null };
+              const da = ((l.media as M[]) ?? []).filter((x) => x.source === "upload" && !x.meta?.classificata).slice(0, 10);
+              if (da.length === 0) { setMsg("Nessuna clip caricata da classificare: sono già tutte schedate."); return; }
+              let fatte = 0; const problemi: string[] = [];
+              for (const x of da) {
+                setMsg(`Guardo la clip ${fatte + problemi.length + 1} di ${da.length}…`);
+                const r = await classifica(x.id, x.url, x.durata_s, true);
+                if (r.ok) fatte += 1; else problemi.push(`#${x.id}: ${r.error}`);
+              }
+              setMsg(`${fatte} di ${da.length} clip classificate.${problemi.length ? ` Non riuscite: ${problemi.join(" · ")}` : ""}`);
+              router.refresh();
+            } finally { setCaricando(false); }
+          }}>
+          {t("✦ Classifica le mie clip")}
         </button>
         {/* L'archivio esce come foglio, nelle colonne che usi già: un
             magazzino che vive solo dentro questa pagina si ricopia a mano il

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { accodaProgetto, annullaCodaProgetto, avanzaCoda, statoCodaProgetto } from "@/lib/studio/coda";
+import { riusaPerInserti, testoRipresi } from "@/lib/studio/libreria-riuso";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -43,12 +44,16 @@ export async function POST(req: Request) {
   }
 
   if (body.azione === "accoda") {
+    // Prima di pagare gli inserti, il girato che c'è già: quelli che la
+    // libreria copre nascono fatti e il piano non li accoda. Un errore qui non
+    // ferma il lotto — si genera come sempre.
+    const lib = body.fase === "frame" ? { ripresi: [] } : await riusaPerInserti(BRAND, pid).catch(() => ({ ripresi: [] }));
     const r = await accodaProgetto(pid, { fase: body.fase === "frame" ? "frame" : "tutto" });
     if (!r.ok) return NextResponse.json(r, { status: 400 });
     // Il primo giro parte subito: chi preme deve vedere le prime generazioni
     // avviarsi, non aspettare che qualcos'altro spinga.
     const giro = await avanzaCoda(6);
-    return NextResponse.json({ ...r, avviate_subito: giro.avviate });
+    return NextResponse.json({ ...r, avviate_subito: giro.avviate, libreria: testoRipresi(lib.ripresi) });
   }
 
   // «Riprendi»: dopo una ricarica del fornitore, i rinvii della sospensione

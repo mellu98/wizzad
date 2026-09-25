@@ -742,7 +742,7 @@ export default function StudioBoard({
     // quanto costa, e ha ragione: la fiducia si costruisce dichiarando la
     // spesa, non nascondendola nel log a lavori partiti.
     {
-      const daImg = scene.filter((x) => !x.start_image_url && regiaScena(x) && x.status !== "ritocco").length;
+      const daImg = scene.filter((x) => !x.start_image_url && !x.video_url && regiaScena(x) && x.status !== "ritocco").length;
       const daClip = scene.filter((x) => !x.video_url && regiaScena(x) && x.status !== "ritocco").length;
       const daRid = scene.filter((x) => x.status === "ritocco").length;
       if (daImg + daClip + daRid === 0 && scene.length > 0) {
@@ -772,7 +772,7 @@ export default function StudioBoard({
 
       // Il conto del FORNITORE, prima di partire. Il tetto di Jarvis limita la
       // velocità di spesa; questo dice se ne uscirà qualcosa.
-      const senzaImmagine = scene.filter((s) => !s.start_image_url && regiaScena(s));
+      const senzaImmagine = scene.filter((s) => !s.start_image_url && !s.video_url && regiaScena(s));
       const daFare = Math.max(senzaImmagine.length, scene.filter((s) => !s.video_url && regiaScena(s)).length);
       if (daFare > 0) {
         const c = await post("/api/studio/genera", {
@@ -797,6 +797,7 @@ export default function StudioBoard({
         acc.clip ? `${acc.clip} ${t("clip")}` : "",
         acc.ridoppi ? `${acc.ridoppi} ${t("ridoppi")}` : "",
       ].filter(Boolean).join(" + ");
+      if (acc.libreria) scrivi(`↺ ${acc.libreria}`);
       scrivi(`In coda: ${voci || t("niente")} · ${acc.avviate_subito ?? 0} ${t("partite subito")}.`);
       // La capienza dichiarata dal server, sul BATCH intero: il muro dei
       // crediti a metà lotto si legge qui, prima — non si scopre dopo.
@@ -1978,7 +1979,7 @@ export default function StudioBoard({
                       void post("/api/studio/broll", {
                         azione: "aggiungi", progetto_id: progettoId, scena_id: s.id, testo,
                       }).then((j) => {
-                        if (j.ok) router.refresh();
+                        if (j.ok) { router.refresh(); if (j.libreria) setMsg(String(j.libreria)); }
                         else setMsg(`${t("Inserto non aggiunto")}: ${j.error ?? "?"}`);
                       });
                     }}

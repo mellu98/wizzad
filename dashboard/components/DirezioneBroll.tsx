@@ -57,9 +57,23 @@ export default function DirezioneBroll({ progettoId, onAggiorna }: {
       }).then(leggiJson);
       setMsg(j.ok
         ? j.creati > 0
-          ? `${j.creati} ${t("inserti aggiunti sotto le loro battute, nello Storyboard.")}${j.nota ? ` ${j.nota}` : ""}`
+          ? `${j.creati} ${t("inserti aggiunti sotto le loro battute, nello Storyboard.")}${j.libreria ? ` ${j.libreria}` : ""}${j.nota ? ` ${j.nota}` : ""}`
           : (j.nota ?? t("Nessun inserto: in quest'ad il parlato regge da solo."))
         : (j.error ?? t("Non riuscito")));
+      onAggiorna?.();
+    } finally { setBusy(false); }
+  }
+
+  // Gli inserti già nell'ad e ancora senza clip, cercati nel girato che hai:
+  // quello che c'è non si ripaga.
+  async function dallaLibreria() {
+    setBusy(true); setMsg(null);
+    try {
+      const j = await fetch("/api/studio/broll", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ azione: "libreria", progetto_id: progettoId }),
+      }).then(leggiJson);
+      setMsg(j.ok ? String(j.libreria ?? "") : (j.error ?? t("Non riuscito")));
       onAggiorna?.();
     } finally { setBusy(false); }
   }
@@ -87,6 +101,10 @@ export default function DirezioneBroll({ progettoId, onAggiorna }: {
         </div>
         <button className="tk-btn" type="button" disabled={busy} onClick={proponi}>
           {busy ? t("Cerco dove servono…") : `✦ ${t("Proponi gli inserti")}`}
+        </button>
+        <button className="tk-btn" type="button" disabled={busy} onClick={dallaLibreria}
+          title={t("Gli inserti senza clip prendono il girato che hai già in libreria, dove c'è qualcosa di abbastanza vicino: gratis")}>
+          {t("↺ Prendili dalla libreria")}
         </button>
         <span className="cst-nota">{t("L'AI ne propone solo dove c'è qualcosa da far vedere, e dice perché ha scartato gli altri: un inserto su una battuta emotiva toglie la faccia di chi parla.")}</span>
       </div>

@@ -161,6 +161,10 @@ prova("la scena senza regia si salta, come nel batch",
 prova("la scena in ritocco accoda il ridoppio, non una clip nuova",
   piano.some((v) => v.scene_id === 5 && v.tipo === "lipsync") &&
   !piano.some((v) => v.scene_id === 5 && v.tipo === "video"));
+prova("una scena con la clip ma senza frame (ripresa dalla libreria) non accoda un frame da pagare",
+  pianoAccodamento([{ id: 9, idx: 5, prompt: "regia", start_image_url: null, video_url: "lib.mp4", status: "done" }]).length === 0);
+prova("…e se il frame era già in coda, all'avvio è inutile",
+  prontaPerAvvio("immagine", { start_image_url: null, video_url: "lib.mp4", status: "done" }).esito === "inutile");
 // Col ridoppio in volo la scena resta in `ritocco` (stato-scena.ts): è il
 // volo a dire che non si riaccoda, o un secondo «Genera tutto» ne paga due.
 prova("ridoppio già in volo: non se ne accoda un secondo",

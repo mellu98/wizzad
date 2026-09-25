@@ -16,8 +16,11 @@ import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
 import { regolaInserto } from "@/lib/studio/broll-regole";
 import { deduciMani } from "@/lib/studio/mani";
+import { riusaPerInserti, testoRipresi } from "@/lib/studio/libreria-riuso";
 
-export type EsitoBroll = { ok: boolean; creati: number; nota?: string | null; error?: string };
+export type EsitoBroll = { ok: boolean; creati: number; nota?: string | null; error?: string;
+  /** gli inserti arrivati già fatti dalla libreria, detto in una riga */
+  libreria?: string | null };
 
 export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBroll> {
   const BRAND = await brandAttivo();
@@ -152,5 +155,9 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
   const { data, error } = await supabase.from("studio_scenes").insert(righe).select("id");
   if (error) return { ok: false, creati: 0, error: error.message };
 
-  return { ok: true, creati: ((data as unknown[]) ?? []).length, nota: blocco?.scartate ?? null };
+  // Prima di pagarli, la libreria: gli inserti che hanno già il girato
+  // schedato nascono fatti. Stessa funzione pura del percorso voce fuori campo.
+  const ids = ((data as { id: number }[]) ?? []).map((r) => r.id);
+  const lib = await riusaPerInserti(BRAND, pid, ids).catch(() => ({ ripresi: [] }));
+  return { ok: true, creati: ids.length, nota: blocco?.scartate ?? null, libreria: testoRipresi(lib.ripresi) };
 }

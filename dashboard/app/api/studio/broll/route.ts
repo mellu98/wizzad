@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { proponiBroll } from "@/lib/studio/broll";
 import { deduciMani } from "@/lib/studio/mani";
+import { riusaPerInserti, testoRipresi } from "@/lib/studio/libreria-riuso";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -58,7 +59,21 @@ export async function POST(req: Request) {
       status: "draft",
     }).select("id").single();
     if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, id: (data as { id: number }).id, mani: mani.mani, motivo: mani.motivo });
+    const id = (data as { id: number }).id;
+    // Prima di pagarlo, la libreria: se il girato c'è già, l'inserto nasce
+    // fatto. Un errore qui non toglie l'inserto — resta in bozza, come prima.
+    const lib = await riusaPerInserti(BRAND, pid, [id]).catch(() => ({ ripresi: [] }));
+    return NextResponse.json({ ok: true, id, mani: mani.mani, motivo: mani.motivo, libreria: testoRipresi(lib.ripresi) });
+  }
+
+  // ── Gli inserti ancora senza clip, cercati nella libreria ─────────────
+  if (body.azione === "libreria") {
+    const lib = await riusaPerInserti(await brandAttivo(), pid);
+    if (lib.errore) return NextResponse.json({ ok: false, error: lib.errore }, { status: 404 });
+    return NextResponse.json({
+      ok: true, ripresi: lib.ripresi.length,
+      libreria: testoRipresi(lib.ripresi) ?? "Nessun inserto trovato in libreria: niente di abbastanza vicino (o la libreria non ha clip mute schedate). Si generano come sempre.",
+    });
   }
 
   if (body.azione !== "proponi") {

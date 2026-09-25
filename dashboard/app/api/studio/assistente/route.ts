@@ -32,7 +32,18 @@ async function contestoBrandBreve(brand: string): Promise<string> {
 }
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+// Un turno può fare più passaggi col modello (leggi → agisci → rispondi), e
+// ognuno su un modello grande dura 20-40 secondi. Con 120 la piattaforma
+// tagliava il terzo passaggio a metà: la pagina riceveva una connessione
+// chiusa — «Failed to fetch» — e il lavoro fatto nei passaggi prima spariva.
+export const maxDuration = 300;
+
+/**
+ * Oltre questo non si comincia un passaggio nuovo: si consegna quello che
+ * c'è e si chiede se continuare. Lascia margine a un passaggio lungo (≈60 s)
+ * e agli strumenti, sotto i 300 della rotta.
+ */
+const TEMPO_MAX_MS = 190_000;
 
 // L'assistente dello Studio: una chat che FA le cose, non che le racconta.
 //
@@ -195,8 +206,17 @@ export async function POST(req: Request) {
   let domanda: Domanda | null = null;
   let proposti: Bottone[] = [];
 
+  const inizio = Date.now();
+  // L'ultimo testo scritto dal modello, anche a metà di un giro con
+  // strumenti: se ci si ferma per tempo, è quello che si consegna.
+  let ultimoTesto = "";
   try {
     for (let giro = 0; giro < 6; giro += 1) {
+      if (giro > 0 && Date.now() - inizio > TEMPO_MAX_MS) {
+        risposta = [ultimoTesto, "Mi fermo qui per non perdere quello che ho fatto: scrivimi «continua» e riprendo da questo punto."]
+          .filter(Boolean).join("\n\n");
+        break;
+      }
       const json = await chiamaClaude<{ error?: { message?: string }; content?: Block[]; usage?: { input_tokens?: number; output_tokens?: number }; stop_reason?: string }>({
         fonte: "studio-assistente", brand: BRAND, apiKey,
         body: { model, max_tokens: 2500, system, tools, tool_choice: { type: "auto" }, messages },
@@ -206,6 +226,7 @@ export async function POST(req: Request) {
       const content = json.content ?? [];
       const usi = content.filter((b) => b.type === "tool_use" && b.id && b.name);
       const testo = content.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n").trim();
+      if (testo) ultimoTesto = testo;
       if (usi.length === 0) { risposta = testo; break; }
 
       const risultati: { type: "tool_result"; tool_use_id: string; content: string; is_error?: boolean }[] = [];

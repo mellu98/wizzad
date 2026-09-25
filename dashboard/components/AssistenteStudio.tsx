@@ -19,10 +19,21 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { leggiJson } from "@/lib/leggi-json";
+import TestoRicco from "@/components/TestoRicco";
 import { FUNZIONI, testoPerStoria, type Bottone, type Domanda } from "@/lib/studio/assistente-conti";
 
 type Azione = { tool: string; input: Record<string, unknown>; esito: string; ok: boolean };
-type Msg = { role: "user" | "assistant"; testo: string; azioni?: Azione[]; errore?: boolean; domanda?: Domanda | null; bottoni?: Bottone[] };
+type Msg = { role: "user" | "assistant"; testo: string; azioni?: Azione[]; errore?: boolean; domanda?: Domanda | null; bottoni?: Bottone[]; riprovabile?: boolean };
+
+// «Failed to fetch» è la frase del browser, non una spiegazione: vuol dire
+// che la risposta non è mai arrivata (connessione caduta, richiesta tagliata
+// dalla piattaforma). Si dice cosa è successo e cosa fare.
+function erroreDiRete(e: unknown): string {
+  const m = e instanceof Error ? e.message : String(e);
+  return /failed to fetch|networkerror|load failed|network/i.test(m)
+    ? "La risposta non è arrivata: la connessione si è interrotta o il lavoro è durato troppo. Quello che era già stato fatto resta salvato — premi «Riprova»."
+    : m;
+}
 type Strumento = { nome: string; descrizione: string; scrittura: boolean; modulo: string | null; attivo: boolean };
 
 const CHIAVE = "jarvis:assistente";
@@ -62,10 +73,13 @@ export default function AssistenteStudio() {
 
   function aggiorna(m: Msg[]) { setMessaggi(m); scriviStoria(m); }
 
-  async function manda(t?: string) {
+  async function manda(t?: string, ripeti = false) {
     const msg = (t ?? testo).trim();
     if (!msg || busy) return;
-    const storia = [...messaggi, { role: "user" as const, testo: msg }];
+    // «Riprova» rimanda l'ultimo messaggio senza scriverlo due volte: si
+    // toglie la bolla d'errore e si riparte dalla stessa storia.
+    const base = ripeti ? messaggi.slice(0, -1) : messaggi;
+    const storia = ripeti ? base : [...base, { role: "user" as const, testo: msg }];
     aggiorna(storia); setTesto(""); setBusy(true);
     try {
       const r = await leggiJson(await fetch("/api/studio/assistente", {
@@ -74,10 +88,10 @@ export default function AssistenteStudio() {
       }));
       const risposta: Msg = r.ok
         ? { role: "assistant", testo: r.risposta ?? "", azioni: r.azioni, domanda: r.domanda ?? null, bottoni: r.bottoni ?? [] }
-        : { role: "assistant", testo: r.error ?? "Errore", azioni: r.azioni, errore: true };
+        : { role: "assistant", testo: erroreDiRete(r.error ?? "Errore"), azioni: r.azioni, errore: true, riprovabile: true };
       aggiorna([...storia, risposta]);
     } catch (e) {
-      aggiorna([...storia, { role: "assistant", testo: e instanceof Error ? e.message : String(e), errore: true }]);
+      aggiorna([...storia, { role: "assistant", testo: erroreDiRete(e), errore: true, riprovabile: true }]);
     } finally { setBusy(false); }
   }
 
@@ -119,7 +133,15 @@ export default function AssistenteStudio() {
         <div className="ast-msgs" aria-live="polite">
           {messaggi.map((m, i) => (
             <div key={i} className={`ast-msg ${m.role} ${m.errore ? "err" : ""}`}>
-              {m.testo && <div className="ast-testo">{m.testo}</div>}
+              {m.testo && <div className="ast-testo">{m.role === "assistant" && !m.errore ? <TestoRicco testo={m.testo} /> : m.testo}</div>}
+              {m.errore && m.riprovabile && m === ultimo && (
+                <div className="ast-bottoni">
+                  <button type="button" className="btn primary" disabled={busy}
+                    onClick={() => { const u = [...messaggi].reverse().find((x) => x.role === "user"); if (u) void manda(u.testo, true); }}>
+                    Riprova
+                  </button>
+                </div>
+              )}
               {m.domanda && (
                 <div className="ast-domanda">
                   <b>{m.domanda.domanda}</b>
