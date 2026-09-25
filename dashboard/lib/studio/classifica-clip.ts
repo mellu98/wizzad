@@ -82,6 +82,16 @@ export function normalizzaClassifica(raw: unknown): Classifica {
 }
 
 /**
+ * Scribe che rifiuta il file perché «non è audio riproducibile» su un video
+ * che il browser apre benissimo vuol dire una cosa sola: il video non ha una
+ * traccia audio. Le clip generate mute (Wan, inserti) sono tutte così — e una
+ * clip senza audio è muta per definizione, non «da verificare».
+ */
+export function senzaTracciaAudio(errore: string | null | undefined): boolean {
+  return /invalid_audio|corrupted|no audio|does not contain (an )?audio|audio stream/i.test(String(errore ?? ""));
+}
+
+/**
  * Se qualcuno parla, dalla trascrizione del file.
  *
  * - trascritta con almeno tre parole → parla;
@@ -90,7 +100,9 @@ export function normalizzaClassifica(raw: unknown): Classifica {
  *   b-roll un parlato, ma nemmeno lo rende sicuro;
  * - non trascritta → non si sa.
  */
-export function parlaDaTrascrizione(t: { trascritta: boolean; testo?: string | null }): boolean | null {
+export function parlaDaTrascrizione(t: { trascritta: boolean; testo?: string | null; senzaAudio?: boolean }): boolean | null {
+  // Senza traccia audio nessuno può parlare: è la prova più forte di tutte.
+  if (t.senzaAudio) return false;
   if (!t.trascritta) return null;
   const parole = String(t.testo ?? "").trim().split(/\s+/).filter((p) => /[\p{L}\p{N}]/u.test(p)).length;
   if (parole === 0) return false;
@@ -116,7 +128,7 @@ export type SchedaAttuale = {
 export function patchDaClassifica(
   att: SchedaAttuale,
   c: Classifica,
-  voce: { trascritta: boolean; testo?: string | null },
+  voce: { trascritta: boolean; testo?: string | null; senzaAudio?: boolean },
 ): Record<string, unknown> {
   const p: Record<string, unknown> = {};
   const titoloDaFile = att.meta?.titolo_da_file === true;
@@ -142,7 +154,7 @@ export function patchDaClassifica(
     titolo_da_file: titoloDaFile && !p.titolo,
     // Da dove viene ogni campo: una scheda automatica si corregge meglio se
     // sai che è automatica.
-    classifica_fonte: { vista: "fotogrammi", parlato: voce.trascritta ? "trascrizione" : "tipo" },
+    classifica_fonte: { vista: "fotogrammi", parlato: voce.senzaAudio ? "senza traccia audio" : voce.trascritta ? "trascrizione" : "tipo" },
   };
   return p;
 }

@@ -7,7 +7,7 @@
  * piano. Qui si prova che la classificazione riempie i buchi — e solo quelli.
  */
 
-import { istantiFotogrammi, normalizzaClassifica, parlaDaTrascrizione, patchDaClassifica, type SchedaAttuale } from "../lib/studio/classifica-clip";
+import { istantiFotogrammi, normalizzaClassifica, parlaDaTrascrizione, patchDaClassifica, senzaTracciaAudio, type SchedaAttuale } from "../lib/studio/classifica-clip";
 import { cerca, pianoLibreria, type Media } from "../lib/studio/libreria";
 
 let ok = 0, ko = 0;
@@ -39,6 +39,15 @@ prova("tre parole o più: parla", parlaDaTrascrizione({ trascritta: true, testo:
 prova("trascritta e vuota: muta — la prova che serve alla voce fuori campo", parlaDaTrascrizione({ trascritta: true, testo: "" }) === false);
 prova("un «ok» di sottofondo: non si decide", parlaDaTrascrizione({ trascritta: true, testo: "ok" }) === null);
 prova("non trascritta: non si sa", parlaDaTrascrizione({ trascritta: false }) === null);
+// Misurato dal vivo: su una clip Wan muta Scribe risponde così.
+const scribe = 'Scribe HTTP 400: {"detail":{"type":"validation_error","code":"invalid_audio","message":"File is corrupted. Please ensure it is playable audio."}}';
+prova("«invalid_audio» di Scribe = il video non ha traccia audio", senzaTracciaAudio(scribe));
+prova("…e una clip senza audio è muta", parlaDaTrascrizione({ trascritta: false, senzaAudio: true }) === false);
+prova("un errore di rete non è «senza audio»", !senzaTracciaAudio("fetch failed") && !senzaTracciaAudio(null));
+const senzaAudio = patchDaClassifica({ titolo: null, tag: [], tipologia: null, soggetto: null, luogo: null, note: null, parlato: null, copione: null, meta: {} },
+  normalizzaClassifica({ tipologia: "dimostrazione" }), { trascritta: false, senzaAudio: true });
+prova("anche se il tipo non decide, senza audio è muta — e la fonte lo dice",
+  senzaAudio.parlato === false && ((senzaAudio.meta as { classifica_fonte: { parlato: string } }).classifica_fonte.parlato === "senza traccia audio"));
 
 sezione("SI RIEMPIONO I BUCHI, NON SI CORREGGE UNA PERSONA");
 const vuota: SchedaAttuale = { titolo: "IMG_4412", tag: ["girata"], tipologia: null, soggetto: null, luogo: null, note: null, parlato: null, copione: null, meta: { titolo_da_file: true } };

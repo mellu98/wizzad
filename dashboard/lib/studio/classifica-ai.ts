@@ -5,7 +5,7 @@ import { resolveCreds } from "@/lib/integrations";
 import { chiamaClaude } from "@/lib/claude";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 import { TIPOLOGIE } from "@/lib/studio/libreria";
-import { normalizzaClassifica, patchDaClassifica, type SchedaAttuale } from "@/lib/studio/classifica-clip";
+import { normalizzaClassifica, patchDaClassifica, senzaTracciaAudio, type SchedaAttuale } from "@/lib/studio/classifica-clip";
 
 // Classificare una clip caricata: i fotogrammi li guarda un modello, se
 // qualcuno parla lo dice la trascrizione del file. Le regole (cosa si scrive,
@@ -50,12 +50,15 @@ export async function classificaClip(id: number, fotogrammi: string[]): Promise<
   // Scribe è l'abbonamento flat di ElevenLabs. Se non risponde la clip si
   // classifica lo stesso, e il parlato resta al tipo riconosciuto — con
   // l'avviso, perché è l'unico campo che decide se entra in una VSL.
-  let voce: { trascritta: boolean; testo?: string | null } = { trascritta: false };
+  let voce: { trascritta: boolean; testo?: string | null; senzaAudio?: boolean } = { trascritta: false };
   let avviso: string | null = null;
   if (riga.parlato == null) {
     const tr = await trascrivi(riga.url).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : String(e), testo: null }));
     if (tr.ok) voce = { trascritta: true, testo: tr.testo ?? "" };
-    else avviso = `Non trascritta (${tr.error ?? "Scribe non ha risposto"}): se qualcuno parla l'ho dedotto dal tipo di clip.`;
+    else if (senzaTracciaAudio(tr.error)) {
+      voce = { trascritta: false, senzaAudio: true };
+      avviso = "La clip non ha una traccia audio: segnata muta.";
+    } else avviso = `Non trascritta (${String(tr.error ?? "Scribe non ha risposto").slice(0, 160)}): se qualcuno parla l'ho dedotto dal tipo di clip.`;
   }
 
   const acc = await supabase.from("accounts").select("name").eq("brand", BRAND).maybeSingle();
@@ -81,7 +84,7 @@ export async function classificaClip(id: number, fotogrammi: string[]): Promise<
   const testo = [
     "Questi sono fotogrammi presi dall'inizio, dal centro e dalla fine della stessa clip video.",
     marca ? `È materiale del brand «${marca}»: se si vede il suo prodotto, chiamalo «il prodotto» o col nome che si legge sulla confezione.` : "",
-    voce.trascritta ? (String(voce.testo ?? "").trim() ? `Nella clip qualcuno dice: «${String(voce.testo).slice(0, 600)}»` : "Nella clip nessuno parla (trascrizione vuota).") : "",
+    voce.senzaAudio ? "La clip non ha audio." : voce.trascritta ? (String(voce.testo ?? "").trim() ? `Nella clip qualcuno dice: «${String(voce.testo).slice(0, 600)}»` : "Nella clip nessuno parla (trascrizione vuota).") : "",
     "Scrivi SOLO quello che si vede: niente benefici, niente emozioni inventate, niente nomi che non si leggono. Un tag inventato è peggio di un tag mancante, perché la ricerca ci crede.",
   ].filter(Boolean).join("\n");
 
