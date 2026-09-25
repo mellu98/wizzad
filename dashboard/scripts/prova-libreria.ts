@@ -10,7 +10,7 @@
 import {
   orientamento, scarto, cerca, pianoLibreria, pianoConScelte, cosaManca, tagDedotti, somiglianza,
   codiceClip, parlaDaTipologia, TIPOLOGIE,
-  SOGLIA_RIUSO, type Media, type Beat,
+  SOGLIA_RIUSO, SOGLIA_PERTINENZA, type Media, type Beat,
 } from "../lib/studio/libreria";
 
 let ok = 0, ko = 0;
@@ -226,9 +226,15 @@ sezione("LA RICERCA CONFRONTA CONCETTI, NON PAROLE IDENTICHE");
 {
   // Il caso misurato dal vivo il 25/09: la clip giusta restava al 29%.
   const beat = "La sera lo lasci sul comodino, pronto per la notte";
-  const comodino = clip({ id: 2272, titolo: "Bite notturno trasparente a due archi sul comodino", tag: [] });
-  prova("«notte» e «notturno» sono la stessa cosa: sopra la soglia di riuso",
-    somiglianza(beat, comodino.titolo!) >= SOGLIA_RIUSO);
+  // Titolo e tag come stanno davvero in libreria: più una scheda è ricca,
+  // più Dice da solo la puniva.
+  const comodino = clip({ id: 2272, titolo: "Bite notturno trasparente a due archi sul comodino", tag: ["dimostrazione", "muta", "prodotto", "bite", "comodino", "notte", "macro"] });
+  prova("«notte» e «notturno» sono parenti: col solo titolo la clip è almeno fra le vicine",
+    somiglianza(beat, comodino.titolo!) >= SOGLIA_PERTINENZA);
+  prova("«denti» non è «dentista»: la poltrona del dentista non copre «i denti non si toccano»",
+    somiglianza("Lo metti, e i denti non si toccano più", "POV dalla poltrona del dentista che si china dentista studio") < SOGLIA_RIUSO);
+  prova("…anche con tutti i tag della scheda: una clip descritta meglio non viene punita",
+    somiglianza(beat, `${comodino.titolo} ${comodino.tag!.join(" ")}`) >= SOGLIA_RIUSO);
   prova("…quindi il piano la riprende",
     pianoLibreria([{ idx: 4, testo: beat, secondi: 5 }], [comodino], { formato: "9:16", voceFuoriCampo: true }).riusate === 1);
   prova("articoli e preposizioni non contano: due frasi fatte solo di quelle non si somigliano",

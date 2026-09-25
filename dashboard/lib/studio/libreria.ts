@@ -34,18 +34,41 @@ function radici(testo: string): Set<string> {
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .split(/\s+/)
     .filter((p) => p.length > 1 && !VUOTE.has(p))
-    // Una radice di quattro lettere: grossolana di proposito. Una ricerca che
-    // ordina candidati per chi poi guarda la miniatura regge qualche
-    // collisione; non regge perdere la clip giusta per un suffisso.
-    .map((p) => (p.length > 4 ? p.slice(0, 4) : p)));
+    // Via la desinenza, non le lettere: «denti» → dent, «mascelle» → mascell.
+    // Tagliare a quattro lettere faceva di «denti» e «dentista» la stessa
+    // parola, e «i denti non si toccano» pescava la poltrona del dentista.
+    .map((p) => (p.length > 4 ? p.replace(/[aeiou]+$/, "") : p)));
 }
-/** Dice sulle radici, senza parole vuote: 1 = stessi concetti, 0 = niente in comune. */
+
+/**
+ * Quanto una radice del beat è presente nella clip: 1 se c'è uguale, ½ se
+ * una è l'inizio dell'altra («nott» / «notturn», «dent» / «dentist») — stessa
+ * famiglia di parole, non per forza la stessa cosa — 0 altrimenti.
+ */
+function presenza(r: string, B: Set<string>): number {
+  if (B.has(r)) return 1;
+  if (r.length < 4) return 0;
+  for (const x of B) if (x.length >= 4 && (x.startsWith(r) || r.startsWith(x))) return 0.5;
+  return 0;
+}
+
+/**
+ * Quanto la clip `b` parla di quello che dice il beat `a`: la media fra la
+ * **copertura** del beat (quante delle sue parole la clip ha) e Dice.
+ *
+ * Dice da solo puniva le clip schedate meglio: più tag ha una scheda, più il
+ * denominatore cresce, e la clip col bite sul comodino — «dimostrazione,
+ * muta, prodotto, bite, comodino, notte, macro» — scendeva sotto una clip
+ * senza tag che diceva meno. La copertura guarda dal lato del beat, che è la
+ * domanda vera; Dice resta nella media perché una clip che contiene TUTTO il
+ * vocabolario non vinca su tutto.
+ */
 export function somiglianza(a: string, b: string): number {
   const A = radici(a), B = radici(b);
   if (A.size === 0 || B.size === 0) return 0;
   let comuni = 0;
-  for (const x of A) if (B.has(x)) comuni++;
-  return (2 * comuni) / (A.size + B.size);
+  for (const x of A) comuni += presenza(x, B);
+  return (comuni / A.size + (2 * comuni) / (A.size + B.size)) / 2;
 }
 
 // ─────────────────────────────────────────────────────────────
