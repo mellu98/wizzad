@@ -8,7 +8,7 @@
 // e lo si scopre guardando il render.
 
 import {
-  orientamento, scarto, cerca, pianoLibreria, pianoConScelte, cosaManca, tagDedotti,
+  orientamento, scarto, cerca, pianoLibreria, pianoConScelte, cosaManca, tagDedotti, somiglianza,
   codiceClip, parlaDaTipologia, TIPOLOGIE,
   SOGLIA_RIUSO, type Media, type Beat,
 } from "../lib/studio/libreria";
@@ -220,6 +220,22 @@ sezione("LE SCELTE DI CHI MONTA, SCENA PER SCENA");
   const sparita = pianoConScelte(piano, { 2: 999 }, lib, opz);
   prova("una clip non più in libreria: resta la proposta, con l'avviso", sparita.avvisi.some((a) => /non è più in libreria/.test(a)));
   prova("senza scelte il piano resta identico", pianoConScelte(piano, {}, lib, opz).voci.map((v) => v.esito).join() === piano.voci.map((v) => v.esito).join());
+}
+
+sezione("LA RICERCA CONFRONTA CONCETTI, NON PAROLE IDENTICHE");
+{
+  // Il caso misurato dal vivo il 25/09: la clip giusta restava al 29%.
+  const beat = "La sera lo lasci sul comodino, pronto per la notte";
+  const comodino = clip({ id: 2272, titolo: "Bite notturno trasparente a due archi sul comodino", tag: [] });
+  prova("«notte» e «notturno» sono la stessa cosa: sopra la soglia di riuso",
+    somiglianza(beat, comodino.titolo!) >= SOGLIA_RIUSO);
+  prova("…quindi il piano la riprende",
+    pianoLibreria([{ idx: 4, testo: beat, secondi: 5 }], [comodino], { formato: "9:16", voceFuoriCampo: true }).riusate === 1);
+  prova("articoli e preposizioni non contano: due frasi fatte solo di quelle non si somigliano",
+    somiglianza("la del per sul con", "il della nel dal alla") === 0);
+  prova("una clip con una persona che si tocca la mascella non basta per «al mattino la mascella è sciolta»",
+    somiglianza("Al mattino la mascella è sciolta", "Ben seduto sul letto si tocca la mascella") < SOGLIA_RIUSO);
+  prova("niente in comune: zero", somiglianza("Lo metti, e i denti non si toccano più", "Bite in silicone a U in piedi sul tavolo") === 0);
 }
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);

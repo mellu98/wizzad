@@ -13,7 +13,40 @@
 // riproducendola (`scripts/prova-libreria.ts`), non guardando un montaggio
 // venuto male.
 
-import { somiglianza } from "./variante";
+// La somiglianza della RICERCA non è quella della variante. La variante
+// chiede «è la stessa battuta?» e vuole parole identiche; la ricerca chiede
+// «questa clip parla di quello che dice il beat?», e lì «notte» e «notturno»
+// sono la stessa cosa, mentre «la», «sul», «per» non dicono niente ma
+// pesavano come «comodino». Misurato su un copione vero: «La sera lo lasci
+// sul comodino, pronto per la notte» contro «Bite notturno trasparente sul
+// comodino» faceva 29%, un punto sotto la soglia — la clip giusta restava
+// fra quelle da generare.
+const VUOTE = new Set([
+  "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "di", "del", "della", "dei", "delle", "dello", "degli",
+  "a", "al", "alla", "ai", "alle", "allo", "da", "dal", "dalla", "dai", "in", "nel", "nella", "nei", "nelle",
+  "su", "sul", "sulla", "sui", "sulle", "per", "con", "tra", "fra", "e", "ed", "o", "ma", "che", "non", "si",
+  "ti", "mi", "ci", "vi", "ne", "se", "è", "e'", "sono", "questo", "questa", "quello", "quella", "come", "piu",
+  "the", "a", "an", "of", "on", "in", "at", "to", "and", "with", "for", "from", "by", "is", "its",
+]);
+function radici(testo: string): Set<string> {
+  return new Set((testo ?? "").toLowerCase()
+    .normalize("NFD").replace(/\p{Diacritic}/gu, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((p) => p.length > 1 && !VUOTE.has(p))
+    // Una radice di quattro lettere: grossolana di proposito. Una ricerca che
+    // ordina candidati per chi poi guarda la miniatura regge qualche
+    // collisione; non regge perdere la clip giusta per un suffisso.
+    .map((p) => (p.length > 4 ? p.slice(0, 4) : p)));
+}
+/** Dice sulle radici, senza parole vuote: 1 = stessi concetti, 0 = niente in comune. */
+export function somiglianza(a: string, b: string): number {
+  const A = radici(a), B = radici(b);
+  if (A.size === 0 || B.size === 0) return 0;
+  let comuni = 0;
+  for (const x of A) if (B.has(x)) comuni++;
+  return (2 * comuni) / (A.size + B.size);
+}
 
 // ─────────────────────────────────────────────────────────────
 // Cosa sappiamo di un pezzo di girato
