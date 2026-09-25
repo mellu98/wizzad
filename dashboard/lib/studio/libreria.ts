@@ -411,6 +411,80 @@ export function pianoLibreria(
   };
 }
 
+/**
+ * La scelta di una persona sopra il piano, scena per scena.
+ *
+ * Il piano propone; chi monta decide. Per ogni beat: un **id** di libreria
+ * («usa questa») oppure `"genera"` («la faccio nuova, anche se c'è»). Le
+ * scelte non passano per fiducia: arrivano dal browser, quindi ogni clip
+ * scelta ripassa dagli stessi filtri del piano (`scarto`) — una clip che
+ * parla sotto una voce fuori campo resta fuori anche se l'hai cliccata, e lo
+ * si dice — e la stessa clip non può coprire due beat.
+ *
+ * I beat senza scelta tengono la proposta del piano, ma senza rubare una clip
+ * che una persona ha assegnato a un altro beat: le scelte vengono prima.
+ */
+export function pianoConScelte(
+  piano: PianoLibreria,
+  scelte: Record<number, number | "genera">,
+  libreria: Media[],
+  opts: {
+    formato?: Orientamento | null; stile?: string | null;
+    voceFuoriCampo?: boolean; pubblica?: boolean; costoClip?: number;
+  } = {},
+): PianoLibreria & { avvisi: string[] } {
+  const avvisi: string[] = [];
+  const perId = new Map(libreria.map((m) => [m.id, m]));
+  const presi = new Set<number>();
+  const decise = new Map<number, VoceDelPiano>();
+
+  // 1) Le scelte esplicite, in ordine di beat.
+  for (const v of piano.voci) {
+    const sc = scelte[v.idx];
+    if (sc === undefined) continue;
+    if (sc === "genera") {
+      decise.set(v.idx, { idx: v.idx, testo: v.testo, secondi: v.secondi, esito: "genera", motivo: "scelta tua: si fa nuova", vicine: [] });
+      continue;
+    }
+    const m = perId.get(Number(sc));
+    const perche = m
+      ? scarto(m, {
+          testo: v.testo, secondi: null, formato: opts.formato ?? null, stile: opts.stile ?? null,
+          voceFuoriCampo: opts.voceFuoriCampo !== false, pubblica: opts.pubblica, esclusi: [...presi],
+        })
+      : "non è una clip";
+    if (!m || perche) {
+      avvisi.push(`Scena ${v.idx}: la clip scelta non può stare qui (${m ? perche : "non è più in libreria"}), resta la proposta del piano.`);
+      continue;
+    }
+    presi.add(m.id);
+    decise.set(v.idx, { idx: v.idx, testo: v.testo, secondi: v.secondi, esito: "riuso", media: m, punteggio: 1, alternative: [] });
+  }
+
+  // 2) Le proposte del piano per gli altri beat, senza doppioni.
+  const voci: VoceDelPiano[] = piano.voci.map((v) => {
+    const d = decise.get(v.idx);
+    if (d) return d;
+    if (v.esito === "riuso" && presi.has(v.media.id)) {
+      const alt = v.alternative.find((a) => !presi.has(a.id));
+      if (alt) { presi.add(alt.id); return { ...v, media: alt, alternative: v.alternative.filter((a) => a.id !== alt.id) }; }
+      return { idx: v.idx, testo: v.testo, secondi: v.secondi, esito: "genera", motivo: "la clip proposta l'hai messa su un'altra scena", vicine: [] };
+    }
+    if (v.esito === "riuso") presi.add(v.media.id);
+    return v;
+  });
+
+  const riusate = voci.filter((v) => v.esito === "riuso").length;
+  const costoClip = opts.costoClip ?? 0;
+  return {
+    voci, riusate, avvisi,
+    daGenerare: voci.length - riusate,
+    secondiRiusati: voci.filter((v) => v.esito === "riuso").reduce((t, v) => t + v.secondi, 0),
+    costo: Math.round((voci.length - riusate) * costoClip * 100) / 100,
+    costoSenzaLibreria: Math.round(voci.length * costoClip * 100) / 100,
+  };
+}
+
 // ─────────────────────────────────────────────────────────────
 // La scheda: cosa manca per poterla usare
 // ─────────────────────────────────────────────────────────────

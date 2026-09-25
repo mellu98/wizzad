@@ -8,7 +8,7 @@
 // e lo si scopre guardando il render.
 
 import {
-  orientamento, scarto, cerca, pianoLibreria, cosaManca, tagDedotti,
+  orientamento, scarto, cerca, pianoLibreria, pianoConScelte, cosaManca, tagDedotti,
   codiceClip, parlaDaTipologia, TIPOLOGIE,
   SOGLIA_RIUSO, type Media, type Beat,
 } from "../lib/studio/libreria";
@@ -176,6 +176,50 @@ prova("ogni tipologia del catalogo ha un'etichetta leggibile",
   prova("…e anche per chi appare", cerca([th], { testo: "le clip di Gaia", voceFuoriCampo: false }).length === 1);
   prova("ma resta fuori da una VSL a voce fuori campo: parla",
     scarto(th, { testo: "alito", voceFuoriCampo: true }) === "parla");
+}
+
+sezione("LE SCELTE DI CHI MONTA, SCENA PER SCENA");
+{
+  const lib = [
+    clip({ id: 10, titolo: "bite sul comodino, macro notturna" }),
+    clip({ id: 11, titolo: "bite nella custodia sul comodino", tag: ["bite", "custodia"] }),
+    clip({ id: 12, titolo: "donna che parla in camera", parlato: true }),
+    clip({ id: 13, titolo: "dentista che mostra un preventivo", tag: ["dentista", "preventivo"] }),
+  ];
+  const beats: Beat[] = [
+    { idx: 1, testo: "la sera il bite resta sul comodino", secondi: 5 },
+    { idx: 2, testo: "il preventivo del dentista era di 450 euro", secondi: 5 },
+    { idx: 3, testo: "una cosa che nessuno ha girato", secondi: 5 },
+  ];
+  const opz = { formato: "9:16" as const, voceFuoriCampo: true, costoClip: 0.7 };
+  const piano = pianoLibreria(beats, lib, opz);
+  const base1 = piano.voci.find((v) => v.idx === 1);
+  prova("il piano propone una clip per il comodino", base1?.esito === "riuso");
+
+  const nuova = pianoConScelte(piano, { 1: "genera" }, lib, opz);
+  prova("«generala nuova» vince sulla proposta", nuova.voci.find((v) => v.idx === 1)?.esito === "genera");
+  prova("…e il conto si aggiorna", nuova.daGenerare === piano.daGenerare + 1 && nuova.costo > piano.costo);
+
+  const cambiata = pianoConScelte(piano, { 1: 11 }, lib, opz);
+  const v1 = cambiata.voci.find((v) => v.idx === 1);
+  prova("«usa questa» mette la clip scelta", v1?.esito === "riuso" && v1.media.id === 11);
+
+  const forzata = pianoConScelte(piano, { 3: 13 }, lib, opz);
+  prova("si può usare una clip anche dove il piano avrebbe generato", forzata.voci.find((v) => v.idx === 3)?.esito === "riuso");
+  prova("…e allora il beat che la voleva ne prende un'altra o si genera, mai la stessa due volte",
+    new Set(forzata.voci.filter((v) => v.esito === "riuso").map((v) => (v as { media: Media }).media.id)).size
+      === forzata.voci.filter((v) => v.esito === "riuso").length);
+
+  const parla = pianoConScelte(piano, { 3: 12 }, lib, opz);
+  prova("una clip che parla non passa sotto la voce fuori campo nemmeno se cliccata",
+    parla.voci.find((v) => v.idx === 3)?.esito !== "riuso" || (parla.voci.find((v) => v.idx === 3) as { media: Media }).media.id !== 12);
+  prova("…e lo si dice", parla.avvisi.some((a) => /parla/.test(a)));
+
+  const doppia = pianoConScelte(piano, { 1: 10, 3: 10 }, lib, opz);
+  prova("la stessa clip su due scene: la seconda scelta non passa", doppia.avvisi.some((a) => /Scena 3/.test(a)));
+  const sparita = pianoConScelte(piano, { 2: 999 }, lib, opz);
+  prova("una clip non più in libreria: resta la proposta, con l'avviso", sparita.avvisi.some((a) => /non è più in libreria/.test(a)));
+  prova("senza scelte il piano resta identico", pianoConScelte(piano, {}, lib, opz).voci.map((v) => v.esito).join() === piano.voci.map((v) => v.esito).join());
 }
 
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko`);

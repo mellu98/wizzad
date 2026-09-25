@@ -25,6 +25,20 @@ type Avatar = { id: number; name: string; reference_urls: string[] | null };
 const eur = (v: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(v);
 
 type Scena = { idx: number; testo: string; durata: number; parole: number; conVolto: boolean; avviso?: string };
+type ClipLib = { id: number; codice: string; url: string; titolo: string | null; durata_s: number | null; source: string | null; punteggio?: number; copre?: boolean };
+type VocePagina =
+  | { idx: number; esito: "riuso"; testo: string; secondi: number; media: ClipLib; alternative: ClipLib[]; punteggio: number }
+  | { idx: number; esito: "genera"; testo: string; secondi: number; motivo: string; vicine: ClipLib[] };
+type PianoPagina = { riusate: number; daGenerare: number; costo: number; costoSenzaLibreria: number; voci: VocePagina[]; avvisi?: string[] };
+
+/** La clip in miniatura: si vede cosa si sta riprendendo, prima di deciderlo. */
+function Anteprima({ c }: { c: ClipLib }) {
+  return (
+    <video className="pgd-clip" src={`${c.url}#t=0.5`} muted playsInline preload="metadata"
+      onMouseEnter={(e) => { void e.currentTarget.play().catch(() => {}); }}
+      onMouseLeave={(e) => { e.currentTarget.pause(); }} />
+  );
+}
 
 const MODI = [
   {
@@ -86,10 +100,13 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
   // Cosa di questa VSL è già girato. Si guarda PRIMA di creare le scene,
   // perché è il numero che cambia la decisione: un'ad in cui metà delle clip
   // esistono già costa metà, e nessun'altra schermata lo dice.
-  const [libreria, setLibreria] = useState<{
-    riusate: number; daGenerare: number; costo: number; costoSenzaLibreria: number;
-    voci: { idx: number; esito: string; testo: string; motivo?: string; media?: { id: number; url: string; titolo: string | null } }[];
-  } | null>(null);
+  const [libreria, setLibreria] = useState<PianoPagina | null>(null);
+  // Le decisioni di chi monta, scena per scena: un id di libreria («usa
+  // questa») o "genera» («falla nuova»). Il piano si ricalcola sul server a
+  // ogni scelta — è testo, non costa — così quello che vedi è quello che
+  // «Crea l'ad» farà, con le stesse regole (niente clip che parlano, niente
+  // doppioni).
+  const [scelte, setScelte] = useState<Record<number, number | "genera">>({});
   const [usaLibreria, setUsaLibreria] = useState(true);
   const [busy, setBusy] = useState(false);
   const [fase, setFase] = useState<string | null>(null);
@@ -102,19 +119,19 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
   const av = lista.find((a) => String(a.id) === idAvatar) ?? null;
 
   /** Il piano non scrive e non costa: si guarda quante volte si vuole. */
-  async function calcola() {
+  async function calcola(nuoveScelte: Record<number, number | "genera"> = scelte) {
     setBusy(true); setErr(null); setFase("Conto le clip…");
     try {
       const j = await fetch("/api/studio/voiceover", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           azione: "piano", modo, testo, lingua: lingua || undefined, ogni_quante: ogniQuante,
-          formato, stile: stile || undefined,
+          formato, stile: stile || undefined, scelte: nuoveScelte,
         }),
       }).then(leggiJson);
       if (!j.ok) throw new Error(j.error ?? "piano non calcolato");
       setScene(j.scene ?? []); setSecondi(j.secondi ?? 0); setAvvisi(j.avvisi ?? []);
-      setLibreria(j.libreria ?? null);
+      setLibreria((j.libreria as PianoPagina) ?? null);
       if ((j.scene ?? []).length > 0) setPasso(3);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -127,7 +144,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
   // posa gia' pagata. Si salva a mano e si riprende dal passo lasciato.
   const [bozzaId, setBozzaId] = useState<number | null>(null);
   const [bozzaNota, setBozzaNota] = useState<string | null>(null);
-  const statoBozza = () => ({ modo, idAvatar, ogniQuante, luogo, stile, formato, lingua, nome, testo, scene, secondi, avvisi });
+  const statoBozza = () => ({ modo, idAvatar, ogniQuante, luogo, stile, formato, lingua, nome, testo, scene, secondi, avvisi, scelte, usaLibreria });
   async function salvaBozza(finalizza = false): Promise<number | null> {
     setBozzaNota(null);
     const r = await fetch("/api/studio/podcast", {
@@ -158,6 +175,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
       setLuogo(st.luogo ?? ""); if (st.stile) setStile(st.stile); if (st.formato) setFormato(st.formato);
       setLingua(st.lingua ?? ""); setNome(st.nome ?? r.nome ?? ""); setTesto(st.testo ?? "");
       setScene(st.scene ?? []); setSecondi(st.secondi ?? 0); setAvvisi(st.avvisi ?? []);
+      setScelte((st.scelte as Record<number, number | "genera">) ?? {}); if (st.usaLibreria === false) setUsaLibreria(false);
       setPasso((Math.min(3, Math.max(1, Number(st.passo) || 1))) as 1 | 2 | 3);
       setBozzaNota("Bozza ripresa da dove l'avevi lasciata.");
     })();
@@ -185,7 +203,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           azione: "applica", progetto_id: p.id, modo, testo,
-          usa_libreria: usaLibreria, formato, stile: stile || undefined,
+          usa_libreria: usaLibreria, scelte: usaLibreria ? scelte : undefined, formato, stile: stile || undefined,
           lingua: lingua || undefined, ogni_quante: ogniQuante,
           avatar_id: modo === "racconto" ? Number(idAvatar) || undefined : undefined,
           luogo: luogo.trim() || undefined,
@@ -203,6 +221,12 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
       }
       // Alla PROVA, non allo Storyboard: una immagine dice se ha capito, e
       // scoprirlo adesso costa un frame invece di un'ad intera.
+      // Tutto già girato: non c'è niente da provare né da pagare — si va
+      // dritti all'ad, dove manca solo la voce.
+      if (usaLibreria && libreria && libreria.daGenerare === 0 && !scene.some((s) => s.conVolto)) {
+        router.push(`/studio/${p.id}`);
+        return;
+      }
       setProva(p.id); setBusy(false); setFase(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -318,10 +342,10 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
                 che hai davanti descrive un'altra ad. Si butta e si ricalcola —
                 guardarlo non costa niente. */}
             <textarea rows={10} value={testo}
-              onChange={(e) => { setTesto(e.target.value); if (scene.length) setScene([]); }}
+              onChange={(e) => { setTesto(e.target.value); if (scene.length) setScene([]); setScelte({}); }}
               placeholder="Incolla il racconto, così come lo diresti a voce. Si taglia dove la voce respira — a fine frase — e ogni clip dura quanto il pezzo che copre." />
             <div className="pgd-azioni">
-              <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={calcola}>
+              <button className="sb-all" type="button" disabled={busy || !testo.trim()} onClick={() => void calcola()}>
                 {busy ? "…" : "Conta le clip"}
               </button>
               <span className="tk-muted">Guardare il piano non costa e non scrive niente.</span>
@@ -338,11 +362,20 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
                 {/* Il conto prima di premere: ogni clip è un frame più la sua
                     animazione, e qui non c'è un frame da riusare — ogni scena
                     è un'inquadratura diversa. */}
-                <p className="pgd-conto">
-                  <b>{scene.length}</b> clip · <b>{secondi}s</b> di ad
-                  {modo === "racconto" ? <> · <b>{scene.filter((s) => s.conVolto).length}</b> con lui in campo</> : null}
-                  {" · "}<b>{eur(scene.length * (costoImg + costoClip))}</b> a generarla tutta
-                </p>
+                {(() => {
+                  const gia = usaLibreria ? (libreria?.riusate ?? 0) : 0;
+                  const daCreare = scene.length - gia;
+                  return (
+                    <p className="pgd-conto">
+                      <b>{scene.length}</b> clip · <b>{secondi}s</b> di ad
+                      {modo === "racconto" ? <> · <b>{scene.filter((s) => s.conVolto).length}</b> con lui in campo</> : null}
+                      {gia > 0 ? <> · <b className="pgd-verde">{gia} già girate</b> (gratis)</> : null}
+                      {" · "}<b>{daCreare}</b> da creare · <b>{eur(daCreare * (costoImg + costoClip))}</b>
+                      {gia > 0 ? <span className="tk-muted"> invece di {eur(scene.length * (costoImg + costoClip))}</span> : null}
+                    </p>
+                  );
+                })()}
+                {(libreria?.avvisi ?? []).map((a, i) => <p className="pgd-warn" key={`l${i}`}>{a}</p>)}
                 {avvisi.map((a, i) => <p className="pgd-warn" key={i}>{a}</p>)}
 
                 {/* La libreria, prima di pagare.
@@ -353,7 +386,7 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
                   <div className="pgd-lib">
                     <label>
                       <input type="checkbox" checked={usaLibreria}
-                        onChange={(e) => setUsaLibreria(e.target.checked)} />
+                        onChange={(e) => { setUsaLibreria(e.target.checked); if (e.target.checked && !libreria) void calcola(); }} />
                       {" "}Pesca dalla libreria quello che è già girato
                     </label>
                     {usaLibreria ? (
@@ -376,15 +409,59 @@ function Corpo({ avatars, costoImg, costoClip, linguaBrand }: {
                   </div>
                 )}
 
-                <ol className="pgd-lista">
+                {/* Una riga per scena, e da ogni riga si decide: quello che c'è
+                    si vede in miniatura e si cambia, quello che manca dice
+                    perché manca e cosa si crea. «Crea l'ad» fa esattamente
+                    quello che è scritto qui. */}
+                <ol className="pgd-lista pgd-lista-lib">
                   {scene.map((s) => {
-                    const v = libreria?.voci.find((x) => x.idx === s.idx);
-                    const riusata = usaLibreria && v?.esito === "riuso";
+                    const v = usaLibreria ? libreria?.voci.find((x) => x.idx === s.idx) : undefined;
+                    const scegli = (val: string) => {
+                      const nuove = { ...scelte };
+                      if (val === "") delete nuove[s.idx];
+                      else nuove[s.idx] = val === "genera" ? "genera" : Number(val);
+                      setScelte(nuove);
+                      void calcola(nuove);
+                    };
                     return (
-                      <li key={s.idx} className={`${s.conVolto ? "con-volto" : ""}${riusata ? " gia-girata" : ""}`}>
+                      <li key={s.idx} className={`${s.conVolto ? "con-volto" : ""}${v?.esito === "riuso" ? " gia-girata" : ""}`}>
                         <span className="pgd-lista-d">{s.durata}s</span>
                         <span className="pgd-lista-t">{s.testo}</span>
-                        {riusata && <em className="pgd-riuso">già girata: {v?.media?.titolo || "clip in libreria"}</em>}
+                        {s.conVolto ? (
+                          <span className="pgd-esito"><span className="pgd-badge">si crea</span> con {av?.name ?? "il protagonista"} in campo</span>
+                        ) : v?.esito === "riuso" ? (
+                          <span className="pgd-esito">
+                            <Anteprima c={v.media} />
+                            <span className="pgd-esito-t">
+                              <span className="pgd-badge ok">già girata · gratis</span>
+                              <b>{v.media.codice}</b> {v.media.titolo ? `«${v.media.titolo}»` : ""}
+                              <select className="pgd-scelta" value={String(v.media.id)} disabled={busy} onChange={(e) => scegli(e.target.value)}
+                                aria-label={`Clip per la scena ${s.idx}`}>
+                                <option value={String(v.media.id)}>tieni questa</option>
+                                {v.alternative.map((a) => <option key={a.id} value={String(a.id)}>usa {a.codice}{a.titolo ? ` «${a.titolo}»` : ""}</option>)}
+                                <option value="genera">↻ no, falla nuova</option>
+                              </select>
+                            </span>
+                          </span>
+                        ) : v?.esito === "genera" ? (
+                          <span className="pgd-esito">
+                            <span className="pgd-esito-t">
+                              <span className="pgd-badge">si crea · {eur(costoImg + costoClip)}</span>
+                              <span className="tk-muted">{v.motivo}</span>
+                              {v.vicine.length > 0 && (
+                                <select className="pgd-scelta" value={scelte[s.idx] === "genera" ? "genera" : ""} disabled={busy} onChange={(e) => scegli(e.target.value)}
+                                  aria-label={`Usa comunque una clip per la scena ${s.idx}`}>
+                                  <option value={scelte[s.idx] === "genera" ? "genera" : ""}>{scelte[s.idx] === "genera" ? "falla nuova (scelta tua)" : "falla nuova"}</option>
+                                  {scelte[s.idx] === "genera" && <option value="">↺ torna alla proposta</option>}
+                                  {v.vicine.map((a) => <option key={a.id} value={String(a.id)}>usa comunque {a.codice}{a.titolo ? ` «${a.titolo}»` : ""} ({a.punteggio}%{a.copre === false ? ", più corta" : ""})</option>)}
+                                </select>
+                              )}
+                              {v.vicine.length === 0 && scelte[s.idx] === "genera" && (
+                                <button type="button" className="tk-btn" disabled={busy} onClick={() => scegli("")}>↺ torna alla proposta</button>
+                              )}
+                            </span>
+                          </span>
+                        ) : null}
                         {s.avviso && <em>{s.avviso}</em>}
                       </li>
                     );

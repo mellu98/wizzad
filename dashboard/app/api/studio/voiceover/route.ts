@@ -3,7 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { scriviRegie } from "@/lib/studio/regia-ai";
 import { pianoVoiceover, promptScenaVoce, type ModoVoce } from "@/lib/studio/voiceover";
-import { pianoLibreria, type Media } from "@/lib/studio/libreria";
+import { pianoLibreria, pianoConScelte, codiceClip, type Media } from "@/lib/studio/libreria";
 import { stimaCosto } from "@/lib/studio/providers";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +27,8 @@ export async function POST(req: Request) {
     ogni_quante?: number; avatar_id?: number; luogo?: string;
     /** Pescare dalla libreria quello che c'è già invece di rigenerarlo. */
     usa_libreria?: boolean; formato?: string; stile?: string;
+    /** Le decisioni di chi monta, per scena: un id di libreria o "genera". */
+    scelte?: Record<string, number | "genera">;
   };
   try { body = await req.json(); }
   catch { return NextResponse.json({ ok: false, error: "JSON non valido" }, { status: 400 }); }
@@ -47,32 +49,57 @@ export async function POST(req: Request) {
   //
   // Il filtro non negoziabile è `voceFuoriCampo`: sotto una voce narrante non
   // entra nessuna clip che parla, e «non sappiamo se parla» vale come no.
+  //
+  // Solo le scene SENZA volto: nel «racconto» le scene col protagonista sono
+  // sue, e una clip di prodotto presa dalla libreria le avrebbe sostituite in
+  // silenzio — l'ad sarebbe uscita senza la persona a cui la storia succede.
+  //
+  // Il costo di una scena da generare è frame + clip: il piano diceva «solo
+  // la clip» mentre il conto in cima alla pagina diceva «frame + clip», e i
+  // due numeri non tornavano fra loro.
   async function controLibreria() {
     const { data } = await supabase.from("studio_assets")
-      .select("id, url, kind, titolo, prompt, tag, note, durata_s, larghezza, altezza, parlato, style, diritti, archiviata, source, project_id")
+      .select("id, url, kind, titolo, prompt, tag, note, durata_s, larghezza, altezza, parlato, style, diritti, archiviata, source, project_id, tipologia, luogo, soggetto, angolo, copione")
       .eq("brand", BRAND).eq("kind", "video").eq("archiviata", false).limit(500);
-    const libreria = ((data as unknown as Media[]) ?? []);
     const usi = await supabase.from("v_media_usi").select("asset_id, ads").eq("brand", BRAND);
     const mappa = new Map<number, number>(
       (((usi.data as { asset_id: number; ads: number }[]) ?? [])).map((u) => [u.asset_id, Number(u.ads)]),
     );
-    return pianoLibreria(
-      piano.scene.map((s) => ({ idx: s.idx, testo: s.testo, secondi: s.durata })),
-      libreria.map((m) => ({ ...m, usi: mappa.get(m.id) ?? 0 })),
-      {
-        formato: (body.formato as "9:16" | "1:1" | "16:9" | null) ?? null,
-        stile: body.stile ?? null,
-        voceFuoriCampo: true,
-        costoClip: await stimaCosto("video"),
-      },
+    const libreria = (((data as unknown as Media[]) ?? [])).map((m) => ({ ...m, usi: mappa.get(m.id) ?? 0 }));
+    const opz = {
+      formato: (["9:16", "1:1", "16:9"].includes(String(body.formato)) ? body.formato : null) as "9:16" | "1:1" | "16:9" | null,
+      stile: body.stile ?? null,
+      voceFuoriCampo: true,
+      costoClip: (await stimaCosto("image")) + (await stimaCosto("video")),
+    };
+    const piano0 = pianoLibreria(
+      piano.scene.filter((s) => !s.conVolto).map((s) => ({ idx: s.idx, testo: s.testo, secondi: s.durata })),
+      libreria, opz,
     );
+    const scelte: Record<number, number | "genera"> = {};
+    for (const [k, v] of Object.entries(body.scelte ?? {})) {
+      const idx = Number(k);
+      if (Number.isFinite(idx) && (v === "genera" || Number.isFinite(Number(v)))) scelte[idx] = v === "genera" ? "genera" : Number(v);
+    }
+    return pianoConScelte(piano0, scelte, libreria, opz);
+  }
+
+  /** Il piano leggero per la pagina: la clip col suo codice, niente prompt da mille caratteri. */
+  function perPagina(p: Awaited<ReturnType<typeof controLibreria>>) {
+    const corta = (m: Media) => ({ id: m.id, codice: codiceClip(m.id), url: m.url, titolo: m.titolo ?? null, durata_s: m.durata_s ?? null, source: m.source ?? null });
+    return {
+      ...p,
+      voci: p.voci.map((v) => v.esito === "riuso"
+        ? { idx: v.idx, esito: v.esito, testo: v.testo, secondi: v.secondi, media: corta(v.media), alternative: v.alternative.map(corta), punteggio: Math.round(v.punteggio * 100) }
+        : { idx: v.idx, esito: v.esito, testo: v.testo, secondi: v.secondi, motivo: v.motivo, vicine: v.vicine.map((c) => ({ ...corta(c.media), punteggio: Math.round(c.punteggio * 100), copre: c.copre })) }),
+    };
   }
 
   // Guardare il piano non costa e non scrive: si può rifare quante volte si
   // vuole prima di premere, ed è il momento in cui il conto si dichiara.
   if (body.azione === "piano") {
     const libreria = body.usa_libreria === false ? null : await controLibreria();
-    return NextResponse.json({ ok: true, ...piano, libreria });
+    return NextResponse.json({ ok: true, ...piano, libreria: libreria ? perPagina(libreria) : null });
   }
 
   if (body.azione !== "applica") {
@@ -128,6 +155,12 @@ export async function POST(req: Request) {
     // libreria, e si vede nello Storyboard senza spiegazioni.
     video_url: riuso.get(s.idx)?.url ?? null,
     status: riuso.has(s.idx) ? "done" : "draft",
+    // Su una scena ripresa la «regia» è la descrizione della clip che c'è:
+    // è quello che la regia delle scene NUOVE legge come «già girata», così
+    // le clip che si creano stanno nello stesso mondo di quelle riprese.
+    prompt: riuso.has(s.idx)
+      ? ([riuso.get(s.idx)!.prompt, riuso.get(s.idx)!.titolo, riuso.get(s.idx)!.note].find((x) => (x ?? "").trim()) ?? null)
+      : null,
   }));
   const { error } = await supabase.from("studio_scenes").insert(righe);
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
@@ -158,7 +191,10 @@ export async function POST(req: Request) {
 
   const { data: tutte } = await supabase.from("studio_scenes")
     .select("id, idx, direttive").eq("project_id", pid).eq("brand", BRAND).order("idx");
-  const regie = await scriviRegie(pid, ((tutte as { id: number; direttive: string | null }[]) ?? [])
+  // La regia serve solo a chi si genera: una scena ripresa dalla libreria ha
+  // già la sua clip, e scriverle la regia era pagare testo per niente.
+  const regie = await scriviRegie(pid, ((tutte as { id: number; idx: number; direttive: string | null }[]) ?? [])
+    .filter((s) => !riuso.has(s.idx))
     .map((s) => ({ id: s.id, indicazione: s.direttive })));
 
   // Le righe di libreria riusate si clonano nella nuova ad con `riuso_da`:
@@ -197,6 +233,7 @@ export async function POST(req: Request) {
       ? {
           riusate: daLibreria.riusate,
           da_generare: daLibreria.daGenerare,
+          avvisi: daLibreria.avvisi,
           risparmio: Math.round((daLibreria.costoSenzaLibreria - daLibreria.costo) * 100) / 100,
         }
       : null,

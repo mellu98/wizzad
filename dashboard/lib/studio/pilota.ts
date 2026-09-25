@@ -31,13 +31,19 @@ export type Pilota = {
 /** La scena da cui si giudica: la prima che ha una regia da eseguire. */
 async function primaScena(progettoId: number, brand: string) {
   const { data } = await getServerSupabase().from("studio_scenes")
-    .select("id, idx, prompt, start_image_url, status, error")
+    .select("id, idx, prompt, start_image_url, video_url, status, error")
     .eq("project_id", progettoId).eq("brand", brand)
     // I b-roll sono figli e illustrano una battuta: giudicare l'ad da un
     // inserto sarebbe giudicarla dalla nota a piè di pagina.
     .is("parent_scene_id", null)
-    .order("idx").limit(1).maybeSingle();
-  return data as { id: number; idx: number; prompt: string | null; start_image_url: string | null; status: string; error: string | null } | null;
+    .order("idx").limit(40);
+  type S = { id: number; idx: number; prompt: string | null; start_image_url: string | null; video_url: string | null; status: string; error: string | null };
+  const scene = (data as S[]) ?? [];
+  // La prima scena DA GENERARE: una ripresa dalla libreria ha già la sua
+  // clip, e provarla voleva dire pagare un frame che nessuno userà — o
+  // fermarsi su «la prima scena non ha una regia», perché a una clip
+  // ripresa la regia non serve e non si scrive.
+  return scene.find((s) => !s.video_url) ?? scene[0] ?? null;
 }
 
 /**
@@ -53,6 +59,9 @@ export async function avviaPilota(progettoId: number, opts: { rifai?: boolean } 
   const BRAND = await brandAttivo();
   const sc = await primaScena(progettoId, BRAND);
   if (!sc) return { ok: false, error: "L'ad non ha scene: non c'è niente da provare." };
+  // Tutte le scene hanno già la clip (riprese dalla libreria): non c'è
+  // niente da provare e niente da pagare.
+  if (sc.video_url && !opts.rifai) return { ok: true, scenaId: sc.id, idx: sc.idx, url: sc.start_image_url, gia: true };
   if (!(sc.prompt ?? "").trim()) {
     return { ok: false, error: "La prima scena non ha una regia. Scrivila nello Storyboard, poi riprova la prova." };
   }
