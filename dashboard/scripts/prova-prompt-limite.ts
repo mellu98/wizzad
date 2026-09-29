@@ -11,7 +11,7 @@
 // Riusare o generare una clip la cui battuta è stata tagliata significa una
 // clip che dice mezza frase.
 
-import { promptVideoDettaglio, comprimi, type Blocco } from "../lib/studio/prompting";
+import { promptVideoDettaglio, promptImmagine, comprimi, NESSUNO_IN_CAMPO, type Blocco } from "../lib/studio/prompting";
 import { stileById } from "../lib/studio/styles";
 import { NON_DERIVARE, descriviPersonaggio } from "../lib/studio/formati";
 import { promptEmozione } from "../lib/studio/emozioni";
@@ -184,6 +184,18 @@ const parlata = promptVideoDettaglio({
   stileVideo: "Clay.", personaggio: "The character is Ben.", lingua: "it",
 });
 ok(!/lips stay pressed together/.test(parlata.testo), "una clip che parla non riceve la bocca chiusa");
+
+// Inserto senza nessuno in campo (misurato il 29/09: stile UGC + bite fra le
+// dita = una faccia intera accanto al prodotto).
+const insertoVuoto = promptVideoDettaglio({
+  regia: `Macro of a clear night guard in its open case on a bedside table.\n${NESSUNO_IN_CAMPO}`,
+  speech: null, mani: "prodotto", stileVideo: "Natural homemade-video motion.", selfie: false,
+  personaggio: null, riferimenti: null, movimento: true, lingua: "it", voce: null, muta: true, max: null,
+});
+ok(!/holds the phone themselves|filming themselves/.test(insertoVuoto.testo), "inserto vuoto: niente selfie, nessuno che si riprende");
+ok(insertoVuoto.testo.includes("Nobody in frame"), "inserto vuoto: il «nessuno in campo» arriva al modello");
+const frameVuoto = promptImmagine({ stile: "Authentic UGC style.", scena: `Macro of the product.\n${NESSUNO_IN_CAMPO}`, camera: null, personaggio: null, fisicita: "Shot on a phone — natural light.", testoDiegetico: false });
+ok(!/selfie|waist-up/i.test(frameVuoto), "frame di un inserto vuoto: nessuna inquadratura da selfie");
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);
 process.exit(ko === 0 ? 0 : 1);

@@ -14,7 +14,7 @@ import { risolviModello, slotRiferimenti, listaModelli } from "@/lib/studio/mode
 import { motoreSilenzioso } from "@/lib/studio/modelli-input";
 import { allocaSlot, perderebbeIlVolto, contestoEffettivo, descriviAmbiente, cartaTesto, ancoraIdentita } from "@/lib/studio/coerenza";
 import type { Riferimento, CartaIdentita, Ambiente } from "@/lib/studio/coerenza";
-import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech } from "@/lib/studio/prompting";
+import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech, NESSUNO_IN_CAMPO } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti, schedaVoce } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
 import { promptEmozione } from "@/lib/studio/emozioni";
@@ -418,6 +418,10 @@ export async function generaImmagineScena(
   const coppie = allocaSlot(disponibili, cap.max);
   const etichette = etichettaRiferimenti(coppie.map(({ etichetta }) => ({ url: "", cosa: etichetta })));
   const emozione = promptEmozione(sc.mood as string | null);
+  // Un inserto senza volto scelto non ha nessuno in campo, e va detto: lo
+  // stile porta con sé l'inquadratura di una persona (il selfie dell'UGC), e
+  // il modello ci metteva una faccia accanto al prodotto.
+  const nessuno = !!sc.parent_scene_id && !avatarId && !eComposta;
   const r = await avviaImmagine({
     modello: opts.modello ?? null,
     prompt: promptImmagine({
@@ -426,15 +430,17 @@ export async function generaImmagineScena(
       // («slow push-in», «talking to camera»): al modello immagine vanno
       // dichiarate come il primo istante di quell'azione, non come rumore.
       scena: [
-        prompt, emozione,
+        prompt, emozione, nessuno ? NESSUNO_IN_CAMPO : null,
         // L'ambiente subito dopo la regia: luogo, vestiti, luce e
         // inquadratura sono le quattro cose che cambiano fra due clip
         // della stessa serie se nessuno le ridichiara ogni volta.
         descriviAmbiente(contesto),
         "This image is the START FRAME of a video shot: render the very first moment of the described action as one strong still composition. Any camera movement mentioned describes the shot, not this frame.",
       ].filter(Boolean).join("\n"),
-      camera: stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,
-      fisicita: stile.fisicita,
+      camera: nessuno ? null : stile.camera, personaggio: [etichette, chiE].filter(Boolean).join(" ") || null,
+      // La grana e la luce del telefono restano (tengono l'inserto nello
+      // stesso mondo dell'ad); «girato da chi è in camera» no.
+      fisicita: nessuno ? (stile.fisicita ?? "").replace(/ by the person themselves/i, "") || null : stile.fisicita,
       testoDiegetico: !!stile.testoInScena,
     }),
     aspectRatio: sc.studio_projects?.aspect_ratio ?? "9:16",
@@ -593,16 +599,19 @@ export async function generaVideoScena(
     : null;
   // Le direttive extra della scena: come sviluppare la clip, oltre la regia.
   // Entrano DOPO la regia — sono un'aggiunta, non una sostituzione.
+  const nessunoV = !!sc.parent_scene_id && !avId;
   const direttiveV = String(sc.direttive ?? "").trim()
     ? `Additional development directives for this clip: ${String(sc.direttive).trim()}`
     : null;
   const montato = promptVideoDettaglio({
     max: maxPrompt,
-    regia: [prompt, emozioneV, direttiveV, regiaMuta, sensoMuto].filter(Boolean).join("\n"),
+    regia: [prompt, emozioneV, direttiveV, regiaMuta, sensoMuto, nessunoV ? NESSUNO_IN_CAMPO : null].filter(Boolean).join("\n"),
     speech: muta ? null : speech,
     mani: maniScena,
     stileVideo: stile.video,
-    selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
+    // Il selfie è una persona che si riprende: in un inserto senza nessuno
+    // in campo la riga la faceva entrare lei.
+    selfie: !nessunoV && ["ugc", "unboxing", "singing"].includes(stile.id),
     personaggio: chiE,
     riferimenti: etichettaRiferimenti([{ url: "", cosa: "the start frame of this shot" }]),
     movimento: true,

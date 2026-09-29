@@ -360,6 +360,17 @@ export const nomeLinguaPrompt = (id: string | null | undefined) =>
 
 // Le frasi vengono dal riferimento, in inglese: è la lingua che i modelli
 // seguono meglio, e cambiarla peggiora l'esecuzione.
+/**
+ * Un inserto senza nessun volto scelto: in campo non c'è nessuno. Va DETTO,
+ * perché lo stile del progetto porta con sé l'inquadratura di una persona
+ * («selfie a braccio teso, fino alla vita», «girato da chi è in camera») e,
+ * misurato il 29/09 su un inserto UGC col bite fra due dita, il modello ci
+ * ha messo una faccia intera accanto al prodotto — la faccia che l'inserto
+ * esiste per togliere.
+ */
+export const NESSUNO_IN_CAMPO =
+  "Nobody in frame: no person, no face, no body — at most a pair of hands, and only if the action needs them. The object is the subject.";
+
 const SELFIE =
   "The person holds the phone themselves with one hand, creating a realistic, slightly shaky vertical iPhone video look, filming themselves in a selfie UGC style shot.";
 
