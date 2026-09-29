@@ -2243,6 +2243,8 @@ Serve perché TypeScript non guarda dentro le stringhe. `supabase.from("audit_lo
 
 Nella prima passata ha trovato tre casi veri: `audit_log.created_at`, `whop_eventi.created_at`, `bibbia_proposals.path`.
 
+**Gli embed ambigui.** La stessa query ne stampa una seconda: gli embed PostgREST (`studio_scenes.select("…, studio_projects(…)")`) fra due tabelle che hanno **più di una FK** fra loro. Un embed funziona finché la relazione è una; il giorno in cui una migration ne aggiunge un'altra — `studio_projects.spina_scene_id` del formato lungo (0160) — PostgREST risponde **PGRST201 «ambiguo»** invece dei dati, e un `const { data }` senza controllo dell'errore lo legge come «non esiste». Dal 22 al 29/09 ogni frame, clip, inserto b-roll e voce di scena rispondeva «Scena inesistente»: nessuna generazione è partita per sei giorni, e nessun typecheck poteva vederlo. Regole: fra due tabelle con più relazioni l'embed dichiara la colonna (`studio_projects!project_id(…)`; `!inner` e `!left` dicono come unire, non quale relazione), e la lettura che decide «esiste o no» controlla `error` prima di `data` — un rifiuto del database non è un record mancante.
+
 ### Database
 
 La RLS attiva su tutte le tabelle **non chiude le viste**. Una vista viene eseguita con i diritti di chi l'ha creata, non di chi la interroga: la RLS sulle tabelle sottostanti non viene nemmeno guardata.

@@ -41,8 +41,9 @@ export async function POST(req: Request) {
 
   if (sid) {
     const sc = await supabase.from("studio_scenes")
-      .select("id, project_id, speech, voice_id, audio_mode, mood, studio_projects(voice_id, voce_preset)")
+      .select("id, project_id, speech, voice_id, audio_mode, mood, studio_projects!project_id(voice_id, voce_preset)")
       .eq("id", sid).eq("brand", BRAND).maybeSingle();
+    if (sc.error) return NextResponse.json({ ok: false, error: `Lettura della scena non riuscita: ${sc.error.message}` }, { status: 500 });
     const s = sc.data as {
       id: number; project_id: number; speech: string | null; voice_id: string | null; audio_mode: string | null; mood: string | null;
       studio_projects?: { voice_id: string | null; voce_preset: string | null } | null;

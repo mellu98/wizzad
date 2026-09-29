@@ -740,9 +740,10 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
     case "studio_genera_voce": {
       const sid = Number(args.scena_id);
       if (!sid) return "Errore: scena_id obbligatorio.";
-      const { data } = await sb.from("studio_scenes")
-        .select("id, speech, voice_id, studio_projects(voice_id)")
+      const { data, error } = await sb.from("studio_scenes")
+        .select("id, speech, voice_id, studio_projects!project_id(voice_id)")
         .eq("id", sid).eq("brand", BRAND).maybeSingle();
+      if (error) return `Errore: lettura della scena non riuscita (${error.message}).`;
       const sc = data as (Record<string, unknown> & { studio_projects?: { voice_id: string | null } }) | null;
       if (!sc) return `Scena ${sid} inesistente.`;
       const r = await sintetizzaVoce({

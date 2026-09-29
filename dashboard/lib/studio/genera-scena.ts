@@ -71,9 +71,14 @@ type Contesto = {
 async function contestoScena(sid: number): Promise<Contesto | { ok: false; error: string; status: number }> {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
-  const { data } = await supabase.from("studio_scenes")
-    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ambiente_id, ref_urls, layout, mood, audio_mode, direttive, parent_scene_id, studio_projects(aspect_ratio, avatar_id, ambiente_id, voice_id, style, kie_voice_id, set_url, set_nota, stile_broll, video_model_id)")
+  // `!project_id`: fra scene e progetti le relazioni sono due (anche
+  // `studio_projects.spina_scene_id`), e un embed senza indicazione risponde
+  // «ambiguo» invece dei dati. Senza il controllo dell'errore qui sotto quel
+  // rifiuto diventava «Scena inesistente» — sei giorni senza una generazione.
+  const { data, error } = await supabase.from("studio_scenes")
+    .select("id, project_id, prompt, speech, duration_s, start_image_url, video_url, audio_url, voice_id, shot, avatar_id, luogo_id, ambiente_id, ref_urls, layout, mood, audio_mode, direttive, parent_scene_id, studio_projects!project_id(aspect_ratio, avatar_id, ambiente_id, voice_id, style, kie_voice_id, set_url, set_nota, stile_broll, video_model_id)")
     .eq("id", sid).eq("brand", BRAND).maybeSingle();
+  if (error) return { ok: false, error: `Lettura della scena non riuscita: ${error.message}`, status: 500 };
   const sc = data as Scena | null;
   if (!sc) return { ok: false, error: "Scena inesistente", status: 404 };
   // Lo stile del progetto entra in OGNI generazione: è il pacchetto di regole
