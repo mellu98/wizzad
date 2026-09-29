@@ -113,7 +113,7 @@ export async function POST(req: Request) {
         if (!sc.shot || sc.shot === "non_specificato") {
           const acc = await supabase.from("accounts").select("tipo_attivita").eq("brand", BR).maybeSingle();
           patch.shot = deduciMani({
-            scelta: null, speech: null, regia: testo,
+            scelta: null, speech: null, regia: testo, inserto: true,
             tipoAttivita: (acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
           }).mani;
         }

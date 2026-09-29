@@ -146,7 +146,7 @@ export async function proponiBroll(pid: number, quantiIn = 4): Promise<EsitoBrol
       audio_mode: "muta", avatar_id: null,
       // Le mani si deducono da cosa mostra l'inserto: se è il prodotto, le
       // sue foto vere devono poter entrare come riferimenti (mani.ts).
-      shot: deduciMani({ scelta: null, speech: null, regia: i.cosa, tipoAttivita: tipo }).mani,
+      shot: deduciMani({ scelta: null, speech: null, regia: i.cosa, tipoAttivita: tipo, inserto: true }).mani,
       direttive: [i.cosa, i.perche ? `(${i.perche})` : null].filter(Boolean).join(" "),
       prompt: i.cosa,
       status: "draft",

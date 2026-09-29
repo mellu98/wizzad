@@ -38,7 +38,7 @@ export async function POST(req: Request) {
     // in campo la inventava il modello.
     const acc = await supabase.from("accounts").select("tipo_attivita").eq("brand", BRAND).maybeSingle();
     const mani = deduciMani({
-      scelta: null, speech: null, regia: testo,
+      scelta: null, speech: null, regia: testo, inserto: true,
       tipoAttivita: (acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
     });
 

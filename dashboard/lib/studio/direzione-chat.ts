@@ -311,7 +311,7 @@ export async function esegui(
       if (gia >= 2) return `La scena ${madre.idx} ha già ${gia} inserti: più di così si perde chi parla.`;
       const acc = await sb.from("accounts").select("tipo_attivita").eq("brand", brand).maybeSingle();
       const mani = deduciMani({
-        scelta: null, speech: null, regia: cosa,
+        scelta: null, speech: null, regia: cosa, inserto: true,
         tipoAttivita: (acc.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
       });
       const { data, error } = await sb.from("studio_scenes").insert({

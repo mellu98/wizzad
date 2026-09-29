@@ -32,5 +32,18 @@ prova("«holds up» → prodotto", deduciMani({ ...base, regia: "He holds up the
 prova("«unboxing» → prodotto", deduciMani({ ...base, regia: "Unboxing on a kitchen table." }).mani === "prodotto");
 prova("regia senza prodotto → libere", deduciMani({ ...base, regia: "Medium shot, she leans in, gestures with both hands." }).mani === "libere");
 
+console.log("── inserti b-roll: il testo dice cosa si VEDE (misurato dal vivo il 29/09)");
+const ins = { ...base, inserto: true };
+prova("«il bite nella custodia sul comodino» → prodotto (era libere: le foto vere restavano fuori)",
+  deduciMani({ ...ins, regia: "Macro del bite trasparente nella custodia aperta sul comodino, luce calda di notte" }).mani === "prodotto");
+prova("«la confezione sul tavolo» → prodotto", deduciMani({ ...ins, regia: "La confezione appoggiata sul tavolo della cucina" }).mani === "prodotto");
+prova("regia inglese di un inserto: «night guard in its case» → prodotto", deduciMani({ ...ins, regia: "Macro of a clear night guard in its case on a bedside table." }).mani === "prodotto");
+prova("inserto di anatomia → libere (niente foto del prodotto in una sezione dei denti)",
+  deduciMani({ ...ins, regia: "Sezione 3D della mandibola, i muscoli masseteri che si contraggono" }).mani === "libere");
+prova("«in mano» nella regia italiana vale anche fuori dagli inserti", deduciMani({ ...base, regia: "Lei con il bite in mano davanti allo specchio" }).mani === "prodotto");
+prova("una battuta parlata che NOMINA la crema non la mette in mano", deduciMani({ ...base, speech: "La crema che usavo non funzionava." }).mani === "libere");
+prova("…e nemmeno una regia di scena madre che la nomina", deduciMani({ ...base, regia: "Close-up, a cream jar blurred in the background" }).mani === "libere");
+prova("infobusiness vince anche sull'inserto", deduciMani({ ...ins, tipoAttivita: "infobusiness", regia: "La confezione sul tavolo" }).mani === "libere");
+
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "FALLITE"} — ${ok} ok, ${ko} ko`);
 process.exit(ko === 0 ? 0 : 1);

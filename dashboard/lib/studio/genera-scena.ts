@@ -127,6 +127,11 @@ export async function generaVoceScena(sid: number): Promise<EsitoScena> {
   const ctx = await contestoScena(sid);
   if ("ok" in ctx) return ctx;
   const { sc, BRAND, vociAvatar } = ctx;
+  // Stessa risposta di /api/studio/voce/parla: su una scena muta il motivo
+  // vero è la scena, non la voce che manca.
+  if (sc.audio_mode === "muta") {
+    return { ok: false, status: 400, error: "Questa scena è muta: cambia il modo audio se vuoi il parlato." };
+  }
 
   const vAv = await vociAvatar();
   const r = await sintetizzaVoce({
@@ -492,7 +497,7 @@ export async function generaVideoScena(
   const maniD = deduciMani({
     scelta: sc.shot as string | null, speech, regia: prompt,
     tipoAttivita: (accM.data as { tipo_attivita: string | null } | null)?.tipo_attivita,
-    prodottoComeVolto: stile.prodottoComeVolto,
+    prodottoComeVolto: stile.prodottoComeVolto, inserto: !!sc.parent_scene_id,
   });
   if (maniD.dedotta && !stile.prodottoComeVolto) {
     await supabase.from("studio_scenes").update({ shot: maniD.mani, updated_at: new Date().toISOString() })

@@ -117,9 +117,9 @@ export async function POST(req: Request) {
   if (body.azione === "regie") {
     const stileR = stileById(prog.style);
     const scRes = await supabase.from("studio_scenes")
-      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood, beat, layout, shot")
+      .select("id, idx, speech, prompt, duration_s, avatar_id, luogo_id, mood, beat, layout, shot, parent_scene_id")
       .eq("project_id", pid).eq("brand", (await brandAttivo())).order("idx");
-    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null; beat: string | null; layout: unknown; shot: string | null }[]) ?? [];
+    const tutte = (scRes.data as { id: number; idx: number; speech: string | null; prompt: string | null; duration_s: number; avatar_id: number | null; luogo_id: number | null; mood: string | null; beat: string | null; layout: unknown; shot: string | null; parent_scene_id: number | null }[]) ?? [];
     // Le mani le decide chi scrive la regia, non un menu a parte: il regista
     // sa se in quell'inquadratura il prodotto è in mano. Per un infobusiness
     // non c'è un prodotto, e la risposta è sempre «libere».
@@ -278,7 +278,7 @@ export async function POST(req: Request) {
         patch.shot = deduciMani({
           scelta: r.mani === "prodotto" || r.mani === "libere" ? r.mani : null,
           speech: scena.speech, regia: String(patch.prompt ?? r.regia ?? ""),
-          tipoAttivita, prodottoComeVolto: !!stileR.prodottoComeVolto,
+          tipoAttivita, prodottoComeVolto: !!stileR.prodottoComeVolto, inserto: !!scena.parent_scene_id,
         }).mani;
       }
       // Il tipo di blocco: la scena senza etichetta prende il suo ruolo
