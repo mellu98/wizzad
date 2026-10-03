@@ -17,7 +17,7 @@ import { prezzoIn } from "@/lib/valute";
 import { listinoPerPiano } from "@/lib/crediti-piano";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Crediti — wizzad.ai" };
+export const metadata = { title: "Crediti — wizzadd.ai" };
 
 // Cosa paghi, e con cosa generi.
 //
@@ -195,7 +195,7 @@ export default async function CreditiPage() {
                 in <Link className="day-link" href="/studio/motori">Studio → Motori</Link>.
               </p>
               <p className="crd-modo-alt">
-                Con i <b>crediti wizzad.ai</b> le clip girano sul nostro pool: non serve la tua chiave,
+                Con i <b>crediti wizzadd.ai</b> le clip girano sul nostro pool: non serve la tua chiave,
                 non devi ricaricare da un&apos;altra parte, e il costo di ogni generazione lo vedi
                 riga per riga qui sotto. Il passaggio lo attiviamo noi.
               </p>
@@ -203,7 +203,7 @@ export default async function CreditiPage() {
             <CreditiRichiesta
               tipo="passa_a_jarvis"
               aperta={chiestoJarvis}
-              etichetta="Passa ai crediti wizzad.ai"
+              etichetta="Passa ai crediti wizzadd.ai"
               spiegazione="Cambia chi paga il fornitore, quindi la richiesta arriva a noi invece di applicarsi da sola. Le tue generazioni non si fermano nel frattempo."
             />
           </div>

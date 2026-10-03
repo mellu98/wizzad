@@ -56,17 +56,17 @@ export const TARIFFE: Tariffa[] = [
   {
     id: "avatar_iii_studio", nome: "Avatar III — studio o digital twin",
     creditiAlSecondo: 0.0167,
-    dove: "È quello che usa wizzad.ai: `/v2/video/generate` con un avatar del catalogo. Il più economico dei tre.",
+    dove: "È quello che usa wizzadd.ai: `/v2/video/generate` con un avatar del catalogo. Il più economico dei tre.",
   },
   {
     id: "avatar_iii_foto", nome: "Avatar III — da una foto (talking photo)",
     creditiAlSecondo: 0.0433,
-    dove: "wizzad.ai lo usa quando scegli un talking photo. Costa 2,6 volte lo studio avatar: è la differenza che una stima piatta nasconde.",
+    dove: "wizzadd.ai lo usa quando scegli un talking photo. Costa 2,6 volte lo studio avatar: è la differenza che una stima piatta nasconde.",
   },
   {
     id: "avatar_iv", nome: "Avatar IV",
     creditiAlSecondo: 0.1,
-    dove: "Endpoint suo (`/v2/video/av4/generate`), che wizzad.ai NON chiama. Sei volte lo studio avatar.",
+    dove: "Endpoint suo (`/v2/video/av4/generate`), che wizzadd.ai NON chiama. Sei volte lo studio avatar.",
   },
   {
     id: "avatar_v", nome: "Avatar V",

@@ -18,11 +18,11 @@ export default function SitoChat() {
             <button type="button" className="lpc-x" onClick={() => setAperto(false)} aria-label="Chiudi">×</button>
           </div>
           <p>
-            wizzad.ai si attiva con un onboarding guidato: colleghi Meta e lo store,
+            wizzadd.ai si attiva con un onboarding guidato: colleghi Meta e lo store,
             e i numeri veri arrivano da soli. Dimmi del tuo brand e ti dico cosa
             vedresti dal primo giorno.
           </p>
-          <a className="lp-cta lpc-btn" href="mailto:ciao@jarvis-os.it?subject=Voglio%20wizzad.ai%20per%20il%20mio%20brand">
+          <a className="lp-cta lpc-btn" href="mailto:ciao@jarvis-os.it?subject=Voglio%20wizzadd.ai%20per%20il%20mio%20brand">
             ✉ Scrivici del tuo brand
           </a>
           <Link className="lp-cta ghost lpc-btn" href="/accedi">Ho già un account →</Link>

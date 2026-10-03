@@ -647,12 +647,12 @@ if (props.musica?.src) props.musica.src = await porta(props.musica.src, "musica"
 
 await writeFile("props.json", JSON.stringify(props, null, 2));
 console.log(\`\\n\${scaricati} file in public/\${falliti ? \`, \${falliti} non scaricati (restano remoti)\` : ""}\`);
-if (falliti) console.log("I file non scaricati potrebbero essere scaduti: rigenerali in wizzad.ai.");
+if (falliti) console.log("I file non scaricati potrebbero essere scaduti: rigenerali in wizzadd.ai.");
 `,
 
     "LEGGIMI.md": `# ${opts.nome} — montaggio
 
-Progetto Remotion generato da wizzad.ai. Il video **non è ancora renderizzato**:
+Progetto Remotion generato da wizzadd.ai. Il video **non è ancora renderizzato**:
 qui c'è tutto il necessario perché lo faccia il tuo computer in un comando.
 
 Durata: **${(durataTotale / FPS).toFixed(1)}s** · ${props.scene.length} scene · ${width}×${height}
@@ -697,7 +697,7 @@ ${avvisi.length ? `\n## Avvisi\n\n${avvisi.map((a) => `- ${a}`).join("\n")}\n` :
 
     "CLAUDE.md": `# Montaggio di «${opts.nome}»
 
-Progetto Remotion generato da wizzad.ai. Chi legge questo file sta per modificare
+Progetto Remotion generato da wizzadd.ai. Chi legge questo file sta per modificare
 un montaggio già funzionante: non ricostruirlo, estendilo.
 
 ## Regole

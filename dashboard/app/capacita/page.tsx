@@ -7,9 +7,9 @@ import { CAPACITA } from "@/lib/sito/capacita";
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Capacità — wizzad.ai",
+  title: "Capacità — wizzadd.ai",
   description:
-    "Le quattro parti di wizzad.ai: analitica e Control Tower, Track'em, Studio creativo, agenti e Bibbia del brand. Cosa fa ognuna, e cosa non fa.",
+    "Le quattro parti di wizzadd.ai: analitica e Control Tower, Track'em, Studio creativo, agenti e Bibbia del brand. Cosa fa ognuna, e cosa non fa.",
 };
 
 // L'indice delle capacità: la stessa pagina che sta dietro il menu, per chi

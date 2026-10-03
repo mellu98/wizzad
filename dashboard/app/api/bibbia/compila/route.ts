@@ -93,7 +93,7 @@ export async function POST(req: Request) {
 
   const proprie = fonti.filter((f) => f.tipo !== "competitor");
   const competitor = fonti.filter((f) => f.tipo === "competitor");
-  const timbro = `— ${new Date().toLocaleDateString("it-IT")} · compilato da wizzad.ai`;
+  const timbro = `— ${new Date().toLocaleDateString("it-IT")} · compilato da wizzadd.ai`;
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({

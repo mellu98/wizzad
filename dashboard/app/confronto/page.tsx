@@ -6,7 +6,7 @@ import SitoChat from "@/components/SitoChat";
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Confronto — wizzad.ai",
+  title: "Confronto — wizzadd.ai",
   description:
     "Non perché faccia tutto meglio di tutti: perché il contesto resta lo stesso invece di essere ricopiato a mano da uno strumento all'altro.",
 };

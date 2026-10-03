@@ -24,7 +24,7 @@ export const dynamic = "force-static";
 // prodotto.
 
 export const metadata = {
-  title: "wizzad.ai — ads e video organici con l'AI, per ecommerce e infobusiness",
+  title: "wizzadd.ai — ads e video organici con l'AI, per ecommerce e infobusiness",
   description:
     "La piattaforma creativa AI verticale su ads e organici: i migliori modelli video e voce in un posto solo, il copione col metodo di vendita, il personaggio che non cambia faccia, il montaggio in uscita. 14 giorni di prova.",
 };
@@ -289,9 +289,9 @@ export default function Home() {
         <p className="lp2-kicker">IL TUO CLAUDE, DENTRO</p>
         <h2>Collegalo a Claude:<br /><em>un messaggio, e fa tutto da solo.</em></h2>
         <p className="lp2-sez-sub">
-          wizzad.ai espone un server MCP: dal tuo Claude scrivi «fammi un&apos;ad sul processo
+          wizzadd.ai espone un server MCP: dal tuo Claude scrivi «fammi un&apos;ad sul processo
           ai tre modelli» e lui legge la Bibbia del brand, crea il progetto, scrive il
-          copione, avvia frame e clip — con gli strumenti veri di wizzad.ai, non a parole.
+          copione, avvia frame e clip — con gli strumenti veri di wizzadd.ai, non a parole.
           Il ragionamento lo paga il tuo abbonamento Claude, non i tuoi crediti.
         </p>
         <div className="lp2-tre">
@@ -543,11 +543,11 @@ export default function Home() {
           </details>
           <details>
             <summary>Posso comandarlo dal mio Claude?</summary>
-            <p>Sì: wizzad.ai espone un server MCP. Colleghi Claude in tre passi (chiave, configurazione, verifica) e da lì un messaggio in chat crea progetti, scrive copioni e avvia generazioni con gli strumenti veri di wizzad.ai. Il ragionamento lo paga il tuo abbonamento Claude; la spesa generativa resta prenotata sul tuo tetto, come sempre.</p>
+            <p>Sì: wizzadd.ai espone un server MCP. Colleghi Claude in tre passi (chiave, configurazione, verifica) e da lì un messaggio in chat crea progetti, scrive copioni e avvia generazioni con gli strumenti veri di wizzadd.ai. Il ragionamento lo paga il tuo abbonamento Claude; la spesa generativa resta prenotata sul tuo tetto, come sempre.</p>
           </details>
           <details>
             <summary>E se ho già Higgsfield o un altro generatore?</summary>
-            <p>wizzad.ai non li sostituisce come motori: li usa. La chiave del provider resta tua e il suo costo resta visibile. Quello che aggiunge è il metodo prima (flow, copione, budget parole) e il montaggio dopo.</p>
+            <p>wizzadd.ai non li sostituisce come motori: li usa. La chiave del provider resta tua e il suo costo resta visibile. Quello che aggiunge è il metodo prima (flow, copione, budget parole) e il montaggio dopo.</p>
           </details>
           <details>
             <summary>I miei dati restano miei?</summary>
@@ -557,9 +557,9 @@ export default function Home() {
       </section>
 
       {/* ── Il riassunto in tre righe, per chi scorre fino in fondo ─── */}
-      <section className="lp2-sez lp2-sunto" aria-label="Cos'è wizzad.ai in breve">
+      <section className="lp2-sez lp2-sunto" aria-label="Cos'è wizzadd.ai in breve">
         <p>
-          wizzad.ai è la piattaforma creativa AI verticale su ads e video organici per
+          wizzadd.ai è la piattaforma creativa AI verticale su ads e video organici per
           ecommerce e infobusiness: i migliori modelli video, immagine e voce dietro un
           metodo — copione sui flow di vendita, personaggio che non cambia faccia,
           traduzione col ridoppio, montaggio in uscita. Con la spesa prenotata prima di

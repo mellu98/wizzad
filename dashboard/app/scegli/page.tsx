@@ -46,7 +46,7 @@ export default async function ScegliPage() {
   return (
     <div className="sc">
       <div className="sc-box">
-        <div className="sc-logo">◈ wizzad.ai</div>
+        <div className="sc-logo">◈ wizzadd.ai</div>
         <h1 className="sc-tit">Dove vuoi entrare?</h1>
         <p className="sc-sub">
           I tuoi account e, se ti spetta, la plancia che li vede tutti.

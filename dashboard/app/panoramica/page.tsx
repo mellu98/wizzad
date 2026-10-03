@@ -80,7 +80,7 @@ const GRUPPI: Gruppo[] = [
     sub: "Le fonti dei dati e i collegamenti verso l'esterno.",
     bottoni: [
       { label: "Integrazioni", href: "/integrazioni", nota: "Shopify, Meta, WiDrop, KIE, Claude" },
-      { label: "Collegamenti MCP", href: "/integrazioni/mcp", nota: "Il tuo Claude entra dentro wizzad.ai" },
+      { label: "Collegamenti MCP", href: "/integrazioni/mcp", nota: "Il tuo Claude entra dentro wizzadd.ai" },
       { label: "Modelli e app", href: "/studio/motori", nota: "Con quale motore genera lo Studio" },
       { label: "Installazione Track'em", href: "/trackem/setup", nota: "Lo script sul negozio e gli UTM" },
       { label: "Graphify", href: "/graph", nota: "La mappa del sistema" },
@@ -203,7 +203,7 @@ export default async function Home() {
           <div className="breadcrumb"><span>⌂</span><span className="cur">Panoramica</span></div>
         </div>
 
-        <Testata titolo={<>Cosa apriamo?</>} aiuto={<><b>{saluto()}, {nome}</b>{" — "}wizzad.ai è tante pagine. Questa ne mette davanti poche: quello che ti sta costando adesso,
+        <Testata titolo={<>Cosa apriamo?</>} aiuto={<><b>{saluto()}, {nome}</b>{" — "}wizzadd.ai è tante pagine. Questa ne mette davanti poche: quello che ti sta costando adesso,
             i tool che rendono, e tutto il resto diviso per <b>cosa stai facendo</b> — non per dove
             sta il codice.</>} />
 

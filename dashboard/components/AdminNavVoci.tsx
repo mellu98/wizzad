@@ -53,7 +53,7 @@ export default function AdminNavVoci({ problemi, chiuso }: { problemi?: number; 
           {v.href === "/admin/problemi" && !!problemi && <span className="adm-nav-badge">{problemi}</span>}
         </Link>
       ))}
-      <Link className="adm-nav-esci" href={chiuso ? "/studio" : "/panoramica"}>{chiuso ? t("← Studio") : t("← wizzad.ai")}</Link>
+      <Link className="adm-nav-esci" href={chiuso ? "/studio" : "/panoramica"}>{chiuso ? t("← Studio") : t("← wizzadd.ai")}</Link>
     </nav>
   );
 }

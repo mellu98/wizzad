@@ -203,7 +203,7 @@ export const GUIDE: Guida[] = [
       {
         titolo: "Incolla lo script nel tema",
         testo:
-          "Lo script arriva dal dominio di wizzad.ai e gira sul tuo negozio: è first-party, quindi continua a raccogliere dove gli script di terze parti vengono bloccati. Genera un identificativo di visitatore persistente e congela la sorgente della visita.",
+          "Lo script arriva dal dominio di wizzadd.ai e gira sul tuo negozio: è first-party, quindi continua a raccogliere dove gli script di terze parti vengono bloccati. Genera un identificativo di visitatore persistente e congela la sorgente della visita.",
       },
       {
         titolo: "Metti pixel e token nel connettore Meta",
@@ -277,11 +277,11 @@ export const GUIDE: Guida[] = [
   },
   {
     slug: "claude-via-mcp",
-    titolo: "Collegare il tuo Claude a wizzad.ai",
+    titolo: "Collegare il tuo Claude a wizzadd.ai",
     sottotitolo:
       "Chiedi come vanno i numeri e comandi lo Studio dalla chat. Il ragionamento lo paga il tuo abbonamento, non il budget del software.",
     durata: "10 minuti",
-    prima: ["Claude Desktop installato", "Un account wizzad.ai attivo"],
+    prima: ["Claude Desktop installato", "Un account wizzadd.ai attivo"],
     passi: [
       {
         titolo: "Genera la chiave",
@@ -291,7 +291,7 @@ export const GUIDE: Guida[] = [
       {
         titolo: "Copia la configurazione",
         testo:
-          "Esce già col token dentro, senza sostituzioni a mano. Puoi aggiungere nello stesso file gli altri server che usi — sono conti separati, e la pagina dice quale spesa passa dal tetto di wizzad.ai e quale no.",
+          "Esce già col token dentro, senza sostituzioni a mano. Puoi aggiungere nello stesso file gli altri server che usi — sono conti separati, e la pagina dice quale spesa passa dal tetto di wizzadd.ai e quale no.",
       },
       {
         titolo: "Verifica il collegamento",

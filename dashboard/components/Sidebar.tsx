@@ -308,14 +308,14 @@ export default function Sidebar({ active }: { active?: string }) {
 
   return (
     <aside className={`sidebar os-sidebar ${collapsed ? "collapsed" : ""}`}>
-      {/* Il marchio è uno solo, wizzad.ai, per ogni piano: è il nome del
+      {/* Il marchio è uno solo, wizzadd.ai, per ogni piano: è il nome del
           prodotto, non di una stanza. Cambia la riga sotto — chi ha solo lo
           Studio legge cosa ci fa, non «e-commerce OS», che sarebbe l'insegna
           di un negozio in cui non può entrare. */}
       <div className="brand os-brand">
         <span className="logo">◈</span>
         <span className="brand-copy">
-          <span className="name">wizzad.ai</span>
+          <span className="name">wizzadd.ai</span>
           <span className="tag">{piano === "ads_ai" || piano === "dev" ? t("le tue ads, pronte") : "e-commerce OS"}</span>
         </span>
         <button className="sidebar-toggle" type="button" onClick={toggleSidebar}
@@ -392,7 +392,7 @@ export default function Sidebar({ active }: { active?: string }) {
       {/* Il brand VERO, non «ONYX» scritto nel codice: questo piede lo leggeva
           anche il cliente di un altro tenant. */}
       <div className="os-tagline"><span className="os-tagline-b">
-        wizzad.ai{marca ? ` · ${marca.toUpperCase()}` : ""}
+        wizzadd.ai{marca ? ` · ${marca.toUpperCase()}` : ""}
       </span></div>
     </aside>
   );

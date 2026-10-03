@@ -254,7 +254,7 @@ export const GRAPHIFY_MAP: GraphifyMap = {
     },
     {
       "id": "docs_agenti_jarvis_architettura_agenti_ai",
-      "label": "wizzad.ai — Architettura agenti AI",
+      "label": "wizzadd.ai — Architettura agenti AI",
       "area": "agents",
       "x": 563,
       "y": 158,

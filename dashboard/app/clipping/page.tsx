@@ -5,7 +5,7 @@ import ClipHome from "@/components/ClipHome";
 import { avvisiClipping } from "@/lib/clipping/avvisi";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Clipping — wizzad.ai" };
+export const metadata = { title: "Clipping — wizzadd.ai" };
 
 const GIORNI = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
 const INIZIALI = ["D", "L", "M", "M", "G", "V", "S"];

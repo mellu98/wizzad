@@ -255,7 +255,7 @@ export default async function Integrazioni({
             <Link className="day-link" href="/studio/motori">Modelli e app</Link> (con quale
             motore genera lo Studio) e{" "}
             <Link className="day-link" href="/integrazioni/mcp">Collegamenti MCP</Link> (come entra
-            il tuo Claude: wizzad.ai, Higgsfield, ElevenLabs, KIE).
+            il tuo Claude: wizzadd.ai, Higgsfield, ElevenLabs, KIE).
           </p>
         </div>
 

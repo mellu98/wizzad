@@ -14,8 +14,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const g = guidaBySlug(slug);
-  if (!g) return { title: "Guide — wizzad.ai" };
-  return { title: `${g.titolo} — wizzad.ai`, description: g.sottotitolo };
+  if (!g) return { title: "Guide — wizzadd.ai" };
+  return { title: `${g.titolo} — wizzadd.ai`, description: g.sottotitolo };
 }
 
 // Una guida ha quattro parti e nessuna è decorativa: cosa serve prima, i
@@ -96,7 +96,7 @@ export default async function GuidaPage({ params }: { params: Promise<{ slug: st
         ) : (
           <>
             <h2>Hai finito il percorso.<br /><em>Ora si lavora.</em></h2>
-            <Link className="lp2-cta" href="/accedi">Entra in wizzad.ai →</Link>
+            <Link className="lp2-cta" href="/accedi">Entra in wizzadd.ai →</Link>
           </>
         )}
       </section>

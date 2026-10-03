@@ -37,7 +37,7 @@ export default async function StudioCollegamentiPage() {
 
   return (
     <>
-      <Testata titolo={<>Claude via MCP</>} aiuto={<><b>Il ragionamento lo paga il tuo abbonamento, non il budget di wizzad.ai</b>{" — "}Genera una chiave e incollala in Claude Desktop: da lì vede numeri veri, Bibbia e Studio,
+      <Testata titolo={<>Claude via MCP</>} aiuto={<><b>Il ragionamento lo paga il tuo abbonamento, non il budget di wizzadd.ai</b>{" — "}Genera una chiave e incollala in Claude Desktop: da lì vede numeri veri, Bibbia e Studio,
           e può far partire generazioni con la spesa <b>prenotata sul tetto</b> prima di partire.
           Il collegamento guidato in tre passi, con anche Higgsfield ed ElevenLabs, sta in{" "}
           <Link className="day-link" href="/integrazioni/mcp">Integrazioni → Collegamenti MCP</Link>.</>} />

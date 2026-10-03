@@ -283,7 +283,7 @@ export function leggimi(media: VoceLibreria[], o: { brand: string; data: string 
   return [
     `# Libreria creativa di ${o.brand}`,
     "",
-    `Esportata da wizzad.ai il ${o.data}. ${a.totale} file, divisi per uso.`,
+    `Esportata da wizzadd.ai il ${o.data}. ${a.totale} file, divisi per uso.`,
     "",
     "Ogni file comincia col suo codice (CLP-…): è lo stesso del foglio `indice.csv`, dove ci sono",
     "chi appare, dove è girata, se qualcuno parla, l'angolo e il copione.",
@@ -314,7 +314,7 @@ export function leggimi(media: VoceLibreria[], o: { brand: string; data: string 
 export function pacchetto(media: VoceLibreria[], o: { brand: string; data: string }): string {
   const radice = nomeSicuro(`${o.brand} libreria ${o.data}`).replace(/\s+/g, "-");
   const file = media.filter((m) => !m.archiviata).map((m) => ({ p: percorso(m), u: m.url }));
-  return `// wizzad.ai — la libreria creativa di ${o.brand.replace(/[\r\n]/g, " ")}, esportata il ${o.data}.
+  return `// wizzadd.ai — la libreria creativa di ${o.brand.replace(/[\r\n]/g, " ")}, esportata il ${o.data}.
 //
 // Come si usa (serve Node 18 o più recente):
 //   node ${radice}.mjs

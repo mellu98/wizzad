@@ -68,7 +68,7 @@ export default async function DomandePage() {
           <div className="panel">
             <div className="panel-head"><h3>Le stesse domande, dal tuo Claude</h3></div>
             <p className="sim-note">
-              Collegato l&apos;MCP, in chat basta chiedere: <i>«wizzad.ai, cosa devo fare adesso?»</i> oppure{" "}
+              Collegato l&apos;MCP, in chat basta chiedere: <i>«wizzadd.ai, cosa devo fare adesso?»</i> oppure{" "}
               <i>«quale inserzione stacco?»</i>. Risponde con questi stessi numeri, e da lì può anche
               agire — creare il task, scrivere la Bibbia, avviare una generazione.
             </p>

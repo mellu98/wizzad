@@ -11,7 +11,7 @@ export default function SitoFooter() {
   return (
     <footer className="lp2-footer">
       <div className="lp2-footer-col">
-        <span className="lp2-logo">◈ wizzad.ai</span>
+        <span className="lp2-logo">◈ wizzadd.ai</span>
         <p>Il sistema operativo per store DTC italiani, contrassegno incluso.</p>
       </div>
       <div className="lp2-footer-col">

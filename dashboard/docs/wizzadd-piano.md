@@ -1,10 +1,10 @@
-# wizzad.ai — com'è fatto, e cosa viene dopo
+# wizzadd.ai — com'è fatto, e cosa viene dopo
 
-Il prodotto si chiama **wizzad.ai**. Il nome nel codice resta quello di prima (chiavi, variabili d'ambiente come `JARVIS_SEZIONI_COMPLETE`, il nome del server MCP `jarvis`): rinominarli romperebbe sessioni salvate, configurazioni di Claude Desktop già incollate e deploy, e nessun utente li legge.
+Il prodotto si chiama **wizzadd.ai**. Il nome nel codice resta quello di prima (chiavi, variabili d'ambiente come `JARVIS_SEZIONI_COMPLETE`, il nome del server MCP `jarvis`): rinominarli romperebbe sessioni salvate, configurazioni di Claude Desktop già incollate e deploy, e nessun utente li legge.
 
 ## La tesi
 
-Un e-commerce ha già centinaia di clip: girate dai creator, generate, montate, scartate. Il problema non è produrne altre. È **ritrovarle, capire a cosa servono e completarle** con quello che manca. wizzad.ai sta in piedi su una libreria:
+Un e-commerce ha già centinaia di clip: girate dai creator, generate, montate, scartate. Il problema non è produrne altre. È **ritrovarle, capire a cosa servono e completarle** con quello che manca. wizzadd.ai sta in piedi su una libreria:
 
 1. **si carica tutto**, e ogni file si classifica da solo (fotogrammi e trascrizione);
 2. **si ordina per uso** in cartelle e sottocartelle, calcolate dalla scheda;
@@ -26,7 +26,7 @@ Una lista sola, `lib/studio/nav.ts`, letta da sidebar, barra e rail.
 
 ## Fase 1 — fatta
 
-- **Il marchio**: wizzad.ai in ogni testo che si legge (titoli, sidebar, barra dello Studio, sito, prompt dei modelli).
+- **Il marchio**: wizzadd.ai in ogni testo che si legge (titoli, sidebar, barra dello Studio, sito, prompt dei modelli).
 - **La navigazione per pilastri**: LIBRERIA sale al secondo posto (era «il tuo materiale», in fondo), BOOST AI e STUDIA hanno un gruppo loro. Nella sidebar del piano Studio gli strumenti non c'erano proprio.
 - **Le cartelle della libreria** (`lib/studio/cartelle-libreria.ts`, puro, prove in `scripts/prova-cartelle-libreria.ts`): talking head per chi appare, b-roll per luogo, prodotto per uso, prove e ads per angolo, immagini per origine, audio, «da classificare», riferimenti non pubblicabili, scartate. Calcolate, mai scritte: si corregge la scheda e la clip cambia cartella.
 - **Il pacchetto per chi compra**: uno script (`node <file>.mjs`) che ricrea l'archivio in cartelle con `indice.csv` e `LEGGIMI.md`. Non uno zip: seicento clip sono gigabyte.
@@ -73,4 +73,4 @@ Un creator che lavora per più brand è l'unica entità che **attraversa il conf
 
 1. **Il dominio**: il sito e l'indirizzo email di contatto puntano ancora ai domini di prima. Il nome è cambiato, l'indirizzo no.
 2. **Il perimetro**: oggi è aperto solo lo Studio (`lib/perimetro.ts`). Team e creator saranno rotte nuove, e una rotta nuova nasce chiusa: vanno aggiunte a `DENTRO` quando esistono.
-3. **Chi paga i creator**: se passa da wizzad.ai (come i crediti) o resta fra brand e creator. Cambia se servono Whop e un registro dei pagamenti.
+3. **Chi paga i creator**: se passa da wizzadd.ai (come i crediti) o resta fra brand e creator. Cambia se servono Whop e un registro dei pagamenti.

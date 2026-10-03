@@ -17,11 +17,11 @@ Comprende:
 
 Supabase è l’unica fonte di verità. Il P&L è calcolato esclusivamente dalle view.
 
-## Il nome — wizzad.ai
+## Il nome — wizzadd.ai
 
-Il prodotto si chiama **wizzad.ai**: è il nome in ogni testo che si legge (titoli, sidebar, sito, prompt dei modelli). «Jarvis» resta solo dove rinominare romperebbe qualcosa che nessuno legge — chiavi del browser, variabili d'ambiente (`JARVIS_SEZIONI_COMPLETE`), il nome del server MCP già incollato nelle configurazioni di Claude Desktop — e in questo file, che è storia. Un testo nuovo per l'utente dice wizzad.ai.
+Il prodotto si chiama **wizzadd.ai**: è il nome in ogni testo che si legge (titoli, sidebar, sito, prompt dei modelli). «Jarvis» resta solo dove rinominare romperebbe qualcosa che nessuno legge — chiavi del browser, variabili d'ambiente (`JARVIS_SEZIONI_COMPLETE`), il nome del server MCP già incollato nelle configurazioni di Claude Desktop — e in questo file, che è storia. Un testo nuovo per l'utente dice wizzadd.ai.
 
-La tesi e le fasi stanno in `dashboard/docs/wizzad-piano.md`: una libreria che si carica tutta, si classifica da sola e si ordina per uso; si crea con quello che c'è e si genera solo quello che manca; si consegna intera a chi compra il brand. Poi team (brief, editor, lavori), creator e network. La navigazione segue i pilastri (`lib/studio/nav.ts`): OGNI GIORNO, LIBRERIA, CREA, BOOST AI, STUDIA, IMPOSTAZIONI.
+La tesi e le fasi stanno in `dashboard/docs/wizzadd-piano.md`: una libreria che si carica tutta, si classifica da sola e si ordina per uso; si crea con quello che c'è e si genera solo quello che manca; si consegna intera a chi compra il brand. Poi team (brief, editor, lavori), creator e network. La navigazione segue i pilastri (`lib/studio/nav.ts`): OGNI GIORNO, LIBRERIA, CREA, BOOST AI, STUDIA, IMPOSTAZIONI.
 
 ## Il perimetro — oggi Jarvis è lo Studio
 

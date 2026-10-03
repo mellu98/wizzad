@@ -5,7 +5,7 @@ import { leggiInvito } from "@/lib/invito";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Invita — wizzad.ai" };
+export const metadata = { title: "Invita — wizzadd.ai" };
 
 // Quello che vede il cliente: il suo link, i suoi inviti, i suoi giri.
 //

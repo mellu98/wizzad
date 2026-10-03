@@ -95,9 +95,9 @@ export async function gestisciMessaggio(msg: RpcRequest, chiave: Chiave): Promis
     return risultato(id, {
       protocolVersion: versione,
       capabilities: { tools: { listChanged: false } },
-      serverInfo: { name: "jarvis", title: `wizzad.ai — ${nome}`, version: "1.0.0" },
+      serverInfo: { name: "jarvis", title: `wizzadd.ai — ${nome}`, version: "1.0.0" },
       instructions:
-        `wizzad.ai è il sistema operativo del brand «${nome}». Questa chiave lavora SOLO sui dati di questo account: ` +
+        `wizzadd.ai è il sistema operativo del brand «${nome}». Questa chiave lavora SOLO sui dati di questo account: ` +
         (rigaTipo ? `${rigaTipo} ` : "") +
         "cosa vende, a chi e con che posizionamento lo dice la sua Bibbia — leggila con bibbia_leggi prima di produrre qualsiasi cosa. " +
         (numeri

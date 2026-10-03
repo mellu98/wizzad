@@ -42,7 +42,7 @@ export default async function HiggsfieldPage() {
             stesso <Link className="day-link" href="/studio/motori">catalogo</Link> di KIE e passano
             dallo stesso budget prenotato. In più esiste il suo{" "}
             <Link className="day-link" href="/integrazioni/mcp">MCP ospitato</Link> per usarlo dal
-            tuo Claude — ma quello consuma crediti Higgsfield fuori dal tetto di wizzad.ai.
+            tuo Claude — ma quello consuma crediti Higgsfield fuori dal tetto di wizzadd.ai.
           </p>
         </div>
 

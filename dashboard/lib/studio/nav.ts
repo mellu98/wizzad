@@ -22,7 +22,7 @@ export type GruppoNav = "lavoro" | "materiale" | "crea" | "strumenti" | "studia"
  * L'ordine è di frequenza, non di importanza: in cima quello che si apre
  * dieci volte al giorno, in fondo quello che si tocca una volta al mese.
  *
- * wizzad.ai sta in piedi su una libreria: ogni ad si costruisce col girato
+ * wizzadd.ai sta in piedi su una libreria: ogni ad si costruisce col girato
  * che c'è, e quello che manca si genera. Per questo LIBRERIA viene subito
  * dopo il lavoro di ogni giorno e prima di CREA — era «il tuo materiale»,
  * in fondo, come un ripostiglio; è il magazzino da cui pesca tutto il resto.
@@ -157,7 +157,7 @@ export const NAV_STUDIO: VoceNav[] = [
   { id: "motori", href: "/studio/motori", etichetta: "Motori e budget", icona: "⚙", gruppo: "regole", rail: true, teaser: true,
     nota: "chi genera, e quanto stai spendendo" },
   { id: "mcp", href: "/studio/collegamenti", etichetta: "Claude via MCP", icona: "✳", gruppo: "regole", teaser: true,
-    nota: "usa wizzad.ai da Claude Desktop" },
+    nota: "usa wizzadd.ai da Claude Desktop" },
   // Discovery NON è qui di proposito: è un placeholder «A BREVE», non una
   // voce di lavoro. Resta raggiungibile per URL (/studio/discovery), non in
   // navigazione — mostrarla in menu promette una stanza che non c'è ancora.

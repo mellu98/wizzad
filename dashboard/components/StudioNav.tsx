@@ -59,7 +59,7 @@ export default function StudioNav() {
     <header className="sn">
       {/* La porta d'uscita PRIMA del logo: una freccia che si capisce senza
           leggere — il link testuale a destra resta, ma è questa che si vede. */}
-      <Link className="sn-back" href="/panoramica" title={t("Torna a wizzad.ai")} aria-label={t("Torna a wizzad.ai")}>
+      <Link className="sn-back" href="/panoramica" title={t("Torna a wizzadd.ai")} aria-label={t("Torna a wizzadd.ai")}>
         ←
       </Link>
       <Link className="sn-brand" href="/studio">
@@ -105,7 +105,7 @@ export default function StudioNav() {
         </div>
       </nav>
 
-      <Link className="sn-esci" href="/panoramica">{t("← Torna a wizzad.ai")}</Link>
+      <Link className="sn-esci" href="/panoramica">{t("← Torna a wizzadd.ai")}</Link>
     </header>
   );
 }

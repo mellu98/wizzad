@@ -182,8 +182,8 @@ export default function McpConnect({ chiavi, base }: { chiavi: Key[]; base: stri
           </div>
           {msg && <div className={`mc-esito ${msg.ok ? "ok" : "ko"}`}>{msg.testo}</div>}
           <p className="mc-nota">
-            In Claude, prova con: <i>«chiedi a wizzad.ai lo stato del business»</i>. Se risponde con numeri
-            veri, il giro è chiuso. Se non vede wizzad.ai, controlla di aver riavviato Claude.
+            In Claude, prova con: <i>«chiedi a wizzadd.ai lo stato del business»</i>. Se risponde con numeri
+            veri, il giro è chiuso. Se non vede wizzadd.ai, controlla di aver riavviato Claude.
           </p>
         </div>
       </div>

@@ -109,7 +109,7 @@ export async function diagnosiStudio(): Promise<{ blocchi: Blocco[]; puoGenerare
     if (saldo.crediti != null && saldo.crediti <= 0) {
       blocchi.push({
         gravita: "ferma", titolo: t("Il conto KIE è a zero"),
-        motivo: t("Il fornitore ha zero crediti: nessuna immagine e nessuna clip può uscire, qualunque sia il tetto di wizzad.ai."),
+        motivo: t("Il fornitore ha zero crediti: nessuna immagine e nessuna clip può uscire, qualunque sia il tetto di wizzadd.ai."),
         azione: t("Ricarica i crediti su kie.ai. Il budget prenotato viene rilasciato, quindi non stai perdendo soldi — semplicemente non esce niente."),
         href: "/integrazioni/kie",
       });

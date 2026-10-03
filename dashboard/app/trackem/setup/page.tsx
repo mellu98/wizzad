@@ -109,13 +109,13 @@ trackem.initiateCheckout({ value: 39.90 });`;
             </div>
             <p className="sim-note">
               Va nel <b>theme.liquid</b>, dentro <code>&lt;head&gt;</code>. Lo script è servito dal dominio di
-              wizzad.ai, quindi non è una terza parte: gli adblock non lo rimuovono e i cookie restano first-party.
+              wizzadd.ai, quindi non è una terza parte: gli adblock non lo rimuovono e i cookie restano first-party.
               Da solo traccia già le pagine viste.
             </p>
             <CopyBlock code={snippet} />
 
             {/* L'ancora multi-tenant: lo script porta il brand, ma il COLLECTOR
-                si fida del dominio, non della stringa. Con più account wizzad.ai è
+                si fida del dominio, non della stringa. Con più account wizzadd.ai è
                 ciò che impedisce a un tenant di scrivere nei numeri di un altro. */}
             <div className="panel-head" style={{ marginTop: 18 }}><h3>Dominio del negozio — l&apos;ancora del tracking</h3></div>
             <p className="sim-note">
