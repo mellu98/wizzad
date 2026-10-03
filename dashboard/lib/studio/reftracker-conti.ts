@@ -34,13 +34,21 @@ export type Segnale = {
  * significa «non l'ho ancora guardata due volte». Chiamarla nuova e non
  * debole è la differenza fra un dato e un'impressione.
  */
-export function segnale(a: { giorni: number; avvistamenti: number; attiva: boolean }): Segnale {
+export function segnale(a: {
+  giorni: number; avvistamenti: number; attiva: boolean;
+  /**
+   * La data di partenza è di Meta (dall'API, o letta sulla pagina dell'ad:
+   * «in onda dal…»). Allora la durata è un fatto, non un'inferenza sugli
+   * avvistamenti, e una sola fotografia basta a dire che gira ancora.
+   */
+  certa?: boolean;
+}): Segnale {
   if (!a.attiva) {
     return a.giorni >= GIORNI_REGGE
       ? { livello: "spenta", prova: true, perche: `Spenta dopo ${a.giorni} giorni: ha pagato finché è girata, e il brand l'ha ritirata comunque.` }
       : { livello: "spenta", prova: false, perche: "Spenta presto: probabilmente non funzionava." };
   }
-  if (a.avvistamenti < 2) {
+  if (a.avvistamenti < 2 && !a.certa) {
     return { livello: "nuova", prova: false, perche: "Vista una volta sola: non dice ancora niente. Rifotografala fra qualche giorno." };
   }
   if (a.giorni >= GIORNI_PILASTRO) {

@@ -8,6 +8,7 @@ import { linguaBrand } from "@/lib/lingua-attiva";
 import { lingua } from "@/lib/lingue";
 import { scriviSezione } from "@/lib/bibbia/scrivi";
 import { FAMIGLIE, copertura, controllaRapporti } from "@/lib/bibbia/angoli-conti";
+import { evidenzeConcorrenti } from "@/lib/studio/brandtracker-video";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -52,10 +53,14 @@ export async function POST(req: Request) {
   const model = config.model || "claude-sonnet-5";
 
   const supabase = getServerSupabase();
-  const [bibRes, accRes, refRes] = await Promise.all([
+  const [bibRes, accRes, refRes, studio] = await Promise.all([
     supabase.from("bibbia_sections").select("path, content").eq("brand", BRAND).is("folder_id", null),
     supabase.from("accounts").select("name, tipo_attivita").eq("brand", BRAND).maybeSingle(),
     supabase.from("ref_brands").select("nome, relazione, categoria").eq("brand", BRAND).limit(40),
+    // Cosa DICONO le ads dei concorrenti lette nel Brandtracker: angoli con
+    // la loro arena, ganci veri, obiezioni ricorrenti, quanto è maturo ogni
+    // mercato. Prima la caccia riceveva solo i nomi dei concorrenti.
+    evidenzeConcorrenti(BRAND),
   ]);
   const righe = ((bibRes.data as { path: string; content: string | null }[] | null) ?? [])
     .filter((r) => (r.content ?? "").trim().length > 0);
@@ -119,6 +124,7 @@ export async function POST(req: Request) {
             `LA BIBBIA DEL BRAND:\n${contesto}\n` +
             `IL BANCO ANGOLI ATTUALE (non ripetere):\n${attuale.slice(0, 9000) || "(vuoto)"}\n\n` +
             (concorrenti ? `CONCORRENTI SEGUITI NEL BRANDTRACKER:\n${concorrenti}\n\n` : "") +
+            (studio ? `COSA DICONO LE LORO ADS (lette e contate nel Brandtracker — gli argomenti valgono, le loro prove NO):\n${studio}\n\nUsa questo studio così: un VARCO solido è il primo candidato a diventare un nostro angolo; un argomento «solo all'estero» è un'ipotesi forte per l'Italia; lo scontro frontale coi diretti lo vince chi ha l'offerta migliore, quindi serve un'angolazione nostra; le obiezioni ricorrenti devono avere una risposta. Ogni angolo nato da qui lo dichiari nella riga «Perché regge:» («preso da: …»), con le prove NOSTRE dalla Bibbia.\n\n` : "") +
             `LE FAMIGLIE (quelle [MANCA NEL BANCO] vengono prima):\n${catalogo}\n\n` +
             (nota ? `INDICAZIONE DEL CEO: ${nota}\n\n` : "") +
             `Trova da 6 a 12 angoli nuovi, prima nelle famiglie mancanti. Ordinali per forza.`,
@@ -145,14 +151,14 @@ export async function POST(req: Request) {
 
   const esito = await scriviSezione({
     brand: BRAND, path: PATH, titolo: "Angle", contenuto: blocco,
-    timbro: `— caccia agli angoli di Jarvis${usatoWeb ? " · con ricerca web" : ""}`,
+    timbro: `— caccia agli angoli di Jarvis${usatoWeb ? " · con ricerca web" : ""}${studio ? " · con lo studio delle ads dei concorrenti" : ""}`,
     fonte: "la caccia agli angoli", agente: "bibbia-angoli",
   });
   if (esito.esito === "errore") return NextResponse.json({ ok: false, error: `Angoli trovati ma non scritti: ${esito.nota}`, angoli }, { status: 500 });
 
   const dopo = copertura(`${attuale}\n${angoli}`);
   return NextResponse.json({
-    ok: true, esito: esito.esito, angoli, scartati, usato_web: usatoWeb,
+    ok: true, esito: esito.esito, angoli, scartati, usato_web: usatoWeb, usato_studio: !!studio,
     famiglie_nuove: trovate.presenti,
     coperte: dopo.presenti.length, totali: FAMIGLIE.length,
     ancora_mancanti: dopo.mancanti.map((id) => FAMIGLIE.find((f) => f.id === id)?.nome ?? id),

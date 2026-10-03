@@ -1789,6 +1789,21 @@ Gli angoli si aggregano sull'**ultima lettura per ad** (`v_ref_angolo_corrente`)
 
 Tabelle: `ref_brands` (con `relazione` e `categoria`), `ref_ads`, `ref_avvistamenti`, `ref_letture`. View: `v_ref_ad_longevita`, `v_ref_brand_stato`, `v_ref_angolo_corrente`, `v_ref_angoli`, `v_ref_arena`.
 
+### Le ads video dei concorrenti — trascritte, lette, studiate insieme
+
+Il tracker leggeva solo **immagini**: un'ad video si poteva aggiungere, ma «Studia» guardava un fotogramma che non c'era. E il materiale più utile per il bruxismo sta in un mercato più avanti del nostro — i bite su misura e da bollire americani — che l'archivio ufficiale non restituisce (le commerciali solo UE e Regno Unito). Codice: `lib/studio/brandtracker-video.ts`, conti in `lib/studio/studio-concorrenti.ts` (**puro**, prove in `scripts/prova-studio-concorrenti.ts`), pannelli in `components/BrandtrackerVideo.tsx`, migration 0162.
+
+- **Si caricano in blocco**: dieci video trascinati o i link (TikTok, YouTube…), di chi sono e «in onda dal». Ognuno si carica, si trascrive e si legge **uno alla volta** con lo stato scritto accanto: uno che fallisce dice in che fase (trascrizione o lettura) e non ferma gli altri. Un link dell'archivio di Meta non si trascrive — è una pagina — e lo si dice.
+- **Due passi, due costi.** La **trascrizione** (Scribe, abbonamento flat) resta sull'ad: è una proprietà del file e rileggere non la ripaga. La **lettura** (testo, un paio di centesimi) dà gancio — tradotto e com'è stato detto —, angolo, consapevolezza (dal catalogo di Schwartz: un livello inventato diventa null), beat, prove, obiezioni chiuse, invito, e **«per noi»**: cosa ci si porta via secondo la relazione. La traduzione italiana sta accanto all'originale, non al posto.
+- **A Riadatta va l'italiano** (`testoPerRiadatta`): il controllo «è una copia» confronta il copione con l'originale, e un originale inglese contro un copione italiano risulterebbe sempre «diverso» — il controllo tacerebbe proprio dove serve.
+- **«In onda dal» è un fatto di Meta**: si scrive in `inizio_reale`, non in `prima_vista` (quando è partita ≠ da quando la seguiamo). Le viste contano la durata dal **primo** dei due fatti, e `segnale(…, certa)` non chiede una seconda fotografia quando la data viene da Meta.
+- **Lo studio conta, non chiede**: `dossier()` mette insieme tutte le ads lette — angoli con la loro arena (la stessa `arena()`), ganci delle più longeve, obiezioni ricorrenti, consapevolezza, e la **sofisticazione per mercato** (`stadioDaMercato`, USA e Italia separati: il loro mercato può essere al quarto stadio mentre il nostro è al secondo, ed è il motivo per cui i loro argomenti valgono qui). «Solo all'estero» si dichiara **solo se almeno un concorrente italiano è stato letto**: senza, ogni angolo lo sarebbe per costruzione — e lo si dice in un avviso.
+- **I loro numeri non attraversano mai** (`REGOLE_TRASFERIMENTO`): numeri, studi, testimoni, nome del meccanismo e garanzia restano loro. Dal diretto il formato, dall'indiretto l'argomento, dal riferimento il mestiere.
+- **Lo studio entra nella caccia agli angoli** (`evidenzeConcorrenti` in `/api/bibbia/angoli`): prima riceveva solo i *nomi* dei concorrenti. «Trasformalo in angoli per noi» scrive in `04-strategia/angle` con lo stesso `scriviSezione` (backup, proposta se bloccata) e il timbro lo dichiara.
+- Il **video di un concorrente non entra nella libreria del girato**: è materiale di studio, e non deve poter finire in un'ad nostra per sbaglio.
+
+Classificazione del bruxismo, decisa dalla Bibbia e non a occhio: il nostro bite è «senza bollirlo», quindi i **bite da bollire sono diretti** (la prima «soluzione fallita» che batte); i **bite su misura spediti a casa (Remi)** sono **indiretti** — lo stesso problema a un altro prezzo, e il loro argomento («qualità da dentista senza il dentista») è il varco.
+
 ## Clipping — da lungo a verticale
 
 Il quarto ramo, accanto a numeri, Track'em e Studio. Lo Studio **fabbrica**

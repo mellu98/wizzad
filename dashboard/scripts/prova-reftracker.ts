@@ -141,5 +141,13 @@ sezione("L'ordine: prima quello che non sapevi");
   prova("un varco fragile non scavalca una prova", ord[0] === "provato");
 }
 
+sezione("LA DATA DI META È UN FATTO");
+prova("con «in onda dal» dichiarato da Meta, una fotografia sola basta: 60 giorni sono un pilastro",
+  segnale({ giorni: 60, avvistamenti: 1, attiva: true, certa: true }).livello === "pilastro");
+prova("…e 20 giorni reggono", segnale({ giorni: 20, avvistamenti: 1, attiva: true, certa: true }).livello === "regge");
+prova("senza la data di Meta, la stessa fotografia resta «da confermare»",
+  segnale({ giorni: 60, avvistamenti: 1, attiva: true }).livello === "nuova");
+prova("una spenta resta spenta anche con la data certa", segnale({ giorni: 60, avvistamenti: 1, attiva: false, certa: true }).livello === "spenta");
+
 console.log(`\n${ko === 0 ? "TUTTE PASSATE" : "CI SONO ERRORI"} — ${ok} ok, ${ko} ko\n`);
 process.exit(ko === 0 ? 0 : 1);

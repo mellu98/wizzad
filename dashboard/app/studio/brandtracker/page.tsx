@@ -3,6 +3,9 @@ import AdLibraryPannello from "@/components/AdLibraryPannello";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { haFunzione } from "@/lib/funzioni";
+import { CaricaVideo, StudioConcorrenti } from "@/components/BrandtrackerVideo";
+import { leggiDossier } from "@/lib/studio/brandtracker-video";
+import type { Dossier } from "@/lib/studio/studio-concorrenti";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Brandtracker — Studio" };
@@ -40,18 +43,29 @@ export default async function BrandtrackerPage() {
   const BRAND = await brandAttivo();
   const supabase = getServerSupabase();
 
-  const [abilitato, brandsRes, adsRes, angoliRes, arenaRes, letRes] = await Promise.all([
+  const [abilitato, brandsRes, adsRes, angoliRes, arenaRes, letRes, videoRes, studio] = await Promise.all([
     haFunzione("metatracker", BRAND),
     supabase.from("v_ref_brand_stato").select("*").eq("brand", BRAND).order("giorni_max", { ascending: false }),
     supabase.from("v_ref_ad_longevita").select("*").eq("brand", BRAND).order("giorni", { ascending: false }).limit(400),
     supabase.from("v_ref_angoli").select("*").eq("brand", BRAND),
     supabase.from("v_ref_arena").select("*").eq("brand", BRAND),
     // L'ultima lettura per ad: è l'insight che si mostra sotto la miniatura.
-    supabase.from("ref_letture").select("ref_ad_id, angolo, leva, promessa, pubblico, meccanismo, letta_il, errore")
+    supabase.from("ref_letture").select("ref_ad_id, angolo, leva, promessa, pubblico, meccanismo, letta_il, errore, fonte, gancio, consapevolezza, dettaglio")
       .eq("brand", BRAND).order("letta_il", { ascending: false }).limit(600),
+    // Le ads video portano la loro trascrizione: è quello che la card mostra
+    // e che va a Riadatta.
+    supabase.from("ref_ads").select("id, trascrizione, trascrizione_it, lingua_audio, durata_s, corpo")
+      .eq("brand", BRAND).eq("tipo", "video").limit(1000),
+    // Lo studio: tutte le ads lette contate insieme (i conti in una funzione pura).
+    leggiDossier(BRAND).catch((): Dossier | null => null),
   ]);
+  const video = Object.fromEntries(((videoRes.data as { id: number; trascrizione: string | null; trascrizione_it: string | null; lingua_audio: string | null; durata_s: number | null; corpo: string | null }[]) ?? [])
+    .map((v) => [v.id, v]));
 
-  const letture = new Map<number, { angolo: string | null; leva: string | null; promessa: string | null; pubblico: string | null; meccanismo: string | null; errore: string | null }>();
+  const letture = new Map<number, {
+    angolo: string | null; leva: string | null; promessa: string | null; pubblico: string | null; meccanismo: string | null; errore: string | null;
+    fonte: string | null; gancio: string | null; consapevolezza: string | null; dettaglio: Record<string, unknown> | null;
+  }>();
   for (const l of ((letRes.data as Record<string, unknown>[]) ?? [])) {
     const k = Number(l.ref_ad_id);
     if (letture.has(k)) continue; // la prima è la più recente: l'ordine è già quello
@@ -59,6 +73,8 @@ export default async function BrandtrackerPage() {
       angolo: (l.angolo as string) ?? null, leva: (l.leva as string) ?? null,
       promessa: (l.promessa as string) ?? null, pubblico: (l.pubblico as string) ?? null,
       meccanismo: (l.meccanismo as string) ?? null, errore: (l.errore as string) ?? null,
+      fonte: (l.fonte as string) ?? null, gancio: (l.gancio as string) ?? null,
+      consapevolezza: (l.consapevolezza as string) ?? null, dettaglio: (l.dettaglio as Record<string, unknown>) ?? null,
     });
   }
 
@@ -69,10 +85,19 @@ export default async function BrandtrackerPage() {
           il titolo, la pagina si apriva su un pannello di configurazione. */}
       <Brandtracker
       archivio={abilitato ? <AdLibraryPannello /> : null}
+      video={<>
+        <CaricaVideo
+          brands={((brandsRes.data as BrandStato[]) ?? []).map((b) => ({ id: b.id, nome: b.nome, relazione: b.relazione, mercato: b.mercato }))}
+          oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })}
+          abilitato={abilitato}
+        />
+        <StudioConcorrenti dossier={studio} abilitato={abilitato} />
+      </>}
+      trascrizioni={video}
       brands={((brandsRes.data as BrandStato[]) ?? [])}
       ads={((adsRes.data as AdRiga[]) ?? [])}
       angoli={((angoliRes.data as AngoloRiga[]) ?? [])}
-      arena={((arenaRes.data as ArenaRiga[]) ?? [])}
+      arena={studio && studio.ads > 0 ? [] : ((arenaRes.data as ArenaRiga[]) ?? [])}
       letture={Object.fromEntries(letture)}
       oggi={new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" })}
       abilitato={abilitato}

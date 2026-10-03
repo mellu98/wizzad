@@ -17729,3 +17729,71 @@ textarea.sth-campo { padding: 12px 14px; border-radius: 12px; border: 1px solid 
 .fin-meta > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px; }
 .fin-meta code { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
 .fin-meta .tk-muted { font-size: 12px; line-height: 1.45; }
+
+/* ══════════════════════════════════════════════════════════════
+   Brandtracker — le ads video dei concorrenti e lo studio
+   Il caricamento è una coda con lo stato scritto accanto a ogni
+   video: uno che fallisce dice perché e non ferma gli altri.
+   ══════════════════════════════════════════════════════════════ */
+.btv { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+  border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.btv-h { display: grid; gap: 5px; }
+.btv-h b { font-size: 13px; }
+.btv-h span { font-size: 11.5px; line-height: 1.6; }
+.btv-riga { display: flex; gap: 10px; flex-wrap: wrap; }
+.btv-campo { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; flex: 1 1 220px; min-width: 0; }
+.btv-campo span { color: var(--ink-muted); }
+.btv-campo select, .btv-campo input, .btv-campo textarea {
+  padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--ink); font-size: 12.5px; font-family: inherit; min-width: 0; }
+.btv-largo { flex-basis: 100%; }
+.btv-nota { margin: 0; }
+.btv-drop { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px;
+  border-radius: 12px; border: 1px dashed var(--border-strong); background: var(--bg);
+  font-size: 12px; color: var(--ink-muted); }
+.btv-drop.sopra { border-color: var(--accent); background: var(--accent-soft); }
+.btv-az { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btv-az .tk-muted { font-size: 11.5px; line-height: 1.5; flex: 1 1 260px; }
+.btv-coda { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.btv-coda li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 10px;
+  border-radius: 9px; border: 1px solid var(--border); background: var(--bg); font-size: 11.5px; }
+.btv-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btv-stato { color: var(--ink-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; }
+.btv-esito { grid-column: 1 / -1; color: var(--ink-muted); line-height: 1.45; }
+.btv-coda li.s-fatta { border-color: color-mix(in srgb, var(--good) 50%, var(--border)); }
+.btv-coda li.s-fatta .btv-stato { color: var(--good); }
+.btv-coda li.s-errore { border-color: color-mix(in srgb, var(--bad) 50%, var(--border)); }
+.btv-coda li.s-errore .btv-stato, .btv-coda li.s-errore .btv-esito { color: var(--bad); }
+.btv-coda li.s-carico .btv-stato, .btv-coda li.s-leggo .btv-stato { color: var(--accent); }
+
+.btv-avvisi { margin: 0; padding: 9px 12px 9px 26px; border-radius: 10px; font-size: 11.5px; line-height: 1.55;
+  border: 1px solid color-mix(in srgb, var(--warn, #f59e0b) 45%, var(--border)); color: var(--ink-secondary); }
+.btv-mercati { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.btv-mercato { display: grid; gap: 2px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+.btv-mercato b { font-size: 12px; }
+.btv-mercato span { font-size: 11.5px; }
+.btv-mercato em { font-style: normal; font-size: 10.5px; color: var(--ink-muted); line-height: 1.45; }
+.btv-estero { font-size: 10px; padding: 1px 6px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); }
+.btv-gancio { margin: 3px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--ink); font-style: italic; }
+.btv-due { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.btv-due h4 { margin: 0 0 2px; font-size: 12px; }
+.btv-due .tk-muted { margin: 0 0 6px; font-size: 11px; line-height: 1.5; }
+.btv-due ul { margin: 0; padding-left: 18px; font-size: 11.5px; line-height: 1.6; }
+
+/* La card di un'ad video: il video si guarda nella card, in verticale. */
+.bt-ad-video { width: 96px; height: 170px; object-fit: cover; background: #000; }
+.bt-gancio em { font-style: normal; opacity: .8; }
+.bt-pernoi { color: var(--ink) !important; }
+.bt-testo { display: grid; gap: 6px; padding: 8px 10px; border-radius: 9px; background: var(--surface);
+  border: 1px solid var(--border); font-size: 11px; line-height: 1.55; color: var(--ink-secondary); }
+.bt-testo p { margin: 0; }
+.bt-beat { margin: 0; padding-left: 18px; display: grid; gap: 2px; }
+.bt-beat b { text-transform: uppercase; font-size: 9.5px; letter-spacing: .05em; color: var(--ink-muted); margin-right: 4px; }
+.bt-trascr { max-height: 180px; overflow-y: auto; white-space: pre-wrap; }
+.bt-dati { display: grid; gap: 6px; }
+.bt-dati label { display: grid; gap: 3px; font-size: 11px; color: var(--ink-muted); }
+.bt-dati input, .bt-dati textarea { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink); font-size: 12px; font-family: inherit; }
+.bt-riadatta { margin-top: 4px; }
+.bt-riadatta .btn { font-size: 11.5px; }

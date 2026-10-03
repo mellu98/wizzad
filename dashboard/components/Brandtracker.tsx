@@ -19,6 +19,10 @@ import {
   GIORNI_STANTIO, type Relazione,
 } from "@/lib/studio/reftracker-conti";
 import { leggiJson } from "@/lib/leggi-json";
+import { AzioneRiadatta } from "@/components/IdeeAzioni";
+import { origineRiadatta } from "@/lib/studio/idee";
+import { testoPerRiadatta } from "@/lib/studio/studio-concorrenti";
+import { livelloById } from "@/lib/studio/consapevolezza";
 
 type BrandStato = {
   id: number; nome: string; sito: string | null; mercato: string | null;
@@ -33,7 +37,15 @@ type AdRiga = {
   attiva: boolean; prima_vista: string; ultima_vista: string;
   giorni: number; avvistamenti: number; letture: number; angolo: string | null;
 };
-type Lettura = { angolo: string | null; leva: string | null; promessa: string | null; pubblico: string | null; meccanismo: string | null; errore: string | null };
+type Lettura = {
+  angolo: string | null; leva: string | null; promessa: string | null; pubblico: string | null; meccanismo: string | null; errore: string | null;
+  fonte?: string | null; gancio?: string | null; consapevolezza?: string | null; dettaglio?: Record<string, unknown> | null;
+};
+type Trascrizione = { trascrizione: string | null; trascrizione_it: string | null; lingua_audio: string | null; durata_s: number | null; corpo: string | null };
+type Dettaglio = { gancio_originale?: string | null; beat?: { parte: string; cosa: string }[]; prove?: string[]; obiezioni?: string[]; cta?: string | null; per_noi?: string | null };
+
+/** Un file del nostro storage si guarda qui; un link (TikTok, YouTube) si apre dov'è. */
+const eFile = (url: string) => /\/storage\/v1\/object\/public\//.test(url) || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
 type AngoloRiga = { ref_brand_id: number; angolo: string; ads: number; giorni_totali: number; giorni_max: number };
 type ArenaRiga = {
   angolo: string; ads_dirette: number; ads_indirette: number; ads_riferimento: number;
@@ -46,12 +58,15 @@ const ETICHETTA: Record<string, string> = {
 };
 
 export default function Brandtracker({
-  brands, ads, angoli, arena, letture, oggi, abilitato, archivio,
+  brands, ads, angoli, arena, letture, oggi, abilitato, archivio, video, trascrizioni = {},
 }: {
   brands: BrandStato[]; ads: AdRiga[]; angoli: AngoloRiga[]; arena: ArenaRiga[];
   letture: Record<number, Lettura>; oggi: string; abilitato: boolean;
   /** il pannello dell'archivio Meta: sta sotto il titolo, non sopra */
   archivio?: React.ReactNode;
+  /** caricamento in blocco delle ads video e lo studio di tutte insieme */
+  video?: React.ReactNode;
+  trascrizioni?: Record<number, Trascrizione>;
 }) {
   const router = useRouter();
   const [aperto, setAperto] = useState<number | null>(brands[0]?.id ?? null);
@@ -63,6 +78,10 @@ export default function Brandtracker({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+  // La card che mostra il testo per intero: una per volta, o la pagina diventa un muro.
+  const [testoAperto, setTestoAperto] = useState<number | null>(null);
+  const [datiAperti, setDatiAperti] = useState<number | null>(null);
+  const [dati, setDati] = useState({ in_onda_dal: "", corpo: "" });
 
   /**
    * L'immagine dell'ad: caricata o INCOLLATA.
@@ -137,6 +156,8 @@ export default function Brandtracker({
       </div>
 
       {archivio}
+
+      {video}
 
       {!abilitato && (
         <div className="bt-piano">
@@ -335,8 +356,14 @@ export default function Brandtracker({
 
                 <div className="bt-ads">
                   {sue.map((a) => {
-                    const s = segnale({ giorni: a.giorni, avvistamenti: a.avvistamenti, attiva: a.attiva });
+                    // La data di Meta («in onda dal») è un fatto: con quella una
+                    // fotografia sola basta a dire da quanto gira.
+                    const s = segnale({ giorni: a.giorni, avvistamenti: a.avvistamenti, attiva: a.attiva, certa: !!a.inizio_reale });
                     const l = letture[a.id];
+                    const t = trascrizioni[a.id];
+                    const det = (l?.dettaglio ?? null) as Dettaglio | null;
+                    const eVid = a.tipo === "video";
+                    const perRiadatta = t ? testoPerRiadatta(t) : "";
                     return (
                       <div className={`bt-ad ${s.livello}`} key={a.id}>
                         {/* Un'ad arrivata dall'archivio NON ha un'immagine:
@@ -345,7 +372,16 @@ export default function Brandtracker({
                             E' l'ad. Meglio mostrarlo che mostrare un riquadro
                             rotto — e dire cosa manca, con il gesto per
                             colmarlo. */}
-                        {a.url ? (
+                        {eVid && a.url && eFile(a.url) ? (
+                          // Un video si guarda qui: è il materiale di studio, e
+                          // aprirlo altrove per sentirlo una volta è un gesto in più.
+                          <video className="bt-ad-img bt-ad-video" src={a.url} controls preload="metadata" playsInline />
+                        ) : eVid && a.url ? (
+                          <a href={a.url} target="_blank" rel="noreferrer" className="bt-ad-img bt-ad-testo">
+                            <p>Video da link</p>
+                            <span className="bt-ad-manca">Aprilo dov&apos;è →</span>
+                          </a>
+                        ) : a.url ? (
                           <a href={a.url} target="_blank" rel="noreferrer" className="bt-ad-img">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={a.url} alt={a.titolo ?? ""} loading="lazy" />
@@ -367,13 +403,50 @@ export default function Brandtracker({
                           <em className="bt-perche">{s.perche}</em>
                           <span className="bt-dett">
                             {a.avvistamenti} {a.avvistamenti === 1 ? "fotografia" : "fotografie"} · vista dal {a.prima_vista}
+                            {a.inizio_reale ? ` · in onda dal ${a.inizio_reale} (Meta)` : ""}
+                            {t?.durata_s ? ` · ${Math.round(Number(t.durata_s))}s` : ""}
                           </span>
                           {l?.angolo && (
                             <div className="bt-ins">
                               <b>{l.angolo}</b>
+                              {l.gancio && <span className="bt-gancio">gancio: «{l.gancio}»{det?.gancio_originale && det.gancio_originale !== l.gancio ? <em> — «{det.gancio_originale}»</em> : null}</span>}
+                              {l.consapevolezza && <span>parla a: {livelloById(l.consapevolezza)?.nome.toLowerCase() ?? l.consapevolezza}</span>}
                               {l.promessa && <span>«{l.promessa}»</span>}
                               {l.pubblico && <span>a chi: {l.pubblico}</span>}
                               {l.meccanismo && <span>meccanismo: {l.meccanismo}</span>}
+                              {det?.per_noi && <span className="bt-pernoi">per noi: {det.per_noi}</span>}
+                            </div>
+                          )}
+                          {/* Il testo per intero e la costruzione: si aprono a
+                              richiesta, una card alla volta. */}
+                          {(t?.trascrizione != null || det?.beat?.length) && testoAperto === a.id && (
+                            <div className="bt-testo">
+                              {det?.beat && det.beat.length > 0 && (
+                                <ol className="bt-beat">{det.beat.map((b, i) => <li key={i}><b>{b.parte}</b> {b.cosa}</li>)}</ol>
+                              )}
+                              {det?.obiezioni && det.obiezioni.length > 0 && <p><b>Chiude:</b> {det.obiezioni.join(" · ")}</p>}
+                              {det?.prove && det.prove.length > 0 && <p><b>Le sue prove</b> (non si portano via): {det.prove.join(" · ")}</p>}
+                              {det?.cta && <p><b>Invito:</b> {det.cta}</p>}
+                              {t?.trascrizione_it && <p className="bt-trascr"><b>In italiano</b><br />{t.trascrizione_it}</p>}
+                              {t?.trascrizione != null && (
+                                <p className="bt-trascr"><b>Com&apos;è detta{t.lingua_audio ? ` (${t.lingua_audio})` : ""}</b><br />{t.trascrizione || "Nessun parlato: solo musica o scritte."}</p>
+                              )}
+                              {t?.corpo && <p className="bt-trascr"><b>Testo dell&apos;inserzione</b><br />{t.corpo}</p>}
+                            </div>
+                          )}
+                          {datiAperti === a.id && (
+                            <div className="bt-dati">
+                              <label><span>In onda dal (la data di Meta)</span>
+                                <input type="date" max={oggi} value={dati.in_onda_dal} onChange={(e) => setDati({ ...dati, in_onda_dal: e.target.value })} /></label>
+                              <label><span>Testo dell&apos;inserzione (quello sopra il video)</span>
+                                <textarea rows={3} value={dati.corpo} onChange={(e) => setDati({ ...dati, corpo: e.target.value })} /></label>
+                              <div className="bt-ad-az">
+                                <button className="skl-ghost" disabled={busy} onClick={async () => {
+                                  const r = await chiama({ azione: "ad_aggiorna", id: a.id, in_onda_dal: dati.in_onda_dal || null, corpo: dati.corpo });
+                                  if (r) { setDatiAperti(null); setMsg("Salvato. Se hai aggiunto il testo, rileggi l'ad perché entri nella lettura."); }
+                                }}>Salva</button>
+                                <button className="skl-ghost" onClick={() => setDatiAperti(null)}>Annulla</button>
+                              </div>
                             </div>
                           )}
                           {l?.errore && !l.angolo && <em className="tk-bad">{l.errore}</em>}
@@ -388,17 +461,33 @@ export default function Brandtracker({
                             </button>
                             <button className="skl-ghost" disabled={busy}
                               onClick={async () => {
-                                setMsg("Leggo l'ad…");
+                                setMsg(eVid ? (t?.trascrizione != null ? "Rileggo l'ad dalla sua trascrizione…" : "Trascrivo e leggo l'ad (fino a un paio di minuti)…") : "Leggo l'ad…");
                                 const r = await chiama({ azione: "studia", id: a.id });
                                 setMsg(r ? "Letta." : null);
                               }}>
-                              {a.letture ? "Rileggi" : "Studia"}
+                              {a.letture ? "Rileggi" : eVid ? "Trascrivi e studia" : "Studia"}
                             </button>
+                            {(t?.trascrizione != null || det?.beat?.length) && (
+                              <button className="skl-ghost" onClick={() => setTestoAperto(testoAperto === a.id ? null : a.id)}>
+                                {testoAperto === a.id ? "Chiudi il testo" : "Leggi il testo"}
+                              </button>
+                            )}
+                            {eVid && (
+                              <button className="skl-ghost" onClick={() => {
+                                setDati({ in_onda_dal: a.inizio_reale ?? "", corpo: t?.corpo ?? "" });
+                                setDatiAperti(datiAperti === a.id ? null : a.id);
+                              }}>Data e testo</button>
+                            )}
                             <button className="bt-elimina" disabled={busy}
                               onClick={() => { if (confirm("Togliere questa ad e la sua storia?")) chiama({ azione: "ad_elimina", id: a.id }); }}>
                               ✕
                             </button>
                           </div>
+                          {perRiadatta && l?.angolo && (
+                            <div className="bt-riadatta">
+                              <AzioneRiadatta testo={perRiadatta} origine={origineRiadatta(b.relazione)} />
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

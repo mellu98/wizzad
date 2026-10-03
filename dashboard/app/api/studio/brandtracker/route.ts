@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { studiaAd, fotografa } from "@/lib/studio/brandtracker";
+import { trascriviAd, studiaVideoAd, leggiDossier } from "@/lib/studio/brandtracker-video";
 import { haFunzione } from "@/lib/funzioni";
 import { RELAZIONI } from "@/lib/studio/reftracker-conti";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+// Trascrivere e leggere un'ad video sono due chiamate esterne di seguito
+// (Scribe, poi Claude con la traduzione): su una VSL di qualche minuto
+// superano i due minuti.
+export const maxDuration = 300;
 
 // Il Brandtracker: brand seguiti, loro ads, fotografie e letture.
 //
@@ -85,7 +89,18 @@ export async function POST(req: Request) {
     if (azione === "ad_crea") {
       const refBrandId = Number(body.ref_brand_id);
       const url = String(body.url ?? "").trim();
-      if (!refBrandId || !url) return NextResponse.json({ ok: false, error: "Servono il brand e l'immagine dell'ad" }, { status: 400 });
+      if (!refBrandId || !url) return NextResponse.json({ ok: false, error: "Servono il brand e l'immagine o il video dell'ad" }, { status: 400 });
+      // Un'ad è un file del nostro storage o un link: un indirizzo qualunque
+      // senza schema non è niente che Scribe o il browser sappiano aprire.
+      if (!/^https:\/\//i.test(url)) return NextResponse.json({ ok: false, error: "Il link dell'ad deve cominciare con https://" }, { status: 400 });
+      // «In onda dal»: la data che Meta mostra sulla pagina dell'ad. È un
+      // fatto di Meta, quindi va in `inizio_reale` e non in `prima_vista`:
+      // sono due cose diverse — quando è partita, e da quando la seguiamo.
+      const inOnda = testo("in_onda_dal");
+      const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+      if (inOnda && (!/^\d{4}-\d{2}-\d{2}$/.test(inOnda) || inOnda > oggi)) {
+        return NextResponse.json({ ok: false, error: "La data «in onda dal» deve essere una data passata (aaaa-mm-gg)." }, { status: 400 });
+      }
       const { data: b } = await supabase.from("ref_brands").select("id").eq("id", refBrandId).eq("brand", BRAND).maybeSingle();
       if (!b) return NextResponse.json({ ok: false, error: "Brand seguito inesistente" }, { status: 404 });
 
@@ -93,6 +108,8 @@ export async function POST(req: Request) {
         brand: BRAND, ref_brand_id: refBrandId, url,
         asset_id: Number(body.asset_id) || null,
         tipo: body.tipo === "video" ? "video" : "statica",
+        inizio_reale: inOnda ?? undefined,
+        corpo: testo("corpo"),
         formato: testo("formato"), titolo: testo("titolo"), destinazione: testo("destinazione"),
         // La data che il CEO dichiara di averla vista per la prima volta: se
         // l'ha notata tre settimane fa, quella durata è già guadagnata.
@@ -128,6 +145,50 @@ export async function POST(req: Request) {
       });
     }
 
+    // ── Un'ad video: si trascrive (una volta) e si legge ────────────────────
+    // La trascrizione resta sull'ad: rileggere non la ripaga. `ritrascrivi`
+    // c'è per il caso in cui il file è stato sostituito.
+    if (azione === "ad_video_studia" || (azione === "studia" && (await eVideo(Number(body.id), BRAND)))) {
+      const id = Number(body.id);
+      const { data, error } = await supabase.from("ref_ads").select("id, trascrizione").eq("id", id).eq("brand", BRAND).maybeSingle();
+      if (error) throw error;
+      if (!data) return NextResponse.json({ ok: false, error: "Ad inesistente" }, { status: 404 });
+      let trascritta = false;
+      if ((data as { trascrizione: string | null }).trascrizione == null || body.ritrascrivi === true) {
+        const t = await trascriviAd(BRAND, id);
+        if (!t.ok) return NextResponse.json({ ok: false, error: t.error, fase: "trascrizione" }, { status: 400 });
+        trascritta = true;
+      }
+      const l = await studiaVideoAd(BRAND, id);
+      if (!l.ok) return NextResponse.json({ ok: false, error: l.error, fase: "lettura", trascritta }, { status: 400 });
+      return NextResponse.json({ ok: true, trascritta, lettura: l.lettura });
+    }
+
+    // ── Il testo dell'inserzione e la data, aggiunti dopo ───────────────────
+    if (azione === "ad_aggiorna") {
+      const id = Number(body.id);
+      const patch: Record<string, unknown> = {};
+      if ("corpo" in body) patch.corpo = testo("corpo");
+      if ("titolo" in body) patch.titolo = testo("titolo");
+      if ("in_onda_dal" in body) {
+        const d = testo("in_onda_dal");
+        const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+        if (d && (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d > oggi)) {
+          return NextResponse.json({ ok: false, error: "La data «in onda dal» deve essere una data passata (aaaa-mm-gg)." }, { status: 400 });
+        }
+        patch.inizio_reale = d;
+      }
+      const { data, error } = await supabase.from("ref_ads").update(patch).eq("id", id).eq("brand", BRAND).select("id");
+      if (error) throw error;
+      if (!data?.length) return NextResponse.json({ ok: false, error: "Ad inesistente" }, { status: 404 });
+      return NextResponse.json({ ok: true });
+    }
+
+    // ── Lo studio: tutte le ads lette, contate insieme ──────────────────────
+    if (azione === "studio") {
+      return NextResponse.json({ ok: true, dossier: await leggiDossier(BRAND) });
+    }
+
     // ── La lettura: cosa insegna questa ad ─────────────────────────────────
     if (azione === "studia") {
       const id = Number(body.id);
@@ -155,4 +216,11 @@ export async function POST(req: Request) {
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 500 });
   }
+}
+
+/** Un'ad video si studia dalla trascrizione, non da un'immagine che non ha. */
+async function eVideo(id: number, brand: string): Promise<boolean> {
+  if (!id) return false;
+  const { data } = await getServerSupabase().from("ref_ads").select("tipo").eq("id", id).eq("brand", brand).maybeSingle();
+  return (data as { tipo: string } | null)?.tipo === "video";
 }
