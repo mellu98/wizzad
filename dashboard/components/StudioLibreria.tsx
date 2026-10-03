@@ -8,7 +8,7 @@ import { verificaSpeech } from "@/lib/studio/prompting";
 import { VideoShade, ImgShade } from "@/components/Shade";
 import { leggiJson } from "@/lib/leggi-json";
 import { istantiFotogrammi } from "@/lib/studio/classifica-clip";
-import { albero } from "@/lib/studio/cartelle-libreria";
+import { albero, postoDi } from "@/lib/studio/cartelle-libreria";
 
 // La libreria di tutto lo Studio.
 //
@@ -170,6 +170,18 @@ function formatoDa(w?: number | null, h?: number | null): string | null {
   return r < 0.8 ? "9:16" : r > 1.25 ? "16:9" : "1:1";
 }
 
+/** Il nome sulla card: il titolo della scheda, altrimenti l'inizio del
+ *  prompt (la prima frase dice cosa si vede), altrimenti il codice. */
+function titoloCard(a: Asset): string {
+  if (a.titolo?.trim()) return a.titolo.trim();
+  const p = (a.prompt ?? "").replace(/\s+/g, " ").trim();
+  if (p) {
+    const frase = p.split(/(?<=[.!?])\s/)[0];
+    return frase.length > 80 ? `${frase.slice(0, 78).trim()}…` : frase;
+  }
+  return a.kind === "video" ? codiceClip(a.id) : `${KIND_LABEL[a.kind] ?? a.kind} #${a.id}`;
+}
+
 /** Cosa manca a una clip per entrare in un montaggio. Si dice nella card:
  *  una libreria mente in un modo solo, sembrando piena e non pescabile. */
 function buchiScheda(a: Asset): string[] {
@@ -242,6 +254,9 @@ export default function StudioLibreria({
   // La cartella aperta: «parlato» o «parlato::marco». Null = tutto.
   const [cartella, setCartella] = useState<string | null>(null);
   const [aperte, setAperte] = useState<Record<string, boolean>>({});
+  // La ricerca: chi cerca una clip la chiama come la chiamerebbe un montatore
+  // («bite comodino», «Marco cucina»), non scorre seicento card.
+  const [q, setQ] = useState("");
 
   /** Classifica una clip: fotogrammi dal browser, il resto lo fa il server. */
   async function classifica(id: number, src: string, durata: number | null, remoto: boolean): Promise<{ ok: boolean; avviso?: string | null; error?: string }> {
@@ -302,10 +317,15 @@ export default function StudioLibreria({
   }, [jobAttivi.length, router]);
 
   const conteggi = useMemo(() => {
-    const c: Record<string, number> = { tutti: assets.length };
-    for (const a of assets) c[a.kind] = (c[a.kind] ?? 0) + 1;
+    // Le archiviate non si vedono, quindi non si contano: i numeri delle
+    // schede e quelli delle cartelle devono essere gli stessi.
+    const vive = assets.filter((a) => !a.archiviata);
+    const c: Record<string, number> = { tutti: vive.length };
+    for (const a of vive) c[a.kind] = (c[a.kind] ?? 0) + 1;
+    c.vsl = vive.filter((a) => a.kind === "video" && conScheda(a).parlato === false).length;
     return c;
-  }, [assets]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assets, scheda]);
 
   // I progetti che compaiono nel filtro sono solo quelli con almeno un asset;
   // "avatar" raccoglie il materiale generato fuori dai progetti.
@@ -330,11 +350,65 @@ export default function StudioLibreria({
     return new Set(chiave ? c.sotto.find((x) => x.chiave === chiave)?.ids ?? [] : c.ids);
   }, [cartella, alb]);
 
+  const parole = useMemo(() => q.toLowerCase().split(/\s+/).filter(Boolean), [q]);
+  // Quante cose aspettano di essere messe in ordine: le clip senza cartella e
+  // quelle senza un nome italiano. È il numero sul bottone che le sistema.
+  const daSistemare = useMemo(
+    () => alb.da_classificare + assets.filter((a) => a.kind === "video" && !a.archiviata && !conScheda(a).titolo && postoDi(conScheda(a)).cartella !== "da_classificare").length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [alb, assets, scheda],
+  );
+
+  /**
+   * «Metti in ordine»: i tre passi che prima erano tre bottoni, in fila.
+   *   1. le clip generate prendono la tipologia dalla loro scena (gratis);
+   *   2. quelle senza nome ricevono un titolo italiano dal loro prompt;
+   *   3. le caricate si guardano (fotogrammi + trascrizione), dieci per giro.
+   * Ogni passo dice il suo esito; uno che fallisce non ferma gli altri.
+   */
+  async function mettiInOrdine() {
+    setCaricando(true); setMsg("Leggo le scene delle clip generate…");
+    const esiti: string[] = [];
+    try {
+      const post = (body: object) => fetch("/api/studio/libreria", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }).then(leggiJson).catch((e: unknown) => ({ ok: false, error: (e as Error).message }));
+      const a = await post({ azione: "tipologie_dalle_scene" });
+      if (a.ok) { if (a.scritte) esiti.push(`${a.scritte} clip generate messe nella loro cartella`); }
+      else esiti.push(`cartelle dalle scene non riuscite: ${a.error}`);
+
+      setMsg("Do un nome italiano alle clip che non ce l'hanno…");
+      const b = await post({ azione: "scheda_auto" });
+      if (b.ok) { if (b.scritte) esiti.push(`${b.scritte} clip con un nome nuovo`); }
+      else esiti.push(String(b.error ?? "nomi non scritti"));
+
+      const l = await fetch("/api/studio/libreria?tipo=video").then(leggiJson);
+      type M = { id: number; url: string; source: string | null; durata_s: number | null; meta: Record<string, unknown> | null };
+      const da = l.ok ? ((l.media as M[]) ?? []).filter((x) => x.source === "upload" && !x.meta?.classificata).slice(0, 10) : [];
+      let fatte = 0; const problemi: string[] = [];
+      for (const x of da) {
+        setMsg(`Guardo la clip caricata ${fatte + problemi.length + 1} di ${da.length}…`);
+        const r = await classifica(x.id, x.url, x.durata_s, true);
+        if (r.ok) fatte += 1; else problemi.push(`${codiceClip(x.id)}: ${r.error}`);
+      }
+      if (fatte) esiti.push(`${fatte} clip caricate classificate`);
+      if (problemi.length) esiti.push(`da guardare a mano: ${problemi.join(" · ")}`);
+      setMsg(esiti.length ? `${esiti.join(". ")}.` : "Niente da sistemare: quello che resta in «Da classificare» va schedato a mano dalla card.");
+      router.refresh();
+    } finally { setCaricando(false); }
+  }
+
   const visibili = useMemo(
     () =>
       assets.filter((a) => {
         if (a.archiviata) return false;
         if (dentroCartella && !dentroCartella.has(a.id)) return false;
+        if (parole.length > 0) {
+          const c = conScheda(a);
+          const testo = [c.titolo, c.prompt, c.soggetto, c.luogo, c.angolo, c.copione, codiceClip(a.id), ...(c.tag ?? [])]
+            .filter(Boolean).join(" ").toLowerCase();
+          if (!parole.every((p) => testo.includes(p))) return false;
+        }
         // Il filtro della VSL non è «le clip»: è «le clip che possono stare
         // sotto una voce narrante». Una parlata e una non schedata sono fuori
         // per la stessa ragione — la prima si sente, la seconda non si sa.
@@ -345,7 +419,7 @@ export default function StudioLibreria({
         return a.project_id === Number(progetto);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [assets, tipo, progetto, soloVsl, misure, scheda, dentroCartella]
+    [assets, tipo, progetto, soloVsl, misure, scheda, dentroCartella, parole]
   );
 
   // Le clip senza misure si misurano quando la pagina è aperta, poche per
@@ -411,7 +485,7 @@ export default function StudioLibreria({
 
   return (
     <>
-      <div className="lib-filtri">
+      <div className="lib-testa">
         {/* Dal computer alla libreria: stesso percorso firmato degli altri
             upload (il browser carica dritto su storage, il server non vede i
             byte). Le immagini caricate sono materiale come le generate: fanno
@@ -503,99 +577,47 @@ export default function StudioLibreria({
               if (fileRef.current) fileRef.current.value = "";
             }
           }} />
-        <select className="lib-tipo-up" value={tipoUpload} onChange={(e) => setTipoUpload(e.target.value)}
-          title="Cosa stai caricando: decide se la clip parla e se va trascritta">
-          <option value="auto">✦ Riconoscila da sola</option>
-          {TIPOLOGIE.map((tp) => <option key={tp.id} value={tp.id}>{tp.label}</option>)}
-        </select>
-        <button type="button" className="lib-carica" disabled={caricando}
+        <input type="search" className="lib-cerca" value={q} onChange={(e) => setQ(e.target.value)}
+          placeholder={t("Cerca: nome, tag, chi appare, dove, CLP-…")} aria-label={t("Cerca nella libreria")} />
+        <button type="button" className="lib-btn primario" disabled={caricando}
           onClick={() => fileRef.current?.click()}>
-          {caricando ? t("Carico…") : t("+ Dal computer (foto o video)")}
+          {caricando ? t("Lavoro…") : t("＋ Carica")}
         </button>
-        {/* Il titolo italiano: senza, la libreria non è pescabile.
-            Misurato sulle righe vere — una VSL italiana cercata contro clip
-            schedate col solo prompt inglese riusa zero clip; le stesse, con
-            un titolo in italiano, le riusa tutte. Costa millesimi ed è testo,
-            e un titolo scritto a mano non viene mai sovrascritto. */}
-        <button type="button" className="lib-carica" disabled={caricando}
-          title="Dà un nome italiano alle clip che non ce l'hanno, leggendo il prompt con cui sono nate"
-          onClick={async () => {
-            setCaricando(true); setMsg(null);
-            const j = await fetch("/api/studio/libreria", {
-              method: "POST", headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ azione: "scheda_auto" }),
-            }).then(leggiJson).catch(() => ({ ok: false, error: "rete" }));
-            setCaricando(false);
-            if (!j.ok) { setMsg(j.error ?? "schedatura non riuscita"); return; }
-            setMsg(j.scritte === 0
-              ? "Nessuna clip da schedare: hanno già un nome."
-              : `${j.scritte} clip schedate su ${j.lette} lette. Ora si trovano cercando in italiano.`);
-            router.refresh();
-          }}>
-          {t("Dai un nome alle clip")}
-        </button>
-        {/* Le clip caricate prima che esistesse la classificazione: si
-            guardano una per una (fotogrammi + trascrizione), dieci per giro. */}
-        <button type="button" className="lib-carica" disabled={caricando}
-          title="Guarda le clip che hai caricato e scrive titolo, tag, tipo e se qualcuno parla: così le nuove ads le ritrovano"
-          onClick={async () => {
-            setCaricando(true); setMsg(null);
-            try {
-              const l = await fetch("/api/studio/libreria?tipo=video").then(leggiJson);
-              if (!l.ok) { setMsg(l.error ?? "libreria non letta"); return; }
-              type M = { id: number; url: string; source: string | null; durata_s: number | null; meta: Record<string, unknown> | null };
-              const da = ((l.media as M[]) ?? []).filter((x) => x.source === "upload" && !x.meta?.classificata).slice(0, 10);
-              if (da.length === 0) { setMsg("Nessuna clip caricata da classificare: sono già tutte schedate."); return; }
-              let fatte = 0; const problemi: string[] = [];
-              for (const x of da) {
-                setMsg(`Guardo la clip ${fatte + problemi.length + 1} di ${da.length}…`);
-                const r = await classifica(x.id, x.url, x.durata_s, true);
-                if (r.ok) fatte += 1; else problemi.push(`#${x.id}: ${r.error}`);
-              }
-              setMsg(`${fatte} di ${da.length} clip classificate.${problemi.length ? ` Non riuscite: ${problemi.join(" · ")}` : ""}`);
-              router.refresh();
-            } finally { setCaricando(false); }
-          }}>
-          {t("✦ Classifica le mie clip")}
-        </button>
-        {/* L'archivio esce come foglio, nelle colonne che usi già: un
-            magazzino che vive solo dentro questa pagina si ricopia a mano il
-            primo giorno che serve altrove. */}
-        <a className="lib-carica" href="/api/studio/libreria?csv=1&tipo=video" download>
-          {t("↓ Scarica il foglio")}
-        </a>
-        {/* Il passaggio di mano: chi compra il brand riceve l'archivio già
-            diviso per uso. Uno script e non uno zip — seicento clip sono
-            gigabyte, e un server che li impacchetta li perde a metà. */}
-        <a className="lib-carica" href="/api/studio/libreria?pacchetto=1" download
-          title="Uno script che ricrea la libreria in cartelle sul computer di chi la riceve: node <file>.mjs">
-          {t("📦 Pacchetto per chi compra")}
-        </a>
-        {/* Da qui parte l'unica strada che mancava: la libreria era un vicolo
-            chiuso — si animava un frame, e poi restava lì. */}
-        {scelti.length > 0 && (
-          <button type="button" className="lib-monta" disabled={montando}
-            onClick={async () => {
-              setMontando(true); setMsg(null);
-              try {
-                const r = await fetch("/api/studio/progetto", {
-                  method: "POST", headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ azione: "da_libreria", asset_ids: scelti }),
-                });
-                const j = await leggiJson(r);
-                if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
-                router.push(`/studio/${j.id}`);
-              } catch (e) { setMsg((e as Error).message); }
-              finally { setMontando(false); }
-            }}>
-            {montando ? t("Creo…") : `🎬 ${t("Fai un'ad da queste")} (${scelti.length})`}
+        {/* Un bottone solo per «sistemare»: prima erano due (nome, classifica)
+            e nessuno dei due toccava le clip generate. Il numero è quanto
+            aspetta: a zero il bottone sparisce. */}
+        {daSistemare > 0 && (
+          <button type="button" className="lib-btn" disabled={caricando} onClick={() => void mettiInOrdine()}
+            title={t("Mette le clip nella loro cartella, dà un nome italiano a quelle che non ce l'hanno e classifica quelle caricate")}>
+            {t("✦ Metti in ordine")} <span className="lib-btn-n">{daSistemare}</span>
           </button>
         )}
-        {scelti.length > 0 && (
-          <button type="button" className="lib-monta-x" onClick={() => setScelti([])}>
-            {t("annulla scelta")}
-          </button>
-        )}
+        {/* Quello che si usa una volta al mese sta in un menu, non in fila. */}
+        <details className="lib-menu">
+          <summary className="lib-btn">{t("Altro")} ▾</summary>
+          <div className="lib-menu-pop">
+            <label className="lib-menu-voce">
+              <span>{t("Quando carichi, le clip sono:")}</span>
+              <select value={tipoUpload} onChange={(e) => setTipoUpload(e.target.value)}>
+                <option value="auto">{t("✦ da riconoscere da sole")}</option>
+                {TIPOLOGIE.map((tp) => <option key={tp.id} value={tp.id}>{tp.label}</option>)}
+              </select>
+            </label>
+            {/* L'archivio esce come foglio, nelle colonne che usi già. */}
+            <a className="lib-menu-voce" href="/api/studio/libreria?csv=1&tipo=video" download>
+              {t("↓ Scarica il foglio delle clip (CSV)")}
+            </a>
+            {/* Il passaggio di mano: uno script e non uno zip — seicento clip
+                sono gigabyte, e un server che li impacchetta li perde a metà. */}
+            <a className="lib-menu-voce" href="/api/studio/libreria?pacchetto=1" download>
+              {t("📦 Pacchetto per chi compra il brand")}
+              <small>{t("uno script che ricrea la libreria in cartelle: node <file>.mjs")}</small>
+            </a>
+          </div>
+        </details>
+      </div>
+
+      <div className="lib-filtri">
         <div className="lib-tipi" role="tablist" aria-label="Filtra per tipo">
           {TIPI.map((tt) => (
             <button
@@ -614,7 +636,7 @@ export default function StudioLibreria({
           <button type="button" className={`lib-tipo ${soloVsl ? "on" : ""}`}
             title="Le clip mute: quelle che possono stare sotto una voce fuori campo"
             onClick={() => setSoloVsl((x) => !x)}>
-            {t("Pronte per una VSL")} <span>{assets.filter((a) => a.kind === "video" && conScheda(a).parlato === false).length}</span>
+            {t("Pronte per una VSL")} <span>{conteggi.vsl ?? 0}</span>
           </button>
         </div>
         {(progettiConAsset.length > 0 || haFuoriProgetto) && (
@@ -628,7 +650,7 @@ export default function StudioLibreria({
         )}
       </div>
 
-      {msg && <p className="tk-muted" style={{ marginBottom: 10 }}>{msg}</p>}
+      {msg && <p className="lib-msg-riga" role="status">{msg}</p>}
 
       <div className="lib-corpo">
       {alb.totale > 0 && (
@@ -664,13 +686,13 @@ export default function StudioLibreria({
               lavoro di oggi, non un dettaglio. */}
           <p className="lib-albero-nota">
             {alb.da_classificare > 0
-              ? <>{alb.da_classificare} {t("da classificare: «✦ Classifica le mie clip» le mette al loro posto.")}</>
+              ? <>{alb.da_classificare} {t("da classificare: «✦ Metti in ordine» sistema le generate dalla loro scena e guarda quelle caricate.")}</>
               : t("Tutto classificato: il pacchetto è pronto da consegnare.")}
             {troncata && <> {t("La pagina mostra gli ultimi 600 file; il pacchetto li porta tutti.")}</>}
           </p>
         </aside>
       )}
-      <div className="lib-griglia">
+      <div className="lib-vista">
       {visibili.length === 0 && jobVisibili.length === 0 ? (
         <p className="tk-muted">
           {assets.length === 0
@@ -714,29 +736,27 @@ export default function StudioLibreria({
                   <ImgShade src={a.url} alt={a.prompt ?? KIND_LABEL[a.kind] ?? a.kind} loading="lazy"
                     className="sb-lib-open" onClick={() => setDettaglio(a)} />
                 )}
-                <figcaption>
-                  <b>{KIND_LABEL[a.kind] ?? a.kind}</b>
-                  {a.style ? ` · ${a.style}` : ""}
-                  {" · "}{quando(a.created_at)}
-                  {da && <> · <Link href={da.href} className="lib-da">{da.label}</Link></>}
-                  {/* La riga del montatore: quanto dura, che formato è, se
-                      qualcuno parla. Sono le tre cose che decidono se quella
-                      clip si può usare, e stavano solo dentro il file. */}
-                  {a.kind === "video" && (() => {
-                    const c = conScheda(a);
-                    const buchi = buchiScheda(c);
-                    return (
-                      <span className="lib-broll">
-                        {c.durata_s != null ? `${Number(c.durata_s).toFixed(1)}s` : "durata ?"}
-                        {formatoDa(c.larghezza, c.altezza) ? ` · ${formatoDa(c.larghezza, c.altezza)}` : ""}
-                        {c.parlato === false ? " · muta" : c.parlato === true ? " · parlata" : ""}
-                        {c.titolo ? ` · ${c.titolo}` : ""}
-                        {buchi.length > 0 && <em className="lib-buchi"> manca: {buchi.join(", ")}</em>}
-                      </span>
-                    );
-                  })()}
-                  {a.prompt && <span className="lib-prompt">{a.prompt}</span>}
-                </figcaption>
+                {/* Tre righe, non dieci: come si chiama, cosa serve per
+                    montarla, da dove viene. Il prompt intero sta in «Dettagli». */}
+                {(() => {
+                  const c = conScheda(a);
+                  const buchi = buchiScheda(c);
+                  const meta = [
+                    KIND_LABEL[a.kind] ?? a.kind,
+                    a.kind === "video" && c.durata_s != null ? `${Number(c.durata_s).toFixed(1)}s` : null,
+                    a.kind === "video" ? formatoDa(c.larghezza, c.altezza) : null,
+                    a.kind === "video" ? (c.parlato === false ? "muta" : c.parlato === true ? "parlata" : null) : null,
+                    quando(a.created_at),
+                  ].filter(Boolean).join(" · ");
+                  return (
+                    <figcaption className="lib-cap">
+                      <strong className="lib-titolo" title={c.titolo ?? a.prompt ?? undefined}>{titoloCard(c)}</strong>
+                      <span className="lib-meta">{meta}</span>
+                      {da && <Link href={da.href} className="lib-da">{da.label}</Link>}
+                      {buchi.length > 0 && <em className="lib-buchi">{t("manca")}: {buchi.join(", ")}</em>}
+                    </figcaption>
+                  );
+                })()}
                 {/* «Parla o no» si dichiara dove si guarda la clip, non in un
                     pannello che nessuno apre: è la spunta che la fa entrare
                     nelle VSL, e due clic qui valgono venti minuti dopo. */}
@@ -791,15 +811,15 @@ export default function StudioLibreria({
                     </div>
                   );
                 })()}
-                <div className="lib-card-acts">
+                <div className="lib-azioni">
                   {a.kind === "video" && (
-                    <button className="sb-lib-dl lib-dl-btn" type="button"
+                    <button type="button" aria-expanded={schedaAperta === a.id}
                       onClick={() => setSchedaAperta(schedaAperta === a.id ? null : a.id)}>
-                      {schedaAperta === a.id ? "▴ Chiudi" : "▾ Scheda"}
+                      {schedaAperta === a.id ? t("Chiudi") : t("Scheda")}
                     </button>
                   )}
-                  <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => setDettaglio(a)}>ⓘ Dettagli</button>
-                  <button className="sb-lib-dl lib-dl-btn" type="button" onClick={() => scarica(a)}>↓ Scarica</button>
+                  <button type="button" onClick={() => setDettaglio(a)}>{t("Dettagli")}</button>
+                  <button type="button" onClick={() => scarica(a)} aria-label={t("Scarica")} title={t("Scarica")}>↓</button>
                 </div>
               </figure>
             );
@@ -808,6 +828,32 @@ export default function StudioLibreria({
       )}
       </div>
       </div>
+
+      {/* La scaletta in costruzione: sta in fondo allo schermo e segue chi
+          scorre, perché si sceglie scorrendo. In cima, fuori vista, la scelta
+          si dimenticava. */}
+      {scelti.length > 0 && (
+        <div className="lib-scelta" role="region" aria-label={t("Clip scelte")}>
+          <span>{scelti.length} {scelti.length === 1 ? t("scelta") : t("scelte")} · {t("l'ordine è la scaletta")}</span>
+          <button type="button" className="lib-btn" onClick={() => setScelti([])}>{t("Annulla")}</button>
+          <button type="button" className="lib-btn primario" disabled={montando}
+            onClick={async () => {
+              setMontando(true); setMsg(null);
+              try {
+                const r = await fetch("/api/studio/progetto", {
+                  method: "POST", headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ azione: "da_libreria", asset_ids: scelti }),
+                });
+                const j = await leggiJson(r);
+                if (!j.ok) { setMsg(j.error ?? "Non riuscito"); return; }
+                router.push(`/studio/${j.id}`);
+              } catch (e) { setMsg((e as Error).message); }
+              finally { setMontando(false); }
+            }}>
+            {montando ? t("Creo…") : `🎬 ${t("Fai un'ad da queste")}`}
+          </button>
+        </div>
+      )}
 
       {dettaglio && (
         <DettaglioAsset

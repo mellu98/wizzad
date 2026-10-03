@@ -5,7 +5,7 @@
  */
 
 import {
-  postoDi, albero, percorso, nomeSicuro, estensione, indiceCsv, leggimi, pacchetto, chiaveSotto,
+  postoDi, albero, percorso, tipologiaDaScena, nomeSicuro, estensione, indiceCsv, leggimi, pacchetto, chiaveSotto,
   type VoceLibreria,
 } from "../lib/studio/cartelle-libreria";
 
@@ -39,6 +39,16 @@ prova("un frame di una scena va fra i frame delle ads", postoDi(v(9, { kind: "im
 prova("una statica va fra le statiche", postoDi(v(9, { kind: "image", op: "statica" })).sotto === "Statiche");
 prova("un ritratto di avatar fuori progetto va fra gli avatar", postoDi(v(9, { kind: "image", avatar_id: 2 })).sotto === "Avatar");
 prova("una foto caricata è «Caricate da te»", postoDi(v(9, { kind: "image", source: "upload", scene_id: 3 })).sotto === "Caricate da te");
+
+sezione("LE CLIP GENERATE SI CLASSIFICANO DALLA LORO SCENA");
+prova("un inserto è un b-roll muto", tipologiaDaScena({ parent_scene_id: 3, avatar_id: 1, speech: "ciao" })?.tipologia === "broll" && tipologiaDaScena({ parent_scene_id: 3 })?.parlato === false);
+prova("un volto che dice la battuta è un talking head", tipologiaDaScena({ avatar_id: 2, speech: "Ti spiego perché", audio_mode: "auto" })?.tipologia === "talking_head");
+prova("…e parla", tipologiaDaScena({ avatar_id: 2, speech: "Ti spiego" })?.parlato === true);
+prova("una scena muta col volto non è un talking head", tipologiaDaScena({ avatar_id: 2, speech: "voce sopra", audio_mode: "muta" })?.tipologia === "lifestyle");
+prova("muta senza volto col prodotto in mano è prodotto", tipologiaDaScena({ audio_mode: "muta", shot: "prodotto" })?.tipologia === "prodotto");
+prova("muta senza volto è b-roll", tipologiaDaScena({ speech: "", shot: "libere" })?.tipologia === "broll");
+prova("parla senza volto non si indovina", tipologiaDaScena({ speech: "sono il bite", audio_mode: "auto" }) === null);
+prova("senza scena niente", tipologiaDaScena(null) === null);
 
 sezione("L'ALBERO");
 const media: VoceLibreria[] = [

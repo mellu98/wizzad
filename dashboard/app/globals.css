@@ -17837,3 +17837,83 @@ textarea.sth-campo { padding: 12px 14px; border-radius: 12px; border: 1px solid 
 .int-archivio code { font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
 .int-archivio.ko { border-color: var(--bad); background: var(--bad-soft); }
 .int-archivio.ko span { color: var(--ink); }
+
+/* ── Libreria, versione comoda ──────────────────────────────────────────────
+   Una barra sola in alto (cerca, carica, metti in ordine, altro), le schede
+   per tipo sotto, le card a tre righe. Prima erano sette bottoni in fila con
+   due stili diversi di `.lib-carica` che si sovrascrivevano, e un vecchio
+   `.lib-griglia` a griglia che chiudeva la griglia vera in una colonna sola:
+   una card per riga, con la libreria piena. */
+.lib-testa { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.lib-cerca {
+  flex: 1 1 280px; min-width: 0; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px;
+}
+.lib-cerca:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lib-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px;
+  border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--ink);
+  font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; white-space: nowrap; list-style: none;
+}
+.lib-btn::-webkit-details-marker { display: none; }
+.lib-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--accent); }
+.lib-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lib-btn:disabled { opacity: .55; cursor: default; }
+.lib-btn.primario { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+.lib-btn.primario:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.lib-btn-n {
+  font-size: 11px; font-variant-numeric: tabular-nums; padding: 1px 7px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--ink);
+}
+.lib-menu { position: relative; }
+.lib-menu-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 300px;
+  display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0,0,0,.35);
+}
+.lib-menu-voce {
+  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 8px;
+  color: var(--ink); text-decoration: none; font-size: 13px;
+}
+a.lib-menu-voce:hover { background: var(--surface-hover); }
+.lib-menu-voce small, .lib-menu-voce > span { color: var(--ink-muted); font-size: 11.5px; }
+.lib-menu-voce select {
+  padding: 6px 8px; border-radius: 8px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--ink); font: inherit; font-size: 12.5px;
+}
+.lib-msg-riga { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-secondary); }
+
+.lib-vista { min-width: 0; }
+.lib-vista .sb-lib { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.lib-cap { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 6px; }
+.lib-titolo {
+  font-size: 12.5px; font-weight: 600; color: var(--ink); line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+}
+.lib-meta { font-size: 11px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.lib-cap .lib-da { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-cap .lib-buchi { font-size: 11px; }
+.lib-azioni { display: flex; gap: 4px; padding: 0 8px 8px; }
+.lib-azioni button {
+  flex: 1 1 auto; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+  background: none; color: var(--ink-secondary); font: inherit; font-size: 11.5px; cursor: pointer;
+}
+.lib-azioni button:last-child { flex: 0 0 auto; }
+.lib-azioni button:hover { color: var(--ink); border-color: var(--accent); }
+.lib-azioni button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* I nomi delle cartelle vanno a capo invece di tagliarsi: «Riferimenti —
+   non pubblicabili» è un avviso, e un avviso tagliato a metà non avvisa. */
+.lib-cart > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+
+.lib-scelta {
+  position: sticky; bottom: 14px; z-index: 15; margin: 14px auto 0; width: fit-content; max-width: 100%;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 8px 8px 16px;
+  border: 1px solid var(--accent); border-radius: 14px; background: var(--surface);
+  box-shadow: 0 12px 32px rgba(0,0,0,.4); font-size: 13px; color: var(--ink-secondary);
+}
+@media (max-width: 620px) {
+  .lib-menu-pop { right: auto; left: 0; width: min(300px, calc(100vw - 32px)); }
+  .lib-vista .sb-lib { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+}

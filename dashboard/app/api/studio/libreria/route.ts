@@ -6,7 +6,7 @@ import { schedaClip } from "@/lib/studio/scheda-ai";
 import { codiceClip, parlaDaTipologia, TIPOLOGIE } from "@/lib/studio/libreria";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 import { classificaClip } from "@/lib/studio/classifica-ai";
-import { indiceCsv, nomeSicuro, pacchetto, type VoceLibreria } from "@/lib/studio/cartelle-libreria";
+import { indiceCsv, nomeSicuro, pacchetto, tipologiaDaScena, type ScenaDiClip, type VoceLibreria } from "@/lib/studio/cartelle-libreria";
 
 // La scheda automatica legge decine di clip con Claude, e l'upload trascrive
 // con Scribe: senza un tempo dichiarato la piattaforma taglia la richiesta a
@@ -162,7 +162,7 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   let body: {
-    azione?: "aggiorna" | "misura" | "registra_video" | "archivia" | "tag_dedotti" | "scheda_auto" | "classifica";
+    azione?: "aggiorna" | "misura" | "registra_video" | "archivia" | "tag_dedotti" | "scheda_auto" | "classifica" | "tipologie_dalle_scene";
     /** classifica: i fotogrammi estratti nel browser, JPEG in base64 */
     fotogrammi?: string[];
     /** registra_video: il titolo è il nome del file, non una scelta */
@@ -365,6 +365,51 @@ export async function POST(req: Request) {
     if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: r.status });
     const { data } = await supabase.from("studio_assets").select(COLONNE).eq("id", body.id).eq("brand", brand).single();
     return NextResponse.json({ ok: true, scritti: r.scritti, trascritta: r.trascritta, avviso: r.avviso, media: data ? scheda(data as unknown as Riga, 0) : null });
+  }
+
+  // Le clip GENERATE si classificano dalla scena che le ha prodotte: la scena
+  // dichiara già se è un inserto, se ha un volto, se parla. Solo i buchi —
+  // una tipologia scritta a mano non si tocca (condizione anche nell'update).
+  if (body.azione === "tipologie_dalle_scene") {
+    const { data, error } = await supabase.from("studio_assets")
+      .select("id, scene_id, parlato, soggetto")
+      .eq("brand", brand).eq("kind", "video").eq("archiviata", false)
+      .is("tipologia", null).not("scene_id", "is", null)
+      .limit(1000);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    const righe = (data as { id: number; scene_id: number; parlato: boolean | null; soggetto: string | null }[]) ?? [];
+    if (righe.length === 0) return NextResponse.json({ ok: true, scritte: 0, lette: 0, restano: 0 });
+
+    const idScene = [...new Set(righe.map((r) => r.scene_id))];
+    const scene = new Map<number, ScenaDiClip>();
+    for (let i = 0; i < idScene.length; i += 200) {
+      const sc = await supabase.from("studio_scenes")
+        .select("id, parent_scene_id, audio_mode, avatar_id, speech, shot")
+        .eq("brand", brand).in("id", idScene.slice(i, i + 200));
+      if (sc.error) return NextResponse.json({ ok: false, error: sc.error.message }, { status: 500 });
+      for (const s of (sc.data as (ScenaDiClip & { id: number })[]) ?? []) scene.set(s.id, s);
+    }
+    const idAvatar = [...new Set([...scene.values()].map((s) => s.avatar_id).filter((x): x is number => x != null))];
+    const av = idAvatar.length
+      ? await supabase.from("studio_avatars").select("id, name").eq("brand", brand).in("id", idAvatar)
+      : { data: [] };
+    const nomi = new Map<number, string>(((av.data as { id: number; name: string | null }[]) ?? []).map((a) => [a.id, a.name ?? ""]));
+
+    let scritte = 0;
+    for (const r of righe) {
+      const s = scene.get(r.scene_id);
+      const d = tipologiaDaScena(s);
+      if (!d) continue;
+      const patch: Record<string, unknown> = { tipologia: d.tipologia };
+      if (r.parlato == null && d.parlato != null) patch.parlato = d.parlato;
+      // Chi appare lo dice l'avatar della scena: è il primo filtro dei talking head.
+      const nome = s?.avatar_id != null ? nomi.get(s.avatar_id)?.trim() : "";
+      if (!r.soggetto?.trim() && nome && d.tipologia !== "broll") patch.soggetto = nome;
+      const up = await supabase.from("studio_assets").update(patch)
+        .eq("id", r.id).eq("brand", brand).is("tipologia", null).select("id");
+      if (!up.error && (up.data?.length ?? 0) > 0) scritte++;
+    }
+    return NextResponse.json({ ok: true, scritte, lette: righe.length, restano: righe.length - scritte });
   }
 
   if (body.azione === "scheda_auto") {

@@ -166,6 +166,56 @@ export function postoDi(m: VoceLibreria): Posto {
   }
 }
 
+/** Quello che la scena di una clip generata dice di lei. */
+export type ScenaDiClip = {
+  parent_scene_id?: number | null;
+  audio_mode?: string | null;
+  avatar_id?: number | null;
+  speech?: string | null;
+  shot?: string | null;
+};
+
+export type TipologiaDedotta = {
+  tipologia: string;
+  /** Se qualcuno parla: lo dice la scena, non un fotogramma. */
+  parlato: boolean | null;
+  perche: string;
+};
+
+/**
+ * La tipologia di una clip GENERATA, letta dalla scena che l'ha prodotta.
+ *
+ * Una clip nata in un'ad non ha bisogno di essere guardata da un modello per
+ * sapere cos'è: la scena dichiara già se è un inserto, se ha un volto, se
+ * parla e se le mani tengono il prodotto. Senza questa lettura tutte le clip
+ * generate restavano in «Da classificare», e il bottone che classifica guarda
+ * solo quelle caricate — un buco che nessun clic chiudeva.
+ *
+ * Deterministica: «di che tipo è questa clip» non ammette una risposta che
+ * cambia a ogni chiamata. Dove la scena non basta, `null`: la clip resta da
+ * classificare a mano, che è meglio di un posto sbagliato.
+ */
+export function tipologiaDaScena(s: ScenaDiClip | null | undefined): TipologiaDedotta | null {
+  if (!s) return null;
+  const parla = !!s.speech?.trim() && s.audio_mode !== "muta";
+  if (s.parent_scene_id != null) {
+    return { tipologia: "broll", parlato: false, perche: "inserto b-roll di una battuta" };
+  }
+  if (s.avatar_id != null && parla) {
+    return { tipologia: "talking_head", parlato: true, perche: "un volto che dice la battuta" };
+  }
+  if (!parla && s.avatar_id == null) {
+    if (s.shot === "prodotto") return { tipologia: "prodotto", parlato: false, perche: "scena muta col prodotto in campo" };
+    return { tipologia: "broll", parlato: false, perche: "scena muta senza volto" };
+  }
+  if (!parla && s.avatar_id != null) {
+    return { tipologia: "lifestyle", parlato: false, perche: "il protagonista in campo, muto" };
+  }
+  // Parla ma senza volto: un oggetto parlante o una voce senza chi. Non si
+  // indovina.
+  return null;
+}
+
 export type Sottocartella = { chiave: string; nome: string; ids: number[] };
 export type Cartella = { id: IdCartella; nome: string; cosa: string; ids: number[]; sotto: Sottocartella[] };
 export type Albero = {
