@@ -109,7 +109,7 @@ export default function AssistenzaChat({ iniziali }: { iniziali: Msg[] }) {
       <div className="asx-filo">
         {messaggi.length === 0 && (
           <div className="asx-benvenuto">
-            <b>Ciao! Sono l&apos;assistenza di Jarvis.</b>
+            <b>Ciao! Sono l&apos;assistenza di wizzad.ai.</b>
             <p>Rispondo su come si usa lo Studio, i costi, gli avatar, le integrazioni — e ti porto direttamente dove si fa la cosa. Se non so una cosa te lo dico, e c&apos;è sempre il bottone per parlare con una persona.</p>
             <div className="asx-rapide">
               {RAPIDE.map((q) => (

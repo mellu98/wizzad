@@ -70,7 +70,7 @@ export async function percorsoOnboarding(): Promise<Percorso> {
     {
       id: "motore", emoji: "🔌", titolo: "Collega il motore",
       premio: "Da qui escono immagini e clip: senza, lo Studio è una lavagna.",
-      come: "La tua chiave KIE in Integrazioni — o i crediti Jarvis, se il tuo piano li porta.",
+      come: "La tua chiave KIE in Integrazioni — o i crediti wizzad.ai, se il tuo piano li porta.",
       href: "/integrazioni", cta: "Collega KIE",
       fatto: n(kie) > 0,
     },

@@ -17,6 +17,12 @@ Comprende:
 
 Supabase è l’unica fonte di verità. Il P&L è calcolato esclusivamente dalle view.
 
+## Il nome — wizzad.ai
+
+Il prodotto si chiama **wizzad.ai**: è il nome in ogni testo che si legge (titoli, sidebar, sito, prompt dei modelli). «Jarvis» resta solo dove rinominare romperebbe qualcosa che nessuno legge — chiavi del browser, variabili d'ambiente (`JARVIS_SEZIONI_COMPLETE`), il nome del server MCP già incollato nelle configurazioni di Claude Desktop — e in questo file, che è storia. Un testo nuovo per l'utente dice wizzad.ai.
+
+La tesi e le fasi stanno in `dashboard/docs/wizzad-piano.md`: una libreria che si carica tutta, si classifica da sola e si ordina per uso; si crea con quello che c'è e si genera solo quello che manca; si consegna intera a chi compra il brand. Poi team (brief, editor, lavori), creator e network. La navigazione segue i pilastri (`lib/studio/nav.ts`): OGNI GIORNO, LIBRERIA, CREA, BOOST AI, STUDIA, IMPOSTAZIONI.
+
 ## Il perimetro — oggi Jarvis è lo Studio
 
 Il CEO ha deciso che del sistema serve solo lo Studio, e che il resto va nascosto **pesantemente** perché contiene dati sensibili (ordini, clienti, margini, esiti di consegna, compensi, trascrizioni di call). Non è cancellato: dati, tabelle e codice restano dove sono. È **chiuso**.
@@ -1105,6 +1111,19 @@ Misurato sulle righe vere del brand, non ipotizzato: una VSL italiana cercata co
 Ora la classificazione ha **due fonti, e ognuna decide solo quello che sa**: tre **fotogrammi** estratti nel browser (`istantiFotogrammi`: dentro, a metà, verso la fine, lontani dai neri) li guarda un modello e scrive titolo, tag, tipo, chi è in campo, dove; **se qualcuno parla** lo dice la **trascrizione** del file (Scribe) — tre parole o più parla, vuota è muta, una o due non decide; un video **senza traccia audio** (Scribe risponde `invalid_audio`, come su tutte le clip Wan mute: misurato dal vivo) è muto per definizione e lo si dichiara (`senzaTracciaAudio`) — perché un fermo immagine con la bocca aperta può essere uno sbadiglio, e il parlato è il campo che decide il riuso. Il server non esegue ffmpeg: i fotogrammi (JPEG 512 px, massimo quattro) arrivano dal browser, dal file locale all'upload o dallo storage (CORS aperto) per le clip già caricate.
 
 Regola sopra le due: **si riempiono i buchi, non si corregge una persona.** Titolo, tipo, soggetto, luogo, note, parlato e copione scritti a mano non si toccano; il nome del file non è un titolo (`meta.titolo_da_file`) e si sostituisce; i tag si uniscono; un tipo fuori catalogo diventa null. All'upload il tipo parte da «Riconoscila da sola»; «✦ Classifica le mie clip» fa le caricate prima, dieci per giro.
+
+### Le cartelle della libreria, e il pacchetto per chi compra il brand
+
+`lib/studio/cartelle-libreria.ts` (**puro**, prove in `scripts/prova-cartelle-libreria.ts`). Seicento clip in una griglia non si guardano: si aprono per **uso**. Due livelli e non tre — cartella (a cosa serve) e sottocartella (chi o dove); un terzo è il punto in cui un archivio diventa un labirinto: talking head per **chi appare**, b-roll per **luogo**, prodotto per **uso** (packshot, unboxing, dimostrazione), prove e ads intere per **angolo**, immagini per **origine** (statiche, frame delle ads, caricate, avatar), voci e audio, «da classificare», riferimenti, scartate.
+
+- **Le cartelle si calcolano, non si scrivono.** Sono una lettura della scheda: si cambia la tipologia e la clip cambia cartella da sola. Una cartella in tabella sarebbe un valore calcolato che smette di essere vero alla prima scheda corretta;
+- **l'ordine dei controlli è il punto**: i **riferimenti** (`solo_studio`, `source = reference`) vincono su tutto — un frame di un'ad altrui finito fra le «Immagini» si pubblica credendolo nostro —, poi le scartate, poi audio e immagini per tipo, poi le clip per tipologia;
+- **senza tipologia una clip è «Da classificare»**, mai indovinata da un prompt: un b-roll fra i talking head è una clip che parla sotto una voce fuori campo. Il conto dei da classificare si dichiara accanto all'albero;
+- «cucina», «Cucina» e «cùcina» sono **una** sottocartella (`chiaveSotto`); quelle senza il campo («Chi appare: da scrivere») vanno in fondo, perché sono un buco e non un posto.
+
+**Il pacchetto** (`/api/studio/libreria?pacchetto=1`, l'indice da solo con `?indice=1`) è il passaggio di mano dell'exit: uno **script** `node <file>.mjs` che ricrea la libreria in cartelle sul computer di chi la riceve, con `indice.csv` (la scheda di ogni file, percorso compreso) e `LEGGIMI.md` (cosa c'è, dove, cosa non si pubblica). Non uno zip: seicento clip sono gigabyte, e una funzione serverless che li impacchetta li perde a metà. Ogni file comincia col suo codice `CLP-…`; i nomi passano da `nomeSicuro` (un titolo è testo libero, e una barra o un «..» dentro un titolo creerebbe cartelle o uscirebbe dall'archivio) e lo script ricontrolla comunque che ogni percorso resti dentro la radice. Si rilancia senza riscaricare quello che c'è; un file che non scende finisce in `non-scaricati.txt` col motivo. Il caricamento non ha più il tetto di dodici file: chi vende carica l'archivio intero in un giro, con l'avanzamento scritto.
+
+Dallo stesso giro: la pagina della libreria **non leggeva le colonne della scheda**, quindi tipologia, chi appare, luogo e copione scritti nella «Scheda» si riaprivano vuoti alla ricarica.
 
 ### Le ads nuove pescano dalla libreria
 

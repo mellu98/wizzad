@@ -75,9 +75,10 @@ export const VOCI: Record<string, Riga> = {
   "Le tue ads":        { en: "Your ads", pt: "As tuas ads", "pt-BR": "Suas ads", fr: "Tes pubs", es: "Tus anuncios", de: "Deine Ads", nl: "Jouw ads" },
   "Statiche":          { en: "Statics", pt: "Estáticas", "pt-BR": "Estáticas", fr: "Statiques", es: "Estáticas", de: "Statics", nl: "Statics" },
   "Libreria":          { en: "Library", pt: "Biblioteca", "pt-BR": "Biblioteca", fr: "Bibliothèque", es: "Biblioteca", de: "Bibliothek", nl: "Bibliotheek" },
+  "le tue ads, pronte": { en: "your ads, ready", pt: "os teus anúncios, prontos", "pt-BR": "seus anúncios, prontos", fr: "vos pubs, prêtes", es: "tus anuncios, listos", de: "deine Ads, fertig", nl: "je ads, klaar" },
   "fabbrica creativa": { en: "creative factory", pt: "fábrica criativa", "pt-BR": "fábrica criativa", fr: "fabrique créative", es: "fábrica creativa", de: "Kreativfabrik", nl: "creatieve fabriek" },
-  "← Torna a Jarvis":  { en: "← Back to Jarvis", pt: "← Voltar ao Jarvis", "pt-BR": "← Voltar ao Jarvis", fr: "← Retour à Jarvis", es: "← Volver a Jarvis", de: "← Zurück zu Jarvis", nl: "← Terug naar Jarvis" },
-  "Torna a Jarvis":  { en: "Back to Jarvis", pt: "Voltar ao Jarvis", "pt-BR": "Voltar ao Jarvis", fr: "Retour à Jarvis", es: "Volver a Jarvis", de: "Zurück zu Jarvis", nl: "Terug naar Jarvis" },
+  "← Torna a wizzad.ai":  { en: "← Back to wizzad.ai", pt: "← Voltar ao wizzad.ai", "pt-BR": "← Voltar ao wizzad.ai", fr: "← Retour à wizzad.ai", es: "← Volver a wizzad.ai", de: "← Zurück zu wizzad.ai", nl: "← Terug naar wizzad.ai" },
+  "Torna a wizzad.ai":  { en: "Back to wizzad.ai", pt: "Voltar ao wizzad.ai", "pt-BR": "Voltar ao wizzad.ai", fr: "Retour à wizzad.ai", es: "Volver a wizzad.ai", de: "Zurück zu wizzad.ai", nl: "Terug naar wizzad.ai" },
 
   // ── Superadmin ────────────────────────────────────────────────────────────
   "Tenant":    { en: "Tenants", pt: "Clientes", "pt-BR": "Clientes", fr: "Clients", es: "Clientes", de: "Mandanten", nl: "Klanten" },

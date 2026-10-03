@@ -6,6 +6,9 @@ import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
+/** Quante righe disegna la pagina. Il pacchetto e l'indice le portano tutte. */
+const LIMITE = 600;
+
 // Tutte le generazioni dello Studio in un posto solo, attraverso i progetti.
 // La pagina non calcola niente: legge studio_assets e i job ancora in corsa,
 // il filtro sta nel client.
@@ -17,8 +20,11 @@ export default async function StudioLibreriaPage() {
       // Le colonne della scheda b-roll viaggiano con l'asset: sono quelle che
       // dicono se una clip può entrare in un montaggio, e senza di loro la
       // card può mostrare il file ma non sa dire se è utilizzabile.
-      .select("id, project_id, scene_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at, titolo, tag, durata_s, larghezza, altezza, parlato, diritti, archiviata")
-      .eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(400),
+      // La scheda del montatore viaggia anche lei: senza, quello che si
+      // scrive nella «Scheda» spariva alla prima ricarica (il campo si
+      // riapriva vuoto) e le cartelle non avrebbero niente da leggere.
+      .select("id, project_id, scene_id, avatar_id, kind, url, prompt, style, model, source, op, meta, created_at, titolo, tag, durata_s, larghezza, altezza, parlato, diritti, archiviata, tipologia, girata_il, luogo, soggetto, angolo, copione, qualita, stato")
+      .eq("brand", (await brandAttivo())).order("id", { ascending: false }).limit(LIMITE),
     supabase.from("studio_projects").select("id, name").eq("brand", (await brandAttivo())),
     supabase.from("studio_avatars").select("id, name").eq("brand", (await brandAttivo())),
     supabase.from("studio_jobs")
@@ -57,7 +63,7 @@ export default async function StudioLibreriaPage() {
 
   return (
     <>
-      <Testata titolo={t("Libreria")} aiuto={<><b>{t("Ogni immagine, clip e voce mai generata")}</b>{" — "}{t("Tutto il materiale dello Studio, attraverso i progetti: si filtra per tipo e per progetto, si riguarda, si scarica finché gli URL dei provider sono vivi. Ogni card dice da dove viene e ci porta.")}</>} />
+      <Testata titolo={t("Libreria")} aiuto={<><b>{t("Tutto il tuo materiale, in cartelle da solo")}</b>{" — "}{t("Carica le clip che hai: si classificano da sole e finiscono nella cartella del loro uso (talking head per chi appare, b-roll per luogo, prodotto, prove). Le cartelle si leggono dalla scheda: correggi la scheda e la clip cambia cartella. Da qui esce anche il pacchetto per chi compra il brand.")}</>} />
 
       <section style={{ marginBottom: 24 }}>
         <StudioLibreria
@@ -67,6 +73,7 @@ export default async function StudioLibreriaPage() {
           jobAttivi={(jobRes.data as Parameters<typeof StudioLibreria>[0]["jobAttivi"]) ?? []}
           jobDettagli={jobDettagli as Parameters<typeof StudioLibreria>[0]["jobDettagli"]}
           scene={scene as Parameters<typeof StudioLibreria>[0]["scene"]}
+          troncata={(assetRes.data?.length ?? 0) >= LIMITE}
         />
       </section>
     </>

@@ -6,6 +6,7 @@ import { schedaClip } from "@/lib/studio/scheda-ai";
 import { codiceClip, parlaDaTipologia, TIPOLOGIE } from "@/lib/studio/libreria";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 import { classificaClip } from "@/lib/studio/classifica-ai";
+import { indiceCsv, nomeSicuro, pacchetto, type VoceLibreria } from "@/lib/studio/cartelle-libreria";
 
 // La scheda automatica legge decine di clip con Claude, e l'upload trascrive
 // con Scribe: senza un tempo dichiarato la piattaforma taglia la richiesta a
@@ -69,6 +70,40 @@ export async function GET(req: Request) {
   const supabase = getServerSupabase();
   const brand = await brandAttivo();
   const q = new URL(req.url).searchParams;
+
+  // ── Il pacchetto per chi compra il brand ───────────────────────────────
+  //
+  // Tutta la libreria — clip, immagini, audio — già divisa per uso: uno
+  // script che la ricrea in cartelle sul computer di chi la riceve, oppure il
+  // solo indice. Le cartelle si calcolano dalla scheda in
+  // `cartelle-libreria.ts`, la stessa funzione che disegna la pagina: un
+  // archivio esportato diverso da quello che si vede sarebbe due archivi.
+  if (q.get("pacchetto") === "1" || q.get("indice") === "1") {
+    const tutte: VoceLibreria[] = [];
+    for (let da = 0; da < 20_000; da += 1000) {
+      const { data, error } = await supabase.from("studio_assets")
+        .select(`${COLONNE}, op, avatar_id`).eq("brand", brand).eq("archiviata", false)
+        .order("id", { ascending: true }).range(da, da + 999);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      tutte.push(...((data as unknown as VoceLibreria[]) ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    const usiP = await supabase.from("v_media_usi").select("asset_id, ads").eq("brand", brand);
+    const usiMap = new Map<number, number>(
+      (((usiP.data as { asset_id: number; ads: number }[]) ?? [])).map((u) => [u.asset_id, Number(u.ads)]),
+    );
+    const conUsi = tutte.map((m) => ({ ...m, usi: usiMap.get(m.id) ?? 0 }));
+    const data = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+    const nome = nomeSicuro(`${brand} libreria ${data}`).replace(/\s+/g, "-");
+    if (q.get("indice") === "1") {
+      return new Response(`﻿${indiceCsv(conUsi)}`, {
+        headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${nome}.csv"` },
+      });
+    }
+    return new Response(pacchetto(conUsi, { brand, data }), {
+      headers: { "Content-Type": "text/javascript; charset=utf-8", "Content-Disposition": `attachment; filename="${nome}.mjs"` },
+    });
+  }
 
   let sel = supabase.from("studio_assets").select(COLONNE).eq("brand", brand);
   // Il default è «le clip che posso usare»: la libreria serve a montare, e

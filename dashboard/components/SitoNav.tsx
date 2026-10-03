@@ -105,7 +105,7 @@ export default function SitoNav() {
       </Link>
     <div className={`lp2-navwrap ${suScuro ? "scuro" : ""}`} ref={wrap}>
       <nav className="lp2-nav">
-        <Link className="lp2-logo" href="/">◈ Jarvis</Link>
+        <Link className="lp2-logo" href="/">◈ wizzad.ai</Link>
 
         <div className="lp2-links">
           <div className="sn2-wrap">

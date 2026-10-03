@@ -18,7 +18,7 @@ import { dizionario, tagHtml } from "@/lib/i18n";
 import BarraOspite from "@/components/BarraOspite";
 
 export const metadata: Metadata = {
-  title: "Jarvis — Ecommerce OS",
+  title: "wizzad.ai — le tue ads, organizzate e potenziate con l'AI",
   description: "AI-powered operating system per brand e-commerce",
 };
 

@@ -141,7 +141,7 @@ export async function POST(req: Request) {
           items: {
             type: "object",
             properties: {
-              tipo: { type: "string", enum: ["vai", "chiedi"], description: "«vai» apre una pagina di Jarvis; «chiedi» manda in chat la domanda al posto dell'utente." },
+              tipo: { type: "string", enum: ["vai", "chiedi"], description: "«vai» apre una pagina di wizzad.ai; «chiedi» manda in chat la domanda al posto dell'utente." },
               chiave: { type: "string", description: "Solo per «vai»: la chiave della destinazione dall'elenco. Se non c'è la chiave giusta, non mettere il bottone." },
               label: { type: "string", description: "Il testo del bottone, corto e all'imperativo: «Crea l'avatar», «Apri i motori»." },
               testo: { type: "string", description: "Solo per «chiedi»: la domanda da mandare in chat come se l'avesse scritta l'utente." },
@@ -180,7 +180,7 @@ export async function POST(req: Request) {
       max_tokens: 1200,
       tools: [tool], tool_choice: { type: "tool", name: "rispondi" },
       system:
-        "Sei l'assistenza clienti di Jarvis, il sistema operativo per store DTC con lo Studio creativo (ads generate con l'IA). " +
+        "Sei l'assistenza clienti di wizzad.ai, il sistema operativo per store DTC con lo Studio creativo (ads generate con l'IA). " +
         "Rispondi in italiano, in modo BREVE e concreto: il cliente vuole sbloccarsi, non leggere un manuale. Massimo 8 righe di testo. " +
         "Rispondi SOLO con la conoscenza qui sotto e col buon senso sull'interfaccia descritta. Se non sai una cosa o riguarda soldi/rimborsi/dati di fatturazione, dillo onestamente e suggerisci il bottone «Chiedi a un umano». " +
         "Mai inventare funzioni che non esistono. Quando indichi dove cliccare, usa i nomi esatti delle pagine E metti il bottone «vai» corrispondente. " +

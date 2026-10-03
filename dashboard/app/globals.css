@@ -8628,6 +8628,39 @@ a.tk-btn { text-decoration: none; display: inline-block; }
 .lib-tipo:hover:not(:disabled) { border-color: var(--accent); color: var(--ink); }
 .lib-tipo.on { border-color: var(--accent); background: var(--accent-soft, rgba(122,162,255,.12)); color: var(--ink); }
 .lib-tipo:disabled { opacity: .4; cursor: default; }
+
+/* La libreria a cartelle: l'albero a sinistra, la griglia a destra. Le
+   cartelle si leggono dalla scheda (lib/studio/cartelle-libreria.ts). */
+.lib-corpo { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 18px; align-items: start; }
+.lib-griglia { min-width: 0; }
+.lib-albero {
+  position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px;
+  padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  max-height: calc(100vh - 40px); overflow-y: auto;
+}
+.lib-cart-g { display: flex; flex-direction: column; gap: 1px; }
+.lib-cart-riga { display: flex; align-items: center; gap: 2px; }
+.lib-cart-chev {
+  width: 20px; flex: none; border: 0; background: none; color: var(--ink-muted); cursor: pointer; font-size: 11px; padding: 6px 0;
+}
+.lib-cart {
+  flex: 1; min-width: 0; display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink-secondary);
+  font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.lib-cart > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-cart:hover { background: var(--accent-soft, rgba(122,162,255,.12)); color: var(--ink); }
+.lib-cart:focus-visible, .lib-cart-chev:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lib-cart.on { background: var(--accent-soft, rgba(122,162,255,.12)); color: var(--ink); font-weight: 600; }
+.lib-cart.sub { margin-left: 22px; font-size: 12px; }
+.lib-cart.buco { color: var(--warning, #c98a1b); font-style: italic; }
+.lib-cart-n { color: var(--ink-muted); font-size: 11px; font-variant-numeric: tabular-nums; flex: none; }
+.g-riferimenti .lib-cart:not(.sub) > span:first-child { color: var(--danger, #d0533f); }
+.lib-albero-nota { margin: 8px 4px 0; font-size: 11.5px; line-height: 1.45; color: var(--ink-muted); }
+@media (max-width: 860px) {
+  .lib-corpo { grid-template-columns: minmax(0, 1fr); }
+  .lib-albero { position: static; max-height: 260px; }
+}
 .lib-prog {
   margin-left: auto; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border-strong);
   background: var(--bg); color: var(--ink); font-size: 12.5px;

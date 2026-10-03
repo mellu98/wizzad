@@ -6,7 +6,7 @@ import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Superadmin — Jarvis" };
+export const metadata = { title: "Superadmin — wizzad.ai" };
 
 // La plancia: tutti i tenant in una schermata.
 //

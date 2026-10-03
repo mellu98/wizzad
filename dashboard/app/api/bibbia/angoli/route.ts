@@ -151,7 +151,7 @@ export async function POST(req: Request) {
 
   const esito = await scriviSezione({
     brand: BRAND, path: PATH, titolo: "Angle", contenuto: blocco,
-    timbro: `— caccia agli angoli di Jarvis${usatoWeb ? " · con ricerca web" : ""}${studio ? " · con lo studio delle ads dei concorrenti" : ""}`,
+    timbro: `— caccia agli angoli di wizzad.ai${usatoWeb ? " · con ricerca web" : ""}${studio ? " · con lo studio delle ads dei concorrenti" : ""}`,
     fonte: "la caccia agli angoli", agente: "bibbia-angoli",
   });
   if (esito.esito === "errore") return NextResponse.json({ ok: false, error: `Angoli trovati ma non scritti: ${esito.nota}`, angoli }, { status: 500 });

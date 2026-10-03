@@ -3,7 +3,7 @@ import { salute } from "@/lib/salute";
 import Testata from "@/components/Testata";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Salute — Jarvis" };
+export const metadata = { title: "Salute — wizzad.ai" };
 
 // La stanza delle spie: il sistema in una schermata.
 //

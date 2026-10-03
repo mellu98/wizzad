@@ -6,7 +6,7 @@ import SitoChat from "@/components/SitoChat";
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Prezzi — Jarvis",
+  title: "Prezzi — wizzad.ai",
   description:
     "Lo Studio è la base, 99 €/mese. Poi analitica, Track'em e agenti quando servono. Il costo dei motori generativi resta separato e visibile.",
 };
@@ -100,7 +100,7 @@ export default function Prezzi() {
           e restano visibili dentro il sistema mentre li spendi.
         </p>
         <div className="lp2-regole">
-          <div><b>I motori generativi.</b> Immagini e video si pagano a consumo sul provider. Jarvis prenota la stima sul tetto giornaliero prima di partire e consolida il costo reale a fine lavoro: se il tetto non copre, il lavoro non parte.</div>
+          <div><b>I motori generativi.</b> Immagini e video si pagano a consumo sul provider. wizzad.ai prenota la stima sul tetto giornaliero prima di partire e consolida il costo reale a fine lavoro: se il tetto non copre, il lavoro non parte.</div>
           <div><b>La voce.</b> Il servizio di sintesi vocale è un abbonamento flat separato, e non tocca il tetto giornaliero dell&apos;AI.</div>
           <div><b>Il ragionamento da Claude.</b> Se colleghi il tuo Claude via MCP, quel ragionamento lo paga il tuo abbonamento — non il budget del software.</div>
           <div><b>La spesa pubblicitaria.</b> Ovviamente. Il tetto dell&apos;AI è un conto separato da quello delle ads, e i due non si toccano mai.</div>
@@ -156,7 +156,7 @@ export default function Prezzi() {
             <summary>Posso prendere solo l&apos;analitica, senza lo Studio?</summary>
             <p>
               Sì, ne parliamo: è una configurazione che esiste, ma non è quella per cui il
-              sistema è pensato. Jarvis nasce come fabbrica creativa con i numeri attaccati;
+              sistema è pensato. wizzad.ai nasce come fabbrica creativa con i numeri attaccati;
               se ti serve solo il conto economico, dillo e vediamo se ha senso.
             </p>
           </details>
@@ -173,7 +173,7 @@ export default function Prezzi() {
           <details>
             <summary>Serve saper montare video?</summary>
             <p>
-              Serve saper chiudere un montaggio semplice. Jarvis produce clip, voce,
+              Serve saper chiudere un montaggio semplice. wizzad.ai produce clip, voce,
               sottotitoli già cronometrati e la scaletta; il taglio finale si fa in CapCut o
               con il progetto di montaggio incluso, sul tuo computer. Il render non lo fa il
               server, ed è una scelta: occuperebbe una macchina per minuti per fare quello che
@@ -212,7 +212,7 @@ export default function Prezzi() {
       <section className="lp2-fine">
         <h2>La prossima ad<br />la giri <em>oggi.</em></h2>
         <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
-          <Link className="lp2-cta big" href="/contatti">Attiva Jarvis →</Link>
+          <Link className="lp2-cta big" href="/contatti">Attiva wizzad.ai →</Link>
           <Link className="lp2-cta ghost big" href="/accedi">Ho già un account</Link>
         </div>
       </section>

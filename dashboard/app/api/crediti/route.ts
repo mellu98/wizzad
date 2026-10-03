@@ -50,7 +50,7 @@ export async function POST(req: Request) {
   if ((await modoCrediti(BRAND)) !== "jarvis") {
     return NextResponse.json({
       ok: false,
-      error: "Questo account paga il fornitore con la propria chiave: i crediti Jarvis non verrebbero consumati da niente. Chiedi il passaggio ai crediti Jarvis e li attiviamo.",
+      error: "Questo account paga il fornitore con la propria chiave: i crediti wizzad.ai non verrebbero consumati da niente. Chiedi il passaggio ai crediti wizzad.ai e li attiviamo.",
     }, { status: 409 });
   }
 

@@ -6,7 +6,7 @@ import SitoChat from "@/components/SitoChat";
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Contatti — Jarvis",
+  title: "Contatti — wizzad.ai",
   description:
     "L'attivazione passa da un onboarding in cui si crea il primo avatar e si gira la prima ad insieme: scrivici del tuo brand e ti diciamo cosa vedresti dal primo giorno.",
 };
@@ -15,7 +15,7 @@ export const metadata = {
 // scrivere dentro. Un modulo che finisce in un foglio è un giro più lungo per
 // arrivare alla stessa email.
 export default function Contatti() {
-  const oggetto = encodeURIComponent("Voglio Jarvis per il mio brand");
+  const oggetto = encodeURIComponent("Voglio wizzad.ai per il mio brand");
 
   return (
     <div className="lp2">

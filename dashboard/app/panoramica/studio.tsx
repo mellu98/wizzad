@@ -166,7 +166,7 @@ export async function PanoramicaStudio({
       bottoni: [
         { label: "Integrazioni", href: "/integrazioni", nota: "Claude, KIE, ElevenLabs, Higgsfield" },
         { label: "Motori e budget", href: "/studio/motori", nota: "Con quale motore genera lo Studio, e quanto può spendere" },
-        { label: "Collegamenti MCP", href: "/integrazioni/mcp", nota: "Il tuo Claude entra dentro Jarvis" },
+        { label: "Collegamenti MCP", href: "/integrazioni/mcp", nota: "Il tuo Claude entra dentro wizzad.ai" },
         { label: "Impostazioni", href: "/impostazioni", nota: "Account, persone, brand, lingua" },
       ],
     },

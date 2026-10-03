@@ -14,8 +14,8 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const c = capacitaBySlug(slug);
-  if (!c) return { title: "Capacità — Jarvis" };
-  return { title: `${c.nome} — Jarvis`, description: c.tagline };
+  if (!c) return { title: "Capacità — wizzad.ai" };
+  return { title: `${c.nome} — wizzad.ai`, description: c.tagline };
 }
 
 // Una pagina di prodotto ha sempre la stessa forma: che problema risolve, come
@@ -41,7 +41,7 @@ export default async function CapacitaPage({ params }: { params: Promise<{ slug:
         </h1>
         <p className="lp2-sub">{c.sottotitolo}</p>
         <div className="lp2-ctarow">
-          <Link className="lp2-cta" href="/accedi">Entra in Jarvis →</Link>
+          <Link className="lp2-cta" href="/accedi">Entra in wizzad.ai →</Link>
           <Link className="lp2-cta ghost" href="/prezzi">{c.piano}</Link>
         </div>
       </header>
@@ -110,7 +110,7 @@ export default async function CapacitaPage({ params }: { params: Promise<{ slug:
           ))}
         </h2>
         <div className="lp2-ctarow" style={{ justifyContent: "center" }}>
-          <Link className="lp2-cta big" href="/contatti">Attiva Jarvis →</Link>
+          <Link className="lp2-cta big" href="/contatti">Attiva wizzad.ai →</Link>
           <Link className="lp2-cta ghost big" href="/prezzi">{c.piano}</Link>
         </div>
       </section>

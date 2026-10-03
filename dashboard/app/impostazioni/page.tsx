@@ -11,7 +11,7 @@ import { linguaUI, tradutt } from "@/lib/i18n/attiva";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Impostazioni — Jarvis" };
+export const metadata = { title: "Impostazioni — wizzad.ai" };
 
 // L'account visto da chi lo possiede.
 //

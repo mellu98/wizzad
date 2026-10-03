@@ -29,7 +29,7 @@ export default function ClipNav() {
 
   return (
     <header className="sn">
-      <Link className="sn-back" href="/panoramica" title={t("Torna a Jarvis")} aria-label={t("Torna a Jarvis")}>
+      <Link className="sn-back" href="/panoramica" title={t("Torna a wizzad.ai")} aria-label={t("Torna a wizzad.ai")}>
         ←
       </Link>
       <Link className="sn-brand" href="/clipping">
@@ -50,7 +50,7 @@ export default function ClipNav() {
         <Link href="/studio" className="sn-voce">{t("Studio")}</Link>
       </nav>
 
-      <Link className="sn-esci" href="/panoramica">{t("← Torna a Jarvis")}</Link>
+      <Link className="sn-esci" href="/panoramica">{t("← Torna a wizzad.ai")}</Link>
     </header>
   );
 }

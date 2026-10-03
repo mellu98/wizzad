@@ -7,7 +7,7 @@ import { segretoSessione } from "@/lib/sessione";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Accedi — Jarvis" };
+export const metadata = { title: "Accedi — wizzad.ai" };
 
 // La porta fra il sito e l'applicazione.
 //
@@ -24,7 +24,7 @@ export default async function Accedi() {
   return (
     <div className="acc">
       <div className="acc-box">
-        <Link className="acc-logo" href="/">◈ Jarvis</Link>
+        <Link className="acc-logo" href="/">◈ wizzad.ai</Link>
         <h1 className="acc-tit">Bentornato.</h1>
         <p className="acc-sub">
           Un utente, i suoi account, il suo brand. Il superadmin entra dalla plancia

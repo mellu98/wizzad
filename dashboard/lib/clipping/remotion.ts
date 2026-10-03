@@ -216,7 +216,7 @@ export function costruisciPacchettoClip(opts: {
 
     "CLAUDE.md":
       `# Pacchetto clip — ${opts.nome}\n\n` +
-      `Il montaggio delle clip verticali. Jarvis ha preparato il progetto, il render lo fa questa macchina.\n\n` +
+      `Il montaggio delle clip verticali. wizzad.ai ha preparato il progetto, il render lo fa questa macchina.\n\n` +
       `## Come si usa\n\n` +
       "```bash\nnpm install\nnpm run assets   # scarica la sorgente in locale: gli URL scadono\nnpm run studio   # anteprima interattiva\nnpm run render   # renderizza tutte le clip in out/\n```\n\n" +
       `## Cosa c'è dentro\n\n` +

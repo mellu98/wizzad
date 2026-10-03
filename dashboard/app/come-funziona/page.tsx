@@ -6,7 +6,7 @@ import SitoChat from "@/components/SitoChat";
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Come funziona — Jarvis",
+  title: "Come funziona — wizzad.ai",
   description:
     "Dall'ad di riferimento al montaggio, e dal collegamento al primo numero vero: il percorso completo, passo per passo, senza cambiare strumento.",
 };

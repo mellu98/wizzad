@@ -72,7 +72,7 @@ export default async function MercatoPage() {
         <div className="breadcrumb">
           <span>⌂</span><Link href="/admin">Superadmin</Link><span className="cur">Mercato</span>
         </div>
-        <Link className="day-link" href="/panoramica">← Torna a Jarvis</Link>
+        <Link className="day-link" href="/panoramica">← Torna a wizzad.ai</Link>
       </div>
 
       <Testata titolo={<>Il mercato</>} aiuto={<><b>Chi c&apos;è, quanto costa, quanto pesa</b>{" — "}{altri.length} concorrenti tracciati, {diretti.length} in sovrapposizione diretta.

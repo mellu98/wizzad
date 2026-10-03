@@ -38,7 +38,7 @@ function NomeSuMeta({ etichetta }: { etichetta: string }) {
         <b>Il nome da dare all&apos;inserzione su Meta</b>
         <code>{etichetta}</code>
         <span className="tk-muted">
-          Tieni «{etichetta.split(" ·")[0]}» all&apos;inizio del nome, anche nelle copie: quando colleghi Meta, Jarvis riconosce da lì quale inserzione è quest&apos;ad e ti dice cosa migliorare. Un&apos;inserzione senza il tag resta da legare a mano.
+          Tieni «{etichetta.split(" ·")[0]}» all&apos;inizio del nome, anche nelle copie: quando colleghi Meta, wizzad.ai riconosce da lì quale inserzione è quest&apos;ad e ti dice cosa migliorare. Un&apos;inserzione senza il tag resta da legare a mano.
         </span>
       </div>
       <button className="tk-btn" type="button" onClick={() => {

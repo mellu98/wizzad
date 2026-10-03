@@ -15,7 +15,7 @@ export type StatoCollegamenti = Record<Collegamento, boolean>;
 export const COLLEGAMENTI: Record<Collegamento, { nome: string; cosaFa: string; href: string; azione: string }> = {
   kie: {
     nome: "Motore immagini e video", cosaFa: "genera i frame e le clip",
-    href: "/integrazioni", azione: "Collega KIE (o attiva i crediti Jarvis)",
+    href: "/integrazioni", azione: "Collega KIE (o attiva i crediti wizzad.ai)",
   },
   claude: {
     nome: "Claude", cosaFa: "scrive e riscrive i testi",

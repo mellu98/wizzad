@@ -64,7 +64,7 @@ export default function FramePicker({
       }]);
       setErrore(null);
     } catch {
-      setErrore("Cattura fallita: il video deve arrivare dallo storage di Jarvis (CORS).");
+      setErrore("Cattura fallita: il video deve arrivare dallo storage di wizzad.ai (CORS).");
     }
   }, []);
 

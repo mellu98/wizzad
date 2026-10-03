@@ -10,7 +10,7 @@ export const maxDuration = 300;
 const AGENT = "analista-pnl";
 
 const SYSTEM_PROMPT =
-  "Sei l'analista dati di Jarvis, il tracker P&L del brand ONYX (DTC italiano, pagamenti carta + contrassegno/COD). " +
+  "Sei l'analista dati di wizzad.ai, il tracker P&L del brand ONYX (DTC italiano, pagamenti carta + contrassegno/COD). " +
   "Rispondi SOLO usando i dati forniti, in italiano, conciso e concreto. " +
   "Ricorda: il fatturato COD si riconosce solo alla consegna. " +
   "Se un dato non è disponibile, dillo chiaramente. " +

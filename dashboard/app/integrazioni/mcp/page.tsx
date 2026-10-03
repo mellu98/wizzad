@@ -85,9 +85,9 @@ export default async function McpPage() {
             <div className="panel-head"><h3>Due strade, e cambiano chi paga</h3></div>
             <div className="mcp-due">
               <div>
-                <b>① Attraverso Jarvis</b> <span className="mcp-tag ok">dentro il budget</span>
+                <b>① Attraverso wizzad.ai</b> <span className="mcp-tag ok">dentro il budget</span>
                 <p>
-                  Claude chiama gli strumenti di Jarvis, che generano con KIE o Higgsfield. La spesa
+                  Claude chiama gli strumenti di wizzad.ai, che generano con KIE o Higgsfield. La spesa
                   viene <b>prenotata prima</b> sul tetto giornaliero: senza capienza il job non parte,
                   e un fallimento rilascia la prenotazione. Tutto finisce in libreria, con prompt e
                   modello che l&apos;hanno prodotto.
@@ -105,7 +105,7 @@ export default async function McpPage() {
             </div>
             <p className="sim-note" style={{ marginBottom: 0 }}>
               Consiglio operativo: collegali <b>tutti</b>, ma per il lavoro che finisce in un&apos;ad
-              usa Jarvis — è l&apos;unica strada che lascia traccia e rispetta il tetto.
+              usa wizzad.ai — è l&apos;unica strada che lascia traccia e rispetta il tetto.
             </p>
           </div>
         </section>
@@ -113,7 +113,7 @@ export default async function McpPage() {
         <section style={{ marginTop: 18 }}>
           <div className="panel mcp-card mcp-jarvis">
             <div className="panel-head">
-              <h3>✦ Jarvis — collega in tre passi</h3>
+              <h3>✦ wizzad.ai — collega in tre passi</h3>
               <span className={`mcp-stato ${chiavi.some((k) => !k.revoked) ? "on" : "off"}`}>
                 {chiavi.filter((k) => !k.revoked).length || "nessuna"} chiavi attive
               </span>
@@ -146,8 +146,8 @@ export default async function McpPage() {
               <CopyBlock code={`https://mcp.higgsfield.ai/mcp`} />
               <p className="mt-nota">
                 Espone i suoi motori (Soul, Kling, Veo, Seedance, Nano Banana…). Le generazioni fatte
-                così <b>consumano i tuoi crediti Higgsfield</b> e non passano dal budget di Jarvis.
-                Per usarlo <i>dentro</i> Jarvis servono invece API key e secret in{" "}
+                così <b>consumano i tuoi crediti Higgsfield</b> e non passano dal budget di wizzad.ai.
+                Per usarlo <i>dentro</i> wizzad.ai servono invece API key e secret in{" "}
                 <Link className="day-link" href="/integrazioni">Integrazioni → Higgsfield</Link>
                 {haHiggs ? " (già inserite)." : " (non ancora inserite)."}
               </p>
@@ -157,7 +157,7 @@ export default async function McpPage() {
               <div className="panel-head">
                 <h3>🎙 ElevenLabs</h3>
                 <span className={`mcp-stato ${haEleven ? "on" : "off"}`}>
-                  {haEleven ? "chiave presente in Jarvis" : "chiave non inserita"}
+                  {haEleven ? "chiave presente in wizzad.ai" : "chiave non inserita"}
                 </span>
               </div>
               <p className="sim-note">
@@ -176,7 +176,7 @@ export default async function McpPage() {
               <p className="mt-nota">
                 Se <code>uvx</code> non viene trovato, in Claude serve il percorso assoluto
                 (<code>/opt/homebrew/bin/uvx</code> o simile). Nota: le voci delle clip dello Studio
-                le fa già Jarvis con la stessa chiave — abbonamento flat, non tocca il budget AI.
+                le fa già wizzad.ai con la stessa chiave — abbonamento flat, non tocca il budget AI.
               </p>
             </div>
 
@@ -184,11 +184,11 @@ export default async function McpPage() {
               <div className="panel-head">
                 <h3>🎬 KIE AI</h3>
                 <span className={`mcp-stato ${haKie ? "on" : "off"}`}>
-                  {haKie ? "chiave presente in Jarvis" : "chiave non inserita"}
+                  {haKie ? "chiave presente in wizzad.ai" : "chiave non inserita"}
                 </span>
               </div>
               <p className="sim-note">
-                KIE <b>non ha un MCP ufficiale</b>: quelli in giro sono di terze parti. Jarvis usa la
+                KIE <b>non ha un MCP ufficiale</b>: quelli in giro sono di terze parti. wizzad.ai usa la
                 sua API REST direttamente, ed è la strada consigliata — è quella che prenota il
                 budget. Se vuoi comunque il collegamento diretto dalla chat:
               </p>
@@ -227,9 +227,9 @@ export default async function McpPage() {
             <div className="panel-head"><h3>Il giro di un tuo prompt</h3></div>
             <ol className="mdl-catena">
               <li>Scrivi a Claude: <i>&laquo;fammi tre varianti dell&apos;hook per l&apos;ad russamento, stile podcast&raquo;</i>.</li>
-              <li>Claude legge lo stato reale da Jarvis — <code>stato_business</code>, <code>bibbia_leggi</code>, <code>studio_stato</code>.</li>
+              <li>Claude legge lo stato reale da wizzad.ai — <code>stato_business</code>, <code>bibbia_leggi</code>, <code>studio_stato</code>.</li>
               <li>Sceglie il motore: può chiedere <code>studio_modelli</code> e passare <code>modello: &quot;nano-banana-2&quot;</code>, oppure lasciare il predefinito.</li>
-              <li>Jarvis <b>prenota il budget</b>, chiama KIE o Higgsfield, registra il job.</li>
+              <li>wizzad.ai <b>prenota il budget</b>, chiama KIE o Higgsfield, registra il job.</li>
               <li>Il risultato entra in libreria col prompt e il modello che l&apos;hanno prodotto, e lo ritrovi nello Studio.</li>
             </ol>
             <p className="sim-note" style={{ marginBottom: 0 }}>

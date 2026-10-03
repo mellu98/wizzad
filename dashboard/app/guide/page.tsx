@@ -7,7 +7,7 @@ import { GUIDE } from "@/lib/sito/guide";
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Guide — Jarvis",
+  title: "Guide — wizzad.ai",
   description:
     "I passi veri, nell'ordine in cui vanno fatti: collegare lo store, collegare Meta, installare Track'em, leggere le soglie, produrre la prima ad, collegare Claude.",
 };

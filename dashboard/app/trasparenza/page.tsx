@@ -7,7 +7,7 @@ import { CAPACITA } from "@/lib/sito/capacita";
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Trasparenza — Jarvis",
+  title: "Trasparenza — wizzad.ai",
   description:
     "Le regole ferme scritte nel codice, cosa il sistema ancora non fa, e come vengono trattati dati e credenziali.",
 };
@@ -26,7 +26,7 @@ export default function Trasparenza() {
         <p className="lp2-sub">
           Non sono slogan: sono vincoli scritti nel codice, e si vedono aprendo il
           prodotto. Sotto, senza girarci intorno, c&apos;è l&apos;elenco delle cose che
-          Jarvis oggi non sa fare.
+          wizzad.ai oggi non sa fare.
         </p>
       </header>
 

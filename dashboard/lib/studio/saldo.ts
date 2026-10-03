@@ -173,7 +173,7 @@ export async function capienzaFornitore(opts: {
   if (crediti <= 0) {
     return {
       crediti, perGenerazione, coperte: 0, chieste: opts.chieste, parte: false,
-      avviso: `Il conto KIE è a zero crediti: nessuna generazione può uscire. Ricarica su kie.ai — il budget di Jarvis non c'entra, e finché è a secco ogni tentativo fallisce subito.`,
+      avviso: `Il conto KIE è a zero crediti: nessuna generazione può uscire. Ricarica su kie.ai — il budget di wizzad.ai non c'entra, e finché è a secco ogni tentativo fallisce subito.`,
     };
   }
   if (perGenerazione == null) {

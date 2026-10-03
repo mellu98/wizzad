@@ -79,7 +79,7 @@ export const MCP_TOOLS: McpTool[] = [
   },
   {
     name: "task_crea",
-    description: "Crea un task operativo nella pipeline di Jarvis, che gli agenti possono poi eseguire.",
+    description: "Crea un task operativo nella pipeline di wizzad.ai, che gli agenti possono poi eseguire.",
     inputSchema: obj({
       titolo: str("Titolo concreto"),
       brief: str("Cosa produrre e dove finisce il risultato"),
@@ -489,14 +489,14 @@ export async function eseguiTool(name: string, args: Record<string, unknown>, br
       }).select("id, title").single();
       if (error) return `Errore: ${error.message}`;
       const t = data as { id: number; title: string };
-      return `Task #${t.id} creato: "${t.title}". Lo trovi nella pipeline di Jarvis.`;
+      return `Task #${t.id} creato: "${t.title}". Lo trovi nella pipeline di wizzad.ai.`;
     }
 
     case "budget_ai": {
       const b = await leggiBudget();
       const prov = await statoProvider();
       if (b.weekly_cap <= 0) {
-        return `Budget AI non impostato: il tetto settimanale è a zero, quindi nessuna generazione può partire. Impostalo in Jarvis → Studio.\n\nProvider: ${prov.dettaglio}`;
+        return `Budget AI non impostato: il tetto settimanale è a zero, quindi nessuna generazione può partire. Impostalo in wizzad.ai → Studio.\n\nProvider: ${prov.dettaglio}`;
       }
       return [
         `BUDGET AI DELLA SETTIMANA` + (b.inizio ? ` (dal ${b.inizio}${b.ancorata ? ", ciclo del brand" : ", ultimi 7 giorni"})` : ""),

@@ -32,7 +32,7 @@ export type Richiesta = {
 };
 
 const NOME_RICHIESTA: Record<string, string> = {
-  passa_a_jarvis: "Vuole passare ai crediti Jarvis",
+  passa_a_jarvis: "Vuole passare ai crediti wizzad.ai",
   torna_a_chiave: "Vuole tornare alla propria chiave KIE",
   ricarica_manuale: "Chiede una ricarica a mano",
 };

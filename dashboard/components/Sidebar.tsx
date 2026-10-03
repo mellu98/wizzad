@@ -203,11 +203,30 @@ function navPerPiano(piano: string): typeof NAV {
     // I gruppi sono quelli dichiarati in `lib/studio/nav.ts`, non un secondo
     // ordine scritto qui: una voce nuova prende il suo posto da sola, e le
     // quattro superfici che leggono quel file restano d'accordo fra loro.
-    ...(["crea", "materiale"] as const).map((g) => ({
+    ...(["materiale", "crea"] as const).map((g) => ({
       group: ETICHETTA_GRUPPO[g],
       items: NAV_STUDIO.filter((v) => v.gruppo === g)
         .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta, nota: v.nota })),
     })),
+    {
+      // BOOST AI è una voce che si apre, non sei righe: sono funzioni da un
+      // minuto su un pezzo che esiste già, e l'indice le mostra tutte. Prima
+      // in questa sidebar non c'erano affatto — il piano solo-Studio le
+      // trovava solo dalla home.
+      group: ETICHETTA_GRUPPO.strumenti,
+      items: (() => {
+        const [indice, ...resto] = NAV_STUDIO.filter((v) => v.gruppo === "strumenti");
+        return indice ? [{
+          label: indice.etichetta, ic: indice.icona, href: indice.href, esatta: indice.esatta, nota: indice.nota,
+          children: resto.map((v) => ({ label: v.etichetta, href: v.href })),
+        }] : [];
+      })(),
+    },
+    {
+      group: ETICHETTA_GRUPPO.studia,
+      items: NAV_STUDIO.filter((v) => v.gruppo === "studia")
+        .map((v) => ({ label: v.etichetta, ic: v.icona, href: v.href, esatta: v.esatta, nota: v.nota })),
+    },
     {
       // Le impostazioni stanno dietro UNA voce che si apre: si toccano una
       // volta al mese, e tenerle sempre aperte significa quattro righe che
@@ -289,14 +308,15 @@ export default function Sidebar({ active }: { active?: string }) {
 
   return (
     <aside className={`sidebar os-sidebar ${collapsed ? "collapsed" : ""}`}>
-      {/* Per chi ha solo lo Studio, il marchio dice la verità: la sua app è
-          la fabbrica creativa, e «Jarvis e-commerce OS» sarebbe l'insegna di
-          un negozio in cui non può entrare. */}
+      {/* Il marchio è uno solo, wizzad.ai, per ogni piano: è il nome del
+          prodotto, non di una stanza. Cambia la riga sotto — chi ha solo lo
+          Studio legge cosa ci fa, non «e-commerce OS», che sarebbe l'insegna
+          di un negozio in cui non può entrare. */}
       <div className="brand os-brand">
-        <span className="logo">{piano === "ads_ai" || piano === "dev" ? "▶" : "◈"}</span>
+        <span className="logo">◈</span>
         <span className="brand-copy">
-          <span className="name">{piano === "ads_ai" || piano === "dev" ? "Studio" : "Jarvis"}</span>
-          <span className="tag">{piano === "ads_ai" || piano === "dev" ? t("fabbrica creativa") : "e-commerce OS"}</span>
+          <span className="name">wizzad.ai</span>
+          <span className="tag">{piano === "ads_ai" || piano === "dev" ? t("le tue ads, pronte") : "e-commerce OS"}</span>
         </span>
         <button className="sidebar-toggle" type="button" onClick={toggleSidebar}
           aria-label={collapsed ? t("Apri navigazione") : t("Chiudi navigazione")} aria-expanded={!collapsed}>
@@ -372,7 +392,7 @@ export default function Sidebar({ active }: { active?: string }) {
       {/* Il brand VERO, non «ONYX» scritto nel codice: questo piede lo leggeva
           anche il cliente di un altro tenant. */}
       <div className="os-tagline"><span className="os-tagline-b">
-        {piano === "ads_ai" || piano === "dev" ? "Studio" : "Jarvis"}{marca ? ` · ${marca.toUpperCase()}` : ""}
+        wizzad.ai{marca ? ` · ${marca.toUpperCase()}` : ""}
       </span></div>
     </aside>
   );

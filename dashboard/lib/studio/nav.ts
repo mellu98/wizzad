@@ -12,7 +12,7 @@
 // component (Sidebar via navPerPiano è client, ma il file resta puro) e da
 // uno client senza differenze.
 
-export type GruppoNav = "lavoro" | "crea" | "strumenti" | "materiale" | "regole";
+export type GruppoNav = "lavoro" | "materiale" | "crea" | "strumenti" | "studia" | "regole";
 
 /**
  * Come si chiama ogni gruppo quando lo si mostra. Sono i titoli che una
@@ -21,12 +21,20 @@ export type GruppoNav = "lavoro" | "crea" | "strumenti" | "materiale" | "regole"
  *
  * L'ordine è di frequenza, non di importanza: in cima quello che si apre
  * dieci volte al giorno, in fondo quello che si tocca una volta al mese.
+ *
+ * wizzad.ai sta in piedi su una libreria: ogni ad si costruisce col girato
+ * che c'è, e quello che manca si genera. Per questo LIBRERIA viene subito
+ * dopo il lavoro di ogni giorno e prima di CREA — era «il tuo materiale»,
+ * in fondo, come un ripostiglio; è il magazzino da cui pesca tutto il resto.
+ * BOOST AI sono le funzioni che migliorano un pezzo che esiste già (riadatta,
+ * trascrivi, voce, pulizia); STUDIA è guardare le ads degli altri.
  */
 export const ETICHETTA_GRUPPO: Record<GruppoNav, string> = {
   lavoro: "OGNI GIORNO",
+  materiale: "LIBRERIA",
   crea: "CREA",
-  strumenti: "STRUMENTI",
-  materiale: "IL TUO MATERIALE",
+  strumenti: "BOOST AI",
+  studia: "STUDIA",
   regole: "IMPOSTAZIONI",
 };
 
@@ -92,6 +100,16 @@ export const NAV_STUDIO: VoceNav[] = [
   { id: "assistente", href: "/studio/assistente", etichetta: "Assistente", icona: "✧", gruppo: "lavoro", rail: true,
     nota: "chiedi, e lo fa" },
 
+  // — LIBRERIA: il magazzino da cui il lavoro pesca. Si carica tutto, si
+  //   classifica da solo e si ordina in cartelle per uso: è anche il
+  //   pacchetto che si consegna a chi compra il brand.
+  { id: "libreria", href: "/studio/libreria", etichetta: "Libreria", icona: "▣", gruppo: "materiale", rail: true,
+    nota: "tutto il girato, in cartelle da solo" },
+  { id: "avatar", href: "/studio/avatar", etichetta: "Avatar", icona: "◐", gruppo: "materiale", rail: true, teaser: true,
+    nota: "chi recita nelle tue ads" },
+  { id: "voce", href: "/studio/voce", etichetta: "La tua voce", icona: "♪", gruppo: "materiale", teaser: true,
+    nota: "come suona il brand" },
+
   // — CREA: le altre cose che si possono produrre. Il nome da solo non basta
   //   quasi mai, quindi ognuna dice cosa consegna.
   { id: "statiche", href: "/studio/statiche", etichetta: "Statiche", icona: "▦", gruppo: "crea", rail: true,
@@ -105,7 +123,7 @@ export const NAV_STUDIO: VoceNav[] = [
   { id: "genera", href: "/studio/genera", etichetta: "Genera", icona: "✦", gruppo: "crea", rail: true,
     nota: "un'immagine sola, prompt libero" },
 
-  // — STRUMENTI: una funzione alla volta, senza aprire un progetto. Stavano
+  // — BOOST AI (gruppo `strumenti`): una funzione alla volta, senza aprire un progetto. Stavano
   //   dentro IMPOSTAZIONI, cioè nel posto dove nessuno cerca una cosa da
   //   fare, e dentro una pagina a schede, cioè dietro un secondo clic. Ora
   //   ognuno ha la sua pagina; l'indice li mostra tutti e sette.
@@ -122,34 +140,30 @@ export const NAV_STUDIO: VoceNav[] = [
   { id: "isola", href: "/studio/strumenti/isola", etichetta: "Pulisci l'audio", icona: "◌", gruppo: "strumenti",
     nota: "via rumore e musica: resta la voce" },
 
-  // — IL TUO MATERIALE: il magazzino da cui il lavoro pesca. Non è «dove si
-  //   lavora»: è quello con cui si lavora.
-  { id: "libreria", href: "/studio/libreria", etichetta: "Libreria", icona: "▣", gruppo: "materiale", rail: true,
-    nota: "il girato: clip, foto, i tuoi video" },
-  { id: "avatar", href: "/studio/avatar", etichetta: "Avatar", icona: "◐", gruppo: "materiale", rail: true, teaser: true,
-    nota: "chi recita nelle tue ads" },
-  { id: "voce", href: "/studio/voce", etichetta: "La tua voce", icona: "♪", gruppo: "materiale", teaser: true,
-    nota: "come suona il brand" },
-  { id: "brandtracker", href: "/studio/brandtracker", etichetta: "Brandtracker", icona: "◉", gruppo: "materiale",
+
+  // — STUDIA: le ads degli altri. Non è materiale tuo — un video di un
+  //   concorrente non entra nella libreria del girato — è il posto da cui
+  //   escono gli angoli.
+  { id: "brandtracker", href: "/studio/brandtracker", etichetta: "Brandtracker", icona: "◉", gruppo: "studia", rail: true,
     nota: "le ads degli altri che studi" },
 
   // — IMPOSTAZIONI: si toccano una volta al mese, e stanno dietro una voce
   //   che si apre. Tenerle aperte significa cinque righe che ogni giorno
   //   stanno fra te e quello che cerchi.
-  { id: "preset", href: "/studio/preset", etichetta: "Come si gira qui", icona: "◎", gruppo: "regole", rail: true, teaser: true,
+  { id: "preset", href: "/studio/preset", etichetta: "Come si gira qui", icona: "◎", gruppo: "regole", teaser: true,
     nota: "le scelte che valgono per ogni ad" },
   { id: "controllo", href: "/studio/controllo", etichetta: "Controllo", icona: "✓", gruppo: "regole", rail: true, teaser: true,
     nota: "cosa non torna, prima di pubblicare" },
   { id: "motori", href: "/studio/motori", etichetta: "Motori e budget", icona: "⚙", gruppo: "regole", rail: true, teaser: true,
     nota: "chi genera, e quanto stai spendendo" },
   { id: "mcp", href: "/studio/collegamenti", etichetta: "Claude via MCP", icona: "✳", gruppo: "regole", teaser: true,
-    nota: "usa Jarvis da Claude Desktop" },
+    nota: "usa wizzad.ai da Claude Desktop" },
   // Discovery NON è qui di proposito: è un placeholder «A BREVE», non una
   // voce di lavoro. Resta raggiungibile per URL (/studio/discovery), non in
   // navigazione — mostrarla in menu promette una stanza che non c'è ancora.
 ];
 
-export const GRUPPI_NAV: GruppoNav[] = ["lavoro", "crea", "strumenti", "materiale", "regole"];
+export const GRUPPI_NAV: GruppoNav[] = ["lavoro", "materiale", "crea", "strumenti", "studia", "regole"];
 
 /** L'href è "dentro" quando il pathname lo eguaglia, o ne è un discendente —
  *  salvo le voci `esatta`, che si accendono solo sul percorso esatto. */

@@ -8,6 +8,7 @@ import { verificaSpeech } from "@/lib/studio/prompting";
 import { VideoShade, ImgShade } from "@/components/Shade";
 import { leggiJson } from "@/lib/leggi-json";
 import { istantiFotogrammi } from "@/lib/studio/classifica-clip";
+import { albero } from "@/lib/studio/cartelle-libreria";
 
 // La libreria di tutto lo Studio.
 //
@@ -206,7 +207,9 @@ export default function StudioLibreria({
   jobAttivi,
   jobDettagli,
   scene,
+  troncata = false,
 }: {
+  troncata?: boolean;
   assets: Asset[];
   progetti: Record<number, string>;
   avatars: Record<number, string>;
@@ -236,6 +239,9 @@ export default function StudioLibreria({
   // «auto» di default: il tipo, il titolo e se qualcuno parla li riconosce
   // la classificazione. Sceglierlo a mano resta possibile e vince.
   const [tipoUpload, setTipoUpload] = useState("auto");
+  // La cartella aperta: «parlato» o «parlato::marco». Null = tutto.
+  const [cartella, setCartella] = useState<string | null>(null);
+  const [aperte, setAperte] = useState<Record<string, boolean>>({});
 
   /** Classifica una clip: fotogrammi dal browser, il resto lo fa il server. */
   async function classifica(id: number, src: string, durata: number | null, remoto: boolean): Promise<{ ok: boolean; avviso?: string | null; error?: string }> {
@@ -309,10 +315,26 @@ export default function StudioLibreria({
   }, [assets, progetti]);
   const haFuoriProgetto = useMemo(() => assets.some((a) => a.project_id == null), [assets]);
 
+  // Le cartelle si leggono dalla scheda, con le correzioni fatte in questa
+  // sessione: si cambia la tipologia e la clip cambia cartella subito.
+  const alb = useMemo(
+    () => albero(assets.map(conScheda)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [assets, scheda],
+  );
+  const dentroCartella = useMemo(() => {
+    if (!cartella) return null;
+    const [id, chiave] = cartella.split("::");
+    const c = alb.cartelle.find((x) => x.id === id);
+    if (!c) return new Set<number>();
+    return new Set(chiave ? c.sotto.find((x) => x.chiave === chiave)?.ids ?? [] : c.ids);
+  }, [cartella, alb]);
+
   const visibili = useMemo(
     () =>
       assets.filter((a) => {
         if (a.archiviata) return false;
+        if (dentroCartella && !dentroCartella.has(a.id)) return false;
         // Il filtro della VSL non è «le clip»: è «le clip che possono stare
         // sotto una voce narrante». Una parlata e una non schedata sono fuori
         // per la stessa ragione — la prima si sente, la seconda non si sa.
@@ -323,7 +345,7 @@ export default function StudioLibreria({
         return a.project_id === Number(progetto);
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [assets, tipo, progetto, soloVsl, misure, scheda]
+    [assets, tipo, progetto, soloVsl, misure, scheda, dentroCartella]
   );
 
   // Le clip senza misure si misurano quando la pagina è aperta, poche per
@@ -402,7 +424,12 @@ export default function StudioLibreria({
             let fatte = 0, classificate = 0;
             const nonClassificate: string[] = [];
             try {
-              for (const f of files.slice(0, 12)) {
+              // Nessun tetto: chi vende il brand carica l'archivio intero in
+              // una volta. Uno alla volta, con l'avanzamento scritto — un
+              // caricamento da cento file che tace per dieci minuti sembra
+              // fermo.
+              for (const [n, f] of files.entries()) {
+                if (files.length > 1) setMsg(`Carico e classifico ${n + 1} di ${files.length}: ${f.name}…`);
                 const firma = await fetch("/api/studio/upload", {
                   method: "POST", headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ azione: "firma", nome: f.name, content_type: f.type }),
@@ -537,6 +564,13 @@ export default function StudioLibreria({
         <a className="lib-carica" href="/api/studio/libreria?csv=1&tipo=video" download>
           {t("↓ Scarica il foglio")}
         </a>
+        {/* Il passaggio di mano: chi compra il brand riceve l'archivio già
+            diviso per uso. Uno script e non uno zip — seicento clip sono
+            gigabyte, e un server che li impacchetta li perde a metà. */}
+        <a className="lib-carica" href="/api/studio/libreria?pacchetto=1" download
+          title="Uno script che ricrea la libreria in cartelle sul computer di chi la riceve: node <file>.mjs">
+          {t("📦 Pacchetto per chi compra")}
+        </a>
         {/* Da qui parte l'unica strada che mancava: la libreria era un vicolo
             chiuso — si animava un frame, e poi restava lì. */}
         {scelti.length > 0 && (
@@ -596,6 +630,47 @@ export default function StudioLibreria({
 
       {msg && <p className="tk-muted" style={{ marginBottom: 10 }}>{msg}</p>}
 
+      <div className="lib-corpo">
+      {alb.totale > 0 && (
+        <aside className="lib-albero" aria-label={t("Cartelle")}>
+          <button type="button" className={`lib-cart ${cartella == null ? "on" : ""}`} onClick={() => setCartella(null)}>
+            <span>{t("Tutto")}</span><span className="lib-cart-n">{alb.totale}</span>
+          </button>
+          {alb.cartelle.map((c) => {
+            const aperta = aperte[c.id] ?? cartella?.startsWith(c.id) ?? false;
+            return (
+              <div key={c.id} className={`lib-cart-g g-${c.id}`}>
+                <div className="lib-cart-riga">
+                  <button type="button" className="lib-cart-chev" aria-expanded={aperta}
+                    aria-label={`${aperta ? t("Chiudi") : t("Apri")} ${c.nome}`}
+                    onClick={() => setAperte((p) => ({ ...p, [c.id]: !aperta }))}>{aperta ? "▾" : "▸"}</button>
+                  <button type="button" className={`lib-cart ${cartella === c.id ? "on" : ""}`} title={c.cosa}
+                    onClick={() => { setCartella(c.id); setAperte((p) => ({ ...p, [c.id]: true })); }}>
+                    <span>{t(c.nome)}</span><span className="lib-cart-n">{c.ids.length}</span>
+                  </button>
+                </div>
+                {aperta && c.sotto.map((so) => (
+                  <button type="button" key={so.chiave}
+                    className={`lib-cart sub ${cartella === `${c.id}::${so.chiave}` ? "on" : ""} ${/da scrivere$/.test(so.nome) ? "buco" : ""}`}
+                    onClick={() => setCartella(`${c.id}::${so.chiave}`)}>
+                    <span>{so.nome}</span><span className="lib-cart-n">{so.ids.length}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+          {/* Quello che manca perché l'archivio sia consegnabile, detto
+              dove si guarda: una cartella «Da classificare» piena è il
+              lavoro di oggi, non un dettaglio. */}
+          <p className="lib-albero-nota">
+            {alb.da_classificare > 0
+              ? <>{alb.da_classificare} {t("da classificare: «✦ Classifica le mie clip» le mette al loro posto.")}</>
+              : t("Tutto classificato: il pacchetto è pronto da consegnare.")}
+            {troncata && <> {t("La pagina mostra gli ultimi 600 file; il pacchetto li porta tutti.")}</>}
+          </p>
+        </aside>
+      )}
+      <div className="lib-griglia">
       {visibili.length === 0 && jobVisibili.length === 0 ? (
         <p className="tk-muted">
           {assets.length === 0
@@ -731,6 +806,8 @@ export default function StudioLibreria({
           })}
         </div>
       )}
+      </div>
+      </div>
 
       {dettaglio && (
         <DettaglioAsset
