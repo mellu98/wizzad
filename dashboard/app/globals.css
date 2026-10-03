@@ -17917,3 +17917,21 @@ a.lib-menu-voce:hover { background: var(--surface-hover); }
   .lib-menu-pop { right: auto; left: 0; width: min(300px, calc(100vw - 32px)); }
   .lib-vista .sb-lib { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 }
+
+/* ── La barra in alto non galleggia sulle pagine ────────────────────────────
+   Brand, notifiche e account erano fissati all'angolo in alto a destra
+   anche nel guscio con la sidebar: ogni pagina ci scorreva SOTTO, e la
+   prima fila di bottoni finiva coperta dalla pillola del brand («allineate
+   strane»). Il velo sfumato dietro la fila nascondeva il problema invece di
+   toglierlo, e lo spazio riservato esisteva solo per le pagine con
+   `.topbar` — le altre, quelle con la testata nuova, no.
+   Ora nel guscio con la sidebar la barra sta in cima alla pagina e scorre
+   via con lei, e ogni pagina comincia SOTTO la sua fila: una regola sola,
+   che vale anche per la pagina scritta domani. Il guscio dello Studio a sé
+   (`.studio-app`) resta com'era: lì la barra sta dentro la nav appiccicata,
+   che le riserva già il posto. */
+body:has(.shell) .tb.tb-fixed { position: absolute; }
+body:has(.shell) .tb.tb-fixed::before { display: none; }
+.shell .main { padding-top: 68px; }
+.shell .main > .topbar { padding-right: 0; padding-top: 0; }
+@media (max-width: 1000px) { .shell .main { padding-top: 64px; } }

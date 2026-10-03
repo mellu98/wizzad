@@ -39,6 +39,12 @@ Ospiti e coach non hanno stanze a perimetro chiuso: l'accesso risponde «Account
 
 **Si riapre solo con `JARVIS_SEZIONI_COMPLETE=1`** fra le variabili d'ambiente del server (mai `NEXT_PUBLIC_`: il browser non deve né sapere né decidere) e un nuovo deploy.
 
+## L'interfaccia — tre regole di comodità
+
+- **La barra in alto non copre le pagine.** Brand, notifiche e account stavano fissi nell'angolo e ogni pagina ci scorreva sotto: la prima fila di bottoni finiva dietro la pillola del brand. Nel guscio con la sidebar la barra sta in cima e scorre via con la pagina, e `.shell .main` comincia sotto la sua fila — una regola sola in `globals.css`, che vale anche per la pagina scritta domani. Il guscio dello Studio a sé (`.studio-app`) la tiene dentro la nav appiccicata, che le riserva già il posto.
+- **Una fila di azioni, non sette.** In cima a una pagina: cerca, l'azione principale (colore pieno), il bottone che sistema quello che aspetta (col numero, sparisce a zero), e «Altro» per quello che si usa una volta al mese. È la forma della Libreria, e la prossima pagina che si riordina prende la stessa.
+- **Due numeri per la stessa cosa sono una pagina che mente.** Schede, cartelle e badge si contano dalla stessa lista, con gli stessi esclusi.
+
 ## Principio operativo
 
 Hermes non è un generatore di piani: è un orchestratore operativo.
