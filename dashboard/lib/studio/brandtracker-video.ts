@@ -162,7 +162,7 @@ export async function studiaVideoAd(brand: string, adId: number): Promise<
           prove: { type: "array", items: { type: "string" } },
           obiezioni: { type: "array", items: { type: "string" } },
           cta: { type: "string", description: "l'invito finale" },
-          per_noi: { type: "string", description: "cosa possiamo portarci via noi e cosa no, secondo le regole del trasferimento: due-tre righe concrete" },
+          per_noi: { type: "string", description: "cosa possiamo portarci via noi e cosa no, secondo le regole del trasferimento: tre-cinque frasi concrete, al massimo 900 caratteri" },
         },
         required: ["gancio", "angolo", "consapevolezza", "beat", "per_noi"],
       },

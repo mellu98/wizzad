@@ -108,7 +108,7 @@ export function normalizzaLetturaVideo(raw: unknown): LetturaVideo {
     prove: lista(x.prove, 8, 200),
     obiezioni: lista(x.obiezioni, 8, 80),
     cta: riga(x.cta, 200),
-    per_noi: riga(x.per_noi, 500),
+    per_noi: riga(x.per_noi, 1000),
   };
 }
 
