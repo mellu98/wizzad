@@ -5,6 +5,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { paroleDaCaratteri, type Allineamento, type ParolaTempo } from "./voce-unica";
 import { brandAttivo } from "@/lib/brand";
+import { carica } from "@/lib/archivio";
 
 // La voce dello Studio: ElevenLabs.
 //
@@ -151,12 +152,9 @@ export async function sintetizzaVoce(opts: {
 
     const supabase = getServerSupabase();
     const path = `voce/scena-${opts.sceneId ?? "x"}-${Date.now()}.mp3`;
-    const up = await supabase.storage.from("studio").upload(path, audio, {
-      contentType: "audio/mpeg", upsert: true,
-    });
-    if (up.error) return { ok: false, error: `Storage: ${up.error.message}` };
-    const { data } = supabase.storage.from("studio").getPublicUrl(path);
-    if (!data?.publicUrl) return { ok: false, error: "Storage: URL pubblico non disponibile" };
+    const up = await carica(path, audio, { contentType: "audio/mpeg", sovrascrivi: true });
+    if (!up.ok) return { ok: false, error: `Archivio: ${up.error}` };
+    const data = { publicUrl: up.url };
 
     if (opts.sceneId) {
       await supabase.from("studio_scenes").update({
@@ -237,10 +235,9 @@ export async function vocePiena(opts: {
     const audio = Buffer.from(j.audio_base64, "base64");
     const supabase = getServerSupabase();
     const path = `voce/ad-${opts.progettoId}-${Date.now()}.mp3`;
-    const up = await supabase.storage.from("studio").upload(path, audio, { contentType: "audio/mpeg", upsert: true });
-    if (up.error) return { ok: false, error: `Storage: ${up.error.message}` };
-    const { data } = supabase.storage.from("studio").getPublicUrl(path);
-    if (!data?.publicUrl) return { ok: false, error: "Storage: URL pubblico non disponibile" };
+    const up = await carica(path, audio, { contentType: "audio/mpeg", sovrascrivi: true });
+    if (!up.ok) return { ok: false, error: `Archivio: ${up.error}` };
+    const data = { publicUrl: up.url };
 
     // L'allineamento non normalizzato conserva il testo com'è stato scritto:
     // è quello che combacia con le battute delle scene.

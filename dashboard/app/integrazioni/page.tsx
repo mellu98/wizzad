@@ -11,6 +11,7 @@ import { CONNETTORI_COMMERCE } from "@/lib/moduli";
 import { leggiConto } from "@/lib/account";
 import { linguaUI } from "@/lib/i18n/attiva";
 import LinguaBrand from "@/components/LinguaBrand";
+import { statoArchivio } from "@/lib/archivio";
 
 const OAUTH_MSG: Record<string, string> = {
   oauth_ok: "App autorizzata via OAuth. Premi «Verifica connessione».",
@@ -230,6 +231,24 @@ export default async function Integrazioni({
           </div>
         </div>
 
+        {/* Dove finiscono video, foto e audio. Le chiavi AWS stanno fra le
+            variabili d'ambiente del server, non in questa pagina: qui si
+            vede solo se l'archivio su S3 è acceso, e cosa manca se è a metà. */}
+        {(() => {
+          const ar = statoArchivio();
+          return (
+            <div className={`panel int-archivio ${ar.errore ? "ko" : ""}`}>
+              <b>Archivio dei file</b>
+              <span>
+                {ar.errore
+                  ? ar.errore
+                  : ar.dove === "AWS S3"
+                    ? <>I file nuovi vanno su <b>AWS S3</b> (bucket <code>{ar.bucket}</code>, letti da <code>{ar.base}</code>). Quelli di prima restano dove sono e si leggono come sempre.</>
+                    : <>I file vanno su <b>Supabase Storage</b> (bucket <code>studio</code>). Per passare ad AWS S3 servono le variabili d&apos;ambiente descritte in <code>docs/archivio-aws.md</code>.</>}
+              </span>
+            </div>
+          );
+        })()}
         <div className="hero" style={{ marginBottom: 20 }}>
           <div className="greet">Connettori dati · stato e credenziali</div>
           <h1 style={{ fontSize: 26 }}>Integrazioni</h1>

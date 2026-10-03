@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { shotById, varianteById, FEDELE } from "@/lib/studio/prodotto";
 import { avviaImmagine } from "@/lib/studio/jobs";
 import { brandAttivo } from "@/lib/brand";
+import { urlPubblico, rimuovi } from "@/lib/archivio";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,12 @@ export async function POST(req: Request) {
     const shot = shotById(body.shot_id ?? "");
     if (!shot) return NextResponse.json({ ok: false, error: "shot_id non valido" }, { status: 400 });
     if (!body.path) return NextResponse.json({ ok: false, error: "path mancante" }, { status: 400 });
-    const url = supabase.storage.from("studio").getPublicUrl(body.path).data.publicUrl;
+    // Il percorso arriva dal browser: vale solo nella cartella di upload del
+    // brand, come in `/api/studio/upload`.
+    if (!body.path.startsWith(`upload/${await brandAttivo()}/`) || body.path.includes("..")) {
+      return NextResponse.json({ ok: false, error: "percorso non valido" }, { status: 400 });
+    }
+    const url = urlPubblico(body.path);
     const { data, error } = await supabase.from("product_shots")
       .insert({ brand: (await brandAttivo()), shot_id: shot.id, url })
       .select("id, shot_id, url").single();
@@ -44,11 +50,9 @@ export async function POST(req: Request) {
     const sel = await supabase.from("product_shots").select("url").eq("id", body.id).eq("brand", (await brandAttivo())).maybeSingle();
     const url = (sel.data as { url: string } | null)?.url;
     await supabase.from("product_shots").delete().eq("id", body.id).eq("brand", (await brandAttivo()));
-    // Il file si rimuove solo se sta nel nostro storage.
-    const marker = "/storage/v1/object/public/studio/";
-    if (url?.includes(marker)) {
-      await supabase.storage.from("studio").remove([url.split(marker)[1].split("?")[0]]);
-    }
+    // Il file si rimuove solo se sta nel nostro archivio (Supabase o S3):
+    // `rimuovi` non tocca un URL che non è nostro.
+    if (url) await rimuovi(url);
     return NextResponse.json({ ok: true });
   }
 

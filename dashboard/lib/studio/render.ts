@@ -4,6 +4,7 @@ import { brandAttivo } from "@/lib/brand";
 import { costruisciPacchetto, type ScenaExport } from "@/lib/studio/remotion";
 import { scenePerMontaggio } from "@/lib/studio/montaggio-dati";
 import { montaggioPerRender, type ScenaPerMontaggio } from "@/lib/studio/montaggio";
+import { firmaCaricamento, esiste } from "@/lib/archivio";
 
 /**
  * La coda di render: l'ultimo miglio dell'autoediting.
@@ -113,11 +114,10 @@ export async function prendiRender(presoDa: string): Promise<
     }
 
     const path = `render/${job.brand}/${job.project_id}-${job.id}.mp4`;
-    const su = await supabase.storage.from("studio").createSignedUploadUrl(path);
-    if (su.error) return { ok: false, error: su.error.message };
-    const publicUrl = supabase.storage.from("studio").getPublicUrl(path).data.publicUrl;
+    const su = await firmaCaricamento(path);
+    if (!su.ok) return { ok: false, error: su.error };
 
-    return { ok: true, job, files: pacchetto.files, upload: { signedUrl: su.data.signedUrl, path, publicUrl } };
+    return { ok: true, job, files: pacchetto.files, upload: { signedUrl: su.url, path, publicUrl: su.pubblico } };
   }
   return { ok: true, job: null };
 }
@@ -145,15 +145,15 @@ export async function consegnaRender(
   // Rilettura prima di dichiarare: il file DEVE esistere nello storage — una
   // consegna dichiarata senza file è la specie di bugia che questo sistema
   // non dice.
-  const path = esito.publicUrl.split("/studio/")[1];
-  if (path) {
-    const dir = path.split("/").slice(0, -1).join("/");
-    const nome = path.split("/").pop()!;
-    const { data: ls } = await supabase.storage.from("studio").list(dir, { search: nome });
-    if (!ls || !ls.some((f) => f.name === nome)) {
-      return { ok: false, error: "l'MP4 dichiarato non esiste nello storage: consegna rifiutata" };
-    }
-  }
+  //
+  // Prima un URL che non stava nel nostro storage passava senza controllo
+  // (il percorso si cercava dopo «/studio/» e, se mancava, si saltava la
+  // verifica): ora un URL che non è del nostro archivio è rifiutato.
+  let c: boolean | null;
+  try { c = await esiste(esito.publicUrl); }
+  catch (e) { return { ok: false, error: `archivio non leggibile: ${(e as Error).message}` }; }
+  if (c === null) return { ok: false, error: "l'URL consegnato non è del nostro archivio: consegna rifiutata" };
+  if (!c) return { ok: false, error: "l'MP4 dichiarato non esiste nell'archivio: consegna rifiutata" };
 
   await supabase.from("studio_render_jobs")
     .update({ stato: "fatto", video_url: esito.publicUrl, errore: null, aggiornato_il: new Date().toISOString() })

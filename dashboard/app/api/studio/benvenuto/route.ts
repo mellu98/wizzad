@@ -3,6 +3,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { accodaProgetto, avanzaCoda } from "@/lib/studio/coda";
 import { accredita } from "@/lib/crediti";
+import { urlPubblico } from "@/lib/archivio";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -82,7 +83,7 @@ export async function POST(req: Request) {
     const gia = await progettoEsistente();
     if (gia) return NextResponse.json({ ok: false, error: "Il benvenuto è già stato usato: è un regalo, e i regali non si ripetono. Il progetto è nello Studio.", progetto_id: gia }, { status: 409 });
 
-    const fotoUrl = supabase.storage.from("studio").getPublicUrl(path).data.publicUrl;
+    const fotoUrl = urlPubblico(path);
     const acc = await supabase.from("accounts").select("name, crediti_modo, lingua").eq("brand", BRAND).maybeSingle();
     const conto = acc.data as { name: string | null; crediti_modo: string | null; lingua: string | null } | null;
     const nome = (String(body.nome ?? "").trim() || (conto?.name ?? "io").split("·")[0].trim()).slice(0, 60);

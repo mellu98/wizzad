@@ -1125,6 +1125,18 @@ Regola sopra le due: **si riempiono i buchi, non si corregge una persona.** Tito
 
 Dallo stesso giro: la pagina della libreria **non leggeva le colonne della scheda**, quindi tipologia, chi appare, luogo e copione scritti nella «Scheda» si riaprivano vuoti alla ricarica.
 
+### L'archivio dei file — Supabase o AWS S3, una porta sola
+
+`lib/archivio.ts` (regole in `lib/archivio-conti.ts`, **puro**, prove in `scripts/prova-archivio.ts`; guida di configurazione in `dashboard/docs/archivio-aws.md`). Video, foto e audio passavano dal bucket `studio` di Supabase da nove punti diversi, e tre riconoscevano «un file nostro» ognuno a modo suo (host di Supabase, prefisso `/storage/v1/object/public/`, segmento `/studio/`). Ora caricare, firmare un caricamento dal browser, leggere l'URL pubblico, verificare che un file esista e cancellarlo passano da qui: `carica`, `firmaCaricamento`, `urlPubblico`, `esiste`, `rimuovi`, `eNostroArchivio`, `hostArchivio`. Non si scrive più `storage.from("studio")` fuori da questo file.
+
+- **Dove vanno i file nuovi lo decide l'ambiente**: senza variabili, Supabase come prima; con `ARCHIVIO_S3_BUCKET`, `ARCHIVIO_S3_REGIONE`, `ARCHIVIO_S3_ACCESS_KEY_ID`, `ARCHIVIO_S3_SECRET_ACCESS_KEY` (più `ARCHIVIO_S3_URL_PUBBLICO` per CloudFront), S3.
+- **I nomi sono nostri, non `AWS_*`**: su Vercel le funzioni girano su Lambda, che imposta da sé `AWS_REGION` e le chiavi del proprio runtime, e Vercel riserva quei nomi. Letti quelli, ogni funzione in produzione avrebbe visto «S3 a metà» e bloccato i caricamenti; le credenziali si passano esplicite all'SDK per la stessa ragione.
+- **S3 a metà non ripiega su Supabase**: i caricamenti si fermano con l'errore che nomina cosa manca. Un file scritto nel posto sbagliato si scopre il giorno in cui lo si cerca in quello giusto.
+- **I file di prima non si spostano da soli**: restano su Supabase e restano nostri — `posizione()` riconosce Supabase (pubblico e firmato) e S3 (dominio pubblico e i due indirizzi diretti del bucket, così aggiungere CloudFront non rende «estranei» i file caricati prima). Senza questo, il travaso avrebbe riscaricato all'infinito ogni file su S3, e il filtro SQL del travaso esclude tutti gli host dell'archivio, non solo quello di Supabase.
+- **Il browser carica sempre con un PUT su un indirizzo firmato**, e un URL firmato di Supabase e uno di S3 si usano allo stesso modo: le venticinque schermate che caricano file non sono cambiate. Il tipo del file non entra nella firma, così ogni schermata manda il suo `Content-Type`.
+- **La consegna del render ora rifiuta un URL che non è del nostro archivio**: prima, se il percorso non conteneva `/studio/`, la verifica dell'MP4 si saltava.
+- In **Integrazioni** una riga dice dove stanno finendo i file, e cosa manca se S3 è a metà. Mai le chiavi.
+
 ### Le ads nuove pescano dalla libreria
 
 `lib/studio/libreria-riuso.ts` → `riusaPerInserti`. Il riuso esisteva solo nel percorso voce fuori campo; gli inserti b-roll nascevano in bozza e «Genera tutto» li pagava anche col girato già schedato. Ora passa dalla **stessa funzione pura** (`pianoLibreria`) in tre momenti: quando un inserto si aggiunge a mano, quando gli inserti si propongono (anche quelli automatici dopo il copy), e prima di accodare «Genera tutto». Stesse regole: l'inserto è muto per costruzione, la clip non torna due volte nella stessa ad, sotto `SOGLIA_RIUSO` si genera. Si scrive solo su un inserto **senza** clip (condizione nell'update), la riga si clona con `riuso_da`, e il resoconto dice quali codici sono stati presi. Dalla Direzione, «↺ Prendili dalla libreria» lo rifà sugli inserti esistenti.

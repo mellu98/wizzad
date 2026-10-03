@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 import { brandAttivo } from "@/lib/brand";
+import { firmaCaricamento, urlPubblico } from "@/lib/archivio";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -20,7 +21,7 @@ const delBrand = (path: string | undefined, brand: string): path is string =>
   !!path && path.startsWith(`upload/${brand}/`) && !path.includes("..") && /^[\w./-]+$/.test(path);
 
 // Upload verso lo Studio SENZA passare dal server: il browser chiede un URL
-// firmato e carica dritto su Supabase Storage. Le funzioni serverless hanno
+// firmato e carica dritto nell'archivio (Supabase Storage, o S3 su AWS). Le funzioni serverless hanno
 // limiti di body di pochi MB, e un'ad di riferimento li supera sempre.
 //
 // Poi "registra": il file diventa un riferimento del progetto (con
@@ -47,12 +48,14 @@ export async function POST(req: Request) {
     // nella sua cartella — l'attribuzione e la pulizia per-tenant diventano
     // un prefisso, non una caccia. I path vecchi senza brand restano validi.
     const path = `upload/${await brandAttivo()}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${est}`;
-    const { data, error } = await supabase.storage.from("studio").createSignedUploadUrl(path);
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    return NextResponse.json({ ok: true, url: data.signedUrl, path });
+    // L'indirizzo firmato viene dall'archivio che scrive adesso (Supabase o
+    // S3): per il browser è lo stesso PUT col file.
+    const firma = await firmaCaricamento(path);
+    if (!firma.ok) return NextResponse.json({ ok: false, error: firma.error }, { status: 500 });
+    return NextResponse.json({ ok: true, url: firma.url, path });
   }
 
-  const publicUrl = (path: string) => supabase.storage.from("studio").getPublicUrl(path).data.publicUrl;
+  const publicUrl = (path: string) => urlPubblico(path);
 
   // L'URL pubblico di un file appena caricato: serve ai riferimenti di scena,
   // che salvano l'URL sulla scena invece di registrare un asset.

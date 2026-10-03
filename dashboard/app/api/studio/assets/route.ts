@@ -10,6 +10,7 @@ import { sintetizzaVoce } from "@/lib/studio/elevenlabs";
 import { brandAttivo } from "@/lib/brand";
 import { lingua } from "@/lib/lingue";
 import { linguaProgetto } from "@/lib/lingua-attiva";
+import { eNostroArchivio, rimuovi } from "@/lib/archivio";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -56,11 +57,6 @@ const PULIZIE: Record<string, { op: string; label: string; prompt: string }> = {
   },
 };
 
-/** Da URL pubblico di Supabase Storage al path dentro il bucket, se è nostro. */
-function pathNelBucket(url: string): string | null {
-  const m = url.match(/\/storage\/v1\/object\/(?:public|sign)\/studio\/(.+?)(?:\?|$)/);
-  return m ? decodeURIComponent(m[1]) : null;
-}
 
 type Asset = {
   id: number; url: string; kind: string; project_id: number | null;
@@ -202,9 +198,11 @@ export async function POST(req: Request) {
     // file ancora referenziato da un'altra riga o da una scena di un altro
     // progetto va lasciato dov'è. Cancellarlo lascerebbe la variante con dei
     // buchi neri al posto delle clip, scoperti in montaggio.
-    const path = pathNelBucket(a.url);
+    // Il file si toglie solo se sta nel nostro archivio (Supabase di prima
+    // o S3) e nessun'altra riga lo usa: gli URL dei fornitori scadono da soli.
+    const nostro = eNostroArchivio(a.url);
     let altri = 0;
-    if (path) {
+    if (nostro) {
       // Tre conteggi separati e non un `.or()`: un URL contiene virgole e
       // parentesi, e il parser dei filtri le leggerebbe come sintassi.
       const b = await brandAttivo();
@@ -214,9 +212,9 @@ export async function POST(req: Request) {
         supabase.from("studio_scenes").select("id", { count: "exact", head: true }).eq("brand", b).eq("video_url", a.url),
       ]);
       altri = (righe.count ?? 0) + (frame.count ?? 0) + (clip.count ?? 0);
-      if (altri === 0) await supabase.storage.from("studio").remove([path]);
+      if (altri === 0) await rimuovi(a.url);
     }
-    return NextResponse.json({ ok: true, file_rimosso: !!path && altri === 0, ancora_in_uso: altri });
+    return NextResponse.json({ ok: true, file_rimosso: nostro && altri === 0, ancora_in_uso: altri });
   }
 
   // Le due azioni generative partono da un'immagine: id in libreria oppure URL.

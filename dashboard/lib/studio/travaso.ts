@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { getServerSupabase } from "@/lib/supabase";
+import { carica, eNostroArchivio, hostArchivio } from "@/lib/archivio";
 
 /**
  * Il travaso: il materiale pagato passa dal host TEMPORANEO del fornitore al
@@ -34,10 +35,9 @@ const EXT: Record<string, string> = {
   "audio/mpeg": "mp3", "audio/wav": "wav", "audio/mp4": "m4a",
 };
 
-/** L'URL è già nel nostro storage? */
+/** L'URL è già nel nostro archivio (Supabase di prima o S3)? */
 export function urlNostro(url: string): boolean {
-  const base = process.env.SUPABASE_URL ?? "";
-  try { return !!base && new URL(url).host === new URL(base).host; } catch { return false; }
+  return eNostroArchivio(url);
 }
 
 /** L'URL è un candidato al travaso: http(s), non nostro, non vuoto. */
@@ -64,7 +64,6 @@ export async function travasa(
   opts: { timeoutMs?: number } = {},
 ): Promise<string | null> {
   if (!daTravasare(url)) return null;
-  const supabase = getServerSupabase();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 60_000);
   try {
@@ -78,11 +77,8 @@ export async function travasa(
     // finisce nello stesso posto, e `upsert` chiude ogni corsa.
     const hash = createHash("sha1").update(url).digest("hex");
     const path = `travaso/${brand}/${hash}.${ext}`;
-    const up = await supabase.storage.from("studio").upload(path, bytes, {
-      contentType: ct ?? undefined, upsert: true,
-    });
-    if (up.error) return null;
-    return supabase.storage.from("studio").getPublicUrl(path).data.publicUrl;
+    const up = await carica(path, bytes, { contentType: ct ?? undefined, sovrascrivi: true });
+    return up.ok ? up.url : null;
   } catch {
     return null;
   } finally {
@@ -152,11 +148,13 @@ export async function sweepTravaso(limite = 12): Promise<EsitoSweep> {
   //    e le più vecchie non vengono mai raggiunte (successo dal vivo: lo
   //    sweep dichiarava «finito» con 254 file ancora fuori).
   // audit-tenant: ok — stessa manutenzione cross-brand, nessuna lettura verso un tenant
-  const nostroHost = (() => { try { return new URL(process.env.SUPABASE_URL ?? "").host; } catch { return ""; } })();
+  // Tutti gli host dell'archivio, non solo Supabase: con S3 acceso un file
+  // già travasato starebbe su un altro host, e senza questo filtro verrebbe
+  // riscaricato a ogni giro.
   let asQ = supabase.from("studio_assets")
     .select("id, brand, url").like("url", "http%")
     .order("id", { ascending: false }).limit(400);
-  if (nostroHost) asQ = asQ.not("url", "ilike", `%${nostroHost}%`);
+  for (const h of hostArchivio()) asQ = asQ.not("url", "ilike", `%${h}%`);
   const { data: asRes } = await asQ;
   for (const a of ((asRes as { id: number; brand: string; url: string }[]) ?? [])) {
     if (budget <= 0) break;

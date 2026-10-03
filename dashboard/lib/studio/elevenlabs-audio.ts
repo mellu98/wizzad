@@ -2,6 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { elevenConfig } from "./elevenlabs";
+import { carica, eNostroArchivio } from "@/lib/archivio";
 
 // Gli altri strumenti audio di ElevenLabs, quelli che servono a chi fa ads:
 //
@@ -32,11 +33,13 @@ export type EsitoAudio = { ok: true; url: string; assetId: number | null } | { o
 
 export type TipoStrumentoAudio = "isola" | "effetto" | "cambia_voce";
 
-/** È un file del nostro storage? Solo quelli si scaricano dal server. */
+/**
+ * È un file del nostro archivio (Supabase di prima o S3)? Solo quelli si
+ * scaricano dal server: una funzione che scarica un indirizzo qualunque è
+ * una porta sulla rete di chi la ospita.
+ */
 export function eNostroStorage(url: string): boolean {
-  const base = (process.env.SUPABASE_URL ?? "").replace(/\/+$/, "");
-  if (!base) return false;
-  return url.startsWith(`${base}/storage/v1/object/public/`);
+  return eNostroArchivio(url);
 }
 
 async function scaricaNostro(url: string): Promise<{ ok: true; blob: Blob; nome: string } | { ok: false; error: string }> {
@@ -64,10 +67,9 @@ async function salva(
   const supabase = getServerSupabase();
   const brand = await brandAttivo();
   const path = `strumenti/${brand}/${tipo}-${Date.now()}.mp3`;
-  const up = await supabase.storage.from("studio").upload(path, Buffer.from(audio), { contentType: "audio/mpeg", upsert: false });
-  if (up.error) return { ok: false, error: `Storage: ${up.error.message}` };
-  const { data } = supabase.storage.from("studio").getPublicUrl(path);
-  if (!data?.publicUrl) return { ok: false, error: "Storage: URL pubblico non disponibile" };
+  const up = await carica(path, Buffer.from(audio), { contentType: "audio/mpeg" });
+  if (!up.ok) return { ok: false, error: `Archivio: ${up.error}` };
+  const data = { publicUrl: up.url };
   const ins = await supabase.from("studio_assets").insert({
     brand, kind: "audio", url: data.publicUrl, source: "generated",
     op: `strumento:${tipo}`, prompt: descrizione.slice(0, 2000), model: "elevenlabs", meta,
