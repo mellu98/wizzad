@@ -4,6 +4,7 @@ import { callTool } from "@/lib/agents";
 import { chiaveClaude } from "./statiche";
 import { trascrivi } from "./elevenlabs";
 import { eNostroStorage } from "./elevenlabs-audio";
+import { senzaTracciaAudio } from "./classifica-clip";
 import { LIVELLI } from "./consapevolezza";
 import { RELAZIONI } from "./reftracker-conti";
 import {
@@ -61,6 +62,14 @@ export async function trascriviAd(brand: string, adId: number): Promise<
   if (!ad) return { ok: false, error: "Ad inesistente" };
   if (!ad.url) return { ok: false, error: "L'ad non ha né un file né un link da trascrivere." };
   const r = await trascrivi(ad.url, { linkEsterno: !eNostroStorage(ad.url), eventi: false });
+  // Un video senza traccia audio (solo immagini e scritte) Scribe lo rifiuta
+  // come «non riproducibile»: non è un errore, è un'ad muta. Si scrive la
+  // trascrizione vuota, e la lettura userà il testo dell'inserzione.
+  if (!r.ok && senzaTracciaAudio(r.error)) {
+    await getServerSupabase().from("ref_ads").update({ trascrizione: "", trascrizione_it: null, lingua_audio: null })
+      .eq("id", adId).eq("brand", brand);
+    return { ok: true, testo: "", lingua: null, durata: null };
+  }
   if (!r.ok) return { ok: false, error: `Trascrizione non riuscita: ${r.error ?? "Scribe non ha risposto"}` };
   const testo = String(r.testo ?? "").trim();
   const ultima = r.parole?.length ? r.parole[r.parole.length - 1].a : null;
