@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { trascrivi } from "@/lib/studio/elevenlabs";
 import { brandAttivo } from "@/lib/brand";
-import { firmaCaricamento, urlPubblico } from "@/lib/archivio";
+import { firmaCaricamento, percorsoPrivato, urlPubblico } from "@/lib/archivio";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -47,7 +47,9 @@ export async function POST(req: Request) {
     // Il path porta il BRAND della sessione: gli upload di un tenant stanno
     // nella sua cartella — l'attribuzione e la pulizia per-tenant diventano
     // un prefisso, non una caccia. I path vecchi senza brand restano validi.
-    const path = `upload/${await brandAttivo()}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${est}`;
+    // Il nome non si indovina: il bucket è leggibile da un indirizzo, e un
+    // indirizzo che si conta è un file di un cliente aperto a un altro.
+    const path = percorsoPrivato("upload", await brandAttivo(), est);
     // L'indirizzo firmato viene dall'archivio che scrive adesso (Supabase o
     // S3): per il browser è lo stesso PUT col file.
     const firma = await firmaCaricamento(path);

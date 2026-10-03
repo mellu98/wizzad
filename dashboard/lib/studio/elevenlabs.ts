@@ -5,7 +5,7 @@ import { getServerSupabase } from "@/lib/supabase";
 import { resolveCreds } from "@/lib/integrations";
 import { paroleDaCaratteri, type Allineamento, type ParolaTempo } from "./voce-unica";
 import { brandAttivo } from "@/lib/brand";
-import { carica } from "@/lib/archivio";
+import { carica, percorsoPrivato } from "@/lib/archivio";
 
 // La voce dello Studio: ElevenLabs.
 //
@@ -151,7 +151,7 @@ export async function sintetizzaVoce(opts: {
     const audio = Buffer.from(await res.arrayBuffer());
 
     const supabase = getServerSupabase();
-    const path = `voce/scena-${opts.sceneId ?? "x"}-${Date.now()}.mp3`;
+    const path = percorsoPrivato("voce", await brandAttivo(), "mp3", `scena-${opts.sceneId ?? "x"}`);
     const up = await carica(path, audio, { contentType: "audio/mpeg", sovrascrivi: true });
     if (!up.ok) return { ok: false, error: `Archivio: ${up.error}` };
     const data = { publicUrl: up.url };
@@ -234,7 +234,7 @@ export async function vocePiena(opts: {
 
     const audio = Buffer.from(j.audio_base64, "base64");
     const supabase = getServerSupabase();
-    const path = `voce/ad-${opts.progettoId}-${Date.now()}.mp3`;
+    const path = percorsoPrivato("voce", await brandAttivo(), "mp3", `ad-${opts.progettoId}`);
     const up = await carica(path, audio, { contentType: "audio/mpeg", sovrascrivi: true });
     if (!up.ok) return { ok: false, error: `Archivio: ${up.error}` };
     const data = { publicUrl: up.url };

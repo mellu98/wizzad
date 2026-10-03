@@ -2,7 +2,7 @@ import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { elevenConfig } from "./elevenlabs";
-import { carica, eNostroArchivio } from "@/lib/archivio";
+import { carica, eNostroArchivio, percorsoPrivato } from "@/lib/archivio";
 
 // Gli altri strumenti audio di ElevenLabs, quelli che servono a chi fa ads:
 //
@@ -66,7 +66,7 @@ async function salva(
 ): Promise<EsitoAudio> {
   const supabase = getServerSupabase();
   const brand = await brandAttivo();
-  const path = `strumenti/${brand}/${tipo}-${Date.now()}.mp3`;
+  const path = percorsoPrivato("strumenti", brand, "mp3", tipo);
   const up = await carica(path, Buffer.from(audio), { contentType: "audio/mpeg" });
   if (!up.ok) return { ok: false, error: `Archivio: ${up.error}` };
   const data = { publicUrl: up.url };

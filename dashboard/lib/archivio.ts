@@ -2,7 +2,8 @@ import "server-only";
 import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getServerSupabase } from "@/lib/supabase";
-import { leggiConf, posizione, eNostro, hostNostri, urlS3, percorsoValido, type ConfArchivio } from "@/lib/archivio-conti";
+import { randomBytes } from "node:crypto";
+import { leggiConf, posizione, eNostro, hostNostri, urlS3, percorsoValido, percorsoNuovo, type ConfArchivio } from "@/lib/archivio-conti";
 
 // L'archivio di video, foto e audio — la sola porta.
 //
@@ -177,4 +178,15 @@ export function statoArchivio(): { dove: "AWS S3" | "Supabase"; bucket: string |
     base: c.s3?.base ?? null,
     errore: c.errore,
   };
+}
+
+/**
+ * Il percorso di un file nuovo, che nessuno può indovinare: cartella, brand,
+ * un nome leggibile facoltativo e 128 bit casuali. Ogni file che si scrive
+ * nell'archivio nasce da qui (regole in `percorsoNuovo`).
+ */
+export function percorsoPrivato(cartella: string, brand: string, ext: string, nome?: string | null): string {
+  const p = percorsoNuovo({ cartella, brand, ext: ext.toLowerCase(), nome, token: randomBytes(16).toString("hex") });
+  if (!p) throw new Error(`Percorso d'archivio non valido (${cartella}, ${brand}, ${ext})`);
+  return p;
 }

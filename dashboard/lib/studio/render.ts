@@ -4,7 +4,7 @@ import { brandAttivo } from "@/lib/brand";
 import { costruisciPacchetto, type ScenaExport } from "@/lib/studio/remotion";
 import { scenePerMontaggio } from "@/lib/studio/montaggio-dati";
 import { montaggioPerRender, type ScenaPerMontaggio } from "@/lib/studio/montaggio";
-import { firmaCaricamento, esiste } from "@/lib/archivio";
+import { firmaCaricamento, esiste, percorsoPrivato } from "@/lib/archivio";
 
 /**
  * La coda di render: l'ultimo miglio dell'autoediting.
@@ -113,7 +113,9 @@ export async function prendiRender(presoDa: string): Promise<
       continue;
     }
 
-    const path = `render/${job.brand}/${job.project_id}-${job.id}.mp4`;
+    // L'ad finita di un cliente: `render/<brand>/<progetto>-<job>.mp4` si
+    // indovinava contando. Il token la toglie dalla vista di chiunque altro.
+    const path = percorsoPrivato("render", job.brand, "mp4", `${job.project_id}-${job.id}`);
     const su = await firmaCaricamento(path);
     if (!su.ok) return { ok: false, error: su.error };
 

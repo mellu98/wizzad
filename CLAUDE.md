@@ -2285,6 +2285,8 @@ Le esenzioni sono dichiarate e sono tre famiglie: la plancia superadmin (aggrega
 - **il Markdown fa l'escape anche delle virgolette**: un link con un `"` dentro chiudeva `href` e apriva un `onmouseover`. Il testo lo scrive un modello, e un modello si pilota con quello che legge;
 - **header di sicurezza su ogni risposta** (`next.config.mjs`): niente iframe altrui, nosniff, HSTS, referrer ridotto, microfono solo per noi;
 - **la password di emergenza si confronta a tempo costante**;
+- **senza un brand tuo non si ricade su ONYX** (`sceltaBrand` in `lib/brand-conti.ts`, **pura**, prove in `scripts/prova-brand-conti.ts`): una sessione con l'elenco dei brand vuoto lavorava sul predefinito e vedeva ads, clip e Bibbia di ONYX. Ora lavora su `NESSUN_BRAND`, che non esiste: ogni lettura torna vuota, ogni scrittura fallisce;
+- **i file nuovi non si indovinano** (`percorsoPrivato` in `lib/archivio.ts`, regole in `percorsoNuovo`): l'archivio si legge da indirizzi pubblici — li leggono browser, fornitori e render — e nessuno può elencarlo, quindi l'unica cosa che tiene il file di un cliente lontano da un altro è che l'indirizzo non si conti. `render/<brand>/<progetto>-<job>.mp4` si contava. Ora ogni file è `cartella/brand/[nome-]token`, con 128 bit casuali: upload, voci, strumenti audio, render. Il riuso delle voci passa dal database (`text_hash`), non dal nome. I file di prima restano dove sono;
 - **`daily-sync` (Edge Function) legge la connessione Meta del SUO brand**: senza filtro, con un secondo tenant collegato la spesa di un altro sarebbe finita nel P&L di ONYX.
 
 ### Le tabelle senza `brand` sono invisibili all'audit

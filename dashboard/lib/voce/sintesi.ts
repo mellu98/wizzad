@@ -5,7 +5,7 @@ import { brandAttivo } from "@/lib/brand";
 import { voiceProvider } from "./provider";
 import { parametriDi, preset } from "./preset";
 import { lingua } from "@/lib/lingue";
-import { carica } from "@/lib/archivio";
+import { carica, percorsoPrivato } from "@/lib/archivio";
 
 // Il parlato di una scena, pagato una volta sola.
 //
@@ -86,7 +86,10 @@ export async function parlato(opts: {
   });
   if (!s.ok) return { ok: false, error: s.error };
 
-  const path = `voce/${BRAND}/${hash.slice(0, 24)}.mp3`;
+  // Il riuso passa dal database (`text_hash`), non dal nome del file: il
+  // nome può essere casuale, e deve — chi conosce la battuta non deve poter
+  // ricostruire l'indirizzo della voce di un altro brand.
+  const path = percorsoPrivato("voce", BRAND, "mp3");
   const up = await carica(path, s.audio, { contentType: s.formato, sovrascrivi: true });
   if (!up.ok) return { ok: false, error: `Archivio: ${up.error}` };
   const url = up.url;

@@ -96,6 +96,30 @@ export function leggiConf(env: Env): ConfArchivio {
  * percorsi li costruisce il server, ma un percorso letto da un URL arriva
  * da una riga che qualcuno ha scritto.
  */
+/**
+ * Il percorso di un file nuovo: `cartella/brand/[nome-]token.ext`.
+ *
+ * L'archivio si legge da indirizzi pubblici — li devono leggere il browser,
+ * i fornitori di generazione e il render — quindi l'unica cosa che tiene un
+ * file di un cliente lontano dagli occhi di un altro è che il suo indirizzo
+ * **non si indovini**. `render/onyx/66-123.mp4` si indovinava: bastava
+ * contare. Il token è casuale (almeno 24 cifre esadecimali, cioè ~96 bit) e
+ * lo genera chi chiama (`percorsoPrivato` in `archivio.ts`), così questa
+ * funzione resta pura e si prova.
+ *
+ * Il nome serve a chi guarda il bucket, non alla sicurezza: si pulisce e si
+ * accorcia. Un percorso che non torna valido è `null`, mai «quasi giusto».
+ */
+export function percorsoNuovo(o: { cartella: string; brand: string; ext: string; token: string; nome?: string | null }): string | null {
+  if (!/^[a-f0-9]{24,64}$/.test(o.token)) return null;
+  if (!/^[a-z0-9_-]{1,32}$/.test(o.brand)) return null;
+  if (!/^[a-z0-9]{1,5}$/.test(o.ext)) return null;
+  if (!/^[a-z][a-z0-9_-]{0,31}$/.test(o.cartella)) return null;
+  const nome = (o.nome ?? "").replace(/[^\w-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+  const path = `${o.cartella}/${o.brand}/${nome ? `${nome}-` : ""}${o.token}.${o.ext}`;
+  return percorsoValido(path) ? path : null;
+}
+
 export function percorsoValido(path: string): boolean {
   return /^[\w][\w./-]*$/.test(path) && !path.split("/").some((s) => s === ".." || s === ".") && !path.endsWith("/");
 }

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cookies } from "next/headers";
 import { COOKIE_SESSIONE, segretoSessione, verifica, type Sessione } from "@/lib/sessione";
+import { sceltaBrand, slugValido } from "@/lib/brand-conti";
 
 // Il brand attivo della sessione.
 //
@@ -22,8 +23,6 @@ import { COOKIE_SESSIONE, segretoSessione, verifica, type Sessione } from "@/lib
 export const BRAND_DEFAULT = "onyx";
 const COOKIE = "jarvis_brand";
 
-const slugValido = (v: string | undefined | null): v is string =>
-  !!v && /^[a-z0-9_-]{1,32}$/.test(v);
 
 async function sessioneCorrente(): Promise<Sessione | null> {
   try {
@@ -79,14 +78,9 @@ export async function brandAttivo(): Promise<string> {
     return BRAND_DEFAULT;
   }
 
-  const consentiti = await brandConsentiti();
-  if (consentiti === null) {
-    // Nessun limite: vale il cookie, se è uno slug sensato (finisce in query).
-    return slugValido(richiesto) ? richiesto : BRAND_DEFAULT;
-  }
-  if (slugValido(richiesto) && consentiti.includes(richiesto)) return richiesto;
-  // Chiesto un brand non tuo, o nessuno: ti riporto sul primo che è tuo.
-  return consentiti[0] ?? BRAND_DEFAULT;
+  // Le regole stanno in `sceltaBrand` (pura, provata): un brand non tuo ti
+  // riporta sul tuo, e senza nessun brand tuo non si ricade su ONYX.
+  return sceltaBrand(richiesto, await brandConsentiti(), BRAND_DEFAULT);
 }
 
 export const BRAND_COOKIE = COOKIE;
