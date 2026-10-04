@@ -39,10 +39,11 @@ Ospiti e coach non hanno stanze a perimetro chiuso: l'accesso risponde «Account
 
 **Si riapre solo con `JARVIS_SEZIONI_COMPLETE=1`** fra le variabili d'ambiente del server (mai `NEXT_PUBLIC_`: il browser non deve né sapere né decidere) e un nuovo deploy.
 
-## L'interfaccia — tre regole di comodità
+## L'interfaccia — quattro regole di comodità
 
 - **La barra in alto non copre le pagine.** Brand, notifiche e account stavano fissi nell'angolo e ogni pagina ci scorreva sotto: la prima fila di bottoni finiva dietro la pillola del brand. Nel guscio con la sidebar la barra sta in cima e scorre via con la pagina, e `.shell .main` comincia sotto la sua fila — una regola sola in `globals.css`, che vale anche per la pagina scritta domani. Il guscio dello Studio a sé (`.studio-app`) la tiene dentro la nav appiccicata, che le riserva già il posto.
 - **Una fila di azioni, non sette.** In cima a una pagina: cerca, l'azione principale (colore pieno), il bottone che sistema quello che aspetta (col numero, sparisce a zero), e «Altro» per quello che si usa una volta al mese. È la forma della Libreria, e la prossima pagina che si riordina prende la stessa.
+- **Chiaro di default, scuro a scelta** (`lib/tema.ts`, **puro**, prove in `scripts/prova-tema.ts`). Tutto scuro non si leggeva. Un tema è un blocco di variabili: `:root` è lo scuro, `html[data-tema="chiaro"]` ridefinisce gli stessi token con la famiglia della vetrina (fondo carta, superfici bianche, semantici di un tono più scuri). Il server scrive `data-tema` dal cookie `wz_tema` prima di mandare la pagina — letto nel browser ogni pagina nascerebbe del colore sbagliato — e il bottone sta nel menu dell'account. Due regole che la prova controlla: ogni token dello scuro è ridefinito nel chiaro, e **niente veli bianchi scritti a mano** — `rgba(var(--velo-rgb), .07)`, mai `rgba(255,255,255,.07)`, che sul chiaro sparisce. I pannelli nati con un fondo scritto a mano (menu dell'account, avvisi, sidebar `.os-sidebar`) hanno le loro righe chiare in fondo a `globals.css`; le pellicole sopra foto e video restano scure di proposito.
 - **Due numeri per la stessa cosa sono una pagina che mente.** Schede, cartelle e badge si contano dalla stessa lista, con gli stessi esclusi.
 
 ## Principio operativo

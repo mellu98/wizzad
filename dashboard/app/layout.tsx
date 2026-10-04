@@ -16,6 +16,8 @@ import { leggiConto } from "@/lib/account";
 import { brandAttivo } from "@/lib/brand";
 import { dizionario, tagHtml } from "@/lib/i18n";
 import BarraOspite from "@/components/BarraOspite";
+import { cookies } from "next/headers";
+import { COOKIE_TEMA, temaDa } from "@/lib/tema";
 
 export const metadata: Metadata = {
   title: "wizzadd.ai — le tue ads, organizzate e potenziate con l'AI",
@@ -31,6 +33,9 @@ export default async function RootLayout({
   // dizionario scende ai componenti client dal provider, e `lang` sull'HTML
   // dice la verità agli screen reader e ai traduttori del browser.
   const lingua = await linguaUI();
+  // Il tema si scrive sull'<html> dal server: letto nel browser, ogni pagina
+  // nascerebbe del colore sbagliato e cambierebbe un istante dopo.
+  const tema = temaDa((await cookies()).get(COOKIE_TEMA)?.value);
 
   // Il muro dell'abbonamento. Lo stato calcola `accesso`, e qui lo si fa
   // rispettare: senza questo pezzo, «prova scaduta» era una scritta nella
@@ -80,7 +85,7 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang={tagHtml(lingua)}>
+    <html lang={tagHtml(lingua)} data-tema={tema}>
       <body>
         <LinguaProvider lingua={lingua} dizionario={dizionario(lingua)}>
           {/* Se l'ambiente è ancora aperto lo si legge in cima a ogni pagina

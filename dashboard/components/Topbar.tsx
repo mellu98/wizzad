@@ -9,6 +9,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { sulSito } from "@/lib/sito/rotte";
 import { leggiJson } from "@/lib/leggi-json";
+import { altroTema, cookieTema, temaDa, type Tema } from "@/lib/tema";
 
 type Proposal = { id: number; section_path: string; title: string; source_agent: string | null; created_at: string };
 type TaskRow = { id: number; title: string; agent: string | null; updated_at: string };
@@ -56,6 +57,9 @@ export default function Topbar({ title }: { title?: string }) {
   // sette in su, e la lista scorre nel suo riquadro — Impostazioni e Esci
   // restano sempre raggiungibili sotto.
   const [filtroBrand, setFiltroBrand] = useState("");
+  // Il tema mostrato sul bottone: si legge dall'<html> appena la pagina c'è.
+  const [temaUi, setTemaUi] = useState<Tema>("chiaro");
+  useEffect(() => { setTemaUi(temaDa(document.documentElement.dataset.tema)); }, []);
   const [nomeNuovo, setNomeNuovo] = useState("");
   const [creando, setCreando] = useState(false);
   const [erroreNuovo, setErroreNuovo] = useState<string | null>(null);
@@ -525,6 +529,19 @@ export default function Topbar({ title }: { title?: string }) {
                     </Link>
                   </>
                 )}
+                {/* Il tema si cambia qui e vale subito: l'attributo sull'<html>
+                    per questa pagina, il cookie per le prossime (le legge il
+                    server, così non c'è il lampo del colore sbagliato). */}
+                <button type="button" className="tb-acc-row tb-tema" onClick={() => {
+                  const ora = temaDa(document.documentElement.dataset.tema) as Tema;
+                  const nuovo = altroTema(ora);
+                  document.documentElement.dataset.tema = nuovo;
+                  document.cookie = cookieTema(nuovo);
+                  setTemaUi(nuovo);
+                }}>
+                  <span className="tb-acc-ic">{temaUi === "scuro" ? "☀" : "☾"}</span>
+                  {temaUi === "scuro" ? tr("Passa al tema chiaro") : tr("Passa al tema scuro")}
+                </button>
                 {io ? (
                   <button type="button" className="tb-acc-row tb-pop-btn" onClick={async () => {
                     await fetch("/api/auth", { method: "DELETE" });
