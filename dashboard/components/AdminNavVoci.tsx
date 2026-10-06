@@ -29,6 +29,7 @@ const VOCI = [
   { href: "/admin/costi", label: "Costi" },
   { href: "/admin/creativi", label: "Creativi" },
   { href: "/admin/modelli", label: "Modelli" },
+  { href: "/admin/grafo", label: "Grafo" },
   // Le procedure e il delivery non sono stanze del prodotto: sono la cassetta
   // degli attrezzi di chi il prodotto lo consegna. Un cliente non le compra e
   // non le vede.

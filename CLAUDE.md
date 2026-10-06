@@ -37,6 +37,8 @@ Il CEO ha deciso che del sistema serve solo lo Studio, e che il resto va nascost
 
 Ospiti e coach non hanno stanze a perimetro chiuso: l'accesso risponde «Account sospeso» e il middleware non li fa rimbalzare. Restano funzionanti solo le rotte pubbliche con la propria autenticazione, che non restituiscono dati: vetrina, MCP a token, collettore dello Studio, cron, webhook firmati (Whop, Shopify, WiDrop su Supabase), script e collector di Track'em sul negozio.
 
+Il **grafo del sistema** (`/graph`) resta fuori; il superadmin lo guarda in **`/admin/grafo`**, dentro la plancia che il middleware riserva a lui — così si vede senza riaprire niente ai clienti. A perimetro chiuso i link verso le aree («Apri area», «Controllo agenti») si spengono (`collegamenti` di `SystemGraph3D`): porterebbero a pagine che rimandano allo Studio.
+
 **Si riapre solo con `JARVIS_SEZIONI_COMPLETE=1`** fra le variabili d'ambiente del server (mai `NEXT_PUBLIC_`: il browser non deve né sapere né decidere) e un nuovo deploy.
 
 ## L'interfaccia — quattro regole di comodità

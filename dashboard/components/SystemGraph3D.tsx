@@ -42,6 +42,10 @@ type Props = {
   activities: Activity[];
   agents: Agent[];
   mode?: "home" | "explore";
+  /** Falso dove le aree del sistema sono chiuse dal perimetro: i link
+   *  «Apri area» e «Controllo agenti» porterebbero a pagine che rimandano
+   *  allo Studio, cioè a un clic che sembra rotto. */
+  collegamenti?: boolean;
 };
 
 type Point3D = {
@@ -136,6 +140,7 @@ export default function SystemGraph3D({
   activities,
   agents,
   mode = "home",
+  collegamenti = true,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const projectedRef = useRef<Projected[]>([]);
@@ -541,7 +546,7 @@ export default function SystemGraph3D({
       <div className="g3-brand" aria-hidden="true">
         <span className="g3-brand-mark">◈</span>
         <span>
-          <b>JARVIS</b>
+          <b>WIZZADD.AI</b>
           <small>LIVE GRAPH / GRAPHIFY</small>
         </span>
       </div>
@@ -596,9 +601,11 @@ export default function SystemGraph3D({
             ))
           )}
         </div>
-        <Link className="g3-dock-link" href="/ai">
-          APRI CONTROLLO AGENTI <span>↗</span>
-        </Link>
+        {collegamenti && (
+          <Link className="g3-dock-link" href="/ai">
+            APRI CONTROLLO AGENTI <span>↗</span>
+          </Link>
+        )}
       </aside>
 
       {selected && (
@@ -632,9 +639,11 @@ export default function SystemGraph3D({
               </div>
             </div>
           )}
-          <Link className="g3-open-area" href={AREA_HREF[selected.area]}>
-            Apri area <span>↗</span>
-          </Link>
+          {collegamenti && (
+            <Link className="g3-open-area" href={AREA_HREF[selected.area]}>
+              Apri area <span>↗</span>
+            </Link>
+          )}
         </aside>
       )}
 

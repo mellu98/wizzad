@@ -18080,3 +18080,8 @@ html[data-tema="chiaro"] .os-sidebar .os-nav .nav-burger { color: var(--ink-mute
 html[data-tema="chiaro"] .os-sidebar .os-nav .nav-sub { border-color: var(--border); }
 html[data-tema="chiaro"] .os-sidebar .os-foot { border-color: var(--border); color: var(--ink-muted); }
 html[data-tema="chiaro"] .os-nav::-webkit-scrollbar-thumb { background: rgba(var(--velo-rgb), .18); }
+
+/* Il grafo è una scena a tutto schermo: la fila riservata alla barra in alto
+   (`.shell .main`) gli toglieva 68px e lasciava una fascia vuota sopra il
+   canvas. Resta scuro anche nel tema chiaro: è uno spazio, non una pagina. */
+.shell .main.immersive-main { padding-top: 0; }
