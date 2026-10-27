@@ -41,7 +41,18 @@ const ad = p.files["src/Ad.tsx"] ?? "";
 console.log("\nLA VOCE SEPARATA");
 prova("con la voce separata l'audio della clip è spento (niente due parlati)", a.muto === true && b.muto === true);
 prova("senza voce separata la clip si sente", c.muto === false);
-prova("la voce separata parte dal punto di taglio del pezzo", b.taglioDa === Math.round(2.4 * 30) && ad.includes("<Audio src={s.audio} startFrom={s.taglioDa ?? 0} />"));
+prova("la voce separata parte dal punto di taglio del pezzo", b.taglioDa === Math.round(2.4 * 30) && b.voceDa === b.taglioDa && ad.includes("<Audio src={s.audio} startFrom={s.voceDa ?? s.taglioDa ?? 0} />"));
+
+// Il doppiaggio: il pezzo è a 12 s dentro il video originale, la sua voce
+// nuova è un file che parte da zero. Dal taglio sarebbe uscita muta.
+{
+  const dop: ScenaExport[] = [{ id: 7, idx: 1, beat: "parlato", speech: "Ciao a tutti", duration_s: 30, start_image_url: null, video_url: "originale", audio_url: "voce7" }];
+  const pd = costruisciPacchetto({ nome: "doppiato", formato: "9:16", scene: dop, parole: { voce7: [{ testo: "Ciao", da: 0.1, a: 0.4 }, { testo: "a", da: 0.45, a: 0.5 }, { testo: "tutti", da: 0.55, a: 0.9 }] },
+    montaggio: { versione: 1, overlay: [], sottotitoli: true, segmenti: [{ tipo: "scena", scena_id: 7, da: 12, a: 16, muta: true, voce_da: 0 }] } });
+  const [d] = (JSON.parse(pd.files["props.json"]) as { scene: Record<string, unknown>[] }).scene;
+  prova("doppiaggio: il video parte dal taglio, la voce dall'inizio del suo file", d.taglioDa === 360 && d.voceDa === 0);
+  prova("doppiaggio: i sottotitoli esatti leggono le parole della voce dall'inizio", Array.isArray(d.sottotitoli) && (d.sottotitoli as unknown[]).length > 0 && d.esatti === true);
+}
 
 console.log("\nI SOTTOTITOLI");
 const sa = a.sottotitoli as { testo: string; da: number; durata: number }[];

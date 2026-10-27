@@ -2,7 +2,7 @@
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
 import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
   diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay, riportaSfondi, riportaSegmenti, coperturePossibili, dividiSegmento, type Segmento,
-  sottotitoliDaParole, rigaAl, alternaZoom, nativoMuto, sorgenteVoce, ZOOM_MAX } from "../lib/studio/montaggio";
+  sottotitoliDaParole, rigaAl, alternaZoom, nativoMuto, sorgenteVoce, voceDa, ZOOM_MAX } from "../lib/studio/montaggio";
 
 let ko = 0;
 const ok = (c: boolean, m: string) => { if (!c) { ko++; console.log("KO:", m); } };
@@ -471,6 +471,25 @@ ok(riordinato[0].sfondo === undefined && riordinato[1].sfondo === "banda",
      "lo zoom arriva dal browser e si serra: mai oltre il massimo, 1 e i valori sporchi spariscono");
   const [h1, h2] = dividiSegmento({ tipo: "scena", scena_id: 1, zoom: 1.12 }, 3, scene[0]);
   ok(h1.zoom === 1.12 && h2.zoom === 1.12, "dividere un pezzo avvicinato tiene l'avvicinamento su entrambe le metà");
+}
+
+// La voce con un tempo suo (il doppiaggio): il pezzo è a 12 s dentro il
+// video, la sua voce è un file che parte da zero.
+{
+  const lunga: ScenaPerMontaggio[] = [{ id: 9, idx: 1, beat: "parlato", speech: "Ciao a tutti.", duration_s: 30, video_url: "orig", start_image_url: null, audio_url: "voce9" }];
+  const { montaggio: mv } = normalizzaMontaggio({ versione: 1, overlay: [], sottotitoli: false,
+    segmenti: [{ tipo: "scena", scena_id: 9, da: 12, a: 16, muta: true, voce_da: 0 }] }, lunga);
+  const sv = mv.segmenti[0] as Extract<Segmento, { tipo: "scena" }>;
+  ok(sv.voce_da === 0, `la normalizzazione tiene voce_da = 0 (avuto ${sv.voce_da})`);
+  ok(voceDa(sv) === 0, "la voce del pezzo doppiato parte dall'inizio del SUO file, non dal taglio");
+  ok(voceDa({ tipo: "scena", scena_id: 1, da: 3 }) === 3, "senza voce_da la voce segue il taglio, come prima");
+  const [d1, d2] = dividiSegmento(sv, 14, lunga[0]);
+  ok(d1.voce_da === 0 && d2.voce_da === 2, `dividere a 14 s: la seconda metà riprende la voce a 2 s (avuto ${d2.voce_da})`);
+  const [r1] = riportaSegmenti([{ tipo: "scena", scena_id: 9, da: 12, a: 16 }], [sv]);
+  ok((r1 as { voce_da?: number }).voce_da === 0, "il montatore AI non perde la voce_da di un pezzo che c'era già");
+  const { montaggio: mx } = normalizzaMontaggio({ versione: 1, overlay: [], sottotitoli: false,
+    segmenti: [{ tipo: "scena", scena_id: 9, da: 2, voce_da: -4 }] }, lunga);
+  ok((mx.segmenti[0] as { voce_da?: number }).voce_da === undefined, "una voce_da negativa dal browser si scarta");
 }
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);

@@ -113,6 +113,14 @@ export async function sintetizzaVoce(opts: {
   lingua?: string | null;
   /** l'emozione della scena (`studio_scenes.mood`): la voce la recita, non la legge */
   emozione?: string | null;
+  /**
+   * I tempi parola per parola della sintesi, dalla fonte (`with-timestamps`).
+   * Servono dove i sottotitoli devono seguire QUESTA voce — il doppiaggio:
+   * ri-trascriverla con Scribe sarebbe una seconda chiamata che rilegge a
+   * orecchio quello che il sintetizzatore sa già. Le parole restano anche
+   * sulla riga della libreria (`meta.parole`), dove editor e render le leggono.
+   */
+  tempi?: boolean;
 }): Promise<EsitoVoce> {
   const cfg = await elevenConfig();
   if (!cfg) return { ok: false, error: "ElevenLabs non configurato: manca la API key in Integrazioni" };
@@ -132,7 +140,7 @@ export async function sintetizzaVoce(opts: {
 
   try {
     const res = await fetch(
-      `${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=${encodeURIComponent(cfg.formato)}`,
+      `${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}${opts.tempi ? "/with-timestamps" : ""}?output_format=${encodeURIComponent(cfg.formato)}`,
       {
         method: "POST",
         headers: { "xi-api-key": cfg.key, "content-type": "application/json" },
@@ -148,7 +156,16 @@ export async function sintetizzaVoce(opts: {
       const txt = await res.text();
       return { ok: false, error: `ElevenLabs HTTP ${res.status}: ${txt.slice(0, 160)}` };
     }
-    const audio = Buffer.from(await res.arrayBuffer());
+    let audio: Buffer;
+    let parole: ReturnType<typeof paroleDaCaratteri> | undefined;
+    if (opts.tempi) {
+      const j = await res.json() as { audio_base64?: string; alignment?: Allineamento; normalized_alignment?: Allineamento };
+      if (!j.audio_base64) return { ok: false, error: "ElevenLabs non ha restituito l'audio" };
+      audio = Buffer.from(j.audio_base64, "base64");
+      parole = paroleDaCaratteri(j.alignment ?? j.normalized_alignment);
+    } else {
+      audio = Buffer.from(await res.arrayBuffer());
+    }
 
     const supabase = getServerSupabase();
     const path = percorsoPrivato("voce", await brandAttivo(), "mp3", `scena-${opts.sceneId ?? "x"}`);
@@ -166,10 +183,11 @@ export async function sintetizzaVoce(opts: {
         project_id: (sc.data as { project_id: number } | null)?.project_id ?? null,
         scene_id: opts.sceneId,
         kind: "audio", url: data.publicUrl, source: "generated",
-        prompt: testo, model: cfg.modelTts, meta: { voice_id: voiceId, emozione: opts.emozione ?? null, tag: r.tag },
+        prompt: testo, model: cfg.modelTts,
+        meta: { voice_id: voiceId, emozione: opts.emozione ?? null, tag: r.tag, ...(parole?.length ? { parole } : {}) },
       });
     }
-    return { ok: true, url: data.publicUrl, voiceId, caratteri: testo.length };
+    return { ok: true, url: data.publicUrl, voiceId, caratteri: testo.length, ...(parole ? { parole } : {}) };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }

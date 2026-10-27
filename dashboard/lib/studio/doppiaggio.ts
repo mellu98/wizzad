@@ -455,3 +455,232 @@ export function comeCoprire(t: Testo | null, margine = 0.02): Copertura {
 export function fondoLibero(occupate: Regione[], da = 0.80): boolean {
   return occupate.every((r) => Math.max(r.da, r.a) <= da);
 }
+
+// ─────────────────────────────────────────────────────────────
+// I sottotitoli che seguono la voce NUOVA, riga per riga
+//
+// Un blocco di doppiaggio dura fino a 14 secondi: messo sullo schermo intero
+// era un muro di testo fermo mentre la voce andava avanti. Le righe si
+// costruiscono dai tempi veri della sintesi (`with-timestamps`), corte —
+// tre parole, una riga sola a schermo — e **contigue dentro la finestra del
+// pezzo**: ogni riga resta fino a quando parte la successiva. Non è
+// un'estetica: sotto c'è la fascia che copre i sottotitoli incisi, e una
+// fascia che si spegne fra una riga e l'altra lascia lampeggiare il testo
+// originale per un decimo di secondo, venti volte in un'ad.
+// ─────────────────────────────────────────────────────────────
+
+export type RigaDoppiata = { testo: string; da: number; a: number };
+
+export type RigheDoppiate = {
+  righe: RigaDoppiata[];
+  /** di quanto la voce sfora la finestra del pezzo, in secondi */
+  sforo: number;
+  /** parole che cadono dopo la fine della finestra: non si sentiranno */
+  tagliate: number;
+  /** true = senza tempi veri, righe distribuite sulla lunghezza del testo */
+  stimate: boolean;
+};
+
+/** Una riga che sta su una riga sola, anche a corpo pieno su un verticale. */
+export const PAROLE_RIGA = 3;
+export const CARATTERI_RIGA = 22;
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+function gruppi<T>(voci: T[], testo: (x: T) => string, staccaPrima?: (x: T, prec: T) => boolean): T[][] {
+  const out: T[][] = [];
+  let g: T[] = [];
+  for (const v of voci) {
+    const lung = [...g, v].map(testo).join(" ").length;
+    const prec = g[g.length - 1];
+    if (g.length && (g.length >= PAROLE_RIGA || lung > CARATTERI_RIGA || (staccaPrima && prec && staccaPrima(v, prec)))) {
+      out.push(g); g = [];
+    }
+    g.push(v);
+  }
+  if (g.length) out.push(g);
+  return out;
+}
+
+/**
+ * Le righe di un pezzo doppiato, sul tempo del MONTAGGIO.
+ *
+ * `parole` sono i tempi della voce nuova dal suo inizio (la voce parte
+ * all'inizio del pezzo); `finestra` è dove sta il pezzo nel montaggio. Senza
+ * parole (la sintesi coi tempi non è riuscita) il testo si spezza uguale e le
+ * righe si distribuiscono in proporzione ai caratteri — dichiarato con
+ * `stimate`, perché una stima venduta per misura è il difetto peggiore.
+ */
+export function righeDoppiate(
+  parole: Parola[] | null | undefined,
+  testo: string,
+  finestra: { da: number; a: number },
+): RigheDoppiate {
+  const lung = Math.max(0.3, finestra.a - finestra.da);
+  const buone = (parole ?? []).filter((p) => p.testo.trim() && p.a >= p.da).sort((x, y) => x.da - y.da);
+
+  if (buone.length === 0) {
+    const tok = testo.trim().split(/\s+/).filter(Boolean);
+    if (tok.length === 0) return { righe: [], sforo: 0, tagliate: 0, stimate: true };
+    const gs = gruppi(tok, (t) => t);
+    const tot = gs.reduce((n, g) => n + g.join(" ").length, 0) || 1;
+    let t = finestra.da;
+    const righe = gs.map((g, i) => {
+      const da = t;
+      t = i === gs.length - 1 ? finestra.a : t + lung * (g.join(" ").length / tot);
+      return { testo: g.join(" "), da: r2(da), a: r2(t) };
+    });
+    return { righe, sforo: 0, tagliate: 0, stimate: true };
+  }
+
+  const fine = buone[buone.length - 1].a;
+  const sforo = Math.max(0, fine - lung);
+  const dentro = buone.filter((p) => p.da < lung);
+  const tagliate = buone.length - dentro.length;
+  const gs = gruppi(dentro, (p) => p.testo.trim(), (p, prec) => p.da - prec.a > 0.6);
+  const righe = gs.map((g, i) => ({
+    testo: g.map((p) => p.testo.trim()).join(" "),
+    // La prima riga parte col pezzo, le altre quando si dice la loro prima
+    // parola; ognuna resta fino alla successiva, l'ultima fino a fine pezzo.
+    da: r2(finestra.da + (i === 0 ? 0 : g[0].da)),
+    a: 0,
+  }));
+  righe.forEach((r, i) => { r.a = r2(i < righe.length - 1 ? righe[i + 1].da : finestra.a); });
+  return { righe: righe.filter((r) => r.a - r.da >= 0.05), sforo: r2(sforo), tagliate, stimate: false };
+}
+
+// ─────────────────────────────────────────────────────────────
+// La banda che copre: dalla fascia alle manopole dell'editor
+// ─────────────────────────────────────────────────────────────
+
+/** Il corpo delle scritte nel render: 64 px a misura 1, interlinea 1,15. */
+const RIGA_PX = 64 * 1.15;
+/** `padY` dell'editor è in quarti di em del corpo: 16 px per unità. */
+const PAD_PX = 64 * 0.25;
+
+/**
+ * Le manopole della scritta che copre una fascia: dove centrarla (`y`, %
+ * dall'alto) e quanto far debordare lo sfondo (`padY`) perché la banda sia
+ * alta quanto la fascia, non quanto il testo nuovo. Il conto presume una riga
+ * sola — è il motivo per cui le righe doppiate stanno sotto `CARATTERI_RIGA`:
+ * una riga che va a capo alza la banda e la fa ballare.
+ */
+export function bandaPerFascia(f: Fascia, formato = "9:16"): { y: number; padY: number } {
+  const altezza = formato === "9:16" || formato === "4:5" ? 1920 : 1080;
+  const serve = f.quota * altezza;
+  const padY = Math.ceil(Math.max(0, serve - RIGA_PX) / 2 / PAD_PX);
+  return { y: r2(Math.min(98, Math.max(2, f.centroTesto * 100))), padY: Math.min(40, Math.max(1, padY)) };
+}
+
+// ─────────────────────────────────────────────────────────────
+// Dove sta il testo inciso: la lettura dei fotogrammi
+// ─────────────────────────────────────────────────────────────
+
+export type LetturaTesto = Testo & { coloreFondo: string | null; coloreTesto: string | null };
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const frazione = (v: unknown): number | null => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  // Il modello a volte risponde in percentuale: 74 è 0,74, non fuori schermo.
+  const f = n > 1 && n <= 100 ? n / 100 : n;
+  return f >= 0 && f <= 1 ? f : null;
+};
+
+/**
+ * La lettura del modello, resa affidabile prima di decidere qualcosa.
+ *
+ * Nessun testo dichiarato, o una regione che non si legge (un estremo
+ * mancante, alta zero) = `null`: «non c'è niente da coprire» detto con
+ * sicurezza è meglio di una fascia messa a caso, e chi guarda il video può
+ * sempre accenderla a mano.
+ */
+export function normalizzaTestoInciso(raw: unknown): LetturaTesto | null {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  if (r.c_e_testo !== true) return null;
+  const da = frazione(r.da);
+  const a = frazione(r.a);
+  if (da == null || a == null || Math.abs(a - da) < 0.01) return null;
+  const col = (v: unknown) => (typeof v === "string" && HEX.test(v.trim()) ? v.trim().toLowerCase() : null);
+  return {
+    regione: { da: Math.min(da, a), a: Math.max(da, a) },
+    animato: r.animato === true,
+    suFondo: r.su_fondo === true,
+    coloreFondo: col(r.colore_fondo),
+    coloreTesto: col(r.colore_testo),
+  };
+}
+
+// ─────────────────────────────────────────────────────────────
+// La scomposizione: in che sezioni si divide, e perché in quell'ordine
+//
+// È il passo 6 della SOP dello swipe: prima di riscrivere si capisce perché
+// quella sequenza funziona. Il modello legge i blocchi e dice dove comincia e
+// dove finisce ogni sezione **per numero di blocco**; i secondi li mette il
+// codice, dai tempi veri della trascrizione. Un modello a cui si chiedono i
+// secondi li arrotonda, li inventa, o li prende dal suo senso del ritmo — e
+// uno schema con i tempi sbagliati porta un montaggio sbagliato.
+// ─────────────────────────────────────────────────────────────
+
+export type SezioneAd = {
+  nome: string;
+  /** blocchi compresi, 1-based, estremi inclusi */
+  blocchi: [number, number];
+  da: number;
+  a: number;
+  /** che lavoro fa nella vendita */
+  lavoro: string;
+  /** il ritmo di questa parte: tagli veloci, pausa, accelerazione… */
+  ritmo: string | null;
+};
+
+export type Scomposizione = {
+  angolo: string;
+  perche_ordine: string;
+  sezioni: SezioneAd[];
+  avvisi: string[];
+};
+
+/** Oltre questo non è una scomposizione, è la trascrizione rinumerata. */
+export const SEZIONI_MAX = 12;
+
+export function normalizzaScomposizione(raw: unknown, bl: Blocco[]): Scomposizione {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const testo = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
+  const n = bl.length;
+  const avvisi: string[] = [];
+  const grezze = Array.isArray(r.sezioni) ? r.sezioni as Record<string, unknown>[] : [];
+
+  const sezioni: SezioneAd[] = [];
+  let ultimo = 0;
+  for (const s of grezze
+    .map((s) => ({ s, i: Math.round(Number(s?.da_blocco)), j: Math.round(Number(s?.a_blocco)) }))
+    .filter((x) => Number.isFinite(x.i) && Number.isFinite(x.j))
+    .sort((x, y) => x.i - y.i)) {
+    // Una sezione che comincia dentro la precedente perde la parte già presa:
+    // due sezioni sullo stesso blocco direbbero due lavori per una frase.
+    const i = Math.max(1, s.i, ultimo + 1);
+    const j = Math.min(n, Math.max(s.j, s.i));
+    if (i > j) continue;
+    const nome = testo(s.s.nome, 40);
+    if (!nome) continue;
+    sezioni.push({
+      nome, blocchi: [i, j],
+      da: r2(bl[i - 1].da), a: r2(bl[j - 1].a),
+      lavoro: testo(s.s.lavoro, 240),
+      ritmo: testo(s.s.ritmo, 160) || null,
+    });
+    ultimo = j;
+    if (sezioni.length >= SEZIONI_MAX) break;
+  }
+
+  const coperti = sezioni.reduce((t, s) => t + (s.blocchi[1] - s.blocchi[0] + 1), 0);
+  if (n > 0 && sezioni.length === 0) avvisi.push("Il modello non ha restituito sezioni leggibili: riprova.");
+  else if (coperti < n) avvisi.push(`${n - coperti} ${n - coperti === 1 ? "blocco non è assegnato" : "blocchi non sono assegnati"} a nessuna sezione.`);
+
+  return {
+    angolo: testo(r.angolo, 240),
+    perche_ordine: testo(r.perche_ordine, 600),
+    sezioni, avvisi,
+  };
+}

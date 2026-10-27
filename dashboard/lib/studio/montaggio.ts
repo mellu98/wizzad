@@ -61,6 +61,19 @@ export type Segmento =
        * cambio di camera voluto. Oltre 1,6 si vedono i pixel.
        */
       zoom?: number;
+      /**
+       * Da dove parte la VOCE separata della scena, in secondi dal suo
+       * inizio. Assente = dallo stesso punto del taglio (`da`), che è giusto
+       * quando voce e clip sono la stessa linea del tempo (una doppiata
+       * lip-sync, una presa stretta sui silenzi).
+       *
+       * Nel doppiaggio di un video che esiste già non lo è: ogni pezzo è un
+       * taglio a 12, 20, 31 secondi dentro l'originale, e la sua voce nuova è
+       * un file che comincia da zero. Far partire quella voce «dal punto di
+       * taglio» la faceva cominciare dodici secondi dentro un file di quattro:
+       * ogni blocco dopo il primo usciva muto, e se ne accorgeva solo il render.
+       */
+      voce_da?: number;
     }
   | {
       tipo: "testo";
@@ -370,6 +383,9 @@ export function riportaSegmenti(proposta: Segmento[], prima: Segmento[]): Segmen
       if (!seg.copertura && gemello.copertura) out = { ...out, copertura: gemello.copertura };
       if (!seg.stacco && gemello.stacco) out = { ...out, stacco: gemello.stacco };
       if (seg.zoom == null && gemello.zoom) out = { ...out, zoom: gemello.zoom };
+      // Il modello non sa che la voce può avere un tempo suo: perderlo
+      // rimetterebbe la voce doppiata a partire dal taglio, cioè muta.
+      if (seg.voce_da == null && gemello.voce_da != null) out = { ...out, voce_da: gemello.voce_da + (da - (gemello.da ?? 0)) };
     }
     return out;
   });
@@ -433,6 +449,9 @@ export function dividiSegmento(
   void _p;
   const primo: Extract<Segmento, { tipo: "scena" }> = { ...resto, a: da + offset, ...(stacco ? { stacco } : {}) };
   const secondo: Extract<Segmento, { tipo: "scena" }> = { ...resto, da: da + offset };
+  // La voce della seconda metà riprende dove la prima si ferma, anche quando
+  // la voce ha una linea del tempo sua (il doppiaggio).
+  if (seg.voce_da != null) secondo.voce_da = Math.round((seg.voce_da + offset) * 100) / 100;
   if (parole.length) { primo.parlato = p1 || undefined; secondo.parlato = p2 || undefined; }
   if (!primo.parlato) delete primo.parlato;
   if (!secondo.parlato) delete secondo.parlato;
@@ -470,6 +489,10 @@ export function sorgenteVoce(s: Pick<ScenaPerMontaggio, "audio_url" | "video_url
  * parlati sovrapposti — la clip nativa in un'altra lingua sotto la voce del
  * brand, o la stessa voce due volte, sfasata di un soffio.
  */
+export function voceDa(seg: Extract<Segmento, { tipo: "scena" }>): number {
+  return Math.max(0, seg.voce_da ?? seg.da ?? 0);
+}
+
 export function nativoMuto(
   seg: Segmento, scena: Pick<ScenaPerMontaggio, "audio_url"> | null, voceUnica: boolean,
 ): boolean {
@@ -683,6 +706,11 @@ export function normalizzaMontaggio(
         ...(() => {
           const z = Number((s as { zoom?: unknown }).zoom);
           return Number.isFinite(z) && z > 1.005 ? { zoom: Math.round(Math.min(ZOOM_MAX, z) * 100) / 100 } : {};
+        })(),
+        ...(() => {
+          const v = Number((s as { voce_da?: unknown }).voce_da);
+          return (s as { voce_da?: unknown }).voce_da != null && Number.isFinite(v) && v >= 0
+            ? { voce_da: Math.round(Math.min(v, 3600) * 100) / 100 } : {};
         })(),
       });
       continue;

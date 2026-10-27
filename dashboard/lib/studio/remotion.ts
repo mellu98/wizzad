@@ -1,6 +1,6 @@
 // File PURO: costruisce testo (props.json, sorgenti Remotion), niente I/O —
 // per questo si prova (`scripts/prova-pacchetto.ts`) come le altre regole.
-import { durataSegmento, intervalliParlato, stileSfondo, nativoMuto, sorgenteVoce, sottotitoliDaParole, type Montaggio, type ParolaTempo, type ScenaPerMontaggio } from "./montaggio";
+import { durataSegmento, intervalliParlato, stileSfondo, nativoMuto, sorgenteVoce, voceDa, sottotitoliDaParole, type Montaggio, type ParolaTempo, type ScenaPerMontaggio } from "./montaggio";
 
 // Il montaggio, che finora finiva a mano in CapCut.
 //
@@ -167,7 +167,7 @@ export function costruisciPacchetto(opts: {
         // Altrimenti la stima di sempre, e `esatti` lo dichiara.
         const voce = sorgenteVoce(s as ScenaPerMontaggio | null);
         const esatte = mont.sottotitoli && voce && !opts.voceUnica
-          ? sottotitoliEsatti(opts.parole?.[voce], Math.max(0, seg.da ?? 0), durataSec) : [];
+          ? sottotitoliEsatti(opts.parole?.[voce], voceDa(seg), durataSec) : [];
         const righe = !mont.sottotitoli ? [] : esatte.length ? esatte : sottotitoli(detto, durataFrame);
         return {
           idx: i + 1, beat: s?.beat ?? "", tipo,
@@ -178,6 +178,9 @@ export function costruisciPacchetto(opts: {
           // rubber-hose perdonano e il lip-sync non serve.
           audio: opts.voceUnica ? null : (s?.audio_url ?? null),
           taglioDa: Math.round(Math.max(0, seg.da ?? 0) * FPS),
+          // La voce separata parte da `voceDa`: di solito è il taglio stesso,
+          // nel doppiaggio è l'inizio del suo file (la voce nuova ha un tempo suo).
+          voceDa: Math.round(voceDa(seg) * FPS),
           // La voce separata SOSTITUISCE l'audio della clip: insieme erano due
           // parlati sovrapposti (nativoMuto, la stessa regola dell'anteprima).
           muto: nativoMuto(seg, s as ScenaPerMontaggio | null, !!opts.voceUnica),
@@ -355,6 +358,8 @@ export type Scena = {
   audio: string | null;
   /** il taglio dell'editor: da quale FRAME della clip partire */
   taglioDa?: number;
+  /** da quale FRAME della voce separata partire; assente = come il taglio */
+  voceDa?: number;
   /** true = la clip va senza il suo audio nativo */
   muto?: boolean;
   durata: number;
@@ -592,7 +597,7 @@ export const Ad: React.FC<Props> = ({ scene, voce, overlay, musica, sottotitoliS
                 ha generato un audio che non ti convince. */}
             {/* Dal punto di taglio: un pezzo dopo un taglio non ricomincia
                 la battuta da capo. */}
-            {s.audio ? <Audio src={s.audio} startFrom={s.taglioDa ?? 0} /> : null}
+            {s.audio ? <Audio src={s.audio} startFrom={s.voceDa ?? s.taglioDa ?? 0} /> : null}
 
             {s.fade ? <FadeIn /> : null}
             <Sottotitoli righe={s.sottotitoli} stile={sottotitoliStile} />

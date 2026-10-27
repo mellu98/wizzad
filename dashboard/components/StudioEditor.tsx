@@ -21,7 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato, diagnosiMontaggio, riportaDentro, coperturePossibili, dividiSegmento,
-  sorgenteVoce, nativoMuto, sottotitoliDaParole, rigaAl, alternaZoom, ZOOM_MAX, ZOOM_STACCO, type ParolaTempo,
+  sorgenteVoce, nativoMuto, voceDa, sottotitoliDaParole, rigaAl, alternaZoom, ZOOM_MAX, ZOOM_STACCO, type ParolaTempo,
   FONT_SOTTOTITOLI, fontStack, stileSfondo, SFONDO_DEFAULT,
   type Montaggio, type Overlay, type ScenaPerMontaggio, type Segmento,
 } from "@/lib/studio/montaggio";
@@ -288,7 +288,7 @@ export default function StudioEditor({
     const voce = sorgenteVoce(s2.scena);
     const p = voce ? paroleVive[voce] : null;
     if (!p?.length) return null;
-    const da = s2.seg.da ?? 0;
+    const da = voceDa(s2.seg);
     return sottotitoliDaParole(p, da, da + s2.durata);
   }), [scaletta, paroleVive]);
 
@@ -435,7 +435,7 @@ export default function StudioEditor({
   useEffect(() => {
     for (const [u, a] of audioMap.current) {
       if (u === voceAttiva && attivo?.seg.tipo === "scena") {
-        const atteso = (attivo.seg.da ?? 0) + corrente.offset;
+        const atteso = voceDa(attivo.seg) + corrente.offset;
         const dur = a.duration || Infinity;
         if (atteso >= dur) { if (!a.paused) a.pause(); continue; }
         if (Math.abs(a.currentTime - atteso) > 0.3) a.currentTime = atteso;
