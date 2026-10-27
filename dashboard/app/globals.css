@@ -17313,6 +17313,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .dop-schema td { padding: 7px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .dop-tempo { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--ink-secondary); }
 .dop-sotto { margin: 14px 0 4px; font-size: 14px; }
+.dop-uscite { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.dop-uscita { text-align: left; display: grid; gap: 4px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); cursor: pointer; font: inherit; }
+.dop-uscita span { font-size: 12.5px; color: var(--ink-secondary); line-height: 1.45; }
+.dop-uscita.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.dop-uscita:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dop-inq { display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow: auto; padding-right: 4px; }
+.dop-inq-riga { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: start; border: 1px solid var(--border); border-left: 4px solid var(--good); border-radius: 8px; padding: 8px; background: var(--surface-2); font-size: 13px; }
+.dop-inq-riga.orig { border-left-color: #f59e0b; }
+.dop-inq-img { width: 72px; height: 96px; object-fit: cover; border-radius: 6px; background: rgba(var(--velo-rgb), .06); }
+.dop-inq-testo { display: grid; gap: 4px; min-width: 0; }
+.dop-scritte { display: flex; flex-wrap: wrap; gap: 4px; }
+.dop-tag { font-size: 11.5px; padding: 2px 7px; border-radius: 999px; background: rgba(var(--velo-rgb), .07); color: var(--ink-secondary); overflow-wrap: anywhere; }
+.dop-tag.ko { background: color-mix(in srgb, var(--bad) 15%, transparent); color: var(--bad); }
+.dop-blocco input { font-size: 13.5px; width: 100%; }
 
 /* ── Porte degli strumenti ───────────────────────────────────────────── */
 .strum-porte { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; margin-bottom: 8px; }

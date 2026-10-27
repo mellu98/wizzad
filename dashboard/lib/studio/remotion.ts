@@ -211,7 +211,9 @@ export function costruisciPacchetto(opts: {
       }).filter((s) => s.tipo === "testo" ? !!s.speech : !!s.src || !!s.speech)
     : null;
   if (mont && opts.voceUnica) {
-    avvisi.push("Montaggio custom con la voce unica: la presa era cronometrata sull'ordine naturale delle scene — se hai riordinato o tagliato, i tempi non tornano. I sottotitoli sono stimati.");
+    // Con i sottotitoli spenti le scritte le ha messe chi ha montato (il
+    // rifacimento le cronometra sulla presa stessa): dire «stimati» sarebbe falso.
+    avvisi.push(`Montaggio custom con la voce unica: la presa era cronometrata sull'ordine naturale delle scene — se hai riordinato o tagliato, i tempi non tornano.${mont.sottotitoli ? " I sottotitoli sono stimati." : ""}`);
   }
 
   const props = {
