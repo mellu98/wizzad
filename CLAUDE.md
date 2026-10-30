@@ -2391,6 +2391,23 @@ Regole economiche:
 - `returned` genera i costi definiti in `cost_rules`;
 - il fatturato COD si riconosce esclusivamente alla consegna.
 
+### WiDrop — cosa arriva davvero
+
+La traduzione degli stati sta in `lib/widrop-stati.ts` (**puro**, prove in `scripts/prova-widrop-stati.ts`); il webhook (`supabase/functions/widrop-webhook`) ne tiene una copia identica fra i marcatori `<stati-widrop>`, perché un'Edge Function non importa da `dashboard/`, e la prova confronta le due copie. Si cambia nella libreria, poi si ricopia.
+
+Le regole sono **misurate sugli eventi veri** (17.840 dal 5/07 al 28/10/2026, circa 80 ordini), non dedotte dai nomi:
+
+- **WiDrop manda solo `id` e `status`.** `aff_sub`…`aff_sub5` arrivano sempre vuoti, nome e telefono mai: l'auto-match del webhook non è mai scattato, e l'unico aggancio pacco→ordine è `widrop_order_map`;
+- **CLOSED è la conferma, non la consegna.** Arriva subito dopo NEW, prima che il pacco sia dato a BRT (l'alternativa è CANCELED: la telefonata di conferma). Tradotto «consegnato», faceva fatturato su ordini mai partiti, e i 1.197 «in viaggio» arrivati dopo venivano respinti come retrocessioni;
+- **RITIRATA è il ritiro del corriere** in magazzino: arriva prima di PARTITA;
+- **lo stesso stato arriva decine di volte.** Un evento non è un fatto nuovo: lo stato uguale non riscrive l'ordine, e `cod_status_at` resta la prima volta che è stato detto;
+- **lo stato vuoto** (5.113 eventi) arriva fra la conferma e la spedizione: è un segnale di vita, non uno stato;
+- **«consegnato» è il più stretto**: solo CONSEGNATA/CONSEGNATO/DELIVERED all'inizio della frase. Una dicitura sconosciuta resta non tradotta e si vede nella nota — EVASO non è più una consegna, «NON CONSEGNATO» è un tentativo fallito.
+
+Il ricalcolo degli ordini già scritti con la traduzione vecchia sta in `supabase/data/widrop-ricalcolo.sql`: anteprima, applicazione con copia in `widrop_ricalcolo_backup` (migration 0163), rollback. Rigioca la storia di ogni pacco **da zero**: dall'ordine com'è, un «consegnato» sbagliato non si correggerebbe mai, perché un «in viaggio» non può tornare indietro. Provato su un Postgres di prova contro `rigiocaStoria()`, sugli stessi casi.
+
+Aperto, ed è una decisione sui soldi: i **rifiuti alla porta** (RIFIUTA…) restano `cancelled`, cioè senza costo di spedizione — ma il pacco è partito e torna indietro.
+
 ## Verifica prima della consegna
 
 Prima di dichiarare una modifica completata:

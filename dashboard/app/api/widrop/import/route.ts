@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { rigiocaStoria } from "@/lib/widrop-stati";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,17 +31,6 @@ function nameTokens(s: string): string[] {
     .filter((t) => t.length > 2 && !STOP.has(t));
 }
 
-function mapStatus(raw: string): string | null {
-  if (/CONSEGNAT|DELIVERED|CLOSED|EVASO/i.test(raw)) return "delivered";
-  if (/RIENTR|RESO|RETURN/i.test(raw)) return "returned";
-  if (/NO_SHOW|GIACENZ/i.test(raw)) return "giacenza";
-  if (/CANCEL|ANNULLAT|RIFIUT/i.test(raw)) return "cancelled";
-  if (/PARTITA|SPEDIT|SPEDIZ|BRT|TRASMESS|SHIP|TRANSIT|FILIALE|LAVORAZIONE|IN CONSEGNA|AVVISO|ASSENTE/i.test(raw)) return "shipped";
-  if (/NEW|NUOVO/i.test(raw)) return "pending";
-  return null;
-}
-const RANK: Record<string, number> = { pending: 0, shipped: 1, giacenza: 2, delivered: 3, returned: 3, cancelled: 3 };
-const FINAL = new Set(["delivered", "returned", "cancelled"]);
 
 type OrderRow = {
   id: number;
@@ -174,36 +164,35 @@ export async function POST(req: Request) {
       .select("order_ref, raw_status, received_at")
       .eq("brand", BRAND)
       .in("order_ref", newIds)
-      .not("raw_status", "is", null);
+      .not("raw_status", "is", null)
+      .order("received_at", { ascending: true })
+      .order("id", { ascending: true });
 
-    // per widrop_id scegli lo stato a rank più alto (a parità il più recente)
-    const best = new Map<string, { st: string; rank: number; at: string }>();
+    // la storia di ogni pacco, in ordine di arrivo: si rigioca con le stesse
+    // regole del webhook, così l'import e il webhook non danno due stati
+    // diversi allo stesso ordine
+    const storie = new Map<string, { raw: string | null; at: string }[]>();
     for (const e of (evs as { order_ref: string; raw_status: string; received_at: string }[]) ?? []) {
-      const st = mapStatus(e.raw_status);
-      if (!st) continue;
-      const r = RANK[st];
-      const cur = best.get(e.order_ref);
-      if (!cur || r > cur.rank || (r === cur.rank && e.received_at > cur.at)) {
-        best.set(e.order_ref, { st, rank: r, at: e.received_at });
-      }
+      const s = storie.get(e.order_ref) ?? [];
+      s.push({ raw: e.raw_status, at: e.received_at });
+      storie.set(e.order_ref, s);
     }
 
     const byShopify = new Map(inserts.map((i) => [i.widrop_id, i.shopify_id]));
     const orderByShopify = new Map(orders.map((o) => [o.shopify_id, o]));
     const now = new Date().toISOString();
-    for (const [wid, b] of best) {
+    for (const [wid, storia] of storie) {
       const sid = byShopify.get(wid);
       const ord = sid ? orderByShopify.get(sid) : undefined;
       if (!ord) continue;
-      const curRank = RANK[ord.cod_status ?? "pending"] ?? 0;
-      if (b.rank > curRank || FINAL.has(b.st)) {
-        if (ord.cod_status === b.st) continue;
-        const { error } = await supabase
-          .from("orders")
-          .update({ cod_status: b.st, cod_status_at: now, updated_at: now })
-          .eq("id", ord.id);
-        if (!error) statiAggiornati++;
-      }
+      const esito = rigiocaStoria(ord.cod_status, storia);
+      if (!esito) continue;
+      const { error } = await supabase
+        .from("orders")
+        // la data è la prima volta che WiDrop ha detto quello stato, non l'import
+        .update({ cod_status: esito.stato, cod_status_at: esito.dal, updated_at: now })
+        .eq("id", ord.id);
+      if (!error) statiAggiornati++;
     }
   }
 

@@ -2,6 +2,13 @@
 // interno (data.id); lo risolviamo in shopify_id via widrop_order_map.
 // Sicurezza: ?token=<API_KEY> verificato contro integration_settings.
 //
+// v6: la traduzione degli stati viene da dashboard/lib/widrop-stati.ts (CLOSED
+// è «confermato», non «consegnato»; RITIRATA è il ritiro del corriere), e uno
+// stato ripetuto non riscrive l'ordine. Misurato sugli eventi veri: WiDrop
+// manda SOLO id e status — gli aff_sub arrivano sempre vuoti, quindi
+// l'auto-match qui sotto per telefono e nome non scatta mai. Resta perché non
+// costa niente e scatterebbe il giorno in cui quei campi arrivassero pieni.
+//
 // v5: se il widrop_id non è ancora in mappa proviamo l'auto-match prima di
 // arrenderci — 1° per telefono cliente (se il payload lo contiene), 2° per
 // nome cliente. Se troviamo un candidato UNICO scriviamo la mappa al volo
@@ -11,26 +18,45 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 // Il brand NON e' una costante: lo dice il token della richiesta (vedi il handler).
 
-// vocabolario stati WiDrop -> cod_status
-// NB: l'ordine conta. "delivered" è controllato prima di "shipped" così
-// "CONSEGNATA" (consegnato) non collide con "IN CONSEGNA" (out for delivery).
-function mapStatus(raw: string): string | null {
-  const s = (raw ?? "").toUpperCase();
+// vocabolario stati WiDrop -> cod_status. Il blocco fra i marcatori è copiato
+// parola per parola da dashboard/lib/widrop-stati.ts (le regole e il perché
+// stanno lì); scripts/prova-widrop-stati.ts controlla che le due copie siano
+// identiche. Si cambia lì, poi si ricopia qui.
+
+// <stati-widrop>
+export type StatoCod = "pending" | "shipped" | "giacenza" | "delivered" | "returned" | "cancelled";
+
+// L'ordine conta: la prima regola che aggancia decide.
+const REGOLE_WIDROP: [RegExp, StatoCod][] = [
+  [/NON CONSEGNAT|MANCATA CONSEGNA/, "shipped"], // un tentativo fallito, il pacco è ancora in giro
+  [/RIFIUT|ANNULLAT|CANCEL/, "cancelled"],
+  [/\bRESO\b|RIENTR|RETURN/, "returned"], // \b: «PRESO IN CARICO» non è un reso
+  [/NO_SHOW|GIACENZ/, "giacenza"],
+  [/^(CONSEGNAT[AO]|DELIVERED)\b/, "delivered"],
+  [/^(NEW|NUOVO|WORKING|CLOSED)$/, "pending"], // CLOSED = confermato, non consegnato
+  [/PARTITA|SPEDIT|SPEDIZ|BRT|TRASMESS|SHIP|TRANSIT|FILIALE|LAVORAZIONE|CONSEGNA|AVVISO|ASSENTE|RITIRAT|RIMANDA|CHIUSO|FORZA MAGGIORE|SCIOPERO|SCONOSC|INESISTENT|INDIRIZ/, "shipped"],
+];
+
+export function statoWidrop(raw: string | null | undefined): StatoCod | null {
+  const s = (raw ?? "").trim().toUpperCase();
   if (!s) return null;
-  if (/CONSEGNAT|DELIVERED|CLOSED|EVASO/.test(s)) return "delivered";
-  if (/RIENTR|RESO|RETURN/.test(s)) return "returned";
-  if (/NO_SHOW|GIACENZ/.test(s)) return "giacenza";
-  if (/CANCEL|ANNULLAT|RIFIUT/.test(s)) return "cancelled";
-  // spedito / in viaggio / tentativo di consegna. "AVVISO"/"ASSENTE" = avviso
-  // lasciato al 2° tentativo: NON è ancora giacenza, l'ordine è ancora in giro.
-  if (/PARTITA|SPEDIT|SPEDIZ|BRT|TRASMESS|SHIP|TRANSIT|FILIALE|LAVORAZIONE|IN CONSEGNA|AVVISO|ASSENTE/.test(s))
-    return "shipped";
-  if (/NEW|NUOVO/.test(s)) return "pending";
+  for (const [re, stato] of REGOLE_WIDROP) if (re.test(s)) return stato;
   return null;
 }
 
-// rank per non retrocedere da uno stato finale a uno di transito
-const RANK: Record<string, number> = { pending: 0, shipped: 1, giacenza: 2, delivered: 3, returned: 3, cancelled: 3 };
+export const RANGO_COD: Record<StatoCod, number> = { pending: 0, shipped: 1, giacenza: 2, delivered: 3, returned: 3, cancelled: 3 };
+export const FINALI_COD: ReadonlySet<string> = new Set(["delivered", "returned", "cancelled"]);
+
+// Cosa fa un evento a un ordine che sta in `attuale`. Un esito finale passa
+// sempre (anche sopra un altro esito); uno di transito solo se non torna
+// indietro. Lo stesso stato non riscrive niente: la sua data resta la prima.
+export function passoCod(attuale: string | null, nuovo: StatoCod): "aggiorna" | "uguale" | "indietro" {
+  if (attuale === nuovo) return "uguale";
+  if (FINALI_COD.has(nuovo)) return "aggiorna";
+  const rango = RANGO_COD[(attuale ?? "pending") as StatoCod] ?? 0;
+  return rango > RANGO_COD[nuovo] ? "indietro" : "aggiorna";
+}
+// </stati-widrop>
 
 // -------- normalizzazione telefono / nome per l'auto-match --------
 
@@ -197,7 +223,7 @@ Deno.serve(async (req) => {
   const data = (payload.data ?? {}) as Record<string, unknown>;
   const widropId = data.id != null ? String(data.id) : null;
   const rawStatus = data.status != null ? String(data.status) : "";
-  const mapped = mapStatus(rawStatus);
+  const mapped = statoWidrop(rawStatus);
 
   let matched = false;
   let note: string | null = null;
@@ -207,17 +233,28 @@ Deno.serve(async (req) => {
     let flowNote: string | null = null;
     if (!shopifyId) {
       flowNote = "widrop_id non in mappa";
+    } else if (!rawStatus.trim()) {
+      // il segnale di vita fra la conferma e la spedizione: non è uno stato
+      flowNote = "stato vuoto";
     } else if (!mapped) {
       flowNote = `stato non mappato: "${rawStatus}"`;
     } else {
       const { data: ord } = await supabase.from("orders").select("id, cod_status").eq("brand", BRAND).eq("shopify_id", shopifyId).maybeSingle();
       const cur = (ord as { id: number; cod_status: string | null } | null);
+      const esito = cur ? passoCod(cur.cod_status, mapped) : null;
       if (!cur) flowNote = "ordine non trovato";
-      else if ((RANK[cur.cod_status ?? "pending"] ?? 0) > (RANK[mapped] ?? 0) && !(mapped === "delivered" || mapped === "returned" || mapped === "cancelled")) {
+      else if (esito === "uguale") {
+        // WiDrop rimanda lo stesso stato decine di volte: riscriverlo
+        // sposterebbe cod_status_at all'ultima ripetizione
+        matched = true;
+        flowNote = "già in questo stato";
+      } else if (esito === "indietro") {
         flowNote = `no downgrade ${cur.cod_status} -> ${mapped}`;
       } else {
-        const { error } = await supabase.from("orders").update({ cod_status: mapped, cod_status_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", cur.id);
-        if (error) flowNote = `update err: ${error.message}`; else matched = true;
+        const ora = new Date().toISOString();
+        const { error } = await supabase.from("orders").update({ cod_status: mapped, cod_status_at: ora, updated_at: ora }).eq("id", cur.id);
+        // un HTML di Cloudflare intero nella nota non serve a nessuno
+        if (error) flowNote = `update err: ${error.message.slice(0, 200)}`; else matched = true;
       }
     }
     note = autoNote ? (flowNote ? `${autoNote}; ${flowNote}` : autoNote) : flowNote;
