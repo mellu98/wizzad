@@ -2406,7 +2406,7 @@ Le regole sono **misurate sugli eventi veri** (17.840 dal 5/07 al 28/10/2026, ci
 
 Il ricalcolo degli ordini già scritti con la traduzione vecchia sta in `supabase/data/widrop-ricalcolo.sql`: anteprima, applicazione con copia in `widrop_ricalcolo_backup` (migration 0163), rollback. Rigioca la storia di ogni pacco **da zero**: dall'ordine com'è, un «consegnato» sbagliato non si correggerebbe mai, perché un «in viaggio» non può tornare indietro. Provato su un Postgres di prova contro `rigiocaStoria()`, sugli stessi casi.
 
-Aperto, ed è una decisione sui soldi: i **rifiuti alla porta** (RIFIUTA…) restano `cancelled`, cioè senza costo di spedizione — ma il pacco è partito e torna indietro.
+**Un rifiuto alla porta è un reso, non un annullato** (decisione del CEO, 3/11/2026). RIFIUTA… valeva `cancelled`, che nelle view non ha né incasso né spedizione: ma il pacco è partito e torna indietro, quindi spedizione e rientro sono pagati davvero. Ora è `returned`, che le view caricano di `ship_cod` e del costo di reso di `cost_rules`, datato al rifiuto. CANCELED e ANNULLATO restano `cancelled`: lì il pacco non è mai partito.
 
 ## Verifica prima della consegna
 

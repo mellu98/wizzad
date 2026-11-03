@@ -29,7 +29,8 @@ export type StatoCod = "pending" | "shipped" | "giacenza" | "delivered" | "retur
 // L'ordine conta: la prima regola che aggancia decide.
 const REGOLE_WIDROP: [RegExp, StatoCod][] = [
   [/NON CONSEGNAT|MANCATA CONSEGNA/, "shipped"], // un tentativo fallito, il pacco è ancora in giro
-  [/RIFIUT|ANNULLAT|CANCEL/, "cancelled"],
+  [/RIFIUT/, "returned"], // rifiutato alla porta: partito e torna indietro, spedizione e rientro pagati
+  [/ANNULLAT|CANCEL/, "cancelled"], // annullato prima di partire: niente spedizione
   [/\bRESO\b|RIENTR|RETURN/, "returned"], // \b: «PRESO IN CARICO» non è un reso
   [/NO_SHOW|GIACENZ/, "giacenza"],
   [/^(CONSEGNAT[AO]|DELIVERED)\b/, "delivered"],

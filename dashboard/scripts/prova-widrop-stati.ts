@@ -37,9 +37,9 @@ const ARRIVATI: [string, StatoCod | null][] = [
   ["INDIRIZ.INESISTENTE/INCOMPLETO", "shipped"],
   ["NO_SHOW", "giacenza"],
   ["CONSEGNATA", "delivered"],
-  ["RIFIUTA SENZA MOTIVAZIONE", "cancelled"],
-  ["RIFIUTA:MERCE NON ORDINATA", "cancelled"],
-  ["RIFIUTA:NON RICEVE C/ASSEGNO", "cancelled"],
+  ["RIFIUTA SENZA MOTIVAZIONE", "returned"],
+  ["RIFIUTA:MERCE NON ORDINATA", "returned"],
+  ["RIFIUTA:NON RICEVE C/ASSEGNO", "returned"],
   ["RESO MITTENTE", "returned"],
   ["", null],
 ];
@@ -56,7 +56,11 @@ prova("EVASO non si traduce: nella logistica è «spedito dal magazzino»", stat
 prova("CONSEGNATO e DELIVERED sono consegne", statoWidrop("CONSEGNATO") === "delivered" && statoWidrop("delivered") === "delivered");
 prova("«IN CONSEGNA» e «DA CONSEGNARE» sono viaggio", statoWidrop("IN CONSEGNA") === "shipped" && statoWidrop("DA CONSEGNARE") === "shipped");
 prova("«PRESO IN CARICO» non è un reso", statoWidrop("PRESO IN CARICO") !== "returned");
-prova("un rifiuto vince sulla parola consegna", statoWidrop("CONSEGNA RIFIUTATA") === "cancelled");
+prova("un rifiuto vince sulla parola consegna", statoWidrop("CONSEGNA RIFIUTATA") === "returned");
+
+console.log("\nIL RIFIUTO È UN RESO, L'ANNULLATO NO");
+prova("rifiutato alla porta: reso (il pacco è partito e torna, spedizione e rientro pagati)", statoWidrop("RIFIUTA SENZA MOTIVAZIONE") === "returned");
+prova("annullato prima di partire: resta annullato (niente spedizione)", statoWidrop("CANCELED") === "cancelled" && statoWidrop("ANNULLATO") === "cancelled");
 prova("spazi e minuscole non contano", statoWidrop("  closed ") === "pending");
 
 console.log("\nUN EVENTO SU UN ORDINE");
@@ -84,9 +88,15 @@ prova("annullato alla telefonata: annullato", rigiocaStoria(null, storia("NEW", 
 prova("annullato e poi NEW di nuovo: resta annullato", rigiocaStoria(null, storia("NEW", "CANCELED", "NEW"))?.stato === "cancelled");
 prova("assente → giacenza → reso: reso", rigiocaStoria(null, storia("PARTITA", "Destin.Assente:LASCIATO AVVISO", "ASSENTE DOPO LASCIATO AVVISO", "NO_SHOW", "RESO MITTENTE"))?.stato === "returned");
 prova("giacenza e poi di nuovo in viaggio: resta giacenza", rigiocaStoria(null, storia("PARTITA", "NO_SHOW", "IN CONSEGNA"))?.stato === "giacenza");
-prova("rifiutato e il pacco torna indietro: resta annullato", rigiocaStoria(null, storia("IN CONSEGNA", "RIFIUTA SENZA MOTIVAZIONE", "PARTITA", "ARRIVATA IN FILIALE"))?.stato === "cancelled");
+prova("rifiutato e il pacco torna indietro: resta reso", rigiocaStoria(null, storia("IN CONSEGNA", "RIFIUTA SENZA MOTIVAZIONE", "PARTITA", "ARRIVATA IN FILIALE"))?.stato === "returned");
 {
-  const s = storia("RIFIUTA SENZA MOTIVAZIONE", "CONSEGNATA", "RIFIUTA SENZA MOTIVAZIONE");
+  const s = storia("PARTITA", "RIFIUTA SENZA MOTIVAZIONE", "RESO MITTENTE");
+  const r = rigiocaStoria(null, s);
+  prova("rifiutato e poi reso al mittente: un reso solo, datato al rifiuto", r?.stato === "returned" && r?.dal === s[1].at);
+}
+prova("rifiutato e consegnato al secondo giro: consegnato", rigiocaStoria(null, storia("RIFIUTA SENZA MOTIVAZIONE", "IN CONSEGNA", "CONSEGNATA"))?.stato === "delivered");
+{
+  const s = storia("CANCELED", "CONSEGNATA", "CANCELED");
   const r = rigiocaStoria(null, s);
   prova("l'ultimo esito vince, con la sua data", r?.stato === "cancelled" && r?.dal === s[2].at);
 }

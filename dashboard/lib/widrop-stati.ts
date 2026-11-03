@@ -18,7 +18,11 @@
 // - WiDrop rimanda lo stesso stato decine di volte: un evento non è un fatto
 //   nuovo, e la data di uno stato è la prima volta che è arrivato;
 // - lo stato vuoto (5.113 eventi) arriva fra la conferma e la spedizione: è
-//   un segnale di vita, non uno stato.
+//   un segnale di vita, non uno stato;
+// - un RIFIUTA è un reso, non un annullato (decisione del CEO, 3/11/2026):
+//   il pacco è partito e torna indietro, quindi spedizione e rientro sono
+//   pagati. Da annullato non costava niente. CANCELED/ANNULLATO restano
+//   annullati: lì il pacco non è mai partito.
 //
 // «Consegnato» è il solo stato che fa fatturato, quindi è il più stretto: una
 // dicitura che non conosciamo resta non tradotta e si vede nella nota, invece
@@ -31,7 +35,8 @@ export type StatoCod = "pending" | "shipped" | "giacenza" | "delivered" | "retur
 // L'ordine conta: la prima regola che aggancia decide.
 const REGOLE_WIDROP: [RegExp, StatoCod][] = [
   [/NON CONSEGNAT|MANCATA CONSEGNA/, "shipped"], // un tentativo fallito, il pacco è ancora in giro
-  [/RIFIUT|ANNULLAT|CANCEL/, "cancelled"],
+  [/RIFIUT/, "returned"], // rifiutato alla porta: partito e torna indietro, spedizione e rientro pagati
+  [/ANNULLAT|CANCEL/, "cancelled"], // annullato prima di partire: niente spedizione
   [/\bRESO\b|RIENTR|RETURN/, "returned"], // \b: «PRESO IN CARICO» non è un reso
   [/NO_SHOW|GIACENZ/, "giacenza"],
   [/^(CONSEGNAT[AO]|DELIVERED)\b/, "delivered"],

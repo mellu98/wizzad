@@ -7,11 +7,15 @@
 --     (1.197 eventi su 12 ordini);
 --   - RITIRATA arriva prima di PARTITA: è il ritiro del corriere in magazzino;
 --   - WiDrop rimanda lo stesso stato decine di volte, e ogni ripetizione
---     spostava cod_status_at all'ultima volta invece della prima.
+--     spostava cod_status_at all'ultima volta invece della prima;
+--   - un RIFIUTA era «annullato», cioè senza spedizione: il pacco invece è
+--     partito e torna indietro. Ora è un reso (decisione del CEO, 3/11/2026),
+--     con la spedizione e il rientro di cost_rules.
 -- Le regole stanno in dashboard/lib/widrop-stati.ts. La tabella `traduzione`
 -- qui sotto è la stessa traduzione, stato per stato, per gli stati arrivati
 -- davvero: scripts/prova-widrop-stati.ts controlla ogni riga contro la
--- funzione, e rigioca questo file su un Postgres di prova.
+-- funzione. Il rigioco è stato provato su un Postgres di prova (PGlite)
+-- contro rigiocaStoria(), con nove storie prese dai dati veri.
 --
 -- Come si rigioca la storia di un pacco (le regole del webhook, da zero):
 --   - se c'è almeno un esito (consegnato, reso, annullato) vale l'ULTIMO;
@@ -51,9 +55,9 @@ with traduzione(raw, stato) as (values
   ('INDIRIZ.INESISTENTE/INCOMPLETO', 'shipped'),
   ('NO_SHOW', 'giacenza'),
   ('CONSEGNATA', 'delivered'),
-  ('RIFIUTA SENZA MOTIVAZIONE', 'cancelled'),
-  ('RIFIUTA:MERCE NON ORDINATA', 'cancelled'),
-  ('RIFIUTA:NON RICEVE C/ASSEGNO', 'cancelled'),
+  ('RIFIUTA SENZA MOTIVAZIONE', 'returned'),
+  ('RIFIUTA:MERCE NON ORDINATA', 'returned'),
+  ('RIFIUTA:NON RICEVE C/ASSEGNO', 'returned'),
   ('RESO MITTENTE', 'returned')
 ),
 -- <rigioco>
@@ -136,9 +140,9 @@ with traduzione(raw, stato) as (values
   ('INDIRIZ.INESISTENTE/INCOMPLETO', 'shipped'),
   ('NO_SHOW', 'giacenza'),
   ('CONSEGNATA', 'delivered'),
-  ('RIFIUTA SENZA MOTIVAZIONE', 'cancelled'),
-  ('RIFIUTA:MERCE NON ORDINATA', 'cancelled'),
-  ('RIFIUTA:NON RICEVE C/ASSEGNO', 'cancelled'),
+  ('RIFIUTA SENZA MOTIVAZIONE', 'returned'),
+  ('RIFIUTA:MERCE NON ORDINATA', 'returned'),
+  ('RIFIUTA:NON RICEVE C/ASSEGNO', 'returned'),
   ('RESO MITTENTE', 'returned')
 ),
 -- <rigioco>
@@ -221,9 +225,9 @@ with traduzione(raw, stato) as (values
   ('INDIRIZ.INESISTENTE/INCOMPLETO', 'shipped'),
   ('NO_SHOW', 'giacenza'),
   ('CONSEGNATA', 'delivered'),
-  ('RIFIUTA SENZA MOTIVAZIONE', 'cancelled'),
-  ('RIFIUTA:MERCE NON ORDINATA', 'cancelled'),
-  ('RIFIUTA:NON RICEVE C/ASSEGNO', 'cancelled'),
+  ('RIFIUTA SENZA MOTIVAZIONE', 'returned'),
+  ('RIFIUTA:MERCE NON ORDINATA', 'returned'),
+  ('RIFIUTA:NON RICEVE C/ASSEGNO', 'returned'),
   ('RESO MITTENTE', 'returned')
 ),
 -- <rigioco>
