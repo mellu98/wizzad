@@ -147,3 +147,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
+
+# Backup del database Supabase (scripts/esporta-database.ts): dati veri, mai committare
+backup-supabase/
+dashboard/backup-supabase/

@@ -893,6 +893,9 @@ Le card della libreria si **aprono** (prima un luogo esistente non si poteva pi�
 
 ### Studio — la fabbrica creativa
 
+Il manuale che mette in fila tutta la logica delle scene — dall'ingresso al render, con cosa vive nel codice e cosa solo nel database — è `dashboard/docs/studio-manuale.md`; i cataloghi (sezioni, flow, stili coi loro blocchi di prompt, formati, emozioni, ricette, lingue) sono in `dashboard/docs/studio-cataloghi.md`, **generato** da `scripts/esporta-cataloghi.ts` e da rilanciare dopo ogni modifica a un catalogo. `scripts/esporta-database.ts` scarica la conoscenza dello Studio dal database in JSON (e con `--file` i file del bucket), senza le tabelle che tengono chiavi: è il passo da fare prima di cancellare un progetto Supabase, insieme a un `pg_dump`.
+
+
 Tabelle: `studio_avatars`, `studio_projects`, `studio_scenes`, `studio_assets`, `studio_jobs`.
 
 L'avatar **non è una descrizione nel prompt**: è un record con immagini di riferimento bloccate, allegate a ogni generazione. È l'unico modo per avere lo stesso volto in tutte le clip.
