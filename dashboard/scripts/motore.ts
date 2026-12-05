@@ -53,10 +53,11 @@ const eseguiFile = promisify(execFile);
 const SUPABASE_LOCALE = "http://127.0.0.1:54321";
 const DB_LOCALE = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const BRAND_FINTO = "simula";
+/** Lo script che mette le chiavi sta fuori dal repository, accanto alle cartelle di lavoro. */
+const INSERISCI_CHIAVI = "inserisci-chiavi.sh";
 /** Il tetto AI del brand, in euro al giorno e alla settimana. */
 const TETTO_FINTO_EUR = 50;
 const TETTO_VERO_EUR = 6.2;
-const INSERISCI_CHIAVI = "bash ~/Desktop/Clienti/wizzadd/progetto/tappa-1/inserisci-chiavi.sh";
 
 const COMANDI = ["prepara", "scene", "voci", "immagini", "confronta", "personaggio", "clip", "allunga", "monta", "conto", "stato", "tutto"] as const;
 type Comando = (typeof COMANDI)[number];
@@ -820,7 +821,7 @@ async function prepara(c: Contesto): Promise<boolean> {
   const conChiave = new Set(collegamenti.split(" ").filter((x) => x.endsWith(":chiave")).map((x) => x.split(":")[0]));
   const mancano = ["kie", "elevenlabs"].filter((x) => !conChiave.has(x));
   if (mancano.length > 0) {
-    throw new Fermo(`Mancano le chiavi di ${mancano.join(", ")} sul brand «${brief.brand}». Le inserisce Francesco sul Mac con:\n  ${INSERISCI_CHIAVI}`);
+    throw new Fermo(`Mancano le chiavi di ${mancano.join(", ")} sul brand «${brief.brand}». Le inserisce Francesco sul Mac con:\n  bash "${path.join(c.cartella, "..", INSERISCI_CHIAVI)}"`);
   }
   // Claude non è obbligatorio: senza, il copione si legge con le regole di
   // forma dell'app e le regie vengono dal brief.
