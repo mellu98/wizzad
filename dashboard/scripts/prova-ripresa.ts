@@ -87,6 +87,15 @@ prova("la prima parola di un tratto comincia col tratto, l'ultima finisce con lu
 prova("un segno che manca o torna indietro non si usa",
   tempiDaiSegni([sg("Poi", 0.55), sg("no", -1)], dueTratti) === null &&
     tempiDaiSegni([sg("Poi", 0.9), sg("no", 0.55)], dueTratti) === null && tempiDaiSegni([], dueTratti) === null);
+const vicini: Intervallo[] = [[0.4, 1.28], [1.44, 2]];
+const doppia = tempiDaiSegni([sg("qui", 1), sg("sotto.", 1.44, 1.7)], vicini)!;
+prova("il silenzio di una doppia dentro la parola non la fa cominciare in ritardo",
+  [0.4, 1].every((v, i) => quasi(doppia[i].da, v)) && [1, 2].every((v, i) => quasi(doppia[i].a, v)));
+const staccate = tempiDaiSegni([sg("ora", 1), sg("basta.", 1.9, 2)], vicini)!;
+const chiuse = tempiDaiSegni([sg("ora", 1.22), sg("sotto.", 1.44, 1.7)], vicini)!;
+const lontane = tempiDaiSegni([sg("qui", 1), sg("sotto.", 2.5, 2.7)], [[0.4, 1.28], [2.5, 3]])!;
+prova("una pausa vera resta una pausa",
+  [staccate, chiuse].every((t) => quasi(t[0].a, 1.28) && quasi(t[1].da, 1.44)) && quasi(lontane[0].a, 1.28) && quasi(lontane[1].da, 2.5));
 const schiacciate = senzaSchiacciate([p("uno", 0, 0.02), p("due", 0.02, 0.04), p("tre", 0.04, 1.5), p("quattro", 1.5, 3)], [[0, 3]]);
 prova("nella riserva le parole schiacciate si ridividono lo spazio",
   [0, 0.5, 1, 1.5].every((v, i) => quasi(schiacciate[i].da, v)) && quasi(schiacciate[2].a, 1.5) && quasi(schiacciate[3].a, 3));

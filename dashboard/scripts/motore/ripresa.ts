@@ -176,17 +176,27 @@ export function senzaCodaRipetuta<T extends ParolaTempo>(sentite: T[], copione: 
 /**
  * Dai segni ai tempi. Una parola comincia dove finisce quella prima; la prima di
  * ogni tratto di voce comincia col tratto e l'ultima finisce con lui (il segno
- * della punteggiatura corre dentro il silenzio). null se un segno manca o torna
- * indietro: lì non ci si può fidare.
+ * della punteggiatura corre dentro il silenzio). Una consonante doppia («so-tto»)
+ * lascia un silenzio dentro la parola: se dopo la parola di prima avanza voce e
+ * questa dall'altra parte del silenzio non ci starebbe, è cominciata di qua.
+ * null se un segno manca o torna indietro: lì non ci si può fidare.
  */
 export function tempiDaiSegni(sentite: ParolaSegno[], tratti: Intervallo[]): ParolaTempo[] | null {
   if (!sentite.length || !tratti.length) return null;
   if (sentite.some((w, i) => w.segno < 0 || w.fine < 0 || (i > 0 && w.fine < sentite[i - 1].fine))) return null;
   const dove = sentite.map((w) => tratti.reduce((k, [a], i) => (a <= w.segno + 0.02 ? i : k), 0));
+  const parte = sentite.map((w, i) => {
+    if (!i || dove[i] === dove[i - 1]) return dove[i];
+    const [, b] = tratti[dove[i - 1]];
+    const [a] = tratti[dove[i]];
+    const spezzata = b - sentite[i - 1].fine > 0.15 && a - b <= 0.3 && w.segno - a < 0.03 * normalizza(w.testo).length;
+    return dove[spezzata ? i - 1 : i];
+  });
   return sentite.map((w, i) => {
-    const [a, b] = tratti[dove[i]];
-    const da = i > 0 && dove[i - 1] === dove[i] ? Math.max(a, Math.min(sentite[i - 1].fine, b - 0.05)) : a;
-    const fino = dove[i + 1] === dove[i] ? Math.min(w.fine, b) : b;
+    const [a, b] = tratti[parte[i]];
+    const da = i > 0 && dove[i - 1] === parte[i] ? Math.max(a, Math.min(sentite[i - 1].fine, b - 0.05)) : a;
+    const ultimo = tratti[dove[i]][1];
+    const fino = parte[i + 1] === dove[i] ? Math.min(w.fine, ultimo) : ultimo;
     return { testo: w.testo, da, a: Math.max(da + 0.05, fino) };
   });
 }
