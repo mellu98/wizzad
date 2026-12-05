@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { Ad } from "@/lib/wizzad/dati";
 import { contoAd, euro } from "@/lib/wizzad/conto";
-import { avanzamento, azioni, ETICHETTA, statoDi, type Azione, type ScenaUI, type Stato } from "@/lib/wizzad/scene";
+import { avanzamento, azioni, ETICHETTA, statoDi, type Azione, type Ruolo, type ScenaUI, type Stato } from "@/lib/wizzad/scene";
+import { MODELLO_OMNI } from "@/lib/wizzad/ripresa";
 import { formato as formatoDi } from "@/lib/wizzad/formati";
 import { minuti, parole, promessaDiGuadagno, secondiDi } from "@/lib/wizzad/copione";
 
@@ -25,12 +26,22 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
   const [testi, setTesti] = useState<Record<number, string>>({});
   const [modifica, setModifica] = useState<number | null>(null);
   const [vede, setVede] = useState<string | null>(null);
-  const [preventivo, setPreventivo] = useState<{ azione: Azione; euro: number | null } | null>(null);
+  const [preventivo, setPreventivo] = useState<{ azione: Azione; euro: number | null; poi: number | null } | null>(null);
   const [lavoro, setLavoro] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const conto = useMemo(() => contoAd(ad.jobs), [ad.jobs]);
   const f = formatoDi(ad.wizzad?.formato);
   const sc = ad.scene.find((s) => s.id === cur) ?? ad.scene[0];
+  // La ripresa unica: la prima scena è la ripresa, la seconda l'allungamento.
+  const ripresa = !!(f.ripresa && ad.wizzad?.formato);
+  const baseFatta = ripresa && ad.scene[0] ? ad.jobs.some((j) => j.scene_id === ad.scene[0].id && j.status === "done" && j.model === MODELLO_OMNI) : false;
+  const ruoloDi = (s: ScenaUI): Ruolo => {
+    if (!ripresa) return null;
+    const i = ad.scene.indexOf(s);
+    return { ruolo: i === 0 ? "base" : "allunga", baseFatta, allungaFatto: !!ad.scene[1]?.video_url };
+  };
+  const voceScelta = (ad.wizzad?.scelte?.voce ?? "").toLowerCase();
+  const voltoPronto = !ripresa || (!!ad.avatarOmni && ad.avatarOmni === voceScelta);
   const occupate = ad.scene.some((s) => statoDi(s) === "in_corso") || ad.render?.stato === "in_attesa" || ad.render?.stato === "preso";
 
   // Mentre qualcosa lavora, la pagina si rilegge da sola: niente da cliccare per vedere a che punto è.
@@ -63,18 +74,28 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
 
   async function chiediPreventivo(a: Azione) {
     if (a.id === "battuta") { setModifica(sc.id); return; }
-    setErrore(null); setPreventivo({ azione: a, euro: null });
+    setErrore(null); setPreventivo({ azione: a, euro: null, poi: null });
     const r = await post("/api/wizzad/preventivo", { scena_id: sc.id, tipo: a.id });
     if (!r.ok) { setPreventivo(null); setErrore(r.error ?? "Preventivo non disponibile."); return; }
-    setPreventivo({ azione: a, euro: r.euro });
+    setPreventivo({ azione: a, euro: r.euro, poi: a.nota && r.poi_allunga ? r.poi_allunga : null });
   }
 
   async function fallo() {
     if (!preventivo) return;
     setLavoro("Parte la generazione…"); setErrore(null);
-    const r = await post("/api/studio/genera", { scena_id: sc.id, tipo: preventivo.azione.id });
+    const r = preventivo.azione.id === "video"
+      ? await post("/api/wizzad/clip", { scena_id: sc.id })
+      : await post("/api/studio/genera", { scena_id: sc.id, tipo: preventivo.azione.id });
     setLavoro(null); setPreventivo(null);
     if (!r.ok) { setErrore(r.error ?? "Non è partita."); return; }
+    router.refresh();
+  }
+
+  async function preparaVolto() {
+    setLavoro("Preparo il volto per Omni…"); setErrore(null);
+    const r = await post("/api/wizzad/volto", { avatar_id: ad.avatarId, voce: voceScelta });
+    setLavoro(null);
+    if (!r.ok) { setErrore(r.error ?? "Il volto non si è preparato."); return; }
     router.refresh();
   }
 
@@ -176,7 +197,7 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
 
           <section className="wz-card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <h2 style={{ fontSize: 17 }}>Scena {ad.scene.indexOf(sc) + 1}</h2>
+              <h2 style={{ fontSize: 17 }}>{ripresa ? (ad.scene.indexOf(sc) === 0 ? "La ripresa · prima parte" : "L'allungamento") : `Scena ${ad.scene.indexOf(sc) + 1}`}</h2>
               <span className={`wz-tag ${TONO[statoDi(sc)]}`}>{ETICHETTA[statoDi(sc)]}</span>
               <span className="wz-nota">{sc.duration_s} s · {euro(conto.perScena.get(sc.id) ?? 0)} finora</span>
             </div>
@@ -195,7 +216,7 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
                   <div style={{ display: "flex", gap: 8, alignItems: "center" }}><span className="wz-kicker">Cosa si vede</span>
                     <button className="wz-chip" onClick={() => (vede == null ? setVede(sc.prompt ?? "") : salvaVede(sc))}>{vede == null ? "Cambia" : "Salva · 0 €"}</button></div>
                   {vede == null
-                    ? <p className="wz-nota" style={{ margin: "6px 0 0", fontSize: 13.5 }}>{sc.prompt || sc.direttive || "La regia la scrive il motore quando fa il fotogramma."}</p>
+                    ? <p className="wz-nota" style={{ margin: "6px 0 0", fontSize: 13.5 }}>{sc.direttive || sc.prompt || "La regia la scrive il motore quando fa il fotogramma."}</p>
                     : <textarea rows={3} value={vede} onChange={(e) => setVede(e.target.value)} aria-label="Cosa si vede" style={{ marginTop: 6 }} />}
                 </div>
                 {sc.error && <span className="wz-errore">L'ultima generazione non è andata: {sc.error}</span>}
@@ -204,14 +225,14 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <span className="wz-kicker">Solo questa clip</span>
               <div className="wz-azioni">
-                {azioni(sc).map((a) => (
+                {azioni(sc, ruoloDi(sc)).map((a) => (
                   <button key={a.id} className={`wz-chip${preventivo?.azione.id === a.id ? " on" : ""}`} disabled={!!a.motivo || !!lavoro} title={a.motivo ?? undefined} onClick={() => chiediPreventivo(a)}>{a.etichetta}</button>
                 ))}
               </div>
-              {azioni(sc).filter((a) => a.motivo).slice(0, 1).map((a) => <span key={a.id} className="wz-nota">{a.etichetta}: {a.motivo}</span>)}
+              {azioni(sc, ruoloDi(sc)).filter((a) => a.motivo).slice(0, 1).map((a) => <span key={a.id} className="wz-nota">{a.etichetta}: {a.motivo}</span>)}
               {preventivo && (
                 <div className="wz-preventivo">
-                  <span>{preventivo.azione.etichetta}: {preventivo.euro == null ? "calcolo il costo…" : <>costa circa <b>{euro(preventivo.euro)}</b>. Le altre scene non si toccano.</>}</span>
+                  <span>{preventivo.azione.etichetta}: {preventivo.euro == null ? "calcolo il costo…" : <>costa circa <b>{euro(preventivo.euro)}</b>.{preventivo.azione.nota ? ` ${preventivo.azione.nota}` : " Le altre scene non si toccano."}{preventivo.poi ? ` L'allungamento costa altri ${euro(preventivo.poi)}.` : ""}</>}</span>
                   <span style={{ flex: 1 }} />
                   <button className="wz-btn chiaro piccolo" onClick={() => setPreventivo(null)}>Annulla</button>
                   <button className="wz-btn blu piccolo" disabled={preventivo.euro == null || !!lavoro} onClick={fallo}>Fallo · {euro(preventivo.euro)}</button>
@@ -221,6 +242,13 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
           </section>
 
           <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {!voltoPronto && (
+              <div className="wz-card" style={{ display: "flex", flexDirection: "column", gap: 8, background: "#F5F8FF", boxShadow: "none" }}>
+                <span className="wz-kicker">Il volto per Omni</span>
+                <span style={{ fontSize: 13.5 }}>{ad.avatar ?? "Il volto"} non è ancora pronto con la voce {ad.wizzad?.scelte?.voce ?? "scelta"}. Lo preparo una volta: poi ogni ripresa ha lo stesso volto e la stessa voce.</span>
+                <button className="wz-btn piccolo" style={{ alignSelf: "flex-start" }} onClick={preparaVolto} disabled={!!lavoro || !ad.avatarId}>Prepara il volto · 0 €</button>
+              </div>
+            )}
             <div className="wz-card wz-conto">
               <span className="wz-kicker">Il conto</span>
               <div><span>Speso per quest'ad</span><b>{euro(conto.totale)}</b></div>
@@ -240,6 +268,12 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
       {fase === 3 && (
         <div className="wz-due">
           <section className="wz-card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            {ripresa && (ad.scene[1]?.video_url || ad.scene[0]?.video_url) && !ad.render?.video_url && (
+              <>
+                <span className="wz-kicker">La ripresa intera, prima del montaggio</span>
+                <video src={(ad.scene[1]?.video_url || ad.scene[0]?.video_url) ?? undefined} controls style={{ width: 320, maxWidth: "100%", aspectRatio: "9/16", borderRadius: 14, background: "#F5F6F8" }} />
+              </>
+            )}
             <span className="wz-kicker">L'ad montata</span>
             {ad.render?.video_url
               ? <video src={ad.render.video_url} controls style={{ width: 320, maxWidth: "100%", aspectRatio: "9/16", borderRadius: 14, background: "#F5F6F8" }} />

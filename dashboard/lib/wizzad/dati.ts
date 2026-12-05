@@ -58,6 +58,9 @@ export type Ad = {
   reference_video_url: string | null; reference_transcript: string | null;
   wizzad: { formato?: string; variante?: string | null; partenza?: string; scelte?: Record<string, string> } | null;
   avatar: string | null;
+  avatarId: number | null;
+  /** La voce Omni con cui il volto è pronto per la ripresa unica; null se non è pronto. */
+  avatarOmni: string | null;
   scene: ScenaUI[];
   jobs: RigaJob[];
   render: RenderJob | null;
@@ -79,7 +82,7 @@ export async function leggiAd(id: number): Promise<Ad | null> {
       .select("id, scene_id, kind, model, status, cost_estimate, cost_actual, created_at")
       .eq("brand", brand).eq("project_id", id).order("id"),
     p.avatar_id
-      ? sb.from("studio_avatars").select("name").eq("id", p.avatar_id).eq("brand", brand).maybeSingle()
+      ? sb.from("studio_avatars").select("name, omni").eq("id", p.avatar_id).eq("brand", brand).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   let render: RenderJob | null = null;
@@ -89,6 +92,9 @@ export async function leggiAd(id: number): Promise<Ad | null> {
     reference_video_url: p.reference_video_url, reference_transcript: p.reference_transcript,
     wizzad: p.wizzad ?? null,
     avatar: (av.data as { name: string } | null)?.name ?? null,
+    avatarId: p.avatar_id,
+    avatarOmni: (av.data as { omni?: { personaggio?: string; preset?: string } | null } | null)?.omni?.personaggio
+      ? ((av.data as { omni: { preset?: string } }).omni.preset ?? "") : null,
     scene: (sc.data as ScenaUI[] | null) ?? [],
     jobs: (jb.data as RigaJob[] | null) ?? [],
     render,

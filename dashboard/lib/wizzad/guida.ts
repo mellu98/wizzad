@@ -4,6 +4,7 @@
 
 import { avvisoDurata, dividi, riepilogo, secondiDi, type Battuta } from "./copione";
 import { formato as formatoDi } from "./formati";
+import { dividiRipresa } from "./ripresa";
 
 export type Partenza = "video" | "copione" | "formato";
 
@@ -68,6 +69,10 @@ export function blocco(st: StatoGuida): string | null {
   if (st.passo === 1) return f.attivo ? null : `«${f.nome}» arriva dopo: per ora il motore fa «Persona che parla».`;
   if (st.passo === 2) {
     if (st.battute.some((b) => !b.testo.trim())) return "C'è una battuta vuota: scrivila o toglila.";
+    if (f.ripresa) {
+      const d = dividiRipresa(st.battute, f.ripresa);
+      if (!d.ok) return d.errore;
+    }
     return avvisoDurata(st.battute, f.secondi.min, f.secondi.max);
   }
   if (st.passo === 3) {
@@ -112,10 +117,11 @@ export function muovi(st: StatoGuida, m: Mossa): StatoGuida {
 }
 
 /** La riga sotto ogni passo, nella colonna a sinistra. */
-export function riassunti(st: StatoGuida): string[] {
+export function riassunti(st: StatoGuida, nomi: Record<string, string> = {}): string[] {
   const f = formatoDi(st.formato);
   const parte = st.partenza === "video" ? (st.video?.nome ?? "Un video che funziona") : PARTENZE.find((p) => p.id === st.partenza)!.nome;
-  const scelte = f.controlli.map((c) => st.scelte[c.id]).filter(Boolean);
+  // Un volto si salva come «avatar:<id>»: a chi legge si mostra il nome.
+  const scelte = f.controlli.map((c) => st.scelte[c.id]).filter(Boolean).map((v) => nomi[v] ?? v);
   return [
     parte,
     `${f.nome} · ${(f.varianti[st.variante] ?? "").toLowerCase()}`,

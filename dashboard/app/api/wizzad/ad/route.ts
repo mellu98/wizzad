@@ -22,10 +22,19 @@ export async function POST(req: Request) {
     const suo = await sb.from("studio_avatars").select("id").eq("id", ad.avatarId).eq("brand", BRAND).maybeSingle();
     if (!suo.data) return NextResponse.json({ ok: false, error: "Questo volto non è del progetto." }, { status: 400 });
   }
+  // La ripresa unica vuole Omni nel catalogo del progetto: senza, le clip
+  // partirebbero col motore predefinito, che non è la ricetta approvata.
+  let motoreVideo: number | null = null;
+  if (ad.ripresa) {
+    const m = await sb.from("ai_models").select("id").eq("brand", BRAND).eq("provider", "kie").eq("kind", "video")
+      .eq("model_id", ad.ripresa.modello).eq("enabled", true).maybeSingle();
+    if (!m.data) return NextResponse.json({ ok: false, error: "Il progetto non ha Gemini Omni 1.2 Flash fra i motori: va aggiunto prima (lo fa «prepara» del motore)." }, { status: 400 });
+    motoreVideo = (m.data as { id: number }).id;
+  }
 
   const { data, error } = await sb.from("studio_projects").insert({
     brand: BRAND, name: ad.nome, tipo: "ad", angle: ad.angolo, aspect_ratio: "9:16",
-    avatar_id: ad.avatarId, status: "draft",
+    avatar_id: ad.avatarId, status: "draft", video_model_id: motoreVideo,
     reference_video_url: ad.videoPath ? urlPubblico(ad.videoPath) : null,
     wizzad: ad.wizzad,
   }).select("id").single();
@@ -40,7 +49,7 @@ export async function POST(req: Request) {
 
   const righe = ad.scene.map((s) => ({
     brand: BRAND, project_id: id, idx: s.idx, beat: s.beat, speech: s.speech,
-    duration_s: s.duration_s, direttive: s.direttive, audio_mode: "auto", shot: "libere", status: "draft",
+    duration_s: s.duration_s, direttive: s.direttive, audio_mode: s.audio_mode, shot: "libere", status: "draft",
   }));
   const sc = await sb.from("studio_scenes").insert(righe).select("id");
   if (sc.error) {

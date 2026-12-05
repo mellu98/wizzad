@@ -2,6 +2,8 @@
 // finché non esce bene. Per ora il motore fa solo «Persona che parla»: gli
 // altri si vedono, con la loro ricetta, ma non si avviano.
 
+import { euroAd, RIPRESA_PERSONA, VOCI_OMNI, type Ripresa } from "./ripresa";
+
 export type Ricetta = { chi: string; dove: string; durata: string; pro: string; contro: string };
 
 /** Una scelta del passo 4: vale per tutta l'ad. */
@@ -20,23 +22,26 @@ export type Formato = {
   costoMisurato: number | null;
   /** Fra quanti secondi deve stare l'ad intera. */
   secondi: { min: number; max: number };
+  /** La ripresa unica di Omni: prima parte più allungamento. null se il formato va a scene. */
+  ripresa: Ripresa | null;
 };
 
 const PERSONA: Controllo[] = [
   { id: "volto", etichetta: "Volto", opzioni: ["Un avatar"] },
+  { id: "voce", etichetta: "Voce", opzioni: VOCI_OMNI },
   { id: "vestito", etichetta: "Vestito", opzioni: ["Camicia scura", "Polo blu", "Felpa grigia"] },
   { id: "luogo", etichetta: "Luogo", opzioni: ["Ufficio, scrivania", "Ufficio, lavagna", "Casa, cucina"] },
   { id: "inquadratura", etichetta: "Inquadratura", opzioni: ["Mezzo busto", "Primo piano"] },
 ];
 
 const f = (id: string, nome: string, testo: string, ricetta: Ricetta, varianti: string[], secondi: [number, number], extra: Partial<Formato> = {}): Formato => ({
-  id, nome, testo, ricetta, varianti, controlli: PERSONA, attivo: false, costoMisurato: null, secondi: { min: secondi[0], max: secondi[1] }, ...extra,
+  id, nome, testo, ricetta, varianti, controlli: PERSONA.filter((c) => c.id !== "voce"), attivo: false, costoMisurato: null, secondi: { min: secondi[0], max: secondi[1] }, ripresa: null, ...extra,
 });
 
 export const FORMATI: Formato[] = [
   f("persona-che-parla", "Persona che parla", "Una persona in camera, come un selfie. Una ripresa unica, senza stacchi.",
-    { chi: "Una persona sola, sempre la stessa", dove: "Lo stesso posto in tutta l'ad", durata: "20–40 secondi", pro: "Costa poco e sembra vero", contro: "Regge solo con un gancio forte" },
-    ["Ripresa unica", "Con le scritte"], [20, 40], { attivo: true, costoMisurato: 1.02 }),
+    { chi: "Una persona sola, sempre la stessa", dove: "Lo stesso posto in tutta l'ad", durata: "20–25 secondi: una ripresa da 15 più un allungamento da 10", pro: "Costa poco e sembra vero", contro: "Regge solo con un gancio forte" },
+    ["Ripresa unica"], [12, 25], { attivo: true, costoMisurato: euroAd(RIPRESA_PERSONA), ripresa: RIPRESA_PERSONA, controlli: PERSONA }),
   f("ugc-realistico", "UGC realistico", "Una persona mostra e racconta, in italiano.",
     { chi: "Una persona qualunque", dove: "Casa sua o la sua macchina, sempre lo stesso posto", durata: "15–30 secondi", pro: "Sembra un video vero, non un'ad", contro: "Se sembra finto, non regge" },
     ["In cucina", "In macchina", "Apro il pacco"], [15, 30]),

@@ -11,6 +11,7 @@ import { avanzamento, azioni, statoDi, type ScenaUI } from "../lib/wizzad/scene"
 import { blocco, iniziale, muovi, richiesta, riassunti, type StatoGuida } from "../lib/wizzad/guida";
 import { pathDelBrand, preparaAd } from "../lib/wizzad/crea";
 import { CARTELLE, cartellaDi, durata, filtra, origineDi } from "../lib/wizzad/libreria";
+import { dividiRipresa, euroAd, euroParte, promptAllunga, RIPRESA_PERSONA } from "../lib/wizzad/ripresa";
 
 let ok = 0, ko = 0;
 const prova = (n: string, c: boolean) => { c ? (ok++, console.log(`  ✓ ${n}`)) : (ko++, console.log(`  ✗ ${n}`)); };
@@ -31,7 +32,8 @@ prova("Impostazioni accende il piede", sezioneDi("/wizzad/impostazioni").sezione
 sezione("I FORMATI: UNO ALLA VOLTA (REGOLA 5)");
 prova("sono dodici, nell'ordine deciso", FORMATI.length === 12 && FORMATI[0].nome === "Persona che parla" && FORMATI[11].nome === "Cartone a episodi");
 prova("ne è attivo uno solo: Persona che parla", FORMATI.filter((f) => f.attivo).map((f) => f.id).join() === "persona-che-parla");
-prova("Persona che parla ha il costo misurato: 1,02 €", formato("persona-che-parla").costoMisurato === 1.02);
+prova("Persona che parla costa 1,02 €: 15 s + 10 s a 9 crediti Kie", formato("persona-che-parla").costoMisurato === 1.02);
+prova("Persona che parla è una ripresa unica", formato("persona-che-parla").ripresa?.base === 15 && formato("persona-che-parla").ripresa?.allunga === 10);
 prova("ogni formato ha la ricetta intera", FORMATI.every((f) => Object.values(f.ricetta).every((v) => v.length > 3)));
 prova("ogni formato ha almeno una variante", FORMATI.every((f) => f.varianti.length > 0));
 prova("un formato sconosciuto ricade sul primo", formato("boh").id === "persona-che-parla");
@@ -100,7 +102,7 @@ sezione("IL PERCORSO GUIDATO: UN PASSO ALLA VOLTA (REGOLA 6)");
   let s: StatoGuida = iniziale();
   prova("si parte dal passo 1, con il video consigliato", s.passo === 0 && s.partenza === "video");
   prova("senza video non si va avanti, e lo dice", blocco(s) === "Carica il video di partenza." && muovi(s, { t: "avanti" }).passo === 0);
-  s = muovi(s, { t: "video", video: { nome: "ad.mp4", path: "brand/x/ad.mp4" }, trascrizione: "Prima frase del gancio, molto chiara e diretta.\nSeconda frase che spiega il problema vero di chi guarda.\nTerza frase con la prova concreta di uno studente che ce l'ha fatta.\nQuarta frase che chiude e invita alla lezione gratuita di domenica." });
+  s = muovi(s, { t: "video", video: { nome: "ad.mp4", path: "brand/x/ad.mp4" }, trascrizione: "Prima frase del gancio, chiara.\nSeconda frase sul problema vero.\nTerza frase con la prova concreta.\nQuarta frase che invita alla lezione." });
   s = muovi(s, { t: "avanti" });
   prova("col video si passa al formato", s.passo === 1);
   const fermo = muovi(s, { t: "formato", formato: "podcast" });
@@ -109,7 +111,7 @@ sezione("IL PERCORSO GUIDATO: UN PASSO ALLA VOLTA (REGOLA 6)");
   prova("al copy, le battute nascono dalla trascrizione", s.passo === 2 && s.battute.length === 4);
   const corto = muovi(s, { t: "battuta", i: 0, testo: "" });
   prova("una battuta vuota ferma il passo", (blocco(corto) ?? "").includes("vuota"));
-  s = muovi(s, { t: "battuta", i: 1, testo: "Ti hanno detto che basta trovare il prodotto vincente, ma il problema vero è il modello di business con cui lavori ogni giorno da solo." });
+  s = muovi(s, { t: "battuta", i: 1, testo: "Ti hanno detto che basta trovare il prodotto vincente." });
   prova("cambiare una battuta ricalcola solo i suoi secondi", s.battute[1].secondi === secondiDi(s.battute[1].testo) && s.battute[0].testo.startsWith("Prima"));
   const giro = muovi(muovi(s, { t: "indietro" }), { t: "avanti" });
   prova("tornare indietro e avanti non riscrive il copy cambiato", giro.battute[1].testo === s.battute[1].testo);
@@ -121,7 +123,7 @@ sezione("IL PERCORSO GUIDATO: UN PASSO ALLA VOLTA (REGOLA 6)");
     s = muovi(s, { t: "nome", nome: "SDM · persona che parla" });
     prova("con tutte le scelte e il nome si può creare", blocco(s) === null);
     const r = richiesta(s);
-    prova("la richiesta porta formato, battute e scelte", r.formato === "persona-che-parla" && r.battute.length === 4 && Object.keys(r.scelte).length === 4 && r.video_path === "brand/x/ad.mp4");
+    prova("la richiesta porta formato, battute e scelte (volto e voce compresi)", r.formato === "persona-che-parla" && r.battute.length === 4 && Object.keys(r.scelte).length === 5 && r.video_path === "brand/x/ad.mp4");
     prova("i riassunti a sinistra dicono le scelte", riassunti(s)[0] === "ad.mp4" && riassunti(s)[2].startsWith("4 battute"));
   } else {
     prova(`il copy della prova sta nei secondi (${blocco(s)})`, false);
@@ -138,16 +140,18 @@ sezione("DAL PERCORSO ALL'AD: IL SERVER NON SI FIDA");
     nome: "SDM · prova", formato: "persona-che-parla", variante: "Ripresa unica", partenza: "video",
     video_path: "upload/max/abc.mp4", angolo: "Il modello è sbagliato",
     battute: [{ blocco: "Gancio", testo: "Non hai sbagliato tu." }, { blocco: "L'invito", testo: "Guarda la lezione gratuita." }],
-    scelte: { volto: "avatar:7", vestito: "Polo blu", luogo: "Ufficio, scrivania", inquadratura: "Mezzo busto" },
+    scelte: { volto: "avatar:7", voce: "Sulafat", vestito: "Polo blu", luogo: "Ufficio, scrivania", inquadratura: "Mezzo busto" },
   };
   const r = preparaAd(buona, "max");
   prova("una richiesta buona passa", r.ok);
   if (r.ok) {
-    prova("una scena per battuta, nell'ordine", r.ad.scene.length === 2 && r.ad.scene[0].idx === 0 && r.ad.scene[1].speech === "Guarda la lezione gratuita.");
+    prova("due battute corte stanno tutte nella prima parte della ripresa", r.ad.scene.length === 1 && r.ad.scene[0].speech === "Non hai sbagliato tu. Guarda la lezione gratuita.");
+    prova("la ripresa usa Omni e la voce scelta", r.ad.ripresa?.modello === "google/gemini-omni-flash-1-2" && r.ad.ripresa?.voce === "Sulafat");
+    prova("la voce la fa Omni: modo «parlata», niente ridoppio", r.ad.scene.every((x) => x.audio_mode === "parlata"));
     prova("il volto «avatar:7» diventa l'avatar 7", r.ad.avatarId === 7);
     prova("chi e dove vanno uguali su ogni scena", r.ad.scene.every((s) => s.direttive === r.ad.scene[0].direttive) && (r.ad.scene[0].direttive ?? "").includes("Luogo: Ufficio, scrivania"));
     prova("le scelte restano sull'ad", r.ad.wizzad.scelte.vestito === "Polo blu" && r.ad.wizzad.formato === "persona-che-parla");
-    prova("ogni scena fra 2 e 15 secondi", r.ad.scene.every((s) => s.duration_s >= 2 && s.duration_s <= 15));
+    prova("la prima parte si salva a 14 s (il conto dei job ne aggiunge uno)", r.ad.scene[0].duration_s === 14);
   }
   prova("il video di un altro progetto si rifiuta", !preparaAd({ ...buona, video_path: "upload/altro/abc.mp4" }, "max").ok);
   prova("un percorso con «..» si rifiuta", !pathDelBrand("upload/max/../altro/x.mp4", "max"));
@@ -156,7 +160,15 @@ sezione("DAL PERCORSO ALL'AD: IL SERVER NON SI FIDA");
   prova("una battuta vuota si rifiuta", !preparaAd({ ...buona, battute: [{ blocco: "x", testo: " " }] }, "max").ok);
   prova("senza una scelta del passo 4 si rifiuta", !preparaAd({ ...buona, scelte: { volto: "avatar:7" } }, "max").ok);
   prova("senza nome si rifiuta", !preparaAd({ ...buona, nome: "" }, "max").ok);
-  prova("un volto scritto a parole non inventa un avatar", (() => { const x = preparaAd({ ...buona, scelte: { ...buona.scelte, volto: "Un avatar" } }, "max"); return x.ok && x.ad.avatarId === null; })());
+  prova("un volto scritto a parole non inventa un avatar: la ripresa si rifiuta", (() => { const x = preparaAd({ ...buona, scelte: { ...buona.scelte, volto: "Un avatar" } }, "max"); return !x.ok && x.errore.includes("volto"); })());
+  {
+    const lunga = preparaAd({ ...buona, battute: [
+      { blocco: "Gancio", testo: "Non hai sbagliato tu, e adesso ti spiego perché succede a quasi tutti." },
+      { blocco: "Parte 2", testo: "Il problema non è il prodotto che vendi, è il modello di business che usi ogni giorno." },
+      { blocco: "L'invito", testo: "Guarda la lezione gratuita, prima di comprare altro." },
+    ] }, "max");
+    prova("un copy da circa 20 s fa due scene: ripresa e allungamento", lunga.ok && lunga.ad.scene.length === 2 && lunga.ad.scene[1].beat === "L'allungamento" && lunga.ad.scene[1].duration_s === 9);
+  }
 }
 
 sezione("LA LIBRERIA");
@@ -173,6 +185,28 @@ sezione("LA LIBRERIA");
   prova("filtro per origine", filtra(V, { cartella: "tutte", origine: "girato", q: "" }).map((x) => x.id).join() === "1");
   prova("la ricerca legge anche il copione", filtra(V, { cartella: "tutte", origine: "tutte", q: "MODELLO" }).map((x) => x.id).join() === "1");
   prova("durata: 12,4 s → 0:12", durata(12.4) === "0:12" && durata(null) === "");
+}
+
+sezione("LA RIPRESA UNICA DI «PERSONA CHE PARLA»");
+{
+  const B = (t: string, s: number) => ({ blocco: "x", testo: t, secondi: s });
+  prova("la prima parte costa 0,62 € (135 crediti), l'allungamento 0,41 € (90 crediti)", euroParte(RIPRESA_PERSONA, "base") === 0.62 && euroParte(RIPRESA_PERSONA, "allunga") === 0.41);
+  prova("l'ad intera, senza arrotondare le parti: 1,02 €", euroAd(RIPRESA_PERSONA) === 1.02);
+  prova("col prezzo del listino di domani il preventivo cambia", euroParte(RIPRESA_PERSONA, "allunga", 0.005) === 0.45);
+  const d = dividiRipresa([B("uno", 6), B("due", 6), B("tre", 6), B("quattro", 2)], RIPRESA_PERSONA);
+  prova("le battute entrano nella prima parte finché stanno nei 15 s", d.ok && d.parti[0] === "uno due" && d.parti[1] === "tre quattro");
+  const troppo = dividiRipresa([B("uno", 14), B(Array.from({ length: 40 }, () => "parola").join(" "), 19)], RIPRESA_PERSONA);
+  prova("se dopo i 15 s resta più di 10 s, lo dice coi secondi", !troppo.ok && troppo.errore.includes("10"));
+  prova("una prima battuta oltre i 15 s si rifiuta", !dividiRipresa([B("lunga", 16)], RIPRESA_PERSONA).ok);
+  prova("tutto nei 15 s: una parte sola", (() => { const x = dividiRipresa([B("a", 5), B("b", 5)], RIPRESA_PERSONA); return x.ok && x.parti.length === 1; })());
+  const pa = promptAllunga("She smiles.", "Guarda la lezione.");
+  prova("l'allungamento ripete la battuta parola per parola, in italiano", pa.includes('"Guarda la lezione."') && pa.includes("ITALIAN") && pa.includes("She smiles."));
+  const S2 = (o: Partial<ScenaUI>): ScenaUI => ({ id: 2, idx: 1, speech: "x", prompt: null, direttive: null, duration_s: 9, start_image_url: null, video_url: null, audio_url: null, status: "draft", error: null, ...o });
+  const al = azioni(S2({}), { ruolo: "allunga", baseFatta: true, allungaFatto: false });
+  prova("l'allungamento si rifà senza fotogramma, se la prima parte c'è", al.find((a) => a.id === "video")!.motivo === null && !al.some((a) => a.id === "immagine"));
+  prova("senza prima parte l'allungamento non parte, e dice perché", (azioni(S2({}), { ruolo: "allunga", baseFatta: false, allungaFatto: false }).find((a) => a.id === "video")!.motivo ?? "").includes("prima parte"));
+  prova("rifare la prima parte avvisa che l'allungamento va rifatto", (azioni(S2({ start_image_url: "u", video_url: "v" }), { ruolo: "base", baseFatta: true, allungaFatto: true }).find((a) => a.id === "video")!.nota ?? "").includes("allungamento"));
+  prova("i riassunti mostrano il nome del volto, non «avatar:2»", riassunti({ ...iniziale(), scelte: { volto: "avatar:2", voce: "Sulafat" } }, { "avatar:2": "Carla" })[3].startsWith("Carla"));
 }
 
 console.log(`\n${ok} passate, ${ko} fallite`);

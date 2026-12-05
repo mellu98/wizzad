@@ -5,6 +5,7 @@ import { costoJob, euro, type RigaJob } from "@/lib/wizzad/conto";
 
 export const dynamic = "force-dynamic";
 
+const STATO: Record<string, string> = { queued: "in coda", running: "in corso", done: "fatta", error: "fallita", cancelled: "annullata" };
 const COSA: Record<string, string> = { image: "Fotogramma", video: "Clip", audio: "Voce", voice: "Voce", lipsync: "Labiale" };
 
 // Impostazioni e costi: quanto si è speso, in euro, e ogni generazione con
@@ -33,10 +34,10 @@ export default async function Pagina() {
           <div className="wz-righe" style={{ marginTop: 8 }}>
             {jobs.map((x) => (
               <div key={x.id} className="wz-riga" style={{ gridTemplateColumns: "150px 110px minmax(0,1fr) 90px 90px" }}>
-                <span>{new Date(x.created_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
+                <span>{new Date(x.created_at).toLocaleString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span>
                 <span>{COSA[x.kind] ?? x.kind}</span>
                 <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{x.model ?? "—"}</span>
-                <span className="wz-nota">{x.status}</span>
+                <span className="wz-nota">{STATO[x.status] ?? x.status}</span>
                 <b style={{ textAlign: "right" }}>{euro(costoJob(x))}</b>
               </div>
             ))}

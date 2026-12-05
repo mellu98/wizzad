@@ -4,6 +4,7 @@
 
 import { formato as formatoDi, FORMATI } from "./formati";
 import { secondiDi } from "./copione";
+import { dividiRipresa } from "./ripresa";
 
 export type RichiestaAd = {
   nome?: unknown; formato?: unknown; variante?: unknown; partenza?: unknown;
@@ -16,7 +17,9 @@ export type AdPronta = {
   videoPath: string | null;
   avatarId: number | null;
   wizzad: { formato: string; variante: string | null; partenza: string; scelte: Record<string, string> };
-  scene: { idx: number; beat: string; speech: string; duration_s: number; direttive: string | null }[];
+  scene: { idx: number; beat: string; speech: string; duration_s: number; direttive: string | null; audio_mode: string }[];
+  /** La ripresa unica di Omni: il motore video dell'ad e la voce del personaggio. */
+  ripresa: { modello: string; voce: string } | null;
 };
 
 const testo = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -58,18 +61,41 @@ export function preparaAd(r: RichiestaAd, brand: string): { ok: true; ad: AdPron
   const avatarId = m ? Number(m[1]) : null;
 
   // Chi e dove valgono per tutte le scene: si scrivono una volta, uguali su ognuna.
-  const direttive = f.controlli.filter((c) => c.id !== "volto").map((c) => `${c.etichetta}: ${scelte[c.id]}`).join(" · ") || null;
+  const direttive = f.controlli.filter((c) => c.id !== "volto" && c.id !== "voce").map((c) => `${c.etichetta}: ${scelte[c.id]}`).join(" · ") || null;
+
+  const wizzad = { formato: f.id, variante: testo(r.variante, 60) || null, partenza: testo(r.partenza, 20) || "formato", scelte };
+  const base = { nome, angolo: testo(r.angolo, 200) || null, videoPath, avatarId, wizzad };
+
+  if (f.ripresa) {
+    // La ripresa unica: due scene, la prima parte e l'allungamento. La voce la
+    // fa Omni (modo «parlata»): niente ridoppio, niente costo in più. La durata
+    // si salva un secondo sotto, perché il conto dei job ne aggiunge uno.
+    if (!avatarId) return { ok: false, errore: "Per la ripresa unica serve un volto del progetto." };
+    const d = dividiRipresa(battute.map((b) => ({ ...b, secondi: secondiDi(b.testo) })), f.ripresa);
+    if (!d.ok) return { ok: false, errore: d.errore };
+    const sec = [f.ripresa.base, f.ripresa.allunga];
+    return {
+      ok: true,
+      ad: {
+        ...base,
+        ripresa: { modello: "google/gemini-omni-flash-1-2", voce: scelte.voce },
+        scene: d.parti.map((t, i) => ({
+          idx: i, beat: i === 0 ? "La ripresa" : "L'allungamento", speech: t,
+          duration_s: sec[i] - 1, direttive, audio_mode: "parlata",
+        })),
+      },
+    };
+  }
 
   return {
     ok: true,
     ad: {
-      nome, angolo: testo(r.angolo, 200) || null, videoPath, avatarId,
-      wizzad: { formato: f.id, variante: testo(r.variante, 60) || null, partenza: testo(r.partenza, 20) || "formato", scelte },
+      ...base, ripresa: null,
       scene: battute.map((b, i) => ({
         idx: i, beat: b.blocco, speech: b.testo,
         // La scena sta fra 2 e 15 secondi: il motore non fa clip più lunghe.
         duration_s: Math.min(15, Math.max(2, secondiDi(b.testo))),
-        direttive,
+        direttive, audio_mode: "auto",
       })),
     },
   };

@@ -97,7 +97,7 @@ export default function Libreria({ voci, ads }: { voci: VoceLibreria[]; ads: AdI
                     {visibili.map((v) => (
                       <button key={v.id} className={`wz-clip${v.id === sel ? " on" : ""}`} onClick={() => setSel(v.id)}>
                         <div className="foto">
-                          {v.kind === "image" ? <img src={v.url} alt="" loading="lazy" /> : v.kind === "video" ? <video src={`${v.url}#t=0.5`} preload="metadata" muted playsInline /> : null}
+                          {v.kind === "image" ? <img src={v.url} alt="" loading="lazy" /> : v.kind === "video" ? <video src={`${v.url}#t=0.5`} preload="metadata" muted playsInline /> : <em className="wz-audio" aria-hidden="true">♪ Audio</em>}
                           {v.durata_s != null && <span>{durata(v.durata_s)}</span>}
                         </div>
                         <b>{v.titolo || codice(v.id)}</b>
@@ -116,10 +116,11 @@ export default function Libreria({ voci, ads }: { voci: VoceLibreria[]; ads: AdI
                   <div className="wz-righe">
                     {[["Cartella", CARTELLE.find((c) => c.id === cartellaDi(s.tipologia))?.nome ?? "—"], ["Da dove viene", NOME_ORIGINE[origineDi(s.source)]],
                       ["Parla", s.parlato == null ? "—" : s.parlato ? "Sì" : "No"], ["Luogo", s.luogo ?? "—"], ["Cosa dice", s.copione ?? "—"],
-                      ["Aggiunta il", new Date(s.created_at).toLocaleDateString("it-IT")]].map(([k, v]) => (
+                      ["Aggiunta il", new Date(s.created_at).toLocaleDateString("it-IT", { timeZone: "Europe/Rome" })]].map(([k, v]) => (
                       <div key={k} className="wz-riga" style={{ gridTemplateColumns: "92px minmax(0,1fr)" }}><span>{k}</span><span>{v}</span></div>
                     ))}
                   </div>
+                  {s.kind === "audio" && <audio src={s.url} controls style={{ width: "100%" }} />}
                   {origineDi(s.source) === "studio"
                     ? <span className="wz-avviso">Materiale di studio: non va mai in onda.</span>
                     : <Link className="wz-btn piccolo" href="/wizzad/ad-video" style={{ alignSelf: "flex-start" }}>Usala in un'ad</Link>}

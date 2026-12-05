@@ -30,7 +30,8 @@ export default function Guida({ avatar }: { avatar: Avatar[] }) {
   const [creando, setCreando] = useState(false);
   const f = formatoDi(st.formato);
   const ferma = blocco(st);
-  const sums = riassunti(st);
+  const nomi = Object.fromEntries(avatar.map((a) => [`avatar:${a.id}`, a.name]));
+  const sums = riassunti(st, nomi);
 
   async function carica(file: File) {
     setErrore(null); setCaricando("Carico il video…");
@@ -176,6 +177,7 @@ export default function Guida({ avatar }: { avatar: Avatar[] }) {
                 <b>{riepilogo(st.battute)}</b>
                 <p className="wz-nota" style={{ margin: "4px 0 0" }}>«{f.nome}» sta fra {minuti(f.secondi.min)} e {minuti(f.secondi.max)}. Ora dura {minuti(tot)}.</p>
               </div>
+              {f.ripresa && <span className="wz-nota">È una ripresa unica: le battute dei primi {f.ripresa.base} secondi sono la prima parte, il resto l'allungamento da {f.ripresa.allunga}. Nessuno stacco.</span>}
               {durata && <span className="wz-avviso">{durata}</span>}
             </aside>
           </div>
@@ -214,7 +216,7 @@ export default function Guida({ avatar }: { avatar: Avatar[] }) {
               </div>
               <div className="wz-card" style={{ background: "#F5F8FF", boxShadow: "none" }}>
                 <b>Circa {euro(f.costoMisurato)} a video</b>
-                <p className="wz-nota" style={{ margin: "4px 0 0" }}>Misurato sull'ultima ad vera di questo formato. Creare l'ad non spende niente: ogni clip ti mostra il suo costo prima di farla.</p>
+                <p className="wz-nota" style={{ margin: "4px 0 0" }}>{f.ripresa ? `Ripresa ${f.ripresa.base} s più allungamento ${f.ripresa.allunga} s con Gemini Omni, come l'ad approvata. Il fotogramma di partenza si paga a parte, pochi centesimi.` : "Misurato sull'ultima ad vera di questo formato."} Creare l'ad non spende niente: ogni clip ti mostra il suo costo prima di farla.</p>
               </div>
             </aside>
           </div>

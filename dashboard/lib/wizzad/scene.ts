@@ -33,18 +33,35 @@ export const ETICHETTA: Record<Stato, string> = {
   errore: "Da rifare",
 };
 
-export type Azione = { id: "battuta" | "immagine" | "video"; etichetta: string; spende: boolean; motivo: string | null };
+export type Azione = { id: "battuta" | "immagine" | "video"; etichetta: string; spende: boolean; motivo: string | null; nota?: string };
+
+/**
+ * Il posto della scena nella ripresa unica: la prima parte parte dal suo
+ * fotogramma, l'allungamento parte dalla prima parte già fatta.
+ */
+export type Ruolo = { ruolo: "base" | "allunga"; baseFatta: boolean; allungaFatto: boolean } | null;
 
 /** Le azioni su questa clip sola. Una che non si può fare dice perché. */
-export function azioni(s: ScenaUI): Azione[] {
+export function azioni(s: ScenaUI, r: Ruolo = null): Azione[] {
   const st = statoDi(s);
   const occupata = st === "in_corso" ? "Sta già lavorando: aspetta che finisca." : null;
+  const battuta: Azione = { id: "battuta", etichetta: "Cambia la battuta", spende: false, motivo: occupata };
+  if (r?.ruolo === "allunga") {
+    return [battuta, {
+      id: "video", etichetta: s.video_url ? "Rifai l'allungamento" : "Fai l'allungamento", spende: true,
+      motivo: occupata ?? (r.baseFatta ? null : "Prima serve la prima parte della ripresa: l'allungamento parte da lì."),
+      nota: "La prima parte non si tocca.",
+    }];
+  }
   return [
-    { id: "battuta", etichetta: "Cambia la battuta", spende: false, motivo: occupata },
+    battuta,
     { id: "immagine", etichetta: s.start_image_url ? "Rifai il fotogramma" : "Fai il fotogramma", spende: true, motivo: occupata },
     {
-      id: "video", etichetta: s.video_url ? "Rifai la clip" : "Fai la clip", spende: true,
+      id: "video",
+      etichetta: r?.ruolo === "base" ? (s.video_url ? "Rifai la ripresa" : "Fai la ripresa") : s.video_url ? "Rifai la clip" : "Fai la clip",
+      spende: true,
       motivo: occupata ?? (s.start_image_url ? null : "Prima serve il fotogramma: tiene uguale il volto."),
+      nota: r?.ruolo === "base" && r.allungaFatto ? "Poi va rifatto anche l'allungamento, che parte da questa." : undefined,
     },
   ];
 }
