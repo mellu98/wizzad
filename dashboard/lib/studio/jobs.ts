@@ -3,9 +3,9 @@ import { getServerSupabase } from "@/lib/supabase";
 import { consolida, prenota, rilascia } from "./budget";
 import { capienzaFornitore, segnaFornitoreASecco, SENZA_CREDITI } from "./saldo";
 import { urlCallback } from "./callback";
-import { generaImmagine, generaVideo, generaParlante, generaLipSync, statoTask, stimaCosto, type Generazione } from "./providers";
+import { MODELLO_ESTENSIONE_OMNI, generaImmagine, generaVideo, generaParlante, generaLipSync, generaEstensione, statoTask, stimaCosto, type Generazione } from "./providers";
 import { risolviModello } from "./models";
-import { MODELLO_LIPSYNC } from "./modelli-input";
+import { MODELLO_LIPSYNC, MODELLO_PARLANTE, durataFuoriLimiti, eParlante } from "./modelli-input";
 import { brandAttivo, conBrand } from "@/lib/brand";
 import { costoReale } from "@/lib/costi-listino";
 import { travasa } from "./travaso";
@@ -286,6 +286,8 @@ export async function avviaVideo(opts: {
    * clip si buttava. `undefined` lascia il default del catalogo.
    */
   audioNativo?: boolean;
+  /** personaggi registrati presso il fornitore (Gemini Omni): volto e voce fissi */
+  personaggi?: string[];
 }): Promise<AvvioJob> {
   // Una clip parlata si chiede al fornitore un secondo più lunga della durata
   // creativa: il TTS riempie tutta la clip e senza coda l'ultima frase viene
@@ -301,6 +303,7 @@ export async function avviaVideo(opts: {
       parent_id: opts.parentId ?? null, op: opts.op ?? null,
       riferimenti: opts.riferimenti ?? [],
       audio_nativo: opts.audioNativo ?? null,
+      personaggi: opts.personaggi ?? [],
     },
     // Il prompt montato si persiste anche qui: sui job video restava NULL e
     // l'audit del costo perdeva proprio il testo che ha prodotto la clip.
@@ -314,6 +317,7 @@ export async function avviaVideo(opts: {
       // prende sui motori che ne accettano solo alcune: una battuta non si
       // taglia, una clip muta non si allunga.
       parla: opts.parla,
+      personaggi: opts.personaggi,
       modello: opts.modello, progettoId: opts.projectId,
       callbackUrl: (await urlCallback()) ?? undefined,
     })
@@ -325,6 +329,11 @@ export async function avviaVideo(opts: {
  * voce. La stima del catalogo è per ~10s di parlato e qui viene scalata sulla
  * durata reale PRIMA di prenotare: un video da 100 secondi deve dichiararsi
  * dieci volte più caro di una clip, non scoprirlo a consuntivo.
+ *
+ * Il motore è InfiniTalk se non se ne chiede un altro. Uno chiesto deve essere
+ * parlante nel catalogo e accettare quella durata di voce: i due controlli
+ * stanno PRIMA della prenotazione, perché un rifiuto del fornitore arriva dopo
+ * che il budget è già stato fermato.
  */
 export async function avviaVideoParlante(opts: {
   imageUrl: string; audioUrl: string; prompt: string; durataSecondi: number;
@@ -332,6 +341,8 @@ export async function avviaVideoParlante(opts: {
   parentId?: number | null; op?: string | null;
   /** la scena a cui appartiene: al completamento la clip finisce lì */
   sceneId?: number | null;
+  /** il motore della presa (id o model_id del catalogo); vuoto = InfiniTalk */
+  modello?: string | number | null;
 }): Promise<AvvioJob> {
   const supabase = getServerSupabase();
   const brand = await brandAttivo();
@@ -339,9 +350,12 @@ export async function avviaVideoParlante(opts: {
   if (inVolo) return { ok: false, error: inVolo };
   const scena = await leggiScena(opts.sceneId, brand);
   const lavoro: Lavoro = { kind: "video", op: opts.op ?? "presentatore_lungo" };
-  const scelta = await risolviModello({ kind: "video", richiesto: "infinitalk/from-audio" });
+  const scelta = await risolviModello({ kind: "video", richiesto: opts.modello ?? MODELLO_PARLANTE });
   if (!scelta.ok) return { ok: false, error: scelta.error };
   const m = scelta.modello;
+  if (!eParlante(m)) return { ok: false, error: `"${m.label}" non fa parlare un'immagine su una voce.` };
+  const fuori = durataFuoriLimiti(m, opts.durataSecondi, `"${m.label}"`);
+  if (fuori) return { ok: false, error: fuori };
 
   const capP = await capienzaFornitore({ kind: "video", model: m.model_id, chieste: 1 });
   if (!capP.parte) return { ok: false, error: capP.avviso ?? "Il conto del fornitore non copre questa generazione." };
@@ -355,14 +369,17 @@ export async function avviaVideoParlante(opts: {
   });
   if (!p.ok) return { ok: false, error: p.error };
 
+  // Il motore passa per id: quello controllato qui è quello che parte.
   const task = await generaParlante({
     imageUrl: opts.imageUrl, audioUrl: opts.audioUrl, prompt: opts.prompt,
+    modello: m.id,
     callbackUrl: (await urlCallback()) ?? undefined,
   });
   const inputP = {
     image_url: opts.imageUrl, audio_url: opts.audioUrl, prompt: opts.prompt,
     durata: Math.round(opts.durataSecondi), style: opts.stile ?? null,
     parent_id: opts.parentId ?? null, op: lavoro.op, stato_prima: scena?.status ?? null,
+    modello: m.model_id,
   };
   if (!task.ok) {
     await rilascia(p.spendId, task.error);
@@ -424,6 +441,22 @@ async function rigaRifiuto(a: {
     cost_estimate: a.stima, cost_actual: 0, spend_id: a.spendId,
     started_at: ora, finished_at: ora,
   });
+}
+
+/**
+ * Allunga una ripresa già fatta: il fornitore continua il video di `taskId` e
+ * restituisce un file solo, che al completamento diventa la clip della scena
+ * indicata. La clip di partenza resta dov'è.
+ */
+export async function avviaEstensione(opts: {
+  taskId: string; prompt: string; secondi: number; projectId: number; sceneId: number;
+}): Promise<AvvioJob> {
+  // `durata` come nelle altre clip: è il campo che il conto legge per i secondi chiesti.
+  return avvia("video", { task_id: opts.taskId, prompt: opts.prompt, duration: opts.secondi, durata: opts.secondi }, {
+    projectId: opts.projectId, sceneId: opts.sceneId, modello: MODELLO_ESTENSIONE_OMNI, prompt: opts.prompt,
+  }, async () => generaEstensione({
+    taskId: opts.taskId, prompt: opts.prompt, secondi: opts.secondi, callbackUrl: (await urlCallback()) ?? undefined,
+  }));
 }
 
 /**

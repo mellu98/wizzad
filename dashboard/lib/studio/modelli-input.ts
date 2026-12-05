@@ -75,7 +75,20 @@ export function costruisciInput(m: ModelloInput, opts: {
    * ammesse dal motore: chi parla non si taglia, chi tace non si allunga.
    */
   parla?: boolean;
-}): { input: Record<string, unknown>; riferimentiUsati: number; riferimentiIgnorati: number } {
+  /**
+   * I personaggi registrati presso il fornitore (Gemini Omni: `character_ids`,
+   * creati con `/api/v1/omni/character/create`): volto e voce fissati una
+   * volta, richiamati in ogni clip. Entrano solo se il catalogo dichiara come
+   * si chiama il campo (`extra.character_field`) e fino a `extra.character_max`;
+   * quelli che non ci stanno si dichiarano, come i riferimenti.
+   */
+  personaggi?: string[];
+}): {
+  input: Record<string, unknown>;
+  riferimentiUsati: number;
+  riferimentiIgnorati: number;
+  personaggiIgnorati: number;
+} {
   const input: Record<string, unknown> = { prompt: opts.prompt };
   if (opts.aspectRatio) input.aspect_ratio = opts.aspectRatio;
 
@@ -124,6 +137,19 @@ export function costruisciInput(m: ModelloInput, opts: {
     input[campoSeed] = Number.isFinite(n) ? n : String(opts.seed);
   }
 
+  // I personaggi del fornitore: stessa regola del seme. Senza
+  // `extra.character_field` non parte niente, e chi chiama lo sa dal conto
+  // degli ignorati — un volto che sparisce in silenzio è l'errore più caro.
+  const campoPersonaggi = typeof m.extra?.character_field === "string" ? m.extra.character_field : null;
+  const pers = (opts.personaggi ?? []).filter(Boolean);
+  let personaggiUsati = 0;
+  if (campoPersonaggi && pers.length) {
+    const max = Number(m.extra?.character_max);
+    const tagliati = pers.slice(0, Number.isFinite(max) && max > 0 ? max : pers.length);
+    input[campoPersonaggi] = tagliati;
+    personaggiUsati = tagliati.length;
+  }
+
   // `extra` va applicato PER ULTIMO, non per primo.
   //
   // Prima veniva sparso all'inizio e ogni campo calcolato qui lo sovrascriveva:
@@ -135,6 +161,7 @@ export function costruisciInput(m: ModelloInput, opts: {
   // si chiama il campo del seme, e mandarlo farebbe rifiutare la richiesta.
   const {
     seed_field: _ignora, audio_field: _ignora2, duration_values: _ignora3,
+    character_field: _ignora4, character_max: _ignora5,
     ...extraVero
   } = (m.extra ?? {}) as Record<string, unknown>;
   Object.assign(input, extraVero);
@@ -147,7 +174,10 @@ export function costruisciInput(m: ModelloInput, opts: {
   const campoAudio = typeof m.extra?.audio_field === "string" ? m.extra.audio_field : null;
   if (campoAudio && opts.audioNativo != null) input[campoAudio] = opts.audioNativo;
 
-  return { input, riferimentiUsati: usati, riferimentiIgnorati: rif.length - usati };
+  return {
+    input, riferimentiUsati: usati, riferimentiIgnorati: rif.length - usati,
+    personaggiIgnorati: pers.length - personaggiUsati,
+  };
 }
 
 /** La parte della riga di catalogo che serve a scegliere il motore. */
@@ -203,4 +233,113 @@ export function motoreSilenzioso(opts: {
   if (!c) return { usa: false, motivo: "nessun motore silenzioso nel catalogo" };
   const perche = opts.inserto ? "inserto b-roll" : "scena senza parlato";
   return { usa: true, modello: c, motivo: `${perche}: l'audio del motore si butterebbe, ${c.label} costa un quinto` };
+}
+
+// ── La presa parlata: un'immagine che parla su una voce già incisa ─────────
+
+/**
+ * Il motore della presa parlata quando nessuno ne chiede un altro: InfiniTalk,
+ * audio-driven, labiale vero sulla voce del brand.
+ */
+export const MODELLO_PARLANTE = "infinitalk/from-audio";
+
+/** La parte della riga di catalogo che serve alla presa parlata. */
+export type ModelloParlante = {
+  model_id: string;
+  ref_field: string | null;
+  duration_min: number | null;
+  duration_max: number | null;
+  prompt_max: number | null;
+  extra: Record<string, unknown> | null;
+};
+
+/**
+ * Fa parlare un'immagine su un audio dato?
+ *
+ * Lo dice il catalogo (`extra.ruolo = "parlante"`), come per il motore
+ * silenzioso: un motore nuovo entra con una riga, non con un if. InfiniTalk lo
+ * è per nome perché è il motore di sempre e la sua riga non si tocca. Un motore
+ * che non lo è, messo al posto della voce, partirebbe senza audio: il fornitore
+ * lo rifiuta, ma dopo la prenotazione.
+ */
+export function eParlante(m: { model_id: string; extra: Record<string, unknown> | null }): boolean {
+  return m.model_id === MODELLO_PARLANTE || m.extra?.ruolo === "parlante";
+}
+
+/**
+ * Quanti caratteri di prompt arrivano al motore parlante.
+ *
+ * InfiniTalk ne prende 5000 da sempre: la sua riga dice 2500, ma la presa
+ * lunga non l'ha mai letta, e leggerla adesso cambierebbe le prese che girano
+ * oggi. Gli altri dicono il loro in `prompt_max` (OmniHuman 300: oltre, il
+ * fornitore rifiuta tutto).
+ */
+export function tettoPromptParlante(m: Pick<ModelloParlante, "model_id" | "prompt_max">): number {
+  if (m.model_id === MODELLO_PARLANTE) return 5000;
+  return m.prompt_max && m.prompt_max > 0 ? m.prompt_max : 5000;
+}
+
+const secondi = (n: number) => String(Number(n.toFixed(2))).replace(".", ",");
+
+/**
+ * La voce dura quanto il motore accetta? `null` se sì, altrimenti il perché.
+ *
+ * Si chiede PRIMA di prenotare: un audio fuori misura il fornitore lo rifiuta
+ * comunque, ma dopo aver bloccato il budget. I limiti sono della riga
+ * (`duration_min`, `duration_max`): InfiniTalk non ne dichiara, e per lui non
+ * cambia niente.
+ */
+export function durataFuoriLimiti(
+  m: Pick<ModelloParlante, "duration_min" | "duration_max">,
+  durata: number,
+  nome = "Questo motore",
+): string | null {
+  if (m.duration_min != null && durata < m.duration_min) {
+    return `${nome} vuole una voce di almeno ${secondi(m.duration_min)} s, questa ne dura ${secondi(durata)}.`;
+  }
+  if (m.duration_max != null && durata > m.duration_max) {
+    return `${nome} accetta una voce fino a ${secondi(m.duration_max)} s, questa ne dura ${secondi(durata)}.`;
+  }
+  return null;
+}
+
+/**
+ * Il corpo della richiesta di una presa parlata.
+ *
+ * InfiniTalk ha il corpo di sempre, byte per byte — `image_url`, `audio_url`,
+ * `prompt`, `resolution` (720p se la riga non la dice) — perché è quello che
+ * gira oggi e le prove lo tengono fermo. Gli altri motori lo costruiscono dalla
+ * riga: il campo dell'immagine (`ref_field`, una lista se `extra.ref_lista`),
+ * il prompt nel loro tetto, e i campi fissi di `extra` (OmniHuman
+ * `enable_watermark: false`: di suo mette il marchio). Quello che in `extra` è
+ * metadato nostro non parte mai: un campo sconosciuto fa rifiutare la
+ * richiesta.
+ */
+export function inputParlante(m: ModelloParlante, opts: {
+  immagine: string;
+  audio: string;
+  prompt: string;
+  /** solo InfiniTalk: gli altri hanno la risoluzione nel nome del modello */
+  risoluzione?: "480p" | "720p";
+}): Record<string, unknown> {
+  const extra = (m.extra ?? {}) as Record<string, unknown>;
+  const prompt = opts.prompt.slice(0, tettoPromptParlante(m));
+  if (m.model_id === MODELLO_PARLANTE) {
+    return {
+      image_url: opts.immagine,
+      audio_url: opts.audio,
+      prompt,
+      resolution: opts.risoluzione ?? (typeof extra.resolution === "string" ? extra.resolution : "720p"),
+    };
+  }
+  const {
+    ruolo: _ruolo, ref_lista: _lista, seed_field: _seme, audio_field: _audio, duration_values: _durate,
+    ...fissi
+  } = extra;
+  return {
+    [m.ref_field || "image_url"]: extra.ref_lista === true ? [opts.immagine] : opts.immagine,
+    audio_url: opts.audio,
+    prompt,
+    ...fissi,
+  };
 }

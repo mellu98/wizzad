@@ -296,6 +296,19 @@ export function comprimi(blocchi: Blocco[], max?: number | null): Compresso {
   // 4: ultima risorsa, si accorcia la regia al confine di una frase.
   let troncato = false;
   if (monta(attuali).length > max) {
+    // Prima di buttare la regia si buttano gli utili, dall'ultimo verso il
+    // primo: la regia è la scena, etichette, selfie e mani sono contorno.
+    // Succede solo coi limiti stretti (OmniHuman: 300 caratteri), dove gli
+    // utili da soli riempivano il posto e la regia spariva intera.
+    const spazioRegia = () => max - monta(attuali.filter((b) => !b.troncabile)).length - 2;
+    if (attuali.some((b) => b.troncabile)) {
+      for (let k = attuali.length - 1; k >= 0 && spazioRegia() <= 80; k--) {
+        if (attuali[k].peso === "utile") {
+          tolti.push(attuali[k].nome);
+          attuali.splice(k, 1);
+        }
+      }
+    }
     const i = attuali.findIndex((b) => b.troncabile);
     if (i >= 0) {
       const senza = monta(attuali.filter((_, k) => k !== i)).length;
@@ -502,6 +515,14 @@ export function promptVideoDettaglio(opts: {
    * modo più rapido di buttare la clip.
    */
   muta?: boolean;
+  /**
+   * La bocca la muove l'audio. La presa parlata (InfiniTalk, Kling Avatar,
+   * OmniHuman) riceve la voce vera e anima le labbra su quella: la battuta non
+   * entra nel prompt, ma la clip PARLA. Senza dirlo, «nessuna battuta» valeva
+   * «muta di fatto», e il prompt chiedeva labbra sigillate e «never lip-syncs»
+   * proprio al motore che esiste per fare il labiale.
+   */
+  parlaDallAudio?: boolean;
 }): Compresso {
   const speech = (opts.speech ?? "").trim();
   const mani = opts.mani ?? "non_specificato";
@@ -509,8 +530,9 @@ export function promptVideoDettaglio(opts: {
   // che si riprende da sola). Senza nessuno dei due, in campo non c'è nessuno
   // a cui appartengano delle mani.
   const personaInCampo = !!opts.personaggio?.trim() || opts.selfie === true;
-  // Muta dichiarata, o muta di fatto (nessuna battuta da dire).
-  const muta = opts.muta === true || !speech;
+  // Muta dichiarata, o muta di fatto (nessuna battuta da dire), tranne quando
+  // la bocca la muove l'audio: è il contrario di una clip muta.
+  const muta = !opts.parlaDallAudio && (opts.muta === true || !speech);
 
   // L'ordine è quello che i modelli eseguono meglio: cosa si vede → come è
   // ripreso → cosa fanno le mani → cosa dice parola per parola → stile.

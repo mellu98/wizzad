@@ -1,7 +1,7 @@
 import "server-only";
 import { resolveCreds } from "@/lib/integrations";
 import { costruisciInput, risolviModello, type Modello } from "./models";
-import { MODELLO_LIPSYNC } from "./modelli-input";
+import { MODELLO_LIPSYNC, MODELLO_PARLANTE, eParlante, inputParlante } from "./modelli-input";
 
 // Le mani dello Studio: KIE e Higgsfield.
 //
@@ -143,6 +143,64 @@ async function kieCreateTask(model: string, input: KieInput, callbackUrl?: strin
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
+}
+
+/**
+ * Una chiamata sincrona di Gemini Omni (voce o personaggio): niente task,
+ * niente crediti, la risposta porta già l'id. HTTP 200 anche quando fallisce:
+ * decide `code`.
+ */
+async function kieOmniCrea(percorso: string, corpo: Record<string, unknown>, campoId: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const cfg = await kieConfig();
+  if (!cfg) return { ok: false, error: "KIE non configurato: manca la API key in Integrazioni → KIE AI" };
+  try {
+    const esito = await conRitentativi(() => fetch(`${cfg.base}${percorso}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${cfg.key}` },
+      body: JSON.stringify(corpo),
+    }));
+    if (!esito.ok) return { ok: false, error: `KIE irraggiungibile: ${esito.error}` };
+    const json = await esito.res.json().catch(() => null) as { code?: number; msg?: string; data?: Record<string, unknown> } | null;
+    const id = json?.data?.[campoId];
+    if (json?.code !== 200 || typeof id !== "string" || !id) {
+      return { ok: false, error: json?.msg ?? `KIE HTTP ${esito.res.status}` };
+    }
+    return { ok: true, id };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * La voce di un personaggio Gemini Omni: un preset del fornitore (`kore`,
+ * `sulafat`…) con nome e descrizione. Gratis e sincrono; l'id vale solo per
+ * l'account che l'ha creato.
+ */
+export function creaVoceOmni(opts: {
+  preset: string; nome: string; descrizione?: string; esempio?: string;
+}) {
+  return kieOmniCrea("/api/v1/omni/audio/create", {
+    audio_id: opts.preset,
+    name: opts.nome.slice(0, 210),
+    ...(opts.descrizione ? { voice_description: opts.descrizione.slice(0, 20000) } : {}),
+    ...(opts.esempio ? { example_dialogue: opts.esempio.slice(0, 120) } : {}),
+  }, "audioId");
+}
+
+/**
+ * Il personaggio Gemini Omni: ritratto (e corpo, facoltativo) più la voce.
+ * Si crea una volta e si richiama con `character_ids` in ogni clip: è come il
+ * fornitore tiene lo stesso volto e la stessa voce da una clip all'altra.
+ */
+export function creaPersonaggioOmni(opts: {
+  descrizione: string; immagini: string[]; voci?: string[]; nome?: string;
+}) {
+  return kieOmniCrea("/api/v1/omni/character/create", {
+    descriptions: opts.descrizione,
+    image_urls: opts.immagini.filter(Boolean).slice(0, 2),
+    ...(opts.voci?.length ? { audio_ids: opts.voci } : {}),
+    ...(opts.nome ? { character_name: opts.nome } : {}),
+  }, "characterId");
 }
 
 export async function kieStato(taskId: string): Promise<StatoTask> {
@@ -293,7 +351,7 @@ export type Generazione = CreaTask & { modelloId?: number; riferimentiIgnorati?:
 
 async function generaCon(m: Modello, opts: {
   prompt: string; aspectRatio?: string; riferimenti?: string[]; durata?: number; callbackUrl?: string;
-  audioNativo?: boolean; parla?: boolean;
+  audioNativo?: boolean; parla?: boolean; personaggi?: string[];
 }): Promise<Generazione> {
   // L'ultima rete sul limite del provider (`ai_models.prompt_max`).
   //
@@ -304,7 +362,12 @@ async function generaCon(m: Modello, opts: {
   // errore in pagina e senza niente da guardare.
   const max = m.prompt_max ?? null;
   const prompt = max && opts.prompt.length > max ? opts.prompt.slice(0, max) : opts.prompt;
-  const { input, riferimentiIgnorati } = costruisciInput(m, { ...opts, prompt });
+  const { input, riferimentiIgnorati, personaggiIgnorati } = costruisciInput(m, { ...opts, prompt });
+  // Un personaggio che non entra è un volto (e una voce) che cambia senza che
+  // nessuno lo dica: si rifiuta prima di pagare, come per il frame.
+  if (personaggiIgnorati > 0) {
+    return { ok: false, error: `"${m.label}" non può portare tutti i personaggi chiesti (${personaggiIgnorati} resterebbero fuori): volto e voce cambierebbero fra le clip.` };
+  }
   const r = m.provider === "higgsfield"
     ? await hfCreateTask(m.model_id, input)
     : await kieCreateTask(m.model_id, input, opts.callbackUrl);
@@ -348,8 +411,10 @@ export async function generaImmagine(opts: {
  * Video parlante lungo, audio-driven: una immagine + un audio, e il
  * personaggio parla per TUTTA la durata dell'audio. È il contrario del
  * text-to-video a clip: qui la lunghezza la decide la voce, non il modello.
- * InfiniteTalk vuole image_url e audio_url come stringhe singole — per questo
- * l'input si monta qui e non nel costruttore del catalogo.
+ * Questi motori vogliono immagine e audio come campi singoli — per questo
+ * l'input si monta in `inputParlante` e non nel costruttore del catalogo.
+ * Il motore è InfiniTalk se non se ne chiede un altro, e uno chiesto deve
+ * essere dichiarato parlante nel catalogo.
  */
 export async function generaParlante(opts: {
   imageUrl: string;
@@ -359,17 +424,42 @@ export async function generaParlante(opts: {
   modello?: string | number | null;
   callbackUrl?: string;
 }): Promise<Generazione> {
-  const r = await risolviModello({ kind: "video", richiesto: opts.modello ?? "infinitalk/from-audio" });
+  const r = await risolviModello({ kind: "video", richiesto: opts.modello ?? MODELLO_PARLANTE });
   if (!r.ok) return { ok: false, error: r.error };
   const m = r.modello;
-  const extra = (m.extra ?? {}) as Record<string, unknown>;
-  const input = {
-    image_url: opts.imageUrl,
-    audio_url: opts.audioUrl,
-    prompt: opts.prompt.slice(0, 5000),
-    resolution: opts.risoluzione ?? (typeof extra.resolution === "string" ? extra.resolution : "720p"),
-  };
+  if (!eParlante(m)) return { ok: false, error: `"${m.label}" non fa parlare un'immagine su una voce.` };
+  const input = inputParlante(m, {
+    immagine: opts.imageUrl, audio: opts.audioUrl, prompt: opts.prompt, risoluzione: opts.risoluzione,
+  });
   const t = await kieCreateTask(m.model_id, input, opts.callbackUrl);
+  return t.ok ? { ...t, modelloId: m.id } : t;
+}
+
+/** Il modello che allunga una ripresa di Gemini Omni 1.2 Flash. */
+export const MODELLO_ESTENSIONE_OMNI = "google/gemini-omni-flash-1-2-extend";
+
+/**
+ * Allunga una clip di Gemini Omni 1.2 Flash già fatta: la ripresa va avanti
+ * senza stacchi. Il fornitore vuole il task di partenza (fatto sul nostro
+ * conto) e restituisce un video solo: la ripresa di prima più i secondi nuovi.
+ * I secondi fuori catalogo si rifiutano invece di aggiustarli: si paga quello
+ * che il preventivo ha detto.
+ */
+export async function generaEstensione(opts: {
+  taskId: string; prompt: string; secondi: number; callbackUrl?: string;
+}): Promise<Generazione> {
+  const r = await risolviModello({ kind: "video", richiesto: MODELLO_ESTENSIONE_OMNI });
+  if (!r.ok) return { ok: false, error: r.error };
+  const m = r.modello;
+  const min = m.duration_min ?? 3, max = m.duration_max ?? 10;
+  if (!Number.isInteger(opts.secondi) || opts.secondi < min || opts.secondi > max) {
+    return { ok: false, error: `L'allungamento va da ${min} a ${max} secondi interi: chiesti ${opts.secondi}.` };
+  }
+  const limite = m.prompt_max ?? 20000;
+  if (!opts.prompt.trim() || opts.prompt.length > limite) {
+    return { ok: false, error: `Il testo dell'allungamento deve avere da 1 a ${limite} caratteri.` };
+  }
+  const t = await kieCreateTask(m.model_id, { task_id: opts.taskId, prompt: opts.prompt, duration: opts.secondi }, opts.callbackUrl);
   return t.ok ? { ...t, modelloId: m.id } : t;
 }
 
@@ -442,12 +532,21 @@ export async function generaVideo(opts: {
    * ammesse: una battuta non si taglia, una clip muta non si allunga.
    */
   parla?: boolean;
+  /**
+   * I personaggi registrati presso il fornitore (Gemini Omni: volto e voce
+   * fissati una volta). Solo su un motore che dichiara il campo
+   * (`extra.character_field`): altrove la generazione si rifiuta.
+   */
+  personaggi?: string[];
 }): Promise<Generazione> {
   const r = await risolviModello({ kind: "video", richiesto: opts.modello, progettoId: opts.progettoId });
   if (!r.ok) return { ok: false, error: r.error };
   const m = r.modello;
   if (opts.immagineIniziale && !m.ref_field) {
     return { ok: false, error: `"${m.label}" non accetta un frame iniziale: è il passaggio che tiene la coerenza. Scegli un modello image-to-video.` };
+  }
+  if ((opts.personaggi ?? []).some(Boolean) && typeof m.extra?.character_field !== "string") {
+    return { ok: false, error: `"${m.label}" non accetta personaggi registrati: volto e voce del personaggio andrebbero persi. Scegli un motore che li porta (Gemini Omni).` };
   }
   return generaCon(m, {
     prompt: opts.prompt,
@@ -460,6 +559,7 @@ export async function generaVideo(opts: {
     callbackUrl: opts.callbackUrl,
     audioNativo: opts.audioNativo,
     parla: opts.parla,
+    personaggi: opts.personaggi,
   });
 }
 

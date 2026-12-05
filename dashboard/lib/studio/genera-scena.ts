@@ -10,11 +10,11 @@ import { promptVestiario } from "@/lib/studio/vestiari";
 import { linguaProgetto } from "@/lib/lingua-attiva";
 import { stileEffettivo } from "@/lib/studio/stili-db";
 import type { StileAd } from "@/lib/studio/styles";
-import { risolviModello, slotRiferimenti, listaModelli } from "@/lib/studio/models";
-import { motoreSilenzioso } from "@/lib/studio/modelli-input";
+import { risolviModello, slotRiferimenti, listaModelli, type Modello } from "@/lib/studio/models";
+import { MODELLO_PARLANTE, eParlante, motoreSilenzioso, tettoPromptParlante } from "@/lib/studio/modelli-input";
 import { allocaSlot, perderebbeIlVolto, contestoEffettivo, descriviAmbiente, cartaTesto, ancoraIdentita } from "@/lib/studio/coerenza";
 import type { Riferimento, CartaIdentita, Ambiente } from "@/lib/studio/coerenza";
-import { promptImmagine, promptVideo, promptVideoDettaglio, verificaSpeech, NESSUNO_IN_CAMPO } from "@/lib/studio/prompting";
+import { promptImmagine, promptVideoDettaglio, verificaSpeech, NESSUNO_IN_CAMPO } from "@/lib/studio/prompting";
 import { descriviPersonaggio, etichettaRiferimenti, schedaVoce } from "@/lib/studio/formati";
 import { brandAttivo } from "@/lib/brand";
 import { promptEmozione } from "@/lib/studio/emozioni";
@@ -123,7 +123,11 @@ async function contestoScena(sid: number): Promise<Contesto | { ok: false; error
 // La voce della scena (ElevenLabs, abbonamento flat)
 // ─────────────────────────────────────────────────────────────
 
-export async function generaVoceScena(sid: number): Promise<EsitoScena> {
+export async function generaVoceScena(
+  sid: number,
+  /** `tempi`: le parole coi loro tempi sulla riga della libreria, per i sottotitoli di questa voce */
+  opts: { tempi?: boolean } = {},
+): Promise<EsitoScena> {
   const ctx = await contestoScena(sid);
   if ("ok" in ctx) return ctx;
   const { sc, BRAND, vociAvatar } = ctx;
@@ -140,6 +144,7 @@ export async function generaVoceScena(sid: number): Promise<EsitoScena> {
     sceneId: sid,
     lingua: await linguaProgetto(Number(sc.project_id), BRAND),
     emozione: sc.mood as string | null,
+    tempi: opts.tempi === true,
   });
   if (!r.ok) return { ok: false, error: r.error, status: 400 };
   return { ok: true, audio_url: r.url, caratteri: r.caratteri };
@@ -466,7 +471,21 @@ export async function generaImmagineScena(
 
 export async function generaVideoScena(
   sid: number,
-  opts: { prompt?: string | null; modello?: string | number | null } = {},
+  opts: {
+    prompt?: string | null; modello?: string | number | null;
+    /**
+     * Personaggi registrati presso il fornitore (Gemini Omni): volto e voce
+     * fissati una volta e richiamati in ogni clip. Vale per la strada nativa;
+     * il motore deve dichiararli nel catalogo o la generazione si rifiuta.
+     */
+    personaggi?: string[];
+    /**
+     * Il blocco «almeno due di tre si muovono» di prompting.ts. Acceso di
+     * suo; si spegne per la ripresa unica a camera ferma, dove la regia dice
+     * il contrario e il modello eseguirebbe una delle due.
+     */
+    movimento?: boolean;
+  } = {},
 ): Promise<EsitoScena> {
   const ctx = await contestoScena(sid);
   if ("ok" in ctx) return ctx;
@@ -614,7 +633,7 @@ export async function generaVideoScena(
     selfie: !nessunoV && ["ugc", "unboxing", "singing"].includes(stile.id),
     personaggio: chiE,
     riferimenti: etichettaRiferimenti([{ url: "", cosa: "the start frame of this shot" }]),
-    movimento: true,
+    movimento: opts.movimento !== false,
     // La lingua del parlato: quella del progetto, non un «ITALIAN» fisso —
     // detta sbagliata, il modello storpia la pronuncia della battuta.
     lingua: linguaClip,
@@ -626,16 +645,35 @@ export async function generaVideoScena(
   // ── Voce standard + lip-sync (audio-driven) ─────────────────────────────
   // I modelli video parlano con una voce loro, diversa a ogni clip: qui la
   // clip nasce invece DALLA voce — ElevenLabs legge lo speech con la voce
-  // del progetto, e InfiniTalk anima il frame sincronizzando le labbra
-  // sull'audio vero. Stessa voce in tutte le scene, lip-sync incluso.
+  // del progetto, e un motore parlante (InfiniTalk se non se ne chiede un
+  // altro) anima il frame sincronizzando le labbra sull'audio vero. Stessa
+  // voce in tutte le scene, lip-sync incluso.
   if (modoAudio === "voce") {
-    // InfiniTalk anima volti umani: su un oggetto con la bocca fallisce o
-    // gli disegna una faccia. La strada giusta è il dialogo nativo.
+    // La presa parlata anima volti umani: su un oggetto con la bocca fallisce
+    // o gli disegna una faccia. La strada giusta è il dialogo nativo.
     if (stile.prodottoComeVolto) {
-      return { ok: false, status: 400, error: "Con l'oggetto parlante l'audio «voce standard» non funziona: InfiniTalk anima volti umani. Usa audio «parlata» — la bocca la anima il dialogo nativo del modello video (Veo)." };
+      return { ok: false, status: 400, error: "Con l'oggetto parlante l'audio «voce standard» non funziona: la presa parlata anima volti umani. Usa audio «parlata» — la bocca la anima il dialogo nativo del modello video (Veo)." };
     }
     if (!speech) {
       return { ok: false, status: 400, error: "Con l'audio «voce standard» la clip nasce dallo speech: scrivilo prima." };
+    }
+    // Il motore della presa. Uno chiesto vale solo se il catalogo lo dichiara
+    // parlante: un motore da clip qui farebbe una clip senza voce, o un
+    // rifiuto del fornitore dopo la prenotazione. Uno che non esiste si
+    // rifiuta, perché il nome sbagliato è un errore da vedere. Il motore del
+    // progetto non entra: è quello delle clip, non della presa parlata.
+    let parlante: Modello | null = null;
+    let avvisoMotore: string | null = null;
+    if (opts.modello != null && String(opts.modello).trim() !== "") {
+      const chiesto = await risolviModello({ kind: "video", richiesto: opts.modello });
+      if (!chiesto.ok) return { ok: false, status: 400, error: chiesto.error };
+      if (eParlante(chiesto.modello)) parlante = chiesto.modello;
+      else avvisoMotore = `«${chiesto.modello.label}» non fa parlare un'immagine su una voce: la presa parte con InfiniTalk.`;
+    }
+    if (!parlante) {
+      const base = await risolviModello({ kind: "video", richiesto: MODELLO_PARLANTE });
+      if (!base.ok) return { ok: false, status: 400, error: base.error };
+      parlante = base.modello;
     }
     // L'audio della scena: quello già generato, altrimenti si fa adesso con
     // la voce della scena (o del progetto). Se ElevenLabs non c'è, l'errore
@@ -653,9 +691,17 @@ export async function generaVideoScena(
       if (!sv.ok) return { ok: false, error: sv.error, status: 400 };
       audioUrl = sv.url;
     }
-    const testoVoce = promptVideo({
+    // Il tetto del prompt è quello del motore che parte: OmniHuman ne vuole
+    // 300, e un prompt tagliato in coda dal fornitore perde proprio le righe
+    // che il compressore tiene per ultime.
+    const maxVoce = tettoPromptParlante(parlante);
+    const montatoVoce = promptVideoDettaglio({
+      max: maxVoce,
       regia: [prompt, emozioneV, direttiveV].filter(Boolean).join("\n"),
       speech: null, // il labiale lo guida l'audio, non il testo nel prompt
+      // …ma la clip parla: senza, «nessuna battuta» diventava «muta» e il
+      // prompt chiedeva labbra sigillate al motore che fa il labiale.
+      parlaDallAudio: true,
       mani: maniScena,
       stileVideo: stile.video,
       selfie: ["ugc", "unboxing", "singing"].includes(stile.id),
@@ -664,13 +710,26 @@ export async function generaVideoScena(
       movimento: true,
     });
     const rv = await avviaVideoParlante({
-      imageUrl: String(sc.start_image_url), audioUrl, prompt: testoVoce,
+      imageUrl: String(sc.start_image_url), audioUrl, prompt: montatoVoce.testo,
       durataSecondi: durata,
       projectId: Number(sc.project_id), sceneId: sid, avatarId: avId,
       stile: stile.id, op: "clip_voce",
+      modello: parlante.id,
     });
     if (!rv.ok) return { ok: false, error: rv.error, status: 400 };
-    return { ok: true, job_id: rv.job_id, stima: rv.stima, residuo: rv.residuo, modello: rv.modello, voce: true };
+    return {
+      ok: true, job_id: rv.job_id, stima: rv.stima, residuo: rv.residuo, modello: rv.modello, voce: true,
+      avviso: [
+        avvisoMotore,
+        montatoVoce.sfora
+          ? `Il prompt resta oltre i ${maxVoce} caratteri di ${parlante.label} anche dopo aver accorciato tutto: il fornitore ne legge solo l'inizio.`
+          : montatoVoce.troncato
+          ? `La regia superava i ${maxVoce} caratteri di ${parlante.label}: è stata accorciata all'ultima frase intera.`
+          : montatoVoce.tolti.length
+            ? `Prompt oltre i ${maxVoce} caratteri di ${parlante.label}: ho compattato ${montatoVoce.tolti.join(", ")}.`
+            : null,
+      ].filter(Boolean).join(" ") || null,
+    };
   }
 
   // Il budget di parole e' un vincolo tecnico: oltre, il modello accelera il
@@ -694,6 +753,7 @@ export async function generaVideoScena(
     // «clip_doppiata» è il segno che il completamento legge: la clip arriva
     // in `ritocco`, non in `done`, e il ridoppio si accoda da solo.
     op: strada.strada === "doppiata" ? "clip_doppiata" : undefined,
+    personaggi: opts.personaggi,
   });
   if (!r.ok) return { ok: false, error: r.error, status: 400 };
   return {
