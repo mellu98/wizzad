@@ -7,7 +7,7 @@ import { MENU, PIEDE, sezioneDi } from "../lib/wizzad/menu";
 import { FORMATI, formato } from "../lib/wizzad/formati";
 import { avvisoDurata, dividi, minuti, promessaDiGuadagno, riepilogo, secondiDi } from "../lib/wizzad/copione";
 import { contoAd, costoJob, euro, stimaSuiSecondi, type RigaJob } from "../lib/wizzad/conto";
-import { avanzamento, azioni, statoDi, type ScenaUI } from "../lib/wizzad/scene";
+import { avanzamento, azioni, MOTIVO_VECCHIA, soloLettura, statoDi, type ScenaUI } from "../lib/wizzad/scene";
 import { blocco, iniziale, muovi, richiesta, riassunti, type StatoGuida } from "../lib/wizzad/guida";
 import { pathDelBrand, preparaAd } from "../lib/wizzad/crea";
 import { CARTELLE, cartellaDi, durata, filtra, origineDi } from "../lib/wizzad/libreria";
@@ -89,6 +89,12 @@ prova("con la clip: pronta", statoDi(S({ start_image_url: "u", video_url: "v", s
 prova("mentre genera: in lavorazione, anche se una clip vecchia c'è", statoDi(S({ video_url: "v", status: "generating" })) === "in_corso");
 prova("la clip senza fotogramma non si può fare, e dice perché", (azioni(S({})).find((a) => a.id === "video")!.motivo ?? "").includes("fotogramma"));
 prova("mentre genera non si rilancia niente", azioni(S({ status: "generating" })).every((a) => a.motivo));
+{
+  const vecchia = soloLettura(azioni(S({ start_image_url: "u", video_url: "v" })), true);
+  prova("un'ad fatta prima di wizzad non spende: ogni azione a pagamento è ferma e dice perché", vecchia.filter((a) => a.spende).every((a) => a.motivo === MOTIVO_VECCHIA));
+  prova("un'ad fatta prima di wizzad lascia cambiare la battuta", vecchia.find((a) => a.id === "battuta")!.motivo === null);
+  prova("un'ad di wizzad non viene toccata", JSON.stringify(soloLettura(azioni(S({})), false)) === JSON.stringify(azioni(S({}))));
+}
 prova("cambiare la battuta non spende", azioni(S({})).find((a) => a.id === "battuta")!.spende === false);
 prova("con la clip, il bottone dice «Rifai la clip»", azioni(S({ start_image_url: "u", video_url: "v" })).find((a) => a.id === "video")!.etichetta === "Rifai la clip");
 {

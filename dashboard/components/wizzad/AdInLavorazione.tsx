@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { Ad } from "@/lib/wizzad/dati";
 import { contoAd, euro } from "@/lib/wizzad/conto";
-import { avanzamento, azioni, ETICHETTA, statoDi, type Azione, type Ruolo, type ScenaUI, type Stato } from "@/lib/wizzad/scene";
+import { avanzamento, azioni, ETICHETTA, soloLettura, statoDi, type Azione, type Ruolo, type ScenaUI, type Stato } from "@/lib/wizzad/scene";
 import { MODELLO_OMNI } from "@/lib/wizzad/ripresa";
 import { formato as formatoDi } from "@/lib/wizzad/formati";
 import { minuti, parole, promessaDiGuadagno, secondiDi } from "@/lib/wizzad/copione";
@@ -203,7 +203,7 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
             </div>
             <div style={{ display: "flex", gap: 18, alignItems: "flex-start", flexWrap: "wrap" }}>
               <div className="wz-anteprima">
-                {sc.video_url ? <video src={sc.video_url} controls playsInline /> : sc.start_image_url ? <img src={sc.start_image_url} alt={`Fotogramma della scena ${ad.scene.indexOf(sc) + 1}`} /> : "Ancora niente: prima il fotogramma, poi la clip."}
+                {sc.video_url ? <video src={sc.video_url} controls playsInline /> : sc.start_image_url ? <img src={sc.start_image_url} alt={`Fotogramma della scena ${ad.scene.indexOf(sc) + 1}`} /> : (ruoloDi(sc)?.ruolo === "allunga" ? "Ancora niente: parte dalla fine della ripresa, senza fotogramma." : "Ancora niente: prima il fotogramma, poi la clip.")}
               </div>
               <div style={{ flex: 1, minWidth: 220, display: "flex", flexDirection: "column", gap: 14 }}>
                 <div>
@@ -225,11 +225,11 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <span className="wz-kicker">Solo questa clip</span>
               <div className="wz-azioni">
-                {azioni(sc, ruoloDi(sc)).map((a) => (
+                {soloLettura(azioni(sc, ruoloDi(sc)), !ad.wizzad).map((a) => (
                   <button key={a.id} className={`wz-chip${preventivo?.azione.id === a.id ? " on" : ""}`} disabled={!!a.motivo || !!lavoro} title={a.motivo ?? undefined} onClick={() => chiediPreventivo(a)}>{a.etichetta}</button>
                 ))}
               </div>
-              {azioni(sc, ruoloDi(sc)).filter((a) => a.motivo).slice(0, 1).map((a) => <span key={a.id} className="wz-nota">{a.etichetta}: {a.motivo}</span>)}
+              {soloLettura(azioni(sc, ruoloDi(sc)), !ad.wizzad).filter((a) => a.motivo).slice(0, 1).map((a) => <span key={a.id} className="wz-nota">{a.etichetta}: {a.motivo}</span>)}
               {preventivo && (
                 <div className="wz-preventivo">
                   <span>{preventivo.azione.etichetta}: {preventivo.euro == null ? "calcolo il costo…" : <>costa circa <b>{euro(preventivo.euro)}</b>.{preventivo.azione.nota ? ` ${preventivo.azione.nota}` : " Le altre scene non si toccano."}{preventivo.poi ? ` L'allungamento costa altri ${euro(preventivo.poi)}.` : ""}</>}</span>

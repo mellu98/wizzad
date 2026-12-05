@@ -66,6 +66,13 @@ export function azioni(s: ScenaUI, r: Ruolo = null): Azione[] {
   ];
 }
 
+/** Un'ad fatta prima di wizzad non ha la ricetta del formato: rifarne una
+ * clip andrebbe sul motore di default. Lì si guarda e si scarica, non si spende. */
+export const MOTIVO_VECCHIA = "Ad fatta prima di wizzad: qui si guarda e si scarica, non si rifà.";
+export function soloLettura(az: Azione[], vecchia: boolean): Azione[] {
+  return vecchia ? az.map((a) => (a.spende ? { ...a, motivo: MOTIVO_VECCHIA, nota: undefined } : a)) : az;
+}
+
 export function avanzamento(scene: ScenaUI[]): { pronte: number; totale: number; tutte: boolean } {
   const pronte = scene.filter((s) => statoDi(s) === "pronta").length;
   return { pronte, totale: scene.length, tutte: scene.length > 0 && pronte === scene.length };

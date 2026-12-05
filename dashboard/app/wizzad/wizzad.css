@@ -16,6 +16,8 @@
 body:has(.wz)::before, body:has(.wz)::after { display: none; }
 .wz { position: relative; z-index: 1; }
 .wz a.wz-scelta, .wz a.wz-card, .wz a.wz-scelta b { color: var(--ink); }
+/* I bottoni fatti con un link restano bianchi su nero: vince sul blu dei link. */
+.wz a.wz-btn { color: #fff; }
 .wz h3 { font-size: 15px; font-weight: 600; margin: 0; }
 
 /* Menu */

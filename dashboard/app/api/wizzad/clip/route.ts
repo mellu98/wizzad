@@ -26,6 +26,7 @@ export async function POST(req: Request) {
   if (!sc) return NextResponse.json({ ok: false, error: "Scena inesistente" }, { status: 404 });
   const pr = await sb.from("studio_projects").select("wizzad, avatar_id").eq("id", sc.project_id).eq("brand", BRAND).maybeSingle();
   const p = pr.data as { wizzad: { formato?: string } | null; avatar_id: number | null } | null;
+  if (!p?.wizzad) return NextResponse.json({ ok: false, error: "Ad fatta prima di wizzad: qui si guarda e si scarica, non si rifà." }, { status: 409 });
   const f = formatoDi(p?.wizzad?.formato);
 
   if (!f.ripresa || !p?.wizzad?.formato) {

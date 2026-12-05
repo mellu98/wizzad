@@ -209,7 +209,9 @@ export default function Guida({ avatar }: { avatar: Avatar[] }) {
               <div>
                 <span className="wz-kicker">Il riepilogo</span>
                 <div className="wz-righe">
-                  {[["Parte da", sums[0]], ["Formato", sums[1]], ["Copy", sums[2]], ["Scene", `${st.battute.length}, una per battuta`]].map(([k, v]) => (
+                  {[["Parte da", sums[0]], ["Formato", sums[1]], ["Copy", sums[2]], ...(f.ripresa
+                    ? [["Scene", `2: la ripresa (${f.ripresa.base} s) e l'allungamento (${f.ripresa.allunga} s)`], ["Durata", `${f.ripresa.base + f.ripresa.allunga} s di clip; il parlato ne occupa circa ${minuti(tot)}`]]
+                    : [["Scene", `${st.battute.length}, una per battuta`]])].map(([k, v]) => (
                     <div key={k} className="wz-riga" style={{ gridTemplateColumns: "80px minmax(0,1fr)" }}><span>{k}</span><span>{v}</span></div>
                   ))}
                 </div>

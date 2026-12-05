@@ -101,7 +101,7 @@ export default function Libreria({ voci, ads }: { voci: VoceLibreria[]; ads: AdI
                           {v.durata_s != null && <span>{durata(v.durata_s)}</span>}
                         </div>
                         <b>{v.titolo || codice(v.id)}</b>
-                        <small>{codice(v.id)} · {NOME_ORIGINE[origineDi(v.source)]}</small>
+                        <small>{v.titolo ? `${codice(v.id)} · ` : ""}{NOME_ORIGINE[origineDi(v.source)]}</small>
                       </button>
                     ))}
                   </div>
@@ -112,7 +112,7 @@ export default function Libreria({ voci, ads }: { voci: VoceLibreria[]; ads: AdI
               {!s ? <span className="wz-nota">Scegli una clip.</span> : (
                 <>
                   <b>{s.titolo || codice(s.id)}</b>
-                  <span className="wz-nota">{codice(s.id)}{s.durata_s != null ? ` · ${durata(s.durata_s)}` : ""}</span>
+                  <span className="wz-nota">{[s.titolo ? codice(s.id) : null, s.durata_s != null ? durata(s.durata_s) : null].filter(Boolean).join(" · ") || "—"}</span>
                   <div className="wz-righe">
                     {[["Cartella", CARTELLE.find((c) => c.id === cartellaDi(s.tipologia))?.nome ?? "—"], ["Da dove viene", NOME_ORIGINE[origineDi(s.source)]],
                       ["Parla", s.parlato == null ? "—" : s.parlato ? "Sì" : "No"], ["Luogo", s.luogo ?? "—"], ["Cosa dice", s.copione ?? "—"],
