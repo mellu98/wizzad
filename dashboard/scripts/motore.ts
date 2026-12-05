@@ -1942,7 +1942,18 @@ async function conto(c: Contesto): Promise<boolean> {
   if (generazioni.length === 0) throw new Fermo("Nessuna generazione: non c'è niente da contare.");
   const perCredito = await c.app.prezzoUnitario("kie", "credito", oggi());
   const segnate = new Map(s.jobs.map((j) => [j.id, j]));
-  const clipNellAd = new Map(esito.flatMap((x) => (x.job_id == null ? [] : [[x.job_id, x] as const])));
+  // Un rifacimento fallito lascia sulla scena la clip di prima, ma esito.json
+  // porta il job fallito: nell'ad c'è l'ultima generazione riuscita.
+  const riuscitaPer = (id: number | null) => {
+    const j = generazioni.find((g) => g.id === id);
+    if (!j || j.status === "done") return id;
+    const buone = generazioni.filter((g) => g.kind === "video" && g.status === "done" && g.scene_id === j.scene_id && segnate.get(g.id)?.comando !== "confronta");
+    return buone.length ? Math.max(...buone.map((g) => g.id)) : null;
+  };
+  const clipNellAd = new Map(esito.flatMap((x) => {
+    const id = x.video_url ? riuscitaPer(x.job_id) : null;
+    return id == null ? [] : [[id, x] as const];
+  }));
   const frameNellAd = new Set([
     ...esito.flatMap((x) => (x.frame_url ? [x.frame_url] : [])),
     ...generazioni.flatMap((g) => (clipNellAd.has(g.id) && g.input?.immagine_iniziale ? [g.input.immagine_iniziale] : [])),
@@ -1982,9 +1993,20 @@ async function conto(c: Contesto): Promise<boolean> {
   const { data: usi, error: erroreUsi } = await c.app.db().from("ai_usage").select("provider, cost_eur").eq("brand", c.brief.brand).gte("created_at", s.inizio);
   if (erroreUsi) throw new Fermo(`Non riesco a leggere ai_usage: ${erroreUsi.message}`);
   const altre = (usi ?? []) as { provider: string | null; cost_eur: number | null }[];
-  const montata = await readFile(path.join(c.cartella, "uscita", "montaggio.json"), "utf8")
-    .then((t) => JSON.parse(t) as { durata: number; file: string })
+  // La ripresa unica scrive il suo resoconto col nome dell'ad, le scene in montaggio.json.
+  const ripresa = Boolean(c.brief.omni?.ripresa);
+  const nome = `ad-${slug(c.brief.nome_ad)}`;
+  const resoconto = path.join(c.cartella, "uscita", ripresa ? `${nome}-montaggio.json` : "montaggio.json");
+  const montata = await readFile(resoconto, "utf8")
+    .then((t) => JSON.parse(t) as { durata: number; file?: string; ripresa?: string })
     .catch(() => null);
+  // Dopo un «allunga», il montaggio che c'è ha ancora la ripresa di prima.
+  const superata = montata?.ripresa
+    ? await Promise.all([stat(montata.ripresa), stat(resoconto)]).then(([video, fatto]) => video.mtimeMs > fatto.mtimeMs).catch(() => false)
+    : false;
+  const lAd = !montata ? "Ad non ancora montata: manca «monta»."
+    : superata ? "La ripresa è cambiata dopo l'ultimo montaggio: rilancia «monta»."
+    : `Ad montata: ${cifra(montata.durata)} s (${ripresa ? `${nome}.mp4` : path.basename(montata.file ?? "")}). Il montaggio gira sul Mac: 0 €.`;
 
   const tetto = c.modo === "vero" ? TETTO_VERO_EUR : TETTO_FINTO_EUR;
   const ultimo = saldi.at(-1);
@@ -1994,7 +2016,8 @@ async function conto(c: Contesto): Promise<boolean> {
     saldo = `Saldo Kie: da ${cifra(s.saldo_iniziale)} a ${cifra(ultimo)} crediti, ${cifra(sceso)} in meno: ${Math.abs(sceso - intero.crediti) < 0.5 ? "torna col conto riga per riga" : `NON torna col conto riga per riga (${cifra(intero.crediti)})`}.`;
   }
   const clipPerBattuta = new Map<number, VoceConto[]>();
-  for (const r of righe) if (r.comando === "clip" && r.battuta) clipPerBattuta.set(r.battuta, [...(clipPerBattuta.get(r.battuta) ?? []), r]);
+  // Nella ripresa unica la battuta 2 si genera (e si rifà) con «allunga».
+  for (const r of righe) if ((r.comando === "clip" || r.comando === "allunga") && r.battuta) clipPerBattuta.set(r.battuta, [...(clipPerBattuta.get(r.battuta) ?? []), r]);
   const rifatte = [...clipPerBattuta].filter(([, v]) => v.length > 1).sort(([a], [b]) => a - b);
   const unaSola = clipPerBattuta.size - rifatte.length;
   const sintesi = (nome: string, t: ReturnType<typeof totaleVoci>) => `| ${nome} | ${t.n} | ${cifra(t.crediti)} | ${euro(t.euro)} |`;
@@ -2002,7 +2025,7 @@ async function conto(c: Contesto): Promise<boolean> {
   const md = [
     `# Conto · ${c.brief.nome_ad}`,
     "",
-    montata ? `Ad montata: ${cifra(montata.durata)} s (${path.basename(montata.file)}). Il montaggio gira sul Mac: 0 €.` : "Ad non ancora montata: manca «monta».",
+    lAd,
     "",
     "## In breve",
     "",
@@ -2028,7 +2051,7 @@ async function conto(c: Contesto): Promise<boolean> {
     "",
     ...(rifatte.length === 0 ? ["Nessuna."] : [
       ...rifatte.map(([n, v]) => `- Battuta ${n}: ${v.length} generazioni; nell'ad c'è il job ${v.filter((r) => r.dove === "nell'ad").map((r) => r.g.id).join(", ") || "?"}, scartate ${v.filter((r) => r.dove !== "nell'ad").map((r) => `job ${r.g.id} (${euro(r.euro)})`).join(", ") || "nessuna"}.`),
-      `- Le altre ${unaSola} battute hanno una generazione sola: non sono state rigenerate.`,
+      ...(unaSola === 0 ? [] : [unaSola === 1 ? "- L'altra battuta ha una generazione sola: non è stata rigenerata." : `- Le altre ${unaSola} battute hanno una generazione sola: non sono state rigenerate.`]),
     ]),
     "",
     "## Fuori dal conto in euro",
