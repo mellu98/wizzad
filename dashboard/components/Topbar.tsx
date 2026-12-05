@@ -69,7 +69,9 @@ export default function Topbar({ title }: { title?: string }) {
   // stesso: la home pubblica chiamava le API dell'app ogni trenta secondi e
   // le vedevi fallire nella console del visitatore. Il controllo va qui
   // dentro, non solo davanti al return.
-  const inVetrina = sulSito(pathname);
+  // wizzad.ai ha la sua barra in alto (artefatto, componente «barra in alto»):
+  // la globale lì non si disegna, come sulla vetrina.
+  const inVetrina = sulSito(pathname) || pathname === "/wizzad" || (pathname ?? "").startsWith("/wizzad/");
 
   useEffect(() => {
     if (inVetrina) return;

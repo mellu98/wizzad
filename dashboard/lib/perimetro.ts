@@ -58,6 +58,8 @@ const sotto = (path: string, pref: string) => path === pref || path.startsWith(p
  */
 export const DENTRO: string[] = [
   "/studio", "/api/studio",
+  // wizzad.ai, tappa 2: le schermate nuove della fabbrica delle ads.
+  "/wizzad", "/api/wizzad",
   "/bibbia", "/api/bibbia",
   "/tools", "/api/tools",
   "/integrazioni", "/api/integrations", "/api/hermes/keys",

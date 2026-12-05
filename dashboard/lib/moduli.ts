@@ -52,7 +52,7 @@ export function moduloDiRotta(pathname: string): Modulo | null {
 
   if (["/clipping", "/api/clip"].some(p)) return "clipping";
 
-  if (["/studio", "/tools", "/bibbia"].some(p)) return "studio";
+  if (["/studio", "/tools", "/bibbia", "/wizzad", "/api/wizzad"].some(p)) return "studio";
 
   return null;
 }

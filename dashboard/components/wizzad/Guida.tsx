@@ -1,0 +1,239 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useReducer, useState } from "react";
+import { blocco, iniziale, muovi, PARTENZE, PASSI, riassunti, richiesta, type StatoGuida } from "@/lib/wizzad/guida";
+import { FORMATI, formato as formatoDi } from "@/lib/wizzad/formati";
+import { avvisoDurata, minuti, parole, promessaDiGuadagno, riepilogo, totale } from "@/lib/wizzad/copione";
+import { euro } from "@/lib/wizzad/conto";
+
+type Avatar = { id: number; name: string };
+
+const TESTE = [
+  ["Da dove parti?", "Il modo più sicuro è un video che funziona già. Se non ce l'hai, scegli un'altra strada."],
+  ["Che formato?", "Ogni formato ha la sua ricetta. Per ora il motore fa «Persona che parla»: gli altri arrivano uno alla volta."],
+  ["Prima il copy, poi le scene", "Una battuta per scena. Cambia quello che vuoi: se cambi una battuta, cambia solo la sua scena."],
+  ["Chi c'è, dove, come", "La ricetta dice chi c'è e dove sta. Qui scegli il resto: vale per tutte le scene."],
+];
+
+async function post(url: string, body: unknown) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  try { return await r.json(); } catch { return { ok: false, error: `HTTP ${r.status}` }; }
+}
+
+export default function Guida({ avatar }: { avatar: Avatar[] }) {
+  const router = useRouter();
+  const [st, fai] = useReducer(muovi, undefined, iniziale);
+  const [modifica, setModifica] = useState(-1);
+  const [caricando, setCaricando] = useState<string | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [creando, setCreando] = useState(false);
+  const f = formatoDi(st.formato);
+  const ferma = blocco(st);
+  const sums = riassunti(st);
+
+  async function carica(file: File) {
+    setErrore(null); setCaricando("Carico il video…");
+    try {
+      const firma = await post("/api/studio/upload", { azione: "firma", nome: file.name, content_type: file.type || "video/mp4" });
+      if (!firma.ok) throw new Error(firma.error ?? "caricamento non riuscito");
+      const su = await fetch(firma.url, { method: "PUT", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
+      if (!su.ok) throw new Error(su.status === 413 ? "il file è troppo grande" : `archivio HTTP ${su.status}`);
+      fai({ t: "video", video: { nome: file.name, path: firma.path }, trascrizione: "" });
+    } catch (e) {
+      setErrore(`Il video non si è caricato: ${e instanceof Error ? e.message : "errore"}.`);
+    } finally { setCaricando(null); }
+  }
+
+  async function trascrivi() {
+    if (!st.video) return;
+    setErrore(null); setCaricando("Trascrivo il video…");
+    const r = await post("/api/wizzad/trascrivi", { path: st.video.path });
+    setCaricando(null);
+    if (!r.ok) { setErrore(r.error ?? "Trascrizione non riuscita."); return; }
+    fai({ t: "video", video: st.video, trascrizione: r.testo ?? "" });
+  }
+
+  async function crea() {
+    setErrore(null); setCreando(true);
+    const r = await post("/api/wizzad/ad", richiesta(st));
+    if (!r.ok) { setCreando(false); setErrore(r.error ?? "L'ad non si è creata."); return; }
+    router.push(`/wizzad/ad/${r.id}`);
+  }
+
+  const volti = avatar.map((a) => ({ valore: `avatar:${a.id}`, etichetta: a.name }));
+  const opzioni = (id: string, base: string[]) => (id === "volto" ? volti : base.map((o) => ({ valore: o, etichetta: o })));
+  const tot = totale(st.battute);
+  const durata = st.passo >= 2 ? avvisoDurata(st.battute, f.secondi.min, f.secondi.max) : null;
+
+  return (
+    <div className="wz-guida">
+      <aside className="wz-passi">
+        <h1 style={{ fontSize: 24 }}>Nuova ad</h1>
+        <p className="wz-sub" style={{ margin: "0 0 10px" }}>Quattro scelte, una alla volta. Il resto lo preparo io.</p>
+        {PASSI.map((t, i) => (
+          <button key={t} className={`wz-passo${i === st.passo ? " cur" : i < st.passo ? " fatto" : ""}`} onClick={() => fai({ t: "vai", passo: i })} aria-current={i === st.passo ? "step" : undefined}>
+            <span className="wz-pallino">{i < st.passo ? "✓" : i + 1}</span>
+            <span><b style={{ fontSize: 14 }}>{t}</b><small>{i <= st.passo ? sums[i] : "Da fare"}</small></span>
+          </button>
+        ))}
+        <Link href="/wizzad" className="wz-nota" style={{ padding: "12px" }}>Esci: faccio da solo</Link>
+      </aside>
+
+      <section className="wz-card" style={{ display: "flex", flexDirection: "column", gap: 18, padding: 24 }}>
+        <div>
+          <span className="wz-kicker">Passo {st.passo + 1} di 4</span>
+          <h2 style={{ marginTop: 4 }}>{TESTE[st.passo][0]}</h2>
+          <p className="wz-sub" style={{ margin: "4px 0 0" }}>{TESTE[st.passo][1]}</p>
+        </div>
+
+        {st.passo === 0 && (
+          <>
+            <div className="wz-griglia">
+              {PARTENZE.map((p) => (
+                <button key={p.id} className={`wz-scelta${st.partenza === p.id ? " on" : ""}`} onClick={() => fai({ t: "partenza", partenza: p.id })} aria-pressed={st.partenza === p.id}>
+                  <b>{p.nome}</b><span>{p.testo}</span>{p.consigliato && <em className="wz-tag ok" style={{ fontStyle: "normal" }}>consigliato</em>}
+                </button>
+              ))}
+            </div>
+            {st.partenza === "video" && (
+              <div className="wz-caricamento">
+                <b>{st.video ? st.video.nome : "Scegli il video che ti piace"}</b>
+                <span className="wz-nota">Un'ad, un reel, una VSL. MP4 o MOV.</span>
+                <label className="wz-btn chiaro piccolo" style={{ cursor: "pointer" }}>
+                  {st.video ? "Scegli un altro file" : "Scegli il file"}
+                  <input type="file" accept="video/mp4,video/quicktime,video/*" hidden onChange={(e) => { const x = e.target.files?.[0]; if (x) carica(x); }} />
+                </label>
+                {st.video && (
+                  st.trascrizione
+                    ? <span className="wz-tag ok">✓ Trascritto: {parole(st.trascrizione)} parole, pronte per il copy</span>
+                    : <button className="wz-btn piccolo" onClick={trascrivi} disabled={!!caricando}>Trascrivi il video · crediti dell'abbonamento ElevenLabs</button>
+                )}
+                <span className="wz-nota">Del video di partenza prendo struttura e ritmo. Le sue clip restano materiale di studio: non vanno mai in onda.</span>
+              </div>
+            )}
+            {st.partenza === "copione" && (
+              <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="wz-nota">Incolla il testo, una battuta per riga. Al passo 3 lo ritrovi diviso, ognuna coi suoi secondi.</span>
+                <textarea rows={8} value={st.testo} onChange={(e) => fai({ t: "testo", testo: e.target.value })} placeholder="Incolla il copione, anche di un'ad che hai già fatto." />
+              </label>
+            )}
+            {st.partenza === "formato" && <p className="wz-nota">Al prossimo passo scegli il formato. Il copy lo scrivi al passo 3, battuta per battuta.</p>}
+          </>
+        )}
+
+        {st.passo === 1 && (
+          <>
+            <div className="wz-griglia">
+              {FORMATI.map((x) => (
+                <button key={x.id} className={`wz-scelta${st.formato === x.id ? " on" : ""}`} onClick={() => fai({ t: "formato", formato: x.id })} aria-pressed={st.formato === x.id}>
+                  <b style={{ display: "flex", gap: 8, alignItems: "center" }}>{x.nome}{x.attivo ? <em className="wz-tag ok" style={{ fontStyle: "normal" }}>{euro(x.costoMisurato)}</em> : <em className="wz-tag" style={{ fontStyle: "normal" }}>in arrivo</em>}</b>
+                  <span>{x.testo}</span>
+                </button>
+              ))}
+            </div>
+            <section aria-label="La ricetta del formato" style={{ background: "#F7F8FA", borderRadius: 14, padding: 16 }}>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 6 }}>
+                <span className="wz-kicker">La ricetta di «{f.nome}» · vale per tutta l'ad</span>
+                <span style={{ flex: 1 }} />
+                {f.varianti.map((v, i) => <button key={v} className={`wz-chip${st.variante === i ? " on" : ""}`} onClick={() => fai({ t: "variante", variante: i })}>{v}</button>)}
+              </div>
+              <div className="wz-righe">
+                {[["Chi c'è", f.ricetta.chi], ["Dove sta", f.ricetta.dove], ["Durata tipica", f.ricetta.durata], ["Pro", f.ricetta.pro], ["Contro", f.ricetta.contro]].map(([k, v]) => (
+                  <div key={k} className="wz-riga"><span>{k}</span><span>{v}</span></div>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {st.passo === 2 && (
+          <div className="wz-due">
+            <section className="wz-copione" aria-label="Il copione">
+              {st.battute.map((b, i) => (
+                <div key={i} className="wz-battuta">
+                  <span className="n">{i + 1}</span>
+                  <span className="blocco">{b.blocco}</span>
+                  <span>
+                    {modifica === i
+                      ? <textarea rows={3} value={b.testo} onChange={(e) => fai({ t: "battuta", i, testo: e.target.value })} aria-label={`Battuta ${i + 1}`} autoFocus />
+                      : <span style={{ fontSize: 14.5 }}>{b.testo || <em className="wz-nota">Da scrivere</em>}</span>}
+                    {promessaDiGuadagno(b.testo) && <span className="wz-avviso" style={{ display: "block", marginTop: 6 }}><b>È una promessa di guadagno: così non può uscire.</b> Riscrivila.</span>}
+                  </span>
+                  <span className="sec">{b.secondi} s<button className="wz-chip" onClick={() => setModifica(modifica === i ? -1 : i)}>{modifica === i ? "Fatto" : "Cambia"}</button></span>
+                </div>
+              ))}
+              <span className="wz-nota" style={{ paddingTop: 10 }}>Le scene nascono da qui: se cambi una battuta, cambia solo la sua scena.</span>
+            </section>
+            <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="wz-kicker">L'angolo</span>
+                <input value={st.angolo} onChange={(e) => fai({ t: "angolo", angolo: e.target.value })} placeholder="«Il modello è sbagliato, non tu»" />
+                <span className="wz-nota">Facoltativo. Resta scritto sull'ad.</span>
+              </label>
+              {st.partenza === "video" && st.trascrizione && <span className="wz-nota">Il testo viene dal video di partenza, diviso in battute. Riscrivilo con le nostre parole.</span>}
+              <div className="wz-card" style={{ background: "#F7F8FA", boxShadow: "none" }}>
+                <b>{riepilogo(st.battute)}</b>
+                <p className="wz-nota" style={{ margin: "4px 0 0" }}>«{f.nome}» sta fra {minuti(f.secondi.min)} e {minuti(f.secondi.max)}. Ora dura {minuti(tot)}.</p>
+              </div>
+              {durata && <span className="wz-avviso">{durata}</span>}
+            </aside>
+          </div>
+        )}
+
+        {st.passo === 3 && (
+          <div className="wz-due">
+            <section style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <div className="wz-riga"><span>La ricetta</span><span>{f.ricetta.chi}. {f.ricetta.dove}.</span></div>
+              {f.controlli.map((c) => {
+                const ops = opzioni(c.id, c.opzioni);
+                return (
+                  <div key={c.id} className="wz-riga" style={{ alignItems: "center" }}>
+                    <span>{c.etichetta}</span>
+                    <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {ops.length === 0 && <span className="wz-nota">Nessun volto nel progetto: <Link href="/studio/avatar">crealo nello Studio</Link>, poi torna qui.</span>}
+                      {ops.map((o) => <button key={o.valore} className={`wz-chip${st.scelte[c.id] === o.valore ? " on" : ""}`} onClick={() => fai({ t: "scelta", id: c.id, valore: o.valore })}>{o.etichetta}</button>)}
+                    </span>
+                  </div>
+                );
+              })}
+              <div className="wz-riga"><span>Continuità</span><span>Stesso volto, stesso posto, stessa luce e voce in tutte le scene. Poi ogni clip la cambi da sola.</span></div>
+            </section>
+            <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="wz-kicker">Il nome dell'ad</span>
+                <input value={st.nome} onChange={(e) => fai({ t: "nome", nome: e.target.value })} placeholder="SDM · persona che parla · 1" />
+              </label>
+              <div>
+                <span className="wz-kicker">Il riepilogo</span>
+                <div className="wz-righe">
+                  {[["Parte da", sums[0]], ["Formato", sums[1]], ["Copy", sums[2]], ["Scene", `${st.battute.length}, una per battuta`]].map(([k, v]) => (
+                    <div key={k} className="wz-riga" style={{ gridTemplateColumns: "80px minmax(0,1fr)" }}><span>{k}</span><span>{v}</span></div>
+                  ))}
+                </div>
+              </div>
+              <div className="wz-card" style={{ background: "#F5F8FF", boxShadow: "none" }}>
+                <b>Circa {euro(f.costoMisurato)} a video</b>
+                <p className="wz-nota" style={{ margin: "4px 0 0" }}>Misurato sull'ultima ad vera di questo formato. Creare l'ad non spende niente: ogni clip ti mostra il suo costo prima di farla.</p>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {errore && <span className="wz-errore" role="alert">{errore}</span>}
+        {caricando && <span className="wz-nota" role="status">{caricando}</span>}
+
+        <div className="wz-piedeguida">
+          {st.passo > 0 && <button className="wz-btn chiaro" onClick={() => { setModifica(-1); fai({ t: "indietro" }); }}>Indietro</button>}
+          <span className="spazio" />
+          {ferma && <span className="wz-nota">{ferma}</span>}
+          {st.passo < 3
+            ? <button className="wz-btn" disabled={!!ferma || !!caricando} onClick={() => { setModifica(-1); fai({ t: "avanti" }); }}>{["Avanti: il formato", "Avanti: il copy", "Avanti: chi e dove"][st.passo]}</button>
+            : <button className="wz-btn blu" disabled={!!ferma || creando} onClick={crea}>{creando ? "Creo l'ad…" : "Crea l'ad e apri le scene · 0 €"}</button>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export type { StatoGuida };
