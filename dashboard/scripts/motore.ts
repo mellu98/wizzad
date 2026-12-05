@@ -49,7 +49,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { durataFuoriLimiti, eParlante } from "../lib/studio/modelli-input";
 import type { Modello } from "../lib/studio/models";
-import { FRASE_CAMPIONE, fileCampione, inputCampione, MODELLO_CAMPIONI, ordineCampioni, STIMA_PRIMA_CREDITI, TETTO_CAMPIONI_EUR, videoCampioni, VOCI_CAMPIONE, type VoceCampione } from "./motore/campioni";
+import { FRASE_CAMPIONE, fileCampione, inputCampione, MODELLO_CAMPIONI, ordineCampioni, SECONDI_MIN_CAMPIONE, STIMA_PRIMA_CREDITI, TETTO_CAMPIONI_EUR, videoCampioni, VOCI_CAMPIONE, type VoceCampione } from "./motore/campioni";
 import { AMBIENTAZIONE_FINTA, COPIONE_FINTO, COPIONE_RIPRESA_FINTO, MONTAGGIO_FINTO, REGIE_FINTE } from "./motore/claude-finto";
 import { durata as durataFile } from "./motore/media";
 import { AD_MAX, AD_MIN, infoVideo, montaAd, paroleDelCopione, type BattutaMontaggio } from "./motore/monta";
@@ -1985,9 +1985,15 @@ async function voceNuova(c: Contesto): Promise<boolean> {
 
 type RigaCampione = Extract<RigaRegistro, { tipo: "campione-voce" }>;
 
+/** Un file quasi vuoto non è un campione pronto: la spesa resta, la voce si rifà. */
+const comeVa = (r: RigaCampione): RigaCampione =>
+  r.stato === "pronto" && r.secondi != null && r.secondi < SECONDI_MIN_CAMPIONE
+    ? { ...r, stato: "fallito", errore: `audio quasi vuoto (${cifra(r.secondi)} s)` }
+    : r;
+
 /** Le righe dei campioni di questo modo e brand; con `dal`, solo da quel momento. */
 const righeCampioni = (registro: RigaRegistro[], c: Contesto, dal: string | null): RigaCampione[] =>
-  registro.flatMap((r) => (r.tipo === "campione-voce" && r.modo === c.modo && r.brand === c.brief.brand && (dal == null || r.t >= dal) ? [r] : []));
+  registro.flatMap((r) => (r.tipo === "campione-voce" && r.modo === c.modo && r.brand === c.brief.brand && (dal == null || r.t >= dal) ? [comeVa(r)] : []));
 
 /** L'ultima riga scritta per ogni chiave (il task o la voce). */
 const ultimePer = (righe: RigaCampione[], chiave: (r: RigaCampione) => string) => new Map(righe.map((r) => [chiave(r), r]));
@@ -2026,10 +2032,10 @@ async function chiudiCampione(c: Contesto, r: RigaCampione, stimaEuro: number): 
       const crediti = s.crediti ?? null;
       const k = await c.app.costoReale({ provider: "kie", giorno: oggi(), euroDalProvider: null, crediti });
       await c.app.consolida(r.spend_id, k.eur, k.nota, k.eur ?? stimaEuro);
-      const riga: RigaCampione = {
+      const riga = comeVa({
         ...r, t: new Date().toISOString(), stato: wav ? "pronto" : "fallito",
         secondi, crediti, euro: k.eur, file: wav ? file : null, ...(wav ? {} : { errore: "nessun file WAV" }),
-      };
+      });
       await annota(c, riga);
       return riga;
     }
@@ -2259,13 +2265,13 @@ async function conto(c: Contesto): Promise<boolean> {
     n: generate.n + totCampioni.n, crediti: generate.crediti + totCampioni.crediti,
     euro: generate.euro + totCampioni.euro, senzaPrezzo: generate.senzaPrezzo + totCampioni.senzaPrezzo,
   };
-  const saldi: number[] = [];
+  const saldi: { t: number; crediti: number }[] = [];
   const vociAd = { n: 0, caratteri: 0 };
   const vociPrima = { n: 0, caratteri: 0 };
   const cambi: Extract<RigaRegistro, { tipo: "cambio-voce" }>[] = [];
   for (const r of registro) {
     if (r.tipo === "avviati" || r.modo !== c.modo || r.brand !== c.brief.brand) continue;
-    if (r.tipo === "saldo" && r.t >= s.inizio && r.crediti != null) saldi.push(r.crediti);
+    if (r.tipo === "saldo" && r.t >= s.inizio && r.crediti != null) saldi.push({ t: Date.parse(r.t), crediti: r.crediti });
     if (r.tipo === "voce") {
       const v = r.t >= s.inizio ? vociAd : vociPrima;
       v.n += 1;
@@ -2298,11 +2304,18 @@ async function conto(c: Contesto): Promise<boolean> {
     : `Ad montata: ${cifra(montata.durata)} s (${ripresa ? `${nome}.mp4` : path.basename(montata.file ?? "")}). Il montaggio gira sul Mac: 0 €.`;
 
   const tetto = c.modo === "vero" ? TETTO_VERO_EUR : TETTO_FINTO_EUR;
-  const ultimo = saldi.at(-1);
+  const ultimo = saldi.at(-1)?.crediti;
   let saldo = "Saldo Kie: non registrato, nessun riscontro.";
   if (s.saldo_iniziale != null && ultimo != null) {
-    const sceso = s.saldo_iniziale - ultimo;
-    saldo = `Saldo Kie: da ${cifra(s.saldo_iniziale)} a ${cifra(ultimo)} crediti, ${cifra(sceso)} in meno: ${Math.abs(sceso - intero.crediti) < 0.5 ? "torna col conto riga per riga" : `NON torna col conto riga per riga (${cifra(intero.crediti)})`}.`;
+    // Un saldo che sale fra due letture è una ricarica: quello speso lì in mezzo si somma alla salita.
+    const spesiFra = (da: number, a: number) =>
+      [...righe.map((r) => ({ f: r.g.finished_at, k: r.crediti })), ...campioni.map((r) => ({ f: r.t, k: r.crediti }))]
+        .reduce((t, x) => (x.f && Date.parse(x.f) > da && Date.parse(x.f) <= a ? t + (x.k ?? 0) : t), 0);
+    const letture = [{ t: Date.parse(s.inizio), crediti: s.saldo_iniziale }, ...saldi];
+    const ricariche = letture.slice(1).reduce((t, b, i) => (b.crediti > letture[i].crediti ? t + b.crediti - letture[i].crediti + spesiFra(letture[i].t, b.t) : t), 0);
+    const sceso = s.saldo_iniziale + ricariche - ultimo;
+    const conRicarica = ricariche > 0 ? `, con circa ${cifra(ricariche, 0)} crediti di ricarica nel mezzo (dedotta dal saldo)` : "";
+    saldo = `Saldo Kie: da ${cifra(s.saldo_iniziale)} a ${cifra(ultimo)} crediti${conRicarica}, ${cifra(sceso)} spesi: ${Math.abs(sceso - intero.crediti) < 0.5 ? "torna col conto riga per riga" : `NON torna col conto riga per riga (${cifra(intero.crediti)})`}.`;
   }
   const clipPerBattuta = new Map<number, VoceConto[]>();
   // Nella ripresa unica la battuta 2 si genera (e si rifà) con «allunga».

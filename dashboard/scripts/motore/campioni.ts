@@ -11,6 +11,8 @@ export const MODELLO_CAMPIONI = "google/gemini-3-8-flash-tts";
 export const FRASE_CAMPIONE = "Non capisco perché chi vende online non ci sia ancora arrivato.";
 /** Il tetto approvato per questa prova (05/12/2026): oltre, serve un nuovo sì. */
 export const TETTO_CAMPIONI_EUR = 0.3;
+/** Sotto questa durata Kie ha consegnato un file quasi vuoto (visto il 05/12: 0,05 s): pagato, ma da rifare. La frase ne chiede tre o quattro. */
+export const SECONDI_MIN_CAMPIONE = 1.5;
 /** Senza ancora un campione pagato, la stima di uno per eccesso, in crediti. */
 export const STIMA_PRIMA_CREDITI = 2;
 const STILE = "Native Italian speaker, about forty years old, warm, direct and confident, brisk conversational pace, neutral standard Italian accent, talking to a phone camera.";
