@@ -58,7 +58,11 @@ def controlla(out,spec,rs,clips,N):
     sil=np.convolve(np.abs(v),np.ones(2400)/2400,'same')<0.01;run_=0;mx=0
     for x in sil:
         run_=run_+1 if x else 0;mx=max(mx,run_)
-    ck('pause della voce',mx/SR<=1.2,f'pausa più lunga {mx/SR:.2f} s (max 1.2)',grave=False)
+    # Col rumore di fondo la traccia non scende mai a zero: la pausa vera si legge anche fra le parole.
+    buco,dopo=max(((ws[i+1][1]-ws[i][2],ws[i][2]) for i in range(len(ws)-1)),default=(0,0))
+    pausa=max(mx/SR,buco)
+    dove=f', dopo {dopo:.1f} s' if buco>=mx/SR and buco>0 else ''
+    ck('pause della voce',pausa<=1.2,f'pausa più lunga {pausa:.2f} s{dove} (max 1.2)',grave=False)
     bd=run('ffmpeg','-nostats','-i',f'{out}/{name}-senza-sottotitoli.mp4','-vf','blackdetect=d=0.2:pix_th=0.05','-an','-f','null','-')
     ck('nessun fotogramma nero','black_start' not in bd.stderr,'ok' if 'black_start' not in bd.stderr else bd.stderr.split('black_start')[1][:40])
     json.dump(R,open(f'{out}/qc.json','w'),ensure_ascii=False,indent=1)

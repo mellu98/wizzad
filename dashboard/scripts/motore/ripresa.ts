@@ -12,7 +12,7 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -515,6 +515,15 @@ export async function montaRipresa(o: {
     const file = path.join(o.uscita, `${o.nome}.mp4`);
     const file_senza = path.join(o.uscita, `${o.nome}-senza-sottotitoli.mp4`);
     const qcFile = path.join(o.uscita, `${o.nome}-qc.md`);
+    // L'ad di prima non si perde: come le clip rifatte, resta accanto col suo orario.
+    if (existsSync(file)) {
+      const prima = `${o.nome}-prima-${Date.now()}`;
+      for (const coda of [".mp4", "-senza-sottotitoli.mp4", "-qc.md", "-montaggio.json"]) {
+        const vecchio = path.join(o.uscita, `${o.nome}${coda}`);
+        if (existsSync(vecchio)) await rename(vecchio, path.join(o.uscita, `${prima}${coda}`));
+      }
+      console.log(`L'ad di prima resta in uscita/${prima}.mp4.`);
+    }
     await copyFile(path.join(resa, `${o.nome}-con-sottotitoli.mp4`), file);
     await copyFile(path.join(resa, `${o.nome}-senza-sottotitoli.mp4`), file_senza);
     await copyFile(path.join(resa, "qc.md"), qcFile);
