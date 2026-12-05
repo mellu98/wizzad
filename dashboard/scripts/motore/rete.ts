@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { rispostaClaudeFinta } from "./claude-finto";
-import { allineamentoFinto, durata, immagineFinta, lipsyncFinto, videoAllungatoFinto, videoMutoFinto, videoNativoFinto, videoParlanteFinto, voceCambiataFinta, voceFinta } from "./media";
+import { allineamentoFinto, durata, immagineFinta, lipsyncFinto, videoAllungatoFinto, videoMutoFinto, videoNativoFinto, videoParlanteFinto, voceCambiataFinta, voceFinta, voceFintaWav } from "./media";
 
 export type ModoRete = "finto" | "vero";
 
@@ -97,6 +97,13 @@ const VOCI_OMNI = new Set([
 ]);
 /** I campi dell'input di Gemini Omni 1.2 Flash: un altro campo farebbe rifiutare il task. */
 const CAMPI_OMNI = new Set(["prompt", "duration", "aspect_ratio", "resolution", "seeds", "image_urls", "character_ids", "first_frame_url", "last_frame_url", "video_list"]);
+/** Gemini TTS (solo voce, WAV): i due modelli di Kie e i loro campi (docs.kie.ai, 05/12/2026). */
+const MODELLI_TTS = new Set(["google/gemini-3-8-flash-tts", "google/gemini-3-8-flash-lite-tts"]);
+const CAMPI_TTS = new Set(["temperature", "speakers", "filler_words", "dialogue_turns"]);
+/** Crediti finti al secondo di audio: 1260 crediti per milione di token, circa 32 token al secondo. */
+const TTS_FINTO_AL_SECONDO = 0.0403;
+/** Le 30 voci che Omni e Gemini TTS hanno in comune, come le scrive il TTS. */
+const VOCI_TTS = new Set([...VOCI_OMNI].map((v) => v[0].toUpperCase() + v.slice(1)));
 const OMNI_VOCE = "/api/v1/omni/audio/create";
 const OMNI_PERSONAGGIO = "/api/v1/omni/character/create";
 
@@ -146,6 +153,31 @@ function difettoEstensione(input: Record<string, unknown>, sorgente: TaskFinto |
   if (imm != null && (!Array.isArray(imm) || imm.length > 3 || imm.some((x) => typeof x !== "string"))) return "image_urls: una lista di al massimo 3 indirizzi";
   const p = typeof input.prompt === "string" ? input.prompt : "";
   if (p.length < 1 || p.length > 20000) return "prompt: da 1 a 20000 caratteri";
+  return null;
+}
+
+/** Cosa non va in un task Gemini TTS: il finto rifiuta quello che il vero rifiuterebbe. */
+function difettoTts(input: Record<string, unknown>): string | null {
+  const estranei = Object.keys(input).filter((k) => !CAMPI_TTS.has(k));
+  if (estranei.length) return `campi che Gemini TTS non conosce: ${estranei.join(", ")}`;
+  const t = input.temperature;
+  if (t != null && (typeof t !== "number" || t < 0 || t > 2)) return "temperature: da 0 a 2";
+  const parlanti = input.speakers;
+  if (!Array.isArray(parlanti) || parlanti.length < 1) return "speakers: almeno un parlante";
+  const ids = new Set<string>();
+  for (const p of parlanti as Record<string, unknown>[]) {
+    const id = String(p?.speaker_id ?? "");
+    if (!/^Speaker \d+$/.test(id)) return `speaker_id: «Speaker N», non «${id}»`;
+    // facoltativa per il vero (parlerebbe la voce di default): qui il motore la manda sempre
+    if (!VOCI_TTS.has(String(p?.voice_name ?? ""))) return `voice_name mancante o sconosciuta: ${String(p?.voice_name)}`;
+    ids.add(id);
+  }
+  const turni = input.dialogue_turns;
+  if (!Array.isArray(turni) || turni.length < 1) return "dialogue_turns: almeno una battuta";
+  for (const d of turni as Record<string, unknown>[]) {
+    if (!ids.has(String(d?.speaker_id ?? ""))) return "dialogue_turns: speaker_id non dichiarato in speakers";
+    if (typeof d?.text !== "string" || !d.text.trim() || d.text.length > 10000) return "dialogue_turns: text da 1 a 10000 caratteri";
+  }
   return null;
 }
 
@@ -399,6 +431,14 @@ export async function installaRete(o: OpzioniRete): Promise<Rete> {
       omni = { risoluzione: sorgente.risoluzione!, secondi: sorgente.secondi! + nuovi };
       // come il vero: si pagano solo i secondi nuovi
       crediti = nuovi * costoOmni(omni.risoluzione);
+    } else if (MODELLI_TTS.has(modello)) {
+      const difetto = difettoTts(input);
+      if (difetto) return { r: json(200, { code: 422, msg: difetto, data: null }), nota: `${modello} · rifiutato: ${difetto}` };
+      tipo = "voce";
+      rel = `uscite/${id}.wav`;
+      const testo = (input.dialogue_turns as { text: string }[]).map((d) => d.text).join(" ");
+      const v = await voceFintaWav(path.join(finti, rel), testo);
+      crediti = Math.ceil(v.secondi * TTS_FINTO_AL_SECONDO * 100) / 100;
     } else if (/gemini-omni/i.test(modello)) {
       // Gemini Omni: la voce la fa il motore (audio nativo) dalla battuta
       // scritta nel prompt. Il finto la legge da lì, e rifiuta quello che il

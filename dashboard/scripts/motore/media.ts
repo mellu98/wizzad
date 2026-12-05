@@ -94,6 +94,18 @@ export async function voceFinta(out: string, testo: string): Promise<{ secondi: 
   }
 }
 
+/** La stessa voce finta in WAV a 16 bit e 24 kHz, come i file di Gemini TTS. */
+export async function voceFintaWav(out: string, testo: string): Promise<{ secondi: number; sintetica: boolean }> {
+  const mp3 = `${out}.mp3`;
+  try {
+    const v = await voceFinta(mp3, testo);
+    await ffmpeg(["-i", mp3, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", out]);
+    return { secondi: await durata(out), sintetica: v.sintetica };
+  } finally {
+    await rm(mp3, { force: true });
+  }
+}
+
 /** La voce «cambiata» della prova a costo zero: stesse parole e stessi tempi, timbro più grave. */
 export async function voceCambiataFinta(ingresso: string, out: string): Promise<void> {
   await ffmpeg([

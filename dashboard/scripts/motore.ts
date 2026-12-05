@@ -18,6 +18,10 @@
 // «voce-nuova» (solo ripresa unica) fa ridire l'audio della ripresa alla voce di
 // brief.json con ElevenLabs e rimonta una versione a parte: immagini, tagli e
 // sottotitoli restano quelli. Non entra in «tutto».
+// «campioni-voce» fa dire la stessa frase alle 30 voci di Omni con Gemini TTS di
+// Kie, solo voce: uscita/voci-campione.mp4 (i WAV in voci-campione/). Rilanciato fa
+// solo quelle che mancano, con --nuovo tutte, con --max-task N le prime N che
+// mancano. Non entra in «tutto».
 // «conto» scrive uscita/conto.md: ogni generazione con motore, secondi e costo.
 // «stato» dice a che punto si è; «tutto» li fa in fila, senza confronto (solo nella prova finta).
 //
@@ -45,6 +49,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { durataFuoriLimiti, eParlante } from "../lib/studio/modelli-input";
 import type { Modello } from "../lib/studio/models";
+import { FRASE_CAMPIONE, fileCampione, inputCampione, MODELLO_CAMPIONI, ordineCampioni, STIMA_PRIMA_CREDITI, TETTO_CAMPIONI_EUR, videoCampioni, VOCI_CAMPIONE, type VoceCampione } from "./motore/campioni";
 import { AMBIENTAZIONE_FINTA, COPIONE_FINTO, COPIONE_RIPRESA_FINTO, MONTAGGIO_FINTO, REGIE_FINTE } from "./motore/claude-finto";
 import { durata as durataFile } from "./motore/media";
 import { AD_MAX, AD_MIN, infoVideo, montaAd, paroleDelCopione, type BattutaMontaggio } from "./motore/monta";
@@ -67,12 +72,12 @@ const TETTO_VERO_EUR = 7;
 const MODELLO_CAMBIO_VOCE = "eleven_multilingual_sts_v2";
 const CREDITI_CAMBIO_VOCE_AL_MINUTO = 1000;
 
-const COMANDI = ["prepara", "scene", "voci", "immagini", "confronta", "personaggio", "clip", "allunga", "monta", "voce-nuova", "conto", "stato", "tutto"] as const;
+const COMANDI = ["prepara", "scene", "voci", "immagini", "confronta", "personaggio", "clip", "allunga", "monta", "voce-nuova", "campioni-voce", "conto", "stato", "tutto"] as const;
 type Comando = (typeof COMANDI)[number];
 
 /** Quante generazioni Kie può avviare ogni comando, al massimo: il piano lo stringe ancora. */
 const TETTO_TASK: Record<Comando, number> = {
-  prepara: 1, scene: 0, voci: 0, immagini: 20, confronta: 3, personaggio: 0, clip: 20, allunga: 1, monta: 0, "voce-nuova": 0, conto: 0, stato: 0, tutto: 100,
+  prepara: 1, scene: 0, voci: 0, immagini: 20, confronta: 3, personaggio: 0, clip: 20, allunga: 1, monta: 0, "voce-nuova": 0, "campioni-voce": 30, conto: 0, stato: 0, tutto: 100,
 };
 
 /**
@@ -517,6 +522,12 @@ async function caricaApp() {
     cambiaVoce: elevenAudio.cambiaVoce,
     carica: archivio.carica,
     percorsoPrivato: archivio.percorsoPrivato,
+    kieCreateTask: providers.kieCreateTask,
+    kieStato: providers.kieStato,
+    prenota: budget.prenota,
+    consolida: budget.consolida,
+    rilascia: budget.rilascia,
+    costoReale: listino.costoReale,
     rotte: { avatar: avatar.POST, progetto: progetto.POST, importa: importa.POST, scene: scene.POST },
   };
 }
@@ -580,6 +591,12 @@ type RigaRegistro =
     modello: string; secondi: number; crediti: number | null;
     /** La ripresa usata, la sua impronta di allora e la versione montata. */
     ripresa: string; originale: string; file: string;
+  }
+  | {
+    /** Una voce di Omni detta da Gemini TTS: una riga quando parte, una quando si chiude. */
+    tipo: "campione-voce"; t: string; modo: ModoRete; brand: string; voce: string; numero: number; modello: string;
+    stato: "avviato" | "pronto" | "fallito"; task_id: string; spend_id: number;
+    secondi?: number | null; crediti: number | null; euro: number | null; file: string | null; errore?: string;
   };
 
 const fileRegistro = (cartella: string) => path.join(cartella, "registro-spese.jsonl");
@@ -1964,6 +1981,145 @@ async function voceNuova(c: Contesto): Promise<boolean> {
   return stampaRipresa(c, m, p.durata);
 }
 
+// ── campioni-voce: le 30 voci di Omni, solo voce (Gemini TTS di Kie) ─────────
+
+type RigaCampione = Extract<RigaRegistro, { tipo: "campione-voce" }>;
+
+/** Le righe dei campioni di questo modo e brand; con `dal`, solo da quel momento. */
+const righeCampioni = (registro: RigaRegistro[], c: Contesto, dal: string | null): RigaCampione[] =>
+  registro.flatMap((r) => (r.tipo === "campione-voce" && r.modo === c.modo && r.brand === c.brief.brand && (dal == null || r.t >= dal) ? [r] : []));
+
+/** L'ultima riga scritta per ogni chiave (il task o la voce). */
+const ultimePer = (righe: RigaCampione[], chiave: (r: RigaCampione) => string) => new Map(righe.map((r) => [chiave(r), r]));
+
+/** Aspetta un campione già partito e lo chiude: scarica il WAV e scrive il costo vero. */
+async function chiudiCampione(c: Contesto, r: RigaCampione, stimaEuro: number): Promise<RigaCampione> {
+  const scadenza = Date.now() + 3 * 60_000;
+  for (;;) {
+    // Prima si aspetta e poi si legge: un task appena creato può non risultare ancora.
+    await pausa(c.modo === "finto" ? 500 : 5_000);
+    const s = await c.app.kieStato(r.task_id);
+    // Un «fallito» senza il campo crediti è la lettura andata male, non il task:
+    // la prenotazione resta e il campione si riprende, non si ripaga.
+    if (s.stato === "fallito" && s.crediti !== undefined) {
+      const errore = s.error ?? "fallito";
+      let euroSpesi: number | null = null;
+      if (s.crediti) {
+        const k = await c.app.costoReale({ provider: "kie", giorno: oggi(), euroDalProvider: null, crediti: s.crediti });
+        await c.app.consolida(r.spend_id, k.eur, k.nota, k.eur ?? stimaEuro);
+        euroSpesi = k.eur;
+      } else await c.app.rilascia(r.spend_id, errore);
+      const riga: RigaCampione = { ...r, t: new Date().toISOString(), stato: "fallito", errore, crediti: s.crediti, euro: euroSpesi };
+      await annota(c, riga);
+      return riga;
+    }
+    if (s.stato === "completato") {
+      const url = s.urls?.[0];
+      const file = path.join(c.cartella, fileCampione(VOCI_CAMPIONE[r.numero - 1]));
+      let wav = false;
+      if (url) {
+        await scarica(url, file); // se lo scarico cade, la riga resta «avviato» e si riprende
+        const b = await readFile(file);
+        wav = b.length > 1000 && b.subarray(0, 4).toString() === "RIFF" && b.subarray(8, 12).toString() === "WAVE";
+      }
+      const secondi = wav ? await durataFile(file).catch(() => null) : null;
+      const crediti = s.crediti ?? null;
+      const k = await c.app.costoReale({ provider: "kie", giorno: oggi(), euroDalProvider: null, crediti });
+      await c.app.consolida(r.spend_id, k.eur, k.nota, k.eur ?? stimaEuro);
+      const riga: RigaCampione = {
+        ...r, t: new Date().toISOString(), stato: wav ? "pronto" : "fallito",
+        secondi, crediti, euro: k.eur, file: wav ? file : null, ...(wav ? {} : { errore: "nessun file WAV" }),
+      };
+      await annota(c, riga);
+      return riga;
+    }
+    if (Date.now() > scadenza) return r;
+  }
+}
+
+/**
+ * La stessa frase detta dalle 30 voci di Omni, per sceglierne una senza rifare
+ * video. Ogni campione si prenota sul tetto AI, parte, si aspetta e si chiude
+ * col costo vero prima del successivo; quello già partito si riprende, non si ripaga.
+ */
+async function campioniVoce(c: Contesto): Promise<boolean> {
+  const s = richiediStato(c);
+  // Nel finto ogni «prepara» ricomincia; nel vero un campione pagato resta pagato.
+  const dal = c.modo === "finto" ? s.inizio : null;
+  const prima = righeCampioni(await leggiRegistro(c.cartella), c, dal);
+  const perCredito = await c.app.prezzoUnitario("kie", "credito", oggi());
+  if (perCredito == null) throw new Fermo("Il credito Kie non è a listino: quanto costano i campioni non si sa.");
+  const perTask = [...ultimePer(prima, (r) => r.task_id).values()];
+  const perVoce = ultimePer(prima, (r) => r.voce);
+  const misurati = perTask.flatMap((r) => (r.stato === "pronto" && r.crediti != null ? [r.crediti] : []));
+  const stimaCrediti = misurati.length ? Math.max(0.1, Math.ceil(Math.max(...misurati) * 150) / 100) : STIMA_PRIMA_CREDITI;
+  const stimaEuro = stimaCrediti * perCredito;
+  const aperti = [...perVoce.values()].filter((r) => r.stato === "avviato");
+  const daFare: VoceCampione[] = [];
+  for (const v of ordineCampioni()) {
+    const r = perVoce.get(v.nome);
+    if (r?.stato === "avviato") continue;
+    if (!c.arg.nuovo && r?.stato === "pronto" && r.file && (await dimensione(r.file)) > 0) continue;
+    daFare.push(v);
+  }
+  const lotto = daFare.slice(0, c.rete.consentiAltri(daFare.length));
+  const speso = perTask.reduce((t, r) => t + (r.stato === "avviato" ? stimaEuro : r.euro ?? 0), 0);
+  if (speso + lotto.length * stimaEuro > TETTO_CAMPIONI_EUR + 1e-9) {
+    throw new Fermo(`Con ${lotto.length} campioni si arriva a ${euro(speso + lotto.length * stimaEuro)}, oltre i ${euro(TETTO_CAMPIONI_EUR)} approvati per le voci: serve un nuovo sì.`);
+  }
+  let conferma: Conferma | null = null;
+  if (lotto.length) {
+    conferma = await preventivo(c, [{
+      cosa: `${lotto.length} campioni di voce con ${MODELLO_CAMPIONI}, la stessa frase («${FRASE_CAMPIONE}»)`,
+      euro: lotto.length * stimaEuro,
+      nota: misurati.length ? "sul più caro già pagato, +50%" : "stima per eccesso: nessun campione ancora pagato",
+    }], { comando: "campioni-voce", previsti: lotto.length, riserva: lotto.length * stimaEuro });
+    if (!conferma) return true;
+  } else console.log(`Nessun campione nuovo da far partire${aperti.length ? `, ${aperti.length} da riprendere` : ""}.`);
+  for (const r of aperti) console.log(`  ripreso ${r.voce}: ${(await chiudiCampione(c, r, stimaEuro)).stato}`);
+  if (conferma) {
+    await istantaneaSaldo(c, "prima dei campioni di voce");
+    const partiti = c.rete.taskAvviati();
+    let diFila = 0;
+    try {
+      for (const v of lotto) {
+        const p = await c.app.prenota(stimaEuro, { provider: "kie", kind: "audio", ref: `campione:${v.nome}`, note: MODELLO_CAMPIONI });
+        if (!p.ok) throw new Fermo(`Il tetto AI del brand non lascia partire il campione ${v.nome}: ${p.error}`);
+        const t = await c.app.kieCreateTask(MODELLO_CAMPIONI, inputCampione(v.nome));
+        if (!t.ok) {
+          await c.app.rilascia(p.spendId, t.error);
+          throw new Fermo(`Il campione ${v.nome} non è partito: ${t.error}`);
+        }
+        const riga: RigaCampione = {
+          tipo: "campione-voce", t: new Date().toISOString(), modo: c.modo, brand: c.brief.brand, voce: v.nome, numero: v.n,
+          modello: MODELLO_CAMPIONI, stato: "avviato", task_id: t.externalId, spend_id: p.spendId, crediti: null, euro: null, file: null,
+        };
+        await annota(c, riga);
+        const x = await chiudiCampione(c, riga, stimaEuro);
+        console.log(`  ${String(v.n).padStart(2)}. ${v.nome}: ${x.stato === "pronto" ? `${cifra(x.crediti)} crediti` : x.stato === "fallito" ? `fallito (${x.errore})` : "ancora in corso: rilancia per riprenderlo"}`);
+        if (x.stato === "pronto" && x.crediti == null) throw new Fermo("Kie non dice quanti crediti ha speso: mi fermo.");
+        diFila = x.stato === "pronto" ? 0 : diFila + 1;
+        if (diFila >= 2) throw new Fermo("Due campioni di fila non sono riusciti: mi fermo.");
+      }
+    } finally {
+      await riscontro(c, conferma, c.rete.taskAvviati() - partiti);
+    }
+    await istantaneaSaldo(c, "dopo i campioni di voce");
+  }
+  const dopo = ultimePer(righeCampioni(await leggiRegistro(c.cartella), c, dal), (r) => r.voce);
+  const pronti: { v: VoceCampione; wav: string }[] = [];
+  for (const v of VOCI_CAMPIONE) {
+    const r = dopo.get(v.nome);
+    if (r?.stato === "pronto" && r.file && (await dimensione(r.file)) > 0) pronti.push({ v, wav: r.file });
+  }
+  if (pronti.length) {
+    const out = path.join(c.cartella, "uscita", "voci-campione.mp4");
+    await videoCampioni(out, pronti);
+    console.log(`Campioni pronti: ${pronti.length} di ${VOCI_CAMPIONE.length} → ${out}`);
+  }
+  return lotto.every((v) => dopo.get(v.nome)?.stato === "pronto");
+}
+
 /**
  * L'ad montata, gratis e tutta sul Mac: le clip dell'ultimo «clip» (le stesse
  * al byte, o ci si ferma), tagli sui buchi del parlato, uno stacco con zoom per
@@ -2088,9 +2244,21 @@ async function conto(c: Contesto): Promise<boolean> {
   const nellAd = totaleVoci(righe.filter((r) => r.dove === "nell'ad"));
   const scarti = totaleVoci(righe.filter((r) => r.dove === "scarto"));
   const confronto = totaleVoci(righe.filter((r) => r.dove === "confronto"));
-  const intero = totaleVoci(righe);
+  const generate = totaleVoci(righe);
 
   const registro = await leggiRegistro(c.cartella);
+  // I campioni di voce non sono job dell'app: stanno solo nel registro.
+  const campioni = [...ultimePer(righeCampioni(registro, c, s.inizio), (r) => r.task_id).values()];
+  const totCampioni = {
+    n: campioni.length,
+    crediti: campioni.reduce((t, r) => t + (r.crediti ?? 0), 0),
+    euro: campioni.reduce((t, r) => t + (r.euro ?? 0), 0),
+    senzaPrezzo: campioni.filter((r) => r.euro == null && (r.stato === "pronto" || !!r.crediti)).length,
+  };
+  const intero = {
+    n: generate.n + totCampioni.n, crediti: generate.crediti + totCampioni.crediti,
+    euro: generate.euro + totCampioni.euro, senzaPrezzo: generate.senzaPrezzo + totCampioni.senzaPrezzo,
+  };
   const saldi: number[] = [];
   const vociAd = { n: 0, caratteri: 0 };
   const vociPrima = { n: 0, caratteri: 0 };
@@ -2155,6 +2323,7 @@ async function conto(c: Contesto): Promise<boolean> {
     sintesi("Nell'ad (ritratto, frame e clip usati)", nellAd),
     sintesi("Scarti", scarti),
     sintesi("Confronto fra motori", confronto),
+    ...(totCampioni.n ? [sintesi("Campioni di voce (Gemini TTS)", totCampioni)] : []),
     sintesi("**Totale**", intero),
     "",
     saldo,
@@ -2175,6 +2344,16 @@ async function conto(c: Contesto): Promise<boolean> {
       ...(unaSola === 0 ? [] : [unaSola === 1 ? "- L'altra battuta ha una generazione sola: non è stata rigenerata." : `- Le altre ${unaSola} battute hanno una generazione sola: non sono state rigenerate.`]),
     ]),
     "",
+    ...(campioni.length === 0 ? [] : [
+      "## Campioni di voce",
+      "",
+      "La stessa frase detta dalle voci di Omni con Gemini TTS di Kie: si ascoltano in uscita/voci-campione.mp4.",
+      "",
+      "| N. | Voce | Stato | Audio (s) | Crediti | Euro |",
+      "|---:|---|---|---:|---:|---:|",
+      ...[...campioni].sort((a, b) => a.numero - b.numero).map((r) => `| ${r.numero} | ${r.voce} | ${r.stato} | ${cifra(r.secondi)} | ${cifra(r.crediti)} | ${euro(r.euro)} |`),
+      "",
+    ]),
     "## Fuori dal conto in euro",
     "",
     `- Voci ElevenLabs (abbonamento a forfait): ${vociAd.n} per misurare le battute di quest'ad, ${cifra(vociAd.caratteri, 0)} caratteri. La voce che si sente nell'ad è quella di Gemini Omni${altreVoci.length ? "; le versioni con un'altra voce sono qui sotto" : ""}.`,
@@ -2186,7 +2365,8 @@ async function conto(c: Contesto): Promise<boolean> {
   const file = path.join(c.cartella, "uscita", "conto.md");
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, md.join("\n") + "\n");
-  console.log(`Generazioni: ${intero.n} · ${cifra(intero.crediti)} crediti · ${euro(intero.euro)} (nell'ad ${euro(nellAd.euro)}, scarti ${euro(scarti.euro)}, confronto ${euro(confronto.euro)}).`);
+  const voceCampione = totCampioni.n ? `, campioni di voce ${euro(totCampioni.euro)}` : "";
+  console.log(`Generazioni: ${intero.n} · ${cifra(intero.crediti)} crediti · ${euro(intero.euro)} (nell'ad ${euro(nellAd.euro)}, scarti ${euro(scarti.euro)}, confronto ${euro(confronto.euro)}${voceCampione}).`);
   console.log(saldo);
   console.log(`Conto scritto in ${file}`);
   return true;
@@ -2247,6 +2427,8 @@ async function esegui(c: Contesto): Promise<boolean> {
       return monta(c);
     case "voce-nuova":
       return voceNuova(c);
+    case "campioni-voce":
+      return campioniVoce(c);
     case "conto":
       return conto(c);
     case "tutto":

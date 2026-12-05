@@ -124,7 +124,7 @@ async function conRitentativi(
   return { ok: false, error: `${ultimo} dopo ${tentativi} tentativi` };
 }
 
-async function kieCreateTask(model: string, input: KieInput, callbackUrl?: string): Promise<CreaTask> {
+export async function kieCreateTask(model: string, input: KieInput, callbackUrl?: string): Promise<CreaTask> {
   const cfg = await kieConfig();
   if (!cfg) return { ok: false, error: "KIE non configurato: manca la API key in Integrazioni → KIE AI" };
   try {
@@ -242,7 +242,7 @@ export async function kieStato(taskId: string): Promise<StatoTask> {
       urls = Array.isArray(parsed.resultUrls) ? parsed.resultUrls : [];
     } catch { urls = []; }
     if (urls.length === 0) {
-      return { ok: false, stato: "fallito", error: "task completato ma senza risultati" };
+      return { ok: false, stato: "fallito", error: "task completato ma senza risultati", costo: null, crediti };
     }
     return { ok: true, stato: "completato", urls, costo: null, crediti };
   } catch (e) {
