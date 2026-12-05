@@ -31,6 +31,17 @@ export const COPIONE_RIPRESA_FINTO = [
   "Poi ho iniziato a scrivere ogni mattina le cose che contano. Se vuoi provarlo, il link è qui sotto.",
 ].join("\n");
 
+/** Il montaggio della ripresa unica finta: le frasi che ancorano le grafiche sono nel copione qui sopra. */
+export const MONTAGGIO_FINTO = {
+  marca: { monogramma: "QA", nome: "Quaderno Acceso", riga: "marchio di prova", da: "Poi ho iniziato" },
+  invito: { sopra: "Guarda qui sotto", testo: "Provalo", da: "Se vuoi provarlo" },
+  parole_rosse: ["problema"],
+  parole_verdi: ["mattina", "contano"],
+  grafiche: [
+    { modello: "statement", da: "A me succedeva", fino_a: "Il problema", params: { serif: "Succede", bold: "ogni settimana", underline_at: "@settimana" } },
+  ],
+};
+
 /** Dove si gira la prova finta, in inglese come nel brief vero: apre la regia di ogni battuta. */
 export const AMBIENTAZIONE_FINTA =
   "In a bright city apartment: she sits at a small kitchen table by the window, soft morning daylight, a mug and a closed notebook on the table behind her.";

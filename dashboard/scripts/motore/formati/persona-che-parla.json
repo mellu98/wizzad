@@ -1,0 +1,37 @@
+{
+  "_leggimi": "Esempio della ricetta «Persona che parla»: una ripresa unica a 720p (15 s) allungata di 10 s, due battute, nessuno stacco, montaggio automatico. Copiala in una cartella fuori dal repository come brief.json e sostituisci i testi: brand e dati del cliente non vanno nei file tracciati. Le frasi di «montaggio» devono stare nel copione.",
+  "brand": "esempio",
+  "nome_account": "Esempio (da sostituire)",
+  "avatar": {
+    "nome": "Personaggio di prova",
+    "descrizione": "Donna italiana di 35 anni, capelli castani raccolti, maglione beige; vive in un appartamento luminoso in città. Personaggio di fantasia."
+  },
+  "voce": "non-usata-nella-ripresa-unica",
+  "nome_ad": "Esempio persona che parla",
+  "brief": "Testo generico di esempio, non va in onda.",
+  "copione": [
+    "Ti è mai capitato di arrivare a sera e non ricordare cosa hai fatto davvero? A me succedeva ogni settimana. Il problema non era la voglia: era che tenevo tutto a mente.",
+    "Poi ho iniziato a scrivere ogni mattina le cose che contano. Se vuoi provarlo, il link è qui sotto."
+  ],
+  "ambientazione": "In a bright city apartment: she sits at a small kitchen table by the window, soft morning daylight, a mug and a closed notebook on the table behind her.",
+  "regie": [
+    "Talking straight into the lens with a puzzled half-smile, she tilts her head and opens one hand as if asking a question.",
+    "She waves one hand gently to brush the idea aside, then rests both hands on the table."
+  ],
+  "omni": {
+    "preset": "sulafat",
+    "descrizione_voce": "Italian woman, warm and calm, natural pace.",
+    "secondi": { "1": 15, "2": 10 },
+    "risoluzione": "720p",
+    "ripresa": true
+  },
+  "montaggio": {
+    "marca": { "monogramma": "ES", "nome": "Nome del brand", "riga": "riga sotto il nome", "da": "Poi ho iniziato" },
+    "invito": { "sopra": "Guarda qui sotto", "testo": "Provalo", "da": "Se vuoi provarlo" },
+    "parole_rosse": ["problema"],
+    "parole_verdi": ["mattina", "contano"],
+    "grafiche": [
+      { "modello": "statement", "da": "A me succedeva", "fino_a": "Il problema", "params": { "serif": "Succede", "bold": "ogni settimana", "underline_at": "@settimana" } }
+    ]
+  }
+}

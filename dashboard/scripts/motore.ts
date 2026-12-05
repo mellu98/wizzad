@@ -11,6 +11,10 @@
 // «personaggio» registra presso Gemini Omni volto e voce dell'avatar (gratis);
 // «clip» fa parlare ogni battuta con quel personaggio, e rifarne una non tocca le altre.
 // «monta» cuce le clip nell'ad (tagli, zoom, sottotitoli, volume) con ffmpeg sul Mac, gratis.
+// Ricetta «Persona che parla» (brief «omni.ripresa», esempio in motore/formati/):
+// «clip» fa la ripresa di 15 s, «allunga» aggiunge la seconda parte (rifacibile da
+// sola) e «monta» stringe le pause e mette grafiche, sottotitoli e musica
+// (motore/ripresa.ts; servono Python con numpy e Pillow, Playwright e Chrome), gratis.
 // «conto» scrive uscita/conto.md: ogni generazione con motore, secondi e costo.
 // «stato» dice a che punto si è; «tutto» li fa in fila, senza confronto (solo nella prova finta).
 //
@@ -38,10 +42,11 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { durataFuoriLimiti, eParlante } from "../lib/studio/modelli-input";
 import type { Modello } from "../lib/studio/models";
-import { AMBIENTAZIONE_FINTA, COPIONE_FINTO, COPIONE_RIPRESA_FINTO, REGIE_FINTE } from "./motore/claude-finto";
+import { AMBIENTAZIONE_FINTA, COPIONE_FINTO, COPIONE_RIPRESA_FINTO, MONTAGGIO_FINTO, REGIE_FINTE } from "./motore/claude-finto";
 import { durata as durataFile } from "./motore/media";
-import { AD_MAX, AD_MIN, montaAd, type BattutaMontaggio } from "./motore/monta";
+import { AD_MAX, AD_MIN, infoVideo, montaAd, paroleDelCopione, type BattutaMontaggio } from "./motore/monta";
 import { installaRete, type ModoRete, type Rete } from "./motore/rete";
+import { leggiMontaggio, montaRipresa, RIPRESA_AD_MAX, RIPRESA_AD_MIN, sceneDelMontaggio, type BriefMontaggio } from "./motore/ripresa";
 
 const eseguiFile = promisify(execFile);
 
@@ -198,6 +203,8 @@ type Brief = {
   modello_clip: string | null;
   /** Gemini Omni: la voce del personaggio e quanto chiedere per ogni clip */
   omni: BriefOmni | null;
+  /** il montaggio della ripresa unica: marca, invito, parole colorate, grafiche */
+  montaggio: BriefMontaggio | null;
 };
 
 type BriefOmni = {
@@ -241,6 +248,7 @@ const BRIEF_FINTO: Brief = {
   modello_immagine: null,
   modello_clip: null,
   omni: { preset: "sulafat", descrizione_voce: "Italian woman, warm and calm, natural pace.", esempio: null, secondi: {}, frame: {}, ritmo: 1.25, risoluzione: "1080p", immagine: {}, ripresa: false },
+  montaggio: null,
 };
 
 const testoPieno = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -298,6 +306,22 @@ function leggiOmni(v: unknown): BriefOmni | null {
   return { preset: preset.toLowerCase(), descrizione_voce: testoPieno(o.descrizione_voce), esempio: testoPieno(o.esempio), secondi, frame, ritmo, risoluzione, immagine, ripresa };
 }
 
+/**
+ * Il blocco «montaggio» vale per la ripresa unica. Le frasi che ancorano le
+ * grafiche si controllano subito sul copione: scoprirlo dopo aver speso è tardi.
+ */
+function leggiBriefMontaggio(v: unknown, omni: BriefOmni | null, copione: string): BriefMontaggio | null {
+  try {
+    const m = leggiMontaggio(v);
+    if (!m) return null;
+    if (!omni?.ripresa) throw new Error("brief.json: «montaggio» vale solo per la ripresa unica («omni.ripresa»)");
+    sceneDelMontaggio(m, paroleDelCopione(battute(copione).join(" ")));
+    return m;
+  } catch (e) {
+    throw new Fermo(messaggio(e));
+  }
+}
+
 async function leggiBrief(cartella: string): Promise<Brief> {
   const file = path.join(cartella, "brief.json");
   let grezzo: unknown;
@@ -329,6 +353,7 @@ async function leggiBrief(cartella: string): Promise<Brief> {
     const n = battute(copione).length;
     if (regie.length !== n) throw new Fermo(`brief.json: il copione ha ${n} battute e le regie sono ${regie.length}: ne serve una per battuta`);
   }
+  const omni = leggiOmni(b.omni);
   return {
     brand,
     nome_account: testoPieno(b.nome_account) ?? brand,
@@ -342,7 +367,8 @@ async function leggiBrief(cartella: string): Promise<Brief> {
     regie,
     modello_immagine: testoPieno(b.modello_immagine),
     modello_clip: testoPieno(b.modello_clip),
-    omni: leggiOmni(b.omni),
+    omni,
+    montaggio: leggiBriefMontaggio(b.montaggio, omni, copione),
   };
 }
 
@@ -1720,11 +1746,15 @@ async function allunga(c: Contesto): Promise<boolean> {
     progettoId: s.progetto_id, motore: m.modello.model_id, personaggio: so.personaggio, perCredito, prima,
     chieste: [{ sceneId: seconda.id, frame: null, frameDa: 1 }],
   });
+  if (fine?.id !== jobId || fine.status !== "done") {
+    console.log("L'allungamento non è riuscito: se ce n'era uno buono, resta quello.");
+    return false;
+  }
+  // Si scrive solo quando riesce: dice quale base è dentro la ripresa che si monta.
   await writeFile(path.join(c.cartella, "clip", "estensione.json"), JSON.stringify({
-    progetto_id: s.progetto_id, job_id: jobId, stato: fine?.status ?? null, sorgente_job: sorgente.id,
+    progetto_id: s.progetto_id, job_id: jobId, stato: fine.status, sorgente_job: sorgente.id,
     sorgente_task: sorgente.external_id, secondi_chiesti: secondi, prompt, t: new Date().toISOString(),
   }, null, 2) + "\n");
-  if (fine?.id !== jobId || fine.status !== "done") return false;
   console.log("La ripresa intera è la clip della battuta 2.");
   return ok;
 }
@@ -1756,6 +1786,70 @@ async function leggiEsitoClip(c: Contesto, progettoId: number): Promise<RigaEsit
   return e.battute;
 }
 
+/** La clip di una battuta, la stessa al byte di quella dell'ultimo «clip», o ci si ferma. */
+async function clipDellaBattuta(esito: RigaEsitoClip[], sc: Scena, n: number): Promise<{ testo: string; file: string }> {
+  const riga = esito.find((x) => x.battuta === n);
+  if (!sc.speech?.trim()) throw new Fermo(`La battuta ${n} è senza testo.`);
+  if (!sc.video_url || !riga?.file) throw new Fermo(`La battuta ${n} non ha ancora la clip: prima «clip».`);
+  if (riga.video_url !== sc.video_url || (await dimensione(riga.file)) === 0 || (await hashFile(riga.file)) !== riga.sha256) {
+    throw new Fermo(`La clip della battuta ${n} sul disco non è quella di esito.json: spostala via e rilancia «clip» (la riscarica, senza spendere).`);
+  }
+  return { testo: sc.speech.trim(), file: riga.file };
+}
+
+/**
+ * La ripresa unica montata, gratis e sul Mac: la clip intera è la battuta 2,
+ * allungata dalla 1. Si stringono le pause lunghe e la coda, poi grafiche,
+ * sottotitoli e musica. Rifatta la seconda parte con «allunga», si rilancia qui.
+ */
+async function montaLaRipresa(c: Contesto, progettoId: number): Promise<boolean> {
+  const scene = madri(await leggiScene(c, progettoId));
+  if (scene.length !== 2) throw new Fermo(`La ripresa unica ha due battute e l'ad ne ha ${scene.length}: rilancia «scene».`);
+  if (!scene[1].video_url) throw new Fermo("La seconda parte non c'è ancora: prima «allunga».");
+  const esito = await leggiEsitoClip(c, progettoId);
+  const base = await clipDellaBattuta(esito, scene[0], 1);
+  const intera = await clipDellaBattuta(esito, scene[1], 2);
+
+  // La ripresa che si monta deve avere dentro la clip che la battuta 1 ha adesso.
+  let fatta: { progetto_id?: number; job_id?: number; sorgente_job?: number };
+  try {
+    fatta = JSON.parse(await readFile(path.join(c.cartella, "clip", "estensione.json"), "utf8")) as typeof fatta;
+  } catch {
+    throw new Fermo("Non trovo clip/estensione.json: prima «allunga».");
+  }
+  const riuscita = async (sceneId: number) => {
+    const { data, error } = await c.app.db().from("studio_jobs").select("id")
+      .eq("brand", c.brief.brand).eq("scene_id", sceneId).eq("kind", "video").eq("status", "done")
+      .order("id", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw new Fermo(`Non riesco a leggere i job: ${error.message}`);
+    return (data as { id: number } | null)?.id ?? null;
+  };
+  if (fatta.progetto_id !== progettoId || fatta.sorgente_job !== (await riuscita(scene[0].id)) || fatta.job_id !== (await riuscita(scene[1].id))) {
+    throw new Fermo("La seconda parte non è l'allungamento della clip che la battuta 1 ha adesso: rilancia «allunga».");
+  }
+
+  // La cucitura: il primo fotogramma che non viene dalla base.
+  const [uno, due] = await Promise.all([infoVideo(base.file), infoVideo(intera.file)]);
+  console.log("Monto la ripresa sul Mac (pause, grafiche, sottotitoli, musica): non si spende niente.");
+  const m = await montaRipresa({
+    video: intera.file, testo: `${base.testo} ${intera.testo}`, cucitura: Math.round(uno.durata * due.fps),
+    montaggio: c.brief.montaggio, uscita: path.join(c.cartella, "uscita"), nome: `ad-${slug(c.brief.nome_ad)}`,
+  });
+
+  console.log(`\nAd montata: ${m.durata.toFixed(2)} s, da una ripresa di ${due.durata.toFixed(2)} s.`);
+  console.log(`  Punti stretti: ${m.piano.giunte.length}${m.piano.giunte.length ? ` (differenza fra i fotogrammi collegati: ${m.piano.giunte.map((g) => g.scarto.toFixed(1)).join(" · ")})` : ""}.`);
+  console.log(`  Grafiche: ${m.scene.length ? m.scene.map((x) => x.template).join(", ") : "nessuna"}.`);
+  console.log(`  Durata fra ${RIPRESA_AD_MIN} e ${RIPRESA_AD_MAX} s: ${m.durata_ok ? "sì" : "NO"}.`);
+  if (m.copertura == null) console.log("  Parole: non controllate (manca whisper).");
+  else console.log(`  Parole del copione risentite nell'ad: ${Math.round(m.copertura * 100)}%: ${m.parole_ok ? "bene" : "NO, riascoltala"}.`);
+  for (const x of m.errori) console.log(`  Errore: ${x}`);
+  for (const x of m.avvisi) console.log(`  Avviso: ${x}`);
+  for (const f of [m.file, m.file_senza, m.qc, m.resoconto]) console.log(`  ${f}`);
+  const buona = m.durata_ok && m.parole_ok !== false && m.errori.length === 0;
+  if (!buona && c.modo === "finto") console.log("  Nella prova finta clip e voci sono di comodo: i controlli avvisano e basta.");
+  return buona || c.modo === "finto";
+}
+
 /**
  * L'ad montata, gratis e tutta sul Mac: le clip dell'ultimo «clip» (le stesse
  * al byte, o ci si ferma), tagli sui buchi del parlato, uno stacco con zoom per
@@ -1764,22 +1858,14 @@ async function leggiEsitoClip(c: Contesto, progettoId: number): Promise<RigaEsit
  */
 async function monta(c: Contesto): Promise<boolean> {
   const s = richiediStato(c);
-  if (c.brief.omni?.ripresa) {
-    throw new Fermo("La ripresa unica non si incolla: la clip intera è quella allungata (battuta 2), si monta a parte.");
-  }
+  if (c.brief.omni?.ripresa) return montaLaRipresa(c, s.progetto_id);
   const scene = madri(await leggiScene(c, s.progetto_id));
   if (scene.length === 0) throw new Fermo("L'ad non ha ancora battute: prima «scene».");
   const esito = await leggiEsitoClip(c, s.progetto_id);
   const daMontare: BattutaMontaggio[] = [];
   for (const [i, sc] of scene.entries()) {
     const n = i + 1;
-    const riga = esito.find((x) => x.battuta === n);
-    if (!sc.speech?.trim()) throw new Fermo(`La battuta ${n} è senza testo.`);
-    if (!sc.video_url || !riga?.file) throw new Fermo(`La battuta ${n} non ha ancora la clip: prima «clip».`);
-    if (riga.video_url !== sc.video_url || (await dimensione(riga.file)) === 0 || (await hashFile(riga.file)) !== riga.sha256) {
-      throw new Fermo(`La clip della battuta ${n} sul disco non è quella di esito.json: spostala via e rilancia «clip» (la riscarica, senza spendere).`);
-    }
-    daMontare.push({ n, testo: sc.speech, file: riga.file });
+    daMontare.push({ n, ...(await clipDellaBattuta(esito, sc, n)) });
   }
   console.log(`Monto ${daMontare.length} clip sul Mac con ffmpeg: non si spende niente.`);
   const m = await montaAd({ battute: daMontare, uscita: path.join(c.cartella, "uscita"), nome: `ad-${slug(c.brief.nome_ad)}` });
@@ -1949,7 +2035,7 @@ async function conto(c: Contesto): Promise<boolean> {
     `- Voci ElevenLabs (abbonamento a forfait): ${vociAd.n} per misurare le battute di quest'ad, ${cifra(vociAd.caratteri, 0)} caratteri. La voce che si sente nell'ad è quella di Gemini Omni.`,
     ...(vociPrima.n > 0 ? [`- Prima di quest'ad, nella stessa cartella: ${vociPrima.n} voci di prova, ${cifra(vociPrima.caratteri, 0)} caratteri.`] : []),
     altre.length === 0 ? "- Claude: nessuna chiamata registrata." : `- Altre chiamate AI registrate: ${altre.length}, ${euro(altre.reduce((t, x) => t + Number(x.cost_eur ?? 0), 0))}.`,
-    "- Montaggio, sottotitoli e controllo delle parole: ffmpeg e whisper sul Mac, 0 €.",
+    "- Montaggio (nella ripresa unica anche grafiche e musica), sottotitoli e controllo delle parole: sul Mac, 0 €.",
   ];
   const file = path.join(c.cartella, "uscita", "conto.md");
   await mkdir(path.dirname(file), { recursive: true });
@@ -1963,10 +2049,10 @@ async function conto(c: Contesto): Promise<boolean> {
 // ── tutto: la catena intera, solo nella prova finta ───────────────────────────
 
 async function tutto(c: Contesto): Promise<boolean> {
-  // La ripresa unica non ha le voci di ElevenLabs né il montaggio del motore:
-  // la clip intera è la battuta 2, allungata dalla 1, e si monta a parte.
+  // La ripresa unica non ha le voci di ElevenLabs: la clip intera è la battuta 2,
+  // allungata dalla 1, e il montaggio stringe quella.
   const passi: [Comando, (c: Contesto) => Promise<boolean>][] = c.brief.omni?.ripresa
-    ? [["prepara", prepara], ["scene", scene], ["immagini", immagini], ["personaggio", personaggio], ["clip", clip], ["allunga", allunga], ["conto", conto]]
+    ? [["prepara", prepara], ["scene", scene], ["immagini", immagini], ["personaggio", personaggio], ["clip", clip], ["allunga", allunga], ["monta", monta], ["conto", conto]]
     : [["prepara", prepara], ["scene", scene], ["voci", voci], ["immagini", immagini], ["personaggio", personaggio], ["clip", clip], ["monta", monta], ["conto", conto]];
   for (const [nome, passo] of passi) {
     console.log(`\n── ${nome} ──`);
@@ -2048,6 +2134,7 @@ async function main(): Promise<number> {
         copione: COPIONE_RIPRESA_FINTO,
         regie: [REGIE_FINTE[0], REGIE_FINTE[REGIE_FINTE.length - 1]],
         omni: { ...BRIEF_FINTO.omni!, risoluzione: "720p", secondi: { "1": 15, "2": 10 }, ripresa: true },
+        montaggio: leggiMontaggio(MONTAGGIO_FINTO),
       };
     }
   } else {
@@ -2066,6 +2153,15 @@ async function main(): Promise<number> {
       // Nel finto le regie le riscrive il Claude finto; nel vero vanno aggiornate nel brief.
       if (modo === "vero") throw new Fermo(`Il copione ha ${n} battute e brief.json ${brief.regie.length} regie: vanno aggiornate insieme.`);
       brief.regie = null;
+    }
+    // Le grafiche si ancorano a frasi del copione: se il copione cambia, si ricontrollano subito.
+    if (brief.montaggio) {
+      try {
+        sceneDelMontaggio(brief.montaggio, paroleDelCopione(battute(brief.copione).join(" ")));
+      } catch (e) {
+        if (modo === "vero") throw new Fermo(`${messaggio(e)}. Il blocco «montaggio» di brief.json va aggiornato insieme al copione.`);
+        brief.montaggio = null;
+      }
     }
   }
 

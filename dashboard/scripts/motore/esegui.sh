@@ -31,6 +31,10 @@ done
 
 AMBIENTE=(env -i "HOME=$HOME" "PATH=$PATH" "SUPABASE_URL=$URL" "SUPABASE_SERVICE_ROLE_KEY=$K")
 if [ -n "${MOTORE_CARTELLA:-}" ]; then AMBIENTE+=("MOTORE_CARTELLA=$MOTORE_CARTELLA"); fi
+# il montaggio della ripresa unica usa Python, Playwright e Chrome del Mac: percorsi diversi si dicono qui
+for v in MOTORE_PYTHON MOTORE_PLAYWRIGHT MOTORE_CHROME; do
+  if [ -n "${!v:-}" ]; then AMBIENTE+=("$v=${!v}"); fi
+done
 
 cd "$DASHBOARD"
 TSX="$DASHBOARD/node_modules/.bin/tsx"

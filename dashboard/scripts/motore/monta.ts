@@ -406,6 +406,14 @@ export function unisci(intervalli: Intervallo[], sotto: number): Intervallo[] {
 }
 
 export function intervalliDalVolume(db: number[]): { intervalli: Intervallo[]; fondo: number; voce: number } {
+  const { pezzi, fondo, voce } = pezziDalVolume(db);
+  return { intervalli: unisci(pezzi, SOGLIA), fondo, voce };
+}
+
+/** I tratti di voce senza unire le pause brevi: servono dove si stringono le pause di una ripresa unica. */
+export const intervalliFini = (db: number[]): Intervallo[] => pezziDalVolume(db).pezzi;
+
+function pezziDalVolume(db: number[]): { pezzi: Intervallo[]; fondo: number; voce: number } {
   const ordinati = [...db].sort((a, b) => a - b);
   const percentile = (p: number) => ordinati[Math.floor(p * (ordinati.length - 1))] ?? -90;
   const fondo = percentile(0.1);
@@ -416,7 +424,7 @@ export function intervalliDalVolume(db: number[]): { intervalli: Intervallo[]; f
     if (v > soglia) accesi.push([i * FINESTRA, (i + 1) * FINESTRA]);
   });
   const pezzi = unisci(accesi, 0.15).filter(([a, b]) => b - a >= 0.12);
-  return { intervalli: unisci(pezzi, SOGLIA), fondo, voce };
+  return { pezzi, fondo, voce };
 }
 
 /** Volume (RMS in dBFS) dentro o fuori dagli intervalli; null se non c'è abbastanza audio. */
@@ -457,6 +465,43 @@ export async function ascolta(file: string, lavoro: string, nome: string): Promi
   const voce = [...String(stderr).matchAll(/VAD segment \d+: start = ([\d.]+), end = ([\d.]+)/g)]
     .map((m): Intervallo => [Number(m[1]), Number(m[2])]);
   return { parole, voce };
+}
+
+/** Una parola coi segni dell'allineamento fine: dove finisce l'ultima lettera e dove finisce il pezzo, punteggiatura compresa (-1 se manca). */
+export type ParolaSegno = ParolaTempo & { segno: number; fine: number };
+
+/** Dal JSON completo di whisper (-ojf con -dtw, una parola per riga) alle parole coi segni. */
+export function segniDalJson(json: unknown): ParolaSegno[] {
+  const righe = (json as {
+    transcription?: { offsets: { from: number; to: number }; text: string; tokens?: { text: string; t_dtw?: number }[] }[];
+  }).transcription ?? [];
+  const secondi = (t?: { t_dtw?: number }) => (t?.t_dtw != null && t.t_dtw >= 0 ? t.t_dtw / 100 : -1);
+  return righe
+    .map((r) => {
+      const pezzi = (r.tokens ?? []).filter((t) => !t.text.startsWith("[_"));
+      const lettere = pezzi.filter((t) => normalizza(t.text));
+      return {
+        testo: r.text.trim(), da: r.offsets.from / 1000, a: r.offsets.to / 1000,
+        segno: secondi(lettere[lettere.length - 1]), fine: secondi(pezzi[pezzi.length - 1]),
+      };
+    })
+    .filter((p) => p.testo);
+}
+
+/**
+ * L'ascolto con l'allineamento fine, senza VAD: con il VAD i segni cadrebbero
+ * sull'audio compattato. I tempi buoni si ricavano poi dai tratti di voce misurati.
+ */
+export async function ascoltaSegni(file: string, lavoro: string, nome: string): Promise<ParolaSegno[]> {
+  const wav = path.join(lavoro, `${nome}.wav`);
+  const prefisso = path.join(lavoro, nome);
+  await ffmpeg(["-i", file, "-vn", "-ac", "1", "-ar", String(RATE), "-c:a", "pcm_s16le", wav]);
+  await esegui(
+    whisperCli()!,
+    ["-m", MODELLO, "-l", "it", "-f", wav, "-ml", "1", "-sow", "-ojf", "-of", prefisso, "-dtw", "large.v3.turbo", "-nfa"],
+    { maxBuffer: 1 << 25 },
+  );
+  return segniDalJson(JSON.parse(await readFile(`${prefisso}.json`, "utf8")));
 }
 
 export async function rilevaParlato(
