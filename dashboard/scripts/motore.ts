@@ -15,6 +15,9 @@
 // «clip» fa la ripresa di 15 s, «allunga» aggiunge la seconda parte (rifacibile da
 // sola) e «monta» stringe le pause e mette grafiche, sottotitoli e musica
 // (motore/ripresa.ts; servono Python con numpy e Pillow, Playwright e Chrome), gratis.
+// «voce-nuova» (solo ripresa unica) fa ridire l'audio della ripresa alla voce di
+// brief.json con ElevenLabs e rimonta una versione a parte: immagini, tagli e
+// sottotitoli restano quelli. Non entra in «tutto».
 // «conto» scrive uscita/conto.md: ogni generazione con motore, secondi e costo.
 // «stato» dice a che punto si è; «tutto» li fa in fila, senza confronto (solo nella prova finta).
 //
@@ -46,7 +49,8 @@ import { AMBIENTAZIONE_FINTA, COPIONE_FINTO, COPIONE_RIPRESA_FINTO, MONTAGGIO_FI
 import { durata as durataFile } from "./motore/media";
 import { AD_MAX, AD_MIN, infoVideo, montaAd, paroleDelCopione, type BattutaMontaggio } from "./motore/monta";
 import { installaRete, type ModoRete, type Rete } from "./motore/rete";
-import { leggiMontaggio, montaRipresa, RIPRESA_AD_MAX, RIPRESA_AD_MIN, sceneDelMontaggio, type BriefMontaggio } from "./motore/ripresa";
+import { leggiMontaggio, montaRipresa, RIPRESA_AD_MAX, RIPRESA_AD_MIN, sceneDelMontaggio, type BriefMontaggio, type EsitoRipresa } from "./motore/ripresa";
+import { estraiVoce, mettiLaVoce } from "./motore/voce-nuova";
 
 const eseguiFile = promisify(execFile);
 
@@ -59,12 +63,16 @@ const INSERISCI_CHIAVI = "inserisci-chiavi.sh";
 const TETTO_FINTO_EUR = 50;
 const TETTO_VERO_EUR = 6.2;
 
-const COMANDI = ["prepara", "scene", "voci", "immagini", "confronta", "personaggio", "clip", "allunga", "monta", "conto", "stato", "tutto"] as const;
+/** ElevenLabs «voce su voce»: il modello dell'app e il consumo dichiarato, circa. */
+const MODELLO_CAMBIO_VOCE = "eleven_multilingual_sts_v2";
+const CREDITI_CAMBIO_VOCE_AL_MINUTO = 1000;
+
+const COMANDI = ["prepara", "scene", "voci", "immagini", "confronta", "personaggio", "clip", "allunga", "monta", "voce-nuova", "conto", "stato", "tutto"] as const;
 type Comando = (typeof COMANDI)[number];
 
 /** Quante generazioni Kie può avviare ogni comando, al massimo: il piano lo stringe ancora. */
 const TETTO_TASK: Record<Comando, number> = {
-  prepara: 1, scene: 0, voci: 0, immagini: 20, confronta: 3, personaggio: 0, clip: 20, allunga: 1, monta: 0, conto: 0, stato: 0, tutto: 100,
+  prepara: 1, scene: 0, voci: 0, immagini: 20, confronta: 3, personaggio: 0, clip: 20, allunga: 1, monta: 0, "voce-nuova": 0, conto: 0, stato: 0, tutto: 100,
 };
 
 /**
@@ -480,6 +488,9 @@ async function caricaApp() {
   const importa = await import("../app/api/studio/importa/route");
   const scene = await import("../app/api/studio/scene/route");
   const providers = await import("../lib/studio/providers");
+  const eleven = await import("../lib/studio/elevenlabs");
+  const elevenAudio = await import("../lib/studio/elevenlabs-audio");
+  const archivio = await import("../lib/archivio");
   return {
     conBrand: brand.conBrand,
     brandAttivo: brand.brandAttivo,
@@ -502,6 +513,10 @@ async function caricaApp() {
     prezzoUnitario: listino.prezzoUnitario,
     creaVoceOmni: providers.creaVoceOmni,
     creaPersonaggioOmni: providers.creaPersonaggioOmni,
+    listaVoci: eleven.listaVoci,
+    cambiaVoce: elevenAudio.cambiaVoce,
+    carica: archivio.carica,
+    percorsoPrivato: archivio.percorsoPrivato,
     rotte: { avatar: avatar.POST, progetto: progetto.POST, importa: importa.POST, scene: scene.POST },
   };
 }
@@ -559,6 +574,12 @@ type RigaRegistro =
   | {
     tipo: "voce"; t: string; modo: ModoRete; brand: string; progetto_id: number; scena_id: number;
     caratteri: number; ms: number; secondi: number | null; modello: string | null; voice_id: string | null;
+  }
+  | {
+    tipo: "cambio-voce"; t: string; modo: ModoRete; brand: string; progetto_id: number; voce: string; voice_id: string;
+    modello: string; secondi: number; crediti: number | null;
+    /** La ripresa usata, la sua impronta di allora e la versione montata. */
+    ripresa: string; originale: string; file: string;
   };
 
 const fileRegistro = (cartella: string) => path.join(cartella, "registro-spese.jsonl");
@@ -1799,11 +1820,11 @@ async function clipDellaBattuta(esito: RigaEsitoClip[], sc: Scena, n: number): P
 }
 
 /**
- * La ripresa unica montata, gratis e sul Mac: la clip intera è la battuta 2,
- * allungata dalla 1. Si stringono le pause lunghe e la coda, poi grafiche,
- * sottotitoli e musica. Rifatta la seconda parte con «allunga», si rilancia qui.
+ * La ripresa intera di adesso (la clip della battuta 2, allungata dalla 1), col
+ * suo copione, la durata e la cucitura. Si ferma se la seconda parte non c'è o
+ * non è l'allungamento della clip che la battuta 1 ha adesso.
  */
-async function montaLaRipresa(c: Contesto, progettoId: number): Promise<boolean> {
+async function pezziDellaRipresa(c: Contesto, progettoId: number) {
   const scene = madri(await leggiScene(c, progettoId));
   if (scene.length !== 2) throw new Fermo(`La ripresa unica ha due battute e l'ad ne ha ${scene.length}: rilancia «scene».`);
   if (!scene[1].video_url) throw new Fermo("La seconda parte non c'è ancora: prima «allunga».");
@@ -1831,13 +1852,14 @@ async function montaLaRipresa(c: Contesto, progettoId: number): Promise<boolean>
 
   // La cucitura: il primo fotogramma che non viene dalla base.
   const [uno, due] = await Promise.all([infoVideo(base.file), infoVideo(intera.file)]);
-  console.log("Monto la ripresa sul Mac (pause, grafiche, sottotitoli, musica): non si spende niente.");
-  const m = await montaRipresa({
-    video: intera.file, testo: `${base.testo} ${intera.testo}`, cucitura: Math.round(uno.durata * due.fps),
-    montaggio: c.brief.montaggio, uscita: path.join(c.cartella, "uscita"), nome: `ad-${slug(c.brief.nome_ad)}`,
-  });
+  return { video: intera.file, testo: `${base.testo} ${intera.testo}`, durata: due.durata, cucitura: Math.round(uno.durata * due.fps) };
+}
 
-  console.log(`\nAd montata: ${m.durata.toFixed(2)} s, da una ripresa di ${due.durata.toFixed(2)} s.`);
+const nomeAd = (c: Contesto) => `ad-${slug(c.brief.nome_ad)}`;
+
+/** Il resoconto a video del montaggio della ripresa, e se è buono. */
+function stampaRipresa(c: Contesto, m: EsitoRipresa, durata: number): boolean {
+  console.log(`\nAd montata: ${m.durata.toFixed(2)} s, da una ripresa di ${durata.toFixed(2)} s.`);
   console.log(`  Punti stretti: ${m.piano.giunte.length}${m.piano.giunte.length ? ` (differenza fra i fotogrammi collegati: ${m.piano.giunte.map((g) => g.scarto.toFixed(1)).join(" · ")})` : ""}.`);
   console.log(`  Grafiche: ${m.scene.length ? m.scene.map((x) => x.template).join(", ") : "nessuna"}.`);
   console.log(`  Durata fra ${RIPRESA_AD_MIN} e ${RIPRESA_AD_MAX} s: ${m.durata_ok ? "sì" : "NO"}.`);
@@ -1849,6 +1871,97 @@ async function montaLaRipresa(c: Contesto, progettoId: number): Promise<boolean>
   const buona = m.durata_ok && m.parole_ok !== false && m.errori.length === 0;
   if (!buona && c.modo === "finto") console.log("  Nella prova finta clip e voci sono di comodo: i controlli avvisano e basta.");
   return buona || c.modo === "finto";
+}
+
+/**
+ * La ripresa unica montata, gratis e sul Mac: la clip intera è la battuta 2,
+ * allungata dalla 1. Si stringono le pause lunghe e la coda, poi grafiche,
+ * sottotitoli e musica. Rifatta la seconda parte con «allunga», si rilancia qui.
+ */
+async function montaLaRipresa(c: Contesto, progettoId: number): Promise<boolean> {
+  const p = await pezziDellaRipresa(c, progettoId);
+  console.log("Monto la ripresa sul Mac (pause, grafiche, sottotitoli, musica): non si spende niente.");
+  const m = await montaRipresa({
+    video: p.video, testo: p.testo, cucitura: p.cucitura,
+    montaggio: c.brief.montaggio, uscita: path.join(c.cartella, "uscita"), nome: nomeAd(c),
+  });
+  return stampaRipresa(c, m, p.durata);
+}
+
+/**
+ * La stessa ripresa con un'altra voce, per sentirla e confrontarla: ElevenLabs
+ * ridice l'audio della presa (voce su voce) con la voce di brief.json, e il
+ * montaggio rifà una versione a parte leggendo pause e parole sulla presa
+ * originale. Le immagini non si toccano e l'ad di prima resta dov'è.
+ */
+async function voceNuova(c: Contesto): Promise<boolean> {
+  if (!c.brief.omni?.ripresa) throw new Fermo("«voce-nuova» vale per la ripresa unica (brief «omni.ripresa»).");
+  const s = richiediStato(c);
+  const p = await pezziDellaRipresa(c, s.progetto_id);
+
+  const elenco = await c.app.listaVoci();
+  if (!elenco.ok) {
+    throw new Fermo(`Non riesco a leggere le voci ElevenLabs del brand: ${elenco.error ?? "errore sconosciuto"}.\nLa chiave la inserisce Francesco sul Mac con:\n  bash "${path.join(c.cartella, "..", INSERISCI_CHIAVI)}"`);
+  }
+  const chiesta = c.brief.voce.trim();
+  const voce = elenco.voci.find((v) => v.voice_id === chiesta)
+    ?? elenco.voci.find((v) => v.name.trim().toLowerCase() === chiesta.toLowerCase());
+  if (!voce) throw new Fermo(`La voce «${chiesta}» di brief.json non è fra le ${elenco.voci.length} voci ElevenLabs del brand: metti in «voce» il voice_id giusto.`);
+
+  // Il nome corto della voce dà il nome ai file; due voci omonime si distinguono dall'id.
+  const corta = (nome: string) => slug(nome.split(/[-–—,(:|]/)[0].trim()) || "voce-nuova";
+  const omonime = elenco.voci.some((v) => v.voice_id !== voce.voice_id && corta(v.name) === corta(voce.name));
+  const corto = omonime ? `${corta(voce.name)}-${voce.voice_id.slice(0, 4).toLowerCase()}` : corta(voce.name);
+  const nome = `${nomeAd(c)}-con-${corto}`;
+  const cartella = path.join(c.cartella, "voce");
+  const grezza = path.join(cartella, `${corto}-grezza.mp3`);
+  const scheda = path.join(cartella, `${corto}.json`);
+  const originale = await hashFile(p.video);
+  const prima = await readFile(scheda, "utf8").then((t) => JSON.parse(t) as { originale?: string; voice_id?: string; togli_rumore?: boolean }).catch(() => null);
+  const riusa = prima?.originale === originale && prima.voice_id === voce.voice_id && prima.togli_rumore === true && (await dimensione(grezza)) > 0;
+
+  console.log(`Voce nuova: «${voce.name}» sulla ripresa intera (${p.durata.toFixed(1)} s). Le immagini non si toccano: cambia solo l'audio.`);
+  console.log(riusa
+    ? "ElevenLabs, voce su voce: già fatta per questa ripresa, si riusa (niente crediti)."
+    : `ElevenLabs, voce su voce: circa ${Math.ceil((p.durata / 60) * CREDITI_CAMBIO_VOCE_AL_MINUTO)} crediti dell'abbonamento (a forfait: 0 € a consumo). Il montaggio gira sul Mac, 0 €.`);
+
+  if (!riusa) {
+    if (c.modo === "vero" && !c.arg.conferma) {
+      console.log("\nNiente generato. Per partire: rilancia lo stesso comando con --conferma.");
+      return true;
+    }
+    const presa = path.join(cartella, "presa.mp3");
+    await estraiVoce(p.video, presa);
+    const su = await c.app.carica(c.app.percorsoPrivato("strumenti", c.brief.brand, "mp3", "motore-ripresa"), await readFile(presa), { contentType: "audio/mpeg" });
+    if (!su.ok) throw new Fermo(`Non riesco a mettere l'audio della ripresa nel nostro archivio: ${su.error}`);
+    const letto = await dimensione(c.rete.registro);
+    const r = await c.app.cambiaVoce({ fileUrl: su.url, voiceId: voce.voice_id, togliRumore: true });
+    if (!r.ok) throw new Fermo(`La voce nuova non è uscita: ${r.error}`);
+    await scarica(r.url, grezza);
+    const rete = (await readFile(c.rete.registro).catch(() => Buffer.alloc(0))).subarray(letto).toString("utf8");
+    const trovato = /character-cost (\d+)/.exec(rete);
+    const crediti = trovato ? Number(trovato[1]) : null;
+    await writeFile(scheda, JSON.stringify({
+      originale, voice_id: voce.voice_id, togli_rumore: true, voce: voce.name, quando: new Date().toISOString(), secondi: p.durata, crediti,
+    }, null, 2));
+    await annota(c, {
+      tipo: "cambio-voce", t: new Date().toISOString(), modo: c.modo, brand: c.brief.brand, progetto_id: s.progetto_id,
+      voce: voce.name, voice_id: voce.voice_id, modello: MODELLO_CAMBIO_VOCE, secondi: p.durata, crediti,
+      ripresa: p.video, originale, file: path.join(c.cartella, "uscita", `${nome}.mp4`),
+    });
+  }
+
+  const messa = await mettiLaVoce({ video: p.video, voce: grezza, cartella, nome: corto })
+    .catch((e: unknown) => { throw new Fermo(e instanceof Error ? e.message : String(e)); });
+  console.log(`Voce rimessa sotto le immagini: spostata di ${Math.round(messa.ritardo * 1000)} ms, somiglianza con i tempi della presa ${Math.round(messa.somiglianza * 100)}%, volume ${messa.guadagno_db >= 0 ? "+" : ""}${messa.guadagno_db.toFixed(1)} dB.`);
+  for (const x of messa.avvisi) console.log(`  Avviso: ${x}`);
+
+  console.log("Rimonto la ripresa con la voce nuova (pause, grafiche e sottotitoli come nell'originale): non si spende niente.");
+  const m = await montaRipresa({
+    video: messa.video, analisi: p.video, testo: p.testo, cucitura: p.cucitura,
+    montaggio: c.brief.montaggio, uscita: path.join(c.cartella, "uscita"), nome,
+  });
+  return stampaRipresa(c, m, p.durata);
 }
 
 /**
@@ -1981,6 +2094,7 @@ async function conto(c: Contesto): Promise<boolean> {
   const saldi: number[] = [];
   const vociAd = { n: 0, caratteri: 0 };
   const vociPrima = { n: 0, caratteri: 0 };
+  const cambi: Extract<RigaRegistro, { tipo: "cambio-voce" }>[] = [];
   for (const r of registro) {
     if (r.tipo === "avviati" || r.modo !== c.modo || r.brand !== c.brief.brand) continue;
     if (r.tipo === "saldo" && r.t >= s.inizio && r.crediti != null) saldi.push(r.crediti);
@@ -1989,13 +2103,20 @@ async function conto(c: Contesto): Promise<boolean> {
       v.n += 1;
       v.caratteri += r.caratteri;
     }
+    if (r.tipo === "cambio-voce" && r.t >= s.inizio) cambi.push(r);
   }
+  // Le versioni con un'altra voce: abbonamento ElevenLabs, fuori dai crediti Kie.
+  const altreVoci = await Promise.all(cambi.map(async (r) => {
+    const montata = (await dimensione(r.file)) > 0;
+    const diPrima = (await hashFile(r.ripresa).catch(() => null)) !== r.originale;
+    return `- Voce nuova «${r.voce}» (ElevenLabs, voce su voce): ${cifra(r.secondi)} s, ${r.crediti == null ? "crediti non dichiarati" : `${cifra(r.crediti, 0)} crediti`} dell'abbonamento a forfait, 0 € a consumo. ${montata ? `Versione a parte: ${path.relative(c.cartella, r.file)}` : "La versione non è stata montata"}${diPrima ? " (fatta sulla ripresa di prima)" : ""}.`;
+  }));
   const { data: usi, error: erroreUsi } = await c.app.db().from("ai_usage").select("provider, cost_eur").eq("brand", c.brief.brand).gte("created_at", s.inizio);
   if (erroreUsi) throw new Fermo(`Non riesco a leggere ai_usage: ${erroreUsi.message}`);
   const altre = (usi ?? []) as { provider: string | null; cost_eur: number | null }[];
   // La ripresa unica scrive il suo resoconto col nome dell'ad, le scene in montaggio.json.
   const ripresa = Boolean(c.brief.omni?.ripresa);
-  const nome = `ad-${slug(c.brief.nome_ad)}`;
+  const nome = nomeAd(c);
   const resoconto = path.join(c.cartella, "uscita", ripresa ? `${nome}-montaggio.json` : "montaggio.json");
   const montata = await readFile(resoconto, "utf8")
     .then((t) => JSON.parse(t) as { durata: number; file?: string; ripresa?: string })
@@ -2056,7 +2177,8 @@ async function conto(c: Contesto): Promise<boolean> {
     "",
     "## Fuori dal conto in euro",
     "",
-    `- Voci ElevenLabs (abbonamento a forfait): ${vociAd.n} per misurare le battute di quest'ad, ${cifra(vociAd.caratteri, 0)} caratteri. La voce che si sente nell'ad è quella di Gemini Omni.`,
+    `- Voci ElevenLabs (abbonamento a forfait): ${vociAd.n} per misurare le battute di quest'ad, ${cifra(vociAd.caratteri, 0)} caratteri. La voce che si sente nell'ad è quella di Gemini Omni${altreVoci.length ? "; le versioni con un'altra voce sono qui sotto" : ""}.`,
+    ...altreVoci,
     ...(vociPrima.n > 0 ? [`- Prima di quest'ad, nella stessa cartella: ${vociPrima.n} voci di prova, ${cifra(vociPrima.caratteri, 0)} caratteri.`] : []),
     altre.length === 0 ? "- Claude: nessuna chiamata registrata." : `- Altre chiamate AI registrate: ${altre.length}, ${euro(altre.reduce((t, x) => t + Number(x.cost_eur ?? 0), 0))}.`,
     "- Montaggio (nella ripresa unica anche grafiche e musica), sottotitoli e controllo delle parole: sul Mac, 0 €.",
@@ -2123,6 +2245,8 @@ async function esegui(c: Contesto): Promise<boolean> {
       return allunga(c);
     case "monta":
       return monta(c);
+    case "voce-nuova":
+      return voceNuova(c);
     case "conto":
       return conto(c);
     case "tutto":

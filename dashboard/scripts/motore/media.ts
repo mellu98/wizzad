@@ -94,6 +94,14 @@ export async function voceFinta(out: string, testo: string): Promise<{ secondi: 
   }
 }
 
+/** La voce «cambiata» della prova a costo zero: stesse parole e stessi tempi, timbro più grave. */
+export async function voceCambiataFinta(ingresso: string, out: string): Promise<void> {
+  await ffmpeg([
+    "-i", ingresso, "-vn", "-af", "aresample=44100,asetrate=40572,aresample=44100,atempo=1.0869565",
+    "-ar", "44100", "-ac", "1", "-c:a", "libmp3lame", "-b:a", "128k", out,
+  ]);
+}
+
 /** La clip «parlante» finta: il fotogramma fermo, e sotto la voce intera. */
 export async function videoParlanteFinto(out: string, frame: string, audio: string): Promise<void> {
   await ffmpeg([

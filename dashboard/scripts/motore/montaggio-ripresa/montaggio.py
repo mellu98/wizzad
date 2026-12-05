@@ -46,7 +46,10 @@ def costruisci_tempo(spec,base_dir,out):
                     ws[i:i+k]=[[seq[-1]+tail,ws[i][1],ws[i+k-1][2]]]
                 i+=1
         fix=spec.get('fix',{});ws=[[fix.get(w[0].strip('.,'),w[0].strip('.,'))+w[0][len(w[0].rstrip('.,')):],w[1],w[2]] for w in ws]
-        a=pcm(f,16000);s0,s1=speech_bounds(a);d=len(a)/16000
+        # "misura": la stessa clip, con gli stessi tempi, ma con la voce di partenza. Inizio, fine e
+        # pause si leggono lì: cambiando voce, un fiato reso più forte non deve spostare un taglio
+        g=c.get('misura');g=f if not g else (g if os.path.isabs(g) else os.path.join(base_dir,g))
+        a=pcm(g,16000);s0,s1=speech_bounds(a);d=len(a)/16000
         ws[0][1]=max(ws[0][1],s0);ws[-1][2]=min(ws[-1][2],s1)
         tin=max(0,s0-spec.get('pad_in',0.05));tout=min(d,s1+spec.get('pad_out',0.10))
         # pause dentro la clip: si accorciano a "pausa_min_s" (default 0.12 s) tagliando il centro del silenzio

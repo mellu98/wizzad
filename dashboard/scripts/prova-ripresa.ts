@@ -1,7 +1,7 @@
 // Prove del montaggio della ripresa unica (`scripts/motore/ripresa.ts`): il blocco
 // «montaggio» del brief, le grafiche ancorate alle frasi del copione, le pause da
-// stringere senza tagliare parole e i tempi delle parole nella presa stretta.
-// Solo funzioni pure: ffmpeg, Python e Chrome li prova la catena finta
+// stringere senza tagliare parole, i tempi delle parole nella presa stretta e la
+// voce nuova rimessa a tempo (`motore/voce-nuova.ts`). Solo funzioni pure: ffmpeg, Python e Chrome li prova la catena finta
 // (`motore/esegui.sh tutto --nuovo --ripresa`). Testi generici, nessun brand.
 
 import { readFileSync } from "node:fs";
@@ -12,6 +12,7 @@ import {
   SOMIGLIANZA_MAX, leggiMontaggio, pianoDeiTagli, posizioneDellaFrase, sceneDelMontaggio, senzaCodaRipetuta,
   senzaSchiacciate, tempiDaiSegni, tempiNuovi, type BriefMontaggio,
 } from "./motore/ripresa";
+import { ritardoFra, scorrimento } from "./motore/voce-nuova";
 
 let ok = 0, ko = 0;
 const prova = (n: string, c: boolean) => { c ? (ok++, console.log(`  ✓ ${n}`)) : (ko++, console.log(`  ✗ ${n}`)); };
@@ -147,6 +148,24 @@ prova("dopo la prima pausa le parole slittano insieme al video", quasi(nuovi[5].
 prova("dopo la seconda anche", quasi(nuovi[6].da, 316.2 / 25));
 prova("l'ordine delle parole resta", nuovi.length === dette.length && nuovi.every((w, i) => w.a > w.da && (i === 0 || w.da >= nuovi[i - 1].da)));
 prova("un piano che toglierebbe del parlato si ferma", /toglierebbe del parlato/.test(errore(() => tempiNuovi([p("persa", 11.3, 11.6)], piano.tratti, piano.ponti, fps))));
+
+sezione("LA VOCE NUOVA, RIMESSA A TEMPO");
+// Un andamento di comodo, irregolare come il parlato: 10 s a un punto ogni 5 ms.
+let seme = 7;
+const caso = () => (seme = (seme * 48271) % 2147483647) / 2147483647;
+const andamento: number[] = [];
+for (let i = 0, livello = 0; i < 2000; i++) {
+  if (i % 30 === 0) livello = caso() < 0.35 ? 0.01 : caso();
+  andamento.push(livello + caso() * 0.02);
+}
+const spostato = (x: number[], passi: number) => (passi >= 0
+  ? [...Array<number>(passi).fill(0.01), ...x].slice(0, x.length)
+  : [...x.slice(-passi), ...Array<number>(-passi).fill(0.01)]);
+prova("una voce in ritardo di 200 ms si ritrova", ritardoFra(andamento, spostato(andamento, 40)).passi === 40);
+prova("una in anticipo anche", ritardoFra(andamento, spostato(andamento, -25)).passi === -25);
+prova("un ritardo uguale dappertutto non è scorrimento", scorrimento(andamento, spostato(andamento, 40), 40) === 0);
+const aMeta = [...spostato(andamento, 40).slice(0, 1000), ...spostato(spostato(andamento, 40).slice(1000), 30)];
+prova("se a metà perde altri 150 ms, lo si vede", quasi(scorrimento(andamento, aMeta, 40), 0.15, 0.02));
 
 sezione("IL BRIEF DI ESEMPIO DELLA RICETTA");
 const esempio = JSON.parse(readFileSync("scripts/motore/formati/persona-che-parla.json", "utf8"));

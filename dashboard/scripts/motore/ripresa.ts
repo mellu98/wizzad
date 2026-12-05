@@ -442,9 +442,16 @@ export type EsitoRipresa = {
   errori: string[]; avvisi: string[];
 };
 
-/** Monta la ripresa intera: `testo` è il copione di tutte le battute, nell'ordine. */
+/**
+ * Monta la ripresa intera: `testo` è il copione di tutte le battute, nell'ordine.
+ *
+ * `analisi` serve quando in `video` è stata cambiata la voce: pause, parole,
+ * tagli, inizio e fine si leggono sulla presa originale, così il montaggio resta
+ * identico e cambia soltanto quello che si sente. Le immagini delle due devono
+ * essere le stesse.
+ */
 export async function montaRipresa(o: {
-  video: string; testo: string; cucitura: number | null; montaggio: BriefMontaggio | null; uscita: string; nome: string;
+  video: string; testo: string; cucitura: number | null; montaggio: BriefMontaggio | null; uscita: string; nome: string; analisi?: string;
 }): Promise<EsitoRipresa> {
   const copione = paroleDelCopione(o.testo);
   if (!copione.length) throw new Error("Il copione della ripresa è vuoto.");
@@ -452,16 +459,17 @@ export async function montaRipresa(o: {
   const scene = o.montaggio ? sceneDelMontaggio(o.montaggio, copione) : [];
   const strumenti = await attrezzi();
   const kit = path.join(process.cwd(), "scripts", "motore", "montaggio-ripresa");
-  const info = await infoVideo(o.video);
-  if (!info.audio) throw new Error("La ripresa non ha audio.");
+  const analisi = o.analisi ?? o.video;
+  const info = await infoVideo(analisi);
+  if (!info.audio || (o.analisi && !(await infoVideo(o.video)).audio)) throw new Error("La ripresa non ha audio.");
   await mkdir(o.uscita, { recursive: true });
   const lavoro = await mkdtemp(path.join(o.uscita, "lavoro-"));
   try {
     const avvisi: string[] = o.montaggio ? [] : ["Il brief non ha il blocco «montaggio»: escono solo sottotitoli e musica."];
-    const fini = intervalliFini(volumeFinestre(await campioni(o.video)));
+    const fini = intervalliFini(volumeFinestre(await campioni(analisi)));
     if (!fini.length) throw new Error("Nella ripresa non si sente nessuna voce.");
-    const parole = await paroleDellaRipresa(o.video, copione, fini, lavoro, avvisi);
-    const mini = await miniature(o.video);
+    const parole = await paroleDellaRipresa(analisi, copione, fini, lavoro, avvisi);
+    const mini = await miniature(analisi);
     const piano = pianoDeiTagli({
       fps: info.fps, fotogrammi: Math.min(info.fotogrammi, Math.floor(mini.length / MINI)),
       intervalli: fini, parole, cucitura: o.cucitura, scarto: scartoFra(mini),
@@ -480,13 +488,19 @@ export async function montaRipresa(o: {
     const pianoFile = path.join(lavoro, "piano.json");
     await writeFile(pianoFile, JSON.stringify({ larghezza: info.larghezza, altezza: info.altezza, fps: info.fps, ...piano }));
     await script("Il taglio delle pause", strumenti.python, [path.join(kit, "stringi.py"), path.resolve(o.video), stretta, pianoFile], 5, env);
+    // con la voce cambiata si stringe allo stesso modo anche la presa originale: il montaggio ci legge inizio e fine
+    let misura: string | undefined;
+    if (o.analisi) {
+      misura = path.join(lavoro, "stretta-originale.mov");
+      await script("Il taglio delle pause sulla presa originale", strumenti.python, [path.join(kit, "stringi.py"), path.resolve(o.analisi), misura, pianoFile], 5, env);
+    }
 
     const millesimi = (t: number) => Math.round(t * 1000) / 1000;
     const senzaPunti = (xs: string[]) => xs.map((x) => x.replace(/[.,!?]/g, "").trim());
     const spec = {
       nome: o.nome, velocita: 1.0, pad_out: 10, pausa_da_s: 99, musica_db_sotto_voce: -21,
       // le parole tengono la punteggiatura: è lì che i sottotitoli vanno a capo
-      clips: [{ file: stretta, words: nuove.map((p) => [p.testo, millesimi(p.da), millesimi(p.a)]) }],
+      clips: [{ file: stretta, ...(misura ? { misura } : {}), words: nuove.map((p) => [p.testo, millesimi(p.da), millesimi(p.a)]) }],
       scenes: scene,
       captions: { red: senzaPunti(o.montaggio?.parole_rosse ?? []), green: senzaPunti(o.montaggio?.parole_verdi ?? []) },
       qc: { durata_min_s: RIPRESA_AD_MIN, durata_max_s: RIPRESA_AD_MAX },
@@ -524,7 +538,7 @@ export async function montaRipresa(o: {
 
     const resoconto = path.join(o.uscita, `${o.nome}-montaggio.json`);
     await writeFile(resoconto, JSON.stringify({
-      ripresa: o.video, cucitura: o.cucitura, piano, scene, parole: nuove, durata: uscito.durata, copertura, errori, avvisi,
+      ripresa: o.video, ...(o.analisi ? { analisi: o.analisi } : {}), cucitura: o.cucitura, piano, scene, parole: nuove, durata: uscito.durata, copertura, errori, avvisi,
     }, null, 2) + "\n");
     return { file, file_senza, qc: qcFile, resoconto, durata: uscito.durata, piano, scene, durata_ok, parole_ok, copertura, errori, avvisi };
   } finally {

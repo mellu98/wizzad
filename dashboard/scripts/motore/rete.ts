@@ -20,7 +20,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { rispostaClaudeFinta } from "./claude-finto";
-import { allineamentoFinto, durata, immagineFinta, lipsyncFinto, videoAllungatoFinto, videoMutoFinto, videoNativoFinto, videoParlanteFinto, voceFinta } from "./media";
+import { allineamentoFinto, durata, immagineFinta, lipsyncFinto, videoAllungatoFinto, videoMutoFinto, videoNativoFinto, videoParlanteFinto, voceCambiataFinta, voceFinta } from "./media";
 
 export type ModoRete = "finto" | "vero";
 
@@ -531,6 +531,17 @@ export async function installaRete(o: OpzioniRete): Promise<Rete> {
         return { r: json(200, { audio_base64: audio.toString("base64"), alignment: al, normalized_alignment: al }), nota };
       }
       return { r: binario(audio, "audio/mpeg"), nota };
+    }
+    if (h === ELEVEN && metodo === "POST" && /^\/v1\/speech-to-speech\/[^/]+$/.test(u.pathname)) {
+      // Cambia voce: il corpo è un modulo con l'audio dentro.
+      const audio = init?.body instanceof FormData ? init.body.get("audio") : null;
+      if (!(audio instanceof Blob)) throw new Bloccata("cambia voce: nel modulo manca l'audio");
+      const ingresso = path.join(finti, `voci/${nuovoId("ingresso")}.mp3`);
+      const uscita = path.join(finti, `voci/${nuovoId("cambiata")}.mp3`);
+      await mkdir(path.dirname(ingresso), { recursive: true });
+      await writeFile(ingresso, Buffer.from(await audio.arrayBuffer()));
+      await voceCambiataFinta(ingresso, uscita);
+      return { r: binario(await readFile(uscita), "audio/mpeg"), nota: "voce cambiata finta" };
     }
     if (h === ANTHROPIC && metodo === "POST" && u.pathname === "/v1/messages") {
       const corpo = JSON.parse(await testoCorpo(input, init)) as unknown;
