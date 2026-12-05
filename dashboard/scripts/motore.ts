@@ -61,7 +61,7 @@ const BRAND_FINTO = "simula";
 const INSERISCI_CHIAVI = "inserisci-chiavi.sh";
 /** Il tetto AI del brand, in euro al giorno e alla settimana. */
 const TETTO_FINTO_EUR = 50;
-const TETTO_VERO_EUR = 6.2;
+const TETTO_VERO_EUR = 7;
 
 /** ElevenLabs «voce su voce»: il modello dell'app e il consumo dichiarato, circa. */
 const MODELLO_CAMBIO_VOCE = "eleven_multilingual_sts_v2";
