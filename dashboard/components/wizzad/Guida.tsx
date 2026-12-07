@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useReducer, useState } from "react";
-import { blocco, iniziale, muovi, PARTENZE, PASSI, riassunti, richiesta, type StatoGuida } from "@/lib/wizzad/guida";
+import { blocco, chiParla, iniziale, muovi, PARTENZE, PASSI, riassunti, richiesta, type StatoGuida } from "@/lib/wizzad/guida";
 import { FORMATI, formato as formatoDi } from "@/lib/wizzad/formati";
 import { avvisoDurata, minuti, parole, promessaDiGuadagno, riepilogo, totale } from "@/lib/wizzad/copione";
 import { euro } from "@/lib/wizzad/conto";
@@ -66,6 +66,7 @@ export default function Guida({ avatar }: { avatar: Avatar[] }) {
   const opzioni = (id: string, base: string[]) => (id === "volto" ? volti : base.map((o) => ({ valore: o, etichetta: o })));
   const tot = totale(st.battute);
   const durata = st.passo >= 2 ? avvisoDurata(st.battute, f.secondi.min, f.secondi.max) : null;
+  const genere = st.passo === 3 ? chiParla(st) : null;
 
   return (
     <div className="wz-guida">
@@ -195,6 +196,9 @@ export default function Guida({ avatar }: { avatar: Avatar[] }) {
                     <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                       {ops.length === 0 && <span className="wz-nota">Nessun volto nel progetto: <Link href="/studio/avatar">crealo nello Studio</Link>, poi torna qui.</span>}
                       {ops.map((o) => <button key={o.valore} className={`wz-chip${st.scelte[c.id] === o.valore ? " on" : ""}`} onClick={() => fai({ t: "scelta", id: c.id, valore: o.valore })}>{o.etichetta}</button>)}
+                      {c.id === "genere" && genere && (genere.avviso
+                        ? <span className="wz-avviso" style={{ flexBasis: "100%" }}>{genere.avviso}</span>
+                        : <span className="wz-nota" style={{ flexBasis: "100%" }}>{genere.nota}</span>)}
                     </span>
                   </div>
                 );

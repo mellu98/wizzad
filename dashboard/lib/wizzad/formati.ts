@@ -33,9 +33,14 @@ const PERSONA: Controllo[] = [
   { id: "luogo", etichetta: "Luogo", opzioni: ["Ufficio, scrivania", "Ufficio, lavagna", "Casa, cucina"] },
   { id: "inquadratura", etichetta: "Inquadratura", opzioni: ["Mezzo busto", "Primo piano"] },
 ];
+const SENZA_VOCE = PERSONA.filter((c) => c.id !== "voce");
+
+// Chi parla nel copy: volto e voce devono essere dello stesso sesso. La guida lo
+// preimposta leggendo il copy, e avvisa se si sceglie l'altro (genere.ts).
+const CHI_PARLA: Controllo = { id: "genere", etichetta: "Chi parla", opzioni: ["Uomo", "Donna"] };
 
 const f = (id: string, nome: string, testo: string, ricetta: Ricetta, varianti: string[], secondi: [number, number], extra: Partial<Formato> = {}): Formato => ({
-  id, nome, testo, ricetta, varianti, controlli: PERSONA.filter((c) => c.id !== "voce"), attivo: false, costoMisurato: null, secondi: { min: secondi[0], max: secondi[1] }, ripresa: null, ...extra,
+  id, nome, testo, ricetta, varianti, controlli: SENZA_VOCE, attivo: false, costoMisurato: null, secondi: { min: secondi[0], max: secondi[1] }, ripresa: null, ...extra,
 });
 
 export const FORMATI: Formato[] = [
@@ -44,13 +49,13 @@ export const FORMATI: Formato[] = [
     ["Ripresa unica"], [12, 25], { attivo: true, costoMisurato: euroAd(RIPRESA_PERSONA), ripresa: RIPRESA_PERSONA, controlli: PERSONA }),
   f("ugc-realistico", "UGC realistico", "Una persona mostra e racconta, in italiano.",
     { chi: "Una persona qualunque", dove: "Casa sua o la sua macchina, sempre lo stesso posto", durata: "15–30 secondi", pro: "Sembra un video vero, non un'ad", contro: "Se sembra finto, non regge" },
-    ["In cucina", "In macchina", "Apro il pacco"], [15, 30]),
+    ["In cucina", "In macchina", "Apro il pacco"], [15, 30], { controlli: [CHI_PARLA, ...SENZA_VOCE] }),
   f("storia-in-plastilina", "Storia in plastilina", "Un personaggio, un problema, due strade.",
     { chi: "Uno o due personaggi in plastilina", dove: "Ognuno nel suo set, uguale in ogni scena", durata: "40–70 secondi", pro: "Si guarda come una storia", contro: "Ogni scena è da generare" },
     ["Voce fuori campo", "Parla il personaggio"], [40, 70]),
   f("broll-voce", "B-roll + voce", "Le tue clip sotto, la voce sopra.",
     { chi: "Nessuno in camera: la voce sopra", dove: "Le clip del tuo girato", durata: "15–40 secondi", pro: "Quasi gratis se hai il girato", contro: "Serve girato buono" },
-    ["Un angolo", "Tre angoli a confronto"], [15, 40]),
+    ["Un angolo", "Tre angoli a confronto"], [15, 40], { controlli: [CHI_PARLA, ...SENZA_VOCE] }),
   f("omino-in-basso", "Omino in basso", "Piccolo in basso a destra, la storia dietro.",
     { chi: "Un omino piccolo", dove: "Sempre nello stesso angolo, in basso", durata: "20–40 secondi", pro: "Le immagini raccontano, lui commenta", contro: "Servono tante immagini" },
     ["Con le scritte", "Senza scritte"], [20, 40]),

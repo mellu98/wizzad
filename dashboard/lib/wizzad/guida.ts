@@ -4,6 +4,7 @@
 
 import { avvisoDurata, dividi, riepilogo, secondiDi, type Battuta } from "./copione";
 import { formato as formatoDi } from "./formati";
+import { controllaGenere, etichettaGenere, genereDelCopione, notaGenere } from "./genere";
 import { dividiRipresa } from "./ripresa";
 
 export type Partenza = "video" | "copione" | "formato";
@@ -58,6 +59,27 @@ function battuteDi(st: StatoGuida): Battuta[] {
   return [{ blocco: "Gancio", testo: "", secondi: 2 }, { blocco: "Parte 2", testo: "", secondi: 2 }, { blocco: "L'invito", testo: "", secondi: 2 }];
 }
 
+/** Il copy intero, una battuta per riga: è lì che si legge chi parla. */
+const copyDi = (st: StatoGuida) => st.battute.map((b) => b.testo).join("\n");
+
+/**
+ * Entrando al passo 4, «Chi parla» parte da quello che dice il copy: solo se il
+ * formato lo chiede e solo se è ancora vuoto. Una scelta fatta non si tocca.
+ */
+function conChiParla(st: StatoGuida): StatoGuida["scelte"] {
+  const c = formatoDi(st.formato).controlli.find((x) => x.id === "genere");
+  if (!c || st.scelte[c.id]) return st.scelte;
+  const { genere } = genereDelCopione(copyDi(st));
+  const valore = genere ? etichettaGenere(genere) : null;
+  return valore && c.opzioni.includes(valore) ? { ...st.scelte, [c.id]: valore } : st.scelte;
+}
+
+/** Sotto «Chi parla»: perché è proposto così, e l'avviso se copy e scelta non tornano. */
+export function chiParla(st: StatoGuida): { nota: string; avviso: string | null } {
+  const testo = copyDi(st);
+  return { nota: notaGenere(testo), avviso: controllaGenere(testo, st.scelte.genere) };
+}
+
 /** Perché non si può andare avanti da qui. null se si può. */
 export function blocco(st: StatoGuida): string | null {
   const f = formatoDi(st.formato);
@@ -110,7 +132,8 @@ export function muovi(st: StatoGuida, m: Mossa): StatoGuida {
       const passo = (st.passo + 1) as StatoGuida["passo"];
       // Il copy nasce entrando al passo 3, una volta sola: dopo è di chi lo cambia.
       const battute = passo === 2 && !st.battute.length ? battuteDi(st) : st.battute;
-      return { ...st, passo, battute };
+      const scelte = passo === 3 ? conChiParla({ ...st, battute }) : st.scelte;
+      return { ...st, passo, battute, scelte };
     }
     case "indietro": return { ...st, passo: Math.max(0, st.passo - 1) as StatoGuida["passo"] };
   }
