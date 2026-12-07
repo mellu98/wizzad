@@ -7,7 +7,8 @@
 -- 14. La 2 resta attiva come riserva.
 --
 -- Per ogni brand che ha già la 2 nel catalogo aggiunge la 2.1 con gli stessi
--- campi e la mette predefinita al posto della 2. Si può rilanciare.
+-- campi e la mette predefinita al posto della 2. Vale anche per il catalogo
+-- di partenza (brand null), che si copia sui brand nuovi. Si può rilanciare.
 --
 -- Rollback:
 --   update ai_models set is_default = false where kind = 'image' and model_id = 'nano-banana-2-1';
@@ -18,11 +19,12 @@ select brand, provider, kind, 'nano-banana-2-1', 'Nano Banana 2.1',
        ref_field, 10, duration_field, duration_as_text, extra, 0.025, true, false, 5
 from ai_models
 where provider = 'kie' and kind = 'image' and model_id = 'nano-banana-2'
+  and not exists (select 1 from ai_models c where c.brand is not distinct from ai_models.brand and c.provider = ai_models.provider and c.kind = 'image' and c.model_id = 'nano-banana-2-1')
 on conflict (brand, provider, kind, model_id) do nothing;
 
 update ai_models a set is_default = false, updated_at = now()
 where a.kind = 'image' and a.is_default and a.model_id <> 'nano-banana-2-1'
-  and exists (select 1 from ai_models b where b.brand = a.brand and b.kind = 'image' and b.model_id = 'nano-banana-2-1' and b.enabled);
+  and exists (select 1 from ai_models b where b.brand is not distinct from a.brand and b.kind = 'image' and b.model_id = 'nano-banana-2-1' and b.enabled);
 
 update ai_models set is_default = true, updated_at = now()
 where kind = 'image' and model_id = 'nano-banana-2-1' and enabled;
