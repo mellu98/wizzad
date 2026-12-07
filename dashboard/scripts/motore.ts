@@ -85,7 +85,7 @@ const TETTO_TASK: Record<Comando, number> = {
  * modelli. Servono al preventivo onesto: la «stima» del catalogo è quello che
  * l'app prenota sul tetto, non quello che il fornitore addebita.
  */
-const CREDITI_IMMAGINE: Record<string, Record<string, number>> = { "nano-banana-2": { "1K": 8, "2K": 12, "4K": 18 } };
+const CREDITI_IMMAGINE: Record<string, Record<string, number>> = { "nano-banana-2": { "1K": 8, "2K": 12, "4K": 18 }, "nano-banana-2-1": { "1K": 4, "2K": 6, "4K": 9 } };
 const CREDITI_PARLANTE_AL_SECONDO: Record<string, number | Record<string, number>> = {
   "infinitalk/from-audio": { "480p": 3, "720p": 12 },
   "kling/ai-avatar-standard": 10.1,
