@@ -117,6 +117,19 @@ const PERSONE: [RegExp, Genere][] = [
   [new RegExp(`${INIZIO}mio${SP}(?:marito|fidanzato)${FINE}`, "giu"), "donna"],
 ];
 
+// Il nome con cui chi parla si descrive e che ha una forma per lui e una per lei: «non sono
+// uno smanettone», «senza diventare una smanettona». Come per i mestieri contano solo i nomi
+// con due forme: «sono una frana» e «sono un disastro» non dicono niente di chi parla.
+// Vale dopo «sono / ero / sarò / sarei» e dopo «senza diventare», che nel copy è chi racconta
+// cosa cercava («cercavo qualcosa in più: senza ore davanti al computer, senza diventare una
+// smanettona»). Restano fuori «sei una smanettona?», «vuoi diventare uno smanettone?» e «non
+// devi essere uno smanettone»: parlano di chi guarda, come ogni seconda persona.
+const NOMI_DUE_FORME: [string, string][] = [["smanettone", "smanettona"]];
+const DI_NOME = new Map<string, Genere>(NOMI_DUE_FORME.flatMap(([m, f]): [string, Genere][] => [[m, "uomo"], [f, "donna"]]));
+const NOME = new RegExp(
+  `${INIZIO}(?:${NON_CI}(?:sono|ero|sarò|sarei)${AVV}{0,2}|senza${SP}diventare)${SP}` +
+  `(?:(?:un|uno|una)${SP})?(${alternative([...DI_NOME.keys()])})${FINE}`, "giu");
+
 type Segno = { i: number; frase: string; genere: Genere };
 
 /** I punti del copy in cui chi parla dice il suo sesso, nell'ordine in cui compaiono. */
@@ -130,6 +143,7 @@ function segni(testo: string): Segno[] {
   // Prima le frasi più precise: dove un mestiere o un nome hanno già deciso, la regola della vocale non parla.
   for (const m of t.matchAll(MESTIERE)) metti(m.index!, m[0], DI_MESTIERE.get(m[1].toLowerCase().replace(/\s+/g, " ")) ?? null);
   for (const [re, genere] of PERSONE) for (const m of t.matchAll(re)) metti(m.index!, m[0], genere);
+  for (const m of t.matchAll(NOME)) metti(m.index!, m[0], DI_NOME.get(m[1].toLowerCase()) ?? null);
   for (const m of t.matchAll(ESSERE)) metti(m.index!, m[0], dallaParola(m[1] ?? m[2]));
   return [...trovati.values()].sort((a, b) => a.i - b.i);
 }
