@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (ad.ripresa) {
     const m = await sb.from("ai_models").select("id").eq("brand", BRAND).eq("provider", "kie").eq("kind", "video")
       .eq("model_id", ad.ripresa.modello).eq("enabled", true).maybeSingle();
-    if (!m.data) return NextResponse.json({ ok: false, error: "Il progetto non ha Gemini Omni 1.2 Flash fra i motori: va aggiunto prima (lo fa «prepara» del motore)." }, { status: 400 });
+    if (!m.data) return NextResponse.json({ ok: false, error: "Il progetto non ha Gemini Omni 1.2 Flash fra i motori: va applicata la migrazione 0167 (catalogo Omni)." }, { status: 400 });
     motoreVideo = (m.data as { id: number }).id;
   }
 
