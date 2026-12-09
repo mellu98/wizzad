@@ -30,6 +30,9 @@
 //   --conferma      nel vero parte davvero, dopo il preventivo in euro
 //   --nuovo         un'ad nuova invece di riprendere quella di stato.json
 //   --max-task N    abbassa il tetto delle generazioni di questo comando
+//   --tetto N       solo «prepara --vero»: scrive sul brand un tetto AI di N euro
+//                   (da 0,01 a 25) invece dei 7 di sempre; «prepara» lo riscrive a
+//                   ogni lancio, quindi per rimetterlo a 7 si rilancia senza --tetto
 //   --copione FILE  il copione da importare, una battuta per riga
 //   --battuta N     una battuta sola, contata da 1 (immagini, confronta)
 //   --modelli a,b   i motori del confronto, per model_id del catalogo
@@ -55,6 +58,7 @@ import { durata as durataFile } from "./motore/media";
 import { AD_MAX, AD_MIN, infoVideo, montaAd, paroleDelCopione, type BattutaMontaggio } from "./motore/monta";
 import { installaRete, type ModoRete, type Rete } from "./motore/rete";
 import { leggiMontaggio, montaRipresa, RIPRESA_AD_MAX, RIPRESA_AD_MIN, sceneDelMontaggio, type BriefMontaggio, type EsitoRipresa } from "./motore/ripresa";
+import { leggiTetto, TETTO_FINTO_EUR, TETTO_VERO_EUR, tettoDelBrand } from "./motore/tetto";
 import { estraiVoce, mettiLaVoce } from "./motore/voce-nuova";
 
 const eseguiFile = promisify(execFile);
@@ -64,9 +68,7 @@ const DB_LOCALE = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 const BRAND_FINTO = "simula";
 /** Lo script che mette le chiavi sta fuori dal repository, accanto alle cartelle di lavoro. */
 const INSERISCI_CHIAVI = "inserisci-chiavi.sh";
-/** Il tetto AI del brand, in euro al giorno e alla settimana. */
-const TETTO_FINTO_EUR = 50;
-const TETTO_VERO_EUR = 7;
+// Il tetto AI del brand, in euro al giorno e alla settimana, sta in motore/tetto.ts.
 
 /** ElevenLabs «voce su voce»: il modello dell'app e il consumo dichiarato, circa. */
 const MODELLO_CAMBIO_VOCE = "eleven_multilingual_sts_v2";
@@ -148,6 +150,8 @@ type Argomenti = {
   conferma: boolean;
   nuovo: boolean;
   maxTask: number | null;
+  /** solo «prepara --vero»: il tetto AI da scrivere sul brand, al posto dei 7 € di sempre */
+  tetto: number | null;
   copione: string | null;
   /** una battuta sola, contata da 1 */
   battuta: number | null;
@@ -164,7 +168,7 @@ function leggiArgomenti(argv: string[]): Argomenti {
   if (!primo || !COMANDI.includes(primo as Comando)) {
     throw new Fermo(`Comando mancante o sconosciuto${primo ? ` («${primo}»)` : ""}. Comandi: ${COMANDI.join(", ")}.`);
   }
-  const a: Argomenti = { comando: primo as Comando, vero: false, conferma: false, nuovo: false, maxTask: null, copione: null, battuta: null, battute: null, modelli: null, ripresa: false };
+  const a: Argomenti = { comando: primo as Comando, vero: false, conferma: false, nuovo: false, maxTask: null, tetto: null, copione: null, battuta: null, battute: null, modelli: null, ripresa: false };
   for (let i = 0; i < resto.length; i++) {
     const x = resto[i];
     if (x === "--vero") a.vero = true;
@@ -175,6 +179,12 @@ function leggiArgomenti(argv: string[]): Argomenti {
       const n = Number(resto[++i]);
       if (!Number.isInteger(n) || n < 0) throw new Fermo("--max-task vuole un intero da 0 in su");
       a.maxTask = n;
+    } else if (x === "--tetto") {
+      try {
+        a.tetto = leggiTetto(resto[++i]);
+      } catch (e) {
+        throw new Fermo(messaggio(e));
+      }
     } else if (x === "--copione") {
       const f = resto[++i];
       if (!f) throw new Fermo("--copione vuole il percorso di un file");
@@ -192,6 +202,12 @@ function leggiArgomenti(argv: string[]): Argomenti {
       if (v.length === 0) throw new Fermo("--modelli vuole i model_id del catalogo, separati da virgole");
       a.modelli = [...new Set(v)];
     } else throw new Fermo(`Opzione sconosciuta: ${x}`);
+  }
+  // --tetto si controlla subito, prima che parta qualunque cosa: solo «prepara», solo nel vero.
+  try {
+    tettoDelBrand(a.comando, a.vero, a.tetto);
+  } catch (e) {
+    throw new Fermo(messaggio(e));
   }
   return a;
 }
@@ -852,9 +868,12 @@ async function prepara(c: Contesto): Promise<boolean> {
   const { brief, modo, app } = c;
 
   // 1. Il brand nel database locale: account, tetto AI, catalogo dei motori.
-  const tetto = modo === "finto" ? TETTO_FINTO_EUR : TETTO_VERO_EUR;
+  const tetto = tettoDelBrand("prepara", modo === "vero", c.arg.tetto);
   const [tipo, giorno, settimana, motori, collegamenti = ""] = (await psqlPrepara(brief.brand, brief.nome_account, tetto, modo === "finto", brief.omni?.risoluzione ?? "1080p")).split("|");
   console.log(`Brand «${brief.brand}» (locale): attività ${tipo || "—"}, tetto ${euro(Number(giorno))} al giorno e ${euro(Number(settimana))} a settimana, ${motori} motori attivi.`);
+  if (modo === "vero" && tetto !== TETTO_VERO_EUR) {
+    console.log(`  ⚠ Tetto alzato a ${euro(tetto)} (di solito ${euro(TETTO_VERO_EUR)}), solo per questo lavoro: a fine lavoro si rimette a ${euro(TETTO_VERO_EUR)} rilanciando «prepara --vero» senza --tetto.`);
+  }
   console.log(`Collegamenti: ${collegamenti || "nessuno"}`);
   const conChiave = new Set(collegamenti.split(" ").filter((x) => x.endsWith(":chiave")).map((x) => x.split(":")[0]));
   const mancano = ["kie", "elevenlabs"].filter((x) => !conChiave.has(x));
