@@ -130,6 +130,26 @@ const NOME = new RegExp(
   `${INIZIO}(?:${NON_CI}(?:sono|ero|sarò|sarei)${AVV}{0,2}|senza${SP}diventare)${SP}` +
   `(?:(?:un|uno|una)${SP})?(${alternative([...DI_NOME.keys()])})${FINE}`, "giu");
 
+// I nomi di persona che non cambiano fra lui e lei — «barista», «dentista», «dipendente»,
+// «trader» — da soli non dicono niente («sono barista»), ma con l'articolo sì: «faccio il
+// barista», «sono una dipendente», «non sono un trader». «Un'» davanti a una vocale è
+// femminile («sono un'artista»), «l'» non decide («faccio l'autista»). Lista chiusa di
+// persone e non un suffisso: con «-ista» ci finirebbero «una lista» e «una pista». Con
+// «sono» valgono solo gli articoli indeterminati: «questi corsi sono il futuro» non parla
+// di chi parla. Il «ci sono» e la seconda persona restano fuori, come sempre.
+const SENZA_DUE_FORME = [
+  "barista", "dentista", "giornalista", "farmacista", "autista", "tassista", "elettricista", "commercialista",
+  "fisioterapista", "estetista", "pianista", "artista", "stilista", "cantante", "commerciante", "insegnante", "consulente",
+  "dipendente", "professionista", "pendolare", "freelance", "trader", "dropshipper", "influencer", "single", "genitore",
+];
+const DI_ARTICOLO = new Map<string, Genere>([
+  ["il", "uomo"], ["lo", "uomo"], ["un", "uomo"], ["uno", "uomo"], ["la", "donna"], ["una", "donna"], ["un'", "donna"],
+]);
+const PERSONA_SENZA_FORME = new RegExp(
+  `${INIZIO}(?:(?:faccio|facevo|farò)${SP}(il|lo|la)${SP}` +
+  `|${NON_CI}(?:sono|ero|sarò|sarei)${AVV}{0,2}${SP}(?:(un|uno|una)${SP}|(un')))` +
+  `(${alternative(SENZA_DUE_FORME)})${FINE}`, "giu");
+
 type Segno = { i: number; frase: string; genere: Genere };
 
 /** I punti del copy in cui chi parla dice il suo sesso, nell'ordine in cui compaiono. */
@@ -144,6 +164,7 @@ function segni(testo: string): Segno[] {
   for (const m of t.matchAll(MESTIERE)) metti(m.index!, m[0], DI_MESTIERE.get(m[1].toLowerCase().replace(/\s+/g, " ")) ?? null);
   for (const [re, genere] of PERSONE) for (const m of t.matchAll(re)) metti(m.index!, m[0], genere);
   for (const m of t.matchAll(NOME)) metti(m.index!, m[0], DI_NOME.get(m[1].toLowerCase()) ?? null);
+  for (const m of t.matchAll(PERSONA_SENZA_FORME)) metti(m.index!, m[0], DI_ARTICOLO.get((m[1] ?? m[2] ?? m[3]).toLowerCase()) ?? null);
   for (const m of t.matchAll(ESSERE)) metti(m.index!, m[0], dallaParola(m[1] ?? m[2]));
   return [...trovati.values()].sort((a, b) => a.i - b.i);
 }

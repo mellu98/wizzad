@@ -36,6 +36,19 @@ const V3F = [
   "Io col computer non sono esperta. Il problema di noi dipendenti è il tempo: dopo una giornata in piedi, chi ha voglia di stare davanti a uno schermo?",
   "18 Minuti al Giorno è fatto per chi lavora: poco tempo, tutto spiegato. Vuoi vedere di cosa si tratta? Link qui sotto.",
 ].join("\n");
+// Le tre varianti del 09/12 (uomo impiegato, donna infermiera, uomo barista), come stanno nei brief.json di tappa-3.
+const V4 = [
+  "Lavoro da undici anni e non mollo. Però sono stanco di vedere sempre la stessa cifra: cercavo qualcosa di diverso, niente di complicato, senza stravolgere la mia vita.",
+  "Poi mi hanno parlato di 18 Minuti al Giorno: ti spiegano tutto, passo passo. Vuoi capire come funziona? Clicca qui sotto.",
+].join("\n");
+const V5 = [
+  "Sinceramente? Pensavo fosse l'ennesima fregatura su internet. Ho quarantacinque anni, faccio l'infermiera, non posso buttare soldi e di tempo da perdere non ne ho.",
+  "Mi sono iscritta lo stesso. Ti spiegano tutto, anche se di internet non capisci niente. Guarda con i tuoi occhi: link qui sotto.",
+].join("\n");
+const V6 = [
+  "Faccio il barista. Non sono un trader e non lo sarò mai. Il problema è il tempo: dopo dieci ore in piedi dietro al bancone, chi ha voglia di studiare?",
+  "18 Minuti al Giorno è fatto per chi lavora: poco tempo, tutto spiegato. Vuoi vedere di cosa si tratta? Link qui sotto.",
+].join("\n");
 // La V1 senza lo «smanettone»: un copy che davvero non dice chi parla.
 const V1_NEUTRA = V1.replace(", senza diventare uno smanettone.", ".");
 // Un copy che si smentisce: lei nella prima battuta, lui nella seconda.
@@ -57,6 +70,16 @@ prova("v1 rifatta al femminile: «senza diventare una smanettona» → donna",
   genereDelCopione(V1F).genere === "donna" && genereDelCopione(V1F).prove.join(" | ") === "«senza diventare una smanettona» → donna");
 prova("v3 rifatta al femminile: «sono esperta» → donna",
   genereDelCopione(V3F).genere === "donna" && genereDelCopione(V3F).prove.join(" | ") === "«sono esperta» → donna");
+
+sezione("LE TRE VARIANTI DEL 09/12");
+prova("V4 (impiegato, cucina): «sono stanco» → uomo",
+  chi(V4) === "uomo" && genereDelCopione(V4).prove.join(" | ") === "«sono stanco» → uomo");
+prova("V5 (infermiera, panchina): «faccio l'infermiera» e «Mi sono iscritta» → donna",
+  chi(V5) === "donna" && genereDelCopione(V5).prove.join(" | ") === "«faccio l'infermiera» → donna | «Mi sono iscritta» → donna");
+prova("V6 (barista, scooter): «Faccio il barista» e «sono un trader» → uomo (senza l'articolo il copy non diceva niente)",
+  chi(V6) === "uomo" && genereDelCopione(V6).prove.join(" | ") === "«Faccio il barista» → uomo | «sono un trader» → uomo");
+prova("V6 con la scelta «Donna»: l'avviso nomina «Faccio il barista»",
+  (controllaGenere(V6, "Donna") ?? "").includes("«Faccio il barista»") && controllaGenere(V6, "Uomo") === null);
 
 sezione("LE FRASI DEL BRIEF");
 prova("«Mi sono iscritto lo stesso» → uomo", chi("Mi sono iscritto lo stesso.") === "uomo");
@@ -91,6 +114,15 @@ for (const [frase, perche] of [
   ["Non devi essere uno smanettone: ti spiegano tutto.", "«essere» alla seconda persona"],
   ["Ci sono uno smanettone e una smanettona in ogni gruppo.", "«ci sono», non «io sono»"],
   ["Gli smanettoni ci riescono, ma io no.", "il plurale"],
+  ["Faccio l'autista da dieci anni.", "«l'» davanti a un nome che non cambia: va bene a tutti e due"],
+  ["Lavoro come barista.", "un nome che non cambia, senza articolo"],
+  ["Sono barista, sono dentista, sono dipendente.", "un nome che non cambia, senza articolo"],
+  ["Sono una lista di cose da fare, sono una pista.", "parole in «-ista» che non sono persone"],
+  ["Ci sono un barista e una dentista in ogni quartiere.", "«ci sono», non «io sono»"],
+  ["Sei un trader? Guarda tu stesso.", "la seconda persona"],
+  ["Vuoi fare il barista? Non serve.", "«fare» dopo «vuoi»: parla di chi guarda"],
+  ["Mio cugino fa il barista.", "la terza persona"],
+  ["I corsi sono il futuro, le lezioni sono una guida.", "«sono» plurale: non parla di chi parla"],
 ] as const) prova(`${perche}: «${frase}» → null`, chi(frase) === null);
 
 sezione("MESTIERI, FAMIGLIA, PARTICIPI");
@@ -132,6 +164,36 @@ for (const [frase, atteso] of [
 ] as const) prova(`«${frase}» → ${atteso}`, chi(frase) === atteso);
 prova("lo «smanettone» e una «commessa» nello stesso copy: tutte e due le prove, genere null",
   (() => { const r = genereDelCopione("Faccio la commessa. Senza diventare uno smanettone."); return r.genere === null && r.prove.join(" | ") === "«Faccio la commessa» → donna | «Senza diventare uno smanettone» → uomo"; })());
+
+sezione("NOMI CHE NON CAMBIANO: L'ARTICOLO DECIDE");
+for (const [frase, atteso] of [
+  ["Faccio il barista.", "uomo"],
+  ["Faccio la barista.", "donna"],
+  ["Faccio lo stilista.", "uomo"],
+  ["FACCIO IL BARISTA.", "uomo"],
+  ["Sono un dentista.", "uomo"],
+  ["Sono una dentista.", "donna"],
+  ["Sono un artista.", "uomo"],
+  ["Sono un'artista.", "donna"],
+  ["Sono un’autista.", "donna"],
+  ["Sono un autista.", "uomo"],
+  ["Non sono un trader.", "uomo"],
+  ["Non sono una trader.", "donna"],
+  ["Sono ancora un dipendente.", "uomo"],
+  ["Sono ancora una dipendente.", "donna"],
+  ["Sono una dipendente di un'azienda.", "donna"],
+  ["Ero un commerciante.", "uomo"],
+  ["Ero una commerciante.", "donna"],
+  ["Sarei una freelance, se avessi tempo.", "donna"],
+  ["Facevo il tassista.", "uomo"],
+  ["Facevo la tassista.", "donna"],
+] as const) prova(`«${frase}» → ${atteso}`, chi(frase) === atteso);
+prova("«Faccio il barista» e «sono stanca» nello stesso copy: tutte e due le prove, genere null, avviso sul copy",
+  (() => {
+    const t = "Faccio il barista e la sera sono stanca.";
+    const r = genereDelCopione(t);
+    return r.genere === null && r.prove.join(" | ") === "«Faccio il barista» → uomo | «sono stanca» → donna" && (controllaGenere(t, "Uomo") ?? "").startsWith("Nel copy chi parla è sia un uomo");
+  })());
 
 sezione("L'AVVISO QUANDO NON TORNANO");
 prova("v2 con «Uomo»: nessun avviso", controllaGenere(V2, "Uomo") === null);
