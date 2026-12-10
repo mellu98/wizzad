@@ -10,7 +10,7 @@ import { contoAd, costoJob, euro, stimaSuiSecondi, type RigaJob } from "../lib/w
 import { avanzamento, azioni, MOTIVO_VECCHIA, soloLettura, statoDi, type ScenaUI } from "../lib/wizzad/scene";
 import { blocco, iniziale, muovi, richiesta, riassunti, type StatoGuida } from "../lib/wizzad/guida";
 import { pathDelBrand, preparaAd } from "../lib/wizzad/crea";
-import { CARTELLE, cartellaDi, durata, filtra, origineDi } from "../lib/wizzad/libreria";
+import { CARTELLE, cartellaDi, conVestito, controllaUso, durata, filtra, nomeRicetta, origineDi, ricettaDi, senzaScheda, tagVisibili, vestitoDi } from "../lib/wizzad/libreria";
 import { dividiRipresa, euroAd, euroParte, promptAllunga, RIPRESA_PERSONA } from "../lib/wizzad/ripresa";
 
 let ok = 0, ko = 0;
@@ -191,6 +191,29 @@ sezione("LA LIBRERIA");
   prova("filtro per origine", filtra(V, { cartella: "tutte", origine: "girato", q: "" }).map((x) => x.id).join() === "1");
   prova("la ricerca legge anche il copione", filtra(V, { cartella: "tutte", origine: "tutte", q: "MODELLO" }).map((x) => x.id).join() === "1");
   prova("durata: 12,4 s → 0:12", durata(12.4) === "0:12" && durata(null) === "");
+}
+
+sezione("LIBRERIA: SCHEDA, RIUSO A 0 €, RICETTE");
+{
+  prova("il vestito vive nei tag e si rilegge", vestitoDi(conVestito(["b-roll"], " Camicia Blu ")) === "camicia blu");
+  prova("cambiare il vestito non tocca gli altri tag", conVestito(["b-roll", "vestito:rosso"], "verde").join() === "b-roll,vestito:verde");
+  prova("vestito vuoto lo toglie", conVestito(["a", "vestito:x"], "  ").join() === "a");
+  prova("i tag da mostrare non portano il vestito", tagVisibili(["a", "vestito:x"]).join() === "a");
+  const V = [
+    { id: 1, tipologia: "talking_head", source: "upload", titolo: "Max", copione: "ciao a tutti", luogo: "ufficio", soggetto: "Max", tag: ["vestito:camicia blu"], parlato: true },
+    { id: 2, tipologia: null, source: "generated", titolo: null, copione: null, luogo: null, soggetto: null, tag: [], parlato: false },
+  ];
+  prova("si cerca per chi appare", filtra(V, { cartella: "tutte", origine: "tutte", q: "max" }).length === 1);
+  prova("si cerca per come è vestito", filtra(V, { cartella: "tutte", origine: "tutte", q: "camicia" }).map((x) => x.id).join() === "1");
+  prova("filtro «parlano» e «mute»", filtra(V, { cartella: "tutte", origine: "tutte", q: "", parla: "si" }).map((x) => x.id).join() === "1" && filtra(V, { cartella: "tutte", origine: "tutte", q: "", parla: "no" }).map((x) => x.id).join() === "2");
+  prova("una clip senza scheda si segnala, una completa no", senzaScheda({ ...V[1], kind: "video" }) && !senzaScheda({ ...V[0], kind: "video" }));
+  prova("«non so se parla» non è «muta»", filtra([{ ...V[1], parlato: null }], { cartella: "tutte", origine: "tutte", q: "", parla: "no" }).length === 0);
+  prova("un video nostro si può usare", controllaUso({ kind: "video", source: "upload" }) === null && controllaUso({ kind: "video", source: "generated" }) === null);
+  prova("un riferimento di studio non va in un'ad", controllaUso({ kind: "video", source: "reference" }) !== null);
+  prova("anche se i diritti dicono solo studio", controllaUso({ kind: "video", source: "upload", diritti: "solo_studio" }) !== null);
+  prova("foto e audio non entrano in una scena video", controllaUso({ kind: "image", source: "upload" }) !== null);
+  prova("la ricetta si legge dal campo dell'ad", ricettaDi({ modello: { nome: " Persona 1 ", salvata_il: "2026-12-10" } })?.nome === "Persona 1" && ricettaDi({}) === null && ricettaDi(null) === null);
+  prova("il nome della ricetta ricade sul nome dell'ad", nomeRicetta("", "Ad SDM") === "Ad SDM" && nomeRicetta("  Mia  ", "x") === "Mia" && nomeRicetta(undefined, "y".repeat(200)).length === 80);
 }
 
 sezione("LA RIPRESA UNICA DI «PERSONA CHE PARLA»");
