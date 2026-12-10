@@ -9,6 +9,7 @@ import { dividiRipresa } from "./ripresa";
 export type RichiestaAd = {
   nome?: unknown; formato?: unknown; variante?: unknown; partenza?: unknown;
   video_path?: unknown; angolo?: unknown; battute?: unknown; scelte?: unknown;
+  fedelta?: unknown; riferimenti?: unknown; spunti?: unknown; broll?: unknown; sottotitoli?: unknown; guida_asset?: unknown;
 };
 
 export type AdPronta = {
@@ -16,7 +17,13 @@ export type AdPronta = {
   angolo: string | null;
   videoPath: string | null;
   avatarId: number | null;
-  wizzad: { formato: string; variante: string | null; partenza: string; scelte: Record<string, string> };
+  wizzad: {
+    formato: string; variante: string | null; partenza: string; scelte: Record<string, string>;
+    fedelta: "fedele" | "adattata"; broll: "nessuno" | "se-serve" | "ogni-4"; sottotitoli: boolean;
+    riferimenti: number[]; spunti: string[];
+  };
+  /** L'immagine di prova scelta (id in libreria): da verificare nel brand prima di usarla. */
+  guidaAsset: number | null;
   scene: { idx: number; beat: string; speech: string; duration_s: number; direttive: string | null; audio_mode: string }[];
   /** La ripresa unica di Omni: il motore video dell'ad e la voce del personaggio. */
   ripresa: { modello: string; voce: string } | null;
@@ -63,8 +70,17 @@ export function preparaAd(r: RichiestaAd, brand: string): { ok: true; ad: AdPron
   // Chi e dove valgono per tutte le scene: si scrivono una volta, uguali su ognuna.
   const direttive = f.controlli.filter((c) => c.id !== "volto" && c.id !== "voce").map((c) => `${c.etichetta}: ${scelte[c.id]}`).join(" · ") || null;
 
-  const wizzad = { formato: f.id, variante: testo(r.variante, 60) || null, partenza: testo(r.partenza, 20) || "formato", scelte };
-  const base = { nome, angolo: testo(r.angolo, 200) || null, videoPath, avatarId, wizzad };
+  const riferimenti = (Array.isArray(r.riferimenti) ? r.riferimenti : []).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 3);
+  const spunti = (Array.isArray(r.spunti) ? r.spunti : []).map(String).filter((x) => ["sfondo", "gancio", "inquadratura"].includes(x));
+  if (riferimenti.length && !spunti.length) return { ok: false, errore: "Hai scelto del materiale: dì cosa prenderne (sfondo, gancio, inquadratura)." };
+  const broll = (["nessuno", "se-serve", "ogni-4"] as const).find((x) => x === r.broll) ?? "se-serve";
+  const wizzad = {
+    formato: f.id, variante: testo(r.variante, 60) || null, partenza: testo(r.partenza, 20) || "formato", scelte,
+    fedelta: r.fedelta === "fedele" ? "fedele" as const : "adattata" as const,
+    broll, sottotitoli: r.sottotitoli !== false, riferimenti, spunti: riferimenti.length ? spunti : [],
+  };
+  const guidaN = Number(r.guida_asset);
+  const base = { nome, angolo: testo(r.angolo, 200) || null, videoPath, avatarId, wizzad, guidaAsset: Number.isInteger(guidaN) && guidaN > 0 ? guidaN : null };
 
   if (f.ripresa) {
     // La ripresa unica: due scene, la prima parte e l'allungamento. La voce la
