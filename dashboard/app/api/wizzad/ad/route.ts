@@ -49,8 +49,19 @@ export async function POST(req: Request) {
 
   const righe = ad.scene.map((s) => ({
     brand: BRAND, project_id: id, idx: s.idx, beat: s.beat, speech: s.speech,
-    duration_s: s.duration_s, direttive: s.direttive, audio_mode: s.audio_mode, shot: "libere", status: "draft",
+    duration_s: s.duration_s, direttive: s.direttive, audio_mode: s.audio_mode, shot: "libere", status: "draft", start_image_url: null as string | null,
   }));
+  // L'immagine di prova scelta (passo 4) è il fotogramma di partenza della prima
+  // scena: solo se è una immagine di QUESTO brand.
+  if (ad.guidaAsset && righe[0]) {
+    const g = await sb.from("studio_assets").select("url").eq("id", ad.guidaAsset).eq("brand", BRAND).eq("kind", "image").maybeSingle();
+    const url = (g.data as { url: string } | null)?.url;
+    if (!url) {
+      await sb.from("studio_projects").delete().eq("id", id).eq("brand", BRAND);
+      return NextResponse.json({ ok: false, error: "L'immagine di prova scelta non è di questo progetto." }, { status: 400 });
+    }
+    righe[0].start_image_url = url;
+  }
   const sc = await sb.from("studio_scenes").insert(righe).select("id");
   if (sc.error) {
     // Un'ad senza scene è un'ad rotta: si toglie, e si dice cosa è successo.
