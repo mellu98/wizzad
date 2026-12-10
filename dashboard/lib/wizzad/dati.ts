@@ -64,6 +64,8 @@ export type Ad = {
   scene: ScenaUI[];
   jobs: RigaJob[];
   render: RenderJob | null;
+  /** i fotogrammi candidati di ogni scena (pacchetto Scene avanzate), dal più nuovo */
+  candidati: Record<number, { id: number; url: string }[]>;
 };
 
 export async function leggiAd(id: number): Promise<Ad | null> {
@@ -73,10 +75,10 @@ export async function leggiAd(id: number): Promise<Ad | null> {
     .select("id, name, status, angle, reference_video_url, reference_transcript, wizzad, avatar_id")
     .eq("id", id).eq("brand", brand).maybeSingle();
   if (!data) return null;
-  const p = data as Omit<Ad, "scene" | "jobs" | "render" | "avatar"> & { avatar_id: number | null };
-  const [sc, jb, av] = await Promise.all([
+  const p = data as Omit<Ad, "scene" | "jobs" | "render" | "avatar" | "candidati"> & { avatar_id: number | null };
+  const [sc, jb, av, ca] = await Promise.all([
     sb.from("studio_scenes")
-      .select("id, idx, speech, prompt, direttive, duration_s, start_image_url, video_url, audio_url, status, error, parent_scene_id")
+      .select("id, idx, speech, prompt, direttive, duration_s, start_image_url, video_url, audio_url, status, error, parent_scene_id, mood, ref_urls, avatar_id")
       .eq("brand", brand).eq("project_id", id).is("parent_scene_id", null).order("idx"),
     sb.from("studio_jobs")
       .select("id, scene_id, kind, model, status, cost_estimate, cost_actual, created_at")
@@ -84,7 +86,13 @@ export async function leggiAd(id: number): Promise<Ad | null> {
     p.avatar_id
       ? sb.from("studio_avatars").select("name, omni").eq("id", p.avatar_id).eq("brand", brand).maybeSingle()
       : Promise.resolve({ data: null }),
+    sb.from("studio_assets").select("id, url, scene_id")
+      .eq("brand", brand).eq("project_id", id).eq("op", "candidato").eq("kind", "image").order("id", { ascending: false }).limit(200),
   ]);
+  const candidati: Ad["candidati"] = {};
+  for (const r of ((ca.data as { id: number; url: string; scene_id: number | null }[] | null) ?? [])) {
+    if (r.scene_id != null) (candidati[r.scene_id] ??= []).push({ id: r.id, url: r.url });
+  }
   let render: RenderJob | null = null;
   try { render = await statoRenderProgetto(id); } catch { render = null; }
   return {
@@ -98,6 +106,7 @@ export async function leggiAd(id: number): Promise<Ad | null> {
     scene: (sc.data as ScenaUI[] | null) ?? [],
     jobs: (jb.data as RigaJob[] | null) ?? [],
     render,
+    candidati,
   };
 }
 

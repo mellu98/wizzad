@@ -8,6 +8,10 @@ import { avanzamento, azioni, ETICHETTA, soloLettura, statoDi, type Azione, type
 import { MODELLO_OMNI } from "@/lib/wizzad/ripresa";
 import { formato as formatoDi } from "@/lib/wizzad/formati";
 import { minuti, parole, promessaDiGuadagno, secondiDi } from "@/lib/wizzad/copione";
+import { regiaDaProporre } from "@/lib/wizzad/scene-avanzate";
+import ScenaAvanzata, { type Invito } from "./ScenaAvanzata";
+import ChatAd from "./ChatAd";
+import GeneraMancante from "./GeneraMancante";
 
 const FASI = ["Direzione", "Copione", "Scene", "Consegna"] as const;
 const TONO: Record<Stato, string> = { da_fare: "", frame: "blu", in_corso: "warn", pronta: "ok", errore: "bad" };
@@ -29,6 +33,7 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
   const [preventivo, setPreventivo] = useState<{ azione: Azione; euro: number | null; poi: number | null } | null>(null);
   const [lavoro, setLavoro] = useState<string | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
+  const [invito, setInvito] = useState<Invito>(null);
   const conto = useMemo(() => contoAd(ad.jobs), [ad.jobs]);
   const f = formatoDi(ad.wizzad?.formato);
   const sc = ad.scene.find((s) => s.id === cur) ?? ad.scene[0];
@@ -62,6 +67,12 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
     setErrore(null);
     const r = await post("/api/studio/scene", { azione: "salva", scena_id: s.id, speech: nuova, durata: Math.min(15, secondiDi(nuova)) });
     if (!r.ok) { setErrore(r.error ?? "La battuta non si è salvata."); return; }
+    // D6: una battuta cambiata sotto una regia vecchia si propone di rifarla, mai in silenzio.
+    const inv = regiaDaProporre({
+      prima: { speech: s.speech, prompt: s.prompt, direttive: s.direttive, mood: s.mood ?? null, avatar_id: s.avatar_id ?? null, ref_urls: s.ref_urls ?? [] },
+      dopo: { speech: nuova },
+    });
+    if (inv.proponi && inv.perche) setInvito({ scena_id: s.id, perche: inv.perche });
     router.refresh();
   }
 
@@ -239,9 +250,12 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
                 </div>
               )}
             </div>
+            <ScenaAvanzata ad={ad} sc={sc} ripresa={ripresa} invito={invito} setInvito={setInvito} bloccato={!!lavoro || sc.status === "generating"} />
           </section>
 
           <aside style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <ChatAd ad={ad} scenaId={sc.id} bloccato={!!lavoro} />
+            <GeneraMancante adId={ad.id} bloccato={!!lavoro} />
             {!voltoPronto && (
               <div className="wz-card" style={{ display: "flex", flexDirection: "column", gap: 8, background: "#F5F8FF", boxShadow: "none" }}>
                 <span className="wz-kicker">Il volto per Omni</span>
