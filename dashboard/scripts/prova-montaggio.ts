@@ -1,6 +1,6 @@
 // Le prove del montaggio: normalizzazione e durate.
 // `npx tsx scripts/prova-montaggio.ts` dalla cartella dashboard.
-import { normalizzaMontaggio, durataSegmento, montaggioDaScene, intervalliParlato, stringiSulParlato,
+import { normalizzaMontaggio, durataSegmento, montaggioDaScene, montaggioPerRender, intervalliParlato, stringiSulParlato,
   diagnosiMontaggio, riportaDentro, CLIP_LUNGA_S, type ScenaPerMontaggio, type Montaggio, stileSfondo, coloreValido, SFONDO_DEFAULT, type Overlay, riportaSfondi, riportaSegmenti, coperturePossibili, dividiSegmento, type Segmento,
   sottotitoliDaParole, rigaAl, alternaZoom, nativoMuto, sorgenteVoce, voceDa, ZOOM_MAX } from "../lib/studio/montaggio";
 
@@ -490,6 +490,25 @@ ok(riordinato[0].sfondo === undefined && riordinato[1].sfondo === "banda",
   const { montaggio: mx } = normalizzaMontaggio({ versione: 1, overlay: [], sottotitoli: false,
     segmenti: [{ tipo: "scena", scena_id: 9, da: 2, voce_da: -4 }] }, lunga);
   ok((mx.segmenti[0] as { voce_da?: number }).voce_da === undefined, "una voce_da negativa dal browser si scarta");
+}
+
+// ── La ripresa unica Omni: l'allungamento contiene già la prima parte ────
+{
+  const r: ScenaPerMontaggio[] = [
+    { id: 50, idx: 0, beat: "La ripresa", speech: "Prima parte.", duration_s: 15, video_url: "base15", start_image_url: null, audio_url: null },
+    { id: 51, idx: 1, beat: "L'allungamento", speech: "Seconda parte.", duration_s: 25, video_url: "ext25", start_image_url: null, audio_url: null, estende_scena_id: 50 },
+  ];
+  const m = montaggioDaScene(r);
+  const ids = m.segmenti.map((x) => x.tipo === "scena" ? x.scena_id : 0);
+  ok(ids.join() === "51", `la prima parte non si ripete: ${ids.join()}`);
+  const tot = m.segmenti.reduce((t, x) => t + durataSegmento(x, r.find((y) => x.tipo === "scena" && y.id === x.scena_id) ?? null), 0);
+  ok(Math.abs(tot - 25) < 0.01, `l'ad dura 25 s, non 40: ${tot}`);
+  const seg = m.segmenti[0];
+  ok(seg.tipo === "scena" && seg.parlato === "Prima parte. Seconda parte.", "i sottotitoli leggono le parole di tutte e due le parti");
+  ok(montaggioPerRender(null, r, false) !== null, "senza montaggio salvato la ripresa unica passa dal montaggio di partenza");
+  // Allungamento non ancora fatto: resta la prima parte.
+  const solo = montaggioDaScene([r[0], { ...r[1], video_url: null }]);
+  ok(solo.segmenti.some((x) => x.tipo === "scena" && x.scena_id === 50), "senza allungamento la prima parte si monta");
 }
 
 console.log(ko === 0 ? "tutto ok" : `${ko} falliti`);

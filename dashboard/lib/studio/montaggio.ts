@@ -288,7 +288,26 @@ export type ScenaPerMontaggio = {
   vo_end?: number | null;
   /** la battuta a cui un inserto b-roll appartiene: null/assente = scena madre */
   parent_scene_id?: number | null;
+  /**
+   * La ripresa unica (Gemini Omni): l'allungamento restituisce UN file solo,
+   * la ripresa di prima più i secondi nuovi. Qui l'id della scena di cui
+   * questo file contiene già la clip: montarle tutte e due in fila ripete i
+   * primi secondi (15 s + 25 s invece di 25 s).
+   */
+  estende_scena_id?: number | null;
 };
+
+/** Le scene la cui clip è già contenuta nel file di un'altra (e quell'altra ha il video). */
+export function scenePrecedute(scene: ScenaPerMontaggio[]): Map<number, ScenaPerMontaggio> {
+  const perId = new Map(scene.map((s) => [s.id, s]));
+  const out = new Map<number, ScenaPerMontaggio>();
+  for (const s of scene) {
+    if (s.estende_scena_id == null || !s.video_url) continue;
+    const base = perId.get(s.estende_scena_id);
+    if (base) out.set(base.id, s);
+  }
+  return out;
+}
 
 const haMateriale = (s: ScenaPerMontaggio) => !!((s.speech ?? "").trim() || s.video_url || s.start_image_url);
 
@@ -321,7 +340,10 @@ export function montaggioDaScene(scene: ScenaPerMontaggio[]): Montaggio {
   }
   // Una «figlia» la cui madre non esiste più si comporta da madre: sparire
   // dal montaggio sarebbe perdere una clip pagata senza dirlo.
-  const madri = scene.filter((s) => (s.parent_scene_id == null || !perId.has(s.parent_scene_id)) && haMateriale(s)).sort(ordine);
+  // La ripresa unica: il file dell'allungamento contiene già la prima parte,
+  // che quindi non si monta una seconda volta. Parole di tutte e due.
+  const contenute = scenePrecedute(scene);
+  const madri = scene.filter((s) => (s.parent_scene_id == null || !perId.has(s.parent_scene_id)) && haMateriale(s) && !contenute.has(s.id)).sort(ordine);
 
   const segmenti: Segmento[] = [];
   for (const m of madri) {
@@ -339,7 +361,10 @@ export function montaggioDaScene(scene: ScenaPerMontaggio[]): Montaggio {
       });
       continue;
     }
-    segmenti.push({ tipo: "scena", scena_id: m.id });
+    const unite = [...contenute.entries()].find(([, e]) => e.id === m.id)?.[0];
+    const base = unite != null ? perId.get(unite) : null;
+    const parlato = base ? [base.speech, m.speech].map((x) => (x ?? "").trim()).filter(Boolean).join(" ") : "";
+    segmenti.push({ tipo: "scena", scena_id: m.id, ...(parlato ? { parlato } : {}) });
     if (m.parent_scene_id == null) for (const f of figli) segmenti.push({ tipo: "scena", scena_id: f.id, muta: true });
   }
   return { versione: 1, segmenti, overlay: [], sottotitoli: true };
@@ -416,7 +441,8 @@ export function montaggioPerRender(
   if (salvato) return normalizzaMontaggio(salvato, scene).montaggio;
   if (voceUnica) return null;
   const conInserti = scene.some((s) => s.parent_scene_id != null && (s.video_url || s.start_image_url));
-  return conInserti ? montaggioDaScene(scene) : null;
+  const conRipresa = scenePrecedute(scene).size > 0;
+  return conInserti || conRipresa ? montaggioDaScene(scene) : null;
 }
 
 /**
