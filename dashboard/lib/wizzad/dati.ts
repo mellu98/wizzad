@@ -8,6 +8,7 @@ import { leggiBudget } from "@/lib/studio/budget";
 import { statoRenderProgetto, type RenderJob } from "@/lib/studio/render";
 import type { RigaJob } from "./conto";
 import type { ScenaUI } from "./scene";
+import { ricettaDi, type Ricetta } from "./libreria";
 
 export type Testata = { brand: string; nome: string; tipo: string | null; speso: number | null; tetto: number | null };
 
@@ -28,7 +29,7 @@ export async function testata(): Promise<Testata> {
 
 export type AdInElenco = {
   id: number; name: string; status: string; updated_at: string;
-  formato: string | null; scene: number; pronte: number;
+  formato: string | null; scene: number; pronte: number; ricetta: Ricetta | null;
 };
 
 export async function elencoAd(limite = 24): Promise<AdInElenco[]> {
@@ -38,7 +39,7 @@ export async function elencoAd(limite = 24): Promise<AdInElenco[]> {
     .select("id, name, status, updated_at, wizzad")
     .eq("brand", brand).eq("tipo", "ad")
     .order("updated_at", { ascending: false }).limit(limite);
-  const ads = (data as { id: number; name: string; status: string; updated_at: string; wizzad: { formato?: string } | null }[] | null) ?? [];
+  const ads = (data as { id: number; name: string; status: string; updated_at: string; wizzad: { formato?: string; modello?: { nome?: unknown; salvata_il?: unknown } | null } | null }[] | null) ?? [];
   if (!ads.length) return [];
   const { data: sc } = await sb.from("studio_scenes")
     .select("project_id, video_url, parent_scene_id")
@@ -49,6 +50,7 @@ export async function elencoAd(limite = 24): Promise<AdInElenco[]> {
     return {
       id: a.id, name: a.name, status: a.status, updated_at: a.updated_at, formato: a.wizzad?.formato ?? null,
       scene: mie.length, pronte: mie.filter((s) => !!s.video_url).length,
+      ricetta: ricettaDi(a.wizzad),
     };
   });
 }
@@ -105,13 +107,14 @@ export type VoceLibreria = {
   id: number; url: string; kind: string; titolo: string | null; tipologia: string | null;
   durata_s: number | null; parlato: boolean | null; source: string | null;
   project_id: number | null; created_at: string; copione: string | null; luogo: string | null;
+  soggetto: string | null; tag: string[] | null; diritti: string | null;
 };
 
 export async function libreria(limite = 300): Promise<VoceLibreria[]> {
   const brand = await brandAttivo();
   const sb = getServerSupabase();
   const { data } = await sb.from("studio_assets")
-    .select("id, url, kind, titolo, tipologia, durata_s, parlato, source, project_id, created_at, copione, luogo")
+    .select("id, url, kind, titolo, tipologia, durata_s, parlato, source, project_id, created_at, copione, luogo, soggetto, tag, diritti")
     .eq("brand", brand).eq("archiviata", false)
     .in("kind", ["video", "image", "audio"])
     .order("created_at", { ascending: false }).limit(limite);
