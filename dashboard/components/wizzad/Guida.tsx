@@ -6,6 +6,7 @@ import { blocco, chiParla, iniziale, muovi, PARTENZE, PASSI, riassunti, richiest
 import { FORMATI, formato as formatoDi } from "@/lib/wizzad/formati";
 import { avvisoDurata, minuti, parole, promessaDiGuadagno, riepilogo, totale } from "@/lib/wizzad/copione";
 import { euro } from "@/lib/wizzad/conto";
+import Sorgente from "./Sorgente";
 
 type Avatar = { id: number; name: string };
 
@@ -111,6 +112,12 @@ export default function Guida({ avatar }: { avatar: Avatar[] }) {
                     ? <span className="wz-tag ok">✓ Trascritto: {parole(st.trascrizione)} parole, pronte per il copy</span>
                     : <button className="wz-btn piccolo" onClick={trascrivi} disabled={!!caricando}>Trascrivi il video · crediti dell'abbonamento ElevenLabs</button>
                 )}
+                <Sorgente
+                  path={st.video?.path || null}
+                  occupato={!!caricando}
+                  onTesto={(testo, link) => fai({ t: "video", video: link ? { nome: link, path: "" } : st.video, trascrizione: testo })}
+                  onFormato={(id) => fai({ t: "formato", formato: id })}
+                />
                 <span className="wz-nota">Del video di partenza prendo struttura e ritmo. Le sue clip restano materiale di studio: non vanno mai in onda.</span>
               </div>
             )}
