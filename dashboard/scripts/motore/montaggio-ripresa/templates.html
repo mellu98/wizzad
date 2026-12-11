@@ -156,9 +156,15 @@ W.forEach((w,i)=>{if(cur.length&&(cur.map(x=>x[0]).join(' ')+' '+w[0]).length>15
 const clean=s=>s.replace(/[.,!?]/g,'').toUpperCase();
 const inSplit=t=>SPEC.scenes.some(s=>s.mode==='split'&&t>=s.from&&t<s.to)||SPEC.splitExtra.some(([a,b])=>t>=a&&t<b);
 function capChunk(t){for(let i=0;i<chunks.length;i++){const a=chunks[i][0][1],b=(chunks[i+1]?chunks[i+1][0][1]:1e9);const end=Math.min(b,chunks[i][chunks[i].length-1][2]+.5);if(t>=a-.04&&t<end)return chunks[i]}return null}
+// Una parola più larga della zona sicura (a 50 px, QUARANTACINQUE esce dal bordo destro) si
+// rimpicciolisce finché sta nella riga: 540 − 2×22 di riempimento − 2×13 di margini = 470 px.
+function fitCap(c){const sp=[...c.children];if(!sp.length)return;
+ const w=Math.max(...sp.map(s=>s.getBoundingClientRect().width)),k=Math.min(1,468/w);
+ if(k<1)sp.forEach(s=>{s.style.fontSize=(50*k)+'px'})}
 function caps(t){const c=$('cap'),ch=capChunk(t);if(!ch){c.innerHTML='';return}
  const p=prog(t,ch[0][1]-.04,ch[0][1]+.12);
  c.innerHTML=ch.map(w=>{const k=clean(w[0]);let cl=RED.has(k)?'red':GREEN.has(k)?'green':'';if(!cl&&t>=w[1]&&t<w[2]+.05)cl='on';return `<span class="${cl}">${k}</span>`}).join(' ');
+ fitCap(c);
  c.style.transform=`translateY(${8*(1-eoc(p))}px)`;c.style.opacity=clamp(p*3);c.style.top=(inSplit(t)?730:640)+'px'}
 function need(t){return{B:SPEC.scenes.some(s=>s.mode==='fs'&&t>=s.from&&t<s.to),T:SPEC.scenes.some(s=>s.mode!=='fs'&&t>=s.from&&t<s.to),C:!!capChunk(t)}}
 function render(t,layer){
