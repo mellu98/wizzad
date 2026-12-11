@@ -217,7 +217,7 @@ export async function generaLipSyncScena(sid: number): Promise<EsitoScena> {
 
 export async function generaImmagineScena(
   sid: number,
-  opts: { prompt?: string | null; slot?: "start" | "end"; modello?: string | number | null } = {},
+  opts: { prompt?: string | null; slot?: "start" | "end"; modello?: string | number | null; candidato?: boolean } = {},
 ): Promise<EsitoScena> {
   const ctx = await contestoScena(sid);
   if ("ok" in ctx) return ctx;
@@ -460,6 +460,7 @@ export async function generaImmagineScena(
     // ritratti (`ancora: true`) diventano foto di riferimento.
     avatarId: riferimenti.length ? avatarId : null,
     slot: opts.slot === "end" ? "end" : "start",
+    op: opts.candidato ? "candidato" : null,
   });
   if (!r.ok) return { ok: false, error: r.error, status: 400 };
   return { ok: true, job_id: r.job_id, stima: r.stima, residuo: r.residuo, avatar: riferimenti.length > 0 };

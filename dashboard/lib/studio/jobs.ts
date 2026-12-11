@@ -81,6 +81,7 @@ async function giaInVolo(sceneId: number | null | undefined, kind: "image" | "vi
  * scena che ha ancora quello che aveva, e non cancella un «da ridoppiare».
  */
 async function scenaFallita(sceneId: number | null | undefined, brand: string, lavoro: Lavoro, errore: string, prima?: string | null): Promise<void> {
+  if (lavoro.op === "candidato") return;
   const sc = await leggiScena(sceneId, brand);
   if (!sc) return;
   await getServerSupabase().from("studio_scenes")
@@ -90,7 +91,7 @@ async function scenaFallita(sceneId: number | null | undefined, brand: string, l
 
 /** La scena all'avvio di un lavoro: `dopoAvvio` (in generazione, errore vecchio via). */
 async function scenaAvviata(sc: ScenaStato | null, brand: string, lavoro: Lavoro): Promise<void> {
-  if (!sc) return;
+  if (!sc || lavoro.op === "candidato") return;
   const patch = dopoAvvio(sc, lavoro);
   await getServerSupabase().from("studio_scenes")
     .update({ ...patch, updated_at: new Date().toISOString() }).eq("id", sc.id).eq("brand", brand);
@@ -118,7 +119,11 @@ async function avvia(
   const supabase = getServerSupabase();
 
   const brand = await brandAttivo();
-  const inVolo = await giaInVolo(ctx.sceneId, kind, brand);
+  // I fotogrammi candidati di una scena (`op: candidato`) nascono in più copie
+  // insieme: è il loro scopo. Non toccano lo stato della scena e non scrivono
+  // il suo fotogramma finché una persona non ne sceglie uno («tieni questo»).
+  const candidato = input.op === "candidato";
+  const inVolo = candidato ? null : await giaInVolo(ctx.sceneId, kind, brand);
   if (inVolo) return { ok: false, error: inVolo };
   // Lo stato della scena PRIMA del lavoro, scritto sul job: una clip mette la
   // scena «in generazione», e senza questo ricordo un fallimento non saprebbe
@@ -779,7 +784,7 @@ export async function concludiJob(jobId: number): Promise<EsitoConclusione> {
       model: job.model ?? null, meta: { job_id: job.id, urls },
     });
 
-    const sc = await leggiScena(job.scene_id, job.brand);
+    const sc = input.op === "candidato" ? null : await leggiScena(job.scene_id, job.brand);
     if (sc) {
       const slot = String(input.slot ?? "start");
       const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };

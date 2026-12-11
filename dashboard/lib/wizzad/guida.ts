@@ -2,7 +2,8 @@
 // Da dove parti → Il formato → Il copy → Chi e dove. Lo stato è puro: la
 // pagina lo disegna, le prove lo controllano.
 
-import { avvisoDurata, dividi, riepilogo, secondiDi, type Battuta } from "./copione";
+import { avvisoDurata, dividi, promessaDiGuadagno, riepilogo, secondiDi, type Battuta } from "./copione";
+import type { Broll, Fedelta } from "./copy";
 import { formato as formatoDi } from "./formati";
 import { controllaGenere, etichettaGenere, genereDelCopione, notaGenere } from "./genere";
 import { dividiRipresa } from "./ripresa";
@@ -31,11 +32,32 @@ export type StatoGuida = {
   angolo: string;
   scelte: Record<string, string>;
   nome: string;
+  /** Chi è esperto salta la guida: tutti i passi aperti, senza blocchi finché non crea. */
+  libero: boolean;
+  /** Fedele all'originale o adattata a noi (vale per riscrivere e per gli angoli). */
+  fedelta: Fedelta;
+  /** Materiale della Libreria da cui prendere spunto, e cosa prenderne. */
+  riferimenti: Riferimento[];
+  spunti: Spunto[];
+  /** Gli angoli proposti dal modello: se ne sceglie uno, resta scritto in `angolo`. */
+  angoliProposti: string[];
+  broll: Broll;
+  sottotitoli: boolean;
+  /** L'immagine di prova scelta: fa da fotogramma di partenza della prima scena. */
+  guidaImg: { id: number; url: string } | null;
 };
+
+export type Riferimento = { id: number; nome: string; url: string };
+export type Spunto = "sfondo" | "gancio" | "inquadratura";
+export const SPUNTI: { id: Spunto; nome: string }[] = [
+  { id: "sfondo", nome: "Lo sfondo" }, { id: "gancio", nome: "Il gancio" }, { id: "inquadratura", nome: "L'inquadratura" },
+];
+export const MAX_RIFERIMENTI = 3;
 
 export const iniziale = (): StatoGuida => ({
   passo: 0, partenza: "video", video: null, trascrizione: "", testo: "",
   formato: "persona-che-parla", variante: 0, battute: [], angolo: "", scelte: {}, nome: "",
+  libero: false, fedelta: "adattata", riferimenti: [], spunti: [], angoliProposti: [], broll: "se-serve", sottotitoli: true, guidaImg: null,
 });
 
 export type Mossa =
@@ -48,6 +70,16 @@ export type Mossa =
   | { t: "angolo"; angolo: string }
   | { t: "scelta"; id: string; valore: string }
   | { t: "nome"; nome: string }
+  | { t: "libero"; libero: boolean }
+  | { t: "fedelta"; fedelta: Fedelta }
+  | { t: "riferimento"; r: Riferimento }
+  | { t: "spunto"; spunto: Spunto }
+  | { t: "angoli"; angoli: string[] }
+  | { t: "battute"; battute: Battuta[] }
+  | { t: "scelte"; scelte: Record<string, string> }
+  | { t: "broll"; broll: Broll }
+  | { t: "sottotitoli"; on: boolean }
+  | { t: "guidaImg"; img: StatoGuida["guidaImg"] }
   | { t: "vai"; passo: number }
   | { t: "avanti" }
   | { t: "indietro" };
@@ -88,9 +120,14 @@ export function blocco(st: StatoGuida): string | null {
     if (st.partenza === "copione" && !dividi(st.testo).length) return "Incolla il copione.";
     return null;
   }
-  if (st.passo === 1) return f.attivo ? null : `«${f.nome}» arriva dopo: per ora il motore fa «Persona che parla».`;
+  if (st.passo === 1) {
+    if (!f.attivo) return `«${f.nome}» arriva dopo: per ora il motore fa «Persona che parla».`;
+    if (st.riferimenti.length && !st.spunti.length) return "Scegli cosa prendere dal materiale: lo sfondo, il gancio o l'inquadratura.";
+    return null;
+  }
   if (st.passo === 2) {
     if (st.battute.some((b) => !b.testo.trim())) return "C'è una battuta vuota: scrivila o toglila.";
+    if (st.battute.some((b) => promessaDiGuadagno(b.testo))) return "C'è una promessa di guadagno: così non può uscire. Correggila.";
     if (f.ripresa) {
       const d = dividiRipresa(st.battute, f.ripresa);
       if (!d.ok) return d.errore;
@@ -102,6 +139,16 @@ export function blocco(st: StatoGuida): string | null {
     if (manca) return `Scegli «${manca.etichetta}».`;
     if (!st.nome.trim()) return "Dai un nome all'ad.";
     return null;
+  }
+  return null;
+}
+
+/** Il primo ostacolo su tutti i passi: serve a chi crea in modo libero. */
+export function bloccoTotale(st: StatoGuida): string | null {
+  for (const passo of [0, 1, 2, 3] as const) {
+    const s = { ...st, passo, battute: passo >= 2 && !st.battute.length ? battuteDi(st) : st.battute };
+    const b = blocco(s);
+    if (b) return b;
   }
   return null;
 }
@@ -120,9 +167,29 @@ export function muovi(st: StatoGuida, m: Mossa): StatoGuida {
     case "angolo": return { ...st, angolo: m.angolo.slice(0, 200) };
     case "scelta": return { ...st, scelte: { ...st.scelte, [m.id]: m.valore } };
     case "nome": return { ...st, nome: m.nome.slice(0, 120) };
+    case "libero": return { ...st, libero: m.libero };
+    case "fedelta": return { ...st, fedelta: m.fedelta };
+    case "riferimento": {
+      const c = st.riferimenti.some((x) => x.id === m.r.id);
+      const riferimenti = c ? st.riferimenti.filter((x) => x.id !== m.r.id) : [...st.riferimenti, m.r].slice(0, MAX_RIFERIMENTI);
+      return { ...st, riferimenti, spunti: riferimenti.length ? st.spunti : [] };
+    }
+    case "spunto": return { ...st, spunti: st.spunti.includes(m.spunto) ? st.spunti.filter((x) => x !== m.spunto) : [...st.spunti, m.spunto] };
+    case "angoli": return { ...st, angoliProposti: m.angoli.slice(0, 3) };
+    case "battute": return { ...st, battute: m.battute.map((b) => ({ ...b, secondi: secondiDi(b.testo) })) };
+    case "scelte": return { ...st, scelte: { ...st.scelte, ...m.scelte } };
+    case "broll": return { ...st, broll: m.broll };
+    case "sottotitoli": return { ...st, sottotitoli: m.on };
+    case "guidaImg": return { ...st, guidaImg: m.img };
     case "vai": {
       // Si torna indietro sempre; avanti solo fin dove i passi prima sono a posto.
       const p = Math.max(0, Math.min(3, m.passo)) as StatoGuida["passo"];
+      // Chi è esperto salta dove vuole: il copy e «Chi parla» nascono comunque.
+      if (st.libero) {
+        const battute = p >= 2 && !st.battute.length ? battuteDi(st) : st.battute;
+        const scelte = p === 3 ? conChiParla({ ...st, battute }) : st.scelte;
+        return { ...st, passo: p, battute, scelte };
+      }
       let s = st;
       while (s.passo < p && !blocco(s)) s = muovi(s, { t: "avanti" });
       return p <= st.passo ? { ...st, passo: p } : s;
@@ -165,5 +232,11 @@ export function richiesta(st: StatoGuida) {
     angolo: st.angolo.trim() || null,
     battute: st.battute.map((b) => ({ blocco: b.blocco, testo: b.testo.trim(), secondi: b.secondi })),
     scelte: st.scelte,
+    fedelta: st.fedelta,
+    riferimenti: st.riferimenti.map((r) => r.id),
+    spunti: st.riferimenti.length ? st.spunti : [],
+    broll: st.broll,
+    sottotitoli: st.sottotitoli,
+    guida_asset: st.guidaImg?.id ?? null,
   };
 }

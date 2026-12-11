@@ -1,5 +1,6 @@
 import "server-only";
 import { getServerSupabase } from "@/lib/supabase";
+import { MODELLO_ESTENSIONE_OMNI } from "./providers";
 import { sorgenteVoce, type ParolaTempo, type ScenaPerMontaggio } from "./montaggio";
 
 // Le scene di un'ad come le vede il montaggio: UNA lettura per editor, rotta
@@ -47,6 +48,23 @@ export async function scenePerMontaggio(brand: string, progettoId: number): Prom
     }
   }
 
+  // La ripresa unica: l'allungamento Omni parte dal task della prima parte e
+  // restituisce un file con tutte e due. Si legge dai job fatti, non da un
+  // campo scritto: il legame è quello che il fornitore ha davvero eseguito.
+  const estende = new Map<number, number>();
+  const ids = righe.map((s) => s.id);
+  if (ids.length) {
+    const { data: jobs } = await sb.from("studio_jobs").select("scene_id, external_id, model, input, status")
+      .eq("brand", brand).eq("kind", "video").eq("status", "done").in("scene_id", ids);
+    const lista = (jobs ?? []) as { scene_id: number; external_id: string | null; model: string | null; input: { task_id?: string } | null }[];
+    const dello = new Map(lista.filter((j) => j.external_id && j.model !== MODELLO_ESTENSIONE_OMNI).map((j) => [j.external_id as string, j.scene_id]));
+    for (const j of lista) {
+      if (j.model !== MODELLO_ESTENSIONE_OMNI || !j.input?.task_id) continue;
+      const base = dello.get(j.input.task_id);
+      if (base != null && base !== j.scene_id) estende.set(j.scene_id, base);
+    }
+  }
+
   const parole: Record<string, ParolaTempo[]> = {};
   const scene = righe.map((s) => {
     const misurata = s.video_url ? Number(assets.get(s.video_url)?.durata_s) : NaN;
@@ -55,6 +73,7 @@ export async function scenePerMontaggio(brand: string, progettoId: number): Prom
     if (voce && pv?.length) parole[voce] = pv;
     return {
       ...s,
+      estende_scena_id: estende.get(s.id) ?? null,
       duration_chiesta: s.duration_s,
       duration_s: Number.isFinite(misurata) && misurata > 0.3 ? Math.round(misurata * 100) / 100 : s.duration_s,
     };

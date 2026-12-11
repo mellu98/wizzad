@@ -13,6 +13,10 @@ export type ScenaUI = {
   audio_url: string | null;
   status: string;
   error: string | null;
+  /** emozione del volto (catalogo dello Studio) e riferimenti visivi della scena: opzionali, li legge la scheda avanzata */
+  mood?: string | null;
+  ref_urls?: string[];
+  avatar_id?: number | null;
 };
 
 export type Stato = "da_fare" | "frame" | "in_corso" | "pronta" | "errore";

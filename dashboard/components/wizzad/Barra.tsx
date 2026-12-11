@@ -8,7 +8,7 @@ const TIPI: Record<string, string> = { ecommerce: "E-commerce", ecom: "E-commerc
 export default function Barra({ t }: { t: Testata }) {
   return (
     <header className="wz-barra">
-      <Link href="/studio" className="wz-nota" style={{ textDecoration: "none", fontWeight: 600 }}>‹ Studio</Link>
+      <Link href="/wizzad" className="wz-nota" style={{ textDecoration: "none", fontWeight: 600 }}>wizzad.ai</Link>
       <span aria-hidden="true" style={{ color: "#C5CBD6" }}>/</span>
       <span className="nome">{t.nome}</span>
       {t.tipo && <span className="wz-tipo">{TIPI[t.tipo] ?? t.tipo}</span>}
