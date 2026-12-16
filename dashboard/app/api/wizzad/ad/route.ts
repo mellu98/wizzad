@@ -1,3 +1,4 @@
+import { regiaPersona } from "@/lib/wizzad/regia";
 import { NextResponse } from "next/server";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
 
   const righe = ad.scene.map((s) => ({
     brand: BRAND, project_id: id, idx: s.idx, beat: s.beat, speech: s.speech,
-    duration_s: s.duration_s, direttive: s.direttive, audio_mode: s.audio_mode, shot: "libere", status: "draft", start_image_url: null as string | null,
+    duration_s: s.duration_s, direttive: s.direttive, prompt: ad.ripresa ? regiaPersona(ad.wizzad.scelte) : null, audio_mode: s.audio_mode, shot: "libere", status: "draft", start_image_url: null as string | null,
   }));
   // L'immagine di prova scelta (passo 4) è il fotogramma di partenza della prima
   // scena: solo se è una immagine di QUESTO brand.

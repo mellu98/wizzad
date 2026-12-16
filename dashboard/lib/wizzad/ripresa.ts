@@ -64,3 +64,17 @@ export function promptAllunga(regia: string, battuta: string): string {
 
 /** Le voci preimpostate di Omni (Sulafat è quella dell'ad approvata). */
 export const VOCI_OMNI = ["Sulafat", "Achernar", "Aoede", "Kore", "Leda", "Despina", "Charon", "Orus", "Puck", "Fenrir", "Iapetus", "Schedar"];
+
+/**
+ * La stima da PRENOTARE per i due motori della ripresa unica: la stessa cifra
+ * del preventivo (secondi della parte × crediti al secondo × prezzo del
+ * credito). Prima il tetto prenotava la stima del catalogo (0,46 € per la
+ * ripresa, 1,05 € per l'allungamento) e il preventivo ne mostrava altre due
+ * (0,62 e 0,41): il tetto si riempiva di una cifra e chi cliccava ne vedeva
+ * un'altra. Null per ogni altro motore: lì vale il catalogo.
+ */
+export function stimaRipresa(modelId: string, euroPerCredito = EURO_PER_CREDITO): number | null {
+  if (modelId === MODELLO_OMNI) return euroParte(RIPRESA_PERSONA, "base", euroPerCredito);
+  if (modelId === MODELLO_ALLUNGA) return euroParte(RIPRESA_PERSONA, "allunga", euroPerCredito);
+  return null;
+}

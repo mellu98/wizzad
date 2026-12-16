@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
 import { leggiBudget } from "@/lib/studio/budget";
@@ -22,6 +23,7 @@ export default async function Pagina() {
   return (
     <>
       <h1>Impostazioni e costi</h1>
+      <p className="wz-nota" style={{ marginTop: -4 }}>Le chiavi e i collegamenti (Kie, Claude, ElevenLabs…) stanno in <Link href="/wizzad/integrazioni">Integrazioni</Link>.</p>
       <div className="wz-scelte4">
         <div className="wz-card"><span className="wz-kicker">Spesi questa settimana</span><h2 style={{ marginTop: 6 }}>{b ? euro(b.speso) : "—"}</h2></div>
         <div className="wz-card"><span className="wz-kicker">Tetto della settimana</span><h2 style={{ marginTop: 6 }}>{b ? euro(b.weekly_cap) : "—"}</h2></div>

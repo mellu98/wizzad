@@ -1,3 +1,4 @@
+import { CASA } from "@/lib/wizzad/casa";
 import { NextResponse } from "next/server";
 import { perimetroChiuso } from "@/lib/perimetro";
 import { getServerSupabase } from "@/lib/supabase";
@@ -155,7 +156,7 @@ export async function POST(req: Request) {
     : ruolo === "ospite" ? "/procedure"
     : ruolo === "coach" ? "/coach"
     : brands.length > 1 ? "/scegli"
-    : perimetroChiuso() ? "/studio" : "/panoramica";
+    : perimetroChiuso() ? CASA : "/panoramica";
   const risposta = NextResponse.json({ ok: true, ruolo, brand: account?.brand ?? null, destinazione });
   risposta.cookies.set(COOKIE_SESSIONE, biglietto, {
     httpOnly: true,
