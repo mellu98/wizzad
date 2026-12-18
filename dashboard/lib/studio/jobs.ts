@@ -7,7 +7,8 @@ import { MODELLO_ESTENSIONE_OMNI, generaImmagine, generaVideo, generaParlante, g
 import { risolviModello } from "./models";
 import { MODELLO_LIPSYNC, MODELLO_PARLANTE, durataFuoriLimiti, eParlante } from "./modelli-input";
 import { brandAttivo, conBrand } from "@/lib/brand";
-import { costoReale } from "@/lib/costi-listino";
+import { costoReale, prezzoUnitario } from "@/lib/costi-listino";
+import { EURO_PER_CREDITO, stimaRipresa } from "@/lib/wizzad/ripresa";
 import { travasa } from "./travaso";
 import { dopoAvvio, dopoFallimento, dopoConsegna, type Lavoro, type Materiale } from "./stato-scena";
 
@@ -103,6 +104,8 @@ function lavoroDelJob(kind: string, input: Record<string, unknown> | { op?: stri
   return { kind: kind === "video" ? "video" : "image", op: (i.op as string | null) ?? null, slot: (i.slot as string | null) ?? null };
 }
 
+const MODELLO_OMNI_ID = "google/gemini-omni-flash-1-2";
+
 async function avvia(
   kind: "image" | "video",
   input: Record<string, unknown>,
@@ -137,7 +140,13 @@ async function avvia(
   const scelta = await risolviModello({ kind, richiesto: ctx.modello, progettoId: ctx.projectId });
   if (!scelta.ok) return { ok: false, error: scelta.error };
   const m = scelta.modello;
-  const stima = await stimaCosto(kind, m.id, ctx.projectId);
+  // La ripresa unica prenota la stessa cifra che il preventivo ha mostrato.
+  let stima = await stimaCosto(kind, m.id, ctx.projectId);
+  if (kind === "video" && (m.model_id === MODELLO_OMNI_ID || m.model_id === MODELLO_ESTENSIONE_OMNI)) {
+    const giorno = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
+    const perCredito = (await prezzoUnitario("kie", "credito", giorno).catch(() => null)) ?? EURO_PER_CREDITO;
+    stima = stimaRipresa(m.model_id, perCredito) ?? stima;
+  }
 
   // 0) Il portafoglio del FORNITORE, che è un terzo numero.
   //

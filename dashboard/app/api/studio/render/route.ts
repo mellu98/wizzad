@@ -1,3 +1,4 @@
+import { getServerSupabase } from "@/lib/supabase";
 import { NextResponse } from "next/server";
 import { creaRenderJob, statoRenderProgetto } from "@/lib/studio/render";
 import { svegliaWorkerRender } from "@/lib/studio/render-sveglia";
@@ -23,7 +24,12 @@ export async function POST(req: Request) {
   if (!pid) return NextResponse.json({ ok: false, error: "progetto_id mancante" }, { status: 400 });
 
   if (body.azione === "crea") {
-    if (!(await haFunzione("autoediting", BRAND))) {
+    // Le ad nate in wizzad (colonna `wizzad`) si montano sempre: wizzad è uno
+    // strumento interno e il montaggio fa parte del suo giro. Il gate dei
+    // piani B e C resta per le ads del vecchio Studio.
+    const pw = await getServerSupabase().from("studio_projects").select("wizzad").eq("id", pid).eq("brand", BRAND).maybeSingle();
+    const eWizzad = !!(pw.data as { wizzad: unknown } | null)?.wizzad;
+    if (!eWizzad && !(await haFunzione("autoediting", BRAND))) {
       return NextResponse.json({
         ok: false,
         error: "Il montaggio automatico in MP4 è dei piani B e C. Col tuo piano scarichi il pacchetto Remotion dalla tab Finale e il render lo fa il tuo computer.",

@@ -647,6 +647,9 @@ for (const s of props.scene) {
   const n = String(s.idx).padStart(2, "0");
   if (s.src) s.src = await porta(s.src, \`scena-\${n}\`);
   if (s.audio) s.audio = await porta(s.audio, \`voce-\${n}\`);
+  // Anche la clip che COPRE il pezzo (b-roll sopra il parlato): senza,
+  // restava un indirizzo remoto che scade e il render non la trovava.
+  if (s.copertura?.src) s.copertura.src = await porta(s.copertura.src, \`copertura-\${n}\`);
 }
 // Anche le tracce di TUTTA l'ad: la voce unica e la musica di sottofondo.
 if (props.voce?.src) props.voce.src = await porta(props.voce.src, "voce-unica");

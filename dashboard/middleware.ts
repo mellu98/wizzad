@@ -1,3 +1,4 @@
+import { CASA, rimbalzoWizzad } from "@/lib/wizzad/casa";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { PREFISSI_SITO } from "@/lib/sito/rotte";
@@ -14,7 +15,7 @@ function nonEsiste(req: NextRequest, path: string): NextResponse {
   if (path.startsWith("/api/")) {
     return NextResponse.json({ ok: false, error: "non trovato" }, { status: 404 });
   }
-  return NextResponse.redirect(new URL("/studio", req.url));
+  return NextResponse.redirect(new URL(CASA, req.url));
 }
 
 /**
@@ -161,7 +162,7 @@ export async function middleware(req: NextRequest) {
 
     // La plancia superadmin è solo del superadmin, anche indovinando l'URL.
     if (path.startsWith("/admin") && sessione.ruolo !== "superadmin") {
-      return NextResponse.redirect(new URL(perimetroChiuso() ? "/studio" : "/panoramica", req.url));
+      return NextResponse.redirect(new URL(perimetroChiuso() ? CASA : "/panoramica", req.url));
     }
 
     // Per chi ha solo lo Studio la casa È lo Studio: /panoramica è il salotto
@@ -171,7 +172,7 @@ export async function middleware(req: NextRequest) {
     // quindi la decisione non costa una query.
     if (path === "/panoramica" && Array.isArray(sessione.moduli)
         && !copreModulo(sessione.moduli, "numeri") && copreModulo(sessione.moduli, "studio")) {
-      return NextResponse.redirect(new URL("/studio", req.url));
+      return NextResponse.redirect(new URL(CASA, req.url));
     }
 
     // I moduli del piano, fatti rispettare QUI: un link diretto a /hermes su
@@ -180,12 +181,17 @@ export async function middleware(req: NextRequest) {
     // per chiunque, superadmin compreso: dentro un brand si vede quello che
     // vede il cliente. Un biglietto vecchio senza il campo passa: si aggiorna
     // al prossimo login o cambio brand.
+    const rimbalzo = rimbalzoWizzad(path);
+    if (rimbalzo && sessione.ruolo !== "ospite" && sessione.ruolo !== "coach") {
+      return NextResponse.redirect(new URL(rimbalzo, req.url));
+    }
+
     const modulo = moduloDiRotta(path);
     if (modulo && !copreModulo(sessione.moduli, modulo)) {
       if (path.startsWith("/api/")) {
         return NextResponse.json({ ok: false, error: `modulo non incluso nel piano: ${modulo}` }, { status: 403 });
       }
-      const casa = sessione.moduli?.includes("studio") ? "/studio" : "/impostazioni";
+      const casa = sessione.moduli?.includes("studio") ? CASA : "/impostazioni";
       return NextResponse.redirect(new URL(casa, req.url));
     }
 

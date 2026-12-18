@@ -1,3 +1,4 @@
+import { CASA } from "@/lib/wizzad/casa";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { perimetroChiuso } from "@/lib/perimetro";
@@ -16,7 +17,7 @@ export const metadata = { title: "Accedi — wizzadd.ai" };
 // non è ancora configurato la pagina lo dice invece di far finta.
 export default async function Accedi() {
   const utente = await utenteCorrente();
-  if (utente) redirect(utente.ruolo === "superadmin" ? "/admin" : perimetroChiuso() ? "/studio" : "/panoramica");
+  if (utente) redirect(utente.ruolo === "superadmin" ? "/admin" : perimetroChiuso() ? CASA : "/panoramica");
 
   const senzaSegreto = !segretoSessione();
   const aperto = accessoNonConfigurato();

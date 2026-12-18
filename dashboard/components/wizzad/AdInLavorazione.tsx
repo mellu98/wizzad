@@ -52,7 +52,14 @@ export default function AdInLavorazione({ ad }: { ad: Ad }) {
   // Mentre qualcosa lavora, la pagina si rilegge da sola: niente da cliccare per vedere a che punto è.
   useEffect(() => {
     if (!occupate) return;
-    const t = setInterval(() => router.refresh(), 8000);
+    // In locale il fornitore non può richiamare l'app: prima di rileggere la
+    // pagina si chiede a lui come stanno i job (la stessa rotta del polling
+    // dello Studio). Senza, l'ad restava «in corso» finché non si ricaricava.
+    const t = setInterval(() => {
+      fetch("/api/studio/refresh", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ progetto_id: ad.id }) })
+        .catch(() => {})
+        .finally(() => router.refresh());
+    }, 8000);
     return () => clearInterval(t);
   }, [occupate, router]);
 

@@ -66,8 +66,17 @@ export async function scenePerMontaggio(brand: string, progettoId: number): Prom
   }
 
   const parole: Record<string, ParolaTempo[]> = {};
+  const durataChiesta = new Map(righe.map((s) => [s.id, s.duration_s]));
   const scene = righe.map((s) => {
     const misurata = s.video_url ? Number(assets.get(s.video_url)?.durata_s) : NaN;
+    // Il file dell'allungamento contiene anche la ripresa di prima: finché
+    // non è misurato, dura quanto le due parti insieme (le durate scritte
+    // sulle scene sono di un secondo sotto ai secondi chiesti al motore).
+    // Prima restava la sola durata della seconda parte e il montaggio
+    // tagliava il file a 9 s su 25.
+    const base = estende.get(s.id);
+    const stimata = base != null && Number.isFinite(Number(durataChiesta.get(base)))
+      ? Number(durataChiesta.get(base)) + Number(s.duration_s) + 2 : s.duration_s;
     const voce = sorgenteVoce(s);
     const pv = voce ? assets.get(voce)?.parole : null;
     if (voce && pv?.length) parole[voce] = pv;
@@ -75,7 +84,7 @@ export async function scenePerMontaggio(brand: string, progettoId: number): Prom
       ...s,
       estende_scena_id: estende.get(s.id) ?? null,
       duration_chiesta: s.duration_s,
-      duration_s: Number.isFinite(misurata) && misurata > 0.3 ? Math.round(misurata * 100) / 100 : s.duration_s,
+      duration_s: Number.isFinite(misurata) && misurata > 0.3 ? Math.round(misurata * 100) / 100 : stimata,
     };
   });
   return { scene, parole };
