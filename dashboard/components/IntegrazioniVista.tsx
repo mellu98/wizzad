@@ -137,6 +137,8 @@ async function getUnmatchedWidrop(BRAND: string): Promise<Unmatched[]> {
   return [...byId.values()].sort((a, b) => b.ultimo.localeCompare(a.ultimo));
 }
 
+const CONNETTORI_V1 = new Set<string>(["claude", "kie", "elevenlabs"]);
+
 export async function IntegrazioniVista({
   searchParams,
   senzaGuscio = false,
@@ -305,6 +307,10 @@ export async function IntegrazioniVista({
               // Meta o della logistica: le carte commerce compaiono solo se il
               // piano ha quel modulo.
               moduli.includes("commerce") || !CONNETTORI_COMMERCE.has(def.id)
+            ).filter((def) =>
+              // Dentro wizzad.ai restano le tre chiavi che la V1 usa davvero
+              // (regola 7: se non serve adesso, resta fuori).
+              !senzaGuscio || CONNETTORI_V1.has(def.id)
             ).map((def) => {
               if (def.id === "shopify") {
                 const sh = toShopifySafe(settings.shopify);
