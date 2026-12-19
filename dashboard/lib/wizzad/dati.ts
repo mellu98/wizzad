@@ -4,6 +4,7 @@ import "server-only";
 
 import { getServerSupabase } from "@/lib/supabase";
 import { brandAttivo } from "@/lib/brand";
+import { resolveCreds } from "@/lib/integrations";
 import { leggiBudget } from "@/lib/studio/budget";
 import { statoRenderProgetto, type RenderJob } from "@/lib/studio/render";
 import type { RigaJob } from "./conto";
@@ -135,4 +136,25 @@ export async function avatar(): Promise<{ id: number; name: string }[]> {
   const sb = getServerSupabase();
   const { data } = await sb.from("studio_avatars").select("id, name").eq("brand", brand).order("name");
   return (data as { id: number; name: string }[] | null) ?? [];
+}
+
+export type ChiaveMancante = { id: "claude" | "kie" | "elevenlabs"; nome: string; serve: string };
+
+/** Le chiavi senza cui un pezzo del lavoro non parte. Solo la presenza: il valore non esce mai dal server. */
+export async function chiaviMancanti(): Promise<ChiaveMancante[]> {
+  const voci: ChiaveMancante[] = [
+    { id: "claude", nome: "Claude", serve: "scrivere e cambiare il copy" },
+    { id: "kie", nome: "Kie", serve: "generare immagini e clip" },
+    { id: "elevenlabs", nome: "ElevenLabs", serve: "dare la voce all'ad" },
+  ];
+  const manca: ChiaveMancante[] = [];
+  for (const v of voci) {
+    try {
+      const { secrets } = await resolveCreds(v.id);
+      if (!(secrets.api_key ?? "").trim()) manca.push(v);
+    } catch {
+      // Se non so leggerla non la dichiaro mancante: un falso allarme si smette di guardarlo.
+    }
+  }
+  return manca;
 }
