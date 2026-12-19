@@ -47,8 +47,8 @@ export type StatoTask = {
 // ─────────────────────────────────────────────────────────────
 
 const KIE_BASE = "https://api.kie.ai";
-const KIE_DEFAULT_IMAGE = "google/nano-banana";
-const KIE_DEFAULT_VIDEO = "google/veo3-fast";
+const KIE_DEFAULT_IMAGE = "nano-banana-2-1";
+const KIE_DEFAULT_VIDEO = "google/gemini-omni-flash-1-2";
 
 // Stime prudenti in euro, sovrascrivibili da configurazione. Servono alla
 // prenotazione del budget: meglio sovrastimare e rilasciare che sforare.

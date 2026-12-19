@@ -87,12 +87,10 @@ export const CONNECTORS: ConnectorDef[] = [
     name: "KIE AI",
     icon: "🎬",
     accent: "#8b5cf6",
-    blurb: "Generazione immagini e video per lo Studio. I nomi dei modelli cambiano nel loro market: qui si impostano.",
+    blurb: "Generazione immagini e video per lo Studio. Qui va la chiave. Il motore di immagini e di clip si sceglie in «Modelli e app» (oggi: Nano Banana 2.1 e Gemini Omni 1.2 Flash).",
     managed: true,
     fields: [
       { name: "api_key", label: "KIE API key", secret: true, where: "secrets", placeholder: "…" },
-      { name: "model_image", label: "Modello immagini", secret: false, where: "config", placeholder: "google/nano-banana" },
-      { name: "model_video", label: "Modello video", secret: false, where: "config", placeholder: "google/veo3-fast" },
       { name: "stima_immagine", label: "Stima costo per immagine (€)", secret: false, where: "config", placeholder: "0.05" },
       { name: "stima_video", label: "Stima costo per video (€)", secret: false, where: "config", placeholder: "0.50" },
       { name: "base_url", label: "Base URL", secret: false, where: "config", placeholder: "https://api.kie.ai" },
